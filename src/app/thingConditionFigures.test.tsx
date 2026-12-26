@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A condition on a thing changes the thing's figures on each screen that shows one (PKT6 of docs/specs/pack-tab.md, "Readers
-// of a condition"; #1878): both Player tabs, the pop-ups there, the full sheet, and the GM's view of the player's tab. Each
+// of a condition"; #1878): the Player tab, the pop-ups there, the full sheet, and the GM's view of the player's tab. Each
 // thing is marked with the app's own command. The arithmetic is modules/characters/thingConditionFigures.test.ts's; the look
 // is tests/layout/thingConditionFigures.spec.ts's. Invented names only (hard rule 2).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -60,12 +60,12 @@ async function markAll() {
   await mark('line-p1-coat', 'torn');
 }
 
-/** The character's Player tab, the new one or today's, for its player or in the GM's view. */
-async function open(tab: 'new' | 'today', as: 'player' | 'gm' = 'player') {
+/** The character's Player tab, for its player or in the GM's view. */
+async function open(as: 'player' | 'gm' = 'player') {
   cleanup();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', tab === 'new' ? '/?new=player' : '/');
+  window.history.replaceState(null, '', '/');
   world.signInAs(as === 'gm' ? gm : sam);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
@@ -75,7 +75,7 @@ async function open(tab: 'new' | 'today', as: 'player' | 'gm' = 'player') {
     await user.click(await screen.findByRole('button', { name: `View ${P1_CHARACTER}’s sheet` }));
   }
   await screen.findByRole('region', { name: 'Vitals' });
-  await waitFor(() => expect(document.querySelector('.weapon-tile__rolls, .weapon-in-hand__rolls')).not.toBeNull());
+  await waitFor(() => expect(document.querySelector('.weapon-tile__rolls')).not.toBeNull());
   return user;
 }
 
@@ -86,15 +86,15 @@ const number = (el: HTMLElement) => Number(/\d+/.exec(el.getAttribute('aria-labe
 const spearRolls = () => words('.weapon-tile__rolls');
 
 describe('a condition changes the figures, wherever they show (#1878)', () => {
-  // Purpose: on the new Player tab the weapon in hand, the pinned weapon's row and armour class count their conditions, and
+  // Purpose: on the Player tab the weapon in hand, the pinned weapon's row and armour class count their conditions, and
   // the weapon's pop-up and armour class's name each one; the GM's view of the tab shows the same.
-  it.each(['player', 'gm'] as const)('on the new Player tab, for the %s', async (as) => {
-    await open('new', as);
+  it.each(['player', 'gm'] as const)('on the Player tab, for the %s', async (as) => {
+    await open(as);
     const [spearWas, knifeWas, armourWas] = [spearRolls(), knife(), number(armour())];
     expect(spearWas).toBe('d20 +3 to hit d6 damage');
     expect(knifeWas).toBe('d20 +3 to hit, d4 damage');
     await markAll();
-    const user = await open('new', as);
+    const user = await open(as);
     await waitFor(() => expect(spearRolls()).toBe('d20 +2 to hit d6 −1 damage, halved, at least 1'));
     expect(knife()).toBe('d20 +2 to hit, d4 −1 damage');
     expect(number(armour())).toBe(armourWas - 1);
@@ -109,14 +109,13 @@ describe('a condition changes the figures, wherever they show (#1878)', () => {
     expect(await screen.findByText('Waxed coat, Torn: −1')).toBeTruthy();
   });
 
-  // Purpose: today's Player tab, which stays until the new one is on, and the full sheet count them too.
-  it('on today’s Player tab and the full sheet', async () => {
-    await open('today');
+  // Purpose: the full sheet's armour class counts them too, and its pop-up names the one on the armour.
+  it('on the full sheet', async () => {
+    await open();
     const armourWas = number(armour());
     await markAll();
-    const user = await open('today');
-    await waitFor(() => expect(words('.weapon-in-hand__rolls')).toBe('d20 +2 to hitd6 −1 damage, halved, at least 1'));
-    expect(number(armour())).toBe(armourWas - 1);
+    const user = await open();
+    await waitFor(() => expect(number(armour())).toBe(armourWas - 1));
     await openFullSheetFromMenu(user);
     const tile = await waitFor(() => {
       const found = [...document.querySelectorAll<HTMLElement>('.sheet__vitals .stat-tile')].find((t) => /Armour/.test(t.textContent ?? ''));
@@ -129,12 +128,12 @@ describe('a condition changes the figures, wherever they show (#1878)', () => {
 
   // Purpose: a condition with no effects, and one whose pack no longer has it, change no figure.
   it('changes nothing with no effects, or with the condition gone from the pack', async () => {
-    await open('new');
+    await open();
     const was = [spearRolls(), knife(), number(armour())];
     await mark('line-p1-spear', 'scuffed');
     await mark('line-p1-knife', 'bent');
     world.tables.library_entries = world.tables.library_entries.filter((e) => e.pack_entry_id !== 'bent');
-    await open('new');
+    await open();
     expect([spearRolls(), knife(), number(armour())]).toEqual(was);
   });
 });

@@ -149,7 +149,7 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
   return (
     <>
       {place && createPortal(shown, place)}
-      {/* The sheet's own rows stay drawn, hidden: the pop-ups it opens over a page or for a detail are theirs. */}
+      {/* The hosted sheet's section, hidden: it opens the GM's Move points pop-up. */}
       <div hidden>{fullSheet}</div>
       {sheet !== null && typeof sheet === 'object' && 'book' in sheet && (
         <PinnableBook

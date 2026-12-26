@@ -7,12 +7,13 @@
 //   3. From 700 px the list scrolls inside the card, which keeps its head in sight; on a phone the whole sheet scrolls.
 //   4. After a drop the toast with Undo stands over the pop-up, and can be tapped.
 //   5. Long names, 999, nothing carried, slots, the app's larger text, the pop-ups of the rule and of the score, and Load
-//      from the Player tab's Movement and from creation's Gear: no sideways scroll, targets of 44 px, nothing cut, axe clean.
+//      from the full sheet's Movement and from creation's Gear: no sideways scroll, targets of 44 px, nothing cut, axe clean.
 //   6. A row opens its thing, though its bag is folded, and the page behind does not move.
 // Each is saved as a picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 import { openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -144,9 +145,10 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      test('only read, from Movement', async ({ page }) => {
+      test('only read, from the full sheet’s Movement', async ({ page }) => {
         await page.goto('/layout.html?as=player&p1=four&packPage=limit');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+        await openFullSheetFromMenu(page);
         await page.getByRole('region', { name: 'Movement' }).getByRole('button', { name: /^Encumbrance:/ }).click();
         await expect(sheet(page)).toBeVisible();
         await expect(page.locator('.load-drop')).toHaveCount(0);

@@ -15,17 +15,25 @@
 //   &packPage=bare   nothing at all, and an empty purse (#1885)
 //   &packPage=conditions  100-P9's: the setting has four conditions for things; the spear is bent and has a cracked shaft
 //   &packPage=conditionslong  the same with long names and words, 999 of a stack, and a setting with fourteen
+//   &packPage=worth  100-P1's, and what a thing is worth (#2224): a whistle its player made, a wand that costs coin, a vial
+//                    never hidden with a long name, a ring whose truth is told, and one nobody knows (`UNKNOWN_RING`)
 //   &packPage=held   100-P1's with long names and a held shield too: more in hand than two hands hold (#1876)
 // The purse holds 12 gold and 30 silver; `long` 999 of each, `slots` nothing. By weight, each level has a figure for a turn
 // and one for a round, and the setting has a rule named "Encumbrance" (#1885).
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const PACK_PAGE_FLAGS = ['1', 'full', 'long', 'slots', 'none', 'armour', 'marks', 'over', 'limit', 'limitlong', 'bare', 'conditions', 'conditionslong', 'held'] as const;
+export const PACK_PAGE_FLAGS = ['1', 'full', 'long', 'slots', 'none', 'armour', 'marks', 'over', 'limit', 'limitlong', 'bare', 'conditions', 'conditionslong', 'held', 'worth'] as const;
 export type PackPageFlag = (typeof PACK_PAGE_FLAGS)[number];
 export const isPackPageFlag = (flag: string | null): flag is PackPageFlag => PACK_PAGE_FLAGS.some((f) => f === flag);
 
 export const LONG_COAT = 'Quilted coat of the marsh wardens, patched at both elbows';
+/** The ring nobody knows (#2224): its truth, which the GM alone may read until it is told. */
+export const UNKNOWN_RING = {
+  id: 'still-pool', name: 'Ring of the still pool', category: 'magic-ring', slot: 'worn', appearsAs: 'Plain silver ring', startsUnidentified: true, weightCoin: 1,
+  looks: 'A thin band of tarnished silver, cool to the touch.', description: 'The wearer walks on calm water as on wet sand.', value: { gp: 4173 },
+};
+export const LONG_VIAL = 'Lantern Warden’s green glass vial of calm air from the far marsh';
 export const LONG_BEADS = 'Glass trade beads from the drowned market at the edge of the long fen';
 
 const bag = (capacityCoin: number, capacitySlots: number) => ({ container: { capacityCoin, capacitySlots } });
@@ -146,6 +154,22 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
     line('kettle', 'Copper kettle', 15, { conditions: [{ custom: true, id: 'condition-dented', name: 'Dented', words: 'It leaks at the seam.' }] });
     line('stick', 'Pale stick', 2, { category: 'wand', identified: false });
     line('mule', 'Fen mule', null, { category: 'animal', item_data: { animal: { name: 'Fen mule' } } });
+  }
+
+  if (flag === 'worth') {
+    line('whistle', 'Bone whistle', 1, { item_data: { description: 'Carved from a heron’s wing bone.', madeValue: { gp: 2 } } });
+    const wand = world.tables.inventory_lines.find((l) => l.id === 'line-pack-wand')!;
+    wand.item_data = { ...(wand.item_data as Record<string, unknown>), value: { gp: 40 } };
+    line('vial', LONG_VIAL, 1, { category: 'magic-misc', qty: 999, stack: 999, item_data: { description: 'Unstopped, it holds a breath of calm air for a short while.', value: { gp: 9999, sp: 999 } } });
+    line('heron-ring', 'Ring of the quiet heron', 1, {
+      category: 'magic-ring', appears_as: 'Tin ring', revealed_fields: ['magic', 'name'],
+      item_data: { slot: 'worn', ...words('Birds take no fright at the one who wears it.', 61), value: { gp: 40 } },
+    });
+    const { id, name, category, appearsAs, looks, weightCoin } = UNKNOWN_RING;
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-p1-fen', kind: 'item', pack_entry_id: id, name, data: { ...UNKNOWN_RING } });
+    // As the database stores it untold: its face, with the face's category (`private.item_face_data`).
+    const face = category.replace('magic-', '');
+    line(id, appearsAs, weightCoin, { ...FROM_PACK, library_entry_id: `entry-${id}`, source_entry_id: id, category: face, identified: false, appears_as: appearsAs, revealed_fields: [], version: 1, item_data: { id, category: face, slot: 'worn', weightCoin, looks } });
   }
 
   if (flag === 'conditions' || flag === 'conditionslong') {

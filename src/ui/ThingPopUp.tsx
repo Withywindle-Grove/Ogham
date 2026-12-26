@@ -14,6 +14,7 @@ export function ThingPopUp({
   name,
   icon,
   look,
+  spark,
   mark,
   said,
   star,
@@ -35,6 +36,8 @@ export function ThingPopUp({
   icon: SetIconName | 'gem' | 'cards';
   /** The icon's colour: a spell's blue, a power's gold, a weapon in hand's ink, every other thing's quiet. */
   look: 'spell' | 'power' | 'weapon' | 'item';
+  /** Before the name, after the icon: the Spark of a thing its reader knows is magic (85-F1b; #2224). */
+  spark?: ReactNode;
   /** Marks right after the name (the Magic tab's embers), with `said`, their words in the spoken name. */
   mark?: ReactNode;
   said?: string | undefined;
@@ -72,9 +75,12 @@ export function ThingPopUp({
         {...(said ? { said } : {})}
         bookHeading
         titleIcon={
-          <span className={`thing-popup__icon thing-popup__icon--${look}`}>
-            <Icon name={icon} size={32} />
-          </span>
+          <>
+            <span className={`thing-popup__icon thing-popup__icon--${look}`}>
+              <Icon name={icon} size={32} />
+            </span>
+            {spark}
+          </>
         }
         titleMark={mark}
         headAction={star}

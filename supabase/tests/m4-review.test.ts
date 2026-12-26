@@ -217,6 +217,8 @@ describe('the triggers on inventory lines', () => {
       // #1995: an unidentified item's count is the GM's; after copy_item_details (which makes the face) and guard_charges
       // (which sets a player's own add shown where the setting shows charges).
       { name: 'hide_face_charges', timing: 'before' },
+      // #2208: a bonus hidden again leaves the plain figure; after copy_item_details, before words_for_players.
+      { name: 'hide_old_figure', timing: 'before' },
       { name: 'keep_campaign', timing: 'before' },
       // KM2 (#1870): nothing goes to a dead character; after guard_lines_from_players, so who may is said first. It writes nothing.
       { name: 'no_things_for_the_dead', timing: 'before' },

@@ -433,11 +433,6 @@
       "count": 1
     }
   },
-  "src/app/usePlayerCalls.ts": {
-    "tome/no-screen-import": {
-      "count": 1
-    }
-  },
   "src/app/useTownPartEyes.ts": {
     "tome/no-screen-import": {
       "count": 2
@@ -680,7 +675,7 @@
   },
   "tests/layout/layout.spec.ts": {
     "tome/layout-open-tab": {
-      "count": 11
+      "count": 9
     }
   },
   "tests/layout/magic-tab.spec.ts": {

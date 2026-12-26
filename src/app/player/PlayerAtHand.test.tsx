@@ -18,8 +18,6 @@
 //   91-R5); put out, its row comes back with Use.
 //   A light that can't be read says so in its tile, with no "Light" heading, also with nothing else at hand (⚑ 6, B;
 //   page 37, 37C).
-//   On today's page, until #1850: the tile stands before At hand's own rows, and a pinned trait with uses is a block in
-//   the right column's list (euf-3; the new page has it at the left, ptb-23).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,8 +27,6 @@ import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../../testing/layoutP1Character.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
-import type { CharacterLightView } from '../LightSection.tsx';
-import { PlayerAtHand } from './PlayerAtHand.tsx';
 import { openTab } from '../../testing/playerTabs.ts';
 
 vi.mock('../services.ts', async () => {
@@ -101,7 +97,7 @@ async function brannoch(change: (lines: FakeWorld['tables']['inventory_lines']) 
   await screen.findByRole('region', { name: 'Vitals' });
   const light = await waitFor(() => lightTile());
   await within(light).findByRole('button', { name: 'Put out Storm lantern' });
-  return { user, light, left: column(), atHand: () => screen.getByRole('region', { name: 'At hand' }) };
+  return { user, light, left: column() };
 }
 
 /** Where the Player tab's parts stand: the tiles, the weapon in hand and the rows. */
@@ -110,7 +106,7 @@ const column = () => document.querySelector<HTMLElement>('.player__pane--play')!
 /** What the player pinned, at the left of the new page. */
 const pinned = () => screen.getByRole('region', { name: 'Pinned' });
 
-/** The light's tile, beside Movement (99-P1); on today's page beside the level and above At hand (la-5, 79-11). */
+/** The light's tile, beside Movement (99-P1). */
 function lightTile(): HTMLElement {
   const tile = document.querySelector<HTMLElement>('.player-tiles__light');
   if (!tile || tile.childElementCount === 0) throw new Error('no light tile yet');
@@ -125,9 +121,6 @@ async function putOut(user: ReturnType<typeof userEvent.setup>, light: HTMLEleme
   await user.click(within(light).getByRole('button', { name: /^Put out / }));
   expect(screen.queryByRole('dialog')).toBeNull();
 }
-
-/** Where `el` stands in the left column's reading order. */
-const order = (el: Element) => [...document.querySelectorAll('*')].indexOf(el);
 
 const lineOf = (lines: FakeWorld['tables']['inventory_lines'], id: string) => lines.find((l) => l.id === id)!;
 
@@ -173,16 +166,6 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
       expect(part.contains(lightTile())).toBe(false);
       expect(part.textContent).not.toContain('Storm lantern');
     }
-  });
-
-  // Purpose: on today's page the light's tile comes after the weapon in hand and before At hand's own rows, the pinned
-  // knife (79-11). It goes with #1850: the new page has no At hand (ptb-22), and the light stands beside Movement.
-  it("on today's page, comes after the weapon in hand and before At hand's own rows", async () => {
-    window.history.replaceState(null, '', '/');
-    const { light, atHand } = await brannoch();
-    const ring = within(light).getByRole('button', { name: 'Put out Storm lantern' });
-    expect(order(screen.getByRole('region', { name: 'Weapon in hand' }))).toBeLessThan(order(ring));
-    expect(order(ring)).toBeLessThan(order(within(atHand()).getAllByRole('button', { name: /^Eel knife/ })[0]!));
   });
 
   // Purpose: a lit lantern held in hand shows once: the light's row, never a second row with Put out.
@@ -261,22 +244,6 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
     expect(within(pinned()).queryByRole('button')).toBeNull();
   });
 
-  // Purpose: on today's page, the light's tile, then At hand's items; a pinned trait with uses is in the right column's
-  // list and not in At hand (euf-3). It goes with #1850: a pinned ability with uses stands at the left (ptb-23;
-  // playerPageLeft.test.tsx, "draws the ten pinned things of 99-P2 in order").
-  it('on today’s page, puts the light before the items, and a pinned trait in the right column’s list, not At hand', async () => {
-    window.history.replaceState(null, '', '/');
-    const { light, atHand } = await brannoch(() => {
-      world.tables.character_play[0]!.pins = [{ kind: 'trait', key: 'Steady flame' }];
-    });
-    const ring = within(light).getByRole('button', { name: 'Put out Storm lantern' });
-    expect(order(ring)).toBeLessThan(order(within(atHand()).getAllByRole('button', { name: /^Eel knife/ })[0]!));
-    const list = await screen.findByRole('region', { name: 'Abilities and traits' });
-    const block = await waitFor(() => list.querySelector('.pinned-box--block') as HTMLElement);
-    expect(within(block).getByRole('button', { name: 'Use Steady flame' })).toBeTruthy();
-    expect(within(atHand()).queryByRole('button', { name: 'Use Steady flame' })).toBeNull();
-  });
-
   // Purpose: while the lantern burns its row is left out, so the light's name opens the lantern's item sheet, with Unpin.
   it("opens the lantern's sheet from the light's name, with Unpin when it's pinned", async () => {
     const { user, light } = await brannoch((lines) => {
@@ -349,36 +316,6 @@ describe('the light on the Player tab (dec-13 C9; its tile, la-5)', () => {
     });
     expect(within(left).queryByRole('button', { name: 'Use a charge of Storm lantern' })).toBeNull();
     expect(within(left).getAllByText('Storm lantern')).toHaveLength(1);
-  });
-
-  // Purpose (la-5; the driver's ask on #900), of today's own part, which goes with #1850: given no places for them (`apart` left out), At hand draws as it did
-  // before the tiles: the weapon in hand's block above At hand, and the light inside At hand, after its items.
-  it('keeps the weapon in hand above At hand and the light in it when given no places', async () => {
-    const gm = world.addPerson('priya@lantern.example', 'Priya');
-    const sam = world.addPerson('sam@lantern.example', 'Sam');
-    const brannochId = await addP1Character(world, { gm, sam, fenPack });
-    world.signInAs(sam);
-    const campaignId = String(world.tables.campaigns[0]!.id);
-    const errorLight = { light: 'error', now: 0, options: [], lines: [], units: {}, fuel: { left: 0, name: null }, unitOf: () => null } as unknown as CharacterLightView;
-    render(
-      <PlayerAtHand
-        db={world.db}
-        user={{ id: sam, roles: { [campaignId]: 'player' } }}
-        campaign={{ id: campaignId, name: P1_CAMPAIGN, role: 'player', line: null }}
-        carrierId={brannochId}
-        light={errorLight}
-        weaponLine={() => null}
-        weaponBreakdown={() => []}
-        weaponRolls={() => []}
-      />,
-    );
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    const block = await screen.findByRole('region', { name: 'Weapon in hand' });
-    expect(order(block)).toBeLessThan(order(atHand));
-    // The light that couldn't be read keeps its place in At hand, after the pinned knife.
-    const alert = await within(atHand).findByRole('alert');
-    expect(order(within(atHand).getAllByRole('button', { name: /^Eel knife/ })[0]!)).toBeLessThan(order(alert));
-    expect(document.querySelector('.player-tiles__light')).toBeNull();
   });
 
   // Purpose: a pinned stack of lights whose only action is the light toggle is still left out while one burns: the

@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
 // Row C10 of plans/test-feedback-2026-11-19.md (tfr-4, tfr-5; mockup page M1, approved 2026-11-19 with fixes), on the
 // invented fixture pack scripts/fixtures/m5b-creation.fixture.json. Purposes:
-//   The Player tab has no "Full character sheet" heading and no Edit, on a tablet or a phone (tfr-4).
-//   The rows that sat under that heading stay and still open; on a phone they stand where the one row "Full character
-//   sheet" was, after Skills and Languages (tfr-5).
 //   On Your characters, a character the GM has approved and one waiting for approval each carry Edit with the quill at
 //   the card's top right; a sent-back, a not-sent and an archived one carry none (M1's second frame).
 //   Edit opens the sheet's form straight from the card; Cancel and Save come back to Your characters, Save with its line.
@@ -108,48 +105,6 @@ async function openYourCharacters(user: User) {
 
 /** The card a character's name sits on. */
 const cardOf = (name: string) => screen.getByText(name, { selector: '.character-card__name' }).closest('.character-card') as HTMLElement;
-
-describe('the Player tab without "Full character sheet" and its Edit (tfr-4, tfr-5)', () => {
-  // The two tests of the rows are of today's page, whose rows go with #1850: the new page has the three tiles (ptb-26;
-  // playerPageRight.test.tsx) and Edit under ⋯ (editBook.test.tsx).
-  it('on a tablet the tab has no "Full character sheet" heading and no Edit, and its rows still open', async () => {
-    // Purpose: tfr-4 takes the heading and Edit off the tab; tfr-5 keeps the rows under it, each still opening.
-    window.history.replaceState(null, '', '/');
-    windowOf(1024);
-    fenWorld();
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await openPlayer(user);
-    const notes = await screen.findByRole('button', { name: 'Notes' });
-    expect(screen.queryByRole('heading', { name: 'Full character sheet' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Full character sheet' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Full character sheet' })).toBeNull();
-    for (const name of [/^Abilities/, /^Traits/]) expect(screen.getByRole('button', { name }).querySelector('.list-row__chevron')).not.toBeNull();
-    await user.click(notes);
-    expect(await screen.findByRole('dialog', { name: /Notes/ })).toBeTruthy();
-  });
-
-  it('on a phone the rows stand where the one "Full character sheet" row was, after Skills, and open', async () => {
-    // Purpose: tfr-5 on a phone: no row "Full character sheet", no Edit; the rows themselves, last, each opening.
-    window.history.replaceState(null, '', '/');
-    fenWorld();
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await openPlayer(user);
-    const notes = await screen.findByRole('button', { name: 'Notes' });
-    expect(screen.queryByRole('button', { name: 'Full character sheet' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Full character sheet' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
-    const skills = screen.getByRole('region', { name: 'Skills' });
-    expect(skills.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const name of [/^Abilities/, /^Traits/]) expect(screen.getByRole('button', { name }).querySelector('.list-row__chevron')).not.toBeNull();
-    // One "Opening…" at most while the sheet is read: the rows' section never repeats it.
-    expect(screen.queryAllByText('Opening…').length).toBeLessThanOrEqual(1);
-    await user.click(notes);
-    expect(await screen.findByRole('dialog', { name: /Notes/ })).toBeTruthy();
-  });
-});
 
 describe('"To finish" is off the Player tab’s columns: it is a notice in the notices box (row C1, tfn-2)', () => {
   it('on a phone the card is not on the tab; the Full sheet page from the menu shows it', async () => {

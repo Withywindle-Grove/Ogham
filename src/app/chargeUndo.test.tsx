@@ -27,7 +27,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.clear();
-  window.history.replaceState(null, '', '/?new=player');
+  window.history.replaceState(null, '', '/?new=player&new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -88,7 +88,7 @@ describe('Use a charge: no toast when the charges show; a toast with Undo when h
     const rows = await screen.findAllByRole('button', { name: /^Heron wand/ });
     await user.click(rows[rows.length - 1]!);
     const sheet = await screen.findByRole('dialog', { name: 'Heron wand' });
-    await user.click(within(sheet).getByRole('button', { name: 'Use a charge' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Use a charge of Heron wand' }));
     await waitFor(() => expect(line().charges_left).toBe(4));
     expect(screen.queryByText('Used a charge of Heron wand.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();

@@ -1,7 +1,9 @@
-// The pinned spells and abilities at the left of the new Player tab (docs/specs/player-tab.md, PLT3, PLT1; #1835; page
+// The pinned spells and abilities at the left of the Player tab (docs/specs/player-tab.md, PLT3, PLT1; #1835; page
 // 99, 99-P1, P2, Q2): spells first, then abilities, each kind in the player's own order. An ability stands here when it
 // has uses, or an act of its own (turning the undead); which pins those are is `placePins`' to say.
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
+import type { CurrentUser } from '../../core/commands.ts';
+import type { Db } from '../../core/supabase.ts';
 import { itemPowerUsesWords } from '../../modules/characters/itemPowers.ts';
 import { placePins } from '../../modules/characters/pinPlaces.ts';
 import { noPlayRow, type LimitedAbility } from '../../modules/characters/playState.ts';
@@ -12,24 +14,31 @@ import { HandRow } from '../../ui/HandRow.tsx';
 import { tappedButton } from '../../ui/onScreen.ts';
 import { SortableList } from '../../ui/SortableList.tsx';
 import { pinnedSpellsOf, usePinnedSpells, type PinnedSpellsInput, type PinnedSpellView } from '../player/PinnedSpells.tsx';
-import { EntryPinStar, traitsWithUses, type PlayerTraits } from '../player/PlayerTraits.tsx';
+import { EntryPinStar, traitsWithUses } from '../player/PlayerTraits.tsx';
 import { PowerSheet } from '../SpellSheet.tsx';
 import { turningFor, TurnSheet, TurnTargets } from '../turnUndead.tsx';
 import { faceWords } from '../WeaponInHand.tsx';
 import { useAbilityUses } from './abilityUses.tsx';
 import { usePinOrder } from './usePinOrder.tsx';
 
-/** What the page knows of the character's abilities, as today's list of them takes it. */
-export type AbilitiesInput = Pick<ComponentProps<typeof PlayerTraits>, 'source' | 'packOf' | 'tables' | 'more'>;
+/** What the page knows of the character's abilities. */
+export type AbilitiesInput = {
+  /** The source line of an ability: the class's or the kindred's pack, and the ability's own page. */
+  source: (from: 'class' | 'race', page: string) => string | null;
+  /** The pack the class or the kindred is from: a link or a table its abilities name is looked for there first (72-B2). */
+  packOf: (from: 'class' | 'race') => string | null;
+  /** The powers with uses of the picked trait-list entries (G-213) and of the carried items (RC-10). */
+  more: readonly LimitedAbility[];
+};
 
-type Props = Pick<ComponentProps<typeof PlayerTraits>, 'db' | 'user'> & { spells: PinnedSpellsInput; abilities: AbilitiesInput };
+type Props = { db: Db; user: CurrentUser; spells: PinnedSpellsInput; abilities: AbilitiesInput };
 
 export function LeftPins({ db, user, spells, abilities }: Props) {
   const { setting, figures, character, play, onChanged } = spells;
   const blocks = pinnedSpellsOf(spells);
   const turning = turningFor(setting, figures, character.level);
   // The turning ability is its own act, with uses or not.
-  const powers = traitsWithUses(figures, character.level, abilities.more ?? []).filter((a) => a.name !== turning?.name);
+  const powers = traitsWithUses(figures, character.level, abilities.more).filter((a) => a.name !== turning?.name);
   const { left } = placePins(play.pins, {
     spell: (id) => blocks.some((b) => b.spell === id),
     abilities: [...powers, ...(turning ? [{ name: turning.name, ownAct: true as const }] : [])],
@@ -144,7 +153,7 @@ function useLeftPowers({ db, user, spells, abilities, moves }: Props & { moves: 
   const { setting, figures, character, play, onChanged } = spells;
   const uses = useAbilityUses({ db, user, character, play, onChanged });
   const [shown, setShown] = useState<{ name: string; from: LimitedAbility['from'] } | null>(null);
-  const power = shown && traitsWithUses(figures, character.level, abilities.more ?? []).find((a) => a.name === shown.name && a.from === shown.from);
+  const power = shown && traitsWithUses(figures, character.level, abilities.more).find((a) => a.name === shown.name && a.from === shown.from);
   const spentOf = (a: LimitedAbility) => Math.min(a.uses, play.usesSpent[a.name] ?? 0);
 
   /** One more spent, at once; the marks show it. With none left it says when they come back (hard rule 10). */
@@ -157,7 +166,7 @@ function useLeftPowers({ db, user, spells, abilities, moves }: Props & { moves: 
   }
 
   const ofBook = power && (power.from === 'class' || power.from === 'race') ? power.from : null;
-  const home = ofBook ? (abilities.packOf?.(ofBook) ?? null) : null;
+  const home = ofBook ? abilities.packOf(ofBook) : null;
   const popUps = (
     <>
       {power && (

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 // The burden tile (FX2-5, #746; fx2-15, fx2-17; page 72, frames 72-A1, A2, A2b and P1), rendered on the shared P1-like
 // character (src/testing/layoutP1Character.ts). Invented packs and words only (hard rule 2). Purposes, in plain words:
-//   1. On the Player tab the burden has its own heading beside Movement, "Encumbrance" where no pack gives a word; the
-//      whole tile is one button named "Encumbrance: Burdened, 412 of 800 coins’ weight. Open the levels"; its pop-up,
-//      Load (#1885), names each level with the homebrew pack's names.
-//   2. With the setting's own word and names ("Load"; Fleet, Laden, Weighed down, Staggering) the heading, the tile's
-//      name and the pop-up's levels take them.
+//   1. The Player tab's Load tile says the level by the homebrew pack's name, "Burdened, 412 of 800"; its tap opens the
+//      Pack (ptb-25), whose pop-up, "Encumbrance" where no pack gives a word, names each level and says where the names
+//      came from.
+//   2. With the setting's own word and names ("Load"; Fleet, Laden, Weighed down, Staggering) the tile and the pop-up take
+//      them, and no "Level names" line shows.
 //   3. Messy: 999 coins past the level of 800 reads "Overloaded".
 //   4. The Pack tab and the full sheet read the same words, and the full sheet has the heading beside Movement (B19). The
 //      Pack tab's pop-up is titled "Encumbrance" and says which pack the levels' names came from.
@@ -51,35 +51,47 @@ async function playerTab(head: P1Head) {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-  const movement = await screen.findByRole('region', { name: 'Movement' });
-  return { user, movement, gm, sam, brannoch };
+  await screen.findByRole('button', { name: /^Load: / });
+  return { user, gm, sam, brannoch };
 }
 
-/** The names of the levels on Load, in order. */
-const levelsOn = (dialog: HTMLElement) => within(within(dialog).getByRole('list', { name: 'Levels' })).getAllByRole('listitem').map((l) => l.querySelector('b')?.textContent);
+/** The Player tab's Load tile, whose tap opens the Pack (ptb-25). */
+const loadTile = () => screen.getByRole('button', { name: /^Load: / });
+
+/** From the Load tile to the Pack, and there the levels' pop-up, titled with the burden's word. */
+async function levelsFromPack(user: ReturnType<typeof userEvent.setup>, title: string) {
+  await user.click(loadTile());
+  await user.click(await screen.findByRole('button', { name: /^Load and movement: .*Open the levels$/ }));
+  return screen.findByRole('dialog', { name: title });
+}
+
+/** The pop-up's table rows, each row's cells. */
+const rowsOf = (dialog: HTMLElement, title: string) =>
+  [...within(dialog).getByRole('region', { name: title }).querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent?.replace(/, yours$/, '')));
 
 describe('the burden tile (FX2-5)', () => {
   // Purpose 1.
-  it('shows under its own heading, is one button, and opens levels named by another pack', async () => {
-    const { user, movement } = await playerTab('burdennames');
-    expect(within(movement).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Movement', 'Encumbrance']);
-    const tile = within(movement).getByRole('button', { name: 'Encumbrance: Burdened, 412 of 800 coins’ weight. Open the levels' });
-    await user.click(tile);
-    expect(levelsOn(screen.getByRole('dialog', { name: 'Load' }))).toEqual(P1_BORROWED_LEVELS);
+  it('says the level by another pack’s name on the Load tile, and the Pack’s pop-up names them all, saying which pack', async () => {
+    const { user } = await playerTab('burdennames');
+    expect(loadTile().getAttribute('aria-label')).toMatch(/^Load: Burdened, 412 of 800/);
+    const dialog = await levelsFromPack(user, 'Encumbrance');
+    expect(rowsOf(dialog, 'Encumbrance by weight').map((row) => row[0])).toEqual(P1_BORROWED_LEVELS);
+    expect(within(dialog).getByText('Level names').closest('p')!.textContent).toBe('Level names from your Reed Marches homebrew pack.');
   });
 
   // Purpose 2.
-  it("takes the setting's own heading and names", async () => {
-    const { user, movement } = await playerTab('burdenown');
-    expect(within(movement).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Movement', 'Load']);
-    await user.click(within(movement).getByRole('button', { name: 'Load: Weighed down, 412 of 800 coins’ weight. Open the levels' }));
-    expect(levelsOn(screen.getByRole('dialog', { name: 'Load' }))).toEqual(P1_OWN_LEVELS);
+  it("takes the setting's own heading and names, with no Level names line", async () => {
+    const { user } = await playerTab('burdenown');
+    expect(loadTile().getAttribute('aria-label')).toMatch(/^Load: Weighed down, 412 of 800/);
+    const dialog = await levelsFromPack(user, 'Load');
+    expect(rowsOf(dialog, 'Load by weight').map((row) => row[0])).toEqual(P1_OWN_LEVELS);
+    expect(within(dialog).queryByText('Level names')).toBeNull();
   });
 
   // Purpose 3.
   it('reads 999 past the level of 800 as Overloaded', async () => {
-    const { movement } = await playerTab('burden999');
-    expect(within(movement).getByRole('button', { name: 'Encumbrance: Overloaded, 999 of 1,600 coins’ weight. Open the levels' })).toBeTruthy();
+    await playerTab('burden999');
+    expect(loadTile().getAttribute('aria-label')).toMatch(/^Load: Overloaded, 999 of 1,600/);
   });
 
   // Purpose 4, the Pack tab.
@@ -108,8 +120,8 @@ describe('the burden tile (FX2-5)', () => {
   });
 
   // Purpose 5 (review of PR 1381, finding 2; FB-11): on the Player tab, when the Pack tab's slice answers last, its coin
-  // still joins Movement's load as it comes, with no tap and no other tab opened.
-  it("adds the purse's coin to Movement's load when the Pack tab's slice answers after the rest", async () => {
+  // still joins the Load tile as it comes, with no tap and no other tab opened.
+  it("adds the purse's coin to the Load tile when the Pack tab's slice answers after the rest", async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     const brannoch = await addP1Character(world, { gm, sam, fenPack: JSON.parse(fixture) as Record<string, Record<string, unknown>[]>, head: 'burdennames' });
@@ -134,9 +146,8 @@ describe('the burden tile (FX2-5)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-    const movement = await screen.findByRole('region', { name: 'Movement' });
-    expect(await within(movement).findByRole('button', { name: /412 of 800 coins’ weight/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Load: .*412 of 800/ })).toBeTruthy();
     release();
-    expect(await within(movement).findByRole('button', { name: /512 of 800 coins’ weight/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Load: .*512 of 800/ })).toBeTruthy();
   });
 });

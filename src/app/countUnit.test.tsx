@@ -27,7 +27,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.clear();
-  window.history.replaceState(null, '', '/?new=player');
+  window.history.replaceState(null, '', '/?new=player&new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -108,8 +108,8 @@ describe('a count names its unit (G-233, page 49)', () => {
     expect(await pinned().findByText('1 dose left')).toBeTruthy();
   });
 
-  // Purpose: the item's sheet labels the count "Portions: 2 of 3 left"; "Use a portion" lowers it with no toast.
-  it('the item’s sheet: "Portions: 2 of 3 left" and "Use a portion", with no toast', async () => {
+  // Purpose: the thing's pop-up on the Pack tab says "2 of 3 portions"; "Use a portion" lowers it with no toast.
+  it('the thing’s pop-up: "2 of 3 portions" and "Use a portion", with no toast', async () => {
     const { line } = countedWorld('Rum bottle', RUM);
     const user = await openPlayer();
     await openTab(user, 'Pack');
@@ -117,8 +117,8 @@ describe('a count names its unit (G-233, page 49)', () => {
     const rows = await screen.findAllByRole('button', { name: /^Rum bottle/ });
     await user.click(rows[rows.length - 1]!);
     const sheet = await screen.findByRole('dialog', { name: 'Rum bottle' });
-    expect(within(sheet).getByRole('group', { name: 'Portions' }).textContent).toBe('Portions: 2 of 3 left');
-    await user.click(within(sheet).getByRole('button', { name: 'Use a portion' }));
+    expect(within(sheet).getByText('2 of 3 portions')).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: 'Use a portion of Rum bottle' }));
     await waitFor(() => expect(line().charges_left).toBe(1));
     expect(screen.queryByText('Used a portion of Rum bottle.')).toBeNull();
   });

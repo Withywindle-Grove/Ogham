@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Two weapons in hand (FX3-12, #822, ruling fx3-11; docs/specs/fixes-loop-3.md). On the Player tab of the shared P1
-// character (Brannoch, the reed spear in hand, the eel knife pinned to At hand), against the stand-in database.
+// character (Brannoch, the reed spear in hand, the eel knife pinned to the tab), against the stand-in database.
 // Invented names only (hard rule 2). What it checks, in plain words:
 //   1. Wield on a two-handed knife puts the spear away: the weapon in hand's blocks show the knife alone, and the
 //      toast's Undo brings back what was in hand before (the spear in hand, the knife not).
@@ -56,7 +56,7 @@ async function opened() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-  expect(await screen.findByRole('region', { name: 'At hand' })).toBeTruthy();
+  expect(await screen.findByRole('region', { name: 'Pinned' })).toBeTruthy();
   await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
   await settle();
   return user;
@@ -68,7 +68,7 @@ function blocks(): string[] {
   return ['Reed spear', 'Eel knife'].filter((name) => within(region).queryAllByRole('button', { name: new RegExp(`^${name}`) }).length > 0);
 }
 async function wieldKnife(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Wield Eel knife' }));
+  await user.click(within(screen.getByRole('region', { name: 'Pinned' })).getByRole('button', { name: 'Wield Eel knife' }));
   await waitFor(() => expect(world.tables.events.some((e) => e.type === 'inventory.equip')).toBe(true));
   await settle();
 }

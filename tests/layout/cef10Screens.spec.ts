@@ -78,22 +78,6 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // The Details lines on today's Player tab (labelled lines). They go with #1850: the Details book has them now.
-    id: 'player-details',
-    labels: 3,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=details', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await expect(page.locator('.player-level')).toBeVisible();
-      const details = page.getByRole('region', { name: 'Details' });
-      const fold = details.getByRole('button', { name: 'Details' });
-      await fold.scrollIntoViewIfNeeded();
-      await fold.click();
-      await settle(page, details);
-      return details;
-    },
-  },
-  {
     // The Region sheet on its Knowledge tab (#1693, slice C): the place's facts, then its sections, all open.
     id: 'knowledge',
     open: async (page, size, scheme) => {
@@ -206,22 +190,6 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // At hand's pop-up for a burning light on today's Player tab (frame M2n; review of PR 713, Important 2): "Light" and
-    // "Refills", 8 px apart. It goes with #1850: the new page's pop-up (99-P21, 100-P26) has no labelled lines.
-    id: 'at-hand-light',
-    pairs: 1,
-    labels: 2,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=1', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      // The light's own tile, beside the level (79-11, la-5).
-      await page.locator('.player-tiles__light').getByRole('button', { name: 'Storm lantern', exact: true }).click();
-      const pop = page.getByRole('dialog').last();
-      await settle(page, pop);
-      return pop;
-    },
-  },
-  {
     // A status's pop-up on the Player tab (frame M2k; review of PR 713, Important 2): "Source" as a labelled line.
     id: 'status-sheet',
     labels: 1,
@@ -248,15 +216,13 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // The full sheet: beside the Player screen on a landscape tablet and the PC, from the menu on a phone.
+    // The full sheet, from the menu at every size.
     id: 'full-sheet',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&full=1', size, scheme);
       await page.getByRole('button', { name: /The Fen Ledger/ }).click();
-      if (size.width < 600) {
-        await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
-      }
+      await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
       const level = page.getByRole('region', { name: 'Level' });
       await settle(page, level);
       return page.locator('body');

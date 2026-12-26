@@ -59,6 +59,8 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
     if (stored) stored.retry();
     else setAgain((n) => n + 1);
   }, [stored]);
+  // On the store a change shows as new lines, so the log is no second reason to read (one read a turn; the speed gate).
+  const logRead = onStore ? 0 : logVersion;
 
   useEffect(() => {
     let live = true;
@@ -69,7 +71,7 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
     return () => {
       live = false;
     };
-  }, [db, user.id, campaignId, storedLines, rulesEpoch, logVersion, showings]);
+  }, [db, user.id, campaignId, storedLines, rulesEpoch, logRead, showings]);
   useEffect(() => {
     if (onStore) return;
     let live = true;

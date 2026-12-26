@@ -6,15 +6,14 @@
 //      6+," in bold, then the d6's glyph and "roll 1d6" in the regular weight, the glyph on the same line as the bold
 //      lead (a wrap comes after the die, M2d case 5) and no taller than the line; nothing in the book runs past the
 //      screen and nothing is under 14 px (tfs-1).
-//   2. The Level pop-up of today's page shows no number in bold under its title and none in its head: its first line is
-//      its sentence, "Level 3 Lantern Warden." (tfb-3). It goes with #1850: the level tile opens Experience (ptb-26).
+//   (2 was of the old page's Level pop-up, gone with #1850: the level tile opens Experience, ptb-26.)
 //   3. A skill written "2-in-6" (Forage) has the same line on its low faces, "Succeeds on 1–2,"; an activity rolled on
 //      such a skill counts a bonus in the chance, never in the roll (#1891; its form is M2c's, its words new).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
 
-async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark', p1 = '1') {
+async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark', p1: string) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height });
   await page.goto(`/layout.html?as=player&p1=${p1}`);
@@ -26,7 +25,7 @@ async function openPlayer(page: Page, width: number, height: number, scheme: 'li
 
 /** A skill's page in the new Player tab's Skills book (Character, Skills). */
 async function openSkill(page: Page, width: number, height: number, scheme: 'light' | 'dark', p1: string, skill: string) {
-  await openPlayer(page, width, height, scheme, `${p1}&new=player`);
+  await openPlayer(page, width, height, scheme, p1);
   await page.getByRole('button', { name: 'Character', exact: true }).click();
   await page.getByRole('button', { name: 'Skills', exact: true }).click();
   const book = page.getByRole('dialog', { name: 'Skills', exact: true });
@@ -100,20 +99,6 @@ for (const size of [
       expect(parts.fontSize).toBeGreaterThanOrEqual(14);
       expect(await layoutProblems(page)).toEqual([]);
       await dialog.screenshot({ path: `test-results/layout-screens/tf-c12-skill-${size.width}-${scheme}.png` });
-    });
-
-    test(`the Level pop-up starts with its sentence and repeats no number (${size.name}, ${scheme})`, async ({ page }) => {
-      await openPlayer(page, size.width, size.height, scheme);
-      const level = page.locator('.list-row').filter({ hasText: /^Lantern Warden, level 3/ });
-      await level.scrollIntoViewIfNeeded();
-      await level.click();
-      const dialog = page.getByRole('dialog', { name: 'Level' });
-      await expect(dialog).toBeVisible();
-      await expect(dialog.locator('.breakdown-sheet__figure')).toHaveCount(0);
-      await expect(dialog.locator('.dialog__figure')).toHaveCount(0);
-      await expect(dialog.locator('p.reading').first()).toHaveText('Level 3 Lantern Warden.');
-      expect(await layoutProblems(page)).toEqual([]);
-      await dialog.screenshot({ path: `test-results/layout-screens/tf-c4-level-${size.width}-${scheme}.png` });
     });
   }
 }

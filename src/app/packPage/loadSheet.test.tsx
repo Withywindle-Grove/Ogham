@@ -254,8 +254,8 @@ describe('Load’s pop-up (#1885)', () => {
 });
 
 describe('Load, only read (#1885)', () => {
-  // Purpose: from the Player tab's Movement the same pop-up has no minus, and a row opens nothing.
-  it('has no minus and no row to tap from Movement', async () => {
+  // Purpose: from the full sheet's Movement the same pop-up has no minus, and a row opens nothing.
+  it('has no minus and no row to tap from the full sheet’s Movement', async () => {
     window.history.replaceState(null, '', '/');
     const character = await addP1Character(world, { gm, sam, fenPack });
     addPackPage(world, character, 'limit');
@@ -263,7 +263,9 @@ describe('Load, only read (#1885)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-    await user.click(within(await screen.findByRole('region', { name: 'Movement' })).getByRole('button', { name: /^Encumbrance:/ }));
+    await user.click(await screen.findByRole('button', { name: 'Menu' }));
+    await user.click(await screen.findByRole('button', { name: 'Full character sheet' }));
+    await user.click(await screen.findByRole('button', { name: /^Encumbrance:/ }));
     expect(words(load().querySelector('.load-alert'))).toBe('Overburdened: Cannot move!');
     expect(within(list()).queryAllByRole('button')).toEqual([]);
     expect(within(movers()).getAllByRole('button').map(words)).toEqual(['Muscle 16 +50']);

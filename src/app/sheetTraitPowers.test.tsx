@@ -2,8 +2,8 @@
 // A trait-list entry's powers on the sheet (07 `traitLists[].entries[].abilities`, G-213; creation retest 4 T9,
 // 2026-11-09), on the invented fixture pack scripts/fixtures/m5b-creation.fixture.json and an invented overlay ("Reed
 // overlay") holding a spell. Purposes:
-//   Once an entry is picked, its powers join the full sheet's Abilities rows; a power with uses says them in words and
-//   gets the Player screen's Use row and dots; one without uses has no dots and no Use row.
+//   Once an entry is picked, its powers join the full sheet's Abilities rows; a power with uses says them in words;
+//   one without uses has no dots. (Its Use on the Player tab: abilityOption.test.tsx and playerPageLeft.test.tsx.)
 //   A power's spell resolves into another attached pack's spells, and its row opens the power's text and the spell.
 //   A power with uses named like the class's own (Steady flame) stays with the class: it shows once.
 //   The full sheet's rows show a power's or a trait's uses as plain embers after the name, a ring for each one spent,
@@ -148,18 +148,6 @@ describe('a trait-list entry’s powers (T9, G-213)', () => {
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Grey heron' })).toBeNull());
     }
-  });
-
-  it('a power with uses gets the Player screen’s Use row; one without uses gets none', async () => {
-    // Today's list, which goes with #1850: on the new page a power with uses has its row and Use once it is pinned (ptb-22,
-    // ptb-23; abilityOption.test.tsx and playerPageLeft.test.tsx).
-    window.history.replaceState(null, '', '/');
-    const { me } = heronWorld();
-    await openPlayer(me);
-    const traits = screen.getByRole('heading', { name: 'Abilities and traits' }).closest('section') as HTMLElement;
-    expect(within(traits).getByRole('button', { name: 'Use Still water' })).toBeTruthy();
-    expect(within(traits).queryByRole('button', { name: "Use Heron's patience" })).toBeNull();
-    expect(within(traits).getAllByRole('button', { name: 'Use Steady flame' })).toHaveLength(1);
   });
 });
 

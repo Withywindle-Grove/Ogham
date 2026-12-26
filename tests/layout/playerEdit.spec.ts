@@ -155,6 +155,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
       // Purpose 5: the other eight parts, each in the same open book, with something in each.
       test('the other parts, a figure and the most hit points changed', async ({ page }) => {
+        test.setTimeout(90_000); // nine pictures and nine axe runs
         await openPage(page, 'p1=1&points=1&away=1&parts=1');
         const book = await openEdit(page, 'Hit points');
         await book.getByRole('button', { name: 'More Max HP' }).click();
@@ -225,6 +226,7 @@ for (const scheme of ['light', 'dark'] as const) {
       // Purpose 5, messy: long words in every box, 0 and 999, and larger text.
       for (const larger of [false, true])
         test(`the other parts, long words, 0 and 999${larger ? ', larger text' : ''}`, async ({ page }) => {
+          test.setTimeout(90_000); // eight pictures and eight axe runs
           if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
           await openPage(page, 'p1=messy&parts=messy');
           const book = await openEdit(page, 'Hit points');

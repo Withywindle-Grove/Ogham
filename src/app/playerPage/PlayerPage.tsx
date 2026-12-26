@@ -1,6 +1,5 @@
-// The new Player tab (docs/specs/player-tab.md, PLT2; #1833; page 99, 99-P1, G1, U1, W1, Q2, H3, approved 2026-12-22),
-// behind the switch in the address (newPage.ts) until #1850. This file holds the layout only; each part is a file of its
-// own beside it:
+// The Player tab (docs/specs/player-tab.md, PLT2; #1833; page 99, 99-P1, G1, U1, W1, Q2, H3, approved 2026-12-22).
+// This file holds the layout only; each part is a file of its own beside it:
 //   PlayerPageHeader  the Scene's header, filled for this tab, and ⋯      PlayerPageLevel  the level tile
 //   PlayerPageHead    the portrait and the rings, Down first              PlayerPageLeft   the weapon in hand, the pins
 //   PlayerPageVitals  hit points, light, Movement, Scores, Saves, Load    PlayerPageRight  what is intrinsic
@@ -20,7 +19,7 @@ import { PlayerPageRight, RightPlace, type RightData } from './PlayerPageRight.t
 import { FigurePlace, LightAndMovement, PageFigureTiles, Vitals, type VitalsData } from './PlayerPageVitals.tsx';
 import './PlayerPage.css';
 
-/** What the Player screen gives the page: each part's own data, as today's page gives it to the same built parts. */
+/** What the Player screen gives the page: each part's own data. */
 export type PlayerPageData = {
   header: HeaderData;
   head: HeadData;
@@ -31,7 +30,7 @@ export type PlayerPageData = {
   left: LeftData;
   level: LevelTileData;
   right: RightData;
-  sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'slots' | 'beside' | 'figures' | 'levelTile' | 'right' | 'edit'> & Pick<ComponentProps<typeof PlayerSheetParts>['slots'], 'noticesBar'>;
+  sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'level' | 'figures' | 'levelTile' | 'right' | 'edit'>;
   /** Goes up on Try again: the left and the sheet are drawn, and so read, afresh. */
   readAgain: number;
   onOpenScene: () => void;
@@ -67,7 +66,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
     </div>
   );
 
-  const { noticesBar, ...sheet } = data.sheet;
+  const { sheet } = data;
   // A character the GM has not approved yet changes freely, on today's form.
   const { own } = data;
   const approved = data.head.character.approval === 'approved';
@@ -107,14 +106,13 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
       <PlayerSheetParts
         key={`sheet-${data.readAgain}`}
         {...sheet}
-        beside={false}
+        level={level}
         edit={own && editing ? (found, status) => <EditBook db={sheet.db} user={sheet.user} editing={found} status={status} onClose={() => setEditing(false)} /> : undefined}
         levelTile={(part) => <LevelTile part={part} data={data.level} />}
         figures={(figures, status) => (
           <PageFigureTiles figures={figures} status={status} places={{ saves, scores, movement, load }} across={{ scores: wide || phone ? 3 : 6, saves: phone ? 3 : 5 }} onOpenPack={data.onOpenPack} />
         )}
         right={(parts, fullSheet) => <PlayerPageRight place={rightPlace} data={data.right} parts={parts} fullSheet={fullSheet} />}
-        slots={{ saves: null, level, details: null, more: null, top: null, ...(noticesBar ? { noticesBar } : {}) }}
       />
       {data.popUps}
     </div>

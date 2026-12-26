@@ -1,9 +1,11 @@
-// The new Player tab's left (docs/specs/player-tab.md, PLT3; #1835; page 99, 99-P1, P2, P3, Q2): a tile for each weapon
+// The Player tab's left (docs/specs/player-tab.md, PLT3; #1835; page 99, 99-P1, P2, P3, Q2): a tile for each weapon
 // in hand, always; then what the player pinned, one row shape for all, spells, abilities, items. Nothing else shows by
 // itself. The burning light has a tile of its own (PlayerPageVitals.tsx, `LightAndMovement`), drawn from here because its
 // name opens its item's pop-up.
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import type { CurrentUser } from '../../core/commands.ts';
+import type { Db } from '../../core/supabase.ts';
 import { living, type InventoryLine } from '../../modules/inventory/inventory.ts';
 import { leftLines } from '../../modules/inventory/leftLines.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
@@ -11,22 +13,40 @@ import { SheetScope } from '../../ui/Dialog.tsx';
 import { tappedButton } from '../../ui/onScreen.ts';
 import { useTabState } from '../../ui/tabShown.ts';
 import { ErrorToast } from '../../ui/ToastHost.tsx';
-import { CarrierItems } from '../CarrierItems.tsx';
+import type { OpenCampaign } from '../Campaigns.tsx';
+import { CarrierItems, type WeaponBreakdown, type WeaponLine, type WeaponRolls } from '../CarrierItems.tsx';
 import { OverLimitScope } from '../GiveSheet.tsx';
-import { LightInAtHand, litLineOf } from '../LightSection.tsx';
-import type { PlayerAtHand } from '../player/PlayerAtHand.tsx';
-import { LightSpellSheet } from '../player/PinnedSpells.tsx';
+import { LightInAtHand, litLineOf, type CharacterLightView } from '../LightSection.tsx';
+import type { StoredPack } from '../PackScreen.tsx';
+import { LightSpellSheet, type PinnedSpellsInput } from '../player/PinnedSpells.tsx';
 import { LeftPins, type AbilitiesInput } from './LeftPins.tsx';
 import { useLeftPack } from './useLeftPack.tsx';
 import './PlayerPageLeft.css';
 
-export type LeftData = Omit<ComponentProps<typeof PlayerAtHand>, 'apart' | 'lightOneTap' | 'extra' | 'itemPowers'> & { abilities: AbilitiesInput | null };
+export type LeftData = {
+  db: Db;
+  user: CurrentUser;
+  campaign: OpenCampaign;
+  carrierId: string;
+  light: CharacterLightView;
+  onChanged?: (() => void) | undefined;
+  weaponLine: WeaponLine;
+  weaponBreakdown: WeaponBreakdown;
+  weaponRolls: WeaponRolls;
+  /** The caster's setting, figures and play row, for the pinned spells and abilities; null before the play state is read. */
+  spells: PinnedSpellsInput | null;
+  abilities: AbilitiesInput;
+  /** Told once the pack has been read (the screen's one loading state, dec-13 C11). */
+  onRead: () => void;
+  /** The pack's reads from the campaign store (a player's own tab, perf P4); undefined, it reads its own. */
+  stored: StoredPack | null | undefined;
+};
 
 export function PlayerPageLeft({ data, light: lightPlace }: { data: LeftData; light: HTMLElement | null }) {
-  const { db, user, campaign, carrierId, light, onChanged, weaponLine, weaponBreakdown, weaponRolls, spells = null, abilities, onRead, stored } = data;
+  const { db, user, campaign, carrierId, light, onChanged, weaponLine, weaponBreakdown, weaponRolls, spells, abilities, onRead, stored } = data;
   const { pack, answered, busy, problem, run, overLimit } = useLeftPack({ db, user, campaignId: campaign.id, stored, onChanged });
   useEffect(() => {
-    if (answered) onRead?.();
+    if (answered) onRead();
   }, [answered, onRead]);
   const blocked = useBlockedSheet();
   const [open, setOpen] = useTabState<string | null>(null);
@@ -98,7 +118,7 @@ export function PlayerPageLeft({ data, light: lightPlace }: { data: LeftData; li
         {/* All at once with the pack, so nothing moves under a finger; when the pack can't be read, the pins still show. */}
         {answered && (
           <section className="player-left player-left--pins" aria-label="Pinned">
-            {spells && abilities && <LeftPins db={db} user={user} spells={spells} abilities={abilities} />}
+            {spells && <LeftPins db={db} user={user} spells={spells} abilities={abilities} />}
             {pinned.length > 0 && items(pinned, {})}
           </section>
         )}

@@ -1,10 +1,9 @@
 // The character overview (docs/06 "The character overview", Components; ruled M5-6, 2026-10-25): one popup for any
 // character, opened by the GM's tap in the marching order on his own Scene (a player's opens `CharacterSummary`, #1692),
-// showing only what this viewer may see. HP (per "Show each other's HP"; always to the GM and the character's own player) with its bar and
-// any bonus hit points held (#1128: the marching order's circles no longer show them; the bar keeps the app's rule,
-// as the circle's small bar did), load and
-// speed, the light and its time left (Keep lit went, #1132), and what's at
-// hand; and (M5 step 9) every status with how it ends, tap one for its details, + Status for whoever may.
+// showing only what this viewer may see. HP (per "Show each other's HP"; always to the GM and the character's own
+// player) with its bar and any bonus hit points held (#1128: the marching order's circles no longer show them; the bar
+// keeps the app's rule, as the circle's small bar did), load and speed, the light and its time left (Keep lit went,
+// #1132); and (M5 step 9) every status with how it ends, tap one for its details, + Status for whoever may.
 import { useEffect, useMemo, useState } from 'react';
 import { encumbranceModeOf } from '../core/campaignSettings.ts';
 import type { CurrentUser } from '../core/commands.ts';
@@ -16,23 +15,10 @@ import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 import type { ScoreRecord } from '../modules/characters/scores.ts';
 import { loadLimitScores } from '../modules/inventory/limitScores.ts';
 import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
-import { atHandLines } from '../modules/inventory/packView.ts';
-import { hasModeButton, modeLine, modeState, weaponModesOf } from '../modules/inventory/weaponModes.ts';
-import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { bonusWords } from '../modules/characters/hp.ts';
 import { hpSegments } from '../modules/characters/play.ts';
-
-/**
- * A weapon's mode in use for the GM's list (ah-3), or nothing for a weapon without a mode button. Read from the item
- * as the campaign has it now (lineInPlay: a mode a pack update added reaches a bow already owned; F27).
- */
-function modeWords(line: InventoryLine, lines: readonly InventoryLine[], setting: CampaignSetting | null): string {
-  const modes = weaponModesOf(lineInPlay(setting, line).details);
-  return hasModeButton(modes) ? modeLine(modeState(modes, line.modeId ?? null, lines, line.actorId)) : '';
-}
 import { Dialog } from '../ui/Dialog.tsx';
 import { HpBar, LightSymbol } from '../ui/parts.tsx';
-import { lineInPlay } from './lineInPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useCharacterLight } from './LightSection.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
@@ -135,7 +121,6 @@ export function CharacterOverview({
     return readCarried({ campaign: characterLoad(rules, encumbranceModeOf(settings), character.id, treasureSwitch), lines, carrierId: character.id, purse, scores }).load;
   }, [lines, character.id, rules, settings, treasureSwitch, purse, scores]);
   const speed = load.mode === 'coin' || load.mode === 'slot' ? (load.tier?.movement ?? null) : null;
-  const atHand = setting ? atHandLines(lines.filter((l) => l.approval === 'approved'), setting.charges) : [];
   const hp = showHp ? hpWords(character.hpCurrent, character.hpMax) : null;
   const bar = hp !== null && character.hpMax !== null ? hpSegments(character.hpCurrent, character.hpMax) : null;
   // Past 20 segments the rule gives one continuous bar (one fill a whole most): drawn whole, not as one pip.
@@ -194,17 +179,6 @@ export function CharacterOverview({
           <CharacterStatuses db={db} user={user} book={statuses.book} character={character} onChanged={statuses.reload} list />
         </div>
 
-        {atHand.length > 0 && (
-          <div className="overview__part">
-            <h3 className="label">At hand</h3>
-            <ul className="overview__list">
-              {atHand.map((l) => (
-                // The weapon's chosen mode, as stored (Design on #569: the GM reads it too): "Reed bow, Quiver: Reed arrows ×18".
-                <li key={l.id}>{[l.qty > 1 ? `${l.name} ×${l.qty}` : l.name, modeWords(l, lines, setting)].filter(Boolean).join(', ')}</li>
-              ))}
-            </ul>
-          </div>
-        )}
       </div>
     </Dialog>
   );

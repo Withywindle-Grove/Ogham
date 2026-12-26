@@ -1,21 +1,21 @@
 // @vitest-environment jsdom
 // Two weapons in hand from the item sheet (sitting C of the fixes loop 3: sc-3, sc-4; ruling fx3-11, #822), beside
-// twoWeapons.test.tsx and twoWeaponsUndo.test.tsx (At hand's Wield). On the shared P1 character (Brannoch, the reed spear
-// in hand, the eel knife pinned to At hand), against the stand-in database. Invented names only (hard rule 2).
+// twoWeapons.test.tsx and twoWeaponsUndo.test.tsx (a pinned row's Wield). On the shared P1 character (Brannoch, the reed
+// spear in hand, the eel knife pinned to the Player tab), against the stand-in database. Invented names only (hard rule 2).
 // What it checks, in plain words:
-//   (The sheet's Hold is Move to's "In hand" since LR-7, #1028; a radio row since ff-7.)
-//   1. The item sheet's Hold on a two-handed knife puts the spear away, as At hand's Wield does; the toast names the
+//   (The sheet is the thing's pop-up on the Pack tab, and its Hold is the place "In hand" there: #1875, #1887.)
+//   1. The item sheet's Hold on a two-handed knife puts the spear away, as a pinned row's Wield does; the toast names the
 //      spear ("Eel knife in hand; Reed spear put away"), and its Undo brings back what was in hand.
 //   2. The log's Undo of that Hold leaves the same state as the toast's, and the log's line names the spear too.
 //   3. Hold on a one-handed knife beside the spear keeps both in hand, and no toast speaks of a put-away.
 //   4. The equip warning's "anyway" and its offer follow the same rule: either way the spear is put away; the offer's
 //      shield comes off as before, and "anyway" puts the held shield away with the spear (#1876), one Undo for both.
-//   5. At hand's Wield's toast names the weapon it put away (sc-4).
+//   5. The toast of Wield on a pinned row names the weapon it put away (sc-4).
 //   6. What the warning's offer takes off counts for no hands: a weapon that fits beside the new one stays (#1021, #1098).
 //   7. The toast's Undo after the offer brings back what the hands rule put away; what the offer took off is a change of
 //      its own in the log and stays off (#1021, item 3).
-//   8. With two things in hand and a one-handed knife, the sheet and At hand's Wield ask which one goes (#1876), a shield
-//      too; nothing changes before the pick, only the one picked is put away, and one Undo brings it back.
+//   8. With two things in hand and a one-handed knife, the sheet and a pinned row's Wield ask which one goes (#1876), a
+//      shield too; nothing changes before the pick, only the one picked is put away, and one Undo brings it back.
 //   9. After a warning is passed "anyway", the question still comes, and the warning goes once it is answered.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
@@ -47,7 +47,7 @@ beforeEach(async () => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
@@ -82,7 +82,7 @@ async function opened() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-  expect(await screen.findByRole('region', { name: 'At hand' })).toBeTruthy();
+  expect(await screen.findByRole('region', { name: 'Pinned' })).toBeTruthy();
   await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
   await settle();
   return user;
@@ -107,7 +107,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
   it('Hold on a two-handed knife puts the spear away, says so, and the toast’s Undo brings it back', async () => {
     knifeHands(2);
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(await screen.findByRole('button', { name: 'In hand' }));
     expect(await screen.findByText('Eel knife in hand; Reed spear put away')).toBeTruthy();
     expect(inHandNow()).toEqual({ spear: false, knife: true });
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
@@ -118,7 +118,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
   it('the log’s Undo of that Hold leaves the same state, and its line names the spear', async () => {
     knifeHands(2);
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(await screen.findByRole('button', { name: 'In hand' }));
     await waitFor(() => expect(inHandNow()).toEqual({ spear: false, knife: true }));
     const { entry, words } = await logLine('inventory.equip');
     expect(entry.events).toHaveLength(2);
@@ -132,7 +132,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
   // Purpose 3.
   it('Hold on a one-handed knife keeps the spear in hand, with no put-away toast', async () => {
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(await screen.findByRole('button', { name: 'In hand' }));
     await waitFor(() => expect(inHandNow()).toEqual({ spear: true, knife: true }));
     await settle();
     expect(screen.queryByText(/put away/)).toBeNull();
@@ -144,7 +144,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
     knifeHands(2);
     shieldAndWarning();
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(await screen.findByRole('button', { name: 'In hand' }));
     await screen.findByText('Eel knife needs both hands.');
     await user.click(screen.getByRole('button', { name: /anyway/i }));
     expect(await screen.findByText('Eel knife in hand; Reed spear and Reed shield put away')).toBeTruthy();
@@ -155,11 +155,11 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
   });
 
   // Purpose 8.
-  it.each(['the item sheet', 'At hand’s Wield'])('%s asks which of two things goes, and only that one does', async (from) => {
+  it.each(['the item sheet', 'a pinned row’s Wield'])('%s asks which of two things goes, and only that one does', async (from) => {
     shieldAndWarning();
     const user = from === 'the item sheet' ? await knifeSheet() : await opened();
-    if (from === 'the item sheet') await user.click(await screen.findByRole('radio', { name: 'In hand' }));
-    else await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Wield Eel knife' }));
+    if (from === 'the item sheet') await user.click(await screen.findByRole('button', { name: 'In hand' }));
+    else await user.click(within(screen.getByRole('region', { name: 'Pinned' })).getByRole('button', { name: 'Wield Eel knife' }));
     const question = await screen.findByRole('dialog', { name: 'Both hands full. Which do you replace?' });
     expect(within(question).getAllByRole('button').map((b) => b.textContent)).toEqual(['✕', 'Reed spear', 'Reed shield']);
     expect(allInHand()).toEqual({ spear: true, knife: false, shield: true });
@@ -176,7 +176,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
     shieldAndWarning();
     world.tables.library_entries.push({ id: 'entry-warn-crowded', pack_id: 'pack-p1-fen', kind: 'hook', pack_entry_id: 'warn-crowded', name: 'warn-crowded', data: { id: 'warn-crowded', name: 'warn-crowded', kind: 'warn', when: 'equip', test: 'equipped.hand != null', message: 'The hands are full.' } });
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(await screen.findByRole('button', { name: 'In hand' }));
     await user.click(await screen.findByRole('button', { name: 'Do it anyway' }));
     await user.click(await screen.findByRole('button', { name: 'Reed spear' }));
     await waitFor(() => expect(allInHand()).toEqual({ spear: false, knife: true, shield: true }));
@@ -189,7 +189,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
     knifeHands(2);
     shieldAndWarning();
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(await screen.findByRole('button', { name: 'In hand' }));
     await user.click(await screen.findByRole('button', { name: 'Stow the Reed shield' }));
     expect(await screen.findByText('Eel knife in hand; Reed spear put away')).toBeTruthy();
     expect({ ...inHandNow(), shield: lineOf('line-p1-shield').equipped }).toEqual({ spear: false, knife: true, shield: false });
@@ -201,7 +201,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
     world.tables.inventory_lines.push({ ...spear, id: 'line-p1-hook', name: 'Boat hook', pinned: false, source_pack_id: null, source_entry_id: null });
     world.tables.library_entries.push({ id: 'entry-warn-crowded', pack_id: 'pack-p1-fen', kind: 'hook', pack_entry_id: 'warn-crowded', name: 'warn-crowded', data: { id: 'warn-crowded', name: 'warn-crowded', kind: 'warn', when: 'equip', test: 'equipped.hand != null', message: 'The hands are full.', offer: 'swap' } });
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(await screen.findByRole('button', { name: 'In hand' }));
     await user.click(await screen.findByRole('button', { name: 'Swap for the Reed spear' }));
     await waitFor(() => expect(inHandNow()).toEqual({ spear: false, knife: true }));
     await settle();
@@ -214,7 +214,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
     knifeHands(2);
     shieldAndWarning();
     const user = await knifeSheet();
-    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(await screen.findByRole('button', { name: 'In hand' }));
     await user.click(await screen.findByRole('button', { name: 'Stow the Reed shield' }));
     await screen.findByText('Eel knife in hand; Reed spear put away');
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
@@ -223,10 +223,10 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
   });
 
   // Purpose 5.
-  it('At hand’s Wield names the weapon it put away', async () => {
+  it('Wield on a pinned row names the weapon it put away', async () => {
     knifeHands(2);
     const user = await opened();
-    await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Wield Eel knife' }));
+    await user.click(within(screen.getByRole('region', { name: 'Pinned' })).getByRole('button', { name: 'Wield Eel knife' }));
     expect(await screen.findByText('Eel knife in hand; Reed spear put away')).toBeTruthy();
   });
 });

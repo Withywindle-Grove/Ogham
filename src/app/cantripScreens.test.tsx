@@ -470,13 +470,13 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
     expect(await group().findByRole('button', { name: /^Reed whistle, 1 of 2 left today/ })).toBeTruthy();
   });
 
-  // Purpose (magic loop review, finding 2): a glimmer pinned At hand reads as the Magic tab reads it: ready, its uses a
+  // Purpose (magic loop review, finding 2): a glimmer pinned to the Player tab reads as the Magic tab reads it: ready, its uses a
   // day counted ("Ready, 2 of 2 left", never "Not ready today"); its Cast spends one, and with none left says why.
-  it('a pinned glimmer At hand: ready with its uses a day; Cast spends one', async () => {
+  it('a pinned glimmer on the Player tab: ready with its uses a day; Cast spends one', async () => {
     const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 2, pins: [{ kind: 'spell', key: 'reed-whistle' }] });
     await openTab(user, 'Player');
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    const block = () => within(atHand).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
+    const pinned = await screen.findByRole('region', { name: 'Pinned' });
+    const block = () => within(pinned).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
     await waitFor(() => expect(block().textContent).toContain('Ready, 2 of 2 left'));
     await user.click(within(block()).getByRole('button', { name: 'Cast Reed whistle' }));
     await waitFor(() => expect(block().textContent).toContain('Ready, 1 of 2 left'));
@@ -488,13 +488,13 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
     expect(play().spells_cast).toEqual({ '0:reed-whistle': 2 });
   });
 
-  // Purpose (sitting C, M6): a glimmer pinned At hand with no uses a day reads "At will", the tab's word, with no count
+  // Purpose (sitting C, M6): a glimmer pinned to the Player tab with no uses a day reads "At will", the tab's word, with no count
   // (never "Ready, 1 of 1 left"), and its Cast still casts, with no toast.
-  it('a pinned glimmer with no uses a day reads "At will" At hand, no count', async () => {
+  it('a pinned glimmer with no uses a day reads "At will" on the Player tab, no count', async () => {
     const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], pins: [{ kind: 'spell', key: 'reed-whistle' }] });
     await openTab(user, 'Player');
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    const block = () => within(atHand).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
+    const pinned = await screen.findByRole('region', { name: 'Pinned' });
+    const block = () => within(pinned).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
     await waitFor(() => expect(block().textContent).toContain('At will'));
     expect(block().textContent).not.toMatch(/left|Ready/);
     await user.click(within(block()).getByRole('button', { name: 'Cast Reed whistle' }));

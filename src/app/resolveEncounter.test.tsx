@@ -18,7 +18,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import type { TreasureToGive } from './EncounterPanel.tsx';
 import { foesOnCard, foesXpAskOf, type FoesXpAsk } from './foesXpAsk.ts';
-import { PackScreen } from './PackScreen.tsx';
+import { WhosePack } from './packPage/WhosePack.tsx';
 import { EYES_UNREAD } from './PlaceBook.tsx';
 import { ResolveEncounter, type ResolveEncounterProps } from './ResolveEncounter.tsx';
 import { NOT_REOPENED, REOPEN_UNREAD } from './useEncounterTreasure.tsx';
@@ -748,9 +748,10 @@ describe("Resolve encounter on the GM's Scene", () => {
     cleanup();
     render(
       <ToastHost>
-        <PackScreen db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } } as CurrentUser} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} carrierId={null} />
+        <WhosePack db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } } as CurrentUser} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} onChanged={() => undefined} onPlayer={() => undefined} />
       </ToastHost>,
     );
+    await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Party Stash' }));
     await user.click(await screen.findByRole('button', { name: /^A shell comb/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'A shell comb' }));
     await user.click(await sheet.findByRole('switch', { name: 'Show players: Calm' }));

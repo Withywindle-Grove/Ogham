@@ -28,7 +28,7 @@ const SEND_ALL = 'Send all to party stash';
 
 async function open(page: Page, scheme: 'light' | 'dark', who: 'gm' | 'player', b15: '' | 'sent' | 'shown') {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.goto(`/layout.html?as=${who}&placePage=wreck&session=running${b15 ? `&b15=${b15}` : ''}`);
+  await page.goto(`/layout.html?as=${who}&placePage=wreck&session=running&new=pack${b15 ? `&b15=${b15}` : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
 }
 
@@ -78,7 +78,7 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, 'hm4-pack', size.width, scheme);
         // The row in the list (the find card, first on a phone since K20b, names it too, and its lines are not taps).
-        await page.locator('.pack__list').getByText(NAME).first().click();
+        await page.locator('.pack-page .thing-row').getByText(NAME).first().click();
         await expect(page.getByText(/burns no oil/).first()).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, 'hm4-sheet', size.width, scheme);

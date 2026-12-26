@@ -12,6 +12,7 @@ import { gmReferenceForPlayers, panelOpenToPlayers, PATRON_GM_FIELDS, playerFaci
 import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
+import { figuresWithBonus } from '../modules/inventory/lineItem.ts';
 import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { mayReadAsset, mayReadAssetRow, type AssetReader } from './fakeDb/assets.ts';
@@ -4880,7 +4881,10 @@ export function createFakeDb(): FakeWorld {
         for (const block of ['weapon', 'armour']) {
           const part = whole[block] as Row | undefined;
           const picked = part ? Object.fromEntries(['magicBonus', 'bonusVs'].filter((k) => k in part).map((k) => [k, part[k]])) : {};
-          if (Object.keys(picked).length > 0) data[block] = { ...((data[block] as Row) ?? {}), ...picked };
+          // …_fix_2208_old_bonus.sql: a figure from before the setting split the bonus out of it becomes the plain one.
+          const mine = isObject(data[block]) ? data[block] : {};
+          const plain = part ? Object.fromEntries(figuresWithBonus(block, mine, part).map((k) => [k, part[k]])) : {};
+          if (Object.keys(picked).length > 0) data[block] = { ...mine, ...plain, ...picked };
         }
       }
       if (told.includes('cursed') && whole && 'cursed' in whole) data.cursed = whole.cursed;

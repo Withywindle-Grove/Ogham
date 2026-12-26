@@ -26,6 +26,8 @@
 //      Scene's slice: the hosted sheet there is off the store, so the save itself asks for the read.
 //  11. A use given back on an ability's page (#2210) reads the Scene's slice and the Player tab's once each, and the
 //      pinned row at the left shows the new count.
+//  12. After another person's change the left reads the campaign's settings once, not for the log and again for the lines (#1850; the
+//      speed gate's 6 requests at a turn).
 import { useMemo } from 'react';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
@@ -211,6 +213,34 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
     expect(reads.rpc('player_tab_for_players')).toBe(1);
     // The change itself is made: the knife is in hand.
     expect(world.tables.inventory_lines.find((l) => l.name === 'Eel knife')!.equipped).toBe(true);
+  });
+
+  // Purpose 12.
+  it('reads the campaign’s settings once for the left after the GM’s change', async () => {
+    await withBrannoch();
+    numberedTicks(world, campaignOf());
+    const hpMax = Number(world.tables.actors.find((a) => a.id === brannoch)!.hp_max);
+    world.tables.sheet_changes.push({
+      id: 'change-hp', campaign_id: campaignOf(), actor_id: brannoch, requester_id: sam, field: 'hpMax', label: 'Max HP', from_value: hpMax, to_value: hpMax + 4,
+      status: 'waiting', reason: '', answered_by: null, answered_at: null, undone: false, version: 1, created_by: sam, created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z',
+    });
+    await open(sam);
+    await opened();
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    let settings = 0;
+    vi.spyOn(world.db, 'from').mockImplementation(((t: string) => {
+      if (t === 'campaigns' && (new Error().stack ?? '').includes('/useLeftPack.tsx')) settings++;
+      return from(t);
+    }) as never);
+    world.signInAs(gm);
+    await act(async () => {
+      await world.db.rpc('answer_sheet_change', { change: 'change-hp', approve: true, seen_version: 1 });
+    });
+    world.signInAs(sam);
+    await waitFor(() => expect(document.querySelector(`[aria-label*="of ${hpMax + 4}"]`)).not.toBeNull());
+    await settle();
+    await settle();
+    expect(settings).toBe(1);
   });
 
   // Purpose 9.

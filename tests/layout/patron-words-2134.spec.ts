@@ -100,8 +100,7 @@ for (const size of SIZES) {
       test(`3, 6. "Circle" on the full sheet (${size.name}, ${scheme})`, async ({ page }) => {
         await openWren(page, scheme, 'magicTab=1&patronKind=circle');
         await openTab(page, 'Player');
-        // On a wide screen the sheet's rows stand on the Player tab; upright and on a phone the menu opens them.
-        if (size.width < 1024) await openFullSheetFromMenu(page);
+        await openFullSheetFromMenu(page);
         const section = page.getByRole('region', { name: 'Circle', exact: true });
         await section.scrollIntoViewIfNeeded();
         await expect(section).toContainText(NAME);

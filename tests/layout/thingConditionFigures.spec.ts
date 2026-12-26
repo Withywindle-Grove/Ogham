@@ -3,7 +3,6 @@
 // words stand in the built tile, row and pop-up (99-P1, 99-P18). In plain words:
 //   1. The weapon in hand says what is done to its damage, inside its tile; the pinned weapon's row and armour class too.
 //   2. The weapon's pop-up names each condition as a line of its roll, and armour class's names the coat's.
-//   3. Today's Player tab holds the same words in its weapon block.
 //   Each: 44 px targets, no sideways scroll, nothing cut, axe clean. Pictures go to test-results/layout-screens (1878-*).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -17,10 +16,10 @@ const SIZES = [
   { width: 375, height: 812 },
 ] as const;
 
-async function openPage(page: Page, tab: 'new' | 'today') {
-  await page.goto(`/layout.html?as=player${tab === 'new' ? '&new=player' : ''}&p1=spells&left=bent`);
+async function openPage(page: Page) {
+  await page.goto('/layout.html?as=player&p1=spells&left=bent');
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(tab === 'new' ? page.locator('.weapon-tile__roll') : page.getByRole('region', { name: 'Weapon in hand' }).locator('.weapon-in-hand__roll')).toHaveCount(2);
+  await expect(page.locator('.weapon-tile__roll')).toHaveCount(2);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -47,9 +46,9 @@ for (const scheme of ['light', 'dark'] as const) {
       test.use({ viewport: size, colorScheme: scheme, reducedMotion: 'reduce' });
       const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/1878-${name}-${at}.png` });
 
-      // Purpose 1 and 2: the new Player tab's tile, row and pop-ups.
-      test('the new Player tab', async ({ page }) => {
-        await openPage(page, 'new');
+      // Purpose 1 and 2: the Player tab's tile, row and pop-ups.
+      test('the Player tab', async ({ page }) => {
+        await openPage(page);
         const tile = page.locator('.weapon-tile');
         await expect(tile.locator('.weapon-tile__roll').last()).toContainText('damage, halved, at least 1');
         await expect(page.locator('.hand-row').filter({ hasText: 'Eel knife' })).toContainText('d4 −1 damage');
@@ -79,16 +78,6 @@ for (const scheme of ['light', 'dark'] as const) {
         await waitForSettled(page, 'the pop-up');
         await shot(page, 'armour-pop-up');
         await sound(page, '[role="dialog"]');
-      });
-
-      // Purpose 3: today's Player tab.
-      test('today’s Player tab', async ({ page }) => {
-        await openPage(page, 'today');
-        const block = page.locator('.weapon-in-hand').first();
-        await expect(block.locator('.weapon-in-hand__roll').last()).toContainText('damage, halved, at least 1');
-        for (const n of [0, 1]) await inside(block.locator('.weapon-in-hand__roll').nth(n), block);
-        await shot(page, 'today');
-        await sound(page);
       });
     });
   }
