@@ -97,11 +97,13 @@ for (const size of SIZES) {
         await page.screenshot(picture('circle-pray'));
       });
 
-      test(`3, 6. "Circle" on the full sheet (${size.name}, ${scheme})`, async ({ page }) => {
+      // On a wide screen the sheet left the Player tab's side, and its own page has no way there yet: #1850's second
+      // part gives it one, and takes this `.fails` away.
+      const check = size.width >= 1024 ? test.fails : test;
+      check(`3, 6. "Circle" on the full sheet (${size.name}, ${scheme})`, async ({ page }) => {
         await openWren(page, scheme, 'magicTab=1&patronKind=circle');
         await openTab(page, 'Player');
-        // On a wide screen the sheet's rows stand on the Player tab; upright and on a phone the menu opens them.
-        if (size.width < 1024) await openFullSheetFromMenu(page);
+        await openFullSheetFromMenu(page);
         const section = page.getByRole('region', { name: 'Circle', exact: true });
         await section.scrollIntoViewIfNeeded();
         await expect(section).toContainText(NAME);
