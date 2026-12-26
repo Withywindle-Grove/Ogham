@@ -117,6 +117,7 @@ import {
   advancementOf,
 } from "../modules/characters/advancement.ts";
 import { campaignChoices, weaponSetup } from "./weaponSetup.ts";
+import { weaponSkillsDetail } from "./weaponSkillsDetail.ts";
 import { ownedByWeaponSkills } from "../modules/characters/weaponSkills.ts";
 import { languageList } from "../modules/characters/creationGuide.ts";
 import { detailPages, wholeEntry, type DetailPages, type WholeEntry } from "../modules/characters/detailPages.ts";
@@ -214,7 +215,7 @@ import { kindredOfCharacter } from "./KindredTables.tsx";
 import { detailLines, detailsOf } from "../modules/characters/kindredTables.ts";
 import { stepTitle } from "../modules/characters/creationGuide.ts";
 import { STEP_TITLES } from "../modules/characters/creationSteps.ts";
-import { useWornGear } from "./EquipWarning.tsx";
+import { useWornGear, weaponRulesIn } from "./EquipWarning.tsx";
 import { FormSwitch } from "./FormSwitch.tsx";
 import {
   entriesInPlay,
@@ -222,6 +223,7 @@ import {
   fieldsOffFor,
 } from "../modules/library/optionGate.ts";
 import { entryByRef, resolveReplaced, idsOfRef } from "../modules/library/stack.ts";
+import { plainTrimmed } from '../modules/library/linkMarks.ts';
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -977,6 +979,7 @@ export function CharacterSheet({
         load={load}
         acOverride={acOverride}
         usesSpent={usesSpent}
+        formId={formId}
         prepared={prepared}
         formSwitch={formSwitch}
         onClearAc={
@@ -1227,6 +1230,7 @@ function SheetView({
   load = null,
   acOverride = null,
   usesSpent = {},
+  formId = null,
   prepared = [],
   formSwitch = null,
   onClearAc,
@@ -1284,6 +1288,8 @@ function SheetView({
   onClearAc?: () => void;
   /** The uses spent by ability name (the play state), in words on its row. */
   usesSpent?: Readonly<Record<string, number>>;
+  /** The class form the character is in (eq-8), for the class's verdict on a weapon. */
+  formId?: string | null;
   /** The spells prepared (the play state), for the Magic section's Prepared tab (sr-4). */
   prepared?: readonly PreparedSpell[];
   /** The waiting lines, at the top of the sheet above both columns. */
@@ -2035,7 +2041,7 @@ function SheetView({
   // with an ⓘ that says the general rule once, and then no save's sheet says it (l5b-6); with no line or no rule, no ⓘ
   // and each sheet keeps the rule as before. The Player tab, the full sheet's page and the GM's view alike.
   const savesGeneral = savesGeneralRule(rulesSets);
-  // What a save's sheet reads (FigureSheets.tsx `saveSheetInput`), shared with the Magic tab's Spell save (84-R1).
+  // What a save's sheet reads (FigureSheets.tsx `saveSheetInput`).
   const saveSheet = setting ? saveSheetInput(setting, character, figures) : null;
   const saveTiles = (across?: number) => (
     <SaveTiles
@@ -2755,6 +2761,7 @@ function SheetView({
             more: moreLanguages(setting, character, fieldDefs, values, scores),
           }
         : null,
+      weaponSkills: weaponSkillsDetail(setting, character, { formId, weaponRules: setting && weaponRulesIn(setting) }),
       fields: [
         ...(secondaryField ? [row({ key: secondaryField.key, label: secondaryField.label, value: shown(secondaryField.key) })] : []),
         ...detailFieldRows.filter((r) => !fillsHitDice(r.key)).map(row),
@@ -3039,7 +3046,7 @@ export function firstSentence(text: string): string {
 export function literacySentence(value: unknown): string {
   // Words only: a checkbox's true or a number is no sentence (the review of #910).
   if (typeof value !== "string") return "";
-  const words = value.trim();
+  const words = plainTrimmed(value);
   if (!words || words === "—" || !/\p{L}/u.test(words)) return "";
   const capital = words.charAt(0).toUpperCase() + words.slice(1);
   return /[.!?]$/.test(capital) ? capital : `${capital}.`;
@@ -3069,15 +3076,15 @@ export function literacyLine(
       break;
     }
   }
-  let words = "";
+  let words: string;
   if (isPlainRecord(note)) {
     const found = Object.entries(note).find(
       ([k, v]) =>
         k.trim().toLowerCase() === value.trim().toLowerCase() &&
         typeof v === "string",
     );
-    words = found ? String(found[1]).trim() : "";
-  } else if (typeof note === "string") words = note.trim();
+    words = found ? plainTrimmed(found[1]) : "";
+  } else words = plainTrimmed(note);
   if (!words) return "";
   const sentence = firstSentence(words);
   return `Literacy: ${value}, ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`;

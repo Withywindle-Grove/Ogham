@@ -6,6 +6,7 @@ import { expect } from 'vitest';
 import { loadCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
 import { addSpellBook, markSpellBook, putSpellInBook, renameSpellBook, setSpellBook, spellsAtHand, takeSpellFromBook, type SpellBookVolume } from '../../modules/characters/spellBook.ts';
+import { loadRestActors } from '../../modules/characters/restLoad.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
@@ -74,6 +75,17 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: 'a spell is taken out of a book by its id with blanks around it, as it is put in',
+    mirrors,
+    async run(ctx) {
+      const { wren, first } = await mage(ctx);
+      await ctx.as('gm', putSpellInBook, { character: wren, bookId: first, spell: ' reed-hum\u00a0' });
+      await ctx.as('gm', takeSpellFromBook, { character: wren, bookId: first, spell: '\u00a0glimmer ' });
+      expect(await now(ctx, wren), ctx.side).toEqual({ books: { 'Spell book': ['mire-lamp', 'reed-hum'] }, list: ['mire-lamp', 'reed-hum'] });
+      await expect(ctx.as('gm', takeSpellFromBook, { character: wren, bookId: first, spell: ' ' }), ctx.side).rejects.toThrow('Which spell?');
+    },
+  },
+  {
     says: 'a new spell goes into the first book neither lost nor destroyed, else into the first book; the spells of a lost book stay known and are not at hand',
     mirrors,
     async run(ctx) {
@@ -85,6 +97,10 @@ export const scenarios: Scenario[] = [
       const asRead = await ctx.read('playerA', (db: Db) => loadCharacter(db, wren.id));
       expect(asRead?.spellBook, ctx.side).toEqual(['glimmer', 'mire-lamp', 'reed-hum']);
       expect(spellsAtHand(asRead?.spellBooks), ctx.side).toEqual(['reed-hum']);
+      // The GM's rest reads the same books (#2204).
+      const [resting] = (await ctx.read('gm', (db: Db) => loadRestActors(db, [wren.id]))) ?? [];
+      const atRest = Object.fromEntries((resting?.spellBooks ?? []).map((b) => [b.name, [b.state, b.spells]]));
+      expect(atRest, `at a rest (${ctx.side})`).toEqual({ 'Spell book': ['lost', ['glimmer', 'mire-lamp']], [FIELD]: [null, ['reed-hum']] });
 
       await ctx.as('gm', markSpellBook, { character: wren, bookId: second, state: 'destroyed' });
       await setList(ctx, wren, ['glimmer', 'mire-lamp', 'reed-hum', 'mud-wink']);

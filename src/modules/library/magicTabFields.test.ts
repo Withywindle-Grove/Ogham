@@ -47,8 +47,8 @@ describe("the Magic tab's pack fields (#1738)", () => {
   // pack's own item; a word the kind leaves out, a symbol the setting lacks, and no patron at all read as the app's own.
   it("gives a patron's words and icons, the app's own where the pack has none", () => {
     const from = { rulesSets: [{ patronKinds: [{ id: 'god' }, CIRCLE, { id: 'lost', symbolItemId: 'ex-gone' }] }], all: [{ kind: 'item', packEntryId: 'reed-token', name: 'Reed token', data: {} }] };
-    const own = { tile: 'Patron', said: 'patron', word: 'deity', disfavour: 'Deity disfavour', icons: { favoured: 'calf', disfavoured: 'oni' }, realm: 'Realm', symbol: 'Holy symbol' };
-    expect(patronWordsOf(from, { kind: 'circle' })).toEqual({ tile: 'Circle', said: 'circle', word: 'circle', disfavour: 'Silence', icons: { favoured: 'sun', disfavoured: 'moon' }, realm: 'Water', symbol: 'Reed token' });
+    const own = { tile: 'Patron', said: 'patron', word: 'deity', disfavour: 'Deity disfavour', disfavourRuleId: '', icons: { favoured: 'calf', disfavoured: 'oni' }, realm: 'Realm', symbol: 'Holy symbol' };
+    expect(patronWordsOf(from, { kind: 'circle' })).toEqual({ tile: 'Circle', said: 'circle', word: 'circle', disfavour: 'Silence', disfavourRuleId: 'circle-disfavour', icons: { favoured: 'sun', disfavoured: 'moon' }, realm: 'Water', symbol: 'Reed token' });
     expect(patronWordsOf(from, { kind: 'lost' })).toEqual({ ...own, disfavour: 'Disfavour' });
     expect(patronWordsOf({ rulesSets: [], all: [] }, { kind: 'circle' })).toEqual(own);
     // No patron to read: never the first kind's words.
@@ -149,5 +149,19 @@ describe("the Magic tab's pack fields (#1738)", () => {
     expect(pack.downtime).toEqual({ activities: [RESEARCH] });
     expect(pack.warnings).toHaveLength(2);
     expect(JSON.stringify(withStoredLists(pack.meta.extra, pack))).not.toContain('The vault');
+  });
+
+  // Purpose: every member can read what is stored, so no link mark is left in it, whose kind and id would tell what the
+  // words don't: not in a text, a list, a field's name, a mark in another's label or one that never closed; a value that
+  // is no text stays, also where the section has no activities. One note says so, however many marks there are.
+  it('stores the words of a downtime’s link marks, and no mark, and says so once', () => {
+    const study = { id: 'study', name: 'Study with [[npc:tom-q7|Old Tom]]', costs: [{ amount: 5 }], tips: ['At [[place:q7-weir]]', '[[npc:tom-q7|the man of the [[place:q7-weir|weir]] house]]'], '[[table:q7-list|Notes]]': { text: 'Ask [[npc: q7-tom' } };
+    const plain = { id: 'study', name: 'Study with Old Tom', costs: [{ amount: 5 }], tips: ['At q7 weir', 'the man of the weir house'], Notes: { text: 'Ask ' } };
+    const pack = read({ downtime: { activities: [study], note: 'See [[rule:q7-rest|Rest]]' } });
+    expect(pack.downtime).toEqual({ activities: [plain], note: 'See Rest' });
+    expect(pack.warnings).toEqual(['downtime: its link marks were kept as plain words, because every player can read this section.']);
+    expect(JSON.stringify(withStoredLists(pack.meta.extra, pack))).not.toContain('[[');
+    expect(read({ downtime: { lodgings: [{ name: '[[place:q7-inn|The inn]]', rate: 2 }] } }).downtime).toEqual({ lodgings: [{ name: 'The inn', rate: 2 }] });
+    expect(read({ downtime: { activities: 'none', note: '[[rule:q7-rest|Rest]]' } }).downtime).toEqual({ note: 'Rest' });
   });
 });

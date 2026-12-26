@@ -27,6 +27,7 @@ import { useLinkDetails } from './LinkedNote.tsx';
 import { bundleOf, copyOf, forSale } from './itemCopy.ts';
 import type { ShopBuy, ShopMode } from './shopMode.ts';
 import { tappedButton } from '../ui/onScreen.ts';
+import { plainTrimmed } from '../modules/library/linkMarks.ts';
 
 /** Two taps this close (ms) are one buy. */
 const DOUBLE_TAP = 400;
@@ -181,7 +182,7 @@ export function AddItem({
       // The stock row (cs-21, picture creation/final 21-F5): the name opens its entry (R3-10); what it is and its weight,
       // the price at the right; Buy buys one at once, or opens the count screen for a thing that stacks. The source is
       // in the entry.
-      const blurb = typeof entry.data.blurb === 'string' ? entry.data.blurb.trim().replace(/\.$/, '') : '';
+      const blurb = plainTrimmed(entry.data.blurb).replace(/\.$/, '');
       const weight = amount ? (bySlots ? amount : `${amount}' weight`) : '';
       return (
         <StockRow

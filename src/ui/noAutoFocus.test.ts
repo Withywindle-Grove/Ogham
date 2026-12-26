@@ -60,8 +60,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // tapped or tabbed to, so never a field the cursor wasn't in already.
   '/src/ui/Dialog.tsx': 4,
   // The open book on a phone (#2135): a section opens in the contents' place, so the button tapped has gone: on to the
-  // way back, and from there to the section that was read; both buttons, only after the tap.
-  '/src/ui/OpenBook.tsx': 1,
+  // way back, and from there to the section that was read; both buttons, only after the tap. And its pages with words on
+  // both sides (#2136): the page's own box, as the chevron tapped may have gone; never a field.
+  '/src/ui/OpenBook.tsx': 2,
   // ⋯ back to its button as its small panel closes on Escape: a button (the Sheet's is the Dialog's own rule now). And
   // (audit fix 3c on #85) the panel's first item when ⋯ is opened from the keyboard: a menu button or link, never a field.
   '/src/ui/MoreMenu.tsx': 2,
@@ -127,8 +128,14 @@ const FOCUS_CALLS: Record<string, number> = {
   // A door's pop-up (#1793): the card itself as it opens, never a field: an Enter still held from the map's door would
   // else tap its first button.
   '/src/ui/DoorPopUp.tsx': 1,
+  // After the GM marks a spell book (#1000): the book's name, a button, since the mark tapped goes with the change; only
+  // after the tap, never on open and never a field (the pop-up holds none).
+  '/src/app/SpellBookSheet.tsx': 1,
   // A door tapped on the GM's map (#1793): that door's button, so that its pop-up gives the focus back there.
   '/src/ui/GmDungeonMap.tsx': 1,
+  // Memorise and Pray (#2138): the row's plus, as the minus that took the last copy out goes; a button, only after the
+  // tap, never on open and never the search.
+  '/src/app/SpellLevelsSheet.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

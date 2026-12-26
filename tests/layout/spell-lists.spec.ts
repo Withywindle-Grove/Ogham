@@ -1,5 +1,5 @@
 // A spell list as a page of the open book (specs/magic-tab.md, MGT13; mgt-45; page 104, frames 104-G3 and Q20, the
-// tablet approved by Francis 2026-12-23), opened from the Magic tab's own "Spell lists" button, in a real browser.
+// tablet approved by Francis 2026-12-23), opened from the contents of Spellcasting on the Magic tab (#2141), in a real browser.
 // Purposes, each a plain sentence:
 //   1. At five widths, light and dark, the caster's own list is open: a band for each level, the names under it in two
 //      columns, in one on a phone, each with its duration and range under it.
@@ -21,7 +21,7 @@ for (const size of SIZES) {
       test.use({ viewport: size });
 
       test(`1-3. the caster's own list by level (${at})`, async ({ page }) => {
-        const book = await openBook(page, 'Spell lists', { scheme });
+        const book = await openBook(page, 'list', { scheme });
         const list = book.getByRole('article', { name: 'Lamp lore' });
         await expect(list.getByRole('heading', { level: 4 })).toHaveText(['Level 1', 'Level 2', 'Level 3']);
         const box = async (name: string | RegExp) => (await list.getByRole('button', { name, exact: true }).boundingBox())!;
@@ -60,7 +60,7 @@ for (const size of SIZES) {
 
       for (const larger of phone ? [false, true] : [false]) {
         test(`4. messy data${larger ? ', larger text' : ''} (${at})`, async ({ page }) => {
-          const book = await openBook(page, 'Spell lists', { scheme, world: 'messy', larger });
+          const book = await openBook(page, 'list', { scheme, world: 'messy', larger });
           await sound(page, book);
           await book.getByRole('button', { name: /^Reedreed/ }).scrollIntoViewIfNeeded();
           await picture(page, `messy-list${larger ? '-larger' : ''}-${size.width}-${scheme}`);

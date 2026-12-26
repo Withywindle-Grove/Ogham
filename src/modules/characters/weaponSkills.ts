@@ -2,6 +2,7 @@
 // weaponSkills, 07 weaponProficiency). Pure: whether the step exists, what's offered (the setting's weapons the class
 // may use, grouped by category; restricted ones as reference), how many picks are allowed and unspent, the
 // specialisation, and the penalty or bonus the Attack sheet's rolls count (as-4).
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { allows } from '../inventory/equipWarnings.ts';
 import { isAmmunition } from '../../core/useWords.ts';
 import { entriesInPlay, layoutKeys, optionSpecOn, specText } from '../library/optionGate.ts';
@@ -10,7 +11,6 @@ import { signedNumber } from './modifierColumns.ts';
 import { idsOfEntry, ofKindByRef } from '../library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const int = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) ? value : null);
 
 export interface WeaponSkill {
@@ -24,6 +24,8 @@ export interface WeaponSkill {
 /** The rules set's weaponProficiency for one class category, when its option is on. */
 export interface Proficiency {
   note: string;
+  /** Its book and page, when the pack gives them. */
+  source?: string;
   start: number;
   gainEvery: number | null;
   penalty: number;
@@ -67,6 +69,7 @@ export function proficiencyFor(rulesSets: readonly Record<string, unknown>[], kl
     const cost = sp ? int(sp.cost) : null;
     return {
       note: text(wp.note),
+      ...(text(wp.source) ? { source: text(wp.source) } : {}),
       start,
       gainEvery: every !== null && every > 0 ? every : null,
       penalty: int(row.penalty) ?? 0,

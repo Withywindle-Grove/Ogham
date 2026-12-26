@@ -683,11 +683,6 @@
       "count": 11
     }
   },
-  "tests/layout/magic-tab.spec.ts": {
-    "tome/layout-open-tab": {
-      "count": 1
-    }
-  },
   "tests/layout/menuBar.spec.ts": {
     "tome/layout-open-tab": {
       "count": 1

@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { ButtonTip } from './ButtonTip.tsx';
 import { onScreen } from './onScreen.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /**
  * A blocked action's pop-up (06: never a disabled button; words, "Blocked action (pop-up)"): the button stays tappable
@@ -18,7 +19,7 @@ export function BlockedSheet({ title, why, onClose, reading = false, action }: {
   return (
     <SheetScope.Provider value>
       <Dialog label={title} onClose={onClose} reading={reading} plainTitle={reading} {...(reading && action ? { readingAction: action } : {})}>
-        {why ? <p className="blocked-sheet__why">{why}</p> : null}
+        {why ? <p className="blocked-sheet__why">{plainLinks(why)}</p> : null}
       </Dialog>
     </SheetScope.Provider>
   );

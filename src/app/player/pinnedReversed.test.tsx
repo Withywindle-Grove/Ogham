@@ -102,7 +102,7 @@ describe('a spell memorised reversed (review of PR 1320, finding 1)', () => {
   it('2. the spell sheet of a row memorised reversed is titled by the reversed name, its Cast saying it', async () => {
     const user = await wenna();
     await openTab(user, 'Magic');
-    const level = await screen.findByRole('region', { name: 'Level 1, 1 a day' });
+    const level = await screen.findByRole('region', { name: 'Spells' });
     await user.click(within(level).getByRole('button', { name: /^Unmake fear/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Make fear, 1 of 1 left today' });
     expect(within(sheet).getByRole('button', { name: 'Cast Make fear' })).toBeTruthy();
@@ -112,6 +112,6 @@ describe('a spell memorised reversed (review of PR 1320, finding 1)', () => {
     const facts = { packSpells: new Set(['unmake-fear']), lightOf: () => ({ light: 'a lamp' }), choiceOf: (spell: string) => ({ name: spell }) } as never;
     const play = { prepared: [{ spell: 'unmake-fear', level: 1, reversed: true }], spellsCast: {}, chosen: null, pins: [] } as never;
     const character = { spellBook: [], level: 1, creation: {}, classRef: null } as never;
-    expect(lightSpellsOf({ setting: { all: [] } as never, figures: { klass: null } as never, character, play, lightUnits: { turn: 10 } as never }, facts)).toEqual([]);
+    expect(lightSpellsOf({ setting: { all: [] } as never, figures: { klass: null } as never, character, play, lightUnits: { turn: 10 } as never, served: { withheld: new Set() } as never }, facts)).toEqual([]);
   });
 });

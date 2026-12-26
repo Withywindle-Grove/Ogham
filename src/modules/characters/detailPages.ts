@@ -3,13 +3,15 @@
 // An entry with a `spread` (07) reads as that alone, word for word. One without reads as the pack's own fields: its
 // words, its figures under the fields' names, its abilities, a class's restrictions (#554); no sentence of the app's.
 // Nothing here says that something is left out (hard rule 5): a patron's `cult` and its stat block are never read, so
-// not on the GM's view of the page either.
+// not on the GM's view of the page either. Weapon skills (#2212; ptb-30; 99-P37, P38) alone has labels of the app's.
 import { blurbOf, descriptionOf, languageList } from './creationGuide.ts';
 import { classHeadings, raceHeadings } from './creationSteps.ts';
 import { findLanguage, languagesRule } from './creationRules.ts';
 import type { FieldDefinition } from './fields.ts';
 import { alignmentEntry, fieldEntries, picksOf, sourceOf, spreadOf, type EntryContext, type ListedEntry } from './listEntries.ts';
+import { signedNumber } from './modifierColumns.ts';
 import { patronEntry, type Patron, type PatronNames } from './patrons.ts';
+import type { WeaponSkillModifier } from './weaponSkills.ts';
 import { readRuleText, type RuleBlock } from '../library/ruleText.ts';
 import { entryByRef } from '../library/stack.ts';
 
@@ -25,7 +27,11 @@ export interface DetailPage<V = string> {
   words: string;
   /** Under the heading: a patron's title. */
   byname?: string;
+  /** Its name is only spoken: drawn, it would repeat the row just tapped (99-P37). */
+  unnamed?: true;
   blocks: RuleBlock[];
+  /** The pack's rule, under a thin line below the blocks (99-P37); never empty. */
+  rule?: RuleBlock[];
   /** Its book and page; '' for none. */
   source: string;
   /** The pack its words are from: its own tables and links are found first. */
@@ -218,6 +224,49 @@ interface LanguagesInput {
   more: number;
 }
 
+export interface WeaponSkillsInput {
+  /** The pack's word for the step, else "Weapon skills". */
+  label: string;
+  /** Each weapon picked, with what the attack counts for it; null for one typed by hand, which has no item to read. */
+  picks: readonly { name: string; modifiers: readonly WeaponSkillModifier[] | null }[];
+  /** What the attack counts for a weapon not picked; empty when the pack has no penalty. */
+  unpicked: readonly WeaponSkillModifier[];
+  /** Choices left; under 0 when the level or the rule changed after they were made. */
+  toChoose: number;
+  /** The pack's own words: the rule, then the one on specialising while that is on. */
+  notes: readonly string[];
+  source: string;
+  packId: string | null;
+}
+
+/** "+2 to hit, +1 damage": a figure and its unit never part at a line's end. */
+const figuresOf = ({ attack, damage }: WeaponSkillModifier) =>
+  [attack !== 0 ? `${signedNumber(attack)}\u00a0to\u00a0hit` : '', damage !== 0 ? `${signedNumber(damage)}\u00a0damage` : ''].filter(Boolean).join(', ');
+
+/** "Specialised, +2 to hit; not your class’s weapon, −3 to hit". */
+const modifierWords = (modifiers: readonly WeaponSkillModifier[]) =>
+  modifiers.map((m, i) => `${i === 0 ? m.label : m.label.charAt(0).toLowerCase() + m.label.slice(1)}, ${figuresOf(m)}`).join('; ');
+
+function weaponSkillsPage(ctx: EntryContext, { label, picks, unpicked, toChoose, notes, source, packId }: WeaponSkillsInput): Page {
+  const plain = unpicked.length > 0 ? 'No penalty' : '';
+  const rule = notes.flatMap(textBlocks);
+  return {
+    key: 'who:weaponSkills',
+    label,
+    heading: label,
+    unnamed: true,
+    words: picks.map(({ name }) => name).join(', '),
+    blocks: [
+      ...p(toChoose > 0 ? `${toChoose} ${picks.length > 0 ? 'more ' : ''}to choose` : ''),
+      ...picks.map(({ name, modifiers }): RuleBlock => ({ kind: 'lead', lead: name, text: modifiers ? modifierWords(modifiers) || plain : '' })),
+      ...unpicked.flatMap((m) => lead(picks.length > 0 ? 'Any other weapon' : 'Any weapon', figuresOf(m))),
+    ],
+    ...(rule.length > 0 ? { rule } : {}),
+    source: sourceOf(ctx, { data: { source }, ...(packId !== null ? { packId } : {}) }),
+    packId,
+  };
+}
+
 /** A value the character has under a label; `own` as the caller draws it. */
 export interface OwnDetail<V> {
   key: string;
@@ -240,6 +289,8 @@ export interface DetailsInput<V> {
   /** `gone`: the name of a patron whose pack is no longer attached. */
   patron: { label: string; names: PatronNames; found: Patron | null; gone: string };
   languages: Omit<LanguagesInput, 'key'> | null;
+  /** Null when the setting or the class has no such rule, or it is off: no page. */
+  weaponSkills: WeaponSkillsInput | null;
   /** The sheet's other fields, in its order: one that a list feeds stands with who they are, any other below the line. */
   fields: readonly OwnDetail<V>[];
   /** Below the line, in this order, each when it has a value: the name, the looks, the party, the backstory. */
@@ -256,7 +307,7 @@ export interface DetailPages<V = string> {
   hidden: DetailPage<V>[];
 }
 
-export function detailPages<V>({ ctx, fieldDefs, values, race, klass, alignment, patron, languages, fields, own, hidden }: DetailsInput<V>): DetailPages<V> {
+export function detailPages<V>({ ctx, fieldDefs, values, race, klass, alignment, patron, languages, weaponSkills, fields, own, hidden }: DetailsInput<V>): DetailPages<V> {
   const bare = { blocks: [], source: '', packId: null };
   const entryPage = (kind: 'race' | 'class', ref: string | null, { label, name }: { label: string; name: string }): Page[] => {
     const entry = ownEntry(ctx, kind, ref, name);
@@ -276,6 +327,7 @@ export function detailPages<V>({ ctx, fieldDefs, values, race, klass, alignment,
     ...(patron.found ? [patronPage(ctx, patron.label, patron.found, patron.names)] : patron.gone ? [{ key: 'patron', label: patron.label, heading: patron.gone, words: patron.gone, ...bare }] : []),
     ...alignmentPage(),
     ...(languages && (languageList(languages.value).length > 0 || languages.more > 0) ? [languagesPage(ctx, { key: 'languages', ...languages })] : []),
+    ...(weaponSkills ? [weaponSkillsPage(ctx, weaponSkills)] : []),
   ];
   const ownPage = ({ key, label, words, own: value }: OwnDetail<V>): DetailPage<V> => ({ key, label, words, heading: label, ...bare, own: value });
   const others: DetailPage<V>[] = [];

@@ -1,6 +1,6 @@
 // Coin and things in words that a person carries (07 AS-T4, G-290; EB1, #2073): a `holds` line in the hoard's shape, read as
 // one row. The things that name an item of the packs, and every row's states and words, are `personHolds.ts`. Pure.
-import { plainLinks } from '../library/linkMarks.ts';
+import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
 import { heldKey } from './findSend.ts';
 import { treasureValueOf } from './hoard.ts';
 import { heldMagicOf } from './magicOnSheet.ts';
@@ -71,7 +71,7 @@ export function heldTreasureOf(line: unknown, index: number, personId: string): 
   const lineId = heldLineId(index);
   const key = heldKey(personId, lineId);
   if (!key) return null;
-  const read = { key, lineId, text: words, note: text(line.note) || null, worth: amountsOf(line.value) };
+  const read = { key, lineId, text: words, note: plainTrimmed(line.note) || null, worth: amountsOf(line.value) };
   if (hasCoins) return { ...read, kind: 'coin', coins: amountsOf(line.coins) ?? {} };
   const { qty, pieces } = countsOf(line);
   const magic = heldMagicOf(line);

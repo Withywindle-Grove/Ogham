@@ -1,5 +1,6 @@
 /* The raised tile (scene-build, "Rules for the whole Scene"; #1654; page 97, 97-G1, 97-G5, 97-G9, 97-H1). Tokens only.
-   `--tile-fit` is the row's one share of the full size, 1 down to the share that gives 16 px, set by RaisedTiles. */
+   `--tile-fit` is the row's one share of the full size, 1 down to the share that gives the row's least size, set by
+   RaisedTiles. */
 .raised-tiles {
   /* A word's full size; the row's own size is the least a word shrinks to (RaisedTile.tsx reads both). */
   --tile-word: var(--text-24);
@@ -15,6 +16,22 @@
 
 .raised-tiles--3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* A portrait, then the tiles in one row (104-A1): lower tiles, their words and icons smaller than the Scene's. */
+.raised-tiles--portrait {
+  --tile-word: var(--text-20);
+  grid-template-columns: var(--caster-portrait-column);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.raised-tiles--portrait > .raised-tile {
+  min-block-size: var(--caster-tile-height);
+}
+
+.raised-tiles--portrait .raised-tile__icon {
+  --icon-size: var(--tile-icon-phone);
 }
 
 /* A tile's own small tiles in its row, a line of three under it: the words of both lines are fitted together. */
@@ -122,6 +139,43 @@
   font-weight: var(--weight-book-text);
 }
 
+.raised-tile--disfavour-icon .raised-tile__icon {
+  color: var(--disfavour);
+}
+
+/* Washed (104-A1, A2, A3): the tone's edge, and its wash over the tile's own fill; the icon in the shade that reads on
+   that wash. */
+.raised-tile--washed {
+  border: var(--line-strong) solid var(--wash-edge);
+  background: color-mix(in srgb, var(--wash-edge) var(--wash-share), var(--tile-fill));
+}
+
+.raised-tile--washed:active {
+  background: var(--tint);
+}
+
+.raised-tile--washed .raised-tile__icon {
+  color: var(--wash-icon);
+}
+
+.raised-tile--washed.raised-tile--arcane-icon {
+  --wash-edge: var(--ember-arcane);
+  --wash-share: 20%;
+  --wash-icon: var(--washed-arcane);
+}
+
+.raised-tile--washed.raised-tile--gold-icon {
+  --wash-edge: var(--light-glow);
+  --wash-share: 20%;
+  --wash-icon: var(--washed-divine);
+}
+
+.raised-tile--washed.raised-tile--disfavour-icon {
+  --wash-edge: var(--disfavour);
+  --wash-share: 15%;
+  --wash-icon: var(--washed-disfavour);
+}
+
 /* The whole tile's width, so what the word needs is measured against what it has. A line breaks between words; one word
    wider than the tile at the smallest size breaks, rather than run over the next tile. */
 .raised-tile__word {
@@ -199,6 +253,41 @@
 
   .raised-tile__icon {
     --icon-size: var(--tile-icon-phone);
+  }
+
+  /* 104-Q1, Q3 and Q4: the portrait in a third, the first tile in the rest; the others share the second row. */
+  .raised-tiles--portrait {
+    --tile-word: var(--text-16);
+    /* The least a word shrinks to is the row's own size: one step less here, so that larger text keeps
+       "Spellcasting" whole in half a row at 375 px. */
+    font-size: var(--text-14);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+
+  .raised-tiles--portrait > * {
+    grid-column: span 2;
+  }
+
+  .raised-tiles--portrait > :nth-child(2) {
+    grid-column: span 4;
+  }
+
+  .raised-tiles--portrait > :nth-child(3):nth-last-child(2),
+  .raised-tiles--portrait > :nth-child(4):last-child {
+    grid-column: span 3;
+  }
+
+  .raised-tiles--portrait > :nth-child(3):last-child {
+    grid-column: 1 / -1;
+  }
+
+  .raised-tiles--portrait > .raised-tile {
+    min-block-size: var(--caster-tile-height-phone);
+  }
+
+  .raised-tiles--portrait .raised-tile__icon {
+    --icon-size: var(--caster-tile-icon-phone);
   }
 }
 

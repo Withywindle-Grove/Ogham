@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { rangeWords, type InflictedCondition, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import type { ItemFields } from '../modules/library/itemFields.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { HandRowAct } from '../ui/HandRow.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
 import { Breakdown, ButtonRow, StackedButton, StackedGroup, WarningLine } from '../ui/parts.tsx';
@@ -116,7 +117,7 @@ export function ItemPopUp({
       {words}
       {fields.lines.map((line, n) => (
         <Labelled key={n} label={line.label}>
-          {line.value}
+          {line.value && plainLinks(line.value)}
         </Labelled>
       ))}
       {weapon?.range && <Labelled label="Range">{rangeWords(weapon.range)}</Labelled>}
@@ -125,7 +126,7 @@ export function ItemPopUp({
         <ul className="item-popup__qualities">
           {explained.map((q) => (
             <li key={q.label}>
-              <b>{q.label}.</b> {q.value}
+              <b>{q.label}.</b> {plainLinks(q.value!)}
             </li>
           ))}
         </ul>
