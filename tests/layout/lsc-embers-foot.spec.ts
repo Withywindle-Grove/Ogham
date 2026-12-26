@@ -1,28 +1,27 @@
-// The full sheet's foot rows with embers, beside frames 91-F1 and 91-F2 (LSC-7 #1351; lsc-6 round 3; page 91, round 3,
-// approved 2026-12-17; review of PR 1349, finding 6), on the shared P1-like character's `p1=embersfoot` head: the
-// kindred's Second wind at 3 uses a day with 1 spent, Small (a drawback), the class's Oath of light (a drawback with 1
-// use a day) and Beacon call (gained at level 4, not yet). Purposes, each a plain sentence:
+// The rows of traits and abilities with embers, beside frames 91-F1 and 91-F2 (LSC-7 #1351; lsc-6 round 3; page 91, round
+// 3, approved 2026-12-17; review of PR 1349, finding 6), and the same things on the new Player tab (page 99, 99-P2 and
+// P10; `?new=player`), on the shared P1-like character's `p1=embersfoot` head: the kindred's Second wind at 3 uses a day
+// with 1 spent, Small (a drawback), the class's Oath of light (a drawback with 1 use a day) and Beacon call (gained at
+// level 4, not yet). Purposes, each a plain sentence:
 //   1. The full sheet's own page (a tablet held upright, 820, and a phone, 375) shows Second wind with two embers and
 //      one cold ring after its name, with no "2 of 3 left" or "use a day" on screen; Small reads "drawback".
 //   2. There, Oath of light shows one ember after its name and keeps "drawback" at the right; Beacon call keeps
 //      "at level 4" alone, with no embers.
 //   3. Each row's heard name keeps the count's words.
-//   4. On a tablet held sideways (1180) the full sheet is the Player tab's right column: the Traits and Abilities
-//      pop-ups hold the rows with uses too, as 91-F1 and 91-F2 draw them (Francis, 18 Dec 2026): Second wind with two
-//      embers and a cold ring; Oath of light with one ember and "drawback"; Small, "drawback"; Beacon call, "at level 4"
-//      alone. Each foot row's line names them all. Second wind and Oath of light keep their own rows in "Abilities and
-//      traits" above, with Use.
-//   5. Nothing spills sideways, and the layout and accessibility checks find nothing.
-//   6. On the Player tab at every width (one column at 820 and 375 too), the foot rows and their pop-ups hold the rows
-//      with uses as at 1180, and Second wind and Oath of light each keep one row with Use above (delta review 2 of PR
-//      1349, Important 2).
-// Pictures go to test-results/layout-screens: `91-F1-traits-popup-<1180|820|375>-<scheme>.png`,
-// `91-F2-abilities-popup-<1180|820|375>-<scheme>.png` (the Player tab), `91-F12-uses-list-1180-<scheme>.png` (the list
-// above), and the rows on the full sheet's own page, `91-F1-traits-rows-<820|375>-<scheme>.png` and
+//   4. On the Player tab the Abilities book holds the four (1180, 820 and 375): Second wind's Uses line has two embers and
+//      a cold ring; Oath of light's has one ember, and its kind is "A drawback"; Small is a drawback with no embers;
+//      Beacon call is gained at level 4, with no embers. (The foot rows and their pop-ups went with PLT13; the book has
+//      their things, ptb-4.)
+//   5. Pinned there, Second wind and Oath of light each stand in one row at the left with the same embers, their count
+//      heard and not seen, and one Use.
+//   6. Nothing spills sideways, and the layout and accessibility checks find nothing.
+// Pictures go to test-results/layout-screens: `91-F1-abilities-book-wind-<1180|820|375>-<scheme>.png`,
+// `91-F2-abilities-book-oath-<1180|820|375>-<scheme>.png`, `91-F12-pinned-uses-<1180|820|375>-<scheme>.png` (the Player
+// tab), and the rows on the full sheet's own page, `91-F1-traits-rows-<820|375>-<scheme>.png` and
 // `91-F2-abilities-rows-<820|375>-<scheme>.png`.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
 const shot = (name: string) => `test-results/layout-screens/${name}.png`;
@@ -32,10 +31,10 @@ async function dark(page: Page, scheme: 'light' | 'dark') {
 }
 
 async function openPlayer(page: Page) {
-  await page.goto('/layout.html?as=player&p1=embersfoot');
+  await page.goto('/layout.html?as=player&new=player&p1=embersfoot');
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.getByText('Opening…')).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'At hand' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Pinned' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -56,18 +55,13 @@ const seen = (scope: Locator) =>
 
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
-/** A foot row's section on the Player tab, at 1180 and in one column at 820 and 375: its row opens the section in a pop-up (tfr-5). */
-async function popup(page: Page, name: 'Traits' | 'Abilities'): Promise<Locator> {
-  const row = page.getByRole('region', { name }).getByRole('button', { name: new RegExp(`^${name}`) });
-  await row.scrollIntoViewIfNeeded();
-  await row.click();
-  const sheet = page.getByRole('dialog', { name });
-  await expect(sheet).toBeVisible();
-  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-  return sheet;
+async function clean(page: Page) {
+  expect(await noSidewaysScroll(page)).toBe(true);
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await accessibilityProblems(page)).toEqual([]);
 }
 
-/** Purposes 1, 3, 4 and 6: the Traits rows, in the Player tab's pop-up (1180, 820 and 375) or on the full sheet's own page (820 and 375). */
+/** Purposes 1 and 3: the Traits rows on the full sheet's own page. */
 async function traitsHold(scope: Locator) {
   const wind = scope.getByRole('button', { name: 'Second wind, 3 uses a day, 2 of 3 left' });
   await expect(wind).toBeVisible();
@@ -78,7 +72,7 @@ async function traitsHold(scope: Locator) {
   expect(await seen(small)).toBe('Small drawback');
 }
 
-/** Purposes 2, 3, 4 and 6: the Abilities rows, in the Player tab's pop-up (1180, 820 and 375) or on the full sheet's own page (820 and 375). */
+/** Purposes 2 and 3: the Abilities rows on the full sheet's own page. */
 async function abilitiesHold(scope: Locator) {
   const oath = scope.getByRole('button', { name: 'Oath of light, 1 use a day, a drawback' });
   await expect(oath).toBeVisible();
@@ -89,56 +83,68 @@ async function abilitiesHold(scope: Locator) {
   expect(await seen(beacon)).toBe('Beacon call at level 4');
 }
 
-/**
- * Purposes 4 and 6: on the Player tab, each foot row's line names the rows with uses too (91-F1's "Second wind, Small,
- * …"), and the Traits and Abilities pop-ups hold them with their embers; pictured at `width`.
- */
-async function popupsHold(page: Page, width: number, scheme: 'light' | 'dark') {
-  await expect(page.getByRole('region', { name: 'Traits' }).getByRole('button', { name: /^Traits/ })).toContainText('Second wind');
-  await expect(page.getByRole('region', { name: 'Abilities' }).getByRole('button', { name: /^Abilities/ })).toContainText('Oath of light');
-
-  // 91-F1: Second wind with two embers and a cold ring, then Small, "drawback".
-  const traits = await popup(page, 'Traits');
-  await traitsHold(traits);
-  expect(await noSidewaysScroll(page)).toBe(true);
-  expect(await layoutProblems(page)).toEqual([]);
-  expect(await accessibilityProblems(page)).toEqual([]);
-  await page.screenshot({ path: shot(`91-F1-traits-popup-${width}-${scheme}`) });
-  await traits.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(traits).toHaveCount(0);
-
-  // 91-F2: Oath of light with one ember and "drawback"; Beacon call, "at level 4" alone.
-  const abilities = await popup(page, 'Abilities');
-  await abilitiesHold(abilities);
-  expect(await noSidewaysScroll(page)).toBe(true);
-  expect(await layoutProblems(page)).toEqual([]);
-  expect(await accessibilityProblems(page)).toEqual([]);
-  await page.screenshot({ path: shot(`91-F2-abilities-popup-${width}-${scheme}`) });
+/** The page of `name` in the open Abilities book; a phone goes back to the names first. */
+async function read(book: Locator, name: string) {
+  const back = book.getByRole('button', { name: 'Back to Abilities' });
+  if ((await back.count()) > 0) await back.click();
+  await book.getByRole('button', { name, exact: true }).click();
+  const words = book.getByRole('article');
+  await expect(words.getByRole('heading', { name, exact: true })).toBeVisible();
+  return words;
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  test.describe(`the foot's rows with embers (${scheme})`, () => {
-    test(`91-F1, 91-F2 at 1180: the pop-ups hold the rows with uses, with their embers, as drawn (${scheme})`, async ({ page }) => {
-      await page.setViewportSize({ width: 1180, height: 820 });
-      await dark(page, scheme);
-      await openPlayer(page);
-      // Purpose 4: the list above keeps the rows with uses, with Use.
-      const above = page.getByRole('region', { name: 'Abilities and traits' });
-      expect(await marks(above.getByRole('button', { name: /^Second wind, 2 of 3 left/ }))).toEqual(['ember', 'ember', 'ring']);
-      expect(await marks(above.getByRole('button', { name: /^Oath of light, 1 of 1 left/ }))).toEqual(['ember']);
-      await above.screenshot({ path: shot(`91-F12-uses-list-1180-${scheme}`) });
-      await popupsHold(page, 1180, scheme);
-    });
-
-    for (const { width, height } of [{ width: 820, height: 1180 }, { width: 375, height: 812 }]) {
-      test(`91-F1, 91-F2 on the Player tab at ${width}: the pop-ups hold the rows with uses (${scheme})`, async ({ page }) => {
+  test.describe(`the rows with embers (${scheme})`, () => {
+    for (const { width, height } of [{ width: 1180, height: 820 }, { width: 820, height: 1180 }, { width: 375, height: 812 }]) {
+      test(`91-F1, 91-F2 on the Player tab at ${width}: the Abilities book, then the pinned rows, with their embers (${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await dark(page, scheme);
         await openPlayer(page);
-        // Purpose 6: one column, the same foot rows and pop-ups as at 1180; the rows with uses keep their Use above.
-        await expect(page.getByRole('button', { name: 'Use Second wind' })).toHaveCount(1);
-        await expect(page.getByRole('button', { name: 'Use Oath of light' })).toHaveCount(1);
-        await popupsHold(page, width, scheme);
+        await page.getByRole('button', { name: 'Character', exact: true }).click();
+        await page.getByRole('button', { name: 'Abilities', exact: true }).click();
+        const book = page.getByRole('dialog', { name: 'Abilities', exact: true });
+        await expect(book).toBeVisible();
+        await waitForSettled(page, 'the Abilities book');
+        // Purpose 5's stars first: on a phone they stand beside the names alone.
+        await book.getByRole('button', { name: 'Pin Second wind to top' }).click();
+        await expect(book.getByRole('button', { name: /^Unpin Second wind/ })).toBeVisible();
+        await book.getByRole('button', { name: 'Pin Oath of light to top' }).click();
+        await expect(book.getByRole('button', { name: /^Unpin Oath of light/ })).toBeVisible();
+
+        // Purpose 4.
+        const wind = await read(book, 'Second wind');
+        expect(await marks(wind)).toEqual(['ember', 'ember', 'ring']);
+        await expect(wind.locator('.book-line').filter({ hasText: 'Uses per day' }).locator('.visually-hidden')).toHaveText('2 of 3 left');
+        expect(await seen(wind)).not.toMatch(/of 3|use a day/);
+        await clean(page);
+        await page.screenshot({ path: shot(`91-F1-abilities-book-wind-${width}-${scheme}`) });
+        const oath = await read(book, 'Oath of light');
+        expect(await marks(oath)).toEqual(['ember']);
+        await expect(oath.locator('.book-line').filter({ hasText: 'Kind' })).toHaveText('Kind A drawback');
+        await clean(page);
+        await page.screenshot({ path: shot(`91-F2-abilities-book-oath-${width}-${scheme}`) });
+        const small = await read(book, 'Small');
+        expect(await marks(small)).toEqual([]);
+        await expect(small.locator('.book-line').filter({ hasText: 'Kind' })).toHaveText('Kind A drawback');
+        const beacon = await read(book, 'Beacon call');
+        expect(await marks(beacon)).toEqual([]);
+        await expect(beacon.getByText('At level 4')).toBeVisible();
+        await book.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(book).toHaveCount(0);
+
+        // Purpose 5.
+        const pinned = page.getByRole('region', { name: 'Pinned' });
+        for (const [name, left, drawn] of [['Second wind', '2 of 3 left', ['ember', 'ember', 'ring']], ['Oath of light', '1 of 1 left', ['ember']]] as const) {
+          const row = pinned.locator('.hand-row').filter({ hasText: name });
+          await expect(row).toHaveCount(1);
+          expect(await marks(row)).toEqual(drawn);
+          await expect(row.locator('.visually-hidden')).toContainText(left);
+          expect(await seen(row)).toBe(`${name} Back each day Use`);
+          await expect(page.getByRole('button', { name: `Use ${name}`, exact: true })).toHaveCount(1);
+        }
+        await pinned.scrollIntoViewIfNeeded();
+        await clean(page);
+        await pinned.screenshot({ path: shot(`91-F12-pinned-uses-${width}-${scheme}`) });
       });
     }
 
@@ -168,9 +174,7 @@ for (const scheme of ['light', 'dark'] as const) {
         // On the name's line: the embers' middle within a quarter of the line's height of the words' middle.
         expect(Math.abs((embers.top + embers.bottom) / 2 - (name.top + name.bottom) / 2)).toBeLessThanOrEqual((name.bottom - name.top) / 4);
         await abilities.screenshot({ path: shot(`91-F2-abilities-rows-${width}-${scheme}`) });
-        expect(await noSidewaysScroll(page)).toBe(true);
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
+        await clean(page);
       });
     }
   });
