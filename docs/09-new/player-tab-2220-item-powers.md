@@ -1,0 +1,1 @@
+- 2026-12-26 — [ui] A carried item's power with uses stands in the Player tab's Abilities book, last of what is gained, as "<item>: <power>", with its star, words and uses, from the approved book and its Uses line. The new tab showed it only when it was pinned before; today's page lists it. No frame draws it: Francis judges it in his end test — (the coordinator's decision, #2220)

@@ -1121,7 +1121,7 @@ export function PlayerScreen({
                     asPlayer: !!view,
                     onCoinChanged: sheetChanged,
                   },
-                  sheet: { ...sheetProps, usesOnPage: play ? (of) => <BookUses db={db} user={user} character={character} play={play} onChanged={() => playChanged()} {...of} /> : undefined, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) },
+                  sheet: { ...sheetProps, usesOnPage: play ? (of) => <BookUses db={db} user={user} character={character} play={play} onChanged={() => playChanged()} {...of} /> : undefined, itemPowers, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) },
                   readAgain,
                   onOpenScene: goToScene,
                   onOpenPack: () => select('pack'),
