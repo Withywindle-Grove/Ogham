@@ -6,6 +6,7 @@
 //      pop-up: no sideways scroll, targets of 44 px, axe clean. Each is saved as a picture.
 //   3. Why nothing moves; a character who dies while it is open is named, and the circles go; the toast after Divide.
 //   4. The letters keep inside their circle, two letters and larger text too.
+//   5. A stash that can't be read says so in the pop-up, and again at a tap on Divide.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
@@ -112,6 +113,26 @@ for (const scheme of ['light', 'dark'] as const) {
           await clean(page, sheet);
         });
       }
+
+      // Purpose 5.
+      test('a stash that can’t be read', async ({ page }) => {
+        await page.goto('/layout.html?as=player&new=divide&coin=1&divided=six');
+        await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+        await openTab(page, 'Pack');
+        await page.getByRole('button', { name: /^Party Stash/ }).click();
+        const stash = page.getByRole('region', { name: 'Party Stash' });
+        await expect(stash.getByRole('button', { name: 'Divide' })).toBeVisible();
+        await page.evaluate(() => (window as unknown as { purseUnread: () => void }).purseUnread());
+        await stash.getByRole('button', { name: 'Divide' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Divide the stash' });
+        await expect(sheet.getByRole('alert')).toContainText('The stash couldn’t be read.');
+        await page.evaluate(() => document.fonts.ready);
+        await save(page, `divide-new-unread-${at}`);
+        await clean(page, sheet);
+        await sheet.getByRole('button', { name: 'Divide' }).click();
+        await expect(page.getByText(/^The stash couldn’t be read/)).toHaveCount(2);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
 
       // Purpose 3.
       test('why nothing moves, and the toast after Divide', async ({ page }) => {

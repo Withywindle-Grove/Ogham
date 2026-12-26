@@ -6,6 +6,7 @@
 //   &divided=things  things and no coin
 //   &divided=coin    coin, and nothing else
 //   &divided=empty   nothing at all
+// On the window with each: purseUnread(), after which no purse can be read.
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
@@ -53,6 +54,8 @@ export function addDivided(world: FakeWorld, campaign: string, owner: string, wr
       line('Bolt of sailcloth', 'gear');
     }
   }
+
+  Object.assign(window, { purseUnread: () => world.failTable('purses', 'The river took the line') });
 
   const coins = { six: { heron: 40, bit: 12 }, two: { heron: 40, bit: 12 }, eight: { crown: 12_480, heron: 999, bit: 1_204 }, things: {}, coin: { heron: 3 }, empty: {} }[flag];
   world.tables.purses = world.tables.purses.filter((p) => p.location_id !== stash);

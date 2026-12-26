@@ -40,9 +40,10 @@ interface Division {
   coins: Coins;
 }
 
+/** Null when either read failed: a purse is made with its stash, so no coin row is a failed read, never "No coin." */
 async function loadDivision(db: Db, campaignId: string, stashId: string, downAt: number | null): Promise<Division | null> {
   const [actors, coins] = await Promise.all([loadSharerRows(db, campaignId), loadStashCoin(db, campaignId, stashId)]);
-  return actors && { sharers: sharersOf(actors, downAt), coins: coins ?? {} };
+  return actors && coins && { sharers: sharersOf(actors, downAt), coins };
 }
 
 export function DivideStash({
@@ -122,6 +123,7 @@ export function DivideStash({
   async function divide() {
     const button = tappedButton();
     if (!online) return blocked.explain(TAKE_OFFLINE_TITLE, DIVIDE_OFFLINE_WHY, button);
+    if (read === 'failed') return blocked.explain(NOT_READ, '', button);
     if (!ready || busy) return;
     if (sharers.length === 0) return blocked.explain(NOBODY_LEFT, '', button);
     if (each === null && things.length === 0) return blocked.explain(NOTHING_TO_DIVIDE, '', button);
