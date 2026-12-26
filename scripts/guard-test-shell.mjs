@@ -37,8 +37,10 @@
 // And a third, for whole test files Francis said yes to by name (#1850): `git rm <file> …`, alone as the whole command, no
 // option, each test file in it named in scripts/approved-test-removals.json as origin/main holds it (never the working
 // copy: a branch cannot approve its own deletion) or testing only deleted code. An entry with `kept` names tests moved
-// to another file: the guard looks for each there. One with `approved: null` waits for his yes: its file stays. It reads origin/main as last fetched; no answer, or a list with one
-// faulty entry, approves nothing.
+// to another file: the guard looks for each there. One with `approved: null` waits for his yes: its file stays. It reads
+// origin/main as last fetched; no answer, or a list with one faulty entry, approves nothing. An approved gallery picture
+// (`tests/layout/gallery-baselines/<name>.png`) goes the same way, by its exact path on that list (#1887); one that is
+// not listed stays blocked, also when its gallery section is gone.
 // Each path is only letters, digits, `.`, `_`, `-` and `/`, does not start with `-`, has no part but `.` that starts
 // with a dot (no `..`, no dot name or folder), and resolves to itself (no linked folder on the way: `canonicalPath`).
 // When git gives no answer, the command is blocked.
@@ -63,9 +65,10 @@ export const MESSAGE =
   'command on one line, plain paths only: `git mv <test file> <new test file>` (same folder group and ending, not on a ' +
   'fix branch) and `rm [-f] <file> …` of a test file you made that no branch holds, while no test file the last commit ' +
   'holds is deleted (commit that deletion first). A folder that holds test files counts as one. To change a test any other way, ' +
-  'stop and report to the driver. A live test file goes only by `git rm <file> …`, alone on its line, when ' +
+  'stop and report to the driver. A live test file or a gallery picture goes only by `git rm <file> …`, alone on its line, when ' +
   'scripts/approved-test-removals.json on origin/main names it. A file gets on that list by Francis\'s yes to the exact ' +
-  'list of files, then a reviewed pull request to main; then run `git fetch origin main`.';
+  'list of files, then a reviewed pull request to main; then run `git fetch origin main`, and take main in when the list names a kind ' +
+  'of file this branch\'s guard does not know.';
 
 /** Whether a word names a test file, or the folder of the layout and database tests. */
 function isTestWord(word) {
@@ -155,8 +158,8 @@ function isUnheldWord(word, world) {
 }
 
 /**
- * Whether Francis approved this whole test file's removal (#1850): origin/main's list names its exact path, and each
- * test the entry keeps stands in the file it moved to.
+ * Whether Francis approved the removal of this whole test file (#1850) or gallery picture (#1887): origin/main's list
+ * names its exact path, and each test the entry keeps stands in the file it moved to.
  */
 function isApprovedWord(word, world) {
   const path = absolute(world.cwd ?? process.cwd(), word);
