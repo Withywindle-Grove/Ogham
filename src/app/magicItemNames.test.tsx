@@ -172,8 +172,6 @@ describe('what players call a magic item', () => {
 
   // Purpose 2.
   it('is its real name once the name is shown, with what is shown of it and no more', async () => {
-    // On today's Pack tab until the new pop-up's title has the spark (#1887).
-    window.history.replaceState(null, '', '/');
     await showRow('');
     await showRow('keen');
     world.tables.inventory_lines.find((l) => l.name === FACE)!.pinned = true;

@@ -8,16 +8,17 @@ import { isGm, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { coinLine, denominationsOf } from '../../modules/inventory/coinWords.ts';
 import { living, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
-import { shownName, typeHidden } from '../../modules/inventory/packView.ts';
+import { markerOf, shownName, typeHidden } from '../../modules/inventory/packView.ts';
 import type { Coins } from '../../modules/inventory/purse.ts';
 import { stashPlaces } from '../../modules/inventory/stashPlaces.ts';
 import { TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY } from '../../modules/inventory/stashTake.ts';
+import { entryByRef } from '../../modules/library/stack.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { useOnline } from '../../ui/creation.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
 import { tappedButton } from '../../ui/onScreen.ts';
-import { StackedButton, WarningLine } from '../../ui/parts.tsx';
+import { Spark, StackedButton, WarningLine } from '../../ui/parts.tsx';
 import { ThingRow } from '../../ui/ThingRow.tsx';
 import type { OpenCampaign } from '../Campaigns.tsx';
 import { CarrierItems } from '../CarrierItems.tsx';
@@ -116,7 +117,9 @@ export function PartyStash({
   const whenOnline = (act: () => void) => (online ? act() : blocked.explain(TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY, tappedButton()));
 
   const rowOf = ({ line }: { line: InventoryLine }) => {
-    const name = shownName(line.name);
+    // The GM reads the true name, as on the page; its player the face (K22e).
+    const truth = gm && line.identified === false ? entryByRef(setting.items.filter((e) => e.packId === line.sourcePackId), 'item', line.sourceEntryId) : null;
+    const name = shownName(truth?.name ?? line.name);
     const icon = itemKindIcon(line, { rules, typeHidden: typeHidden(line, gm) });
     return (
       <li key={line.id}>
@@ -124,7 +127,12 @@ export function PartyStash({
           star={false}
           icon={icon}
           tone={icon === 'crystal-wand' ? 'magic' : 'quiet'}
-          name={name}
+          name={
+            <>
+              {markerOf(line, rules, { gm }) === 'magic' && <Spark />}
+              {name}
+            </>
+          }
           count={line.qty > 1 ? line.qty : null}
           line={(line.conditions ?? []).map((c) => c.name).join(', ')}
           onOpen={() => open({ on: 'thing', id: line.id })}

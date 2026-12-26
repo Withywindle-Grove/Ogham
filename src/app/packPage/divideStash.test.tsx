@@ -269,6 +269,18 @@ describe('why Divide can’t', () => {
     expect(divisions()).toEqual([]);
   });
 
+  it('too little coin to go round and nothing marked: it says so and nothing is written', async () => {
+    // Purpose: 2 herons among 3 share nothing; Divide explains, and writes no empty change.
+    await divideWorld({ heron: 2 });
+    const { user, sheet } = await openDivide();
+    expect(topLine(sheet)).toBe('2 herons stay.');
+    await tap(user, sheet, 'Divide');
+    expect(await screen.findByText(/^Nothing would move/)).toBeTruthy();
+    expect(divisions()).toEqual([]);
+    expect([purse('stash'), purse('Wren'), purse('Moss'), purse('Pell')]).toEqual([{ heron: 2 }, {}, {}, {}]);
+    expect([thing('line-candlestick').actor_id, thing('line-vial').actor_id]).toEqual([null, null]);
+  });
+
   it.each(['purses', 'actors'] as const)('a stash that couldn’t be read (%s): it says so, never “No coin.”, and so does Divide', async (table) => {
     // Purpose: a failed read is not an empty stash, and Divide is no dead button then (hard rule 10).
     await divideWorld({ crown: 4 });

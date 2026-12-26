@@ -7,6 +7,7 @@
 //   67-7 B, 67-12 D. The Reed cutter's pop-up on the new Pack page (100-P5) has no "Part", "Replaces", Slot or Category
 //        row and prints no id: its words alone, and its weight on its row.
 //   67-7 C. The bell's long name wraps in the pop-up's head; an icon says its type, and the raw category shows nowhere.
+//        Wren knows that it is magic, so "Magic." stands before its words (#2224).
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -54,9 +55,10 @@ for (const size of SIZES) {
       });
 
       // Purpose: 67-7 C, a long name stays inside the pop-up; an icon says the type, and the raw category shows nowhere.
-      test('a long name stays inside the sheet', async ({ page }) => {
+      // "Magic." is said once, before its words (#2224).
+      test('a long name stays inside the sheet, and "Magic." is said once', async ({ page }) => {
         const sheet = await openSheet(page, scheme, BELL);
-        expect(await rowsOf(sheet)).toEqual(['A green bronze bell no bigger than a thumb, worn on a cord.']);
+        expect(await rowsOf(sheet)).toEqual(['Magic.', 'A green bronze bell no bigger than a thumb, worn on a cord.']);
         await expect(sheet.locator('.thing-popup__icon')).toBeVisible();
         await expect(sheet).not.toContainText('magic-misc');
         expect(await layoutProblems(page)).toEqual([]);
