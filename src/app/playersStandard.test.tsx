@@ -351,6 +351,23 @@ describe("the Player screen on the standard (A, B)", () => {
     await waitFor(() => expect(drawer.isConnected).toBe(false));
   });
 
+  // Purpose (#1850): the sheet left the Player tab's side, so a wide window has the menu's row too; the row opens the
+  // sheet's own page in place of the tab, and ← goes back to the tab.
+  it.each([1024, 1440])("at %i px the drawer's row opens the full sheet's own page, and ← goes back", async (width) => {
+    windowOf(width);
+    fenWorld();
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await openPlayer(user);
+    await openFullSheetFromMenu(user);
+    const back = await screen.findByRole("button", { name: "Back to Wren" });
+    expect(await screen.findByRole("status", { name: "Sheet status" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Vitals" })).toBeNull();
+    await user.click(back);
+    expect(await screen.findByRole("region", { name: "Vitals" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Sheet status" })).toBeNull();
+  });
+
   it("every tappable figure opens the breakdown sheet: the figure, its parts, where it comes from", async () => {
     fenWorld();
     const user = userEvent.setup();
