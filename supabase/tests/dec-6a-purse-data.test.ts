@@ -5,9 +5,8 @@
 //   1. Every character, hireling and Party stash has a purse row, made by the database with it; an animal has none.
 //   2. Hidden means hidden: a character's purse is read by its owner and the GM; another player and someone outside
 //      the campaign read nothing of it. The Party stash's coin is read by every member and by nobody outside.
-//   3. The named exception (ruled 2026-10-29): while a character is Down (HP at or under the setting's `death.at`) or
-//      dead, the other players read its purse; it closes again when the character recovers. With no `death.at` in
-//      the setting, 0 HP opens nothing. Someone outside the campaign never reads it.
+//   3. A character that is Down (HP at or under the setting's `death.at`), dead or archived keeps its purse its player's
+//      and the GM's: the exception of 2026-10-29 ended with pkb-27 (#1871, …_pt_1871_who_reads_coin.sql).
 //   4. A hireling's purse follows its pack: its employer (its owner) reads it, another player doesn't. A party's
 //      hireling's purse is the GM's alone. The GM doesn't read the purse of another person's draft.
 //   5. Nobody writes a purse from a device (the commands' functions come with piece b): not the owner, not the GM.
@@ -118,48 +117,22 @@ describe('2. who reads a purse', () => {
 describe('3. a Down or dead character', () => {
   afterAll(async () => {
     await setRules(null);
-    await setActor(world.ashId, { hp_current: 5 });
   });
 
-  it("with no Down mark in the setting, 0 HP doesn't open the purse", async () => {
-    await setActor(world.ashId, { hp_current: 0 });
-    expect(await coinsOf(world.playerA, world.ashId)).toBeNull();
-    await setRules({ name: 'No death rule' });
-    expect(await coinsOf(world.playerA, world.ashId)).toBeNull();
-  });
-
-  it('at the Down mark it opens to the other players, and closes again on recovery', async () => {
-    await setRules({ death: { at: 0 } });
-    await setActor(world.ashId, { hp_current: 0 });
-    expect(await coinsOf(world.playerA, world.ashId)).toEqual({ gp: 3 });
-    // Still nothing for someone outside the campaign, and its owner and the GM read it as before.
-    expect(await coinsOf(world.outsider, world.ashId)).toBeNull();
-    expect(await coinsOf(world.playerB, world.ashId)).toEqual({ gp: 3 });
-    expect(await coinsOf(world.gm, world.ashId)).toEqual({ gp: 3 });
-    await setActor(world.ashId, { hp_current: 1 });
-    expect(await coinsOf(world.playerA, world.ashId)).toBeNull();
-  });
-
-  it('reads the Down mark with the chosen optional rule applied', async () => {
-    await setRules({ death: { at: 0 }, byOption: { 'grim=on': { death: { at: -3 } } } }, { grim: 'on' });
-    await setActor(world.ashId, { hp_current: 0 });
-    expect(await coinsOf(world.playerA, world.ashId)).toBeNull();
-    await setActor(world.ashId, { hp_current: -3 });
-    expect(await coinsOf(world.playerA, world.ashId)).toEqual({ gp: 3 });
-    await setActor(world.ashId, { hp_current: 5 });
-  });
-
-  it('a dead character is open to the others; an archived one is closed to them', async () => {
-    await setRules(null);
+  // Purpose: at and under the Down mark, at a mark an optional rule moves, dead and archived: the owner and the GM read
+  // the purse, another player and someone outside the campaign read nothing.
+  it.each([
+    { state: 'at the Down mark', row: { hp_current: 0 } },
+    { state: 'under the Down mark', row: { hp_current: -4 } },
+    { state: 'dead', row: { status: 'dead' } },
+    { state: 'archived', row: { status: 'archived' } },
+  ])('$state: its player and the GM read its purse, another player and an outsider nothing', async ({ row }) => {
+    await setRules({ death: { at: 0 }, byOption: { 'grim=on': { death: { at: -3 } } } }, row.hp_current === -4 ? { grim: 'on' } : {});
     const sedge = await actor({ name: 'Sedge the Eel Catcher', owner_type: 'user', owner_user_id: world.playerB.id, hp_current: 4, hp_max: 4 });
     await setCoins(await purseId(sedge), { sp: 8 });
-    expect(await coinsOf(world.playerA, sedge)).toBeNull();
-    await setActor(sedge, { status: 'dead' });
-    expect(await coinsOf(world.playerA, sedge)).toEqual({ sp: 8 });
-    expect(await coinsOf(world.outsider, sedge)).toBeNull();
-    await setActor(sedge, { status: 'archived' });
-    expect(await coinsOf(world.playerA, sedge)).toBeNull();
-    expect(await coinsOf(world.playerB, sedge)).toEqual({ sp: 8 });
+    await setActor(sedge, row);
+    expect([await coinsOf(world.playerB, sedge), await coinsOf(world.gm, sedge)]).toEqual([{ sp: 8 }, { sp: 8 }]);
+    expect([await coinsOf(world.playerA, sedge), await coinsOf(world.outsider, sedge)]).toEqual([null, null]);
   });
 
   it("a Down character that isn't approved stays closed", async () => {

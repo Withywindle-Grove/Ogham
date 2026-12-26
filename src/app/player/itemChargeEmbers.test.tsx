@@ -3,12 +3,10 @@
 // 2026-12-17). Against the shared P1-like character (Brannoch) with `units`: a Glow wand 3 of 5, a Rum bottle 2 of 3
 // portions, a Rum flask with a hidden count. Invented names only.
 // Purposes:
-//   An At hand row shows its count as plain embers alone, no unit word: an ember a charge left, a ring a charge used.
-//   A screen reader hears the count's words in the row's name ("Rum bottle … 2 of 3 portions").
-//   A hidden count stays words on its row ("Portions: ?").
-//   The item's pop-up shows the unit's label ("Portions") with the embers beside it, in place of "2 of 3 left".
+//   The item's pop-up on the Player tab shows its count as plain embers, an ember a portion left and a ring a portion used,
+//   beside its words, "2 of 3 portions". (The row's marks are playerPage/playerPageLeft.test.tsx's.)
 //   The GM's view of a hidden count draws its embers, then "(hidden)", heard once.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -59,30 +57,13 @@ async function brannoch() {
 const marks = (el: Element) => [...el.querySelectorAll('.embers--plain .embers__ember, .embers--plain .embers__spent')].map((m) => (m.classList.contains('embers__ember') ? 'ember' : 'ring'));
 
 describe('an item’s charges as embers (LSC-7, 91-F3, 91-F4)', () => {
-  it('draws an At hand row’s count as embers alone, heard in words, and keeps a hidden count in words', async () => {
-    await brannoch();
-    const wand = await waitFor(() => screen.getByRole('button', { name: /^Glow wand.*3 of 5 charges/ }));
-    expect(marks(wand)).toEqual(['ember', 'ember', 'ember', 'ring', 'ring']);
-    const rum = screen.getByRole('button', { name: /^Rum bottle.*2 of 3 portions/ });
-    expect(marks(rum)).toEqual(['ember', 'ember', 'ring']);
-    // No unit word and no "x of y" on screen: the words are the visually hidden ones only.
-    const seen = rum.cloneNode(true) as HTMLElement;
-    for (const hidden of seen.querySelectorAll('.visually-hidden')) hidden.remove();
-    expect(seen.textContent).not.toMatch(/portion|of 3/);
-    const flask = screen.getByRole('button', { name: /^Rum flask/ });
-    expect(marks(flask)).toEqual([]);
-    expect(flask.textContent).toContain('Portions: ?');
-  });
-
-  it('shows the pop-up’s count as its label and the embers beside it', async () => {
+  it('shows the pop-up’s count as embers beside its words', async () => {
     const { user } = await brannoch();
     await user.click(await waitFor(() => screen.getByRole('button', { name: /^Rum bottle/ })));
     const dialog = await screen.findByRole('dialog', { name: 'Rum bottle' });
-    const fact = within(dialog).getByText('Portions', { exact: false }).closest('p')!;
-    expect(marks(fact)).toEqual(['ember', 'ember', 'ring']);
-    expect(fact.textContent).toContain('2 of 3 left');
-    expect(fact.querySelector('.visually-hidden')?.textContent).toBe('2 of 3 left');
-  });
+    const count = dialog.querySelector<HTMLElement>('.thing-popup__left')!;
+    expect(marks(count)).toEqual(['ember', 'ember', 'ring']);
+    expect(count.textContent?.trim()).toBe('2 of 3 portions');  });
 
   it('gives the GM’s view of a hidden count its embers then "(hidden)", heard once', () => {
     render(

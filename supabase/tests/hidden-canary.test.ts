@@ -17,7 +17,8 @@
 //   its power                      "Q7P#### ward"                 `power:0` told
 //   its copy (what it does)        "Q7D#### hums at dusk."        once nothing is left hidden: `name` and `power:0` told
 //                                                                 (K22 pick 11; docs/04, InventoryLine)
-//   its charges (their dice)       "Q7U####"                      `name` or `charges` told (#1995)
+//   the spells it holds (#2139)    "q7o####-mist"              with its copy, once nothing is left hidden
+//   its charges (their dice)       "Q7U####"                     `name` or `charges` told (#1995)
 //   its GM-only notes              "Q7G#### marks the maker."     never
 //   a secret condition's true name "Marsh lure Q7S####"           its name shown (`shown` holds `name`)
 //   its secret effect              "Q7T#### follows the lights."  never (never shown here)
@@ -208,6 +209,7 @@ const CANARIES = {
   P: { of: 'item', what: "an item's power", told: (line: LineState) => toldOn(line, 'power:0') },
   // The copy comes once nothing is left hidden: the name and the power (the spark comes with either, pick 6).
   D: { of: 'item', what: "an item's copy (what it does)", told: (line: LineState) => toldOn(line, 'name', 'power:0') },
+  O: { of: 'item', what: 'the spells an item holds', told: (line: LineState) => toldOn(line, 'name', 'power:0') },
   U: { of: 'item', what: "an item's charges", told: (line: LineState) => toldOn(line, 'name') || toldOn(line, 'charges') },
   G: { of: 'item', what: "an item's GM-only notes", told: 'never' },
   S: { of: 'status', what: "a secret condition's true name", told: 'status' },
@@ -215,7 +217,8 @@ const CANARIES = {
   R: { of: 'status', what: "a secret condition's id", told: 'never' },
   B: { of: 'status', what: "a secret condition's time", told: 'never' },
   X: { of: 'item', what: "a level's garb's hidden charges", told: 'never' },
-  O: { of: 'item', what: 'the bonus that an old copy held in its plain figure', told: 'never' },
+  // Every single letter has its use: this one, the first with two, stands for "old bonus".
+  OB: { of: 'item', what: 'the bonus that an old copy held in its plain figure', told: 'never' },
   A: { of: 'item', what: "a trap's answer", told: 'never' },
   I: { of: 'item', what: 'the id a link mark names', told: 'never' },
   K: { of: 'item', what: "a trap's row", told: 'never' },
@@ -249,7 +252,7 @@ const OLD_BONUS = 902_208;
 const SECRET_LENGTH = 1_807_600_000;
 /** The words that players read with the picture shown to them (#2043). */
 const PICTURE_ALT = 'Two lit lamps under low beams.';
-const FIND = new RegExp(`Q7([NPDUGSTAHIKMVYEJF])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<![.\\w-])(${OLD_BONUS})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDUGSTAHIKMVYEJFO])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<![.\\w-])(${OLD_BONUS})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
@@ -280,6 +283,7 @@ const itemWords = (i: number) => ({
   charges: `Q7U${num(i)}`,
   description: `Q7D${num(i)} hums at dusk.`,
   notes: `Q7G${num(i)} marks the maker.`,
+  spell: `q7o${num(i)}-mist`,
 });
 const statusWords = (i: number) => ({ id: `lure-q7r${num(i)}`, name: `Marsh lure Q7S${num(i)}`, notes: `Q7T${num(i)} follows the lights.` });
 
@@ -424,6 +428,8 @@ function itemPack(count: number) {
         recharge: { amount: itemWords(i).charges, every: 'day' },
         blurb: itemWords(i).description,
         fenLore: { words: [itemWords(i).description] },
+        // #2139: a scroll's spells.
+        spells: [itemWords(i).spell],
         notes: itemWords(i).notes,
         gmOnly: ['notes', 'properties'],
       })),
@@ -850,6 +856,9 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   the_entry: () => LURKER,
   // The visit of the Scene's town (#2098); no visit's id until the party comes there.
   visit: () => sceneRun.town || '00000000-0000-0000-0000-000000000000',
+  // The read behind Draw (#1871), asked of no line: no canary thing names a table, so no line here would tell more. What
+  // it tells whom is in pt-1871-who-reads-coin.test.ts and itemTable.scenario.ts.
+  the_line: () => '00000000-0000-0000-0000-000000000000',
 };
 /** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
 const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId].filter(Boolean).map((grid) => ({ grid }));
@@ -905,8 +914,8 @@ function hitsIn(value: unknown, reader: string, where: string, into: Hit[]) {
   if (value === null || value === undefined) return;
   const text = (typeof value === 'string' ? value : JSON.stringify(value)).replace(CATEGORY_LIST_ENTRY, '"id":"(a category list)"');
   for (const match of text.matchAll(FIND)) {
-    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : match[5] !== undefined ? 'Q' : match[6] !== undefined ? 'W' : match[7] !== undefined ? 'L' : match[8] !== undefined ? 'B' : match[9] !== undefined ? 'O' : 'X')) as Kind;
-    const index = Number(match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? match[7] ?? (kind === 'B' ? OWN.clock : kind === 'O' ? OWN.update : OWN.garb));
+    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : match[5] !== undefined ? 'Q' : match[6] !== undefined ? 'W' : match[7] !== undefined ? 'L' : match[8] !== undefined ? 'B' : match[9] !== undefined ? 'OB' : 'X')) as Kind;
+    const index = Number(match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? match[7] ?? (kind === 'B' ? OWN.clock : kind === 'OB' ? OWN.update : OWN.garb));
     const at = match.index ?? 0;
     into.push({ reader, where, kind, index, snippet: text.slice(Math.max(0, at - 40), at + 40) });
   }
@@ -1360,7 +1369,7 @@ describe('the hidden-values canary (#1496)', () => {
     // Each sequence of its own ran to its end, and what it holds is there for the GM to read (#1631).
     for (const [index, kinds] of [
       [OWN.homebrew, ['N', 'D']],
-      [OWN.update, ['N', 'D', 'O']],
+      [OWN.update, ['N', 'D', 'OB']],
       [OWN.garb, ['X']],
       [OWN.trap, ['A', 'K']],
       [OWN.patch, ['R']],
@@ -1476,7 +1485,7 @@ describe('the hidden-values canary (#1496)', () => {
       ['item', 'tell', ['N', 'C', 'U']],
       ['item', 'tell > spark', ['N', 'U']],
       ['item', 'tell > hide', []],
-      ['item', 'all', ['N', 'C', 'U', 'P', 'D']],
+      ['item', 'all', ['N', 'C', 'U', 'P', 'D', 'O']],
       ['item', 'all > hide', ['P']],
       ['status', 'put on', []],
       ['status', 'put on > show', ['S']],

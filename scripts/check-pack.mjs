@@ -38,7 +38,7 @@ import { weaponModeDrawsNotes } from './pack-weapon-modes.mjs';
 import { monsterOverlayLibrary } from './pack-monster-overlay.mjs';
 import { requiredIds, todayShapeLibraryNotes } from './pack-today-shapes.mjs';
 import { statBlockLayoutFindings } from './pack-stat-block-layout.mjs';
-import { holdsRefNotes, ruledFieldFindings } from './pack-ruled-fields.mjs';
+import { holdsRefNotes, ruledFieldFindings } from './pack-ruled-fields.mjs'; import { magicTabNotes } from './pack-magic-tab.mjs'; // #1738; one line: the file is at its 400
 import { procedureErrors } from './pack-procedure.mjs';
 import { ruleTextErrors } from './pack-rule-text.mjs';
 import { rollsErrors } from './pack-rolls.mjs';
@@ -159,7 +159,7 @@ async function checkOne(path) {
   notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries), ...placeActionNotes(file)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7); SC4 (#912)
   notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
-  notes.push(...listFormNotes(file), ...twoGateNotes(file, entries));
+  notes.push(...listFormNotes(file), ...twoGateNotes(file, entries), ...magicTabNotes(file)); // and the Magic tab's fields (#1738)
   // A kit line's `added` that is not a plain true (cl-5, #610).
   notes.push(...kitAddedNotes(file), ...sceneFormatNotes(file, { stacked, previous: previousFile, picture: picked.picture })); // and the new Scene's (PF1 on)
   const shownNotes = accepts.fold(notes);

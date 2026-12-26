@@ -1,6 +1,6 @@
 // Conditions for things (PKT3 of docs/specs/pack-tab.md, #1868). Invented conditions only.
 import { describe, expect, it } from 'vitest';
-import { thingConditionsOf } from './thingConditions.ts';
+import { effectsOnThing, offeredThingConditions, readThingMarks, thingConditionsOf } from './thingConditions.ts';
 
 const condition = (packEntryId: string, data: Record<string, unknown>, optionOff?: string) => ({ kind: 'condition', packEntryId, data, ...(optionOff ? { optionOff } : {}) });
 const effectsOf = (effects: unknown) => thingConditionsOf([condition('bent', { name: 'Bent', appliesTo: 'item', effects })])[0]?.effects;
@@ -40,6 +40,48 @@ describe('the setting’s conditions for things', () => {
     expect(effectsOf({ minDamage: 0 })).toEqual({ attack: 0, damage: 0, ac: 0, halfDamage: false, minDamage: 0 });
     expect(effectsOf({ minDamage: -1, halfDamage: 'yes' })).toBeNull();
     expect(effectsOf({})).toBeNull();
+  });
+
+  // Purpose: the list offers neither one switched off nor one with a part kept for the GM, however the pack says it; an
+  // empty `gmOnly` keeps nothing.
+  it('offers the ones switched on that keep nothing for the GM', () => {
+    const item = { appliesTo: 'item' };
+    const all = [
+      condition('bent', { ...item, name: 'Bent' }),
+      condition('dull', { ...item, name: 'Dull', gmOnly: [] }),
+      condition('hexed', { ...item, name: 'Hexed', gmOnly: ['notes'] }),
+      condition('sworn', { ...item, name: 'Sworn', gmOnly: true }),
+      condition('rusty', { ...item, name: 'Rusty' }, 'wear=on'),
+    ];
+    expect(offeredThingConditions(all).map((c) => c.id)).toEqual(['bent', 'dull']);
+  });
+
+  // Purpose: the conditions stored on a thing are read in their order, each as the pack's or a person's; anything else
+  // (a line read before the column was there, a mark of another shape) is none.
+  it('reads the conditions stored on a thing', () => {
+    expect(readThingMarks([{ id: 'bent', name: 'Bent' }, { id: 'x1', custom: true, name: 'Damp', words: 'Drips.' }, { id: 'x2', custom: true, name: 'Torn' }, { id: 7, name: 'No' }, 'Bent', null])).toEqual([
+      { kind: 'pack', id: 'bent', name: 'Bent' },
+      { kind: 'custom', id: 'x1', name: 'Damp', words: 'Drips.' },
+      { kind: 'custom', id: 'x2', name: 'Torn', words: '' },
+    ]);
+    expect([undefined, null, {}, 'Bent'].map(readThingMarks)).toEqual([[], [], [], []]);
+  });
+
+  // Purpose: a thing's conditions change its figures in the order they were put on, one switched off too, by the pack's
+  // name of today; a person's own (one with a pack condition's id too), one with no effects and one whose pack was taken
+  // off change nothing.
+  it('gives what the conditions on a thing do', () => {
+    const all = thingConditionsOf([
+      condition('bent', { name: 'Bent', appliesTo: 'item', effects: { attack: -1 } }),
+      condition('wet', { name: 'Waterlogged', appliesTo: 'item', effects: { halfDamage: true } }, 'wear=none'),
+      condition('scuffed', { name: 'Scuffed', appliesTo: 'item' }),
+    ]);
+    const marks = readThingMarks([{ id: 'wet', name: 'Wet' }, { id: 'scuffed', name: 'Scuffed' }, { id: 'gone', name: 'Gone' }, { id: 'bent', custom: true, name: 'Bent', words: '' }, { id: 'bent', name: 'Bent' }]);
+    expect(effectsOnThing(marks, all)).toEqual([
+      { name: 'Waterlogged', attack: 0, damage: 0, ac: 0, halfDamage: true, minDamage: null },
+      { name: 'Bent', attack: -1, damage: 0, ac: 0, halfDamage: false, minDamage: null },
+    ]);
+    expect(effectsOnThing(undefined, all)).toEqual([]);
   });
 
   // Purpose: one whose option is switched off is marked, so a thing that has it keeps it and no list offers it.

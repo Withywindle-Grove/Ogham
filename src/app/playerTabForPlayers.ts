@@ -46,7 +46,7 @@ export function playerTabOf(answer: { role?: unknown; parts?: unknown }): Player
   for (const change of sheetChangesOf(rows('sheet_changes'))) changes.set(change.actorId, [...(changes.get(change.actorId) ?? []), change]);
   return {
     role: String(answer.role ?? ''),
-    sheets: new Map(rows('sheets').map((row) => [String(row.id), sheetCharacterOf(row as Parameters<typeof sheetCharacterOf>[0], alignments.get(String(row.id)))])),
+    sheets: new Map(rows('sheets').map((row) => [String(row.id), sheetCharacterOf(row as unknown as Parameters<typeof sheetCharacterOf>[0], alignments.get(String(row.id)))])),
     fields: fieldDefinitionsOf(rows('field_definitions') as unknown as Parameters<typeof fieldDefinitionsOf>[0]),
     companies: companiesOf(rows('companies') as { id: string; name: string }[]),
     changes: (actorId) => changes.get(actorId) ?? [],

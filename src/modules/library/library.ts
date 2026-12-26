@@ -180,7 +180,7 @@ const toArgs = (
     format_version: pack.meta.formatVersion,
     source: pack.meta.source,
     notes: pack.meta.notes,
-    // The pack's parts and groups ride in its extra meta under the app's own keys (storedLists.ts; review R2), so spec C
+    // The pack's parts, groups and downtime ride in its extra meta under the app's own keys (storedLists.ts; review R2), so spec C
     // reads them for a stored pack and an export writes them back. An entry edit passes the stored extra back as it is.
     extra: withStoredLists(pack.meta.extra, pack) as Json,
   },

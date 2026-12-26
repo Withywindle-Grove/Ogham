@@ -4,7 +4,7 @@
 //   1. A tap on the made thing's card in Notices ("Made: …") opens its sheet: the name in the book's heading (in the
 //      accent, as the item sheet's), "Made by …, today. Waiting in Notices.", Type and Weight, its words, and Edit,
 //      Send back and Approve as one group of one height and width, 44 px targets, Approve the one accent.
-//   2. Edit turns the sheet into the make form, the same form the make sheet shows (MG-2's `MakeItemFields`).
+//   2. Edit turns the sheet into the make form (MG-2's `MakeItemFields`).
 //   3. A 45-letter name, 999 of them at 999 coins, wraps: nothing is cut off or scrolls sideways.
 //   4. Each passes the page's checks and axe finds no serious problem.
 //   5. From the GM's own view of Wren's pack (Players › Inventory, its waiting list), the made thing opens the same sheet

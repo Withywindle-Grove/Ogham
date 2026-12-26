@@ -1,0 +1,3 @@
+- 2026-12-25 — [ui] The player is told how a request to switch ended by one toast, also on the next opening of the app: the device remembers the one request it saw waiting — technical (Claude, #1847): the row alone says how it ended, and an archived character has no row to say it on
+- 2026-12-25 — [ui] A request sent from the built page or the phone's drawer opens the Your characters pop-up, so the row that waits, with Take back, is drawn in one place — technical (Claude, #1847)
+- 2026-12-25 — [ui] The pop-up keeps its title, as 99-P30 draws it, though its row in ⋯ was just tapped — the approved frame wins, and it also opens from other places (Claude, #1847)

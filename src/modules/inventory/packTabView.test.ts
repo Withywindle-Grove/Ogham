@@ -73,7 +73,7 @@ const charges = { hidden: false, dice: {}, rechargeable: null };
 const byName: PackSort = { by: 'name', reversed: false };
 
 function input(lines: InventoryLine[], extra: Partial<PackTabInput> = {}): PackTabInput {
-  return { lines, carrierId: 'actor-wenna', mode: 'coin', rules, charges, tinyCategories: new Set(['trinket']), treasureSwitch: null, sort: byName, purse: null, ...extra };
+  return { lines, carrierId: 'actor-wenna', mode: 'coin', rules, charges, tinyCategories: new Set(['trinket']), treasureSwitch: null, sort: byName, purse: null, scores: null, ...extra };
 }
 const names = (group: PackTabGroup | undefined) => group?.rows.map((r) => r.line.name);
 const kinds = (groups: readonly PackTabGroup[]) => groups.map((g) => g.kind);

@@ -27,7 +27,7 @@ import { RollFigures } from './WeaponInHand.tsx';
 
 afterEach(cleanup);
 
-const roll = (over: Partial<AttackRoll>): AttackRoll => ({ roll: 'hit', dice: '1d20', line: '', adds: 0, which: null, againstTarget: false, lineNote: null, notes: [], parts: [], ...over });
+const roll = (over: Partial<AttackRoll>): AttackRoll => ({ roll: 'hit', dice: '1d20', line: '', adds: 0, which: null, againstTarget: false, limits: null, lineNote: null, notes: [], parts: [], ...over });
 const WARDEN = { progression: [{ level: 2, attackBonus: 1 }] };
 const strong = { 'abilityModifiers.MIG': { melee: 1 } };
 const BY_MIGHT = [{ attack: { damageScore: 'MIG' } }];
@@ -58,6 +58,15 @@ describe('a roll’s face (dec-13 C14)', () => {
     expect(rollFace(roll({ which: 'melee' })).label).toBe('to hit, in melee');
     expect(rollFace(roll({ which: 'missile' })).label).toBe('to hit, as a missile');
     expect(rollFace(roll({ roll: 'damage', dice: '1d6', which: 'missile' })).label).toBe('damage, as a missile');
+  });
+
+  it('says what a condition does to the whole damage, in the short figures too', () => {
+    // Purpose (#1878): a halved damage never reads as the full one, beside its small word or without words.
+    const halved = roll({ roll: 'damage', dice: '1d6', adds: 1, limits: 'halved, at least 1' });
+    expect(rollFace(halved)).toMatchObject({ figure: 'd6 +1', label: 'damage, halved, at least 1' });
+    expect(rollFace({ ...halved, which: 'melee' }).label).toBe('damage, in melee, halved, at least 1');
+    render(<RollFigures rolls={[roll({ adds: 2 }), halved]} />);
+    expect([...document.querySelectorAll('.roll-figures__roll')].map((r) => r.textContent)).toEqual(['d20 +2', 'd6 +1, halved, at least 1']);
   });
 
   it('leaves "to hit" off a roll read against a target figure', () => {

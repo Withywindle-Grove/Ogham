@@ -17,6 +17,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.raised-tiles--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 /* A tile's own small tiles in its row, a line of three under it: the words of both lines are fitted together. */
 .raised-tiles__under {
   display: grid;
@@ -89,6 +93,45 @@
   color: var(--warning);
 }
 
+.raised-tile--group-gold-icon .raised-tile__icon {
+  color: var(--group-gold);
+}
+
+.raised-tile--group-red-icon .raised-tile__icon {
+  color: var(--group-red);
+}
+
+.raised-tile--group-blue-icon .raised-tile__icon {
+  color: var(--group-blue);
+}
+
+/* The group's colour, over the d20's own. */
+.raised-tile--group-blue-icon .die-glyph {
+  color: inherit;
+}
+
+/* Selected: the chosen tile of a strip (100-P23), the Selected wash with its edge. */
+.raised-tile[aria-pressed='true'] {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+/* Unavailable (99-P32, 99-P33): flat, an edge in place of the shadow, the word muted and light. The tap still answers. */
+.raised-tile--unavailable {
+  border: var(--line-control) solid var(--rule);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.raised-tile--unavailable .raised-tile__icon {
+  opacity: 0.45;
+}
+
+.raised-tile--unavailable .raised-tile__word {
+  font-weight: var(--weight-book-text);
+}
+
 /* The whole tile's width, so what the word needs is measured against what it has. A line breaks between words; one word
    wider than the tile at the smallest size breaks, rather than run over the next tile. */
 .raised-tile__word {
@@ -96,6 +139,16 @@
   font-family: var(--font-book-text);
   font-weight: var(--weight-book-name);
   font-size: calc(var(--tile-word) * var(--tile-fit, 1));
+  line-height: var(--line-heading);
+  overflow-wrap: break-word;
+}
+
+/* One quiet line under the word (100-P1); its own size, whatever the words shrink to. */
+.raised-tile__line {
+  align-self: stretch;
+  color: var(--muted);
+  font-family: var(--font-book-text);
+  font-size: var(--text-14);
   line-height: var(--line-heading);
   overflow-wrap: break-word;
 }
@@ -167,6 +220,22 @@
   .raised-tile__icon {
     --icon-size: var(--tile-icon-phone);
   }
+}
+
+/* The icon beside the word, a button's height (100-Q1); after the phone's own height above. */
+.raised-tile--beside {
+  flex-direction: row;
+  gap: var(--space-3);
+  min-block-size: calc(var(--tap) + var(--space-2));
+}
+
+.raised-tile--beside .raised-tile__icon {
+  --icon-size: var(--space-6);
+}
+
+.raised-tile--beside .raised-tile__word {
+  align-self: auto;
+  font-size: var(--text-20);
 }
 
 /* Reduced motion: the glow stands still, as drawn. */

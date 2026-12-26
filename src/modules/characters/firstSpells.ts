@@ -322,11 +322,13 @@ export function spellHeadings(choice: SpellChoice, keys: readonly string[], atLe
  */
 export function spellDescription(choice: SpellChoice, keys: readonly string[]): { text: RuleText | null; source: string } {
   const d = choice.entry?.data ?? {};
-  const read = (field: unknown): RuleText | null => {
-    const { value } = readRuleText(forClass(field, keys));
-    return typeof value === 'string' ? value.trim() || null : value;
-  };
-  return { text: read(d.notes) ?? read(d.blurb), source: pageOf(d, keys) };
+  return { text: ruleTextFor(d.notes, keys) ?? ruleTextFor(d.blurb, keys), source: pageOf(d, keys) };
+}
+
+/** A field of rule text for this class or list (`forClass`), read by the shared reader; null when it is empty. */
+export function ruleTextFor(field: unknown, keys: readonly string[]): RuleText | null {
+  const { value } = readRuleText(forClass(field, keys));
+  return typeof value === 'string' ? value.trim() || null : value;
 }
 
 /**

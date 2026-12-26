@@ -1,0 +1,11 @@
+/* The Details book's own lines (DetailsBook.tsx; page 99, 99-P12 to P14); the rest is the Open book's. Tokens only. */
+
+/* The player's own words keep the lines they were written in. */
+.details-book__own {
+  white-space: pre-line;
+}
+
+/* A patron's title under its name (99-P14). */
+.details-book__byname {
+  font-style: italic;
+}

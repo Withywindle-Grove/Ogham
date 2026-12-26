@@ -7,7 +7,7 @@ import './parts.css';
 import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
-import { Embers, type EmberKind } from './Embers.tsx';
+import { Embers, embersAsCounts, type EmberKind } from './Embers.tsx';
 
 // Every screen imports these parts, so a busy button ignores a second tap everywhere (never disabled, 06).
 installBusyGuard();
@@ -262,8 +262,9 @@ export function ButtonRow<T extends string>({
  * tappable (never greyed): at a limit it never calls `onChange` (#1474), and `onLimit` (bq3-4; required) says why (`LimitStepper` does it for a caller with no form of its own).
  * Variant **figure stepper** (G-208, ex-3; mockup december/29 X1–X5): `figure` shows what the count makes in the
  * middle (a skill's figure in its pack's style, "2-in-6", "5+") in place of the count itself; the count still steps.
+ * Variant **changed** (#1844; page 99, 99-P28, P29): `was`, the figure before, struck through, and the new one in the accent.
  */
-export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
+export function Stepper({ label, value, min, max, onChange, onLimit, figure, was, fromPlus = false }: {
   label: string;
   value: number;
   min: number;
@@ -273,22 +274,45 @@ export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
   onLimit: (side: 'min' | 'max') => void;
   /** The figure variant: the words shown between − and + in place of the count. */
   figure?: string;
+  /** The changed variant: the figure before this one. */
+  was?: string;
+  /** Variant "From a plus" (100-P21): at 0 it is the + alone, "Add <label>"; the count and − come with the first tap. */
+  fromPlus?: boolean;
 }) {
+  const plus = useRef<HTMLButtonElement>(null);
+  const alone = fromPlus && value === 0;
   const step = (by: number) => {
     if (by < 0 && value <= min) return onLimit('min');
     if (by > 0 && value >= max) return onLimit('max');
-    onChange(Math.min(max, Math.max(min, value + by)));
+    const next = Math.min(max, Math.max(min, value + by));
+    // The − goes with the last one: the focus stays on the row, on its +.
+    if (fromPlus && next === 0) plus.current?.focus({ preventScroll: true });
+    onChange(next);
   };
   return (
-    <div className={figure === undefined ? 'stepper' : 'stepper stepper--figure'} role="group" aria-label={label}>
+    <div className={`stepper${figure === undefined ? '' : ' stepper--figure'}${fromPlus ? ' stepper--from-plus' : ''}${alone ? ' stepper--alone' : ''}`} role="group" aria-label={label}>
       {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
-      <button type="button" className="stepper__step" aria-label={`Less ${label}`} onClick={() => step(-1)}>
-        <Icon name="minus" size={20} />
-      </button>
-      <output className="stepper__value" aria-live="polite">
-        {figure ?? value}
-      </output>
-      <button type="button" className="stepper__step" aria-label={`More ${label}`} onClick={() => step(1)}>
+      {!alone && (
+        <>
+          <button type="button" className="stepper__step" aria-label={`Less ${label}`} onClick={() => step(-1)}>
+            <Icon name="minus" size={20} />
+          </button>
+          <output className="stepper__value" aria-live="polite">
+            {was === undefined ? (
+              (figure ?? value)
+            ) : (
+              <>
+                <s className="stepper__was">
+                  <span className="visually-hidden">was </span>
+                  {was}
+                </s>{' '}
+                <span className="stepper__now">{figure ?? value}</span>
+              </>
+            )}
+          </output>
+        </>
+      )}
+      <button ref={plus} type="button" className="stepper__step" aria-label={`${alone ? 'Add' : 'More'} ${label}`} onClick={() => step(1)}>
         <Icon name="plus" size={20} />
       </button>
     </div>
@@ -311,6 +335,7 @@ export function TypedStepper({
   wide = false,
   describedBy,
   average = false,
+  joined = false,
 }: {
   id?: string;
   label: string;
@@ -324,11 +349,13 @@ export function TypedStepper({
   wide?: boolean;
   /** The average stepper's untouched look (final drafts A5): the number in the lighter weight, muted. */
   average?: boolean;
+  /** Variant **joined** (page 100, 100-P23): −, the number and + inside one edge, as wide as its caller makes it. */
+  joined?: boolean;
 }) {
   return (
     // No group name of its own: the box already carries `label`, and a second element named the same would make
     // "the field labelled Muscle" ambiguous (the caller's tile or row names the group).
-    <span className="typed-stepper">
+    <span className={joined ? 'typed-stepper typed-stepper--joined' : 'typed-stepper'}>
       {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
       <button type="button" className="button-secondary typed-stepper__step" aria-label={`Lower ${label}`} onClick={() => onStep(-1)}>
         <Icon name="minus" size={20} />
@@ -1690,6 +1717,14 @@ export function SkillGrid({ skills, onOpen }: { skills: { key: string; name: str
   );
 }
 
+/** One part of a figure's breakdown. */
+export interface BreakdownRow {
+  label: string;
+  value: string;
+  /** Typed in Edit, or the setting's own figure under it, which reads quietly (99-P35). Either may be words, so it wraps. */
+  typed?: 'over' | 'given';
+}
+
 /**
  * A figure's breakdown in its pop-up (sr-8): one row per part, its name and its number ("Melee · STR +0 · 19"); with
  * descending AC the to-hit row (the d20 roll needed by the target's AC, the printed sheet's matrix); then where it
@@ -1704,7 +1739,7 @@ export function Breakdown({
   ending,
   empty,
 }: {
-  rows?: { label: string; value: string }[];
+  rows?: BreakdownRow[];
   lines?: readonly string[];
   toHit?: { ac: number; roll: number }[] | null;
   ending?: string;
@@ -1716,7 +1751,7 @@ export function Breakdown({
       {rows.length > 0 ? (
         <dl className="breakdown">
           {rows.map((row) => (
-            <div key={row.label} className="breakdown__row">
+            <div key={row.label} className={row.typed ? `breakdown__row breakdown__row--${row.typed}` : 'breakdown__row'}>
               <dt>{row.label}</dt>
               <dd>{row.value}</dd>
             </div>
@@ -1847,12 +1882,13 @@ function useTileColumns(labels: string[], max: number) {
  * Scores on the full sheet (plan m5b-players-screens-standard D): the **Score tile** variant of the vitals tile, one per
  * ability in the pack's order, the ability's full name (the 2026-11-09 ruling, gate finding F8), the score and its
  * modifier under it; three to a row, so six sit in two rows at 375 px, two to a row when a name's longest word wouldn't
- * fit three across (never a word broken). A tap opens its breakdown sheet.
+ * fit three across (never a word broken). A tap opens its breakdown sheet. `across`: more to a row where the page has the
+ * room (six on an upright tablet, 99-U1).
  */
-export function ScoreRow({ scores, onOpen }: { scores: { key: string; name: string; value: string; modifier?: string; modifierSaid?: string }[]; onOpen: (key: string) => void }) {
+export function ScoreRow({ scores, onOpen, across = 3 }: { across?: number; scores: { key: string; name: string; value: string; modifier?: string; modifierSaid?: string }[]; onOpen: (key: string) => void }) {
   const { ref, style } = useTileColumns(
     scores.map((s) => s.name),
-    3,
+    across,
   );
   return (
     <div ref={ref} className="score-row" style={style}>
@@ -1878,12 +1914,14 @@ export function ScoreRow({ scores, onOpen }: { scores: { key: string; name: stri
  * phone, fewer and even (three and two) when a label's longest word wouldn't fit (never a word broken). A tap opens its
  * breakdown sheet. Under a figure, a line a bonus that holds at times (`atTimes`, pp-24), heard in the tile's label
  * ("Fever 13, 11 against venom"); only the labels set the columns, so a long at-times line never drops the row from
- * five across (ruling 7: it breaks inside a word instead).
+ * five across (ruling 7: it breaks inside a word instead). `across`: fewer to a row, from the start (three on the Player
+ * page's phone and with larger text, 99-Q2). `setting`: the setting's own figure under one typed in Edit, "setting 11"
+ * (99-P35).
  */
-export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string; name: string; value: string; atTimes?: readonly AtTimesLine[] }[]; onOpen: (key: string) => void }) {
+export function SaveRow({ saves, onOpen, across = 5 }: { across?: number; saves: { key: string; short: string; name: string; value: string; setting?: string; atTimes?: readonly AtTimesLine[] }[]; onOpen: (key: string) => void }) {
   const { ref, style } = useTileColumns(
     saves.map((s) => s.short),
-    5,
+    across,
   );
   return (
     <div ref={ref} className="save-tiles" style={style}>
@@ -1893,9 +1931,10 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
           small
           label={save.short}
           value={save.value}
+          {...(save.setting === undefined ? {} : { caption: `setting ${save.setting}` })}
           atTimes={save.atTimes}
           onTap={() => onOpen(save.key)}
-          tapLabel={`${save.name} ${save.value}${atTimesHeard(save.atTimes)}: where it comes from`}
+          tapLabel={`${save.name} ${save.value}${save.setting === undefined ? '' : `, setting ${save.setting}`}${atTimesHeard(save.atTimes)}: where it comes from`}
         />
       ))}
     </div>
@@ -1907,10 +1946,12 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
  * app's one uses mark (plain `Embers`, lsc-6), an ember a use left, a cold ring a use spent, past five "×N" of each. The
  * embers together are one 44 px button that marks a use; the rings together are another that gives one back: so the marks
  * stand as close as on a row, and each target keeps its size. No count in words on screen: a screen reader hears it.
+ * Where the marks are counts, each button's name holds the count it shows ("Use Ember ward, ×4 left"; #2210).
  */
 export function UseDots({ name, uses, spent, onChange }: { name: string; uses: number; spent: number; onChange: (spent: number) => void }) {
   const left = Math.max(0, uses - spent);
   const cold = uses - left;
+  const counts = embersAsCounts(uses);
   const group = useRef<HTMLSpanElement>(null);
   const tapped = useRef<HTMLButtonElement | null>(null);
   // The last ember's (or ring's) button goes with it: a keyboard's place that went with that button moves to the one
@@ -1926,12 +1967,12 @@ export function UseDots({ name, uses, spent, onChange }: { name: string; uses: n
   return (
     <span ref={group} className="use-dots" role="group" aria-label={`${name}: ${left} of ${uses} left`}>
       {left > 0 && (
-        <button type="button" className="use-dots__left" aria-label={`Use ${name}`} onClick={(e) => change(e.currentTarget, spent + 1)}>
+        <button type="button" className="use-dots__left" aria-label={counts ? `Use ${name}, ×${left} left` : `Use ${name}`} onClick={(e) => change(e.currentTarget, spent + 1)}>
           <Embers left={left} spent={0} of={uses} kind="plain" />
         </button>
       )}
       {cold > 0 && (
-        <button type="button" className="use-dots__spent" aria-label={`Give back a use of ${name}`} onClick={(e) => change(e.currentTarget, spent - 1)}>
+        <button type="button" className="use-dots__spent" aria-label={counts ? `Give back a use of ${name}, ×${cold} used` : `Give back a use of ${name}`} onClick={(e) => change(e.currentTarget, spent - 1)}>
           <Embers left={0} spent={cold} of={uses} kind="plain" />
         </button>
       )}

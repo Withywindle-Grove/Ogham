@@ -1,0 +1,3 @@
+- 2026-12-25 — [ui] The small tiles of an open Raised tile are one part, `OpenTiles`, for the Player tab's groups and the Pack page's Equipment (#1874, technical, Claude's) — written twice, the two would move and size differently.
+- 2026-12-25 — [ui] On the new Pack page the GM's treasure switch stands on Load's pop-up, from Whose pack only, until #1885 (#1874, technical, Claude's) — the page has no place for it, and without it the GM would lose the switch when the old page goes.
+- 2026-12-25 — [ui] The GM's Whose pack is its own small screen, `WhosePack`, which opens `PackPage` for a character and today's `PackScreen` for the Party Stash (#1874, technical, Claude's) — `PackScreen` goes when the switch goes.

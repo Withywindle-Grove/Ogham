@@ -5,9 +5,6 @@
 //   column: the left column's name and tiles first, then the sections in the ruled order.
 //   On a tablet in portrait (820 px) the sheet has two columns, side by side: who and how hurt on the left, the
 //   sections on the right in the ruled order.
-//   On a landscape tablet the play column and the sheet beside it share no section: Skills, Saves and Scores are the
-//   right column's alone, Level and Details the left's (dec-13 C1, ps-2), there's no second sheet column, and the
-//   right column's sections come in ps-2's order. Details is named as P1 draws it (dec-13 C4).
 // Written without being run in this session (no browser there); CI's layout job runs it.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -72,44 +69,6 @@ test('on a tablet in portrait the sheet has two columns side by side, the left h
   // Nothing past the screen's edge.
   expect(left.x).toBeGreaterThanOrEqual(0);
   expect(right.x + right.width).toBeLessThanOrEqual(820);
-});
-
-test('on a landscape tablet the play column and the sheet beside it share no section', async ({ page }) => {
-  await page.setViewportSize({ width: 1180, height: 820 });
-  await openFullCharacter(page);
-  // The sheet's rows beside, with no heading (tfr-4): Notes is the last.
-  await expect(page.locator('.player__right').getByRole('button', { name: 'Notes' })).toBeVisible();
-  // Wait for the sheet to load, as openSheetFromMenu does; without it the test read the sheet while still 'Opening…' (a race).
-  await expect(page.getByRole('region', { name: 'Level' })).toBeVisible();
-  const names = (selector: string) =>
-    page.locator(selector).evaluate((root) =>
-      [...root.querySelectorAll('section')]
-        .map((s) => s.getAttribute('aria-label') ?? (s.getAttribute('aria-labelledby') ? document.getElementById(s.getAttribute('aria-labelledby')!)?.textContent?.trim() : null))
-        .filter((n): n is string => !!n),
-    );
-  const play = await names('.player--wide > .player__pane');
-  const sheet = await names('.player--wide > .player__aside');
-  // The two columns (dec-13 C1, ps-2): the level block and Details are the left's, the scores, saves and skills the right's.
-  expect(sheet).toEqual(expect.arrayContaining(['Scores', 'Saves', 'Skills']));
-  // The play column's heading is "Details", as P1 draws it (C4); the full sheet's own page keeps "Details and backstory".
-  expect(play).toEqual(expect.arrayContaining(['Level', 'Details']));
-  expect(sheet).not.toContain('Details');
-  expect(sheet).not.toContain('Details and backstory');
-  expect(play).not.toContain('Skills');
-  expect(play).not.toContain('Saves');
-  expect(play).not.toContain('Scores');
-  // No section on both: the play column's own list is "Abilities and traits" since row P3 (pg28-1), the sheet's foot
-  // keeps its "Traits" row.
-  expect(play.filter((n) => sheet.includes(n))).toEqual([]);
-  // Beside the Player screen the sheet is the right column only (the play column is the left): no second column, no
-  // left column's name and tiles, and the sections in the ruled order.
-  await expect(page.locator('.player__aside .sheet__vitals')).toHaveCount(0);
-  await expect(page.locator('.player__aside .sheet__columns--split')).toHaveCount(0);
-  // The right column's order (ps-2): scores, saves, movement and load, the traits with uses, skills, languages, then
-  // the rest of the full sheet.
-  const BESIDE = ['Scores', 'Saves', 'Movement', 'Abilities and traits', 'Skills', 'Languages', 'Abilities', 'Traits', 'Magic', 'Notes'];
-  const order = sheet.filter((n, i) => BESIDE.includes(n) && sheet.indexOf(n) === i);
-  expect(order).toEqual([...order].sort((a, b) => BESIDE.indexOf(a) - BESIDE.indexOf(b)));
 });
 
 /** Each row of tiles under `rows` (tiles sharing a top): each tile's height, its label's words and lines, and whether the label sits inside it. */

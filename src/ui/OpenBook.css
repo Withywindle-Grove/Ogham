@@ -1,0 +1,402 @@
+/* The Open book (OpenBook.tsx; page 104, frames 104-G1 to G3 and Q18 to Q20). Tokens only. */
+
+/* The card is the book itself: its pages reach its edges, and each scrolls by itself under the ✕. */
+.dialog:has(> .dialog__head > .dialog__lead > .open-book) {
+  position: relative;
+  inline-size: 100%;
+  max-inline-size: var(--open-book-width);
+  padding: 0;
+  overflow: hidden;
+  background: var(--page);
+}
+
+.dialog > .dialog__head:has(> .dialog__lead > .open-book) {
+  position: static;
+  flex: 1;
+  align-items: stretch;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.dialog__lead:has(> .open-book) {
+  display: flex;
+  min-block-size: 0;
+  padding: 0;
+}
+
+.dialog__head > .dialog__lead:has(> .open-book) ~ .close-button {
+  position: absolute;
+  /* Over the page's first line, which stays while the page scrolls. */
+  z-index: 2;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
+}
+
+.open-book {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+/* The two pages with the fold between them: the fold's shade is the paper's, so it lies on the ground, not on a page. */
+.open-book--two {
+  position: relative;
+  block-size: min(var(--open-book-height), calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  background: linear-gradient(
+    90deg,
+    transparent calc(var(--open-book-fold) - var(--space-7)),
+    var(--open-book-shade-faint) calc(var(--open-book-fold) - var(--space-5)),
+    var(--open-book-shade) var(--open-book-fold),
+    var(--open-book-shade-faint) calc(var(--open-book-fold) + var(--space-5)),
+    transparent calc(var(--open-book-fold) + var(--space-7))
+  );
+}
+
+/* In the dark the shade alone does not show the fold: a hairline does (104-G1, dark). */
+.open-book--two::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--open-book-fold);
+  inline-size: var(--line-control);
+  background: var(--open-book-fold-line);
+  pointer-events: none;
+}
+
+.open-book__contents {
+  flex: 1;
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  overflow-y: auto;
+}
+
+.open-book--two > .open-book__contents {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: var(--open-book-fold);
+  padding-inline-end: var(--space-5);
+}
+
+.open-book__group + .open-book__group {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+/* A chapter's heading (99-P15): small capitals, the open one in the book's red. */
+.open-book__chapter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--tap-step);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-book-descriptor);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-descriptor);
+  letter-spacing: var(--tracking-label);
+  line-height: var(--line-heading);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.open-book__chapter > .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.open-book__chapter[aria-expanded='true'] {
+  color: var(--book-label);
+}
+
+.open-book__chapter:active {
+  background: var(--tint);
+}
+
+.open-book__group-name {
+  margin: 0;
+  padding-inline: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-14);
+  overflow-wrap: anywhere;
+}
+
+.open-book__list,
+.open-book__names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.open-book__entry {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-selected) solid transparent;
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.open-book__entry--sub {
+  padding-inline-start: var(--space-6);
+}
+
+.open-book__entry:active {
+  background: var(--tint);
+}
+
+.open-book__entry[aria-current='true'] {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+  font-weight: var(--weight-bold);
+}
+
+.open-book__entry--quiet {
+  color: var(--muted);
+}
+
+/* A name with something before it (the Pin star; 99-P8, 99-Q5): the chosen one's frame goes round both. */
+.open-book__led {
+  display: flex;
+  align-items: center;
+  border: var(--line-selected) solid transparent;
+  border-radius: var(--radius-card);
+}
+
+.open-book__led > .open-book__entry {
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline-start: var(--space-1);
+  border: 0;
+  background: none;
+}
+
+.open-book__led:has(> .open-book__entry[aria-current='true']) {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+}
+
+/* The star's fill alone says that it is pinned: no wash beside the chosen one's. */
+.open-book__led > .pin-star {
+  flex: none;
+  background: none;
+}
+
+/* Its colours as drawn (99-P8, 99-Q5): quiet until it is pinned. */
+.open-book__led > .pin-star {
+  color: var(--muted);
+}
+
+.open-book__led > .pin-star[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.open-book__page {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 0 var(--space-4) var(--space-5);
+  /* A name that takes the focus comes to rest under the first line, not behind it. */
+  scroll-padding-block-start: calc(var(--tap) + var(--space-5));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+/* The page's first line stays while its words scroll, so no words pass under the ✕: the name, on a phone the way back. */
+.open-book--two .open-book__name,
+.open-book__top {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+.open-book__top {
+  padding-block: var(--space-3) var(--space-2);
+  background: var(--popup);
+}
+
+/* It takes focus so that keys can scroll it: the ring inside its edge, where the card's cut does not hide it. */
+.open-book__page:focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
+.open-book--two > .open-book__page {
+  padding: 0 var(--space-4) var(--space-4) var(--space-7);
+}
+
+/* The name's line leaves the ✕ its room. */
+.open-book__name {
+  margin: 0 0 var(--space-2);
+}
+
+.open-book--two .open-book__name {
+  margin: 0;
+  padding-block: var(--space-4) var(--space-2);
+  padding-inline-end: var(--space-7);
+  background: var(--page);
+}
+
+.open-book:not(.open-book--two) .open-book__contents > :first-child > .open-book__chapter,
+.open-book:not(.open-book--two) .open-book__group-name,
+.open-book:not(.open-book--two) .open-book__entry {
+  padding-inline-end: var(--space-7);
+}
+
+.open-book__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--tap);
+  min-inline-size: var(--tap);
+  max-inline-size: calc(100% - var(--space-7));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-16);
+  cursor: pointer;
+}
+
+/* A page of words is read at the book's larger size, its lines no longer than the drawn page's. */
+.open-book__words {
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+}
+
+.open-book__words > :is(.book-paragraph, .book-line, .book-list) {
+  max-inline-size: var(--reading-width);
+}
+
+.open-book__words > :first-child {
+  margin-block-start: 0;
+}
+
+/* The page's bullets are the book's red pointers (104-G1). */
+.open-book__words ul.book-list {
+  padding-inline-start: var(--space-5);
+  list-style: none;
+}
+
+.open-book__words ul.book-list > li {
+  position: relative;
+}
+
+.open-book__words ul.book-list > li::before {
+  content: '';
+  position: absolute;
+  inset-block-start: calc((1lh - var(--space-2)) / 2);
+  inset-inline-start: calc(0px - var(--space-4));
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  background: var(--book-label);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.open-book__band {
+  margin: var(--space-3) 0 var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--open-book-band);
+  font-size: inherit;
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+}
+
+.open-book__names {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--space-5);
+  padding-inline: var(--space-2);
+}
+
+.open-book--two .open-book__names {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.open-book__open {
+  display: grid;
+  align-content: center;
+  inline-size: 100%;
+  row-gap: var(--line-control);
+  min-block-size: var(--tap-step);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: var(--line-heading);
+  text-align: start;
+  cursor: pointer;
+}
+
+.open-book__open:active {
+  background: var(--tint);
+}
+
+.open-book__open-name {
+  justify-self: start;
+  text-decoration: underline dotted var(--accent);
+  text-decoration-thickness: var(--line-control);
+  text-underline-offset: var(--space-1);
+}
+
+.open-book__open-line {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* A page with a foot (99-P28, Q17): the foot at the page's end, and in sight while the words scroll. */
+.open-book > .open-book__page:has(> .open-book__foot) {
+  display: flex;
+  flex-direction: column;
+  padding-block-end: 0;
+  scroll-padding-block-end: calc(var(--tap) + var(--space-5));
+}
+
+.open-book__foot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  margin-block-start: auto;
+  padding-block: var(--space-2) var(--space-3);
+  background: var(--popup);
+  font-size: var(--text-20);
+}
+
+.open-book--two .open-book__foot {
+  background: var(--page);
+}
+
+/* A phone (Q18 to Q20): the sheet from the foot at its full height, on the pop-up's own ground, with no fold. */
+@media (max-width: 699px) {
+  .dialog.dialog--sheet:has(> .dialog__head > .dialog__lead > .open-book) {
+    block-size: 90dvh;
+    max-inline-size: none;
+    padding: 0;
+  }
+
+  .dialog.dialog:has(> .dialog__head > .dialog__lead > .open-book) {
+    background: var(--popup);
+  }
+
+  .open-book {
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+}

@@ -67,9 +67,15 @@ export async function openLog(user: User): Promise<void> {
   await user.click((await openSections(user)).getByRole('button', { name: 'Log' }));
 }
 
-/** Opens the campaign's menu (⋯ beside the tab row, else ≡'s drawer) and taps its item `name`. */
+/** Opens the campaign's menu: ≡'s drawer where the screen has one, else its ⋯. The Player tab has both (#1844). */
+export async function openCampaignMenu(user: User): Promise<void> {
+  const [first] = await screen.findAllByRole('button', { name: /^(Menu|Character options)$/ });
+  await user.click(screen.queryByRole('button', { name: 'Menu' }) ?? first!);
+}
+
+/** Opens the campaign's menu and taps its item `name`. */
 export async function openMenuItem(user: User, name: string | RegExp): Promise<void> {
-  await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+  await openCampaignMenu(user);
   const opened = screen.getAllByRole('dialog').at(-1)!;
   await user.click(await within(opened).findByRole('button', { name }));
 }

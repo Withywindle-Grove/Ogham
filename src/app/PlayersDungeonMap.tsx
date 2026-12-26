@@ -67,15 +67,15 @@ export function usePlayersDungeons(db: Db, campaignId: string, on: boolean, plac
   return on ? read : null;
 }
 
-/** The players' dungeon card (82-6, in the map's place) and the open map. */
-export function PlayersDungeonCard({ db, campaignId, dungeon, group, label, turn = null }: { db: Db; campaignId: string; dungeon: PlayersDungeon; group: number; label: string; turn?: TurnReach | null }) {
+/** The players' dungeon card (82-6, in the map's place) and the open map. `onOpenScene`: as `PlayersMapCard`'s (#1833). */
+export function PlayersDungeonCard({ db, campaignId, dungeon, group, label, turn = null, onOpenScene }: { db: Db; campaignId: string; dungeon: PlayersDungeon; group: number; label: string; turn?: TurnReach | null; onOpenScene?: () => void }) {
   const suggested = useContext(PlayersSuggestionsContext)?.line ?? null;
   const [open, setOpen] = useState(false);
   const { level, name } = dungeon.levels[dungeon.at]!;
   const card = useCopyLink(db, campaignId, level.viewAssetId, playersReadKey(level));
   return (
     <>
-      <MapTile source={{ src: card.src, alt: `${name}, the map`, failed: card.failed }} label={label} onOpen={() => setOpen(true)} onRetry={card.retry} />
+      <MapTile source={{ src: card.src, alt: `${name}, the map`, failed: card.failed }} label={label} onOpen={onOpenScene ?? (() => setOpen(true))} {...(onOpenScene ? { opens: 'open the Scene' } : {})} onRetry={card.retry} />
       {/* The caller's tap on a tile opens it too, with that line (97-P33). */}
       {(open || suggested?.looked) && (
         <PlayersBigMap

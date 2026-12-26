@@ -93,11 +93,14 @@ async function openCampaign(who: string) {
   return user;
 }
 
-/** The spread's blocks in order, the header first where it has one: a table as its title and rows ("Title: head / row / row"), a box in brackets, else the words. */
-const blocksOf = (frame: HTMLElement) => [...frame.querySelectorAll('.spread-reader__header, .spread-reader__block')].map(said);
+/**
+ * The spread's blocks in order, the header first where it has one: a table as its title and rows ("Title: head / row /
+ * row"), a box in brackets, else the words. `page`: a page of the Details book, whose blocks stand one after another, its source last (left out here).
+ */
+const blocksOf = (frame: HTMLElement, page = false) => [...(page ? frame.querySelectorAll('.open-book__words > :not(.book-source)') :frame.querySelectorAll('.spread-reader__header, .spread-reader__block'))].map(said);
 function said(block: Element): string {
-  const table = block.querySelector('table');
-  const box = block.querySelector('.rule-text__box');
+  const table = block.matches('table') ? block : block.querySelector('table');
+  const box = block.matches('.rule-text__box') ? block : block.querySelector('.rule-text__box');
   if (box) return `[${[...box.children].map(said).join(' ')}]`;
   if (!table) return block.textContent ?? '';
   return `${table.querySelector('caption')?.textContent}: ${[...table.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => c.textContent).join(' ').trim()).join(' / ')}`;
@@ -108,7 +111,7 @@ const KEEPSAKES = '[Keepsakes Some wardens bring a keepsake. Warden keepsakes: d
 const FOLLOWERS = 'Lantern-house followers: d2 / 1 Two reed cutters / 2 A ferry crew';
 const NAMES = 'Bog folk names: d2 / 1 Sedge / 2 Mere';
 
-/** Wren the Lantern Warden's class entry, opened from Details on the Player tab. */
+/** Wren the Lantern Warden's class page, in the Details book on the Player tab. */
 async function wardenInDetails() {
   const { sam, campaign } = fenCampaign();
   const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam, approval: 'approved' });
@@ -116,11 +119,11 @@ async function wardenInDetails() {
   world.addMember(campaign, sam, 'player', wren);
   const user = await openCampaign(sam);
   await openTab(user, 'Player');
-  const details = await screen.findByRole('region', { name: 'Details' });
-  const fold = within(details).getByRole('button', { name: 'Details' });
-  if (fold.getAttribute('aria-expanded') !== 'true') await user.click(fold);
-  await user.click(await within(details).findByRole('button', { name: /^Class: Lantern Warden/ }));
-  return screen.findByRole('dialog', { name: 'Lantern Warden' });
+  await user.click(await screen.findByRole('button', { name: 'Character' }));
+  await user.click(await screen.findByRole('button', { name: 'Details' }));
+  const book = within(await screen.findByRole('dialog', { name: 'Details' }));
+  await user.click(await book.findByRole('button', { name: 'Class' }));
+  return book.findByRole('article', { name: 'Lantern Warden' });
 }
 
 /** Creation as a new player, to the Kindred step, with the Bog folk's entry open. */
@@ -138,18 +141,18 @@ async function bogFolkInCreation() {
 
 describe('a table a class’s or kindred’s spread names by id (#2093)', () => {
   it('draws where it stands in the class’s words, from the Player tab’s Details', async () => {
-    const blocks = blocksOf(await wardenInDetails());
+    const blocks = blocksOf(await wardenInDetails(), true);
     const before = blocks.indexOf('A warden never walks without a lamp.');
     expect(before).toBeGreaterThan(-1);
     expect(blocks.slice(before, before + 3)).toEqual(['A warden never walks without a lamp.', LAMPS, 'The lamp is theirs for life.']);
   });
 
   it('draws inside the box that names it', async () => {
-    expect(blocksOf(await wardenInDetails())).toContain(KEEPSAKES);
+    expect(blocksOf(await wardenInDetails(), true)).toContain(KEEPSAKES);
   });
 
   it('draws in the after-level text, under its heading', async () => {
-    const blocks = blocksOf(await wardenInDetails());
+    const blocks = blocksOf(await wardenInDetails(), true);
     expect(blocks.slice(blocks.indexOf('After reaching level 8'))).toEqual(['After reaching level 8', 'Folk come to live under the light.', FOLLOWERS]);
   });
 
@@ -167,7 +170,7 @@ describe('a table a class’s or kindred’s spread names by id (#2093)', () => 
   it('draws nothing for a GM-only table or an id naming none, not even an empty box', async () => {
     const warden = await wardenInDetails();
     // The words are there, and nothing between them stands for a table left out.
-    expect(blocksOf(warden).slice(1)).toEqual(['A warden never walks without a lamp.', LAMPS, 'The lamp is theirs for life.', KEEPSAKES, 'After reaching level 8', 'Folk come to live under the light.', FOLLOWERS]);
+    expect(blocksOf(warden, true).slice(2)).toEqual(['A warden never walks without a lamp.', LAMPS, 'The lamp is theirs for life.', KEEPSAKES, 'After reaching level 8', 'Folk come to live under the light.', FOLLOWERS]);
     expect(warden.textContent).not.toMatch(/How the warden ends|The lamp goes out|no-such-table/);
     cleanup();
     world = createFakeDb();

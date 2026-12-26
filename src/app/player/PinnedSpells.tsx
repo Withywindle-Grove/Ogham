@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -7,8 +7,7 @@ import { pinnedSpellBlocks, type PinnedSpellBlock } from '../../modules/characte
 import type { CharacterPlay } from '../../modules/characters/playState.ts';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
-import { Embers } from '../../ui/Embers.tsx';
-import { PinnedName, StackedButton } from '../../ui/parts.tsx';
+import type { EmberKind } from '../../ui/Embers.tsx';
 import { castingKindOf } from '../../modules/characters/magicTabView.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
@@ -16,9 +15,9 @@ import { chooseIn } from '../chooseWords.ts';
 import { SpellSheet, useCast } from '../MagicTab.tsx';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
-import { diceFace, FaceLines, type RollFace } from '../WeaponInHand.tsx';
+import { diceFace, type RollFace } from '../WeaponInHand.tsx';
 
-/** What the Player screen hands At hand for its pinned spells (Player sitting piece 2). */
+/** What the Player screen hands the pinned spells (Player sitting piece 2). */
 export interface PinnedSpellsInput {
   setting: CampaignSetting;
   figures: ReturnType<typeof characterFigures>;
@@ -55,15 +54,24 @@ export function pinnedSpellsOf({ setting, figures, character, play }: Omit<Pinne
   return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
 }
 
-/**
- * The pinned spells' blocks, first in At hand (pss-5, euf-6, pg28-2; page 28, frame M4g, approved 2026-11-20): the
- * **Weapon in hand** block's spell variant (06's inventory), its ink edge and its parts, not a copy. Each block: the
- * small filled star and the name, a tap that opens the spell's sheet (the Magic tab's own, its star filled); the state
- * line; the roll line when the spell's duration is rolled ("d6 +2 turns") and the range line when it has one ("30 paces
- * range"), each on its own line; Cast at the right. Cast runs the Magic tab's cast, its toast and Undo; with none
- * left, or not ready today, Cast stays a button and says why in a pop-up (hard rule 10, psb-5). No handle (pg28-2).
- */
-export function PinnedSpells({
+type PinnedSpellsProps = PinnedSpellsInput & { db: Db; user: CurrentUser; blocks: ReturnType<typeof pinnedSpellsOf> };
+
+/** One pinned spell as the Player tab's row draws it (#1835). */
+export interface PinnedSpellView {
+  block: ReturnType<typeof pinnedSpellsOf>[number];
+  /** The reversed name while the casting Cast spends is memorised that way. */
+  name: string;
+  /** "Ready, 1 of 2 left", "At will", "Not ready today". */
+  state: string;
+  kind: EmberKind;
+  /** The roll, then the range, each where the spell has one. */
+  faces: { key: string; face: RollFace }[];
+  onOpen: () => void;
+  onCast: () => void;
+}
+
+/** The pinned spells' views, their cast and their pop-ups, for whichever shape draws them. */
+export function usePinnedSpells({
   db,
   user,
   setting,
@@ -73,23 +81,19 @@ export function PinnedSpells({
   onChanged,
   blocks,
   lightUnits = null,
-}: PinnedSpellsInput & { db: Db; user: CurrentUser; blocks: ReturnType<typeof pinnedSpellsOf> }) {
+  moves,
+}: PinnedSpellsProps & {
+  /** What ends a spell's pop-up: its moves in the player's order (the Player tab's left, #1835). */
+  moves?: ((spell: string, name: string) => ReactNode) | undefined;
+}): { views: PinnedSpellView[]; popUps: ReactNode } {
   const [open, setOpen] = useState<string | null>(null);
   const blocked = useBlockedSheet();
   const facts = spellFacts(setting, figures, character);
   const castNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
   const choiceOf = (b: (typeof blocks)[number]) => facts.choiceOf(b.spell, b.readAt, facts.packSpells.has(b.spell));
   const shown = open ? blocks.find((b) => b.spell === open) : undefined;
-  // The embers, as the spell's Magic tab row draws them (loop 9a, RC-5; mt-23): in the caster chip's colour, for a
-  // spell ready more than once or with uses a day; an at-will glimmer has none.
+  // The caster chip's colour, for the embers (loop 9a, RC-5; mt-23).
   const kind = castingKindOf(figures.klass);
-  const embersOf = (b: (typeof blocks)[number]) =>
-    b.ready && !b.atWill && (b.times > 1 || !!b.usesPerDay) ? (
-      <>
-        {' '}
-        <Embers left={b.left} spent={b.times - b.left} kind={kind} />
-      </>
-    ) : null;
 
   /** `reversed`: from the sheet's two-way Cast (RC-7); `fromBlock`: the block's own Cast, which asks which way first. */
   function cast(b: (typeof blocks)[number], { reversed = false, fromBlock = false }: { reversed?: boolean; fromBlock?: boolean } = {}) {
@@ -112,37 +116,25 @@ export function PinnedSpells({
     return facts.reversedOf(choice)?.name || `${choice.name}, reversed`;
   };
 
-  return (
+  const views = blocks.map((b): PinnedSpellView => {
+    const choice = choiceOf(b);
+    const roll = facts.rollOf(choice);
+    const range = facts.headingsOf(choice).find((h) => h.label === 'Range')?.text ?? '';
+    return {
+      block: b,
+      name: nameOf(b),
+      state: pinnedSpellState(b),
+      kind,
+      faces: [
+        ...(roll ? [{ key: 'roll', face: diceFace(roll.dice, roll.words) }] : []),
+        ...(range ? [{ key: 'range', face: { die: null, figure: range, label: 'range' } }] : []),
+      ],
+      onOpen: () => setOpen(b.spell),
+      onCast: () => cast(b, { fromBlock: true }),
+    };
+  });
+  const popUps = (
     <>
-      <ul className="pack__rows pinned-spells" aria-label="Pinned spells">
-        {blocks.map((b) => {
-          const choice = choiceOf(b);
-          const name = nameOf(b);
-          const roll = facts.rollOf(choice);
-          const range = facts.headingsOf(choice).find((h) => h.label === 'Range')?.text ?? '';
-          const faces: { key: string; face: RollFace }[] = [
-            ...(roll ? [{ key: 'roll', face: diceFace(roll.dice, roll.words) }] : []),
-            ...(range ? [{ key: 'range', face: { die: null, figure: range, label: 'range' } }] : []),
-          ];
-          return (
-            <li key={b.spell} className="pack__item weapon-in-hand weapon-in-hand--spell">
-              <div className="weapon-in-hand__top">
-                <button type="button" className="pack__row-main" aria-haspopup="dialog" onClick={() => setOpen(b.spell)}>
-                  <span className="pack__name">
-                    <PinnedName>{name}</PinnedName>
-                    {embersOf(b)}
-                  </span>{' '}
-                  <span className="auth__meta pack__sub">{pinnedSpellState(b)}</span>
-                </button>
-                <div className="weapon-in-hand__actions">
-                  <StackedButton icon="magic-palm" label="Cast" aria-label={`Cast ${name}`} className="pack__use" onClick={() => cast(b, { fromBlock: true })} />
-                </div>
-              </div>
-              <FaceLines faces={faces} stacked />
-            </li>
-          );
-        })}
-      </ul>
       {shown && (
         <SpellSheet
           db={db}
@@ -152,9 +144,12 @@ export function PinnedSpells({
           facts={facts}
           choice={choiceOf(shown)}
           spell={shown.spell}
-          onCast={shown.ready && shown.castLevel !== null ? (reversed) => cast(shown, { reversed }) : null}
+          // The Player tab keeps the count in words (99-P19) until question 6 of specs/magic-tab.md is answered.
+          cast={shown.ready ? { kind, castings: shown.atWill ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, { reversed }) } : null}
+          countInWords
           memorisedReversed={shown.ready && !!shown.castReversed}
           staysReady={shown.ready && !!(shown.atWill || shown.usesPerDay)}
+          moves={moves?.(shown.spell, nameOf(shown))}
           onClose={() => setOpen(null)}
           onChanged={onChanged}
         />
@@ -162,6 +157,7 @@ export function PinnedSpells({
       {blocked.sheet}
     </>
   );
+  return { views, popUps };
 }
 
 /**
@@ -183,7 +179,6 @@ export function LightSpellSheet({ db, user, input, spell, onClose }: { db: Db; u
       facts={facts}
       choice={facts.choiceOf(spell, level, facts.packSpells.has(spell))}
       spell={spell}
-      onCast={null}
       onClose={onClose}
       onChanged={onChanged}
     />

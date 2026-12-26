@@ -43,12 +43,14 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 |---|---|---|---|---|
 | Change one of the rules set's own figures (the pack's scores, Max HP, the level) on an approved character (`sheet.requestChange`) | ✅ approves, or refuses with a reason; the GM's own edits apply at once | ✅ own: asks, and takes it back while it waits | — | — (only the GM and the character's player read the requests); details and the GM's own fields save at once |
 | See a character's personal purse | ✅ | ✅ own | — | ❌ hidden |
-| Spend coin, or give it to another character or the stash (`purse.spend`, `purse.give`) | — (the GM takes it out or moves it) | ✅ own | — | — |
-| Take coin from the Party stash, or from a Down or dead character's purse (`purse.take`; the second part goes: Down or dead, below) | ✅ from any purse to a character's | ✅ from the stash, into their own purse; — from their own purse (spend or give) | — | ✅ into their own character's purse only |
+| Spend coin (`purse.spend`) | — (the GM takes it out) | ✅ own | — | — |
+| Give coin from a character's purse to another character or the stash (`purse.give`; an archived character's: the GM only) | ✅ from any purse but another person's draft's (pkb-28) | ✅ own | — | — |
+| Take coin from the Party stash (`purse.take`) | ✅ from any purse to a character's | ✅ into their own purse | — | ✅ into their own character's purse only |
 | See a character's alignment (ruled 2026-11-02; the setting's `alignmentVisibility`, 07) | ✅ | ✅ own | — | view when the setting says `all` (default); ❌ hidden when `owner` (the log line a give writes for an alignment copy is read by the new owner and the GM only, gv-1, `design/rulings/dec-night-2026-11-14.md`) |
 | Read the mentor list (lu-16, lu-19) | ✅ | — | — | — (players read a mentor, and where to find them, only once the GM has shown them) |
 | Give an approved character to a player of the campaign, or take it back as the GM's own (`character.reassign`, plan dec-give-a-character-to-a-player, gp-1 to gp-6; enforced by the database): at once, with Undo; it stays approved, is in play for a player who has none, and leaves play for whoever had it. Undo of an older give is refused once the GM has given the character to someone else ("That's changed since. Undo the later change first."), and neither give is reverted (gp-8, `design/rulings/dec-scene-whole-2026-11-14.md`) | ✅ | — (not even their own) | — | — |
-| Divide the Party stash (`stash.divide`, pt-1, pt-38, pt-46, B4; MG-1 #1031; enforced by the database) | ✅ | ✅ any member, as Take (pk-2): the coin to the characters who share (approved, not archived), each coin divided and rounded down, the rest staying; each thing to one of them, or left in the stash; all in one change, with one Undo (the divider's or the GM's) while nothing changed since | — | ❌ an outsider; reads their own share's line, as for a give |
+| Divide the Party stash (`stash.divide`, pt-1, pt-38, pt-46, B4; MG-1 #1031; enforced by the database) | ✅ | ✅ any member, as Take (pk-2): the coin to the characters who share (approved, not archived, not dead), each coin divided and rounded down, the rest staying; each thing to one of them, or left in the stash; all in one change, with one Undo (the divider's or the GM's) while nothing changed since | — | ❌ an outsider; reads their own share's line, as for a give |
+| Put a condition on a thing, or take one off (`inventory.markCondition`, `inventory.endCondition`; PKT1, B1; #1869; enforced by the database) | ✅ on anyone's, and in the Party stash | ✅ own; ❌ in the Party stash | — | ❌ |
 | Tell what is hidden on an item (`inventory.tell`), and change what players see of it (`inventory.editLook`) (K22, 2026-11-22; enforced by the database) | ✅ tell a fact or everything, at once, with Undo; change "Appears as" and "What you notice" | ❌ never, even on their own item (refused; a player can't set those columns on a line, nor make a line with them set) | — | reads what is told on the line; ❌ an untold fact, the true name or the look edit's own log line |
 | Read the log's line for an unidentified item (k22-9, k22-10; built K22b, 2026-11-22; enforced by the database) | ✅ every line, an undone tell and its Undo included | ✅ a told fact's line (holder and party); the true name's | — | ✅ the same: the party is every player in the campaign; ❌ a tell the GM undid (until that Undo is itself undone), the Undo's line, and every look edit (the GM's alone, pick 3); nothing is deleted; a patch that targets an unidentified item and changes a fact of it not yet told is the GM's too |
 | Hide a told fact again (`inventory.untell`, B3; MG-1 #1031; enforced by the database) | ✅ a fact, at once, with Undo (the log's Undo tells it again); hiding "That it's magic" hides only the spark, the other told facts staying told (B5; MG-1b #1061); the spark so shut is told again from its eye, or by telling any other fact (B6; MG-1c #1066) | ❌ never, even on their own item | — | ❌ the fact again, on the line; ❌ the hide's own log line, its Undo, and every earlier tell or reveal line of that item while the hide stands (hard rule 5); ❌ too, while the hide stands, every earlier line of that item holding its name, its copy or its told charges (a removal and its Undo, a truth shown on it, a charge used, a part's own line once that part is hidden; review of PR 1060, finding 2); nothing is deleted |
@@ -89,16 +91,19 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 
 **Secret conditions** (kpg-2, P-2; KG-2, #968): players read the setting's conditions, except a condition whose pack lists secret parts in `gmOnly`. No player reads that condition's entry on any road (the rules library, the campaign's library, a search, a pack update's line); the database enforces it. Once the GM puts it on a character, every player who sees that character's statuses reads the same readable parts (kpg-6), and the GM shows each secret part to the whole table when the story calls for it. A secret effect changes no player's number until the GM shows it; the GM's view shows the true numbers (kpg-7). Today no number reads a status's effect at all.
 
-**Ruled 2026-12-24, not built** (`specs/magic-tab.md`; `design/rulings/magic-tab-2026-12-24.md`): a player's own cast puts that spell's status on members of the party; it is the one status that a player adds (an exception to gms-2 and to "Only the GM gives a status"). Only the GM marks a spell book lost, destroyed or found, and adds or names a book. The owner copies a spell from a thing that the character carries.
+**Spell books** (mgt-12; MGT2, #996): only the GM adds or names a book, marks it lost, destroyed or found, and changes the spells of one book. The GM and the character's player read the books, their states, the failed spells and their log lines; another player reads none of them. Another player who reads the character still reads the ids of the spells it knows (`actors.spell_book`), as before the books: the ids say which spells, never which book or its state.
 
-Players see each other's HP (while the campaign setting **Show each other's HP** is Yes, the default; the setting promises no secrecy until HP moves into its own table at the start of M6, 08), level, XP, encumbrance tier, statuses and inventory. Purse amounts are hidden from everyone but the owner and the GM, with the exception below.
+**Ruled 2026-12-24; built** (the cast #1002, the copy #2140; `specs/magic-tab.md`; `design/rulings/magic-tab-2026-12-24.md`): a player's own cast puts that spell's status on members of the party; it is the one status that a player adds (an exception to gms-2 and to "Only the GM gives a status"). The owner of an approved, not archived character, or the GM, copies a spell from a thing that the character carries (`spellBook.copy`). A thing that is not carried, not known, or without that spell is refused in one wording, to the GM too. The owner undoes their own copy.
 
-**Down or dead** (the named exception to hard rule 5): a character who is **Down or dead** has their pack **and purse** open to the other players, like the Party stash (per item or amount, every take logged). The database enforces it by the character's state, not the screen.
+**What the database checks of a cast** (`cast_spell`, #1002): the person is approved, in play and in the caster's group (an animal goes with any group); the spell's own entry gives the status; the status is not secret and not for things. Each "no" about the status has the same words, so that it never tells that a secret one is there. The caster's Undo in the Log takes the statuses off again; by hand, a status on another player's character stays that player's and the GM's to change.
 
-- **Built: the purse** (`purse.take`). Other players read it and may take coin from it into their own character's; no screen offers it yet. Down is worked out, not stored: an approved character in play with HP at or under the setting's `death.at` (07), or one whose status is `dead`. It closes when HP goes above the mark.
-- **Never built: the pack** (pkb-28, below). **Not built (M6):** the stored Down state (04, Planned) with the Helped wake-up timer: Down then ends when HP goes above the mark or the timer ends, and being Helped alone doesn't end it while the timer runs. Today only its owner and the GM take from a character's pack.
-- What was taken stays taken when Down clears.
-- **Ruled 2026-12-22, not built: this exception ends** (pkb-27, pkb-28, Francis, `design/rulings/pack-tab-2026-12-22.md`). A Down character's own player gives from it; the other players take nothing. When a character dies, its whole inventory moves to the Party stash, where every member may take. Claude's readings, not Francis's words: the coin moves too, and the other players no longer read the purse of a Down or dead character. `purse.take` stays for the stash and for the GM. Until it is built, the lines above stand.
+Players see each other's HP (while the campaign setting **Show each other's HP** is Yes, the default; the setting promises no secrecy until HP moves into its own table at the start of M6, 08), level, XP, encumbrance tier, statuses and inventory. Purse amounts are hidden from everyone but the owner and the GM, while the character is Down or dead too.
+
+**Down or dead** (pkb-27, pkb-28, `design/rulings/pack-tab-2026-12-22.md`): a character who is Down or dead keeps their pack and purse as at any time. Its own player gives from it (a hireling's: its employer); the GM gives and takes; no other player reads the purse or takes from either.
+
+- **When a character dies** (KM2, #1870), all it carries moves to the Party stash, where every member may take. The coin moves too (Claude's reading, not Francis's words). Nothing goes to a dead character afterwards: the database refuses a gift, coin or an added thing, the GM's too, and says why. A dead hireling keeps its things. A character dead before this rule keeps its things until the GM gives them.
+- **Not built (M6):** the stored Down state (04, Planned) with the Helped wake-up timer: Down then ends when HP goes above the setting's `death.at` (07) or the timer ends, and being Helped alone doesn't end it while the timer runs.
+- A take a player made from a Down or dead character before this rule stays; only the GM can undo it.
 
 A hireling's pack is always open to their employer.
 
@@ -156,7 +161,7 @@ No command exists for these yet.
 | Call a charter vote (not a Scene vote, above) | ✅ | ✅ | ✅ | ✅ |
 | Cast a charter vote | ❌ | ✅ | ✅ | ✅ |
 | Sanction / overrule a vote | ✅ | — | — | — |
-| Switch the active character during an adventure (#1737; the approval has no command: `member.setActiveCharacter` switches at once) | ✅ approves | ✅ asks, own approved characters | — | — |
+| Switch the active character on an expedition (PLT12, #1827; enforced by the database). Off one, the switch is at once | ✅ says yes or no (`characterSwitch.approve`, `characterSwitch.refuse`); never chooses for a player (tfg-5) | ✅ asks for one of their own approved characters (`member.setActiveCharacter`), and takes it back (`characterSwitch.takeBack`) | — | — |
 | Refresh an ability's uses by hand | ✅ | — | — | — |
 | Restore a character from a file (arrives waiting for approval) | ✅ approves | ✅ | — | — |
 | Combat: enter initiative | ✅ | ✅ own (individual mode) | — | — |
@@ -166,10 +171,12 @@ No command exists for these yet.
 | Combat: end a turn (side initiative: End our turn; individual: End turn for a character) | ✅ any turn, and Next round as an override | ✅ any player for the party side; End turn for their own characters | — | ✅ (side initiative: any player for the party) |
 | Combat: Delay a character's turn (where the rules or the GM allow) | ✅ | ✅ own | — | — |
 | Combat: call We run for the party / resolve it (Got away / Caught) | ✅ / ✅ | ✅ / — | ✅ / — | ✅ / — (Undo from the toast or the log by whoever called it, or the GM) |
-| Death panel: Dies, Not yet (fiat) | ✅ | — | — | — (only the GM marks a character dead) |
+| Mark a character dead (`character.die`, #1828, ptb-16; `public.character_dies`): an approved character that is not archived; its things and coin go to the Party stash in the same change (#1870); one Undo, the GM's, which can't be undone itself; everyone reads the line | ✅ | — (not even their own) | — | — |
+| Death panel: Dies, Not yet (fiat) | ✅ | — | — | — (only the GM marks a character dead: the row above) |
 | Death panel: Helped, and Healed or Stabilised where the setting defines them | ✅ | ✅ | — | ✅ any player (each tap logged; Undo) |
 | Add bonus HP… by hand (character's ⋯) | ✅ | ✅ own (a hireling: the employer) | — | — (logged; Undo; a trait's bonus HP is built: `character.grantBonusHp`) |
-| Take an item from a Down or dead character's pack (never built, and it will not be: pkb-28, Down or dead, above; the purse is built: `purse.take`) | ✅ | — | — | ✅ while the character is Down or dead (per item, every take logged; closes when Down clears) |
+| Take an item from another player's character's pack, Down or dead too (pkb-28; Down or dead, above) | ✅ | — | — | — |
+| Read a thing's own table to draw from it: its rows by name, and one row's words at a time (`refs.tableId`, only `treasure.itemUse`; 07) | ✅ all of it | ✅ on their own character, once its true name is known; never a part marked for the GM | — | — |
 | Propose / resolve downtime activities | ✅ / ✅ | ✅ own / — | — | — |
 
 ## Fiat
@@ -185,7 +192,6 @@ No command exists for these yet.
 - The same rules are mirrored in Supabase row-level security policies.
 - Hidden data (other players' purses, monster HP, GM notes) must never be sent to a client that can't see it, not just hidden in the UI.
 - The named exceptions (the list: 09, Standing rulings):
-  - A Down or dead character's purse, never their pack (Down or dead, above): an access rule on the character's state, checked by the database.
   - The device copy (dc-1): a device shows at once what this person was last sent, until the first refresh; signing out, or another person signing in, deletes it.
   - The foes' names in a party XP line ("Bog lurker ×2", lu-35) and in its log line are read by every member.
   - An unidentified or cursed item's pack entry id reaches players' devices (lb-28); the app never shows it.

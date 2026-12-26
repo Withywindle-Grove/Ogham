@@ -43,6 +43,12 @@ describe('who gets it', () => {
     expect(screen.getAllByRole('radio').map((r) => r.querySelector('.person-row__circle--dashed') !== null)).toEqual([false, false, true, true, true]);
   });
 
+  // Purpose (#1870): treasure is offered to nobody dead, neither a thing nor coin.
+  it('leaves out the dead', () => {
+    const fallen = { ...carrier('Brannoch', 'pc'), dead: true as const };
+    for (const coin of [false, true]) expect(treasureTakers([fallen, carrier('Wren', 'pc')], coin).map((c) => c.name)).toEqual(['Wren']);
+  });
+
   // Purpose (#1660): an animal companion has no purse, so it is offered a thing and never coin; the party stash is not a
   // person, so it is not among them.
   it('offers an animal companion a thing, never coin', () => {

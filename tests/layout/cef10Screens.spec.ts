@@ -43,56 +43,38 @@ interface Screen {
   labels?: number;
 }
 
+/** A page of the new Player tab's Details book (#1839; page 99, 99-P12), read by its name at the left. */
+async function openDetailsPage(page: Page, size: (typeof SIZES)[number], scheme: Scheme, name: string, heading: string) {
+  await open(page, '/layout.html?as=player&new=player&p1=details', size, scheme);
+  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+  await page.getByRole('button', { name: 'Character', exact: true }).click();
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  const book = page.getByRole('dialog', { name: 'Details' });
+  await book.getByRole('button', { name, exact: true }).click();
+  await expect(book.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+  await settle(page, book);
+  return book;
+}
+
 const SCREENS: Screen[] = [
   {
-    // cef-1 on the Player tab: a class's entry, opened from Details' Class line, reads as it did at creation.
+    // cef-1 on the Player tab: a class's page in the Details book reads as its entry did at creation. The book sets
+    // each ability as a labelled line, so the page has no sub-heading.
     id: 'player-class-entry',
-    heads: 1,
     pairs: 1,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=details', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await expect(page.locator('.player-level')).toBeVisible();
-      const fold = page.getByRole('region', { name: 'Details' }).getByRole('button', { name: 'Details' });
-      await fold.scrollIntoViewIfNeeded();
-      await fold.click();
-      await page.getByRole('button', { name: 'Class: Lantern Warden. Open' }).click();
-      const entry = page.getByRole('dialog').last();
-      await settle(page, entry);
-      return entry;
-    },
+    labels: 3,
+    open: (page, size, scheme) => openDetailsPage(page, size, scheme, 'Class', 'Lantern Warden'),
   },
   {
     // G2 of page 70: a kindred opened from the Player tab, to read: no Got it and no foot (onp-5).
     id: 'player-kindred-entry',
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=details', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await expect(page.locator('.player-level')).toBeVisible();
-      const fold = page.getByRole('region', { name: 'Details' }).getByRole('button', { name: 'Details' });
-      await fold.scrollIntoViewIfNeeded();
-      await fold.click();
-      await page.getByRole('button', { name: 'Kindred: Bog folk. Open' }).click();
-      const entry = page.getByRole('dialog').last();
-      await settle(page, entry);
-      await expect(entry.locator('.entry-panel__foot, .dialog__actions')).toHaveCount(0);
-      return entry;
-    },
-  },
-  {
-    // The Details lines on the Player tab (labelled lines).
-    id: 'player-details',
+    pairs: 1,
     labels: 3,
     open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=details', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await expect(page.locator('.player-level')).toBeVisible();
-      const details = page.getByRole('region', { name: 'Details' });
-      const fold = details.getByRole('button', { name: 'Details' });
-      await fold.scrollIntoViewIfNeeded();
-      await fold.click();
-      await settle(page, details);
-      return details;
+      const book = await openDetailsPage(page, size, scheme, 'Kindred', 'Bog folk');
+      await expect(book.getByRole('button', { name: 'Got it' })).toHaveCount(0);
+      await expect(book.locator('.dialog__actions')).toHaveCount(0);
+      return book;
     },
   },
   {
@@ -208,27 +190,11 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // At hand's pop-up for a burning light on the Player tab (frame M2n; review of PR 713, Important 2): "Light" and
-    // "Refills", 8 px apart.
-    id: 'at-hand-light',
-    pairs: 1,
-    labels: 2,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=1', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      // The light's own tile, beside the level (79-11, la-5).
-      await page.locator('.player-tiles__light').getByRole('button', { name: 'Storm lantern', exact: true }).click();
-      const pop = page.getByRole('dialog').last();
-      await settle(page, pop);
-      return pop;
-    },
-  },
-  {
     // A status's pop-up on the Player tab (frame M2k; review of PR 713, Important 2): "Source" as a labelled line.
     id: 'status-sheet',
     labels: 1,
     open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=1', size, scheme);
+      await open(page, '/layout.html?as=player&new=player&p1=1', size, scheme);
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
       await page.getByRole('button', { name: /^Chilled, .*Details$/ }).first().click();
       const pop = page.getByRole('dialog', { name: 'Chilled' });

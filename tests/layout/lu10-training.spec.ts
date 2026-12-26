@@ -1,6 +1,7 @@
 // LU10 (#832; the level-up loop; frames 75-D1 to D5, P3 and P4 of
 // docs/design/mockups/december/75-level-up-loop-sitting-a.html, approved 2026-12-08): training and mentors.
-// The player's training sheet from Plan training (`layout.html?as=player&p1=1&levelUp=downtime&training=plan`), its
+// The player's training sheet from Plan training, behind the new Player tab's level tile (page 99;
+// `layout.html?as=player&new=player&p1=1&levelUp=downtime&training=plan`), its
 // mentors pop-up opened from inside the sheet (its own form), the sheet with a mentor and the cost, the cost short
 // (`training=short`), the running training's pop-up (`training=running`), and the GM's training request on Waiting
 // for you beside the Mentors list (`as=gm…&training=gm`); src/testing/layoutHarness.tsx. Tablet 1180 × 820, the PC
@@ -29,30 +30,9 @@ async function opened(page: Page, width: number, height: number, scheme: Scheme,
   await page.evaluate(() => document.fonts.ready);
 }
 
-/**
- * The level notice's pop-up in one tap, so it opens over the Player tab alone as frames 75-C3 to 75-D3 draw it (review
- * of #1049 delta, Important 5): on a phone straight from the Notices box when it is the one notice; on a tablet and a
- * PC from the head's one-tap strip (mpd-8). Else (more notices on a phone) from the Notices sheet.
- */
-async function noticePopUp(page: Page, words: string, action: string, popTitle: string) {
-  const opener = page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
-  await expect(opener).toBeVisible();
-  const isBox = await opener.evaluate((el) => el.classList.contains('notices-box'));
-  if (isBox) await expect(opener).toContainText(new RegExp(`${words}|\\d+ notices`));
-  else await expect(opener).toHaveAttribute('aria-label', /^Notices, \d+ /);
-  if (isBox && ((await opener.textContent()) ?? '').includes(action)) await opener.click();
-  else if (!isBox) {
-    // The head's strip names the notice once the bar counts it (the same read).
-    const strip = page.locator('.player-head .notice-strip').filter({ hasText: words }).first();
-    await expect(strip).toBeVisible();
-    await strip.click();
-  } else {
-    await opener.click();
-    const sheet = page.getByRole('dialog', { name: 'Notices' });
-    await expect(sheet).toBeVisible();
-    for (let i = 0; i < 10 && !(await sheet.getByText(words, { exact: true }).isVisible()); i++) await sheet.getByRole('button', { name: 'Next' }).click();
-    await sheet.getByRole('button', { name: action, exact: true }).click();
-  }
+/** The level's pop-up in one tap on the new Player tab's level tile (page 99; ptb-26; #1842), over the Player tab alone. */
+async function tilePopUp(page: Page, popTitle: string) {
+  await page.locator('.player-page .level-tile').click();
   const pop = page.getByRole('dialog', { name: popTitle });
   await expect(pop).toBeVisible();
   return pop;
@@ -60,7 +40,8 @@ async function noticePopUp(page: Page, words: string, action: string, popTitle: 
 
 /** The training sheet, from Plan training on the gate's pop-up (75-C3 → 75-D1). */
 async function trainingSheet(page: Page) {
-  const pop = await noticePopUp(page, 'Level 4 waits', 'Training', 'Level 4 waits');
+  await expect(page.locator('.player-page .level-tile')).toContainText('Level 4 waits');
+  const pop = await tilePopUp(page, 'Level 4 waits');
   await pop.getByRole('button', { name: 'Plan training' }).click();
   const sheet = page.getByRole('dialog', { name: 'Training for level 4' });
   await expect(sheet).toBeVisible();
@@ -90,7 +71,7 @@ for (const size of SIZES) {
     // mentor named under it); picking Dame Orrin brings back the sheet with her, the weeks (1d4's average), the cost
     // in words, the purse and Ask the GM. Every button 44 px; nothing overflows at 375.
     test(`the training sheet and its mentors (${at})`, async ({ page }) => {
-      await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=downtime&training=plan');
+      await opened(page, size.width, size.height, scheme, 'as=player&new=player&p1=1&levelUp=downtime&training=plan');
       const sheet = await trainingSheet(page);
       await expect(sheet.getByRole('button', { name: 'With a mentor', exact: true })).toBeVisible();
       await expect(sheet).not.toContainText('Alone: the weeks come next.');
@@ -129,7 +110,7 @@ for (const size of SIZES) {
     // Purpose (#1406; 92-T, 92-8): − at one week says "Training takes a week or more." in the pop-up from −, wholly in
     // view over the sheet, with no centred pop-up and no toast; the weeks stay at 1. Pictures at 1180 and 375.
     test(`the weeks' limit, said from − (${at})`, async ({ page }) => {
-      await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=downtime&training=plan');
+      await opened(page, size.width, size.height, scheme, 'as=player&new=player&p1=1&levelUp=downtime&training=plan');
       const sheet = await trainingSheet(page);
       await sheet.getByRole('button', { name: 'Alone', exact: true }).click();
       const field = sheet.getByRole('textbox', { name: 'Weeks' });
@@ -150,7 +131,7 @@ for (const size of SIZES) {
     // Purpose (75-P4): with 210 herons in the purse the cost is short: the sheet says how short, in words, and still
     // lets the player ask (the GM decides).
     test(`the training sheet with the cost short (${at})`, async ({ page }) => {
-      await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=downtime&training=short');
+      await opened(page, size.width, size.height, scheme, 'as=player&new=player&p1=1&levelUp=downtime&training=short');
       const sheet = await trainingSheet(page);
       await sheet.getByRole('button', { name: 'Alone', exact: true }).click();
       await expect(sheet).toContainText('short');
@@ -160,8 +141,9 @@ for (const size of SIZES) {
     // Purpose (75-D5): a training the GM allowed shows as "Training · Week 1 of 3": its pop-up names the mentor and
     // where she is, the weeks as segments, and "No XP while training".
     test(`the running training's pop-up (${at})`, async ({ page }) => {
-      await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=downtime&training=running');
-      const pop = await noticePopUp(page, 'Training', 'Week 1 of 3', 'Training for level 4');
+      await opened(page, size.width, size.height, scheme, 'as=player&new=player&p1=1&levelUp=downtime&training=running');
+      await expect(page.locator('.player-page .level-tile')).toContainText('Training, week 1 of 3');
+      const pop = await tilePopUp(page, 'Training for level 4');
       await expect(pop).toContainText('Dame Orrin');
       await expect(pop).toContainText('No XP while training.');
       await expect(pop.getByRole('img', { name: 'Week 1 of 3' })).toBeVisible();

@@ -8,6 +8,7 @@
 //   4. Up to five uses in all each has its mark; past five both parts are one mark and "×N", so 999 uses are two marks.
 //   5. When the last ember is used by keyboard, its button goes and the place moves to the rings' button;
 //      someone who has moved on before the change arrives keeps their place.
+//   6. Where the marks are counts, each button's name holds the count it shows, so a voice user can say it (#2210).
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -63,6 +64,15 @@ describe('UseDots (lsc-b3)', () => {
     rerender(<UseDots name="Ember ward" uses={999} spent={998} onChange={() => undefined} />);
     expect(screen.getAllByRole('button').map(marksOf)).toEqual([['ember'], ['ring']]);
     expect(container.textContent).toBe('×1×998');
+  });
+
+  it('names each button with the count it shows past five uses, and with none up to five', () => {
+    const { rerender } = render(<UseDots name="Ember ward" uses={999} spent={998} onChange={() => undefined} />);
+    const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(names()).toEqual(['Use Ember ward, ×1 left', 'Give back a use of Ember ward, ×998 used']);
+    for (const button of screen.getAllByRole('button')) expect(button.getAttribute('aria-label')).toContain(button.textContent);
+    rerender(<UseDots name="Ember ward" uses={5} spent={2} onChange={() => undefined} />);
+    expect(names()).toEqual(['Use Ember ward', 'Give back a use of Ember ward']);
   });
 
   it('moves a keyboard’s place to the rings when the last ember is used', async () => {

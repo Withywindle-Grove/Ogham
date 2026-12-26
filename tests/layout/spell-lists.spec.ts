@@ -1,71 +1,71 @@
-// Spell lists (loop 9a, RC-4 #982; page 84, frame 84-H1), from the gallery's drawn sheets (#spell-lists), at 1180 and
-// 375 px, light and dark. The Magic tab's button that opens it is RC-6's; until then the gallery's drawing is the built
-// screen. Purposes, each a plain sentence:
-//   1. Every control in the sheet (the find field, the list and level buttons, the pack pick, each row's spell name)
-//      is a 44 px target, and each row of the table is at least 44 px tall.
-//   2. Nothing spills sideways: the 46-character name, a long range and duration and a long list name wrap inside the
-//      sheet at both widths; at 375 px the table's rows stack, the name on its own line.
-//   3. The page's layout and accessibility checks (contrast included) find nothing.
-// Named pictures go to test-results/layout-screens (84-H1-spell-lists-*) for sitting C.
-import { expect, type Page } from '@playwright/test';
+// A spell list as a page of the open book (specs/magic-tab.md, MGT13; mgt-45; page 104, frames 104-G3 and Q20, the
+// tablet approved by Francis 2026-12-23), opened from the Magic tab's own "Spell lists" button, in a real browser.
+// Purposes, each a plain sentence:
+//   1. At five widths, light and dark, the caster's own list is open: a band for each level, the names under it in two
+//      columns, in one on a phone, each with its duration and range under it.
+//   2. The 85-letter name wraps inside its column, and its facts stand under its last line.
+//   3. A name opens that spell over the book, and ✕ comes back to the list.
+//   4. Messy data fits, also with larger text on a phone: a name with no space, long facts, a name with no facts, 41
+//      names at a level, a long pack name.
+//   Each: 44 px targets, nothing past the book, and the layout and accessibility checks find nothing.
+// Named pictures go to test-results/layout-screens (2135-*), beside the approved frames.
+import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { openBook, picture, SCHEMES, SIZES, sound } from './openBookScreen.ts';
 
-const WIDTHS = [
-  { name: 'tablet', width: 1180, height: 820 },
-  { name: 'phone', width: 375, height: 812 },
-] as const;
+for (const size of SIZES) {
+  const phone = size.width === 375;
+  for (const scheme of SCHEMES) {
+    const at = `${size.width} px, ${scheme}`;
+    test.describe(at, () => {
+      test.use({ viewport: size });
 
-async function openGallery(page: Page, theme: 'light' | 'dark') {
-  await page.goto(`/gallery.html?theme=${theme}`);
-  await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  const section = page.locator('#spell-lists');
-  await section.scrollIntoViewIfNeeded();
-  return section;
-}
-
-for (const size of WIDTHS) {
-  for (const theme of ['light', 'dark'] as const) {
-    test(`1-3. Spell lists fit, 44 px targets, accessible (${size.name} ${size.width} px, ${theme})`, async ({ page }) => {
-      test.setTimeout(120_000);
-      await page.setViewportSize({ width: size.width, height: size.height });
-      const section = await openGallery(page, theme);
-      const sheets = section.locator('.dialog--preview');
-      await expect(sheets).toHaveCount(2);
-
-      const targets = section.locator('.spell-lists__name, .spell-lists__filters button, .spell-lists__filters input, .spell-lists__filters select');
-      expect(await targets.count()).toBeGreaterThan(20);
-      for (const target of await allOf(targets, { atLeast: 1 })) {
-        const box = (await target.boundingBox())!;
-        expect(Math.round(box.height), `${await target.textContent()} is 44 px tall`).toBeGreaterThanOrEqual(44);
-      }
-      for (const row of await allOf(section.locator('.spell-lists__table tbody tr'), { atLeast: 1 })) {
-        expect(Math.round((await row.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
-      }
-
-      // Each sheet's right edge holds everything inside it: the long name, range and list name wrap.
-      for (const sheet of await sheets.all()) {
-        const edge = (await sheet.boundingBox())!;
-        for (const cell of await allOf(sheet.locator('td, th, .spell-lists__filters > *'), { atLeast: 1 })) {
-          const box = (await cell.boundingBox())!;
-          expect(box.x + box.width, 'a cell stays inside its sheet').toBeLessThanOrEqual(edge.x + edge.width + 1);
+      test(`1-3. the caster's own list by level (${at})`, async ({ page }) => {
+        const book = await openBook(page, 'Spell lists', { scheme });
+        const list = book.getByRole('article', { name: 'Lamp lore' });
+        await expect(list.getByRole('heading', { level: 4 })).toHaveText(['Level 1', 'Level 2', 'Level 3']);
+        const box = async (name: string | RegExp) => (await list.getByRole('button', { name, exact: true }).boundingBox())!;
+        const [first, second] = [await box('Glimmer'), await box('Reed whisper')];
+        if (phone) expect(second.y, 'one column on a phone').toBeGreaterThanOrEqual(first.y + first.height - 0.5);
+        else {
+          expect(Math.abs(second.y - first.y), 'two columns').toBeLessThanOrEqual(1);
+          expect(second.x).toBeGreaterThanOrEqual(first.x + first.width);
         }
+        await expect(list.getByRole('button', { name: 'Glimmer' })).toHaveAccessibleDescription('5 turns, 30 ft');
+
+        const long = list.getByRole('button', { name: /^The long lantern/ });
+        const lines = await long.evaluate((el) => {
+          const rects = (node: Element) => {
+            const range = document.createRange();
+            range.selectNodeContents(node.firstChild!);
+            return [...range.getClientRects()];
+          };
+          const column = el.getBoundingClientRect();
+          const [name, facts] = [rects(el.children[0]!), rects(el.children[1]!)];
+          return { lines: name.length, over: Math.max(...name.map((r) => r.right)) - column.right, gap: facts[0]!.top - name.at(-1)!.bottom };
+        });
+        expect(lines.lines, 'the long name wraps').toBeGreaterThan(1);
+        expect(lines.over, 'it stays in its column').toBeLessThanOrEqual(0.5);
+        expect(lines.gap, 'its facts are under its last line').toBeGreaterThanOrEqual(-2);
+        await sound(page, book);
+        await picture(page, `${phone ? 'Q20' : 'G3'}-${size.width}-${scheme}`);
+
+        await list.getByRole('button', { name: 'Reed whisper' }).click();
+        const spell = page.getByRole('dialog', { name: 'Reed whisper' });
+        await expect(spell).toContainText('The reeds repeat the last thing said near them.');
+        await spell.getByRole('button', { name: 'Close' }).click();
+        await expect(spell).toHaveCount(0);
+        await expect(list).toBeVisible();
+      });
+
+      for (const larger of phone ? [false, true] : [false]) {
+        test(`4. messy data${larger ? ', larger text' : ''} (${at})`, async ({ page }) => {
+          const book = await openBook(page, 'Spell lists', { scheme, world: 'messy', larger });
+          await sound(page, book);
+          await book.getByRole('button', { name: /^Reedreed/ }).scrollIntoViewIfNeeded();
+          await picture(page, `messy-list${larger ? '-larger' : ''}-${size.width}-${scheme}`);
+        });
       }
-      const longName = section.getByRole('button', { name: /^The long lantern/ });
-      const name = (await longName.boundingBox())!;
-      if (size.width === 375) {
-        // Stacked: the name's cell has the row's whole width, the range under it.
-        const cell = (await longName.locator('xpath=ancestor::td').boundingBox())!;
-        const range = (await longName.locator('xpath=ancestor::tr/td[2]').boundingBox())!;
-        expect(range.y, 'the range is on the line under the name').toBeGreaterThanOrEqual(cell.y + cell.height - 1);
-      }
-      expect(name.width).toBeGreaterThan(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
-      expect(await layoutProblems(page)).toEqual([]);
-      expect(await accessibilityProblems(page, '#spell-lists')).toEqual([]);
-      // Named pictures for sitting C, beside 84-H1.
-      await section.screenshot({ path: `test-results/layout-screens/84-H1-spell-lists-${size.width}-${theme}.png`, animations: 'disabled' });
     });
   }
 }

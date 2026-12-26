@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// A spell memorised its reversed way, cast from At hand and offered by the light ring (loop 9b, review of PR 1320,
+// A spell memorised its reversed way, cast from its pinned row and offered by the light ring (loop 9b, review of PR 1320,
 // finding 1; spec magic-tab-memorise-and-pray, story 11: "Cast casts the way memorised"; 07: a reversed form lights
 // nothing). Rendered on the stand-in database with the real commands. Invented names only (hard rule 2): the Fen
 // Rules, Wenna Rook a Reed-reader (arcane, `reverseAt: "memorise"`), Unmake fear (reversed: Make fear). Purposes:
-//   1. A pinned spell whose only casting is memorised reversed reads "Make fear" At hand, and its Cast spends that
+//   1. A pinned spell whose only casting is memorised reversed reads "Make fear" on its row, and its Cast spends that
 //      reversed casting.
 //   2. The spell sheet of a row memorised reversed is titled by the reversed name, and its Cast says that name.
 //   3. The light ring lists no row memorised reversed: a reversed form lights nothing.
@@ -89,10 +89,11 @@ async function wenna() {
 const cast = () => world.tables.character_play[0]!.spells_cast as Record<string, number>;
 
 describe('a spell memorised reversed (review of PR 1320, finding 1)', () => {
-  it('1. At hand reads the reversed name, and Cast spends the reversed casting', async () => {
+  it('1. the pinned row reads the reversed name, and Cast spends the reversed casting', async () => {
     const user = await wenna();
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    const button = await within(atHand).findByRole('button', { name: 'Cast Make fear' });
+    const pinned = await screen.findByRole('region', { name: 'Pinned' });
+    const button = await within(pinned).findByRole('button', { name: 'Cast Make fear' });
+    expect(pinned.querySelector('.hand-row__name')!.textContent).toMatch(/^Make fear/);
     await user.click(button);
     await waitFor(() => expect(cast()['~1:unmake-fear']).toBe(1));
     expect(cast()['1:unmake-fear']).toBeUndefined();
@@ -103,7 +104,7 @@ describe('a spell memorised reversed (review of PR 1320, finding 1)', () => {
     await openTab(user, 'Magic');
     const level = await screen.findByRole('region', { name: 'Level 1, 1 a day' });
     await user.click(within(level).getByRole('button', { name: /^Unmake fear/ }));
-    const sheet = await screen.findByRole('dialog', { name: 'Make fear' });
+    const sheet = await screen.findByRole('dialog', { name: 'Make fear, 1 of 1 left today' });
     expect(within(sheet).getByRole('button', { name: 'Cast Make fear' })).toBeTruthy();
   });
 

@@ -76,6 +76,20 @@ describe('the character lines no test read before LW9', () => {
     expect(say(event('character.pin', { ...play, before: { pins: [] }, after: { pins: [{ kind: 'trait', key: '' }] } }))).toBe('Priya pinned a trait for Wren.');
   });
 
+  // Purpose (#1824): a skill, a detail and a section of Reference read by what they are, never by their code or id; a
+  // swap names both pins only when both have a name.
+  it('pins of the kinds that have no name in the log', () => {
+    const [skill, detail, rule] = [{ kind: 'skill', key: 'reed-climbing' }, { kind: 'detail', key: 'languages' }, { kind: 'reference', key: 'pack-fen:rm-years' }];
+    const pinned = (pin: unknown) => say(event('character.pin', { ...play, before: { pins: [] }, after: { pins: [pin] } }));
+    expect([pinned(skill), pinned(detail), pinned(rule)]).toEqual(['Priya pinned a skill for Wren.', 'Priya pinned a detail for Wren.', 'Priya pinned a rule for Wren.']);
+    expect(say(event('character.pin', { ...play, before: { pins: [rule] }, after: { pins: [] } }))).toBe('Priya unpinned a rule for Wren.');
+    const moved = (before: unknown[], after: unknown[]) => say(event('character.movePin', { ...play, before: { pins: before }, after: { pins: after } }));
+    expect(moved([detail, rule, skill], [skill, detail, rule])).toBe('Priya moved a skill up in Wren’s pins.');
+    expect(moved([detail, skill], [skill, detail])).toBe('Priya changed the order of Wren’s pins.');
+    const [lamp, eyes] = [{ kind: 'spell', key: 'mire-lamp' }, { kind: 'trait', key: 'Night eyes' }];
+    expect(moved([lamp, eyes], [eyes, lamp])).toBe('Priya swapped Night eyes and Mire lamp in Wren’s pins.');
+  });
+
   // Purpose: a change to the pins' order that is neither one far move nor a swap names no pin.
   it('pins reordered in more than one place', () => {
     const four = [{ kind: 'trait', key: 'Night eyes' }, { kind: 'trait', key: 'Fen sight' }, { kind: 'trait', key: 'Horn charge' }, { kind: 'trait', key: 'Reed step' }];
@@ -91,6 +105,13 @@ describe('the character lines no test read before LW9', () => {
   it('a use of an ability given back', () => {
     expect(say(event('character.useAbility', { ...play, before: { uses_spent: { 'Fen sense': 1 } }, after: { uses_spent: { 'Fen sense': 0 } } }))).toBe('Priya gave back a use of Wren’s Fen sense.');
     expect(say(event('character.useAbility', { ...play, before: { uses_spent: {} }, after: { uses_spent: {} } }))).toBe('Priya gave back a use of Wren’s an ability.');
+  });
+
+  // Purpose: a turning's line reads the same whether the app rolled it (before #2133: the roll was only in the toast,
+  // never in the Log) or the player rolled at the table, and a turning with no limit counts on past any number.
+  it('a turning of the undead, an old line and a new one', () => {
+    expect(say(event('character.useAbility', { ...play, before: { uses_spent: {} }, after: { uses_spent: { 'Send back the restless': 1 } } }))).toBe('Priya used Wren’s Send back the restless.');
+    expect(say(event('character.useAbility', { ...play, before: { uses_spent: { 'Send back the restless': 41 } }, after: { uses_spent: { 'Send back the restless': 42 } } }))).toBe('Priya used Wren’s Send back the restless.');
   });
 
   // Purpose: a character sent and approved at once (no review) reads as made and joined.

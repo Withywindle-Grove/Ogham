@@ -1,0 +1,241 @@
+/* The mage's own spell books (SpellBookSheet.tsx; page 104, frames 104-D1 to D4 and Q9). Tokens only. */
+
+/* The books fill the pop-up; it is as wide as its one or two columns. */
+.dialog:has(> .dialog__head > .dialog__lead > .spell-books) {
+  inline-size: 100%;
+  max-inline-size: var(--spell-book-width);
+}
+
+.dialog:has(> .dialog__head > .dialog__lead > .spell-books--two) {
+  max-inline-size: var(--spell-books-width);
+}
+
+/* No title (mgt-55): the book icon and the ✕ stand in the first row, over the last column's first box. They stay in
+   view while the books scroll under them, on the box's own ground. */
+.dialog > .dialog__head:has(> .dialog__lead > .spell-books) {
+  position: static;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.dialog__lead:has(> .spell-books) {
+  grid-area: 1 / 1 / 2 / -1;
+  padding: 0;
+}
+
+.dialog__lead:has(> .spell-books) ~ button {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  grid-row: 1;
+  align-self: start;
+  margin-block-start: var(--space-1);
+  background: var(--surface);
+}
+
+.dialog__lead:has(> .spell-books) ~ .close-button {
+  grid-column: 3;
+  margin-inline-end: var(--space-1);
+}
+
+.spell-books__rules {
+  display: inline-flex;
+  grid-column: 2;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+  margin-inline-end: var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--info);
+  cursor: pointer;
+}
+
+/* Each column stands by itself: a book follows the one above it, however tall its neighbour is. */
+.spell-books {
+  display: grid;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.spell-books--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.spell-books__column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.spell-book {
+  padding: var(--space-1) var(--space-4) var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  overflow-wrap: anywhere;
+}
+
+.spell-book__head,
+.spell-book__level,
+.spell-book__gone,
+.spell-book__spells {
+  margin: 0;
+  padding: 0;
+}
+
+/* The last column's first box leaves the first row's end to the book icon and the ✕. */
+.spell-books__column:last-child > .spell-book:first-child > .spell-book__head {
+  padding-inline-end: calc(2 * var(--tap));
+}
+
+.spell-book__fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--tap-step);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.spell-book__fold > .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.spell-book__fold[aria-expanded='true'] > .icon {
+  transform: rotate(90deg);
+}
+
+.spell-book__name,
+.spell-book__level {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+}
+
+.spell-book__name {
+  min-inline-size: 0;
+}
+
+.spell-book__state,
+.spell-book__level,
+.spell-book__spell,
+.spell-book__empty {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.spell-book__level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: 40px;
+  color: var(--muted);
+}
+
+.spell-book__count {
+  flex: none;
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.spell-book__spells {
+  list-style: none;
+}
+
+.spell-book__spell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--tap-step);
+  padding: var(--space-1) 0;
+  border-width: var(--line-hair) 0 0;
+  background: none;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.spell-book__spell > .icon {
+  flex: none;
+  color: var(--info);
+}
+
+.spell-book__words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.spell-book__spell-name {
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+}
+
+.spell-book__line {
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-heading);
+}
+
+.spell-book__empty {
+  margin: 0;
+  padding-block: var(--space-3);
+  color: var(--muted);
+}
+
+/* No book: the words in a box, clear of the book icon and the ✕. */
+.spell-book--none {
+  padding-block: var(--space-4);
+  padding-inline-end: calc(2 * var(--tap) + var(--space-5));
+  color: var(--muted);
+}
+
+.spell-book--none > p {
+  margin: 0;
+}
+
+/* Lost or destroyed (104-D4): the words in a red glowing box, and the spells without their weight and colour. */
+.spell-book__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.spell-book__gone {
+  padding: var(--space-2) var(--space-4);
+  border: var(--line-selected) solid var(--disfavour);
+  border-radius: var(--radius-card);
+  box-shadow: 0 0 var(--glow-peak) var(--disfavour);
+  color: var(--danger);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+}
+
+.spell-book--gone .spell-book__spell-name {
+  color: var(--muted);
+  font-weight: var(--weight-book-text);
+}
+
+.spell-book--gone .spell-book__spell > .icon {
+  color: var(--muted);
+}

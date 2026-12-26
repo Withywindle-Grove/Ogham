@@ -76,10 +76,10 @@ export const divideStash = defineCommand({
 });
 
 /**
- * The party's characters who may share (MG-6, "Who shares"): player characters, approved, not archived, by name, with
+ * The party's characters who may share (MG-6, "Who shares"): player characters, approved, not archived and not dead, by name, with
  * their hit points (for Down); as public.divide_stash takes them. Null when the read failed.
  */
 export async function loadSharerRows(db: Db, campaignId: string): Promise<{ id: string; name: string; hp_current: number | null }[] | null> {
-  const { data, error } = await db.from('actors').select('id, name, hp_current').eq('campaign_id', campaignId).eq('kind', 'pc').eq('approval', 'approved').neq('status', 'archived').order('name');
+  const { data, error } = await db.from('actors').select('id, name, hp_current').eq('campaign_id', campaignId).eq('kind', 'pc').eq('approval', 'approved').neq('status', 'archived').neq('status', 'dead').order('name');
   return error || !data ? null : data;
 }

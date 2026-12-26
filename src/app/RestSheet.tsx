@@ -145,7 +145,7 @@ export function RestSheet({
   info,
   notice,
   note,
-  withheldBy = 'your patron',
+  withheldBy = '',
   view,
   levelTitle,
   nameOf,
@@ -168,7 +168,7 @@ export function RestSheet({
   notice?: ReactNode;
   /** A note that stands alone in place of the levels with nothing to choose (an empty book). */
   note?: string | null;
-  /** The patron as said in a sentence ("the Lantern Saint"), for a withheld level's rows (84-D2). */
+  /** The patron as said in a sentence ("the Lantern Saint"), for a withheld level's rows (84-D2); Pray gives it. */
   withheldBy?: string;
   view: Pick<SpellSheetView, 'levels'>;
   levelTitle: (level: number) => string;

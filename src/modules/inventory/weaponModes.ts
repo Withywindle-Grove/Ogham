@@ -108,6 +108,19 @@ export function rangeBands(range: WeaponRange): { name: string; reach: string; e
   }));
 }
 
+/**
+ * The range on one line, for the Player tab's pop-up (99-P18): "15, 35 or 50 paces"; the wilderness's unit beside it
+ * where it differs; then what each band does to the roll, where any does: "5 to 160 or 320 feet (yards outdoors). Short
+ * +1 to hit, Long −1 to hit".
+ */
+export function rangeWords(range: WeaponRange): string {
+  const reaches = range.bands.map((b, i) => (i === 0 && range.from !== null ? `${range.from} to ${b.upTo}` : String(b.upTo)));
+  const far = reaches.length > 1 ? `${reaches.slice(0, -1).join(', ')} or ${reaches.at(-1)}` : reaches[0];
+  const unit = range.wildernessUnit ? `${range.unit} (${range.wildernessUnit} outdoors)` : range.unit;
+  const changes = rangeBands(range).filter((_, i) => range.bands[i]!.toHit !== 0);
+  return `${far} ${unit}${changes.length > 0 ? `. ${changes.map((b) => `${b.name} ${b.effect}`).join(', ')}` : ''}`;
+}
+
 export interface WeaponModes {
   button: ModeButton;
   list: WeaponMode[];

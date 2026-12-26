@@ -320,6 +320,38 @@ function spellLightNotes(file) {
   return notes;
 }
 
+/** `targets` as 07 says (loop 9d): "self", words, or { text, mayIncludeCaster? } with mayIncludeCaster true or false. */
+const isTargets = (value) => isText(value) || (isObject(value) && isText(value.text) && (value.mayIncludeCaster === undefined || typeof value.mayIncludeCaster === 'boolean'));
+const isTargetsShape = (value) => 'text' in value || 'mayIncludeCaster' in value;
+
+/**
+ * A spell's in-play fields (loop 9d, SE-2, #1003; 07 spells): `targets` and `cumulative`, new, and `conditionId` and
+ * `concentration`, read now; on the spell and on its `reversed` form, each written once or keyed by class. Noted: a
+ * shape the app can't read (it then leaves the fact out), a cumulative on a spell with no condition, and a condition
+ * the pack lacks (an overlay with `meta.requires` may name its required pack's).
+ */
+function spellEffectNotes(file) {
+  const conditions = idsOf(file, 'conditions');
+  const lenient = hasRequires(file);
+  const notes = [];
+  for (const spell of entriesOf(file, 'spells')) {
+    const forms = [[`spells: "${label(spell)}"`, spell], ...(isObject(spell.reversed) ? [[`spells: "${label(spell)}", reversed`, spell.reversed]] : [])];
+    for (const [where, form] of forms) {
+      if (form.targets !== undefined && !perClass(form.targets, isTargetsShape).every(isTargets)) {
+        notes.push(`${where}: targets should be "self", words such as "creatures in range, chosen by you", or { text, mayIncludeCaster: true }.`);
+      }
+      for (const key of ['cumulative', 'concentration']) {
+        if (form[key] !== undefined && !perClass(form[key], () => false).every((v) => typeof v === 'boolean')) notes.push(`${where}: ${key} should be true or false.`);
+      }
+      const ids = form.conditionId === undefined || form.conditionId === null ? [] : [...new Set(perClass(form.conditionId, () => false).filter(isText))];
+      for (const id of ids.filter((id) => !conditions.has(id) && !lenient)) notes.push(`${where}: conditionId "${id}" isn't a condition in this pack, so a cast puts nothing on.`);
+    }
+    const putsOn = [spell.conditionId, isObject(spell.reversed) ? spell.reversed.conditionId : undefined].some((v) => isText(v) || isObject(v));
+    if (spell.cumulative !== undefined && !putsOn) notes.push(`spells: "${label(spell)}": cumulative is read only for a spell that puts a condition on (conditionId), so it does nothing here.`);
+  }
+  return notes;
+}
+
 /** The spell lists a pack names: its `spellLists` ids and every key of its spells' `lists`. */
 function spellListIds(file) {
   const ids = idsOf(file, 'spellLists');
@@ -428,8 +460,9 @@ function classNotes(file) {
         const keys = new Set([...(isObject(skills.names) ? Object.keys(skills.names) : []), ...(Array.isArray(skills.byLevel) ? skills.byLevel.filter(isObject).flatMap((r) => Object.keys(r).filter((k) => k !== 'level')) : [])]);
         const strays = Object.keys(said).filter((k) => !keys.has(k));
         if (strays.length > 0) notes.push(`${where}: skills.notes names ${list(strays.map((k) => `"${k}"`))}, not a skill in this class's skills.names or skills.byLevel; the sheet shows no words for it.`);
-        const wordless = Object.keys(said).filter((k) => typeof said[k] !== 'string');
-        if (wordless.length > 0) notes.push(`${where}: skills.notes ${list(wordless.map((k) => `"${k}"`))} should be words (what the skill does).`);
+        // Words in blocks, well formed or not, are pack-rule-text.mjs's to check (skillNoteFields).
+        const wordless = Object.keys(said).filter((k) => typeof said[k] !== 'string' && !(typeof said[k] === 'object' && said[k] !== null));
+        if (wordless.length > 0) notes.push(`${where}: skills.notes ${list(wordless.map((k) => `"${k}"`))} should be words or { "blocks": [ … ] } (what the skill does).`);
       } else if (typeof said !== 'string') {
         notes.push(`${where}: skills.notes should map a skill key to its words, like { "snare": "Catching small game." } (the class-wide line is skills.note).`);
       }
@@ -799,7 +832,7 @@ function rulesSetNotes(file) {
 /** The format notes for the 2026-11-01 additions: a list of plain lines, empty when all is as 07 says. Never throws. */
 export function additionNotes(file) {
   if (!isObject(file)) return [];
-  return [...metaNotes(file), ...rowTableNotes(file), ...gearAndSpellNotes(file), ...spellLightNotes(file), ...classNotes(file), ...itemNotes(file), ...conditionNotes(file), ...statBlockNotes(file), ...locationNotes(file), ...routeNotes(file), ...topPanelNotes(file), ...rulesSetNotes(file)];
+  return [...metaNotes(file), ...rowTableNotes(file), ...gearAndSpellNotes(file), ...spellLightNotes(file), ...spellEffectNotes(file), ...classNotes(file), ...itemNotes(file), ...conditionNotes(file), ...statBlockNotes(file), ...locationNotes(file), ...routeNotes(file), ...topPanelNotes(file), ...rulesSetNotes(file)];
 }
 
 /** How many of each addition a pack holds, for the checker's summary (only parts that are there). */

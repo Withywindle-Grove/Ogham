@@ -11,8 +11,13 @@ export const BANNED = ['successfully', 'simply', 'delve', 'embark', 'unleash', '
 // word of p2p-1, capitalised in the Depart sheet's approved words ("Pick a Location"; page 24, DP1, 2026-11-18; B7).
 // "Rules" is capitalised in the ruled names of the players' two rules buttons, "Area Rules" and "Campaign Rules"
 // (sl-10, sl-12; page 81, 81-1, approved 2026-12-09). "Stash" is capitalised in the ruled name "Party Stash" (F-070,
-// Francis 17 Dec; FB-4, #1370).
-const PROPER = new Set([BRAND.appName, BRAND.persona, 'GM', 'GMs', 'HP', 'AC', 'XP', 'OK', 'I', 'Google', 'Drive', 'PDF', 'JSON', 'Markdown', 'AI', 'STR', 'INT', 'WIS', 'DEX', 'CON', 'CHA', 'Location', 'Rules', 'Stash']);
+// Francis 17 Dec; FB-4, #1370). "Edit" is the screen's name in the approved row "Typed in Edit" (99-P35, 2026-12-22;
+// #1846).
+const PROPER = new Set([BRAND.appName, BRAND.persona, 'GM', 'GMs', 'HP', 'AC', 'XP', 'OK', 'I', 'Google', 'Drive', 'PDF', 'JSON', 'Markdown', 'AI', 'STR', 'INT', 'WIS', 'DEX', 'CON', 'CHA', 'Location', 'Rules', 'Stash', 'Edit']);
+
+// The one text ruled with an exclamation mark, whole and exact: past the load's limit (pkb-26, page 100, 100-P25, approved
+// 2026-12-22; #1885).
+const RULED_MARKS = new Set(['Cannot move!']);
 
 export interface WordProblem {
   line: number;
@@ -53,7 +58,7 @@ function titleCase(text: string): boolean {
 export function wordProblems(source: string): WordProblem[] {
   const problems: WordProblem[] = [];
   for (const { line, text } of shownText(source)) {
-    if (/\p{L}!(\s|$)/u.test(text)) problems.push({ line, text, why: 'exclamation mark' });
+    if (/\p{L}!(\s|$)/u.test(text) && !RULED_MARKS.has(text)) problems.push({ line, text, why: 'exclamation mark' });
     const lower = text.toLowerCase();
     for (const word of BANNED) if (new RegExp(`(^|[^a-z])${word.replace("'", "['’]")}([^a-z]|$)`).test(lower)) problems.push({ line, text, why: `"${word}"` });
     if (titleCase(text)) problems.push({ line, text, why: 'Title Case' });

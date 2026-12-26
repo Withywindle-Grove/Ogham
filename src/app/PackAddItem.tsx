@@ -3,22 +3,19 @@
 // sheet: the search with "All packs ▾" at its right end (pt-44), the type as a J2 group, one book table of every
 // loaded pack's items that match (Item with its words, Cost as reference, Weight, Pack, "You have N", + that becomes a
 // stepper once chosen). The foot: where it goes as one button, "Into the Backpack ▾", which opens the places, At hand
-// first (pt-21, pt-48 finding 3); "Not here? Make an item", which opens the make sheet (MG-2, #1032; 85-D1,
-// `MakeItemSheet`), the search's words as its name; and "Add 1 Storm lantern", the accent. On a phone (85-P2) the table's rows stack: the name with its pack and "You
+// first (pt-21, pt-48 finding 3); "Not here? Make an item", which opens the custom item's form (#1884; 100-P23,
+// `CustomItem`), the search's words as its name; and "Add 1 Storm lantern", the accent. On a phone (85-P2) the table's rows stack: the name with its pack and "You
 // have N" under it, the weight and the + at the right. The creation shop (`AddItem`'s `shop`) is not this.
 import { useId, useState } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { acDirection, baseArmourChoices } from '../modules/characters/play.ts';
+import { baseArmourChoices } from '../modules/characters/play.ts';
 import { addItemRows, addItemTypes, addPlaces, packChoices, type AddPlace } from '../modules/inventory/addItemTable.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
-import { denominationsOf } from '../modules/inventory/coinWords.ts';
-import { blankMake, checkMake, copyFrom, type MakeRules, type MakeValues } from '../modules/inventory/makeItem.ts';
 import type { CastingStop } from '../modules/inventory/equipWarnings.ts';
 import { addItem, equipItem, type InventoryLine, type ItemCopy, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { shownName } from '../modules/inventory/packView.ts';
-import { findHomebrewItem, saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
@@ -27,18 +24,15 @@ import { BookTable } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Stepper } from '../ui/parts.tsx';
-import { useOnline } from '../ui/creation.tsx';
 import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
 import { useStuckUnderHead } from './stuckUnderHead.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { checkEquip, EquipWarningCard, type EquipCheck, type EquipLine } from './EquipWarning.tsx';
-import { MakeItemFields, MakeItemSheet, useMadeWaits } from './MakeItemSheet.tsx';
+import { CustomItem } from './CustomItem.tsx';
+import { checkEquip, equipCheckWith, EquipWarningCard, goesOnUnasked, useEquipContext, type EquipCheck, type EquipLine } from './EquipWarning.tsx';
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
 import { PLACE_ICON, placeKey, placeName, PlacesSheet, placeWords } from './AddItemPlaces.tsx';
-import { acStyleOf } from './fromSetting.ts';
 import { bundleOf, copyOf, forSale } from './itemCopy.ts';
-import { homebrewItem } from './packHelpers.ts';
 import { registry } from './services.ts';
 import { answeredRow } from './undoWords.ts';
 import { searchDone } from '../ui/searchDone.ts';
@@ -74,7 +68,7 @@ export function PackAddItem({
   mode: EncumbranceMode;
   /** Everything the carrier has: "You have N", the places, and the equip checks when it goes straight on. */
   lines: InventoryLine[];
-  /** Opened from the tab's Make an item (85-A1): the make sheet first (85-D1), ✕ closing it all. */
+  /** Opened from the tab's Make an item (85-A1): the custom item's form at once (100-P23). */
   making?: boolean;
   onClose: () => void;
   /** Added; `made` (a player's add, K7): how many things it added, and whether it joined a stack already carried. */
@@ -93,11 +87,8 @@ export function PackAddItem({
   const [placesOpen, setPlacesOpen] = useState(false);
   const [chosen, setChosen] = useState<{ entry: ResolvedEntry; qty: number } | null>(null);
   const [chosenPlace, setChosenPlace] = useState<string | null>(null);
-  // The make sheet's form (85-D1), open from the foot's Make an item or from "Not here? Make an item".
-  const [draft, setDraft] = useState<MakeValues | null>(making ? blankMake() : null);
-  // Whether a player's made thing waits for the GM (the campaign's "One-off items need approval").
-  const approval = useMadeWaits(db, campaign.id, draft !== null && !gm);
-  const online = useOnline();
+  // The custom item's form (100-P23), open from the tab's foot or from "Not here? Make an item": its first name.
+  const [custom, setCustom] = useState<string | null>(making ? '' : null);
   // Magic armour whose base is picked when it's found (ruled 2026-10-29): asked once, here; optional.
   const [baseArmour, setBaseArmour] = useState<string | null>(null);
   // What the GM adds is given, with an optional note (05, Add an item).
@@ -114,21 +105,21 @@ export function PackAddItem({
   const rows = addItemRows(offered, packs, { search: query, packs: ticked, type }, lines, setting);
   const searched = query.trim();
 
-  const makeRules: MakeRules = { mode, denominations: denominationsOf(setting.rulesSets), ascending: acDirection(setting.rulesSets, acStyleOf(setting)) === 'ascending', categories: setting.itemCategories };
-  const drafted = draft ? checkMake(draft, makeRules) : null;
-
   // Where it goes (B5): the first place LR-2's reader chooses, until the person picks another that the thing can take.
-  // A thing being made counts as what the form makes so far.
-  const thing = chosen ? copyOf(chosen.entry) : drafted?.ok ? drafted.item : null;
-  const slot = chosen && typeof chosen.entry.data.slot === 'string' ? chosen.entry.data.slot : '';
+  const thing = chosen ? copyOf(chosen.entry) : null;
+  // The pack's own fields: a copy of an entry has none until it is a line.
+  const details = chosen?.entry.data ?? {};
+  const slot = typeof details.slot === 'string' ? details.slot : '';
   // What is being added counts against a container's room (F1): the count chosen and the thing's own weight.
   const adding =
     thing && chosen
-      ? { qty: chosen.qty * bundleOf(chosen.entry), weightCoin: thing.weightCoin, perUnits: bundleOf(chosen.entry), slots: thing.slots, stack: thing.stack, details: thing.details }
-      : thing && drafted?.ok
-        ? { qty: drafted.qty, weightCoin: thing.weightCoin, slots: thing.slots, stack: thing.stack, details: thing.details }
-        : {};
-  const { places, first } = addPlaces({ category: thing?.category ?? 'gear', slot, ...adding }, lines, mode, { character: carrier.actorId !== null, rules: setting.encumbrance });
+      ? { qty: chosen.qty * bundleOf(chosen.entry), weightCoin: thing.weightCoin, perUnits: bundleOf(chosen.entry), slots: thing.slots, stack: thing.stack, details }
+      : {};
+  // Armour or a weapon that the class may not use never starts on Worn or In hand (pkb-17).
+  const equip = useEquipContext(db, user.id, campaign.id, carrier.actorId);
+  const goingOn = (item: Pick<ItemCopy, 'name' | 'category'>): EquipLine => ({ id: 'new', name: item.name, category: item.category, details, sourceEntryId: chosen?.entry.packEntryId ?? null, baseArmourId: null, equipped: true });
+  const mayUse = !thing || goesOnUnasked(equipCheckWith(equip, goingOn(thing), lines));
+  const { places, first } = addPlaces({ category: thing?.category ?? 'gear', slot, ...adding }, lines, mode, { character: carrier.actorId !== null, rules: setting.encumbrance, mayUse });
   const place = places.find((p) => placeKey(p) === chosenPlace) ?? first;
   const bases = chosen ? baseArmourChoices(chosen.entry.data.armour) : null;
   const itemName = (ref: string) => entryByRef(setting.items, 'item', ref)?.name ?? ref;
@@ -142,23 +133,13 @@ export function PackAddItem({
   async function add() {
     if (busy) return;
     setProblem(null);
-    let item: ItemCopy;
-    let qty: number;
-    if (drafted) {
-      if (!drafted.ok) return setProblem(drafted.problem);
-      // Offline the accent stays a button and says why it waits, as Take does (spec, The commands: Offline).
-      if (!online) return blocked.explain('You’re offline', gm ? 'Making an item waits until you’re back.' : 'Sending it to the GM waits until you’re back.');
-      item = drafted.item;
-      qty = drafted.qty;
-    } else if (chosen) {
-      item = copyOf(chosen.entry);
-      qty = chosen.qty * bundleOf(chosen.entry);
-    } else return blocked.explain('Nothing chosen yet', 'Tap + on a thing’s row to choose it.');
+    if (!chosen) return blocked.explain('Nothing chosen yet', 'Tap + on a thing’s row to choose it.');
+    const item = copyOf(chosen.entry);
+    const qty = chosen.qty * bundleOf(chosen.entry);
     if (place.full) return blocked.explain(`${placeName(place, carrier)} is full`, 'Choose another place for it.');
-    if (place.kind === 'worn' && carrier.actorId) {
+    if (place.equipped && carrier.actorId) {
       setBusy(true);
-      const going: EquipLine = { id: 'new', name: item.name, category: item.category, details: chosen?.entry.data ?? {}, sourceEntryId: chosen?.entry.packEntryId ?? null, baseArmourId: null, equipped: true };
-      const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, going, lines);
+      const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, goingOn(item), lines);
       setBusy(false);
       if (check.blocked.length > 0 || check.warnings.length > 0) return setWarned({ check, item, qty, place });
       return finish(item, qty, place, [], check.stopsCasting);
@@ -167,8 +148,7 @@ export function PackAddItem({
   }
 
   /** Adds it, after taking off what's in its way (an offer from an equip warning); At hand pins it (pt-21). */
-  async function finish(given: ItemCopy, qty: number, to: AddPlace, takeOff: InventoryLine[] = [], stop: CastingStop | null = null) {
-    let item = given;
+  async function finish(item: ItemCopy, qty: number, to: AddPlace, takeOff: InventoryLine[] = [], stop: CastingStop | null = null) {
     setWarned(null);
     setBusy(true);
     for (const other of takeOff) {
@@ -177,16 +157,6 @@ export function PackAddItem({
         setBusy(false);
         return setProblem(off.message);
       }
-    }
-    // The GM's own one-offs go into the campaign's homebrew first, so they show in search from then on.
-    if (draft && gm) {
-      const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: homebrewItem({ ...item, details: item.details ?? {} }) });
-      if (!saved.ok) {
-        setBusy(false);
-        return setProblem(saved.message);
-      }
-      const entryId = await findHomebrewItem(db, campaign.id, saved.value);
-      if (entryId) item = { ...item, libraryEntryId: entryId };
     }
     const added = await runCommand(registry, db, user, addItem, {
       carrier,
@@ -257,26 +227,9 @@ export function PackAddItem({
     </div>
   );
 
-  // The make sheet (85-D1; MG-2): the form, Copy from over it, then where it goes and the accent. A player's thing
-  // waits for the GM where the campaign says so: the accent reads Send to the GM and ⓘ says what that means.
-  if (draft) {
-    return (
-      <MakeItemSheet
-        sends={!gm && approval}
-        busy={busy}
-        onSend={() => void add()}
-        place={placeButton}
-        onClose={onClose}
-        onBack={making ? undefined : () => setDraft(null)}
-        lists={{ setting, gm, lines, onPick: (entry) => setDraft({ ...copyFrom(entry, makeRules), qty: draft.qty }) }}
-      >
-        <MakeItemFields values={draft} onChange={setDraft} mode={mode} coins={makeRules.denominations.length > 0} />
-        {gmNote}
-        {warning}
-        {placesSheet}
-        {blocked.sheet}
-      </MakeItemSheet>
-    );
+  // One pop-up at a time: the form takes this one's place, and its ✕ goes back to the page.
+  if (custom !== null) {
+    return <CustomItem db={db} user={user} campaign={campaign} carrier={carrier} setting={setting} mode={mode} lines={lines} name={custom} onClose={onClose} onAdded={onAdded} />;
   }
 
   const tableRows = rows.map((row) => {
@@ -367,7 +320,7 @@ export function PackAddItem({
       {blocked.sheet}
       <div className="dialog__actions add-item__foot">
         {placeButton}
-        <button type="button" className="button-secondary button-secondary--small add-item__make" onClick={() => setDraft(blankMake(searched))}>
+        <button type="button" className="button-secondary button-secondary--small add-item__make" onClick={() => setCustom(searched)}>
           <Icon name="quill-ink" size={20} />
           Not here? Make an item
         </button>

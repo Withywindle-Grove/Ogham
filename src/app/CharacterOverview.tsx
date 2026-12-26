@@ -13,7 +13,10 @@ import { isCastLight, leftWords, lightState, secondsLeft } from '../modules/expe
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
-import { atHandLines, carrierLoad } from '../modules/inventory/packView.ts';
+import type { ScoreRecord } from '../modules/characters/scores.ts';
+import { loadLimitScores } from '../modules/inventory/limitScores.ts';
+import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
+import { atHandLines } from '../modules/inventory/packView.ts';
 import { hasModeButton, modeLine, modeState, weaponModesOf } from '../modules/inventory/weaponModes.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { bonusWords } from '../modules/characters/hp.ts';
@@ -114,10 +117,23 @@ export function CharacterOverview({
       current = false;
     };
   }, [db, character.campaignId, character.id, refresh]);
+  // What holds their scores, asked only where a score moves the limit (#1872); a failed read moves nothing.
+  const [scores, setScores] = useState<ScoreRecord | null>(null);
+  useEffect(() => {
+    if (!rules?.scoreLimit) return;
+    let current = true;
+    loadLimitScores(db, character.campaignId, rules, character.id).then(
+      (found) => current && setScores(found?.get(character.id) ?? null),
+      () => current && setScores(null),
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, character.campaignId, character.id, rules, refresh]);
   const load: CarriedLoad = useMemo(() => {
     if (!rules) return { mode: 'none' };
-    return carrierLoad(lines, character.id, rules, encumbranceModeOf(settings), treasureSwitch, purse);
-  }, [lines, character.id, rules, settings, treasureSwitch, purse]);
+    return readCarried({ campaign: characterLoad(rules, encumbranceModeOf(settings), character.id, treasureSwitch), lines, carrierId: character.id, purse, scores }).load;
+  }, [lines, character.id, rules, settings, treasureSwitch, purse, scores]);
   const speed = load.mode === 'coin' || load.mode === 'slot' ? (load.tier?.movement ?? null) : null;
   const atHand = setting ? atHandLines(lines.filter((l) => l.approval === 'approved'), setting.charges) : [];
   const hp = showHp ? hpWords(character.hpCurrent, character.hpMax) : null;

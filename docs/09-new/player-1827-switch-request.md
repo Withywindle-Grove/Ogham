@@ -1,0 +1,8 @@
+- 2026-12-25 — [perm] On an expedition a player's switch of character is a request to the GM, kept in a table of its own, `character_switches`, and not as a kind of request — technical (Claude, #1827; PLT12, #1737): `requests` has one rules function that other loops change too, and an expedition's end must close it
+- 2026-12-25 — [perm] One command, `member.setActiveCharacter`, both switches and asks: the database decides which — technical (Claude, #1827): a device can't know that an expedition has just begun or ended
+- 2026-12-25 — [perm] "The present character's party is on an expedition" is read as: the campaign has an expedition under way — built so (Claude, #1827): a campaign has one at a time, and a character who stayed behind is not marked
+- 2026-12-25 — [perm] On an expedition a player can't set "no character", nor ask for a character who is dead. The GM's own switch is at once — built so (Claude, #1827)
+- 2026-12-25 — [perm] An ask and a taking back are undone by their player alone, and a Yes or a No by the GM alone (tfg-5) — built so (Claude, #1827). An old switch made before the expedition is not undone by its player during it: that would be a switch
+- 2026-12-25 — [perm] A request also ends when its character is given to another player or loses its approval, not only when it dies or is archived — built so (Claude, #1827)
+- 2026-12-25 — [perm] The switch at an expedition's end is written in the end's own request, so the GM's one Undo of the end takes it back and the request waits again. Undoing an expedition's start makes the waiting switch too — built so (Claude, #1827)
+- 2026-12-25 — [data] The sandbox copy leaves the requests out — technical (Claude, #1827): it folds every player into one account

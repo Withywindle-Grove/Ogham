@@ -1,18 +1,18 @@
 // FX2-9 (#750): an ability in the book format, as page 72 draws it (docs/design/mockups/december/
 // 72-fixes-loop-2-sitting-a.html, frame 72-B2, approved 2026-12-07; the PC does not differ), on the shared P1-like
 // character (src/testing/layoutP1Ability.ts, heads abilitybook and abilitybookmessy), at 1180 × 820, the PC and 375,
-// light and dark. Purposes, each a plain sentence:
-//   1. 72-B2: Quell the drowned's pop-up has its two sub-headings, its list, its book table, the Uses line and the source,
+// light and dark. On the new Player tab it is a page of the Abilities book (99-P10). Purposes, each a plain sentence:
+//   1. 72-B2: Quell the drowned's page has its two sub-headings, its list, its book table, the Uses line and the source,
 //      in that order, the words in the book's face, and no roll control.
 //   2. A tap on its link opens the thing's own pop-up over it, inside the screen.
 //   3. The other kinds of block (labelled lines, a numbered list, a box, the setting's table) take the same faces.
 //   4. The messy case: a 48-letter name, a table of 40 rows with a long last cell, 999 uses with one left: the table
-//      wraps its words and never runs past the pop-up; the name and ✕ can be reached, at its end too.
+//      wraps its words and never runs past the book; the name and ✕ can be reached, at its end too.
 //      Its uses are one ember "×1" and one ring "×998".
 //   5. The full sheet, which keeps its own form, has the same Uses line, and a picked trait's power has one too.
-//   6. Not pinned, as the frame draws it, the pop-up has no "Order in At hand" row.
-//   7. The uses are embers at the right of "Uses per day", on one line with no other words (Francis, 2026-12-23); the
-//      row never moves sideways as uses are marked and given back.
+//   6. The uses are embers at the right of "Uses per day", on one line with no other words (Francis, 2026-12-23), each
+//      button 44 px; the row never moves sideways as uses are marked and given back on the page (ptb-29, #2210).
+//   7. A use spent from the pinned row shows in the book as a ring, and the marks stand where they stood.
 //   8. An ability with uses and no words from the pack says so quietly, over the same Uses line.
 //   9. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -32,15 +32,22 @@ const SCHEMES = ['light', 'dark'] as const;
 async function openAbility(page: Page, head: string, name: string, size: { width: number; height: number }, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width: size.width, height: size.height });
-  await page.goto(`/layout.html?as=player&p1=${head}`);
+  await page.goto(`/layout.html?as=player&new=player&p1=${head}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
-  await page.getByRole('region', { name: 'Abilities and traits' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
-  const dialog = page.getByRole('dialog', { name });
-  await expect(dialog).toBeVisible();
-  return dialog;
+  await page.getByRole('button', { name: 'Character', exact: true }).click();
+  return openInBook(page, name);
+}
+
+/** The Abilities book from the open Character list, at the ability's page (99-P10). */
+async function openInBook(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Abilities', exact: true }).click();
+  const book = page.getByRole('dialog', { name: 'Abilities', exact: true });
+  await book.getByRole('button', { name, exact: true }).click();
+  await expect(book.getByRole('article').getByRole('heading', { name, exact: true })).toBeVisible();
+  return book;
 }
 
 const top = async (part: Locator) => (await part.boundingBox())!.y;
@@ -120,20 +127,23 @@ for (const size of SIZES) {
       await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-link-${size.name}-${scheme}.png` });
     });
 
-    test(`72-B2, as the frame draws it: not pinned, so no Order in At hand (${size.name}, ${scheme})`, async ({ page }) => {
-      const pinned = await openAbility(page, 'abilitybook', QUELL, size, scheme);
-      await expect(pinned.getByText('Order in At hand')).toBeVisible();
-      // Unpinned, the trait moves to another list, so its pop-up closes; it is opened again from there.
-      await pinned.getByRole('button', { name: 'Unpin' }).click();
-      await expect(pinned).toHaveCount(0);
-      await page.getByRole('region', { name: 'Abilities and traits' }).getByRole('button', { name: new RegExp(`^${QUELL}`) }).click();
-      const dialog = page.getByRole('dialog', { name: QUELL });
-      await expect(dialog.getByRole('button', { name: 'Pin to top' })).toBeVisible();
-      await expect(dialog.getByText('Order in At hand')).toHaveCount(0);
-      await usesBeside(dialog, ['ember', 'ring', 'ring']);
+    test(`72-B2: the last use spent from the pinned row leaves three rings, and the marks where they were (${size.name}, ${scheme})`, async ({ page }) => {
+      const before = await openAbility(page, 'abilitybook', QUELL, size, scheme);
+      const at = (await before.locator('.embers--plain').locator('.embers__ember, .embers__spent').first().boundingBox())!.x;
+      await before.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(before).toHaveCount(0);
+      await page.getByRole('region', { name: 'Pinned' }).getByRole('button', { name: `Use ${QUELL}`, exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Pinned' }).getByRole('button', { name: /^Quell the drowned.*None of 3 left/ })).toBeVisible();
+      const dialog = await openInBook(page, QUELL);
+      await usesBeside(dialog, ['ring', 'ring', 'ring']);
+      expect(Math.abs((await dialog.locator('.embers__spent').first().boundingBox())!.x - at)).toBeLessThanOrEqual(0.5);
       await sound(page);
-      await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-unpinned-${size.name}-${scheme}.png` });
-      // The row of marks never moves sideways as uses are given back and marked: two left, three, two, one, none.
+      await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-spent-${size.name}-${scheme}.png` });
+    });
+
+    test(`72-B2: the marks stay where they are as uses are given back and marked (${size.name}, ${scheme})`, async ({ page }) => {
+      const dialog = await openAbility(page, 'abilitybook', QUELL, size, scheme);
+      // The row of marks never moves sideways: two left, three, two, one, none.
       const first = dialog.locator('.use-dots').locator('.embers__ember, .embers__spent').first();
       const at = (await first.boundingBox())!.x;
       const back = { name: `Give back a use of ${QUELL}` };
@@ -141,6 +151,7 @@ for (const size of SIZES) {
       for (const [button, left] of [[back, 2], [back, 3], [use, 2], [use, 1], [use, 0]] as const) {
         await dialog.getByRole('button', button).click();
         await expect(dialog.locator('.use-dots .embers__ember')).toHaveCount(left);
+        await usesBeside(dialog, [0, 1, 2].map((n) => (n < left ? 'ember' : 'ring')));
         expect(Math.abs((await first.boundingBox())!.x - at)).toBeLessThanOrEqual(0.5);
       }
     });
@@ -176,7 +187,7 @@ for (const size of SIZES) {
 
     test(`an ability with uses and no words says so quietly (${size.name}, ${scheme})`, async ({ page }) => {
       const dialog = await openAbility(page, 'abilitybookmessy', MUD_STRIDE, size, scheme);
-      await expect(dialog.getByText("Your setting doesn't describe this ability.")).toBeVisible();
+      await expect(dialog.getByText('Your setting says nothing more about Mud stride.')).toBeVisible();
       await usesBeside(dialog, ['ember', 'ember', 'ember', 'ember'], 'Uses per rest');
       await sound(page);
       await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-no-words-${size.name}-${scheme}.png` });

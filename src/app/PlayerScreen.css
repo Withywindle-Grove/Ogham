@@ -22,8 +22,7 @@
   }
 }
 
-/* Landscape tablet: the screen's two columns (on Player, the left and the right column, dec-13 C1; on Magic, the full
-   sheet beside it; on Pack, Add item's side). Scene takes both. No sections column: the tabs are in the Menu bar's
+/* Landscape tablet: the Pack's two columns (its things, Add item's side). Player, Scene and Magic take both. No sections column: the tabs are in the Menu bar's
    drawer (mpd-1). */
 .player--wide {
   display: grid;
@@ -42,12 +41,6 @@
   border-left: 1px solid var(--rule);
 }
 
-/* The Player screen's two columns (dec-13 C1, ps-2; frame P1): the left for now, the right for reference, a little
-   wider (1 to 1.25). */
-.player--play {
-  grid-template-columns: minmax(320px, 4fr) minmax(0, 5fr);
-}
-
 /* The Pack tab's two columns (85-A1; ruling 15 of sitting C on PR 1053): the list a little wider than the tiles (1.15
    to 1), with no rule between them; the columns' gap alone sets them apart. The tab's own view only (its tiles), not the
    Party stash, which draws into the same column. */
@@ -60,22 +53,8 @@
   border-left: none;
 }
 
-/* The right column: its parts one above the other, as the left's. It runs the row's height, so the rule at its left
-   edge runs the whole page when the left column is the taller (ps-scroll-1). */
-.player--play > .player__right {
-  align-self: stretch;
-}
-
-.player__right {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-/* Each column is the room the sheet's hosted parts measure themselves against (Details' ledger, one column when
-   narrow), as they did inside the sheet. */
-.player__pane--play,
-.player__right {
+/* The room the Player tab's hosted parts measure themselves against, as they did inside the sheet. */
+.player__pane--play {
   container: sheet / inline-size;
 }
 
@@ -97,47 +76,12 @@
 
 /* Every score box one size on this screen, with or without a modifier under its number (dec-13 C3, ps-10): the two
    rows of three take the taller row's height, as each row already takes its tallest tile's. */
-.player__pane--play .score-row,
-.player__right .score-row {
+.player__pane--play .score-row {
   grid-auto-rows: 1fr;
 }
 
-/* The level block (dec-13 C3, ps-8; player/PlayerLevel.tsx). On a phone (frame P2): under "Fighter, level 2", the
-   experience, its bar and the company, one under the other, in the row's muted line. */
-.player-level__line {
-  display: block;
-}
-
-.player-level__bar {
-  margin-block: var(--space-1);
-}
-
-.player-level__company {
-  margin-block-start: var(--space-1);
-}
-
-/* From a tablet's width up (frame P1; the lead's ruling, 2026-11-15): the experience on the title's line, after it
-   ("Fighter, level 2   2,400 of 4,000 experience"), the bar under them and the company under the bar. The muted line
-   lends its parts to the row's words, so they keep its colour and size. A long title pushes the experience under it. */
-@media (min-width: 600px) {
-  .player-level .list-row__text {
-    flex-flow: row wrap;
-    align-items: baseline;
-    column-gap: var(--space-2);
-  }
-
-  .player-level .list-row__sub {
-    display: contents;
-  }
-
-  .player-level .player-level__bar,
-  .player-level .player-level__company {
-    flex-basis: 100%;
-  }
-}
-
-/* The head (dec-13 C2, ps-5; frames P1 and P2; the portrait at 96 px, page M1, approved 2026-11-19): the portrait,
-   and at its right the head's line (in one column) and the status rings, 8 px apart. */
+/* The head (page 99, 99-P1, Q2; the portrait at 96 px, page M1, approved 2026-11-19): the portrait, and at its right
+   the status rings, 8 px apart. */
 .player-head {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
@@ -145,47 +89,7 @@
   align-items: center;
 }
 
-/* In two columns the head is one row 96 px tall (frame M1a), unless it carries a line (a character with no class: the
-   GM's card line), when it grows to hold it; so the right column's top (the notices box over the Scores heading) can
-   match it and the first row of score boxes start level with the hit points box (the aligned top). */
-.player-head--fixed {
-  min-block-size: 96px;
-}
-
-/* A tablet and a PC (mpd-4, mpd-8; frames 89-D1, 89-D3): the rings, each over its name, then the one-tap notice's
-   strip in the same row; when the strip does not fit beside the rings it goes under them, whole, never under a ring. */
-.player-head__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  min-inline-size: 0;
-}
-
-.player-head__row > .char-statuses--head {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-}
-
-.player-head__strip {
-  display: flex;
-  flex: 1 1 calc(var(--tap) * 5);
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-inline-size: 0;
-}
-
-.player-head__strip:empty {
-  display: none;
-}
-
-/* In one column (frames M1c, M1f; a phone on its side): the line and the notices box beside the portrait; the rings
-   their own row under. */
-.player-head__notices {
-  display: flex;
-}
-
+/* On a phone the rings stand on their own row under the portrait. */
 .player-head__rings {
   grid-column: 1 / -1;
   min-inline-size: 0;
@@ -198,9 +102,7 @@
   min-inline-size: 0;
 }
 
-/* "the Hornkin, Shieldbearer" (frame P2): the name stays in the bar. In one column, a tablet held upright (dec-14 row 3,
-   frame 38-3; ruled 2026-11-24, 2 and 8) or a phone (frame 47-1, p47-1): the head's words are one paragraph, the name, then "the" kindred and the title. */
-.player-head__line,
+/* The name, beside the portrait only while a phone's bar cuts it (frame 47-1, p47-1). */
 .player-head__words {
   margin: 0;
   font-size: var(--text-20);
@@ -215,11 +117,11 @@
   font: inherit;
 }
 
-/* The name (and what joins it to the line) carry `.visually-hidden` (App.css), for screen readers only, and are drawn
-   only while the head is shown and the bar's title is cut ("…"). This undoes the recipe for an inline box (width,
-   height and overflow don't apply to one). Then the bar's title leaves (hidden, keeping its box so the bar stays
-   steady and its width can still be read) and the name shows once, whole, wrapping. While the head is hidden (the
-   screen opening, or a first open that failed) the bar keeps the name. */
+/* The name carries `.visually-hidden` (App.css), for screen readers only, and is drawn only while the head is shown and
+   the bar's title is cut ("…"). This undoes the recipe for an inline box (width, height and overflow don't apply to
+   one). Then the bar's title leaves (hidden, keeping its box so the bar stays steady and its width can still be read) and
+   the name shows once, whole, wrapping. While the head is hidden (the screen opening, or a first open that failed) the
+   bar keeps the name. */
 .player:has(.top-row__title--cut) .player-head__words > .visually-hidden {
   position: static;
   margin: 0;
@@ -227,9 +129,8 @@
   white-space: normal;
 }
 
-/* The shown tab's head only: the Player tab stays drawn, hidden, on the other tabs (SB-5). On a landscape tablet the
-   head is the band's, kept drawn the same way (la-12). */
-.player:has(:is(.player__tab, .player__band):not([hidden]) > .player__opened:not([hidden]) .player-head__name) .top-row__title--cut {
+/* The shown tab's head only: the Player tab stays drawn, hidden, on the other tabs (SB-5). */
+.player:has(.player__tab:not([hidden]) > .player__opened:not([hidden]) .player-head__name) .top-row__title--cut {
   visibility: hidden;
 }
 
@@ -391,68 +292,10 @@
 }
 
 /* Row name, bold (dec-13; Francis's fix of 19 Nov 2026 to frame P1; 06's List row): on the Player tab every row's name
-   is in the book's bold, as P1 draws "Shortbow", "Second wind", "Listen", "Fighter, level 2", "Weapon skills": At
-   hand's items and its lit light, the traits, the skills, the level block and the sheet's rows that
-   follow Skills (tfr-5). The lines under the names keep their weight. Scoped to the tab's two columns, so the Pack tab,
-   the full sheet's own page and the pop-ups (drawn outside the screen) keep their rows' regular weight. */
-.player :is(.player__pane--play, .player__right) :is(.list-row__title, .pack__name, .light-block__name) {
+   is in the book's bold. The lines under the names keep their weight. Scoped to the tab, so the Pack tab, the full
+   sheet's own page and the pop-ups (drawn outside the screen) keep their rows' regular weight. */
+.player .player__pane--play :is(.list-row__title, .pack__name, .light-block__name) {
   font-weight: var(--weight-book-name);
-}
-
-/* Section headings, "At hand"'s look (page M1, frames M1a and M1f; Francis's fix of 2026-11-20): on the Player tab the
-   right column's headings (Scores, Saves, Movement, Traits, Skills, Languages) and Details take the small capitals "At
-   hand" has (`.pack__group-title`): every letter a small capital, at the label's size. The full sheet's own page keeps
-   its headings. A name beside a heading (`.sheet__label-tap`) keeps its capitals. */
-.player :is(.player__pane--play, .player__right) .sheet__label {
-  letter-spacing: normal;
-  text-transform: lowercase;
-}
-
-.player :is(.player__pane--play, .player__right) .sheet__label-tap {
-  text-transform: none;
-}
-
-/* The languages' boxes (frames M1a and M1f; Francis's fix of 2026-11-20): on the Player tab the words are regular, as
-   the book's text; the full sheet's own page keeps them bold. */
-.player :is(.player__pane--play, .player__right) .sheet__box {
-  font-weight: var(--weight-book-text);
-}
-
-/* Movement's two cards (frame M1f; Francis's fix of 2026-11-20): the speed and the load side by side on a phone too,
-   each half the column, their words wrapping inside. */
-.player :is(.player__pane--play, .player__right) .sheet__pair {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-/* The foot's rows (Weapon skills, Abilities, Traits, Patron, Magic, Notes; frames M1a and M1f; Francis's fix of
-   2026-11-20): one list, each row straight under the last with one rule between, as the frames draw; each is its own
-   section (`SheetSection`'s row, the Notes and Weapon skills rows), so the page's gap and the section's top padding go
-   between them, and only the first keeps the rule above it. */
-.player :is(.player__pane--play, .player__right) .sheet > .sheet__section:has(> .row-list) {
-  padding-block-start: 0;
-}
-
-.player :is(.player__pane--play, .player__right) .sheet > .sheet__section:has(> .row-list) + .sheet__section:has(> .row-list) {
-  margin-block-start: calc(-1 * var(--space-5));
-}
-
-.player :is(.player__pane--play, .player__right) .sheet > .sheet__section:has(> .row-list) + .sheet__section:has(> .row-list) > .row-list {
-  border-block-start: none;
-}
-
-/* A heading row with its ⓘ at the right (the right column's "Abilities and traits", while one is pinned): the ⓘ sits
-   8 px above the first pinned box, the section's 4 px gap and 4 more (page 38, fix 2). */
-.player :is(.player__pane--play, .player__right) .sheet__section > .rule-heading:has(> .info-button) {
-  margin-block-end: var(--space-1);
-}
-
-/* "Abilities and traits" over a plain row (page 38, fix 4): the heading takes At hand's double rule and the first row
-   starts 8 px below it, its Use no longer on the rule. Only where a row comes first: with pinned boxes first the
-   heading stays as 38-2 draws it (the ⓘ, no rule). Scores, Saves and Movement keep bare headings; `.row-list` itself
-   is unchanged. */
-.player :is(.player__pane--play, .player__right) .sheet__section[aria-label='Abilities and traits'] > .sheet__label + .row-list {
-  border-block-start: var(--divider);
-  padding-block-start: var(--space-2);
 }
 
 .play-block {
@@ -556,13 +399,12 @@
 }
 
 /* A player's tab kept drawn (SB-5, player/KeptTab.tsx): no box of its own, so its parts keep the pane's spacing; hidden
-   while another tab shows. A column beside (the right column, the sheet beside Magic, the Pack's side) hides too. */
+   while another tab shows. A column beside (the Pack's side) hides too. */
 .player__tab {
   display: contents;
 }
 
 .player__tab[hidden],
-.player__band[hidden],
 .player__aside[hidden] {
   display: none;
 }

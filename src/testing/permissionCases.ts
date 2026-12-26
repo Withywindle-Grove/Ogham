@@ -39,8 +39,10 @@ import {
   type Approval,
   type CharacterRef,
 } from '../modules/characters/commands.ts';
+import { characterDies } from '../modules/characters/dies.ts';
 import { createField, deleteField, reorderFields, updateField, applySheetLayout } from '../modules/characters/fields.ts';
 import { grantBonusHp, setHp } from '../modules/characters/hp.ts';
+import { movePoints } from '../modules/characters/movePoints.ts';
 import { clearPortrait, setPortrait } from '../modules/characters/portraits.ts';
 import { undoChange } from '../core/undo.ts';
 import { addNote, editNote } from '../core/notes.ts';
@@ -66,6 +68,7 @@ const STANDING: StandingSet = { favoured: false, rolls: 1, spellsADay: [{ level:
 import { recordRoll } from '../core/rolls.ts';
 import { DEFAULT_TIME } from '../core/campaignSettings.ts';
 import { timeUnits } from '../modules/expedition/clock.ts';
+import { endCondition, markCondition } from '../modules/inventory/markCondition.ts';
 import { recharge, revealCharges, revealSpent, setCharges, useCharge } from '../modules/inventory/charges.ts';
 import {
   advanceTime,
@@ -151,6 +154,7 @@ import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts
 import { addPictureCopy, hidePicture, putPictureAway, showPicture, type PicturedEntry } from '../modules/expedition/pictureShows.ts';
 import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
 import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
+import { approveCharacterSwitch, refuseCharacterSwitch, takeBackCharacterSwitch, type CharacterSwitch } from '../modules/characters/characterSwitch.ts';
 import { callSceneVote, castSceneBallot, endSceneVote, type SceneVoteRef } from '../modules/expedition/sceneVotes.ts';
 import { goOnTimer, pauseTimer, setVoteLength, startTimer, stopTimer } from '../modules/expedition/timers.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
@@ -158,11 +162,12 @@ import { markFindsSeen } from '../modules/characters/findsSeen.ts';
 import { answerRequest, askRequests, enterRequest, sendRequest, withdrawRequest, type Request } from '../modules/requests/requests.ts';
 import { approveSheetChange, HP_MAX_FIELD, refuseSheetChange, requestSheetChange, takeBackSheetChange, type SheetChange } from '../modules/characters/sheetChanges.ts';
 import { askFor, chooseStay, replyRequest, undoBuy } from '../modules/requests/townRequests.ts';
-import { setSpellBook } from '../modules/characters/spellBook.ts';
+import { addSpellBook, copySpell, markSpellBook, putSpellInBook, renameSpellBook, setSpellBook, takeSpellFromBook, type SpellCopy } from '../modules/characters/spellBook.ts';
 import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
 import { destroyTreasure, giveOutside } from '../modules/expedition/hoardUnits.ts';
 import { showItemTruth } from '../modules/expedition/itemTruth.ts';
-import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type TakeFrom } from '../modules/inventory/purse.ts';
+import { putAddedAway, takeBackAdded, type AddedNote } from '../modules/inventory/addedNotes.ts';
+import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type PurseRef } from '../modules/inventory/purse.ts';
 import { divideStash } from '../modules/inventory/stashDivide.ts';
 import { redoCreation, type RedoChoice } from '../modules/characters/redo.ts';
 
@@ -261,12 +266,14 @@ export interface CaseWorld {
   freshTimer(state: 'none' | 'running' | 'paused'): Promise<string>;
   /** Player B's suggestion to wait until dusk, in a fresh caller's campaign (M8 part 2 of the Scene build, #1661): with the caller, Player A. */
   freshSceneSuggestion(): Promise<{ id: string; campaignId: string; caller: CharacterRef }>;
+  /** Player A's request to play another of their characters, waiting, in a fresh campaign on an expedition (PM4 of the Player tab, #1827). */
+  freshCharacterSwitch(): Promise<CharacterSwitch>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
   carrier(of: 'wren' | 'ash' | 'stash'): Promise<CarrierRef>;
-  /** A new line of three Sling stones on that carrier (with visible charges left, if given). */
-  freshLine(on: 'wren' | 'ash' | 'stash', chargesLeft?: number): Promise<{ id: string; carrier: CarrierRef }>;
+  /** A new line of three Sling stones on that carrier (with visible charges left, and conditions on it, if given). */
+  freshLine(on: 'wren' | 'ash' | 'stash', chargesLeft?: number, conditions?: readonly { id: string; name: string }[]): Promise<{ id: string; carrier: CarrierRef }>;
   /**
    * A new magic armour line on that carrier whose base is chosen from "reed-coat" or "bark-vest" (07,
    * armour.baseArmour), with its base already picked ("reed-coat") when asked.
@@ -330,6 +337,10 @@ export interface CaseWorld {
    * nothing chosen; one casting of it already spent when `cast`.
    */
   freshReadySpell(on: 'wren' | 'ash', cast?: boolean): Promise<{ spell: string; level: number }>;
+  /** A new character of Player A's with one spell book, neither lost nor destroyed, and a spell in it (#996). */
+  freshSpellBook(): Promise<{ character: CharacterRef; bookId: string; spell: string }>;
+  /** The same character, carrying a scroll of a spell that its book lacks, and the copy of it, Copied (#2140). */
+  freshSpellCopy(): Promise<SpellCopy>;
   /**
    * A new campaign the GM runs, Players A and B in it, with invented setting rules whose weather rolls on the table
    * "fen-sky" (d6), "Weather rolled by" set as given, and an expedition under way (M5b).
@@ -478,10 +489,12 @@ export interface CaseWorld {
   freshAsked(who: 'each' | 'party'): Promise<Request>;
   /**
    * A purse holding exactly this coin (December step 6b): Wren's, Ash's, the Party stash's, or (`fallen`) a new approved
-   * character of Player B's who is dead, so its purse is open to the other players (ruled 2026-10-29), or
-   * (`archived`) a new archived character of Player A's, whose purse only the GM changes.
+   * character of Player B's who is dead (its purse stays shut to the other players: #1871), (`archived`) a new
+   * archived character of Player A's, whose purse only the GM changes, or (`pip`) a new hireling of Player A's.
    */
-  freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived', coins: Coins): Promise<TakeFrom>;
+  freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived' | 'pip', coins: Coins): Promise<PurseRef>;
+  /** The GM's open note on Player A, who just added coin to Wren's purse (#1825). */
+  freshAddedNote(): Promise<Pick<AddedNote, 'playerUserId' | 'through'> & { campaignId: string }>;
 }
 
 /**
@@ -538,6 +551,10 @@ const weary: NewStatus = { name: 'Weary', condition: { id: 'weary', name: 'Weary
 /** An invented item, copied onto a line. */
 const slingStones: ItemCopy = { libraryEntryId: null, name: 'Sling stones', category: 'gear', weightCoin: 1, slots: null, stack: 20 };
 
+/** An invented condition a person writes, and a line that has one, to end. */
+const DAMP = { name: 'Damp', words: 'It drips.' };
+const markedLine = async (w: CaseWorld, on: 'wren' | 'stash') => ({ line: await w.freshLine(on, undefined, [{ id: 'bent', name: 'Bent' }]), conditionId: 'bent' });
+
 /** A vote to call in a fresh caller's campaign (#1660). */
 const askTheParty = async (w: CaseWorld) => {
   const { caller } = await w.freshCaller();
@@ -557,6 +574,9 @@ const onSuggestion = (as: 'writer' | 'caller' | 'neither') => async (w: CaseWorl
   const { id, campaignId, caller } = await w.freshSceneSuggestion();
   return { suggestion: { id, campaignId, mine: as === 'writer' }, caller: as === 'caller' ? caller : null };
 };
+
+/** Player A's request to switch characters, waiting for the GM (#1827). */
+const askedSwitch = async (w: CaseWorld) => ({ request: await w.freshCharacterSwitch() });
 
 /** One level with no doors to send, as map.sendDoorsOfLevels takes it. */
 const doorsOfOne = ({ campaignId, gridId }: { campaignId: string; gridId: string }) => ({ campaignId, levels: [{ gridId, ties: [], ways: {} }] });
@@ -662,6 +682,14 @@ export const permissionCases: PermissionCase[] = [
   rule('a player adds an expertise point on their own approved character', 'playerA', editCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), changes: { expertise: { SB: 1 } } }), true),
   rule("a player can't spend expertise points on another player's character", 'playerA', editCharacter, (w) => ({ character: w.ash, changes: { expertise: { SB: 1 } } }), false),
   rule("the GM moves expertise points on a player's character", 'gm', editCharacter, (w) => ({ character: w.ash, changes: { expertise: { WL: 1 } } }), true),
+  // Moving them after approval (#1826): the owner alone, on an approved character that isn't archived. What the points may
+  // be is src/testing/scenarios/movePoints.scenario.ts's: these ask for the points as they are, so nothing is logged.
+  quiet(rule('a player can move the skill points of their own approved character', 'playerA', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), seen: {}, points: {} }), true)),
+  rule("a player can't move the skill points of another player's character", 'playerB', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), seen: {}, points: {} }), false),
+  rule("the GM can't use a player's move of skill points: the GM edits the character", 'gm', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), seen: {}, points: {} }), false),
+  rule("an outsider can't move a character's skill points", 'outsider', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), seen: {}, points: {} }), false),
+  rule("a player can't use the move of skill points on a draft", 'playerA', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'draft'), seen: {}, points: {} }), false),
+  rule("a player can't move the skill points of an archived character", 'playerA', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved', true), seen: {}, points: {} }), false),
 
   rule('the GM can approve a pending character', 'gm', reviewCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'pending'), decision: 'approved' as const }), true),
   rule('the GM can send a pending character back with a note', 'gm', reviewCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'pending'), decision: 'rejected' as const, note: 'Try a river-town name.' }), true),
@@ -695,6 +723,13 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't take another player's character", 'playerB', reassignCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), to: { userId: w.userId('playerB'), role: 'player' as const } }), false),
   // The device may think the target a player (a stale list); the database refuses whoever isn't one.
   rule("not even the GM can give a character to someone outside the campaign", 'gm', reassignCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), to: { userId: w.userId('outsider'), role: null } }), false),
+  // Dies (#1828): the GM alone, and only an approved character that isn't archived.
+  rule('the GM can mark an approved character dead', 'gm', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved') }), true),
+  rule("a player can't mark their own character dead", 'playerA', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved') }), false),
+  rule("a player can't mark another player's character dead", 'playerB', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved') }), false),
+  rule("an outsider can't mark a character dead", 'outsider', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved') }), false),
+  rule("not even the GM can mark a draft dead", 'gm', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'draft') }), false),
+  rule("not even the GM can mark an archived character dead", 'gm', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved', true) }), false),
   rule('the GM can add a character field', 'gm', createField, (w) => ({ campaignId: w.campaignId, label: 'Calling', type: 'text' as const }), true),
   rule("a player can't add a character field", 'playerA', createField, (w) => ({ campaignId: w.campaignId, label: 'Sneaky', type: 'text' as const }), false),
   rule('the GM can use a sheet layout from setting rules', 'gm', applySheetLayout, (w) => ({ campaignId: w.campaignId, fields: [{ label: 'Nerve', type: 'number' }] }), true),
@@ -788,10 +823,22 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't put on someone else's item", 'playerA', equipAnyway, async (w) => ({ line: await w.freshLine('ash') }), false),
   rule("a member can tell the GM a rule couldn't be checked", 'playerA', noteRuleSkipped, (w) => ({ campaignId: w.campaignId, hookId: 'warn-odd' }), true),
   rule("an outsider can't write to the campaign's log", 'outsider', noteRuleSkipped, (w) => ({ campaignId: w.campaignId, hookId: 'warn-odd' }), false),
-  // December step 6b: purses (ruling pk-6; docs/03, the rows of `purse.add` and `purse.remove`, `purse.spend` and `purse.give`, and `purse.take`, with the Down or dead exception).
+  // December step 6b: purses (ruling pk-6; docs/03, the rows of `purse.add` and `purse.remove`, `purse.spend` and `purse.give`, and `purse.take`; nobody but its player and the GM touches a character's purse, Down or dead too: #1871).
   rule('the GM can give coin to a character', 'gm', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), true),
   rule('the GM can give coin to the Party stash', 'gm', addCoin, async (w) => ({ to: await w.freshCoins('stash', {}), coins: { bit: 4 } }), true),
-  rule("a player can't make coin from nothing", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), false),
+  // PLT10 (#1825): a player adds coin to their own character's purse, at once, and to no other; the GM's note on it.
+  rule("a player can add coin to their own character's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), true),
+  rule("a player can't add coin to someone else's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('ash', {}), coins: { heron: 40 } }), false),
+  rule("a player can't add coin to the Party stash", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('stash', {}), coins: { heron: 40 } }), false),
+  rule("a player can't add coin to their hireling's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('pip', {}), coins: { heron: 40 } }), false),
+  rule("a player can't add coin to their archived character's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('archived', {}), coins: { heron: 40 } }), false),
+  rule("an outsider can't add coin to anyone's purse", 'outsider', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), false),
+  rule('the GM can put away the note on what a player added', 'gm', putAddedAway, (w) => w.freshAddedNote(), true),
+  rule("a player can't put away the note on what they added", 'playerA', putAddedAway, (w) => w.freshAddedNote(), false),
+  rule("an outsider can't put away the note on what a player added", 'outsider', putAddedAway, (w) => w.freshAddedNote(), false),
+  rule('the GM can take back what a player added', 'gm', takeBackAdded, (w) => w.freshAddedNote(), true),
+  rule("a player can't take back what another player added", 'playerB', takeBackAdded, (w) => w.freshAddedNote(), false),
+  rule("an outsider can't take back what a player added", 'outsider', takeBackAdded, (w) => w.freshAddedNote(), false),
   // K16b: the GM sends a find (pk-12), and the GM alone takes a send back (public.undo_find).
   rule('the GM can send a find to a character', 'gm', giveFind, async (w) => ({ campaignId: w.campaignId, to: w.wren.id, placeId: (await w.freshPlace()).placeId!, things: [{ name: 'A silver hook', qty: 1 }], coins: {}, rows: [] }), true),
   rule("a player can't send a find", 'playerA', giveFind, async (w) => ({ campaignId: w.campaignId, to: w.wren.id, placeId: (await w.freshPlace()).placeId!, things: [{ name: 'A silver hook', qty: 1 }], coins: {}, rows: [] }), false),
@@ -818,8 +865,13 @@ export const permissionCases: PermissionCase[] = [
   rule('a player can give coin to another character', 'playerA', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('ash', {}), coins: { heron: 5 } }), true),
   rule('a player can put coin in the Party stash', 'playerA', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('stash', {}), coins: { heron: 10 } }), true),
   rule("a player can't give away someone else's coin", 'playerB', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('ash', {}), coins: { heron: 5 } }), false),
+  rule("the GM can give coin from a character's purse to another character", 'gm', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('ash', {}), coins: { heron: 5 } }), true),
+  rule("the GM can put a character's coin in the Party stash", 'gm', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('stash', {}), coins: { heron: 5 } }), true),
+  rule("the GM can give coin from an archived character's purse", 'gm', giveCoin, async (w) => ({ from: await w.freshCoins('archived', { heron: 6 }), to: await w.freshCoins('wren', {}), coins: { heron: 6 } }), true),
+  rule("an outsider can't give a character's coin", 'outsider', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('ash', {}), coins: { heron: 5 } }), false),
   rule('a player can take coin from the Party stash', 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('stash', { heron: 10 }), to: await w.freshCoins('wren', {}), coins: { heron: 10 } }), true),
-  rule("a player can take coin from a dead character's purse", 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('fallen', { heron: 7 }), to: await w.freshCoins('wren', {}), coins: { heron: 7 } }), true),
+  rule("a player can't take coin from a dead character's purse", 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('fallen', { heron: 7 }), to: await w.freshCoins('wren', {}), coins: { heron: 7 } }), false),
+  rule("the GM can take coin from a dead character's purse", 'gm', takeCoin, async (w) => ({ from: await w.freshCoins('fallen', { heron: 7 }), to: await w.freshCoins('wren', {}), coins: { heron: 7 } }), true),
   rule("a player can't take coin from a living character's purse", 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('ash', { heron: 5 }), to: await w.freshCoins('wren', {}), coins: { heron: 1 } }), false),
   rule("a player can't take stash coin into someone else's purse", 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('stash', { heron: 10 }), to: await w.freshCoins('ash', {}), coins: { heron: 1 } }), false),
   rule("an outsider can't take coin from the Party stash", 'outsider', takeCoin, async (w) => ({ from: await w.freshCoins('stash', { heron: 10 }), to: await w.freshCoins('wren', {}), coins: { heron: 1 } }), false),
@@ -874,6 +926,17 @@ export const permissionCases: PermissionCase[] = [
   rule('a player can set the visible charges of their own item, from the roll', 'playerA', setCharges, async (w) => ({ line: await w.freshLine('wren'), value: 12, hidden: false }), true),
   rule("a player can't set hidden charges, even on their own item", 'playerA', setCharges, async (w) => ({ line: await w.freshLine('wren'), value: 12, hidden: true }), false),
   rule('the GM can set hidden charges', 'gm', setCharges, async (w) => ({ line: await w.freshLine('wren'), value: 7, hidden: true }), true),
+  // KM1 (#1869): a thing's conditions are its owner's and the GM's; in the Party stash the GM's alone.
+  rule('a player can mark their own item with a condition', 'playerA', markCondition, async (w) => ({ line: await w.freshLine('wren'), qty: 1, condition: DAMP }), true),
+  rule("a player can't mark someone else's item with a condition", 'playerB', markCondition, async (w) => ({ line: await w.freshLine('wren'), qty: 1, condition: DAMP }), false),
+  rule('the GM can mark an item in the Party stash with a condition', 'gm', markCondition, async (w) => ({ line: await w.freshLine('stash'), qty: 1, condition: DAMP }), true),
+  rule("a player can't mark an item in the Party stash with a condition", 'playerA', markCondition, async (w) => ({ line: await w.freshLine('stash'), qty: 1, condition: DAMP }), false),
+  rule("an outsider can't mark an item with a condition", 'outsider', markCondition, async (w) => ({ line: await w.freshLine('wren'), qty: 1, condition: DAMP }), false),
+  rule('a player can end a condition on their own item', 'playerA', endCondition, (w) => markedLine(w, 'wren'), true),
+  rule("a player can't end a condition on someone else's item", 'playerB', endCondition, (w) => markedLine(w, 'wren'), false),
+  rule('the GM can end a condition on an item in the Party stash', 'gm', endCondition, (w) => markedLine(w, 'stash'), true),
+  rule("a player can't end a condition on an item in the Party stash", 'playerA', endCondition, (w) => markedLine(w, 'stash'), false),
+  rule("an outsider can't end a condition on an item", 'outsider', endCondition, (w) => markedLine(w, 'wren'), false),
   rule('a player can use a charge of their own item, hidden or not', 'playerA', useCharge, async (w) => ({ line: await w.freshLine('wren'), hidden: true }), true),
   rule("a player can't use a charge of someone else's item", 'playerB', useCharge, async (w) => ({ line: await w.freshLine('wren'), hidden: true }), false),
   rule('the GM can recharge an item', 'gm', recharge, async (w) => ({ line: await w.freshLine('wren', 1), amount: 3, hidden: false }), true),
@@ -921,6 +984,7 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't pick the same spells as yesterday for someone else's character", 'playerB', sameAsYesterday, (w) => ({ character: w.wren }), false),
   rule('a player can cast a ready spell of their own character', 'playerA', castSpell, async (w) => ({ character: w.wren, ...(await w.freshReadySpell('wren')) }), true),
   rule("a player can't cast someone else's spell", 'playerB', castSpell, async (w) => ({ character: w.wren, ...(await w.freshReadySpell('wren')) }), false),
+  rule("a player can't put a status on their own character with someone else's spell", 'playerB', castSpell, async (w) => ({ character: w.wren, ...(await w.freshReadySpell('wren')), effect: { targets: [w.ash.id], conditionId: 'dazed', length: null, cumulative: null, concentration: false } }), false),
   rule("the GM can cast any character's ready spell", 'gm', castSpell, async (w) => ({ character: w.ash, ...(await w.freshReadySpell('ash')) }), true),
   rule('a player can undo a cast of their own character', 'playerA', uncastSpell, async (w) => ({ character: w.wren, ...(await w.freshReadySpell('wren', true)) }), true),
   rule("an outsider can't undo a cast", 'outsider', uncastSpell, async (w) => ({ character: w.wren, ...(await w.freshReadySpell('wren', true)) }), false),
@@ -938,11 +1002,18 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't pin anything for someone else's character", 'playerB', pinToAtHand, (w) => ({ character: w.wren, kind: 'spell' as const, key: 'mire-lamp', pinned: true }), false),
   rule("the GM can pin for any character", 'gm', pinToAtHand, (w) => ({ character: w.ash, kind: 'trait' as const, key: crypto.randomUUID(), pinned: true }), true),
   rule("an outsider can't pin for a character", 'outsider', pinToAtHand, (w) => ({ character: w.wren, kind: 'spell' as const, key: 'mire-lamp', pinned: true }), false),
+  // A skill, a detail and a section of Reference (#1824): the same people.
+  rule('a player can pin a skill of their own character', 'playerA', pinToAtHand, (w) => ({ character: w.wren, kind: 'skill' as const, key: crypto.randomUUID(), pinned: true }), true),
+  rule('a player can pin a detail of their own character', 'playerA', pinToAtHand, (w) => ({ character: w.wren, kind: 'detail' as const, key: crypto.randomUUID(), pinned: true }), true),
+  rule('a player can pin a section of Reference on their own character', 'playerA', pinToAtHand, (w) => ({ character: w.wren, kind: 'reference' as const, key: crypto.randomUUID(), pinned: true }), true),
+  rule('the GM can pin a skill for any character', 'gm', pinToAtHand, (w) => ({ character: w.ash, kind: 'skill' as const, key: crypto.randomUUID(), pinned: true }), true),
+  rule("a player can't pin a skill for someone else's character", 'playerB', pinToAtHand, (w) => ({ character: w.wren, kind: 'skill' as const, key: 'reed-climbing', pinned: true }), false),
+  rule("an outsider can't pin a section of Reference for a character", 'outsider', pinToAtHand, (w) => ({ character: w.wren, kind: 'reference' as const, key: 'rm-years', pinned: true }), false),
   // Moving a pin in the player's order (euf-4, row P2; the detailed log): the owner or the GM, nobody else.
-  rule('a player can move a pin of their own character', 'playerA', movePin, async (w) => ({ character: w.wren, key: (await w.freshPins('wren'))[1]!, at: 0 }), true),
-  rule("the GM can move a pin on any character", 'gm', movePin, async (w) => ({ character: w.ash, key: (await w.freshPins('ash'))[1]!, at: 0 }), true),
-  rule("a player can't move a pin on someone else's character", 'playerB', movePin, async (w) => ({ character: w.wren, key: (await w.freshPins('wren'))[1]!, at: 0 }), false),
-  rule("an outsider can't move a pin on a character", 'outsider', movePin, async (w) => ({ character: w.wren, key: (await w.freshPins('wren'))[1]!, at: 0 }), false),
+  rule('a player can move a pin of their own character', 'playerA', movePin, async (w) => ({ character: w.wren, kind: 'trait' as const, key: (await w.freshPins('wren'))[1]!, at: 0 }), true),
+  rule("the GM can move a pin on any character", 'gm', movePin, async (w) => ({ character: w.ash, kind: 'trait' as const, key: (await w.freshPins('ash'))[1]!, at: 0 }), true),
+  rule("a player can't move a pin on someone else's character", 'playerB', movePin, async (w) => ({ character: w.wren, kind: 'trait' as const, key: (await w.freshPins('wren'))[1]!, at: 0 }), false),
+  rule("an outsider can't move a pin on a character", 'outsider', movePin, async (w) => ({ character: w.wren, kind: 'trait' as const, key: (await w.freshPins('wren'))[1]!, at: 0 }), false),
   rule("a player can set their own character's AC by hand", 'playerA', setAc, (w) => ({ character: w.wren, ac: Math.floor(Math.random() * 900) }), true),
   rule("a player can't set someone else's character's AC", 'playerB', setAc, (w) => ({ character: w.wren, ac: 7 }), false),
   rule("the GM can set any character's AC by hand", 'gm', setAc, (w) => ({ character: w.ash, ac: -Math.floor(Math.random() * 900) }), true),
@@ -1771,6 +1842,18 @@ export const permissionCases: PermissionCase[] = [
   rule('the caller can put a suggestion away', 'playerA', putAwaySceneSuggestion, onSuggestion('caller'), true),
   rule('the GM can put a suggestion away', 'gm', putAwaySceneSuggestion, onSuggestion('neither'), true),
   rule("an outsider can't put a suggestion away", 'outsider', putAwaySceneSuggestion, onSuggestion('neither'), false),
+  // A request to switch characters (PM4 of the Player tab, #1827): its player takes it back, the GM answers it.
+  rule('a player can take back their own request to switch', 'playerA', takeBackCharacterSwitch, askedSwitch, true),
+  rule("another player can't take a request to switch back", 'playerB', takeBackCharacterSwitch, askedSwitch, false),
+  rule("the GM can't take a request to switch back", 'gm', takeBackCharacterSwitch, askedSwitch, false),
+  rule("an outsider can't take a request to switch back", 'outsider', takeBackCharacterSwitch, askedSwitch, false),
+  rule('the GM can say yes to a switch', 'gm', approveCharacterSwitch, askedSwitch, true),
+  rule("a player can't say yes to their own switch", 'playerA', approveCharacterSwitch, askedSwitch, false),
+  rule("another player can't say yes to a switch", 'playerB', approveCharacterSwitch, askedSwitch, false),
+  rule("an outsider can't say yes to a switch", 'outsider', approveCharacterSwitch, askedSwitch, false),
+  rule('the GM can say no to a switch', 'gm', refuseCharacterSwitch, askedSwitch, true),
+  rule("a player can't say no to a switch", 'playerA', refuseCharacterSwitch, askedSwitch, false),
+  rule("an outsider can't say no to a switch", 'outsider', refuseCharacterSwitch, askedSwitch, false),
   // Votes and secret ballots (M8 of the Scene build, #1660): the caller alone calls, a player votes, whoever reads it ends it.
   rule('the caller can call a vote', 'playerA', callSceneVote, askTheParty, true),
   rule("a player who isn't the caller can't call a vote", 'playerB', callSceneVote, askTheParty, false),
@@ -2044,6 +2127,36 @@ export const permissionCases: PermissionCase[] = [
   rule("another player can't write someone else's spell book", 'playerB', setSpellBook, async (w) => ({ character: await w.freshCharacter('playerA', 'pending'), spellIds: ['glimmer'] }), false),
   rule('the GM writes any spell book', 'gm', setSpellBook, (w) => ({ character: w.wren, spellIds: ['glimmer', 'mire-grip'] }), true),
   rule("an outsider can't write a spell book", 'outsider', setSpellBook, (w) => ({ character: w.wren, spellIds: ['glimmer'] }), false),
+
+  // The Magic tab (MGT2, #996; mgt-12): the GM alone adds, names and marks a book, and changes one book's spells.
+  rule('the GM adds a spell book', 'gm', addSpellBook, async (w) => ({ character: (await w.freshSpellBook()).character, name: 'Oilskin book' }), true),
+  rule("a player can't add a spell book to their own character", 'playerA', addSpellBook, async (w) => ({ character: (await w.freshSpellBook()).character, name: 'Oilskin book' }), false),
+  rule("another player can't add a spell book", 'playerB', addSpellBook, async (w) => ({ character: (await w.freshSpellBook()).character, name: 'Oilskin book' }), false),
+  rule("an outsider can't add a spell book", 'outsider', addSpellBook, async (w) => ({ character: (await w.freshSpellBook()).character, name: 'Oilskin book' }), false),
+  rule('the GM names a spell book', 'gm', renameSpellBook, async (w) => ({ ...(await w.freshSpellBook()), name: 'Oilskin book' }), true),
+  rule("a player can't name their own character's spell book", 'playerA', renameSpellBook, async (w) => ({ ...(await w.freshSpellBook()), name: 'Oilskin book' }), false),
+  rule("another player can't name a spell book", 'playerB', renameSpellBook, async (w) => ({ ...(await w.freshSpellBook()), name: 'Oilskin book' }), false),
+  rule("an outsider can't name a spell book", 'outsider', renameSpellBook, async (w) => ({ ...(await w.freshSpellBook()), name: 'Oilskin book' }), false),
+  rule('the GM marks a spell book lost', 'gm', markSpellBook, async (w) => ({ ...(await w.freshSpellBook()), state: 'lost' as const }), true),
+  rule('the GM marks a spell book destroyed', 'gm', markSpellBook, async (w) => ({ ...(await w.freshSpellBook()), state: 'destroyed' as const }), true),
+  rule("a player can't mark their own character's spell book lost", 'playerA', markSpellBook, async (w) => ({ ...(await w.freshSpellBook()), state: 'lost' as const }), false),
+  rule("another player can't mark a spell book lost", 'playerB', markSpellBook, async (w) => ({ ...(await w.freshSpellBook()), state: 'lost' as const }), false),
+  rule("an outsider can't mark a spell book lost", 'outsider', markSpellBook, async (w) => ({ ...(await w.freshSpellBook()), state: 'lost' as const }), false),
+  rule('the GM puts a spell in a book', 'gm', putSpellInBook, async (w) => ({ ...(await w.freshSpellBook()), spell: 'reed-whisper' }), true),
+  rule("a player can't put a spell in their own character's book", 'playerA', putSpellInBook, async (w) => ({ ...(await w.freshSpellBook()), spell: 'reed-whisper' }), false),
+  rule("another player can't put a spell in a book", 'playerB', putSpellInBook, async (w) => ({ ...(await w.freshSpellBook()), spell: 'reed-whisper' }), false),
+  rule("an outsider can't put a spell in a book", 'outsider', putSpellInBook, async (w) => ({ ...(await w.freshSpellBook()), spell: 'reed-whisper' }), false),
+  rule('the GM takes a spell out of a book', 'gm', takeSpellFromBook, (w) => w.freshSpellBook(), true),
+  rule("a player can't take a spell out of their own character's book", 'playerA', takeSpellFromBook, (w) => w.freshSpellBook(), false),
+  rule("another player can't take a spell out of a book", 'playerB', takeSpellFromBook, (w) => w.freshSpellBook(), false),
+  rule("an outsider can't take a spell out of a book", 'outsider', takeSpellFromBook, (w) => w.freshSpellBook(), false),
+  // The copy (#2140): the character's player too, once it is approved.
+  rule('a player copies a spell into the book of their approved character', 'playerA', copySpell, (w) => w.freshSpellCopy(), true),
+  rule('the GM copies a spell into any book', 'gm', copySpell, (w) => w.freshSpellCopy(), true),
+  rule("another player can't copy a spell into someone else's book", 'playerB', copySpell, (w) => w.freshSpellCopy(), false),
+  rule("an outsider can't copy a spell", 'outsider', copySpell, (w) => w.freshSpellCopy(), false),
+  rule("a player can't copy a spell for their draft", 'playerA', copySpell, async (w) => ({ ...(await w.freshSpellCopy()), character: await w.freshCharacter('playerA', 'draft') }), false),
+  rule("a player can't copy a spell for their archived character", 'playerA', copySpell, async (w) => ({ ...(await w.freshSpellCopy()), character: await w.freshCharacter('playerA', 'approved', true) }), false),
 
   // M5b step 0c, follow-up C: Change › on Scores, Race or Class after the draft exists (cf-7).
   rule('a player redoes the scores, race or class of their draft', 'playerA', redoCreation, async (w) => ({ character: await w.freshCharacter('playerA', 'draft'), choice: redoChoice }), true),

@@ -135,9 +135,9 @@ describe('3. what a line is', () => {
     expect(madeUp.error).not.toBeNull();
     const claimed = await world.playerA.db.from('inventory_lines').insert({ ...base(), source_pack_id: packId, source_entry_id: 'pebble' }).select('id');
     expect(claimed.error).not.toBeNull();
-    // A plain one-off still works, and waits for the GM.
+    // A plain one-off still works, and counts at once (#1825).
     const oneOff = must(await world.playerA.db.from('inventory_lines').insert(base()).select('approval'));
-    expect(oneOff).toEqual([{ approval: 'pending' }]);
+    expect(oneOff).toEqual([{ approval: 'approved' }]);
   });
 
   it('a player changes where a line is and how many, never its name, weight or links', async () => {
@@ -211,6 +211,8 @@ describe('the triggers on inventory lines', () => {
       // which reads the block it leaves empty.
       { name: 'empty_undone_charges', timing: 'before' },
       { name: 'guard_charges', timing: 'before' },
+      // KM1 (#1869): only the two commands, a split and an Undo write a thing's conditions. It reads no other column.
+      { name: 'guard_conditions', timing: 'before' },
       { name: 'guard_lines_from_players', timing: 'before' },
       // #1995: an unidentified item's count is the GM's; after copy_item_details (which makes the face) and guard_charges
       // (which sets a player's own add shown where the setting shows charges).
@@ -218,6 +220,8 @@ describe('the triggers on inventory lines', () => {
       // #2208: a bonus hidden again leaves the plain figure; after copy_item_details, before words_for_players.
       { name: 'hide_old_figure', timing: 'before' },
       { name: 'keep_campaign', timing: 'before' },
+      // KM2 (#1870): nothing goes to a dead character; after guard_lines_from_players, so who may is said first. It writes nothing.
+      { name: 'no_things_for_the_dead', timing: 'before' },
       { name: 'note_fizzle', timing: 'before' },
       // #2047: so does one after a recharge by the item's own dice, on an item with no charges of its own.
       { name: 'refuse_recharged_untell', timing: 'before' },

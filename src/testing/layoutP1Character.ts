@@ -17,6 +17,7 @@ import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layou
 import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, isStarHead, PICKED_FOE_HEAD, PICKED_LONG_HEAD, starPins, TRAIT_COUNTS_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
 import { addBurden } from './layoutP1Burden.ts';
 import { abilityBookPlay, addAbilityBook, withAbilityBook } from './layoutP1Ability.ts';
+import { withBooks } from './layoutP1Books.ts';
 import { withSpread } from './layoutP1Spread.ts';
 import { addBurnsOutCandles, lscPlay, withLscHeads } from './layoutP1Lsc.ts';
 
@@ -73,8 +74,6 @@ export const P1_SAVE_RULE = 'Meet or beat the number and the harm is thrown off,
 export const P1_FEVER_NOTE = 'When struck by a bog lurker’s spit or a cursed draught.';
 /** The long-named class skill that Hark stands for (`fromclass`, frame 53-4's messy data). */
 export const P1_LONG_CLASS_SKILL = 'Keen ear of the long night watches on the weir';
-/** The long-named skill on a d8 (`skills`, #526's messy data: "1-in-8" beside a long name). */
-export const P1_LONG_DIE_SKILL = 'Reading the eel-runs under the black water at night';
 /** The long-named pinned spell (`spells`, frame M4g's right panel). */
 export const P1_LONG_SPELL = 'The Lady of the Lanterns’ light on drowned stone';
 export const P1_LONG_NAME = 'Brannoch Fenward of the Seven Drowned Cairns, called the Unbowed';
@@ -86,7 +85,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'unrolled', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'pickedfoe', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'abilitybook', 'abilitybookmessy', 'secret', 'secretmessy', 'paces999', 'embersfoot', 'burnsout', // paces999, embersfoot, burnsout: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); abilitybook, abilitybookmessy: layoutP1Ability.ts (FX2-9); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts); unrolled: layoutP1Unrolled.ts, set by the layout page (FB-2)
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'unrolled', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'pickedfoe', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'abilitybook', 'abilitybookmessy', 'abilitybookfresh', 'skillbook', 'skillbookmessy', 'secret', 'secretmessy', 'paces999', 'embersfoot', 'burnsout', // paces999, embersfoot, burnsout: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); abilitybook, abilitybookmessy: layoutP1Ability.ts (FX2-9); skillbook, skillbookmessy: layoutP1Books.ts (#1838); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts); unrolled: layoutP1Unrolled.ts, set by the layout page (FB-2)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -169,21 +168,13 @@ export async function addP1Character(
       movement: { ...movement, combat: { ...rec(movement.combat), unit: 'paces' } },
     };
   };
-  // Five more of everyone's skills beside Hark, for `skills` (tfs-3): a long name rolled the target or higher, the
-  // pack's other two styles, and two on other dice read "1-in-N" (#526), one with a long name. Invented names and numbers.
-  const MORE_SKILLS = [
-    { id: 'fen-way', name: 'Finding the way through fen and reed-bed', die: 'd6', default: 6, rollMode: 'equal-or-over' },
-    { id: 'forage', name: 'Forage', die: 'd6', default: 2 },
-    { id: 'climb', name: 'Climb', die: '%', default: 35 },
-    { id: 'eel-runs', name: P1_LONG_DIE_SKILL, die: 'd8', default: 1 },
-    { id: 'cut-reed', name: 'Cut reed', die: 'd10', default: 2 },
-  ];
-  const withMoreSkills = (data: Record<string, unknown>) =>
-    head !== 'skills' || data.id !== 'fen-rules' ? data : { ...data, skills: [...(Array.isArray(data.skills) ? data.skills : []), ...MORE_SKILLS] };
   // `detailslong`: the kindred named at length (frame 53-3 B's messy data; invented); `rolls`: its abilities with a roll (53-1).
   const withLongKindred = (data: Record<string, unknown>) =>
     head === 'detailslong' && data.id === 'bog-folk' ? { ...data, name: P1_LONG_KINDRED } : head === 'rolls' && data.id === 'bog-folk' ? { ...data, abilities: [...(Array.isArray(data.abilities) ? data.abilities : []), ...ROLL_KINDRED_ABILITIES] } : data;
-  for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, withAbilityBook(head, kind, withLscHeads(head, kind, withSpread(head, kind, withTraitBonuses(head, kind, withAcByLevel(head, kind, withSaveBonuses(head, kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : kind === 'race' ? withLongKindred(data) : data)))))));
+  for (const [list, kind] of lists) for (const from of fenPack[list] ?? []) {
+    const data = withBooks(head, from);
+    entry('pack-p1-fen', kind, withAbilityBook(head, kind, withLscHeads(head, kind, withSpread(head, kind, withTraitBonuses(head, kind, withAcByLevel(head, kind, withSaveBonuses(head, kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? inPaces(data) : kind === 'race' ? withLongKindred(data) : data)))))));
+  }
   entry('pack-p1-fen', 'xpTable', { id: 'warden-xp', name: 'Warden XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 1500 }, { level: 3, xp: 3000 }, { level: 4, xp: 6000 }] });
   world.tables.campaign_packs.push({ id: 'campaign-pack-p1-fen', campaign_id: campaign, pack_id: 'pack-p1-fen', option_choices: {}, overrides: {}, priority: 1 });
 
@@ -279,6 +270,8 @@ export async function addP1Character(
         }
       : {}),
   });
+  // `abilitybookfresh`: nothing of his play written yet (layoutP1Ability.ts).
+  if (head === 'abilitybookfresh') world.tables.character_play = world.tables.character_play.filter((p) => p.actor_id !== brannoch);
 
   // The pack: the coat worn, the spear in hand, the knife pinned, the lantern and its oil.
   const item = (id: string) => (fenPack.items ?? []).find((i) => i.id === id) ?? {};

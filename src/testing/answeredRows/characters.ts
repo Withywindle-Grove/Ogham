@@ -5,12 +5,15 @@ import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin } from '../../module
 import { divideStash } from '../../modules/inventory/stashDivide.ts';
 import type { CarrierRef } from '../../modules/inventory/inventory.ts';
 import { editCharacter, type CharacterRef } from '../../modules/characters/commands.ts';
+import { characterDies } from '../../modules/characters/dies.ts';
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
+import { movePoints } from '../../modules/characters/movePoints.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
 import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
 import { giveLevel } from '../../modules/characters/levelUpData.ts';
 import { allowTraining, askTraining, confirmLevel, notYetTraining } from '../../modules/characters/levelUpData.ts';
 import { setPatronStanding } from '../../modules/characters/patronStanding.ts';
+import { addSpellBook, markSpellBook, renameSpellBook } from '../../modules/characters/spellBook.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight } from '../../modules/expedition/lightPlay.ts';
 import { addStatus, hideStatusPart, removeStatus, setStatusTime, showStatusPart, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
@@ -18,6 +21,13 @@ import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
 
 /** Wren as the permission rules see her: the player's approved character. */
 const wrenRef = (w: RowWorld): CharacterRef => ({ id: w.wrenId, campaignId: w.campaignId, ownerType: 'user', ownerUserId: w.player.id, approval: 'approved', archived: false });
+
+/** An empty spell book of Wren's, as the database keeps it. */
+const wrensBook = (w: RowWorld) => {
+  const book = { id: 'spell-book-wren', campaign_id: w.campaignId, actor_id: w.wrenId, name: 'Spell book', state: null, spells: [], place: 1, undone: false };
+  if (!w.fake.tables.spell_books.some((b) => b.id === book.id)) w.fake.tables.spell_books.push(book);
+  return { character: { id: w.wrenId, campaignId: w.campaignId }, bookId: book.id };
+};
 
 /** A purse with this coin in it (the character's, or the Party stash's), as the database keeps it. */
 const purse = (w: RowWorld, on: CarrierRef, coins: Coins): CarrierRef => {
@@ -79,7 +89,18 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     return { character: wrenRef(w), hpCurrent: 5, bonusLeft: 1 };
   }),
   rowCase('a player takes bonus hit points', grantBonusHp, 'player', (w) => ({ character: wrenRef(w), amount: 3, source: { name: 'Eel blessing' }, ends: 'rest' as const })),
+  // Dies (#1828; the Down pop-up's toast, #1841): the character's own row.
+  rowCase('the GM marks a character dead', characterDies, 'gm', (w) => ({ character: wrenRef(w) })),
   rowCase("a player saves a detail of their character's", editCharacter, 'player', (w) => ({ character: wrenRef(w), changes: { notes: 'Owes the ferryman a favour.' } })),
+  // Skill points moved after approval (PLT11, #1826): the character's own row.
+  rowCase("a player moves their character's skill points", movePoints, 'player', (w) => {
+    const klass = { id: 'lamplighter', name: 'Lamplighter', skills: { die: 'd6', rollMode: 'x-in-6', names: { WL: 'Wick lore', SB: 'Soft boots' }, points: { atStart: 3, perLevel: 1, base: 1, best: 3 } } };
+    w.fake.tables.packs.push({ id: 'pack-lamps', owner_user_id: w.gm.id, campaign_id: null, name: 'Lamp rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-12-25T12:00:00Z', extra_meta: {} });
+    w.fake.tables.library_entries.push({ id: 'entry-lamplighter', pack_id: 'pack-lamps', pack_entry_id: 'lamplighter', kind: 'class', name: 'Lamplighter', data: klass });
+    w.fake.tables.campaign_packs.push({ id: 'link-lamps', campaign_id: w.campaignId, pack_id: 'pack-lamps', pack_name: 'Lamp rules', option_choices: {}, overrides: {}, priority: 1 });
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 1, classes: [{ classRef: 'lamplighter', level: 1, xp: 0 }], expertise: { WL: 2, SB: 1 } });
+    return { character: wrenRef(w), seen: { WL: 2, SB: 1 }, points: { WL: 1, SB: 2 } };
+  }),
   rowCase("a player changes their draft's class from the review", redoCreation, 'player', (w) => {
     const moss = w.fake.addCharacter(w.campaignId, 'Moss', { ownerId: w.player.id, approval: 'draft' });
     const draft = w.fake.tables.actors.find((a) => a.id === moss)!;
@@ -134,12 +155,16 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     why: 'Left the lantern unlit',
     atone: null,
   })),
+  // MGT2 (#996): the book added, named or marked is the row it wrote.
+  rowCase('the GM gives a character a spell book', addSpellBook, 'gm', (w) => ({ character: { id: w.wrenId, campaignId: w.campaignId }, name: 'Oilskin book' })),
+  rowCase("the GM names a character's spell book", renameSpellBook, 'gm', (w) => ({ ...wrensBook(w), name: 'Oilskin book' })),
+  rowCase("the GM marks a character's spell book lost", markSpellBook, 'gm', (w) => ({ ...wrensBook(w), state: 'lost' as const })),
   // Coin: the purse the person acts on (the giver's, the taker's; both purses hold an event of a give or a take).
   rowCase('the GM gives a character coin', addCoin, 'gm', (w) => ({ to: purse(w, w.wren, {}), coins: { heron: 40 } })),
   rowCase("the GM takes coin out of a character's purse", removeCoin, 'gm', (w) => ({ from: purse(w, w.wren, { heron: 5 }), coins: { heron: 2 } })),
   rowCase('a player spends coin', spendCoin, 'player', (w) => ({ from: purse(w, w.wren, { heron: 30 }), coins: { heron: 2 }, whatFor: 'Eel pie' })),
   rowCase('a player puts coin in the Party stash', giveCoin, 'player', (w) => ({ from: purse(w, w.wren, { heron: 30 }), to: purse(w, w.stash, {}), coins: { heron: 10 } })),
-  rowCase('a player takes coin from the Party stash', takeCoin, 'player', (w) => ({ from: { ...purse(w, w.stash, { heron: 10 }), downOrDead: false }, to: purse(w, w.wren, {}), coins: { heron: 4 } })),
+  rowCase('a player takes coin from the Party stash', takeCoin, 'player', (w) => ({ from: purse(w, w.stash, { heron: 10 }), to: purse(w, w.wren, {}), coins: { heron: 4 } })),
   // MG-1: a division answers the stash's purse, which every member reads; Undo takes all of it back.
   rowCase('a player divides the Party stash', divideStash, 'player', (w) => {
     purse(w, w.wren, {});

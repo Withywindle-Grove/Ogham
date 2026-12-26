@@ -28,6 +28,9 @@ const FOCUS_CALLS: Record<string, number> = {
   '/src/app/TopRow.tsx': 1,
   // Back to the phone's Log tab when the log closes (slice E): a button.
   '/src/app/PlayerScreen.tsx': 1,
+  // Load's list (#1885): the list itself, when a dropped thing's row went with the focus in it; only after the minus's
+  // tap, never on open and never a field (the pop-up holds none).
+  '/src/app/packPage/LoadSheet.tsx': 1,
   // The emptied screen's line, "You can no longer see this." (pst-11, perf P8): a paragraph (tabindex -1), the one
   // announcement; never a field.
   '/src/app/player/PlayerStates.tsx': 1,
@@ -59,13 +62,17 @@ const FOCUS_CALLS: Record<string, number> = {
   // close) back to the control that opened it on every close where focus fell to the page: a control the person had
   // tapped or tabbed to, so never a field the cursor wasn't in already.
   '/src/ui/Dialog.tsx': 4,
+  // The open book on a phone (#2135): a section opens in the contents' place, so the button tapped has gone: on to the
+  // way back, and from there to the section that was read; both buttons, only after the tap.
+  '/src/ui/OpenBook.tsx': 1,
   // ⋯ back to its button as its small panel closes on Escape: a button (the Sheet's is the Dialog's own rule now). And
   // (audit fix 3c on #85) the panel's first item when ⋯ is opened from the keyboard: a menu button or link, never a field.
   '/src/ui/MoreMenu.tsx': 2,
   // Help me choose (final drafts A6): the ✕ on open, the button on close; both buttons. And the stock toggle's arrow
   // keys (TC9): from one half to the other, both buttons, only on a key press, never on open. And the use dots (#750): when
   // the last use is marked or given back, its button goes, so the place moves to the other one, a button, after the tap.
-  '/src/ui/parts.tsx': 3,
+  // And the stepper from a plus (#1883): its − goes with the last one, so the place moves to its +, a button, after the tap.
+  '/src/ui/parts.tsx': 4,
   // The Light pop-up's pick step (P10 audit 2–3): the first light's button as the pick opens, and Light again on Back;
   // both buttons.
   '/src/app/LightSection.tsx': 2,
@@ -124,6 +131,8 @@ const FOCUS_CALLS: Record<string, number> = {
   // A door's pop-up (#1793): the card itself as it opens, never a field: an Enter still held from the map's door would
   // else tap its first button.
   '/src/ui/DoorPopUp.tsx': 1,
+  // The question from the button (#1876): its card as it opens, and Tab's wraps round its buttons; it holds no field.
+  '/src/ui/ButtonAsk.tsx': 2,
   // A door tapped on the GM's map (#1793): that door's button, so that its pop-up gives the focus back there.
   '/src/ui/GmDungeonMap.tsx': 1,
 };
