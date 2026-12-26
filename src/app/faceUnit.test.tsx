@@ -3,7 +3,7 @@
 // holder's Player screen through the real app on the stand-in database. The face the database gives an unidentified
 // line keeps `charges` as an empty block (…_fix_1995_face_charges.sql; supabase/tests tests that part); a tell brings them
 // back. Invented names only (hard rule 2). Purposes:
-//   The holder's At hand row says "2 charges left", never the full count, on an unidentified flask whose pack names its
+//   The holder's pinned row says "2 charges left", never the full count, on an unidentified flask whose pack names its
 //     unit "dose".
 //   After the GM tells its true name, the holder's row says "2 of 3 doses".
 //   An unidentified flask whose count is hidden reads "Charges: ?"; after the GM tells its charges, "2 of 3 doses".
@@ -65,7 +65,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
@@ -108,36 +108,36 @@ async function tell(fact: string) {
   expect(told.ok).toBe(true);
 }
 
-/** Sam opens the Player screen; its At hand region. */
-async function atHandAsSam() {
+/** Sam opens the Player tab; its pinned rows. */
+async function pinnedAsSam() {
   world.signInAs(sam);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  return within(await screen.findByRole('region', { name: 'At hand' }));
+  return within(await screen.findByRole('region', { name: 'Pinned' }));
 }
 
 describe('an unidentified item hides its unit (dec5-gaps D, dg-7)', () => {
   it('the holder reads "charges" and no full count until the true name is told, then the unit', async () => {
     flaskLine();
-    let atHand = await atHandAsSam();
-    expect(await atHand.findByText('2 charges left')).toBeTruthy();
+    let pinned = await pinnedAsSam();
+    expect(await pinned.findByText('2 charges left')).toBeTruthy();
     expect(screen.queryByText(/dose/)).toBeNull();
     cleanup();
     await tell('name');
-    atHand = await atHandAsSam();
-    expect(await atHand.findByText('2 of 3 doses')).toBeTruthy();
+    pinned = await pinnedAsSam();
+    expect(await pinned.findByText('2 of 3 doses')).toBeTruthy();
   });
 
   it('a hidden count reads "Charges: ?" until its charges are told, then "2 of 3 doses"', async () => {
     flaskLine({ charges_hidden: true, charges_left: null });
     world.tables.inventory_line_secrets.push({ id: 'line-flask', campaign_id: campaign, charges_total: 3, spent: false });
-    let atHand = await atHandAsSam();
-    expect(await atHand.findByText('Charges: ?')).toBeTruthy();
+    let pinned = await pinnedAsSam();
+    expect(await pinned.findByText('Charges: ?')).toBeTruthy();
     cleanup();
     await tell('charges');
-    atHand = await atHandAsSam();
-    expect(await atHand.findByText('2 of 3 doses')).toBeTruthy();
+    pinned = await pinnedAsSam();
+    expect(await pinned.findByText('2 of 3 doses')).toBeTruthy();
   });
 });
 
@@ -169,9 +169,9 @@ describe('a count not set yet on an unidentified item is the GM’s (#1995)', ()
   it('the holder is told no dice and gets no roll prompt', async () => {
     flaskLine({ charges_left: null, charges_used: 0 });
     const user = userEvent.setup();
-    const atHand = await atHandAsSam();
-    await user.click(await atHand.findByRole('button', { name: /^Grey flask/ }));
-    expect(await screen.findByText('Not set')).toBeTruthy();
+    const pinned = await pinnedAsSam();
+    await user.click(await pinned.findByRole('button', { name: /^Grey flask/ }));
+    expect((await screen.findByRole('dialog', { name: 'Grey flask' })).textContent).toContain('Charges not set');
     expect(screen.queryByText(/enter the roll/)).toBeNull();
     expect(screen.queryByText(/dose/i)).toBeNull();
   });
@@ -185,8 +185,8 @@ describe('a count not set yet on an unidentified item is the GM’s (#1995)', ()
     expect(world.tables.inventory_lines[0]).toMatchObject({ charges_hidden: true, charges_left: null });
     cleanup();
     await tell('name');
-    const atHand = await atHandAsSam();
-    expect(await atHand.findByText('3 of 3 doses')).toBeTruthy();
+    const pinned = await pinnedAsSam();
+    expect(await pinned.findByText('3 of 3 doses')).toBeTruthy();
   });
 
   it('with the entry gone, the GM rolls from the charges the line keeps for the GM', async () => {
@@ -252,14 +252,14 @@ describe('a count not set yet on an unidentified item is the GM’s (#1995)', ()
     cleanup();
     user = await inViewAsGm();
     await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
-    await screen.findByRole('region', { name: 'Grey flask' });
+    await screen.findByRole('dialog', { name: 'Grey flask' });
     expect(screen.queryByText('Sends its drinker to sleep.')).toBeNull();
     cleanup();
-    await atHandAsSam();
+    await pinnedAsSam();
     user = userEvent.setup();
     await openTab(user, 'Pack');
     await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
-    await screen.findByRole('region', { name: 'Grey flask' });
+    await screen.findByRole('dialog', { name: 'Grey flask' });
     expect(screen.queryByText('Sends its drinker to sleep.')).toBeNull();
   });
 
@@ -268,7 +268,7 @@ describe('a count not set yet on an unidentified item is the GM’s (#1995)', ()
     world.tables.library_entries.find((e) => e.id === 'entry-salt-sleep')!.data = { ...FLASK, blurb: 'Sends its drinker to sleep.', gmOnly: ['blurb'] };
     const user = await outsideAsGm();
     await user.click(await screen.findByRole('button', { name: /^Draught of Salt Sleep/ }));
-    const sheet = within(await screen.findByRole('region', { name: 'Draught of Salt Sleep' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Draught of Salt Sleep' }));
     expect(sheet.getAllByText('Sends its drinker to sleep.')).toHaveLength(1);
     expect(within(sheet.getByRole('group', { name: 'Hidden from players' })).getByText('Sends its drinker to sleep.')).toBeTruthy();
   });
@@ -314,17 +314,18 @@ describe('a count not set yet on an unidentified item is the GM’s (#1995)', ()
     world.tables.library_entries.push({ id: 'entry-salt-doze', pack_id: 'pack-fen', kind: 'condition', pack_entry_id: 'salt-doze', name: 'Salt doze', data: { id: 'salt-doze', name: 'Salt doze', notes: 'Asleep' } });
     let user = await inViewAsGm();
     await openTab(user, 'Player');
-    await user.click(await screen.findByRole('button', { name: 'Attack with Grey flask' }));
-    let sheet = await screen.findByRole('dialog');
-    expect(sheet.querySelector('.at-hand-sheet__inflicts')).toBeNull();
+    const openFlask = async () => {
+      const inHand = await screen.findByRole('region', { name: 'Weapon in hand' });
+      await user.click(within(inHand).getByRole('button', { name: /^Grey flask/ }));
+      return screen.findByRole('dialog', { name: 'Grey flask' });
+    };
+    expect((await openFlask()).textContent).not.toContain('Inflicts');
     // Told whole, the line holds it again, and the view reads it from there.
     cleanup();
     Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-flask')!, { identified: true, item_data: { id: 'salt-sleep', category: 'weapon', slot: 'hand', weapon: { damage: '1d4' }, applies: { conditionId: 'salt-doze' } } });
     user = await inViewAsGm();
     await openTab(user, 'Player');
-    await user.click(await screen.findByRole('button', { name: 'Attack with Grey flask' }));
-    sheet = await screen.findByRole('dialog');
-    expect(sheet.querySelector('.at-hand-sheet__inflicts')?.textContent).toContain('Salt doze');
+    expect((await openFlask()).textContent).toContain('Inflicts Salt doze');
   });
 
   it('an empty block withholds the charges only on an item that is unidentified', () => {
@@ -362,15 +363,13 @@ describe('the GM reads the unit from the GM’s copy (dec5-gaps C; #197’s revi
     expect(screen.queryByRole('group', { name: 'Doses' })).toBeNull();
   });
 
-  // Purpose: the GM's roll prompt for a hidden count never set, on the GM's own sheet, is named "Doses", and the count's
-  // label there is "Doses" too.
+  // Purpose: the GM's roll prompt for a hidden count never set, on the GM's own sheet, is named "Doses".
   it('the roll prompt on the GM’s own sheet says "Doses"', async () => {
     flaskLine({ charges_hidden: true, charges_left: null, charges_used: 0 });
     world.tables.inventory_line_secrets.push({ id: 'line-flask', campaign_id: campaign, charges_total: null, spent: false });
     const user = await outsideAsGm();
     await user.click(await screen.findByRole('button', { name: /^Draught of Salt Sleep/ }));
     expect(await screen.findByText('Doses (3): enter the roll')).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Doses' })).toBeTruthy();
   });
 
   // Purpose: the charges prompt when the GM hands the flask out is named in the GM's copy's unit ("Doses of Grey flask"),

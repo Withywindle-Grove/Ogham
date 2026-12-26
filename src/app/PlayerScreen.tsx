@@ -2,13 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
-import { attackFigures } from '../modules/characters/sheetCombat.ts';
-import { cardLine, shortLabel, type FieldDefinition } from '../modules/characters/fields.ts';
+import { attackFigures, nextLevelXp } from '../modules/characters/sheetCombat.ts';
+import { shortLabel, type FieldDefinition } from '../modules/characters/fields.ts';
 import { downAtOf } from '../modules/characters/hp.ts';
 import { useShownHp } from './HpInPlace.tsx';
 import { combatFields, skillsOf } from '../modules/characters/play.ts';
 import { BookFacesScope, SheetScope } from '../ui/Dialog.tsx';
-import { limitedAbilities, loadCharacterPlay, noPlayRow, pinnedNames, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
+import { limitedAbilities, loadCharacterPlay, noPlayRow, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
 import { itemPowersOf } from '../modules/characters/itemPowers.ts';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -22,12 +22,16 @@ import { hasSpells, MagicTab } from './MagicTab.tsx';
 import { forgetCampaignSetting, loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { weaponDamageRule } from '../modules/characters/weaponDamage.ts';
-import { layoutHints, pickedTraitAbilities, traitListsOf, traitLookup, traitSteps } from '../modules/characters/traitLists.ts';
+import { layoutHints, pickedTraitAbilities, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { campaignChoices } from './weaponSetup.ts';
-import { acStyleOf, attackStyleOption, characterFigures } from './fromSetting.ts';
+import { acStyleOf, attackStyleOption, characterFigures, titleOf } from './fromSetting.ts';
 import { LogView } from './LogView.tsx';
+import { newPageOn } from './newPage.ts';
 import { PackScreen, type StoredPack } from './PackScreen.tsx';
+import { SpellLinksContext, type SpellLinks } from './spellLinks.ts';
 import { SpendSheetHost, useSpendSheetState } from './spendSheet.tsx';
+import { useWhoItGoesOn } from './WhoItGoesOn.tsx';
+import { WhoItGoesOnContext } from './whoItGoesOnContext.ts';
 import { PartyGroups } from './PartyGroups.tsx';
 import { loadCarriedLines, type HeldItem } from '../modules/characters/restLoad.ts';
 import { carriesUnreadWords } from '../modules/expedition/personHolds.ts';
@@ -37,8 +41,8 @@ import { SceneTime } from './SceneTime.tsx';
 import { RetiredBanner } from './Retired.tsx';
 import { TopRow } from './TopRow.tsx';
 import { NoticesButton } from './NoticesButton.tsx';
-import { DrawerSections } from './shellMenu.tsx';
-import { noLightNotice, type NoticesInBar } from './player/PlayerNotices.tsx';
+import { DrawerMessages, DrawerSections } from './shellMenu.tsx';
+import { noLightNotice } from './player/PlayerNotices.tsx';
 import './PlayerScreen.css';
 import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
 import { useCharacterLight, type StoredLight } from './LightSection.tsx';
@@ -64,23 +68,29 @@ import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
 import { AskedRollForm, askedRollTitle, PlayerRequests, rollsAskedNow } from './RequestCard.tsx';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
-import type { SheetPins, StoredSheet } from './CharacterSheet.tsx';
+import type { StoredSheet } from './CharacterSheet.tsx';
 import { BookType, useOnline } from '../ui/creation.tsx';
 import { ScenePopUpScope } from '../ui/Dialog.tsx';
-import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHead.tsx';
-import { PlayerVitals } from './player/PlayerVitals.tsx';
-import { PlayerAtHand } from './player/PlayerAtHand.tsx';
-import { PlayerSheetTiles, PlayerTiles } from './player/PlayerTiles.tsx';
-import { EntryPinStar, movePinTo, PinMoves, PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
-import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
+import { nameKindredTitle } from './player/PlayerHead.tsx';
+import { LightSpellSheet, type PinnedSpellsInput } from './player/PinnedSpells.tsx';
+import { useServedPatron } from './patronStandingRead.ts';
+import { EntryPinStar, traitsWithUses } from './player/PlayerTraits.tsx';
+import { sheetPinsOf } from './player/sheetPins.tsx';
+import { turningFor } from './turnUndead.tsx';
 import { KeptTab, ShownOnly } from './player/KeptTab.tsx';
 import { playerFigures } from './player/playerFigures.ts';
-import { CampaignGone, CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
+import { CampaignGone, CatchingUpSay, PlayerStateLine, useCatchingUpSay } from './player/PlayerStates.tsx';
+import { BookUses } from './playerPage/abilityUses.tsx';
+import { ExperienceSheet } from './playerPage/ExperienceSheet.tsx';
+import { PackPage } from './packPage/PackPage.tsx';
+import { PlayerPage, type PlayerPageData } from './playerPage/PlayerPage.tsx';
+import { MessagesItem, PlayerPageHeader } from './playerPage/PlayerPageHeader.tsx';
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
 import { useCatchingUp, useNoAnswerAt, usePack, usePackSlicePurse, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
+import { useTakenBackToast } from './takenBackToast.tsx';
 import { findsCount } from '../modules/characters/findsSeen.ts';
 import { usePartyXp } from './usePartyXp.ts';
 import { useLastShare } from './useLastShare.ts';
@@ -104,13 +114,9 @@ const RECENT_LINES = 5;
 const gmUserIdsOf = (members: readonly { user_id: unknown; base_role: unknown }[]): Set<string> =>
   new Set(members.flatMap((m) => (m.base_role === 'gm' && typeof m.user_id === 'string' ? [m.user_id] : [])));
 
-// The Player screen (dec-13 C1: ps-2, ps-2a, ps-4): what a player glances at between turns, in two columns on a
-// landscape tablet. The left, for now: the head and statuses, the vitals (HP with its bar, AC and attack), Light and
-// At hand, the level block, Details. The right, for reference: Scores, Saves, Movement and load, Traits (with uses),
-// Skills, Languages, then the rest of the full sheet's rows, with no heading and no Edit (tfr-4, tfr-5). One column
-// below 1024 px, the saves under the vitals and the same rows last. The sheet's parts are hosted (player/PlayerSheetParts.tsx); each part shows only when the
-// character has it. No party list and no marching order (ps-4). A character with spells has a Magic tab, and the
-// Player screen no Spells section (mp-20; dec-8 B).
+// The Player screen: the campaign's tabs for one character. The Player tab is a page of its own, `PlayerPage`
+// (docs/specs/player-tab.md; page 99, approved 2026-12-22); this file reads what its parts and the other tabs share. No
+// party list and no marching order on the Player tab (ps-4). A character with spells has a Magic tab (mp-20; dec-8 B).
 /**
  * The Player tab's pop-ups, in both columns: the book's (tfb-1, row C8: the red heading over their own buttons) and, on
  * a tablet either way up, centred on the screen and fitted to their content (fb7-1 to fb7-6; page 31, approved
@@ -136,6 +142,7 @@ export function PlayerScreen({
   onSheetSaved,
   startTab,
   onYourCampaigns,
+  own,
 }: {
   db: Db;
   user: CurrentUser;
@@ -163,6 +170,8 @@ export function PlayerScreen({
    * view's way back. A player's own screen goes back with `onBack`.
    */
   onYourCampaigns?: () => void;
+  /** A player's own screen: what the Player tab's ⋯ opens (#1844), Your characters and today's Edit form. */
+  own?: PlayerPageData['own'];
 }) {
   // The GM's view as the player (page 32): whose view this is, or null on the player's own screen.
   const view = usePlayerView();
@@ -175,6 +184,7 @@ export function PlayerScreen({
   useEffect(() => {
     if (!view) noteTab(campaign.id, tab);
   }, [view, campaign.id, tab]);
+  const newPack = newPageOn('pack'); // The new Pack tab (#1873), until #1887.
   const phone = usePhone();
   // A player's own screen reads what every tab shares from the campaign store (perf P3b, #727): the play row, the lines
   // (carried, worn, the light's, the casting status's), the light and the dark, the statuses, what is new on the pack
@@ -241,21 +251,8 @@ export function PlayerScreen({
   const tabSlow = useCatchingUp(db, onTab ? user.id : null, campaign.id, 'player_tab_for_players');
   const packSlow = useCatchingUp(db, onPack ? user.id : null, campaign.id, 'pack_for_players');
   const catchingUp = onStore && !gone && !unanswered && (sceneSlow || (onTab && tabSlow) || (onPack && packSlow));
-  // Its sentence (pst-6), open from a tap on the pill until any tap closes it, or the fresh data is in.
-  const [sayOpen, setSayOpen] = useState(false);
-  const sayShown = catchingUp && sayOpen;
-  // Closed once the fresh data is in (set while rendering, React's way to adjust state to what changed).
-  if (!catchingUp && sayOpen) setSayOpen(false);
-  useEffect(() => {
-    if (!sayShown) return;
-    const close = (event: PointerEvent) => {
-      if (event.target instanceof Element && event.target.closest('.offline-pill')) return;
-      setSayOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, [sayShown]);
-  const pill = catchingUp ? { open: sayOpen, onToggle: () => setSayOpen((open) => !open) } : undefined;
+  // Its sentence (pst-6), open from a tap on the pill.
+  const { pill, sayShown } = useCatchingUpSay(catchingUp);
   // Try again on the Error line: the store's reads that are shown, again; what is on the screen stays.
   const retryReads = () => {
     storeRetry();
@@ -270,9 +267,14 @@ export function PlayerScreen({
   const packNew = finds ? findsCount(finds.entries) : 0;
   // The GM's sends to the party stash, told by a toast on any tab (K18e): a player's own screen only, never the GM's.
   useStashToast(db, user, campaign.id, !view && user.roles[campaign.id] !== 'gm', tab === 'pack');
+  // The GM's Undo on what this player added (#1843), the same way.
+  useTakenBackToast(db, user, campaign.id, !view && user.roles[campaign.id] !== 'gm', tab === 'pack');
   // A purchase toast's Spend (Buy it on the Scene, Add item on the Pack): the sheet is hosted here, above the tabs, so
   // it opens wherever the player is when they tap Spend (TC13 piece C, sb5-5; spendSheet.tsx).
   const spendSheet = useSpendSheetState(db, user);
+  // Who a spell's effect goes on (#1005), hosted here for the Cast of every tab and of the light ring, whose own pop-up
+  // has closed by then.
+  const whoItGoesOn = useWhoItGoesOn(db);
   const messaging = useMessaging();
   const waiting = messaging && messaging.user.roles[campaign.id] !== 'gm' ? messaging.unread : 0;
   // Log in a phone's tab bar (slice E) opens the whole log full screen, as the top row's Log does elsewhere (06: full
@@ -319,8 +321,6 @@ export function PlayerScreen({
     setNoticesCount(count);
     setOtherNotices(besideLevel);
   }, []);
-  const [stripPlace, setStripPlace] = useState<HTMLElement | null>(null);
-  const noticesInBar = useMemo((): NoticesInBar | undefined => (bar ? { strip: stripPlace, onCount: onNoticesCount } : undefined), [bar, stripPlace, onNoticesCount]);
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
   // A field whose option is off, or not for this class or kindred (cs-3), is hidden here too; its value stays saved (of-9).
   const fieldDefs = fieldsInPlay(campaignFields, fieldsOffFor(setting, character));
@@ -377,20 +377,7 @@ export function PlayerScreen({
   useEffect(() => {
     if (tab !== 'pack') setStashOpen(false);
   }, [tab, setStashOpen]);
-  // Where the full sheet's parts go in the two columns (dec-13 C1; player/PlayerSheetParts.tsx).
-  const [savesSlot, setSavesSlot] = useState<HTMLElement | null>(null);
-  const [levelSlot, setLevelSlot] = useState<HTMLElement | null>(null);
-  const [detailsSlot, setDetailsSlot] = useState<HTMLElement | null>(null);
-  const [topSlot, setTopSlot] = useState<HTMLElement | null>(null);
-  const [moreSlot, setMoreSlot] = useState<HTMLElement | null>(null);
-  const [traitsSlot, setTraitsSlot] = useState<HTMLElement | null>(null);
-  // The weapon in hand's and the light's tiles (la-5, 79-11): At hand draws them there, above itself.
-  const [inHandPlace, setInHandPlace] = useState<HTMLElement | null>(null);
-  const [lightPlace, setLightPlace] = useState<HTMLElement | null>(null);
   const toastMove = useToast();
-  // The notices box's place: on a phone its own row under the head (row C1; 72-P1); on a phone on its side under the
-  // head's line. A tablet and a PC have none (mpd-3).
-  const [noticesSlot, setNoticesSlot] = useState<HTMLElement | null>(null);
   // The screen's one loading state (dec-13 C11): where each read the Player tab is drawn from stands. Until the first
   // open, the tab shows one "Opening…" and none of its parts, so nothing jumps under a finger as each arrives; after it,
   // a read again (a refresh, the way back to the tab) never blanks the screen.
@@ -537,6 +524,11 @@ export function PlayerScreen({
   // The Scene's notices (#1689): the player's own, and in the GM's view that player's. None for the GM's own character:
   // the GM sent the hooks, and can put none away.
   const onScene = tab === 'scene' && (view ? view.player !== null : !isGm(user, campaign.id));
+  // The Player tab and the new Pack tab hold them too, behind the banner: they draw no tile of one.
+  // Today's screen of the stash has its own top row; the new Pack page opens the stash over itself (#1881).
+  const stashScreen = tab === 'pack' && stashOpen && !newPack;
+  const onPage = tab === 'player' || (tab === 'pack' && newPack);
+  const noticing = onScene || (onPage && (view ? view.player !== null : !isGm(user, campaign.id)));
   // The vote (#1686): a player's own on every tab, for the "!"; in the GM's view of a player, on the Scene.
   const party = useMemo(() => (storeTime ? { members: storeTime.members, marchers: storeTime.marchers } : null), [storeTime]);
   const playersVote = usePlayersVote({
@@ -545,7 +537,7 @@ export function PlayerScreen({
     campaignId: campaign.id,
     playerId: view ? (character.ownerUserId ?? user.id) : user.id,
     characterId: character.id,
-    active: onStore || onScene,
+    active: onStore || noticing,
     party: onStore ? party : undefined,
     beat: onStore ? storeValue : logVersion,
   });
@@ -578,6 +570,8 @@ export function PlayerScreen({
   const urgent = !view && <PlayerUrgentDoor items={urgentItems} />;
   // The Scene tab's header, the GM's without the taps (97-P1, 97-P3; #1670): SceneTime fills its places, the marching order its ⋯.
   const sceneHeader = useSceneHeaderHost();
+  const pageHeader = useSceneHeaderHost();
+  const packHeader = useSceneHeaderHost();
   // What brings the top row back when it has slid away (#1461): a new urgent item, or one more notice (one id each).
   const alerts = [...urgentItems.map((item) => `urgent:${item.key}`), ...Array.from({ length: Math.min(noticesCount, 100) }, (_, i) => `notice:${i + 1}`)];
   // Ready to level (LU9, #831; 75-C1 to C3, G4): the notice and its pop-up, read only while the XP is there.
@@ -587,6 +581,16 @@ export function PlayerScreen({
   // On the Scene, where it is a tile (#1689), a move of the clock alone reads nothing.
   const levelVersion = useLevelVersion();
   const sceneLevelVersion = useSceneLevelVersion();
+  // The Player tab's Experience pop-up (#1842; 99-P34), from its level tile and from the needs of a level that waits; none
+  // where there is nothing to show.
+  // A setting with no XP table and no experience recorded keeps none.
+  const ownXp = levelXpTable || character.xp ? (character.xp ?? 0) : null;
+  const nextXp = nextLevelXp(character.level, levelXpTable);
+  const hasExperience = ownXp !== null || lastShare !== null || (partyXp !== null && (partyXp.view.total > 0 || partyXp.view.notCounted.length > 0));
+  const experience =
+    hasExperience
+      ? (onClose: () => void) => <ExperienceSheet xp={ownXp} nextXp={nextXp} partyXp={partyXp} lastShare={lastShare} onClose={onClose} />
+      : undefined;
   const level = useLevelNotice({
     db,
     user,
@@ -597,19 +601,21 @@ export function PlayerScreen({
     active: tab === 'player' || onScene,
     readKey: onScene ? `scene:${sceneLevelVersion}:${readAgain}` : `${levelVersion}:${readAgain}`,
     fieldDefs,
+    experience,
   });
-  const sceneNotices = usePlayersNotices({
+  const readNotices = usePlayersNotices({
     db,
     user,
     campaignId: campaign.id,
     playerId: view ? (character.ownerUserId ?? user.id) : user.id,
-    active: onScene,
+    active: noticing,
     stored: onStore ? storeTime : undefined,
     names: storeTime?.names,
     vote: playersVote.result,
     level: level.tile,
     units: lightView.units,
   });
+  const sceneNotices = onPage ? { ...readNotices, open: [], closed: [...readNotices.open, ...readNotices.closed] } : readNotices;
   // The pictures shown to the player's group (#1673): the same player's.
   const scenePictures = usePlayersPictures({ db, user, campaignId: campaign.id, playerId: view ? (character.ownerUserId ?? user.id) : user.id, active: onScene });
   const [notificationsAt, setNotificationsAt] = useState<NotificationsAt>(null);
@@ -619,6 +625,9 @@ export function PlayerScreen({
     setTab('player');
     setNoticesOpen(true);
   };
+
+  // The Player tab's banner: the list where something stands in it, else the tab's own Notices sheet.
+  const pageBanner = sceneNotices.closed.length > 0 ? { count: sceneNotices.closed.length + otherNotices, onOpen: () => setNotificationsAt('menu') } : { count: noticesCount, onOpen: openPlayerNotices };
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
   const statuses = useStatusBook(db, user, campaign.id, onStore ? 0 : logVersion, onStore ? storeTime : undefined, true);
@@ -710,18 +719,19 @@ export function PlayerScreen({
     // only those, it goes to them, as on every other tab. A phone's Scene has it beside ≡, and no name (97-Q4).
     const sceneRow = onScene && !companyOpen;
     const closed = sceneNotices.closed.length;
-    const notices =
-      sceneRow && (closed > 0 || otherNotices === 0) ? (
-        <NoticesButton count={closed + otherNotices} countWord="waiting" onOpen={() => setNotificationsAt('menu')} />
-      ) : (
-        <NoticesButton count={sceneRow ? otherNotices : noticesCount} onOpen={openPlayerNotices} />
-      );
-    const scene = tab === 'scene' && !companyOpen ? sceneHeader : undefined;
+    const notices = onPage ? (
+      <NoticesButton {...pageBanner} />
+    ) : sceneRow && (closed > 0 || otherNotices === 0) ? (
+      <NoticesButton count={closed + otherNotices} countWord="waiting" onOpen={() => setNotificationsAt('menu')} />
+    ) : (
+      <NoticesButton count={sceneRow ? otherNotices : noticesCount} onOpen={openPlayerNotices} />
+    );
+    const scene = companyOpen ? undefined : tab === 'scene' ? sceneHeader : onPage ? (tab === 'pack' ? packHeader : pageHeader) : undefined;
     const title = tab === 'scene' ? (phone && !sceneRow ? undefined : '') : tab === 'pack' ? `${possessive(character.name)} pack` : playerTitle;
     // A tablet and a PC at the campaign's top level (mpd-1, mpd-2; frames 89-D1, 89-D3): the Menu bar. ≡ opens the
     // drawer, its Sections the tabs, then Log; Notices beside ≡; the name, the kindred and the title in the middle on
     // every tab, so the bar never changes between them; Messages at the right. A sub-screen keeps its own (mpd-6).
-    if (bar && sections && !(tab === 'pack' && stashOpen)) {
+    if (bar && sections && !stashScreen) {
       // Notices beside ≡ (mpd-3). In the GM's view (page 32) its way back in words, "‹ Players", comes first (the
       // driver's ruling on #1168, citing mpd-6); Notices stays, as the view's notices hold the player-only actions
       // the GM is told about (pg32-6).
@@ -739,7 +749,7 @@ export function PlayerScreen({
     }
     // On the stash's screen (K11, PK4): the bar reads "Party Stash"; its way back, in words, returns to the pack:
     // "‹ Wren’s pack", on a phone too, in ≡'s place (fx3-8, frame 77-F1); in the GM's view too (ff-10), before its bar.
-    if (tab === 'pack' && stashOpen) {
+    if (stashScreen) {
       return <TopRow back={`${possessive(character.name)} pack`} worded onBack={() => setStashOpen(false)} menuLabel="Character options" drawer={campaign.name} title="Party Stash" logTab standard catchingUp={pill} />;
     }
     // The GM's view (page 32, M3c, M3j): "‹ Players" at the left (in ≡'s place on a phone), the same title, and the
@@ -760,11 +770,13 @@ export function PlayerScreen({
   // no part of the screen's grid. The character's figures are worked out once, above the early returns, for the pop-up's
   // casts and the tabs alike.
   const figures = characterFigures(setting, character, fieldDefs);
+  // The patron's standing, read once here for the Magic tab, the pinned spells and the light ring.
+  const served = useServedPatron(db, character, figures.klass, setting, `${tab}:${readAgain}`);
   const lightPopUp = !lightView.ring?.open ? null : play && setting ? (
     <LightRingWithCasts
       db={db}
       user={user}
-      spells={{ setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units }}
+      spells={{ setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units, served }}
       view={lightView}
     />
   ) : (
@@ -793,13 +805,14 @@ export function PlayerScreen({
       <section className="player">
         {topRow(character.name)}
         <CompanyPage db={db} user={user} campaign={campaign} character={character} onDone={onCompanyDone} />
-        {lightRing}
+        <WhoItGoesOnContext.Provider value={whoItGoesOn.ask}>{lightRing}</WhoItGoesOnContext.Provider>
+        {whoItGoesOn.sheet}
       </section>
     );
   }
 
   // The Magic tab (mp-20, mm-2; dec-8 B): for a character with spells. Should they go (a level lost), Player shows.
-  const magic = !!setting && !!play && hasSpells(figures, play, character.level);
+  const magic = !!setting && !!play && hasSpells(figures, play, character.level, settledChoices(setting));
   const current: Tab = tab === 'magic' && !magic ? 'player' : tab;
   // The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9): Traits rows with dots.
   // The same reading as the full sheet's foot (`powersWithUses`).
@@ -816,7 +829,7 @@ export function PlayerScreen({
   // At hand once pinned. Only the holder's lines are read, so only the holder (and the GM) sees them.
   const itemPowers = itemPowersOf(held, character.level);
   // The pack's names and notation, everyone's skills first (sr-2).
-  const skills = skillsOf(figures.filled, figures.klass, figures.notes, setting?.rulesSets ?? [], { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests });
+  const skills = skillsOf(figures.filled, figures.klass, figures.notes, setting?.rulesSets ?? [], { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed });
   // The attack figure in the campaign's AC style (A4, bq3-13), with the sheet's breakdown (sr-8).
   const attackField = combatFields(fieldDefs).attack;
   const typedFields = character.fields && typeof character.fields === 'object' && !Array.isArray(character.fields) ? (character.fields as Record<string, unknown>) : {};
@@ -840,16 +853,9 @@ export function PlayerScreen({
     const pack = entry && setting?.packs.find((p) => p.packId === entry.packId);
     return packAndPage(pack?.shortName ?? '', page, pack?.sourceTitles) || null;
   };
-  // The head's words (dec-13 C2, ps-3, ps-5): the name, "the" kindred, the title. For race-as-class the kindred is the
-  // one the class names (ruled 2026-10-29). The class and level are the level block's (C3). Without a class, the card
-  // line the GM's fields make, as before. In two columns the bar reads them all (frame P1); in one, the bar keeps the
-  // name and the head's first line gives the rest (frame P2).
-  const title = typeof figures.filled.title === 'string' ? figures.filled.title.trim() : '';
-  const kindred = kindredAndTitle(figures.shownRace, title);
-  const cardWords = figures.className ? '' : cardLine(fieldDefs, character.fields, character.level, traitLookup(traitListsOf(setting?.all ?? [])));
-  // The bar carries the name, the kindred and the title on a tablet and a PC (mpd-4): there the head holds the portrait
-  // and the statuses only, so no line at all, not even a card line. The phone keeps its line.
-  const headLine = bar ? '' : kindred || cardWords;
+  // The bar's title: the name, "the" kindred and the class's title (mpd-1). For race-as-class the kindred is the one the
+  // class names (ruled 2026-10-29).
+  const title = titleOf(figures);
   // The HP at which the rules set marks a character Down (07 `death.at`): the vitals' toast and the head's ring (pss-7).
   const downAt = downAtOf(setting?.rulesSets ?? []);
   // In the GM's view the Scene is its player's (C15f, pg32-5): whose group, requests and Rest it shows.
@@ -860,7 +866,7 @@ export function PlayerScreen({
     name: character.name,
     initials: circleInitials([character]).get(character.id) ?? '?',
     portraitAssetId: character.portraitAssetId,
-    figures: { level: character.level, classRef: character.classRef, raceRef: figures.chanceRaceRef, klass: figures.klass, race: figures.race, filled: figures.filled, bests: figures.bests },
+    figures: { level: character.level, classRef: character.classRef, raceRef: figures.chanceRaceRef, klass: figures.klass, race: figures.race, filled: figures.filled, typed: figures.typed, bests: figures.bests },
     abilityName: (key) => figures.abilityName(key).long,
   };
   // The drawer's Sections (mpd-2; frame 89-D2): the tabs, the open one marked, the Pack's count in its words.
@@ -886,86 +892,96 @@ export function PlayerScreen({
     <PlayerStateLine state={{ kind: (settingRead === 'failed' ? online : noAnswer) ? 'no-answer' : 'failed', onTryAgain: tryAgain }} />
   );
 
-  // The right column's list, Abilities and traits (row P3; page 28): the pinned ones first, in the player's order, then
-  // the unpinned traits with uses. Nothing pinned joins At hand any more (euf-3).
-  const traitsProps = play && {
-    db,
-    user,
-    character,
-    figures,
-    play,
-    onChanged: () => playChanged(),
-    source: (from: 'class' | 'race', page: string) => (from === 'class' ? sourceOf('class', character.classRef, page) : sourceOf('race', character.raceRef, page)),
-    packOf: (from: 'class' | 'race') => entryByRef(setting?.all, from, from === 'class' ? character.classRef : character.raceRef)?.packId ?? null,
-    tables: setting?.all ?? [],
+  // The abilities with uses, for the page's left and its pop-ups.
+  const abilities: PlayerPageData['left']['abilities'] = {
+    source: (from, page) => (from === 'class' ? sourceOf('class', character.classRef, page) : sourceOf('race', character.raceRef, page)),
+    packOf: (from) => entryByRef(setting?.all, from, from === 'class' ? character.classRef : character.raceRef)?.packId ?? null,
     more: [...traitPowers, ...itemPowers],
   };
 
-  // The pins for the hosted sheet (row P3; pg28-3, pg28-7): the pinned names leave the foot's rows' lines, and a pinned
-  // one's own pop-up (its entry) ends with Move up and Move down.
-  const sheetPins: SheetPins | undefined = play
-    ? {
-        names: play.pins.filter((p) => p.kind === 'trait').map((p) => p.key),
-        star: (name) => <EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={() => playChanged()} />,
-        moves: (name, names) => {
-          const live = pinnedNames(play.pins, [...names, ...traitsWithUses(figures, character.level, traitPowers).map((a) => a.name)]);
-          return (
-            <PinMoves
-              name={name}
-              live={live}
-              onMove={(from, to) =>
-                void movePinTo(db, user, character, play.pins, live, from, to).then((result) => (result.ok ? playChanged() : toastMove({ text: result.message, error: true })))
-              }
-            />
-          );
-        },
-      }
-    : undefined;
+  // Turning, where the class has it, is an act with its own button (ptb-24): the page's left.
+  const turning = setting ? turningFor(setting, figures, character.level) : null;
+  const pinsRow = play && { db, user, character, play, onChanged: () => playChanged(), withUses: traitsWithUses(figures, character.level, traitPowers).map((a) => a.name), onRefused: (words: string) => toastMove({ text: words, error: true }) };
+  const sheetPins = pinsRow ? sheetPinsOf(pinsRow) : undefined;
 
-  // The head (dec-13 C2, ps-5): in one column it tops the left; on a landscape tablet it heads the band above both
-  // columns, the notices box opposite it (la-12, 79-11).
-  const head = (
-      <PlayerHead
-        db={db}
-        user={user}
-        character={character}
-        line={headLine}
-        fixed={bar}
-        book={statuses.book}
-        onStatusesChanged={statuses.reload}
-        casting={casting}
-        onPortraitSaved={sheetChanged}
-        onOpenLog={() => select('log')}
-        // In one column the head keeps its layout (the rings on their own row); the box sits under its line on an
-        // upright tablet, and on a phone under the hit points (72-P1, finding 17), so the head holds none there.
-        // On a phone the box has its own row under the head (72-P1, finding 17). On a tablet and a PC no box: the bar's
-        // Notices, and the one-tap strip beside the rings (mpd-3, mpd-8).
-        notices={bar || wide ? undefined : phone ? null : <div className="player-head__notices" ref={setNoticesSlot} />}
-        strip={bar ? <div className="player-head__strip" ref={setStripPlace} /> : undefined}
-        hp={hpShown[0]}
-        downAt={downAt}
-      />
-  );
+  const headProps: PlayerPageData['head'] = { db, user, character, book: statuses.book, onStatusesChanged: statuses.reload, casting, onPortraitSaved: sheetChanged, onOpenLog: () => select('log'), hp: hpShown[0], downAt };
 
-  // The right column (dec-13 C1, ps-2): the sheet's scores, saves (beside only), movement and load; the traits with
-  // uses; the sheet's skills and languages; then the rest of the sheet's rows, on a phone too (tfr-5).
-  const rightColumn = (
-    <>
-      {/* Beside, the find card first (l4-5, 51-2 A), over Scores; the notices box is the band's (la-12, 79-11). */}
-      {wide && tabCard}
-      {/* Scores, Saves (beside), Movement and load as tiles (la-11, 79-9 E); the first level with hit points. */}
-      <PlayerSheetTiles place={setTopSlot} />
-      <div className="player__slot" ref={setTraitsSlot} />
-      <div className="player__slot" ref={setMoreSlot} />
-    </>
-  );
+  const vitalsProps: PlayerPageData['vitals'] = {
+    db,
+    user,
+    character,
+    fieldDefs,
+    figures,
+    attack,
+    worn,
+    acOverride: play?.acOverride ?? null,
+    downAt,
+    hpShown,
+    // The clock as the status book keeps it (read again as it moves): bonus hit points past their end go (pp-33).
+    ...(statuses.book && statuses.book !== 'error' ? { clockNow: statuses.book.now } : {}),
+    ...(onHpChange ? { onSaved: onHpChange } : {}),
+    onMaxSaved: sheetChanged,
+    onAcSaved: () => playChanged(),
+    units: lightView.units,
+  };
+  const spellsInput: PinnedSpellsInput | null = play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units, served } : null;
+  const leftProps: PlayerPageData['left'] = {
+    db,
+    user,
+    campaign,
+    carrierId: character.id,
+    light: lightView,
+    onChanged: onDataChange,
+    weaponLine,
+    weaponBreakdown: weaponParts,
+    weaponRolls: weaponRollsOf,
+    spells: spellsInput,
+    abilities,
+    onRead: onPackRead,
+    stored: storedPack,
+  };
+  const sheetProps: PlayerPageData['sheet'] = {
+    db,
+    user,
+    characterId: character.id,
+    campaignId: character.campaignId,
+    refreshKey: sheetRefresh,
+    // Off the store (`storedSheet` undefined: off the store, or Magic left open for a character with no spells) the
+    // sheet reads none of the store's slices, so its save asks for them as the sheet beside Magic does.
+    onSaved: storedSheet === undefined ? asideSaved : onSheetSaved,
+    onPhase: setSheetPhase,
+    noticesOpen: { open: noticesOpen, setOpen: setNoticesOpen },
+    usesOnPage: play ? (of) => <BookUses db={db} user={user} character={character} play={play} onChanged={() => playChanged()} {...of} /> : undefined,
+    itemPowers,
+    onNoticesCount,
+    pins: sheetPins,
+    stored: storedSheet,
+    // The GM's view of a player has no "!": "No light" stays among its notices (review ⚑ 6).
+    notices: [...(view && noLight ? [noLightNotice(noLight)] : []), ...(level.notice ? [level.notice] : [])],
+  };
+
+  // The new pages' header: the Scene's own, in each page's places (99-P1, 100-P1).
+  const headerData = { db, campaignId: campaign.id, stored: onStore ? (storeTime?.scene ?? null) : undefined, setting, units: lightView.units, settings: lightView.settings, inMore: view && phone ? pageBanner : null };
+  // What a spell's link in a note opens on this character's screens (#2143): the spell as this character reads it.
+  const spellLinks: SpellLinks | null = spellsInput && {
+    spellOf: (id) => entryByRef(spellsInput.setting.all, 'spell', id)?.packEntryId ?? null,
+    sheet: (spell, onClose) => (
+      <SheetScope.Provider value>
+        <LightSpellSheet db={db} user={user} input={spellsInput} spell={spell} onClose={onClose} />
+      </SheetScope.Provider>
+    ),
+  };
 
   return (
+    <SpellLinksContext.Provider value={spellLinks}>
+    <WhoItGoesOnContext.Provider value={whoItGoesOn.ask}>
     <SpendSheetHost value={spendSheet.open}>
-    <section className={wide ? (tab === 'scene' || current === 'magic' ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
-      {top}
+    <section className={wide ? (tab === 'scene' || current === 'magic' || current === 'player' || (newPack && current === 'pack') ? 'player player--wide player--solo' : 'player player--wide player--pack') : 'player'}>
+      {/* The new Pack tab's ⋯ holds Messages itself. */}
+      <DrawerMessages.Provider value={onPage && tab === 'player' && own && messaging ? <MessagesItem /> : null}>{top}</DrawerMessages.Provider>
       {/* The phone's tab bar (and a phone on its side's tab row); a tablet and a PC change tab from the drawer (mpd-1, mpd-2). */}
-      {!bar && <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew) : playerTabs(magic, packNew)} current={current} onSelect={select} />}
+      {/* Log is a tab on a phone on its side too: its bar has no Log since the Scene's header (#1670). */}
+      {!bar && <SectionNav label="Main" tabs={phoneTabs(waiting, magic, packNew)} current={current} onSelect={select} />}
       {logOpen && (
         <LogSheet
           // The phone's Log is one of its tabs: the card heads it as it heads the others (K18c).
@@ -984,11 +1000,11 @@ export function PlayerScreen({
       {lightRing}
       {/* The Scene's notices (#1689): the menu under the bar's Notices, what a row or a tile opens, and a blocked tap's
           words, in the Player tab's form wherever they open, as the light ring. */}
-      {onScene && (
+      {noticing && (
         <SheetScope.Provider value>
           <ScenePopUpScope.Provider value>
           <TabPopUps>
-            <NotificationsPopUps view={sceneNotices} at={notificationsAt} setAt={setNotificationsAt} others={otherNotices} onOthers={openPlayerNotices} />
+            <NotificationsPopUps view={sceneNotices} at={notificationsAt} setAt={setNotificationsAt} others={otherNotices} onOthers={openPlayerNotices} {...(onPage ? { othersTitle: 'More notices' } : {})} />
             {level.popUp}
             {sceneNotices.sheet}
             {scenePictures.sheet}
@@ -1002,18 +1018,6 @@ export function PlayerScreen({
           {openLine}
         </div>
       )}
-      {/* The head band across both columns (la-12, 79-11): the head at the left, the notices box opposite. Hidden with
-          the columns until the first open (C11). The GM's flag is its first row, across both, above the name (#329;
-          56-4's third pair). */}
-      {/* Kept drawn with the Player tab (SB-5), outside its pane: its own kept part, as the right column is. */}
-      {wide && drawn.has('player') && (
-        <KeptTab shown={current === 'player'} className="player__band">
-          {view?.flag && <div className="player__flag">{view.flag}</div>}
-          <div className="player__opened" hidden={!opened}>
-            <TabPopUps>{head}</TabPopUps>
-          </div>
-        </KeptTab>
-      )}
       <div
         className={current === 'player' ? 'player__pane player__pane--play' : 'player__pane'}
       >
@@ -1023,94 +1027,56 @@ export function PlayerScreen({
         <RetiredBanner db={db} user={user} campaign={campaign} />
         {/* Each tab stays drawn after its first draw, hidden while another shows (SB-5). */}
         {drawn.has('player') && (
-          // A turn while hidden lets its kept draw go (#1187): its slots move to the band and the right column, or back.
+          // A turn while hidden lets its kept draw go (#1187): its parts move between one column and two.
           <KeptTab shown={current === 'player'} drawAgainOn={wide}>
-          {/* The GM's flag tops the sheet in his view only (#329; 56-4's third pair); on a landscape tablet, the band's. */}
-          {!wide && view?.flag}
-          {/* The left column (dec-13 C1, ps-2): the head, hit points, armour class and attack, At hand (the weapon in
-              hand first), the level block, Details. In one column (a phone, a portrait tablet) the saves sit directly
-              under hit points and armour class (ps-2a), and the right column follows. No party list here (ps-4). */}
+          {/* The GM's flag tops the page in his view only (#329; 56-4's third pair). */}
+          {view?.flag}
           {/* The screen's one loading state, or its one error with Try again (dec-13 C11; on a landscape tablet the
               error tops the tab, above). */}
           {opening && <PlayerStateLine state={{ kind: 'opening' }} />}
           {!wide && openLine}
           {/* Every part stays mounted, so its read runs, and hidden until the first open. */}
           <div className="player__opened" hidden={!opened}>
-          {/* In one column the find card stands above the head, even with a long name (l4-4, 51-1 A). */}
-          {!wide && tabCard}
+          {/* The find card stands above the page, even with a long name (l4-4, 51-1 A). */}
+          {tabCard}
           {/* Offline on the device's stored copy of the rules (ruled 2026-11-07, ⚑ 4 B). */}
           {setting?.asOf && <PlayerStateLine state={{ kind: 'offline', asOf: setting.asOf }} />}
-          <TabPopUps>
-            {/* On a landscape tablet the head is the band's, across both columns (la-12, 79-11). */}
-            {!wide && head}
-            {/* On a phone the notices box comes right after the head (la-12, 79-11 phone): name and statuses, Notices,
-                then the tiles. */}
-            {!wide && phone && <div className="player__notices player__notices--phone" ref={setNoticesSlot} />}
-            <PlayerVitals
-              db={db}
-              user={user}
-              character={character}
-              fieldDefs={fieldDefs}
-              figures={figures}
-              attack={attack}
-              worn={worn}
-              acOverride={play?.acOverride ?? null}
-              downAt={downAt}
-              hpShown={hpShown}
-              // The clock as the status book keeps it (read again as it moves): bonus hit points past their end go (pp-33).
-              {...(statuses.book && statuses.book !== 'error' ? { clockNow: statuses.book.now } : {})}
-              onSaved={onHpChange}
-              onMaxSaved={sheetChanged}
-              onAcSaved={() => playChanged()}
-              units={lightView.units}
-            />
-            {!wide && <PlayerSheetTiles place={setSavesSlot} />}
-            {/* The weapon in hand across, then the light and the level side by side (la-5, 79-11); At hand under them. */}
-            <PlayerTiles inHand={setInHandPlace} light={setLightPlace} level={setLevelSlot} />
-            <PlayerAtHand
-              key={`at-hand-${readAgain}`}
-              db={db}
-              user={user}
-              campaign={campaign}
-              carrierId={character.id}
-              light={lightView}
-              onChanged={onDataChange}
-              weaponLine={weaponLine}
-              weaponBreakdown={weaponParts}
-              weaponRolls={weaponRollsOf}
-              spells={play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units } : null}
-              itemPowers={itemPowers}
-              onRead={onPackRead}
-              stored={storedPack}
-              apart={{ inHand: inHandPlace, light: lightPlace }}
-            />
-            <div className="player__slot" ref={setDetailsSlot} />
-            {!wide && rightColumn}
-            <PlayerSheetParts
-              key={`sheet-${readAgain}`}
-              db={db}
-              user={user}
-              characterId={character.id}
-              campaignId={character.campaignId}
-              refreshKey={sheetRefresh}
-              // Off the store (`storedSheet` undefined: off the store, or Magic left open for a character with no spells)
-              // the sheet reads none of the store's slices, so its save asks for them as the sheet beside Magic does.
-              onSaved={storedSheet === undefined ? asideSaved : onSheetSaved}
-              beside={wide}
-              onPhase={setSheetPhase}
-              slots={{ saves: savesSlot, level: levelSlot, details: detailsSlot, top: topSlot, traits: traitsSlot, more: moreSlot, notices: noticesSlot, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) }}
-              noticesOpen={{ open: noticesOpen, setOpen: setNoticesOpen }}
-              traits={traitsProps ? (pinnable) => <PlayerTraits {...traitsProps} pinnable={pinnable} /> : undefined}
-              pins={sheetPins}
-              stored={storedSheet}
-              partyXp={partyXp}
-              lastShare={lastShare}
-              // The GM's view of a player has no "!": "No light" stays in the box there (review ⚑ 6). The level notice
-              // (LU9) stays in the box on both.
-              notices={[...(view && noLight ? [noLightNotice(noLight)] : []), ...(level.notice ? [level.notice] : [])]}
-            />
-            {level.popUp}
-          </TabPopUps>
+            <TabPopUps>
+              <PlayerPage
+                wide={wide}
+                phone={phone}
+                data={{
+                  header: { ...headerData, header: pageHeader },
+                  map: { db, campaignId: campaign.id, characterId: character.id, scene: storeValue },
+                  head: headProps,
+                  down: { setting, onCharacterChanged: sheetChanged },
+                  vitals: vitalsProps,
+                  left: leftProps,
+                  level: { name: character.name, xp: ownXp, nextXp, waiting: level.waiting, experience },
+                  right: {
+                    db,
+                    user,
+                    campaignId: campaign.id,
+                    character,
+                    pins: play?.pins ?? [],
+                    acts: [...traitsWithUses(figures, character.level, [...traitPowers, ...itemPowers]), ...(turning ? [{ name: turning.name, ownAct: true as const }] : [])],
+                    setting,
+                    star: (kind, key, name) => play && <EntryPinStar db={db} user={user} character={character} kind={kind} pinKey={key} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={() => playChanged()} named />,
+                    magic,
+                    onOpenMagic: () => select('magic'),
+                    gm: isGm(user, campaign.id),
+                    asPlayer: !!view,
+                    onCoinChanged: sheetChanged,
+                  },
+                  sheet: sheetProps,
+                  readAgain,
+                  onOpenScene: goToScene,
+                  onOpenPack: () => select('pack'),
+                  popUps: noticing ? null : level.popUp,
+                  own,
+                }}
+              />
+            </TabPopUps>
           </div>
           </KeptTab>
         )}
@@ -1118,7 +1084,7 @@ export function PlayerScreen({
           <KeptTab shown={current === 'magic'}>
             {/* The find card above the tab's own content (FD1c B); the tab takes the whole width (84-A1, RC-6). */}
             {tabCard}
-            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => playChanged()} lightUnits={lightView.units} light={lightView} />}
+            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} lines={storeLines} onChanged={() => playChanged()} onCopied={sheetChanged} onPlayer={() => select('player')} lightUnits={lightView.units} served={served} />}
           </KeptTab>
         )}
         {drawn.has('scene') && (
@@ -1164,6 +1130,30 @@ export function PlayerScreen({
         )}
         {drawn.has('pack') && (
           <KeptTab shown={current === 'pack' && !lineAlone}>
+          {newPack ? (
+            <>
+              <PlayerPageHeader data={{ ...headerData, header: packHeader }} />
+              {/* The find card stands above the page, as on the other tabs. */}
+              {tabCard}
+              <PackPage
+                db={db}
+                user={user}
+                campaign={campaign}
+                carrierId={character.id}
+                stored={storedPack}
+                light={lightView}
+                onPlayer={() => select('player')}
+                stashOpen={stashOpen}
+                onStash={setStashOpen}
+                finds={finds?.entries ?? []}
+                toNew={packToNew}
+                onToNew={() => setPackToNew(false)}
+                {...(onDataChange ? { onChanged: onDataChange } : {})}
+                weaponLine={weaponLine}
+                weaponRolls={weaponRollsOf}
+              />
+            </>
+          ) : (
           <PackScreen
             db={db}
             user={user}
@@ -1183,21 +1173,16 @@ export function PlayerScreen({
             stored={storedPack}
             player={scenePlayer}
           />
+          )}
           </KeptTab>
         )}
       </div>
-      {/* The right column, for reference (dec-13 C1, ps-2); its pop-ups are Sheets too. */}
-      {wide && drawn.has('player') && (
-        <KeptTab shown={current === 'player'} className="player__aside player__right">
-          {/* Hidden with the left until the first open (C11). */}
-          <div className="player__opened" hidden={!opened}>
-            <TabPopUps>{rightColumn}</TabPopUps>
-          </div>
-        </KeptTab>
-      )}
       </SheetScope.Provider>
-      {wide && drawn.has('pack') && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
+      {wide && drawn.has('pack') && !newPack && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
     </section>
     </SpendSheetHost>
+    {whoItGoesOn.sheet}
+    </WhoItGoesOnContext.Provider>
+    </SpellLinksContext.Provider>
   );
 }

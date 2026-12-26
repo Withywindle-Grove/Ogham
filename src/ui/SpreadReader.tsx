@@ -2,11 +2,12 @@
 // the pages and the chevrons of fx2-21 and es-5): a class's or a kindred's spread as the book prints it, whole, on one
 // page that scrolls. The words take the full width, and the source line stands at their end. A table whose first column
 // is the level marks the character's own level's row bold; a link mark is a link where the caller can open it (fx2-22),
-// else its label.
+// in a bold start and a heading too (#2195), else its label; a table's title and heads are always the label.
 // Its parts are the pop-up's body (the children of a Dialog, whose head stays in view as the words scroll), or of
 // creation's side panel beside the list (FX2-11b, #758): there the panel's head and foot stay in view the same way
 // (SpreadReader.css). The encounter rules are read in it too (es-3).
 import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
 import { BookWords, type BookLinks } from './BookBlocks.tsx';
 import { BookTable } from './BookTable.tsx';
@@ -18,7 +19,7 @@ export const settingSourceLine = (source: string): string => `From your setting�
 
 /** A level as a table's first cell gives it: "3", "1 to 4", "1-4", "1–4", "9+"; null for anything else. */
 function levelSpan(cell: string): [number, number] | null {
-  const words = cell.trim();
+  const words = plainLinks(cell).trim();
   let m = /^(\d+)$/.exec(words);
   if (m) return [Number(m[1]), Number(m[1])];
   m = /^(\d+)\s*(?:to|-|–|—)\s*(\d+)$/.exec(words);
@@ -35,7 +36,7 @@ function levelSpan(cell: string): [number, number] | null {
  */
 export function ownLevelRow(block: Extract<RuleBlock, { kind: 'table' }>, level: number | undefined): number | null {
   if (level === undefined || block.die) return null;
-  if (!/\blevels?\b/i.test(block.columns[0] ?? '')) return null;
+  if (!/\blevels?\b/i.test(plainLinks(block.columns[0] ?? ''))) return null;
   const spans = block.rows.map((row) => levelSpan(row[0] ?? ''));
   if (spans.length === 0 || spans.some((s) => s === null)) return null;
   const found = spans.findIndex((s) => s !== null && level >= s[0] && level <= s[1]);
@@ -54,11 +55,11 @@ function Block({ block, level, links }: { block: RuleBlock; level: number | unde
   const words = (text: string) => <BookWords text={text} links={links} />;
   switch (block.kind) {
     case 'h':
-      return <h3 className="book-subhead spread-reader__heading">{block.text}</h3>;
+      return <h3 className="book-subhead spread-reader__heading">{words(block.text)}</h3>;
     case 'lead':
       return (
         <p className="book-line spread-reader__line">
-          <span className="book-label">{block.lead}</span> {words(block.text)}
+          <span className="book-label">{words(block.lead)}</span> {words(block.text)}
         </p>
       );
     case 'p':
@@ -71,8 +72,8 @@ function Block({ block, level, links }: { block: RuleBlock; level: number | unde
       const own = ownLevelRow(block, level);
       return (
         <BookTable
-          title={block.title}
-          head={block.columns}
+          title={plainLinks(block.title)}
+          head={block.columns.map(plainLinks)}
           rows={block.rows.map((row) => row.map((cell, k) => <Fragment key={k}>{words(cell)}</Fragment>))}
           titleStart
           {...(own !== null ? { marked: own, markedSpoken: ', your level' } : {})}
@@ -134,7 +135,9 @@ export function SpreadReader({ name, blocks, source, foot, level, links }: { nam
             {blocks.slice(0, header).map((b, i) =>
               b.kind === 'lead' ? (
                 <Fragment key={i}>
-                  <span className="book-label">{b.lead}</span>
+                  <span className="book-label">
+                    <BookWords text={b.lead} links={links} />
+                  </span>
                   <span>
                     <BookWords text={b.text} links={links} />
                   </span>

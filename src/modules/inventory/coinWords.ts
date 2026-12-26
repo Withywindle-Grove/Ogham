@@ -22,9 +22,11 @@ export interface Denomination {
   pluralName?: string;
   /** Its metal, when the pack names one the app knows; without it the icon keeps the quiet colour. */
   metal?: CoinMetal;
+  /** What one is worth in the setting's base coin (`currency[].valueInBase`); none on a coin the setting doesn't list. */
+  valueInBase?: number;
 }
 
-const NO_COIN = 'No coin';
+export const NO_COIN = 'No coin';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const whole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -46,7 +48,7 @@ export function denominationsOf(rulesSets: readonly Record<string, unknown>[]): 
     for (const c of rules.currency) {
       if (!isRecord(c) || !words(c.key) || !whole(c.valueInBase) || c.valueInBase === 0) continue;
       if (coins.some((known) => known.key === c.key)) continue;
-      const coin: Denomination = { key: c.key, label: words(c.label) ? c.label : c.key };
+      const coin: Denomination = { key: c.key, label: words(c.label) ? c.label : c.key, valueInBase: c.valueInBase };
       if (words(c.unitName) && words(c.pluralName)) Object.assign(coin, { unitName: c.unitName, pluralName: c.pluralName });
       const metal = COIN_METALS.find((m) => m === c.metal);
       if (metal) coin.metal = metal;
@@ -70,13 +72,32 @@ export function amountWords(coin: Denomination, amount: number): string | null {
 }
 
 /**
+ * What one of a coin is worth in the next coin down: "12 herons each" (pkb-8; 100-P14). The next is the dearest cheaper
+ * coin that it makes a whole number of (hard rule 8: no fraction is printed). '' for the least coin, one the setting
+ * doesn't list, and one that no cheaper coin divides.
+ */
+export function worthWords(denominations: readonly Denomination[], coin: Denomination): string {
+  const worth = coin.valueInBase;
+  if (worth === undefined) return '';
+  const next = denominations
+    .flatMap((d) => (d.valueInBase !== undefined && d.valueInBase < worth && worth % d.valueInBase === 0 ? [{ coin: d, value: d.valueInBase }] : []))
+    .sort((a, b) => b.value - a.value)[0];
+  return next ? `${amountWords(next.coin, worth / next.value)} each` : '';
+}
+
+/**
  * The coin line: each of the setting's coins the purse holds, in the setting's order, "12 crowns, 30 herons, 4 bits";
  * then any coin under a key the setting doesn't list, as written, in the purse's order ("12 crowns, 7 zz"). A coin at
  * none is left out (a key listed twice is printed once); "No coin" only when the purse holds nothing at all, or there
  * is no purse: it never reads empty while it holds coin.
  */
 export function coinLine(denominations: readonly Denomination[], purse: unknown): string {
-  if (!isRecord(purse)) return NO_COIN;
+  return coinParts(denominations, purse).join(', ') || NO_COIN;
+}
+
+/** The coin line's parts, one a coin held, in the order of `denominations`: none for a purse that holds nothing. */
+export function coinParts(denominations: readonly Denomination[], purse: unknown): string[] {
+  if (!isRecord(purse)) return [];
   const listed = new Map<string, Denomination>();
   for (const coin of denominations) if (!listed.has(coin.key)) listed.set(coin.key, coin);
   const parts: string[] = [];
@@ -87,7 +108,7 @@ export function coinLine(denominations: readonly Denomination[], purse: unknown)
   for (const [key, amount] of Object.entries(purse)) {
     if (!listed.has(key) && whole(amount) && amount > 0) parts.push(`${count(amount)} ${key}`);
   }
-  return parts.length > 0 ? parts.join(', ') : NO_COIN;
+  return parts;
 }
 
 /**

@@ -625,12 +625,13 @@ describe('how the record holds the pack work', () => {
       { kind: 'add', id: 'b', ref: 'rope', qty: 2, place: 'bag' },
       { kind: 'more', id: 'c', line: 'l2', qty: 3, ref: 'rope' },
       { kind: 'hold', id: 'd', line: 'b', first: ['l1'] },
+      { kind: 'hold', id: 'd2', line: 'b', first: ['l1'], replace: 'l4' },
       { kind: 'out', id: 'e', line: 'l2', qty: 1 },
     ];
     const rec = owing({ gold: 1 }, { cost: '1 gp', bag: 'l3', steps });
     expect(owedOf(JSON.parse(JSON.stringify(rec)))).toEqual([{ cost: '1 gp', bag: 'l3', steps }]);
-    expect(owedOf(withoutDone(rec, new Set(['a', 'c'])))[0]!.steps.map((step) => step.id)).toEqual(['b', 'd', 'e']);
-    expect(withoutDone(rec, new Set(['a', 'b', 'c', 'd', 'e']))).toEqual({ gold: 1 });
+    expect(owedOf(withoutDone(rec, new Set(['a', 'c'])))[0]!.steps.map((step) => step.id)).toEqual(['b', 'd', 'd2', 'e']);
+    expect(withoutDone(rec, new Set(['a', 'b', 'c', 'd', 'd2', 'e']))).toEqual({ gold: 1 });
     const newer = { gearOwed: [{ steps: [['?', 'z', 'later']] }] };
     expect(withoutDone(newer, new Set(['a']))).toEqual(newer);
   });

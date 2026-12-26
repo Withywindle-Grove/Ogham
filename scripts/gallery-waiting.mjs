@@ -4,7 +4,10 @@
 // speed and charge, finding 1: a tip red only from these sections' pictures blocked every merge).
 
 /** Section id to its reason. */
-export const WAITING = {};
+export const WAITING = {
+  'magic-looks': 'new section (MGT4, #2131; page 104): the labelled CI run draws its four pictures',
+  'prepared-spells': 'new section (MGT6, #2141; page 104): the labelled CI run draws its four pictures',
+};
 
 /** The four views each gallery section is drawn in. */
 export const VIEWS = ['phone-light', 'phone-dark', 'tablet-light', 'tablet-dark'];

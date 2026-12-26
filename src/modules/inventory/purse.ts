@@ -3,12 +3,13 @@
 // rules set's `currency[].key`, docs/07). Devices never write the purses table: these five commands call the
 // database's functions (supabase/migrations/…_dec_6b_purse_commands.sql), which check who is asking, keep every
 // purse at zero or more, and log each change (Undo puts it back while nothing has changed since).
-//   purse.add     the GM gives coin to a character's purse or the stash
+//   purse.add     the GM gives coin to a character's purse or the stash; a player adds coin to their own approved
+//                 character's (PLT10, #1825), and the GM gets a note (addedNotes.ts)
 //   purse.remove  the GM takes coin from either, out of play
 //   purse.spend   a player spends from their own character's purse (it leaves play; a few words on what for)
-//   purse.give    a player gives from their own character's purse to another character or to the stash
-//   purse.take    a player takes from the stash, or from a Down or dead character's purse (ruled 2026-10-29), into
-//                 their own character's; the GM from any purse into any character's
+//   purse.give    a player gives from their own character's purse to another character or to the stash; the GM from
+//                 any character's purse the GM may change (#1871)
+//   purse.take    a player takes from the stash into their own character's; the GM from any purse into any character's
 // The coin line and its sheets are piece (c): src/app/PurseSheet.tsx, on the Pack tab (K9, K10).
 import { defineCommand, failed, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
@@ -38,17 +39,14 @@ export type Coins = Readonly<Record<string, number>>;
 export type PurseRef = Pick<CarrierRef, 'campaignId' | 'actorId' | 'locationId' | 'ownerUserId' | 'archived'> & {
   /** The character's approval ("draft", "pending", "approved", "rejected"); left out, approved (and for the stash). */
   approval?: string;
+  /** The character's kind, where it matters: a player adds coin to their character's purse, not a hireling's. Left out, a character. */
+  kind?: string;
 };
 
 /** As the database has it: coin goes only to an approved character (or the stash). */
 const approvedOrStash = (purse: PurseRef) => purse.locationId !== null || (purse.approval ?? 'approved') === 'approved';
 /** As the database has it: nobody, the GM included, touches another person's draft. */
 const othersDraft = (user: CurrentUser, purse: PurseRef) => purse.approval === 'draft' && purse.ownerUserId !== user.id;
-
-/** Where coin is taken from: the stash, or a character's purse, with whether that character is Down or dead now. */
-export interface TakeFrom extends PurseRef {
-  downOrDead: boolean;
-}
 
 /** The setting's name for each coin, by key ("heron" → "herons"), for a refusal's words; a coin not named shows its key. */
 export type CoinNames = Readonly<Record<string, string>>;
@@ -108,6 +106,13 @@ export function purseResult(error: { code?: string; message: string; details?: s
  */
 export async function loadPurse(db: Db, campaignId: string, actorId: string): Promise<Coins | null> {
   return wholeCoins(await db.from('purses').select('coins').eq('campaign_id', campaignId).eq('actor_id', actorId).maybeSingle());
+}
+
+/** Every character's coin the reader may see (actor id → coins; the read rule sends no other); null when it couldn't be read. */
+export async function loadPurses(db: Db, campaignId: string): Promise<Map<string, Coins> | null> {
+  const { data, error } = await db.from('purses').select('actor_id, coins').eq('campaign_id', campaignId);
+  if (error || !data) return null;
+  return new Map(data.flatMap((p) => (p.actor_id === null ? [] : [[p.actor_id, coinsOf(p.coins)] as const])));
 }
 
 /** The Party stash's coin (K13, pu-3): every member may read it (the read rule); null when nothing came back. */
@@ -170,7 +175,7 @@ export const addCoin = defineCommand({
   name: 'purse.add',
   describe: addCoinSentence,
   target: (input: { to: PurseRef; coins: Coins; names?: CoinNames }) => input.to,
-  allowed: (user, to) => isGm(user, to.campaignId) && !othersDraft(user, to),
+  allowed: (user, to) => (isGm(user, to.campaignId) ? !othersDraft(user, to) : owns(user, to) && (to.kind ?? 'pc') === 'pc'),
   wrote: onPurse,
   run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);
@@ -262,10 +267,10 @@ export const giveCoin = defineCommand({
   describe: giveCoinSentence,
   target: (input: { from: PurseRef; to: PurseRef; coins: Coins; names?: CoinNames }) => ({ campaignId: input.from.campaignId, from: input.from, to: input.to }),
   allowed: (user, t) =>
-    owns(user, t.from) &&
+    (owns(user, t.from) || (t.from.actorId !== null && isGm(user, t.from.campaignId) && !othersDraft(user, t.from))) &&
     t.to.campaignId === t.from.campaignId &&
     approvedOrStash(t.to) &&
-    (t.to.locationId !== null || (t.to.actorId !== null && t.to.actorId !== t.from.actorId && !t.to.archived)),
+    (t.to.locationId !== null || (t.to.actorId !== null && t.to.actorId !== t.from.actorId && (!t.to.archived || isGm(user, t.to.campaignId)))),
   // Shown at once (DC7, #892): the coin out of the giver's purse and into the other purse or the stash.
   change: (input) => coinMove('purse.give', input.from, input.to, input.from.campaignId, input.coins),
   // The giver's purse (both hold an event of the one change).
@@ -286,14 +291,14 @@ export const giveCoin = defineCommand({
 export const takeCoin = defineCommand({
   name: 'purse.take',
   describe: takeCoinSentence,
-  target: (input: { from: TakeFrom; to: PurseRef; coins: Coins; names?: CoinNames }) => ({ campaignId: input.to.campaignId, from: input.from, to: input.to }),
+  target: (input: { from: PurseRef; to: PurseRef; coins: Coins; names?: CoinNames }) => ({ campaignId: input.to.campaignId, from: input.from, to: input.to }),
   allowed: (user, t) =>
     t.from.campaignId === t.to.campaignId &&
     t.to.actorId !== null &&
     t.from.actorId !== t.to.actorId &&
     approvedOrStash(t.to) &&
-    ((isGm(user, t.to.campaignId) && !othersDraft(user, t.from)) || (owns(user, t.to) && (t.from.locationId !== null || t.from.downOrDead))),
-  // Shown at once (DC7, #892): the coin out of the stash (or a Down character's purse) and into the taker's.
+    ((isGm(user, t.to.campaignId) && !othersDraft(user, t.from)) || (owns(user, t.to) && t.from.locationId !== null)),
+  // Shown at once (DC7, #892): the coin out of the stash (or, for the GM, a character's purse) and into the taker's.
   change: (input) => coinMove('purse.take', input.from, input.to, input.to.campaignId, input.coins),
   // The taker's purse, which the taker can always read (both hold an event of the one change).
   wrote: onPurse,

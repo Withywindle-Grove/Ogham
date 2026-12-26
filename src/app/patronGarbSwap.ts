@@ -30,7 +30,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  * A swap that didn't finish: the ruled words alone, an error toast (tr-20, tr-23; replaces gs-5a's patron line after
  * it). The apostrophes are straight, as the app's other strings write them (the ruling prints curly ones).
  */
-export const GARB_SWAP_FAILED = "Couldn't swap your patron's garb. Check your connection and try again.";
+export const garbSwapFailed = (said: string) => `Couldn't swap your ${said}'s garb. Check your connection and try again.`;
 
 /**
  * After a patron change on a saved draft: the old patron's garb out, the new one's in, the record saved. Nothing is

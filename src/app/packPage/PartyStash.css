@@ -1,0 +1,81 @@
+/* The Party Stash's pop-up (#1881; page 100, 100-P16, P17, Q16, Q17). Its tiles are the Pack page's places. Tokens only. */
+.party-stash {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.party-stash__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* No star's room (100-P16): the icon stands where the star would. */
+.party-stash__rows .thing-row {
+  padding-inline-start: var(--space-3);
+}
+
+/* The first tile has no head, so no rule over its first row. */
+.party-stash > .pack-place:not(:has(> .pack-place__head)) li:first-child > .thing-row {
+  border-block-start: 0;
+}
+
+.party-stash__plus {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.party-stash__none {
+  margin: 0;
+  padding: var(--space-3);
+}
+
+.party-stash__divide.button-primary {
+  min-block-size: var(--tap-hp);
+  gap: var(--space-4);
+  padding-inline: var(--space-6);
+  font-size: var(--text-20);
+}
+
+.party-stash__divide > svg {
+  inline-size: calc(var(--space-5) + var(--space-4));
+  block-size: calc(var(--space-5) + var(--space-4));
+}
+
+/* Page 100's space inside a pop-up, and on a phone the ✕ on a line of its own over the tiles (100-Q16), as the coin's. */
+.dialog:has(> .dialog__head > .dialog__lead > .party-stash) {
+  --dialog-pad: var(--space-4);
+  --dialog-pad-side: var(--space-4);
+  --dialog-pad-foot: var(--space-5);
+}
+
+.party-stash + .dialog__actions {
+  margin-block-start: var(--space-5);
+}
+
+@media (min-width: 700px) {
+  .dialog:has(> .dialog__head > .dialog__lead > .party-stash) {
+    --dialog-pad-side: var(--space-5);
+  }
+}
+
+@media (max-width: 699px) {
+  .dialog__head:has(> .dialog__lead > .party-stash) {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    margin-inline-end: 0;
+  }
+
+  .dialog__head:has(> .dialog__lead > .party-stash) > .close-button {
+    align-self: flex-end;
+  }
+}

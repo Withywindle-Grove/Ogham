@@ -14,6 +14,7 @@ import { isPartOfDay } from './clock.ts';
 import { campOf, isPointToPoint, settingModesFor, type Mode } from './modes.ts';
 import { readRow, rowLabel } from './tables.ts';
 import { wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
+import { plainTrimmed } from '../library/linkMarks.ts';
 
 /** The step kinds the app has a sheet for (enc-13). */
 export const ENCOUNTER_KINDS = ['surprise', 'distance', 'initiative', 'actions'] as const;
@@ -124,7 +125,7 @@ function reactionRows(data: Record<string, unknown>): ReactionRow[] {
   return (Array.isArray(data.rows) ? data.rows : []).filter(isRecord).flatMap((raw) => {
     const row = readRow(raw);
     const range = row ? rowLabel(row) : '';
-    return row?.result && range ? [{ range, result: row.result, meaning: text(raw.meaning) }] : [];
+    return row?.result && range ? [{ range, result: row.result, meaning: plainTrimmed(raw.meaning) || null }] : [];
   });
 }
 

@@ -17,13 +17,16 @@
 //   its power                      "Q7P#### ward"                 `power:0` told
 //   its copy (what it does)        "Q7D#### hums at dusk."        once nothing is left hidden: `name` and `power:0` told
 //                                                                 (K22 pick 11; docs/04, InventoryLine)
-//   its charges (their dice)       "Q7U####"                      `name` or `charges` told (#1995)
+//   the spells it holds (#2139)    "q7o####-mist"              with its copy, once nothing is left hidden
+//   its charges (their dice)       "Q7U####"                     `name` or `charges` told (#1995)
 //   its GM-only notes              "Q7G#### marks the maker."     never
 //   a secret condition's true name "Marsh lure Q7S####"           its name shown (`shown` holds `name`)
 //   its secret effect              "Q7T#### follows the lights."  never (never shown here)
 //   its condition id               "lure-q7r####"                 back on the status only once nothing is hidden: never here
 //   a level's garb's charges       1907640137                     never (the GM's hidden charges; the one whole number)
-//   a trap's answer                "Q7A####"                      never here (its hazard is never shown)
+//   the bonus that an old copy     902208                         never here (its pack's Update splits it out of the item's
+//   held in its plain figure                                      plain figure; the copy and its log follow; #2208)
+//   a trap's answer                "Q7A####"                   never here (its hazard is never shown)
 //   a trap's row (#1668)           "flagstone-q7k####", "Q7K####" never here (its id and its words; it is never shown)
 //   a secret condition's time      18076#####                     never here (shown, then hidden again; #1682)
 //   what a link mark names         "Q7I####"                    never (a person of the pack's: players get the mark's label)
@@ -155,7 +158,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { keepSceneSecrets, LURKER, mayReadScene, SCENE_SECRETS, sceneSecretsIn, suggestPaths, type SceneRun, type SceneTools } from './hiddenCanaryScene.ts';
-import { keepLaterSecrets } from './hiddenCanaryLater.ts';
+import { keepLaterSecrets, keepMagicSecrets } from './hiddenCanaryLater.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { STORE_DOOR } from '../../src/testing/scenarios/gullTower.ts';
@@ -206,6 +209,7 @@ const CANARIES = {
   P: { of: 'item', what: "an item's power", told: (line: LineState) => toldOn(line, 'power:0') },
   // The copy comes once nothing is left hidden: the name and the power (the spark comes with either, pick 6).
   D: { of: 'item', what: "an item's copy (what it does)", told: (line: LineState) => toldOn(line, 'name', 'power:0') },
+  O: { of: 'item', what: 'the spells an item holds', told: (line: LineState) => toldOn(line, 'name', 'power:0') },
   U: { of: 'item', what: "an item's charges", told: (line: LineState) => toldOn(line, 'name') || toldOn(line, 'charges') },
   G: { of: 'item', what: "an item's GM-only notes", told: 'never' },
   S: { of: 'status', what: "a secret condition's true name", told: 'status' },
@@ -213,6 +217,8 @@ const CANARIES = {
   R: { of: 'status', what: "a secret condition's id", told: 'never' },
   B: { of: 'status', what: "a secret condition's time", told: 'never' },
   X: { of: 'item', what: "a level's garb's hidden charges", told: 'never' },
+  // Every single letter has its use: this one, the first with two, stands for "old bonus".
+  OB: { of: 'item', what: 'the bonus that an old copy held in its plain figure', told: 'never' },
   A: { of: 'item', what: "a trap's answer", told: 'never' },
   I: { of: 'item', what: 'the id a link mark names', told: 'never' },
   K: { of: 'item', what: "a trap's row", told: 'never' },
@@ -240,11 +246,13 @@ const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
 const NIGHT_END = 480417;
 /** The hidden charges: one exact whole number, as a pattern of digits would match ids by chance. */
 const CHARGES = 1_907_640_137;
+/** The magic bonus of a carried item whose pack's Update splits it out of the item's plain figure (#2208). */
+const OLD_BONUS = 902_208;
 /** A secret condition's length (#1682): with any time of this world's clock added, it still begins with these figures. */
 const SECRET_LENGTH = 1_807_600_000;
 /** The words that players read with the picture shown to them (#2043). */
 const PICTURE_ALT = 'Two lit lamps under low beams.';
-const FIND = new RegExp(`Q7([NPDUGSTAHIKMVYEJF])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDUGSTAHIKMVYEJFO])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<![.\\w-])(${OLD_BONUS})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
@@ -275,6 +283,7 @@ const itemWords = (i: number) => ({
   charges: `Q7U${num(i)}`,
   description: `Q7D${num(i)} hums at dusk.`,
   notes: `Q7G${num(i)} marks the maker.`,
+  spell: `q7o${num(i)}-mist`,
 });
 const statusWords = (i: number) => ({ id: `lure-q7r${num(i)}`, name: `Marsh lure Q7S${num(i)}`, notes: `Q7T${num(i)} follows the lights.` });
 
@@ -419,6 +428,8 @@ function itemPack(count: number) {
         recharge: { amount: itemWords(i).charges, every: 'day' },
         blurb: itemWords(i).description,
         fenLore: { words: [itemWords(i).description] },
+        // #2139: a scroll's spells.
+        spells: [itemWords(i).spell],
         notes: itemWords(i).notes,
         gmOnly: ['notes', 'properties'],
       })),
@@ -653,13 +664,21 @@ async function runHomebrew(): Promise<Outcome> {
   return own(OWN.homebrew, 'homebrew save > change > delete');
 }
 
-/** A pack's Update that changes one masked item, leaves one out and adds one (#1584). Its log line holds names only. */
+/**
+ * A pack's Update that changes one masked item, leaves one out and adds one (#1584). Its log line holds names only. It
+ * also splits the bonus out of the plain figure of an item that a character carries (#2208).
+ */
 async function runUpdate(): Promise<Outcome> {
   const { name, description } = itemWords(OWN.update);
-  const item = (which: string, weightCoin: number) => ({ id: `canary-${which}`, name: `${name} ${which}`, category: 'trinket', description, startsUnidentified: true, weightCoin });
-  const packId = await attachOwn(ownPack('Canary Fen Wares', '1', { items: [item('changed', 1), item('removed', 1)] }));
-  await did(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: ownPack('Canary Fen Wares', '2', { items: [item('changed', 2), item('added', 1)] }) });
-  return own(OWN.update, 'pack update');
+  const item = (which: string, weightCoin: number, more: Record<string, unknown> = {}) => ({ id: `canary-${which}`, name: `${name} ${which}`, category: 'trinket', description, startsUnidentified: true, weightCoin, ...more });
+  const packId = await attachOwn(ownPack('Canary Fen Wares', '1', { items: [item('changed', 1), item('removed', 1), item('carried', 1, { weapon: { damage: `1d6+${OLD_BONUS}` } })] }));
+  const [spear] = must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).eq('pack_entry_id', 'canary-carried'));
+  const { id } = await did(world.gm, addItem, { carrier: carrier('W'), item: { libraryEntryId: spear!.id as string, name: 'canary-carried', category: 'trinket', weightCoin: null, slots: null, stack: 1 }, qty: 1, howGot: 'found' });
+  await did(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: ownPack('Canary Fen Wares', '2', { items: [item('changed', 2), item('added', 1), item('carried', 1, { weapon: { damage: '1d6', magicBonus: OLD_BONUS } })] }) });
+  // Its holder reads the plain figure there, so the sweep has a copy to look at.
+  const [held] = must(await world.playerA.db.from('inventory_lines').select('item_data').eq('id', id));
+  const damage = (held?.item_data as { weapon?: { damage?: unknown } } | undefined)?.weapon?.damage;
+  return own(OWN.update, 'pack update', damage === '1d6' ? null : `the carried item's damage: ${String(damage)}`);
 }
 
 /** A homebrew patch on a secret homebrew condition, deleted after it: the last line holds the condition's id (#1725). */
@@ -837,6 +856,9 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   the_entry: () => LURKER,
   // The visit of the Scene's town (#2098); no visit's id until the party comes there.
   visit: () => sceneRun.town || '00000000-0000-0000-0000-000000000000',
+  // The read behind Draw (#1871), asked of no line: no canary thing names a table, so no line here would tell more. What
+  // it tells whom is in pt-1871-who-reads-coin.test.ts and itemTable.scenario.ts.
+  the_line: () => '00000000-0000-0000-0000-000000000000',
 };
 /** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
 const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId].filter(Boolean).map((grid) => ({ grid }));
@@ -892,8 +914,8 @@ function hitsIn(value: unknown, reader: string, where: string, into: Hit[]) {
   if (value === null || value === undefined) return;
   const text = (typeof value === 'string' ? value : JSON.stringify(value)).replace(CATEGORY_LIST_ENTRY, '"id":"(a category list)"');
   for (const match of text.matchAll(FIND)) {
-    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : match[5] !== undefined ? 'Q' : match[6] !== undefined ? 'W' : match[7] !== undefined ? 'L' : match[8] !== undefined ? 'B' : 'X')) as Kind;
-    const index = Number(match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? match[7] ?? (kind === 'B' ? OWN.clock : OWN.garb));
+    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : match[5] !== undefined ? 'Q' : match[6] !== undefined ? 'W' : match[7] !== undefined ? 'L' : match[8] !== undefined ? 'B' : match[9] !== undefined ? 'OB' : 'X')) as Kind;
+    const index = Number(match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? match[7] ?? (kind === 'B' ? OWN.clock : kind === 'OB' ? OWN.update : OWN.garb));
     const at = match.index ?? 0;
     into.push({ reader, where, kind, index, snippet: text.slice(Math.max(0, at - 40), at + 40) });
   }
@@ -1220,6 +1242,7 @@ beforeAll(async () => {
   const sceneBegun = Date.now();
   await keepSceneSecrets(tools, sceneRun, statusWords(OWN.caught), statusWords(OWN.woken));
   await keepLaterSecrets(tools, sceneRun);
+  await keepMagicSecrets(tools);
   seconds.scene = (Date.now() - sceneBegun) / 1000;
   for (const [index, order] of [[OWN.caught, 'put on by a rule'], [OWN.woken, 'put on by a bad night']] as const) outcomes.push({ ...own(index, order), kind: 'status' });
   await planOnTheMap();
@@ -1347,7 +1370,7 @@ describe('the hidden-values canary (#1496)', () => {
     // Each sequence of its own ran to its end, and what it holds is there for the GM to read (#1631).
     for (const [index, kinds] of [
       [OWN.homebrew, ['N', 'D']],
-      [OWN.update, ['N', 'D']],
+      [OWN.update, ['N', 'D', 'OB']],
       [OWN.garb, ['X']],
       [OWN.trap, ['A', 'K']],
       [OWN.patch, ['R']],
@@ -1463,7 +1486,7 @@ describe('the hidden-values canary (#1496)', () => {
       ['item', 'tell', ['N', 'C', 'U']],
       ['item', 'tell > spark', ['N', 'U']],
       ['item', 'tell > hide', []],
-      ['item', 'all', ['N', 'C', 'U', 'P', 'D']],
+      ['item', 'all', ['N', 'C', 'U', 'P', 'D', 'O']],
       ['item', 'all > hide', ['P']],
       ['status', 'put on', []],
       ['status', 'put on > show', ['S']],

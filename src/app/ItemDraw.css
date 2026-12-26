@@ -1,0 +1,66 @@
+/* Draw (ItemDraw.tsx; #1886; page 100, 100-P31, P32, Q31, Q32): a tile for each row of a thing's own table, three across,
+   two on a phone. Tokens only. */
+.item-draw__how {
+  font-size: var(--text-20);
+}
+
+/* The card's whole width, whatever the names' length. */
+.item-draw {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  inline-size: var(--popup-width-max);
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-draw > li {
+  display: grid;
+}
+
+.item-draw__row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: 64px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.item-draw__row:active {
+  background: var(--tint);
+}
+
+.item-draw__row > b {
+  font-weight: var(--weight-book-name);
+}
+
+.item-draw__small {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+@media (max-width: 599px) {
+  .item-draw {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The one button at the foot takes the whole width (100-Q32). */
+  .item-draw__another {
+    inline-size: 100%;
+  }
+}

@@ -5,8 +5,9 @@
 //      changes nothing), and a draft character's owner can't either.
 //   2. Another player READS a pin exactly as they already read `prepared`: the same row, the same rule; an outsider
 //      reads neither.
-//   3. The column keeps only a list of at most 24 entries, each a kind of spell or trait with a key of 1 to 80
-//      characters; anything else is refused, and the default is an empty list.
+//   3. The column keeps only a list of at most 24 entries, each one of the five kinds (#1824,
+//      20261229000010_plt_1824_more_pins.sql) with a key of 1 to 320 bytes; anything else is refused, and the default is
+//      an empty list. The case table of src/testing/pinCases.ts runs here through the shared scenarios (pins.scenario.ts).
 //   4. Pinning and unpinning are updates of one row (never a delete), logged under character.pin when tagged, and the
 //      log's Undo can put the list back.
 //   5. A pin whose spell or trait the character no longer has is stored and harmless: the database does not look.
@@ -83,7 +84,7 @@ describe('3. the shape and size of the list', () => {
       ['nonsense'],
       [{ kind: 'item', key: 'a' }],
       [{ kind: 'spell', key: '' }],
-      [{ kind: 'spell', key: 'k'.repeat(81) }],
+      [{ kind: 'spell', key: 'k'.repeat(321) }],
       [{ kind: 'spell', key: 7 }],
       [{ key: 'a' }],
       [{ kind: 'spell', key: 'a', note: 'extra' }],
@@ -92,7 +93,7 @@ describe('3. the shape and size of the list', () => {
       expect((await refused(bad)).error, JSON.stringify(bad).slice(0, 60)).not.toBeNull();
     }
     expect((await refused(Array.from({ length: 24 }, (_, n) => ({ kind: 'trait', key: `t${n}` })))).error).toBeNull();
-    expect((await refused([{ kind: 'spell', key: 'k'.repeat(80) }])).error).toBeNull();
+    expect((await refused([{ kind: 'spell', key: 'k'.repeat(320) }])).error).toBeNull();
     // 24 keys at the longest, in four-byte text, still fit under the size check.
     expect((await refused(Array.from({ length: 24 }, (_, n) => ({ kind: 'trait', key: String.fromCodePoint(0x1f432).repeat(79) + String.fromCharCode(97 + n) })))).error).toBeNull();
   });

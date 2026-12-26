@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // Two weapons in hand (FX3-12, #822, ruling fx3-11; docs/specs/fixes-loop-3.md), the rest of its screen tests beside
 // twoWeapons.test.tsx (the fault's first test, kept as committed on the fix branch). On the Player tab of the shared P1
-// character (Brannoch, the reed spear in hand, the eel knife pinned to At hand), against the stand-in database.
+// character (Brannoch, the reed spear in hand, the eel knife pinned to the tab), against the stand-in database.
 // Invented names only (hard rule 2). What it checks, in plain words:
 //   1. Wield on the knife beside the spear, neither saying how many hands it takes, keeps both in hand, and the weapon
-//      in hand's blocks show each (the #819 report's "neither": both had gone to the blocks above At hand, as pib-2 has it).
+//      in hand's blocks show each (the #819 report's "neither": both had gone to the blocks above the pinned rows, as pib-2 has it).
 //   2. The log's Undo of a Wield that put the spear away (the log's one line, its request) leaves the same state as the
 //      toast's Undo: the spear in hand and the knife not; the log's line names the Wield and the spear put away (sc-4).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -63,7 +63,7 @@ async function opened() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-  expect(await screen.findByRole('region', { name: 'At hand' })).toBeTruthy();
+  expect(await screen.findByRole('region', { name: 'Pinned' })).toBeTruthy();
   await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
   await settle();
   return user;
@@ -75,7 +75,7 @@ function blocks(): string[] {
   return ['Reed spear', 'Eel knife'].filter((name) => within(region).queryAllByRole('button', { name: new RegExp(`^${name}`) }).length > 0);
 }
 async function wieldKnife(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Wield Eel knife' }));
+  await user.click(within(screen.getByRole('region', { name: 'Pinned' })).getByRole('button', { name: 'Wield Eel knife' }));
   await waitFor(() => expect(world.tables.events.some((e) => e.type === 'inventory.equip')).toBe(true));
   await settle();
 }

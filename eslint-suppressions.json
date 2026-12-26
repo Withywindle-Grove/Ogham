@@ -248,9 +248,6 @@
   "src/app/SheetEdit.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
-    },
-    "tome/max-lines": {
-      "count": 1
     }
   },
   "src/app/SheetParts.test.ts": {
@@ -432,11 +429,6 @@
     }
   },
   "src/app/townTrade.ts": {
-    "tome/no-screen-import": {
-      "count": 1
-    }
-  },
-  "src/app/usePlayerCalls.ts": {
     "tome/no-screen-import": {
       "count": 1
     }
@@ -683,12 +675,7 @@
   },
   "tests/layout/layout.spec.ts": {
     "tome/layout-open-tab": {
-      "count": 11
-    }
-  },
-  "tests/layout/magic-tab.spec.ts": {
-    "tome/layout-open-tab": {
-      "count": 1
+      "count": 9
     }
   },
   "tests/layout/menuBar.spec.ts": {

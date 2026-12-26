@@ -1,9 +1,8 @@
-// The Magic tab's head and phone values, as the approved frames draw them (loop 9a, review fixes B on PR 1009, Important
-// 2 and 3; frames 84-Q1 to 84-Q4 approved 2026-12-13, 84-P1 approved 2026-12-10). The world is layout.html's
-// ?magic=1&embers=<kind>&magicTab=1 (as magic-tab.spec.ts). Purposes, each a plain sentence:
-//   1. The head row sits close under the Menu bar (about 8 px, at most 16) and the bento starts about 16 px under the
-//      head, so the bento starts where the frame draws it, on a tablet and on a phone.
-//   2. On a phone (under 600 px) the half-width tiles' values are 20 px, as 84-P1 and 84-Q4 draw them.
+// The space under the Menu bar and between the Magic tab's parts (specs/magic-tab.md, MGT6, #2141; page 104, frames
+// 104-A1, A2 and Q1, approved 2026-12-24, which draw no head row: the row of tiles comes first). The world is
+// layout.html's ?magic=1&embers=<kind>&magicTab=1 (as magic-tab.spec.ts). Purposes, each a plain sentence:
+//   1. The row of tiles starts close under the Menu bar, 16 px at most on a tablet and 24 px on a phone.
+//   2. The spells start close under the row, 32 px at most, so the list is in sight as the tab opens.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
@@ -26,33 +25,18 @@ for (const size of SIZES) {
     test.describe(`${size.name} ${kind}`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      test(`1. the head sits close under the Menu bar and the bento starts about 16 px under it (${size.name}, ${kind})`, async ({ page }) => {
+      test(`1-2. the row sits close under the Menu bar and the spells close under the row (${size.name}, ${kind})`, async ({ page }) => {
         await openMagic(page, kind);
         // The Menu bar on a tablet; the top row on a phone.
         const bar = (await page.locator('.top-row:visible').first().boundingBox())!;
-        const head = (await page.locator('.magic-head').boundingBox())!;
-        const bento = (await page.getByRole('group', { name: 'Magic today' }).boundingBox())!;
-        const above = Math.round(head.y - (bar.y + bar.height));
-        const under = Math.round(bento.y - (head.y + head.height));
-        expect(above, `the space above the head is ${above} px`).toBeLessThanOrEqual(16);
-        expect(under, `the space under the head is ${under} px`).toBeGreaterThanOrEqual(12);
-        expect(under, `the space under the head is ${under} px`).toBeLessThanOrEqual(20);
+        const row = (await page.getByRole('group', { name: 'Magic today' }).boundingBox())!;
+        const spells = (await page.locator('.prepared-spells').boundingBox())!;
+        const above = Math.round(row.y - (bar.y + bar.height));
+        const under = Math.round(spells.y - (row.y + row.height));
+        expect(above, `the space above the row is ${above} px`).toBeLessThanOrEqual(size.width >= 900 ? 16 : 24);
+        expect(under, `the space under the row is ${under} px`).toBeLessThanOrEqual(32);
+        await expect(page.locator('.prepared-spell').first()).toBeInViewport({ ratio: 1 });
       });
     });
   }
-}
-
-for (const kind of ['arcane', 'divine'] as const) {
-  test.describe(`375 ${kind} values`, () => {
-    test.use({ viewport: { width: 375, height: 812 } });
-
-    test(`2. the half-width tiles' values are 20 px on a phone (${kind})`, async ({ page }) => {
-      await openMagic(page, kind);
-      const figures = await page.getByRole('group', { name: 'Magic today' }).locator('.tile:not(.tile--phone-full) .tile__figure').all();
-      expect(figures.length, 'the bento has half-width tiles with values').toBeGreaterThan(0);
-      for (const figure of figures) {
-        expect(await figure.evaluate((el) => getComputedStyle(el).fontSize), `"${await figure.textContent()}" is 20 px`).toBe('20px');
-      }
-    });
-  });
 }

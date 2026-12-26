@@ -9,7 +9,7 @@ import { whenWords } from './SheetParts.tsx';
 import type { Db } from '../core/supabase.ts';
 import { classXpTable, startingXp } from '../modules/characters/startingXp.ts';
 import { createCharacter, deleteCharacter, editCharacter, resubmitCharacter, sendCharacter } from '../modules/characters/commands.ts';
-import { speedMarks } from '../modules/characters/movement.ts';
+import { handMarks } from '../modules/characters/movement.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { companiesOf, companiesOn, loadCompanies, type Company } from '../core/companies.ts';
 import { CampaignFields, type FieldHelp } from './CampaignFields.tsx';
@@ -19,6 +19,9 @@ import { CampaignHeading } from './CampaignHeading.tsx';
 import { PartyList } from './PartyList.tsx';
 import { PlayerScreen } from './PlayerScreen.tsx';
 import { CampaignGone } from './player/PlayerStates.tsx';
+import { YourCharactersSheet } from './playerPage/YourCharactersSheet.tsx';
+import { WAITS_FOR_GM, waitsToast } from './switchWords.ts';
+import { useOwnSwitch } from './useOwnSwitch.tsx';
 import { useWide } from './useWide.ts';
 import { DownloadCopyButton, RemoveCharacter } from './RemoveCharacter.tsx';
 import { PhotoError, shrinkImage } from './image.ts';
@@ -49,7 +52,7 @@ import { pointsAllowed, pointsSpent, readExpertise, type Expertise } from '../mo
 import { campaignChoices, weaponSetup } from './weaponSetup.ts';
 import { FirstSpellsStep } from './FirstSpellsStep.tsx';
 import { NO_PICKS, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
-import { setSpellBook, spellBookOf } from '../modules/characters/spellBook.ts';
+import { setSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
 import { pickedListOf, withSpellList } from '../modules/characters/spellListPick.ts';
 import { TraitListStep } from './TraitListStep.tsx';
 import { layoutHelp, layoutHints, notAskedAtCreation, laterKeepsPicks, nothingLeftToPick, overPicked, ownedByTraitList, traitListsOf, pickedGearEntry, traitChoicesProblem, traitLookup, traitPicksOf, traitPickWords, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
@@ -71,7 +74,7 @@ import { kindredItems } from '../modules/characters/startingGear.ts';
 import { GEAR_TITLE, coinsOf, kitsOffered, startingEquipment, startingPicks } from '../modules/characters/startingGear.ts';
 import { CreationReview, SEND_OFFLINE, type ReviewBuilt, type ReviewData } from './CreationReview.tsx';
 import { averageScoresLine, cantUseLine, exceptionsPart, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, spellSources, type StepCheck } from './creationReview.ts';
-import { carrierLoad } from '../modules/inventory/packView.ts';
+import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
 import { showFilled } from '../modules/library/fills.ts';
 import { entriesInPlay, fieldsInPlay, fieldsOffFor, type FieldFor } from '../modules/library/optionGate.ts';
 import { nameFromWords, namesakeSource } from '../modules/library/namesakes.ts';
@@ -93,10 +96,11 @@ import { AVERAGE_LINE, ApprovalFold, AverageStepper, BookType, CreationLeave, Cr
 import { alignmentEntry, fieldEntries, languageEntries, type EntryContext } from '../modules/characters/listEntries.ts';
 import { languageList } from '../modules/characters/creationGuide.ts';
 import { useFoldOpen } from './packOpen.ts';
-import { classListOf, creationShown, patronGarbFor, patronInSetting } from './patronGarb.ts';
-import { GARB_SWAP_FAILED, swapPatronGarb } from './patronGarbSwap.ts';
+import { classListOf, creationShown, patronGarbFor, patronInSetting, patronWordsIn } from './patronGarb.ts';
+import { garbSwapFailed, swapPatronGarb } from './patronGarbSwap.ts';
 import { alignmentClosedReason, alignmentLine, alignmentNamed, alignmentNamesOf, alignmentOffer, alignmentOfferSet, alignmentProblem, alignmentRequirement, alignmentRows, alignmentSetBy, alignmentSetProblem, alsoFillsField, derivedRows, diceRange, filledAt, hpAskLine, hpAverageLine, hpFromRoll, hpMinimum, hpProblem, hpReroll, hpWorkedLine, mayAlsoFill, rerollOffered, tableAlsoFills, tableFields, tablePickToast, whoHint, type HpRoll } from '../modules/characters/whoTheyAre.ts';
 import { alignmentVisibility, diceAverage, languageNamer } from '../modules/characters/creationRules.ts';
+import { patronWordsOf, patronsWordOf } from '../modules/library/magicTabFields.ts';
 import { patronAskedIn, patronProblemIn, patronNameOf, patronAlignmentChange, patronAlignmentOffer, patronAlignmentProblem, offeredPatronApproval, patronFitTo, patronPickToast, patronsFor, type Patron } from '../modules/characters/patrons.ts';
 import { APP_HELP, ASK_GM_NOTE, SPECIAL_NOTE, STEP_TITLES, withStepApprovals, type SpecialApproval } from '../modules/characters/creationSteps.ts';
 import { alignmentFit, classAlignmentLimit } from '../modules/library/classLimits.ts';
@@ -113,6 +117,7 @@ import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef, idsOfRef, resolveReplaced } from '../modules/library/stack.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /** The spells step's name (cs-2): Magic for glamours, runes and knacks, else the pack's, else "First spells". */
 const spellsTitle = (rulesSets: readonly Record<string, unknown>[], plan: FirstSpellsPlan | null) => spellsStepTitle(plan, guideTitle(rulesSets, 'spells', STEP_TITLES.spells));
@@ -373,7 +378,8 @@ async function joinedToast(db: Db, user: CurrentUser, campaignId: string, charac
   const playAs = async () => {
     const target = { id: character.id, ownerUserId: user.id, approval: 'approved', archived: false };
     const result = await runCommand(registry, db, user, setActiveCharacter, { campaignId, character: target });
-    show(result.ok ? { text: `${character.name} is now your active character.` } : { text: result.message, error: true });
+    if (!result.ok) show({ text: result.message, error: true });
+    else show({ text: result.value.waiting ? waitsToast(character.name) : `${character.name} is now your active character.` });
   };
   return { text, action: { label: `Play as ${character.name}`, run: () => void playAs() } };
 }
@@ -571,7 +577,7 @@ function CreateCharacterSteps({
     if (typeof creation.startingMoney === 'number') setMoney(String(creation.startingMoney));
     setStepPicks({ weaponSkills: weaponSkillsOf(found.weaponSkills), expertise: readExpertise(found.expertise), details: detailsOf(found.fields) });
     const plan = firstSpellsPlan(klass, found.level, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices: campaignChoices(setting) }, raceAsPlayed(race, klass), patronInSetting(setting, found.creation), classListOf(setting, found), pickedListOf(found.creation));
-    if (plan) setSpellPicks(picksFromBook(plan, spellBookOf(found.spellBook)));
+    if (plan) setSpellPicks(picksFromBook(plan, spellsKnown(found.spellBook)));
     setPath('form');
   }
 
@@ -934,7 +940,7 @@ function CreateCharacterSteps({
     const failed = (message: string) => (chosen || whoChange ? setSendFailed(typeof navigator !== 'undefined' && navigator.onLine === false ? SEND_OFFLINE : message) : setError(message));
     // A filled field the player changed keeps their value, and the GM sees it was edited (keep-or-use later). A speed
     // typed by hand is marked too, guided or freeform; one the fill gave is stored unmarked and follows the rules (mv-2).
-    const editedFields = speedMarks(fieldDefs, Object.keys(filledInputs).filter((key) => String(fieldInputs[key] ?? '') !== filledInputs[key]), fieldInputs, filledInputs);
+    const editedFields = handMarks(fieldDefs, Object.keys(filledInputs).filter((key) => String(fieldInputs[key] ?? '') !== filledInputs[key]), fieldInputs, filledInputs);
     // Who they are changed from the review (cr-18): the draft is edited, then the review again.
     if (whoChange && draftRef) {
       // First what the picks granted: a failure stops here with the picks still saved, so Next tries it again.
@@ -1041,7 +1047,7 @@ function CreateCharacterSteps({
     setStepPicks({ weaponSkills: weaponSkillsOf(c.weaponSkills), expertise: readExpertise(c.expertise), details: detailsOf(c.fields) });
     // The list as saved (cl-4): the review's Change reopens the step with it.
     const savedPlan = plannedFor(chosen, c.level, pickedListOf(c.creation)).spellPlan;
-    if (savedPlan) setSpellPicks(picksFromBook(savedPlan, spellBookOf(c.spellBook)));
+    if (savedPlan) setSpellPicks(picksFromBook(savedPlan, spellsKnown(c.spellBook)));
     const saved = asRecord(c.creation);
     // The patron as saved (another device may have changed it): the Patron step and Who they are read it from the choice.
     setChosen((was) => (was ? { ...was, ...patronChoiceOf(saved) } : was));
@@ -1128,12 +1134,14 @@ function CreateCharacterSteps({
       const patronName = patronNameOf(creationShown(setting, creation));
       // Asked only when a patron is open to the class (review of #665, nit 2): the same fit rule as Send's check.
       const patronAsked = !!setting && patronAskedIn(setting.all, chosen.klass.packEntryId, alignmentNames);
+      // In the patron's own word (MGT12), or before one is picked in the word of those on offer.
+      const patronWord = patronName ? patronWordsIn(setting, creation) : patronsWordOf(setting, patronsOffered.map((o) => o.patron));
       const patronLine = patronName
-        ? [{ text: `Patron: ${patronName}`, onChange: open('patron'), changeLabel: 'Change patron' }]
+        ? [{ text: `${patronWord.tile}: ${patronName}`, onChange: open('patron'), changeLabel: `Change ${patronWord.said}` }]
         : patronAsked && putOffs.includes('patron')
-          ? [{ text: 'Patron: Not picked yet', why: putOff('patron'), onChange: open('patron'), changeLabel: 'Change patron' }]
+          ? [{ text: `${patronWord.tile}: Not picked yet`, why: putOff('patron'), onChange: open('patron'), changeLabel: `Change ${patronWord.said}` }]
           : [];
-      const title = patronLine.length > 0 ? `${raceTitle}, ${classTitle.toLowerCase()} and patron` : `${raceTitle} and ${classTitle.toLowerCase()}`;
+      const title = patronLine.length > 0 ? `${raceTitle}, ${classTitle.toLowerCase()} and ${patronWord.said}` : `${raceTitle} and ${classTitle.toLowerCase()}`;
       // A kindred-class reads once (1c); each name read keeps its " (from <pack>)" when it has a namesake (1d).
       const oneLine = `${kindredAndClassNamed(chosen.race, chosen.klass, fromWords)}, level ${c.level}`;
       // Two lines, each with its own Change (cw-11, Design 2026-11-06): the kindred's opens Kindred (a changed one walks
@@ -1202,7 +1210,7 @@ function CreateCharacterSteps({
     });
     // A patron left on Decide later must not reach approval unfinished (the lead's ruling, 2026-11-11): Send to the GM
     // stays tappable, says why, and opens the Patron step (pt-10). So must a closed one kept from before (nit 1 of #665).
-    checks.push({ step: 'patron', problem: patronProblemIn(setting?.all ?? [], c.classRef, creation, alignmentNames) });
+    checks.push({ step: 'patron', problem: patronProblemIn(setting?.all ?? [], c.classRef, creation, alignmentNames, setting?.rulesSets ?? []) });
     // Only the fields with a value (ct-5): no "—".
     const derived = derivedRows(fieldDefs, guidedFills, derivedNotes).filter((r) => r.value !== '');
     // Each one opens its breakdown (bq-2).
@@ -1229,7 +1237,7 @@ function CreateCharacterSteps({
     // The steps after Who they are, in the order walked.
     for (const step of laterPlanned) {
       if (step === 'spells' && spellPlan) {
-        const book = spellBookOf(c.spellBook);
+        const book = spellsKnown(c.spellBook);
         const nameOf = (id: string) => entryByRef(setting?.all, 'spell', id)?.name ?? id;
         // By source (cw-11): each spell over "From your kindred" or "From your class".
         const kindred = { given: spellPlan.kindredGiven, rolled: spellPlan.rolls.flatMap((g) => (g.from === 'kindred' && !g.unreadable ? g.rows.flatMap((r) => r.spells) : [])) };
@@ -1243,7 +1251,7 @@ function CreateCharacterSteps({
         const rules = setting?.encumbrance;
         // The load as the Pack tab counts it (C-D1), the GM's Carrying treasure switch included (C-D2).
         // No purse yet (FB-11): coin goes only to an approved character, and this is a draft.
-        const load = rules ? carrierLoad(data.lines, c.id, rules, data.mode, data.treasureSwitch, null) : null;
+        const load = rules ? readCarried({ campaign: characterLoad(rules, data.mode, c.id, data.treasureSwitch), lines: data.lines, carrierId: c.id, purse: null, scores: { fields: c.fields, creation: c.creation } }).load : null;
         // The coin's "from …" names the pick that added it (cw-11, rc-2).
         const pickName = (listId: string) => {
           const trait = traits.find((t) => t.id === listId);
@@ -1944,7 +1952,7 @@ function CreateCharacterSteps({
       if (walkBack) {
         setAfterWho({ character: done.value.character, creation: redone, steps: next.walked });
         setWho({ level: atLevel });
-        if (garbFailed) toast({ text: GARB_SWAP_FAILED, error: true });
+        if (garbFailed) toast({ text: garbSwapFailed(patronWordsIn(setting, redone).said), error: true });
         return;
       }
       // A patron changed (pt-10) says what it changed, as its pick did on Who they are (pt-7). Garb that couldn't
@@ -1956,8 +1964,8 @@ function CreateCharacterSteps({
       const alignment = byPatron?.change && 'set' in byPatron.change ? { word: (alignmentField?.label ?? 'alignment').toLowerCase(), name: byPatron.change.set } : null;
       const cleared = byPatron?.change && 'clear' in byPatron.change ? { word: (alignmentField?.label ?? 'alignment').toLowerCase(), name: byPatron.wasAlignment } : null;
       const also = byPatron?.also?.label ?? null;
-      if (garbFailed) toast({ text: GARB_SWAP_FAILED, error: true });
-      else if (byPatron?.patron && (alignment || cleared || also)) toast({ text: patronPickToast({ name: byPatron.patron.name, alignment, cleared, also }) });
+      if (garbFailed) toast({ text: garbSwapFailed(patronWordsIn(setting, redone).said), error: true });
+      else if (byPatron?.patron && (alignment || cleared || also)) toast({ text: patronPickToast({ tile: patronWordsOf(setting, byPatron.patron).tile, name: byPatron.patron.name, alignment, cleared, also }) });
       setReviewVersion((v) => v + 1);
       return;
     }
@@ -2096,7 +2104,7 @@ function CreateCharacterSteps({
     const tableKeys = new Set(fromTables.map((f) => f.key));
     const setBy = alignmentSetBy(fromTables, fieldInputs);
     // A patron picked leaves only the alignments its followers may have (pt-3), after the liege's.
-    const offered = patronAlignmentOffer(alignmentOfferSet(alignmentOffered, alignments.length > 0 ? setBy : null, klassWord, alignmentWord), alignments.length > 0 ? patron : null, alignmentWord);
+    const offered = patronAlignmentOffer(alignmentOfferSet(alignmentOffered, alignments.length > 0 ? setBy : null, klassWord, alignmentWord), alignments.length > 0 ? patron : null, alignmentWord, patronWordsOf(setting, patron).said);
     // A pick from a table (cw-5, cw-12; Design's answers 2026-11-06): the field gets the row's plain name (else its
     // words); a row carrying an alignment sets the character's; the layout's `alsoFills` field (the knight's
     // affiliation) gets the same name while it's empty or still holds what the previous pick wrote. The toast says what
@@ -2143,7 +2151,7 @@ function CreateCharacterSteps({
               set: typeof fieldInputs[alignmentKey] === 'string' && fieldInputs[alignmentKey] !== '',
               required: !!alignmentField?.required,
               label: alignmentField?.label ?? 'alignment',
-              problem: (alignmentAskedFor(alignmentPicked(fieldInputs)) ? null : alignmentProblem(alignmentLimit, alignmentPicked(fieldInputs), klassWord, alignmentWord)) ?? alignmentSetProblem(setBy, alignmentPicked(fieldInputs), alignments, klassWord, alignmentWord) ?? patronAlignmentProblem(patron, alignmentPicked(fieldInputs), alignments, alignmentWord),
+              problem: (alignmentAskedFor(alignmentPicked(fieldInputs)) ? null : alignmentProblem(alignmentLimit, alignmentPicked(fieldInputs), klassWord, alignmentWord)) ?? alignmentSetProblem(setBy, alignmentPicked(fieldInputs), alignments, klassWord, alignmentWord) ?? patronAlignmentProblem(patron, alignmentPicked(fieldInputs), alignments, alignmentWord, patronWordsOf(setting, patron).said),
             }
           : null,
     });
@@ -2325,7 +2333,7 @@ function CreateCharacterSteps({
                     ? `${rollWords(field.table)}, then tap the row.`
                     : `${rollWords(field.table)}, or choose.`}
               </RollRow>
-              {help && <p className="creation-group__line">{help}</p>}
+              {help && <p className="creation-group__line">{plainLinks(help)}</p>}
               {isLong(field.table) ? (
                 // A long table (a d100) keeps its one row and the table sheet (its rows under tens headings; the row is the tap).
                 <DetailRow label={field.label} value={value} roll={rollWords(field.table)} onOpen={() => setTableOpen(field.key)} />
@@ -2592,7 +2600,7 @@ export function PlayerCampaign({
   const [showList, setShowList] = useState(opening === 'list');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(opening === 'rules');
-  // On a landscape tablet the full sheet sits beside the Player screen; HP changes refresh it.
+  // HP changes on the Player screen refresh the sheet it hosts.
   const wide = useWide();
   const [sheetRefresh, setSheetRefresh] = useState(0);
   const [givenAt, setGivenAt] = useState<ReadonlyMap<string, string>>(new Map());
@@ -2630,6 +2638,11 @@ export function PlayerCampaign({
     return at ? <span className="auth__meta character-card__line">{fromGmWords(at)}</span> : null;
   };
 
+  // Your characters, the pop-up of ⋯ (#1847), and the request it shows waiting on an expedition.
+  const [picking, setPicking] = useState(false);
+  const ownSwitch = useOwnSwitch({ db, user, campaignId: campaign.id, on: onStore, characters: Array.isArray(characters) ? characters : null });
+  const waitsFor = ownSwitch.waiting?.actorId ?? null;
+
   const [notice, setNotice] = useState<string | null>(null);
   const { tip, failed } = useRefusal();
   const [ownFields, setFieldDefs] = useState<FieldDefinition[]>([]);
@@ -2650,6 +2663,7 @@ export function PlayerCampaign({
   const [withCompanies, setWithCompanies] = useState(false);
   // The setting's trait lists, so a card's trait field shows the entry's name, not its id (M5b step 0b).
   const [lists, setLists] = useState<TraitList[]>([]);
+  const [entries, setEntries] = useState<CampaignSetting['all']>([]);
   const lookup = traitLookup(lists);
   const toast = useToast();
   // Statuses on the cards (M5 step 9): the symbols, read only (tap the character to see them in play). On the store
@@ -2662,6 +2676,7 @@ export function PlayerCampaign({
     void loadCampaignSetting(db, user.id, campaign.id).then((found) => {
       if (!current) return;
       setLists(found ? traitListsOf(found.all) : []);
+      setEntries(found?.all ?? []);
       setGates(found ? { fieldsOff: found.fieldsOff, fieldsFor: found.fieldsFor } : null);
     });
     return () => {
@@ -2708,15 +2723,29 @@ export function PlayerCampaign({
   const active = current.find((c) => c.active);
   const others = current.filter((c) => !c.active);
 
-  async function makeActive(character: MyCharacter) {
-    const button = tappedButton();
+  /**
+   * Play, from the pop-up, a card or the phone's drawer: the switch, or on an expedition the request to the GM (#1827),
+   * which the pop-up then shows waiting. Answers why it was refused, or null.
+   */
+  async function play(character: MyCharacter): Promise<string | null> {
     const result = await runCommand(registry, db, user, setActiveCharacter, { campaignId: campaign.id, character });
-    // Making one active goes straight to its Player screen (A8, ruled 2026-10-25), which shows it: no toast (table
-    // 92-T, a result the screen shows). A refusal is the pop-up from the tapped button while it is on screen.
-    if (result.ok) {
+    if (!result.ok) return result.message;
+    if (result.value.waiting) ownSwitch.read();
+    else {
+      // Making one active goes straight to its Player screen (A8, ruled 2026-10-25), which shows it: no toast (table
+      // 92-T, a result the screen shows).
       reload();
       setShowList(false);
-    } else failed(result.message, button);
+    }
+    setPicking(result.value.waiting);
+    return null;
+  }
+
+  async function makeActive(character: MyCharacter) {
+    const button = tappedButton();
+    // A refusal is the pop-up from the tapped button while it is on screen.
+    const refused = await play(character);
+    if (refused !== null) failed(refused, button);
   }
 
   const remove = (character: MyCharacter) => (
@@ -2730,6 +2759,7 @@ export function PlayerCampaign({
     setReviewing(null);
     setEditingId(null);
     setNotice(null);
+    setPicking(false);
     setShowList(to === 'list');
     setSheetOpen(to === 'sheet');
     setCompanyOpen(to === 'company');
@@ -2747,7 +2777,7 @@ export function PlayerCampaign({
       key={character.id}
       avatar={character.name.trim().charAt(0).toUpperCase() || '?'}
       current={character.active}
-      sub={{ approved: undefined, pending: 'Waiting for the GM', rejected: 'Sent back', draft: 'Not sent yet' }[character.approval]}
+      sub={{ approved: character.id === waitsFor ? WAITS_FOR_GM : undefined, pending: 'Waiting for the GM', rejected: 'Sent back', draft: 'Not sent yet' }[character.approval]}
       onClick={() => (character.active ? go(null) : character.approval === 'approved' ? void makeActive(character) : go('list'))}
     >
       {character.name}
@@ -2755,7 +2785,7 @@ export function PlayerCampaign({
   ));
   const campaignItems = (
     <>
-      {active && !wide && (
+      {active && (
         <MenuItem icon="sheet" onClick={() => go('sheet')}>
           Full character sheet
         </MenuItem>
@@ -2774,6 +2804,17 @@ export function PlayerCampaign({
   const wrap = (screen: ReactNode) => (
     <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows}>
       {screen}
+      {picking && (
+        <YourCharactersSheet
+          db={db}
+          characters={current.filter((c) => c.approval === 'approved')}
+          entries={entries}
+          waitsFor={waitsFor}
+          onPlay={play}
+          onTakeBack={ownSwitch.takeBack}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </CampaignMenuProvider>
   );
 
@@ -2831,7 +2872,7 @@ export function PlayerCampaign({
       reload();
     };
     return wrap(
-      <CharacterSheet key={editing.id} db={db} user={user} characterId={editing.id} backLabel="Your characters" onBack={done} onEdited={done} />,
+      <CharacterSheet key={editing.id} db={db} user={user} characterId={editing.id} backLabel={showList || !active ? 'Your characters' : active.name} onBack={done} onEdited={done} />,
     );
   }
   // Edit, with the quill, at the top right of an approved or waiting character's card (tfr-4; the stacked button the
@@ -2852,7 +2893,7 @@ export function PlayerCampaign({
     );
   }
 
-  if (active && !showList && sheetOpen && !wide) {
+  if (active && !showList && sheetOpen) {
     return wrap(
       <CharacterSheet
         db={db}
@@ -2891,6 +2932,7 @@ export function PlayerCampaign({
         companyOpen={companyOpen}
         onCompanyDone={() => setCompanyOpen(false)}
         onBack={onBack}
+        own={{ onYourCharacters: () => setPicking(true), onForm: () => setEditingId(active.id) }}
       />,
     );
   }
@@ -2966,7 +3008,9 @@ export function PlayerCampaign({
               <span className="auth__meta character-card__line">
                 {character.approval === 'pending'
                   ? `Level ${character.level}, waiting for your GM's approval.`
-                  : `Not active, level ${character.level}, tap to play`}
+                  : character.id === waitsFor
+                    ? `${WAITS_FOR_GM}, level ${character.level}`
+                    : `Not active, level ${character.level}, tap to play`}
               </span>
               {fromGm(character.id)}
             </CardHeading>
@@ -3152,6 +3196,7 @@ function CharacterReview({
     editedFields: character.editedFields,
     // A patron switched off by its option is hidden here, kept on the record (pt-9).
     creation: creationShown(setting, character.creation),
+    patronTile: patronWordsIn(setting, character.creation).tile,
     made,
     flagged: character.reviewSections,
     abilityName: (key) => abilityNames(setting?.rulesSets ?? [], fieldDefs)(key).long,
@@ -3174,7 +3219,7 @@ function CharacterReview({
     if (!name.trim()) return (setEditing('who'), toast({ text: 'Give your character a name.' }));
     if (hpNow === null) return (setEditing('hp'), toast({ text: HP_ERROR }));
     // No patron yet (the lead's ruling, 2026-11-11), or a closed one kept from before: never sent so.
-    const patronHeld = patronProblemIn(setting?.all ?? [], character.classRef, creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []));
+    const patronHeld = patronProblemIn(setting?.all ?? [], character.classRef, creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []), setting?.rulesSets ?? []);
     if (patronHeld) return refuse(patronHeld, button);
     const fields = readFieldInputs(fieldDefs, inputs);
     if (!fields.ok) return (setEditing('details'), toast({ text: fields.message }));
@@ -3197,7 +3242,7 @@ function CharacterReview({
         // The values of fields not on the form for this character are sent back as they are, so they stay saved.
         fields: { ...keptValues(character.fields, off), ...fields.values },
         // A speed typed here is marked as typed by hand; one left as the fill gave it stays unmarked (mv-2).
-        editedFields: speedMarks(fieldDefs, character.editedFields, inputs, { ...fieldInputsFrom(fieldDefs, character.fields), ...filledNow }),
+        editedFields: handMarks(fieldDefs, character.editedFields, inputs, { ...fieldInputsFrom(fieldDefs, character.fields), ...filledNow }),
       },
     });
     const pictureProblem = edited.ok ? await applyPortrait(db, user, character, portrait) : null;

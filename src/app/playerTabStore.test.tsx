@@ -2,7 +2,7 @@
 // The Player tab on the campaign store (perf P4, #728; docs/specs/performance-store.md, The read functions, Moving the
 // screens, Seam 2; rulings pa-5, pa-9; sitting B ⚑ 6, ⚑ 17). Against the shared P1-like character (Brannoch). Invented
 // names only (hard rule 2). What it checks, in plain words:
-//   1. On a player's own Player tab, the hosted sheet, At hand and the casting status read their tables only inside the
+//   1. On a player's own Player tab, the hosted sheet, the left and the casting status read their tables only inside the
 //      store's two reads (the Scene's and the Player tab's); the tab's read is made, and the Scene's tables are not read
 //      twice inside it.
 //   2. A change the GM makes to the character's sheet reaches the tab with the campaign's tick: the GM approves a
@@ -18,12 +18,16 @@
 //   7. With the screen's character (as the store's host gives it) as its sheet, the casting status is the same as with
 //      the sheet read on its own, and reads no `actors` or `character_alignments`.
 // #810 (a change on the Player tab reads each slice once, not the change's read and the hosted sheet's again):
-//   8. Wield on At hand reads the Scene's slice once and the Player tab's once (the tick's), and the knife is in hand.
+//   8. Wield on a pinned row reads the Scene's slice once and the Player tab's once (the tick's), and the knife is in hand.
 //   9. Bonus hit points taken in the hosted sheet read the Scene's slice and the Player tab's once each, and Vitals
 //      shows the band.
 // The local review of #819 (nit 1):
 //  10. A save on the Player tab shown in Magic's place (Magic left open for a character with no spells) reads the
 //      Scene's slice: the hosted sheet there is off the store, so the save itself asks for the read.
+//  11. A use given back on an ability's page (#2210) reads the Scene's slice and the Player tab's once each, and the
+//      pinned row at the left shows the new count.
+//  12. After another person's change the left reads the campaign's settings once, not for the log and again for the lines (#1850; the
+//      speed gate's 6 requests at a turn).
 import { useMemo } from 'react';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
@@ -36,6 +40,7 @@ import { loadCharacterPlay } from '../modules/characters/playState.ts';
 import { loadInventory } from '../modules/inventory/inventory.ts';
 import { useCastingStatus, type CastingNow, type EquipSheet } from './EquipWarning.tsx';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { QUELL } from '../testing/layoutP1Ability.ts';
 import { addP1Character, P1_CAMPAIGN, type P1Head } from '../testing/layoutP1Character.ts';
 import { numberedTicks } from '../testing/numberedTicks.ts';
 import { Root } from './App.tsx';
@@ -59,7 +64,7 @@ beforeEach(async () => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
@@ -75,7 +80,7 @@ async function withBrannoch(head?: P1Head) {
 }
 
 /** The Player tab's own files and the hooks they read through: a read sent from one of them is on its own path. */
-const TAB_FILES = ['/CharacterSheet.tsx', '/PackScreen.tsx', '/useCarriedLoad.ts', '/EquipWarning.tsx', '/PlayerAtHand.tsx', '/PlayerSheetParts.tsx'];
+const TAB_FILES = ['/CharacterSheet.tsx', '/PackScreen.tsx', '/useCarriedLoad.ts', '/EquipWarning.tsx', '/useLeftPack.tsx', '/PlayerPageLeft.tsx', '/LeftPins.tsx', '/PlayerPageRight.tsx', '/PlayerPageHeader.tsx', '/PlayerSheetParts.tsx'];
 /** The tables those parts read that the store now holds (the setting rules, the campaign's settings and the log stay outside, pa-9). */
 const STORE_TABLES = ['actors', 'character_alignments', 'field_definitions', 'companies', 'sheet_changes', 'inventory_lines', 'locations', 'character_play'];
 
@@ -111,7 +116,7 @@ async function open(who: string) {
 /** The Player tab, opened and settled. */
 async function opened() {
   expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
-  expect(await screen.findByRole('region', { name: 'At hand' })).toBeTruthy();
+  expect(await screen.findByRole('region', { name: 'Weapon in hand' })).toBeTruthy();
   await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
   await act(async () => new Promise((done) => setTimeout(done, 300)));
 }
@@ -120,14 +125,14 @@ describe('the Player tab on the campaign store (P4)', () => {
   beforeEach(() => withBrannoch());
 
   // Purpose 1.
-  it("reads the sheet's, At hand's and the casting status's tables only inside the store's reads", async () => {
+  it("reads the sheet's, the left's and the casting status's tables only inside the store's reads", async () => {
     const reads = countReads();
     await open(sam);
     await opened();
     expect(reads.rpc('player_tab_for_players')).toBeGreaterThan(0);
     expect(reads.own).toEqual([]);
     // The weapon in hand and the pinned knife still come (from the store's lines).
-    expect(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: /^Eel knife/ })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Pinned' })).getByRole('button', { name: /^Eel knife/ })).toBeTruthy();
   });
 
   // Purpose 2.
@@ -183,15 +188,23 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
   /** The campaign's id, for its numbered ticks. */
   const campaignOf = () => String(world.tables.actors.find((a) => a.id === brannoch)!.campaign_id);
   const settle = () => act(async () => new Promise((done) => setTimeout(done, 400)));
+  /** Bark hide's page in the Abilities book, and its Take bonus hit points tapped. */
+  async function openBark(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Character' }));
+    await user.click(screen.getByRole('button', { name: 'Abilities' }));
+    const book = within(await screen.findByRole('dialog', { name: 'Abilities' }));
+    await user.click(book.getByRole('button', { name: 'Bark hide' }));
+    await user.click(book.getByRole('button', { name: 'Take bonus hit points' }));
+  }
 
   // Purpose 8.
-  it('reads the Scene’s slice once after Wield on At hand', async () => {
+  it('reads the Scene’s slice once after Wield on a pinned row', async () => {
     await withBrannoch();
     numberedTicks(world, campaignOf());
     const user = await open(sam);
     await opened();
     const reads = countReads();
-    await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Wield Eel knife' }));
+    await user.click(within(screen.getByRole('region', { name: 'Pinned' })).getByRole('button', { name: 'Wield Eel knife' }));
     await waitFor(() => expect(world.tables.events.some((e) => e.type === 'inventory.equip')).toBe(true));
     await settle();
     await settle();
@@ -202,18 +215,41 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
     expect(world.tables.inventory_lines.find((l) => l.name === 'Eel knife')!.equipped).toBe(true);
   });
 
+  // Purpose 12.
+  it('reads the campaign’s settings once for the left after the GM’s change', async () => {
+    await withBrannoch();
+    numberedTicks(world, campaignOf());
+    const hpMax = Number(world.tables.actors.find((a) => a.id === brannoch)!.hp_max);
+    world.tables.sheet_changes.push({
+      id: 'change-hp', campaign_id: campaignOf(), actor_id: brannoch, requester_id: sam, field: 'hpMax', label: 'Max HP', from_value: hpMax, to_value: hpMax + 4,
+      status: 'waiting', reason: '', answered_by: null, answered_at: null, undone: false, version: 1, created_by: sam, created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z',
+    });
+    await open(sam);
+    await opened();
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    let settings = 0;
+    vi.spyOn(world.db, 'from').mockImplementation(((t: string) => {
+      if (t === 'campaigns' && (new Error().stack ?? '').includes('/useLeftPack.tsx')) settings++;
+      return from(t);
+    }) as never);
+    world.signInAs(gm);
+    await act(async () => {
+      await world.db.rpc('answer_sheet_change', { change: 'change-hp', approve: true, seen_version: 1 });
+    });
+    world.signInAs(sam);
+    await waitFor(() => expect(document.querySelector(`[aria-label*="of ${hpMax + 4}"]`)).not.toBeNull());
+    await settle();
+    await settle();
+    expect(settings).toBe(1);
+  });
+
   // Purpose 9.
   it('reads each slice once after the hosted sheet saves (bonus hit points taken)', async () => {
     await withBrannoch('bonushp');
     numberedTicks(world, campaignOf());
     const user = await open(sam);
     await opened();
-    const details = await screen.findByRole('region', { name: 'Details' });
-    const fold = within(details).getByRole('button', { name: 'Details' });
-    if (fold.getAttribute('aria-expanded') !== 'true') await user.click(fold);
-    await user.click(await within(details).findByRole('button', { name: /: Bark hide.*\. Open$/ }));
-    const entry = within(await screen.findByRole('dialog', { name: 'Bark hide' }));
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    await openBark(user);
     const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
     const reads = countReads();
     await user.click(ask.getByRole('button', { name: 'Take 5 bonus hit points' }));
@@ -224,6 +260,29 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
     expect(reads.rpc('player_tab_for_players')).toBe(1);
     // What the player sees is kept: the band in Vitals.
     expect(await within(screen.getByRole('region', { name: 'Vitals' })).findByRole('img', { name: '5 bonus hit points from Bark hide, until you rest' })).toBeTruthy();
+  });
+
+  // Purpose 11.
+  it('reads each slice once after a use given back on an ability’s page', async () => {
+    await withBrannoch('abilitybook');
+    numberedTicks(world, campaignOf());
+    const user = await open(sam);
+    await opened();
+    const row = () => within(screen.getByRole('region', { name: 'Pinned', hidden: true })).getByRole('button', { name: new RegExp(`^${QUELL}`), hidden: true });
+    expect(row().textContent).toContain('1 of 3 left');
+    await user.click(await screen.findByRole('button', { name: 'Character' }));
+    await user.click(screen.getByRole('button', { name: 'Abilities' }));
+    const book = within(await screen.findByRole('dialog', { name: 'Abilities' }));
+    await user.click(book.getByRole('button', { name: QUELL }));
+    const reads = countReads();
+    await user.click(book.getByRole('button', { name: `Give back a use of ${QUELL}` }));
+    await waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === brannoch)!.uses_spent).toMatchObject({ [QUELL]: 1 }));
+    await settle();
+    await settle();
+    expect(reads.rpc('scene_for_players')).toBe(1);
+    expect(reads.rpc('player_tab_for_players')).toBe(1);
+    expect(reads.own).toEqual([]);
+    expect(row().textContent).toContain('2 of 3 left');
   });
 
   // Purpose 10.
@@ -247,12 +306,7 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await opened();
-    const details = await screen.findByRole('region', { name: 'Details' });
-    const fold = within(details).getByRole('button', { name: 'Details' });
-    if (fold.getAttribute('aria-expanded') !== 'true') await user.click(fold);
-    await user.click(await within(details).findByRole('button', { name: /: Bark hide.*\. Open$/ }));
-    const entry = within(await screen.findByRole('dialog', { name: 'Bark hide' }));
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    await openBark(user);
     const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
     const reads = countReads();
     await user.click(ask.getByRole('button', { name: 'Take 5 bonus hit points' }));

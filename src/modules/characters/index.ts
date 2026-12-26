@@ -12,16 +12,19 @@ import {
   reviewCharacter,
   sendCharacter,
 } from './commands.ts';
+import { characterDies } from './dies.ts';
 import { createField, deleteField, reorderFields, updateField, applySheetLayout } from './fields.ts';
 import { grantBonusHp, setHp } from './hp.ts';
+import { movePoints } from './movePoints.ts';
 import { arrangeScreen } from './screenLayout.ts';
 import { movePin, pinToAtHand } from './pins.ts';
 import { prepareSpells, setAc, setForm, useAbility } from './playState.ts';
 import { MAGIC_STATE_COMMANDS } from './magicState.ts';
 import { clearPortrait, setPortrait } from './portraits.ts';
-import { setSpellBook } from './spellBook.ts';
+import { SPELL_BOOK_COMMANDS } from './spellBook.ts';
 import { redoCreation } from './redo.ts';
 import { SHEET_CHANGE_COMMANDS } from './sheetChanges.ts';
+import { CHARACTER_SWITCH_COMMANDS } from './characterSwitch.ts';
 import { FINDS_SEEN_COMMANDS } from './findsSeen.ts';
 import { PARTY_XP_COMMANDS } from './partyXp.ts';
 import { LEVEL_UP_DATA_COMMANDS } from './levelUpData.ts';
@@ -39,6 +42,8 @@ export function registerCharacters(registry: CommandRegistry): void {
     archiveCharacter,
     restoreCharacter,
     reassignCharacter,
+    characterDies,
+    movePoints,
     createField,
     applySheetLayout,
     updateField,
@@ -48,7 +53,7 @@ export function registerCharacters(registry: CommandRegistry): void {
     clearPortrait,
     setHp,
     grantBonusHp,
-    setSpellBook,
+    ...SPELL_BOOK_COMMANDS,
     redoCreation,
     arrangeScreen,
     prepareSpells,
@@ -59,6 +64,7 @@ export function registerCharacters(registry: CommandRegistry): void {
     pinToAtHand,
     movePin,
     ...SHEET_CHANGE_COMMANDS,
+    ...CHARACTER_SWITCH_COMMANDS,
     ...FINDS_SEEN_COMMANDS,
     ...PARTY_XP_COMMANDS,
     ...LEVEL_UP_DATA_COMMANDS,

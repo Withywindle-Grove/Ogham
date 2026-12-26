@@ -5,6 +5,7 @@
 // request's id, so a step sent twice is done once; an added line's id is its step's id.
 import type { InventoryLine, ItemCopy } from '../modules/inventory/inventory.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 export type Rec = Record<string, unknown>;
 export type AddPlace = 'carried' | 'bag' | 'on';
@@ -23,8 +24,11 @@ export type GearStep =
   | { kind: 'add'; id: string; ref: string; qty: number; place: AddPlace }
   /** As many more on a line that is there. */
   | { kind: 'more'; id: string; line: string; qty: number; ref: string }
-  /** Into the hands by the two-hands rule: what it puts away comes back with its Undo. `first`: taken off before it. */
-  | { kind: 'hold'; id: string; line: string; first: string[] }
+  /**
+   * Into the hands by the two-hands rule: what it puts away comes back with its Undo. `first`: taken off before it;
+   * `replace`: what the player picked where both hands are full (#1876).
+   */
+  | { kind: 'hold'; id: string; line: string; first: string[]; replace?: string }
   | { kind: 'out'; id: string; line: string; qty: number };
 
 /** The steps of one tap, in order, and what its adds share. */
@@ -43,12 +47,14 @@ export interface OwedGroup {
 
 const isRecord = (value: unknown): value is Rec => typeof value === 'object' && value !== null && !Array.isArray(value);
 const KINDS = { off: '-', add: '+', more: '*', hold: 'h', out: 'x' } as const;
+/** Before the id that a `hold` replaces, among the ids it takes off first. */
+const REPLACES = '>';
 const PLACES: AddPlace[] = ['carried', 'bag', 'on'];
 
 const pack = (step: GearStep): unknown[] => {
   if (step.kind === 'add') return [KINDS.add, step.id, step.ref, step.qty, PLACES.indexOf(step.place)];
   if (step.kind === 'more') return [KINDS.more, step.id, step.line, step.qty, step.ref];
-  if (step.kind === 'hold') return [KINDS.hold, step.id, step.line, ...step.first];
+  if (step.kind === 'hold') return [KINDS.hold, step.id, step.line, ...step.first, ...(step.replace ? [REPLACES + step.replace] : [])];
   if (step.kind === 'out') return [KINDS.out, step.id, step.line, step.qty];
   return [KINDS.off, step.id, step.line];
 };
@@ -59,7 +65,11 @@ function unpack(value: unknown): GearStep | null {
   if (typeof id !== 'string' || typeof what !== 'string') return null;
   const qty = Number.isInteger(rest[0]) && (rest[0] as number) > 0 ? (rest[0] as number) : null;
   if (kind === KINDS.off) return { kind: 'off', id, line: what };
-  if (kind === KINDS.hold) return { kind: 'hold', id, line: what, first: rest.filter((one): one is string => typeof one === 'string') };
+  if (kind === KINDS.hold) {
+    const ids = rest.filter((one): one is string => typeof one === 'string');
+    const replace = ids.find((one) => one.startsWith(REPLACES))?.slice(REPLACES.length);
+    return { kind: 'hold', id, line: what, first: ids.filter((one) => !one.startsWith(REPLACES)), ...(replace ? { replace } : {}) };
+  }
   if (qty === null) return null;
   if (kind === KINDS.add) return { kind: 'add', id, ref: what, qty, place: PLACES[rest[1] as number] ?? 'carried' };
   if (kind === KINDS.more) return { kind: 'more', id, line: what, qty, ref: typeof rest[1] === 'string' ? rest[1] : '' };
@@ -71,7 +81,7 @@ export function owedOf(record: unknown): OwedGroup[] {
   const all = isRecord(record) && Array.isArray(record.gearOwed) ? record.gearOwed.filter(isRecord) : [];
   return all.map((group) => ({
     ...(typeof group.cost === 'string' ? { cost: group.cost } : {}),
-    ...(typeof group.note === 'string' ? { note: group.note } : {}),
+    ...(typeof group.note === 'string' ? { note: plainLinks(group.note) } : {}),
     ...(typeof group.bag === 'string' ? { bag: group.bag } : {}),
     ...(typeof group.base === 'string' ? { base: group.base } : {}),
     ...(group.hidden === true ? { hidden: true as const } : {}),
@@ -149,7 +159,7 @@ export function packWith(lines: readonly InventoryLine[], owed: readonly OwedGro
         if (!line) continue;
         if (step.kind === 'more') change(line.id, { qty: line.qty + step.qty });
         else if (step.kind === 'hold') {
-          const away = equipPlan(line, now, step.first).putAway.map((l) => l.id);
+          const away = equipPlan(line, now, step.first, step.replace).putAway.map((l) => l.id);
           now = now.map((l) => (l.id === line.id ? { ...l, equipped: true, containerLineId: null } : away.includes(l.id) ? { ...l, equipped: false } : l));
         } else if (step.qty >= line.qty) now = now.filter((l) => l.id !== line.id);
         else change(line.id, { qty: line.qty - step.qty });

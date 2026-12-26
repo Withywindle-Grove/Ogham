@@ -2,7 +2,7 @@
 // FD10, FD10b, FD11, FD11b, approved 2026-11-26; PK2, PK3 of page 08, approved 2026-11-14), in a real browser on the
 // layout page (`?finds=…`: the GM's Add item on Wren, and `window.__findArrives` / `window.__gmUndoesFind` to add one or
 // take it back while the page is open). What it checks, in plain words:
-//   1. With one find, the card stands first on a phone (above the load) and heads the right column on a tablet; the new
+//   1. With one find, the card stands first, above the load and every place, on a phone and a tablet; the new
 //      row carries "New" and stands first under its group; no sideways scrolling, every target 44 px, readable text, no
 //      serious accessibility problem, in light and dark.
 //   2. A long name wraps and its "New" stays on the name's last line, never alone on a line of its own.
@@ -35,7 +35,7 @@ const SIZES = [
 
 async function openPack(page: Page, finds: string, theme: 'light' | 'dark' = 'light') {
   await page.emulateMedia({ colorScheme: theme });
-  await page.goto(`/layout.html?as=player&coin=1&finds=${finds}`);
+  await page.goto(`/layout.html?as=player&new=pack&coin=1&finds=${finds}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
@@ -44,7 +44,7 @@ async function openPack(page: Page, finds: string, theme: 'light' | 'dark' = 'li
 
 const card = (page: Page) => page.locator('.find-card').first();
 const gotIt = (page: Page) => page.getByRole('button', { name: /^Got it/ });
-const row = (page: Page, name: string) => page.locator('.pack__item').filter({ has: page.locator('.pack__name', { hasText: name }) }).first();
+const row = (page: Page, name: string) => page.locator('.thing-row-item').filter({ has: page.locator('.thing-row__name', { hasText: name }) }).first();
 
 for (const size of SIZES) {
   test.describe(`${size.name}`, () => {
@@ -59,20 +59,12 @@ for (const size of SIZES) {
         const ring = row(page, 'Bronze ring');
         await expect(ring.locator('.pack__new')).toHaveText('New');
         // First in its group.
-        const group = page.locator('.pack__group').filter({ has: ring });
-        await expect(group.locator('.pack__item').first()).toHaveText(/Bronze ring/);
+        const group = page.locator('.pack-page .pack-place').filter({ has: ring });
+        await expect(group.locator('.thing-row-item').first()).toHaveText(/Bronze ring/);
+        // Over the top row, so over the load and every place, at both sizes.
         const c = (await card(page).boundingBox())!;
-        // The Pack tab's Load tile (LR-6, 85-A1; the Player tab stays drawn, hidden, with its own load: SB-5).
-        const load = (await page.locator('.pack-tiles__load:visible').first().boundingBox())!;
-        const list = (await page.locator('.pack__list').boundingBox())!;
-        if (size.name === 'phone') {
-          // First on a phone: above the load and the lists.
-          expect(c.y + c.height).toBeLessThanOrEqual(load.y);
-        } else {
-          // The head of the right column on a tablet: beside the list, above the load.
-          expect(c.x).toBeGreaterThanOrEqual(list.x + list.width);
-          expect(c.y + c.height).toBeLessThanOrEqual(load.y);
-        }
+        const load = (await page.locator('.pack-load').boundingBox())!;
+        expect(c.y + c.height).toBeLessThanOrEqual(load.y);
         await page.screenshot({ path: `test-results/layout-screens/k20b-one-find-${theme}-${size.width}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -124,7 +116,7 @@ for (const size of SIZES) {
       const cardBefore = (await card(page).boundingBox())!;
       expect(await page.evaluate(() => (window as unknown as { __gmUndoesFind: () => Promise<string> }).__gmUndoesFind())).toBe('ok');
       await expect(card(page).getByText('Your GM took back the Moon opals.')).toBeVisible();
-      await expect(page.locator('.pack__name', { hasText: 'Moon opals' })).toHaveCount(0);
+      await expect(page.locator('.thing-row__name', { hasText: 'Moon opals' })).toHaveCount(0);
       await expect(gotIt(page)).toBeVisible();
       const after = (await gotIt(page).boundingBox())!;
       expect(after, 'Got it has a box after the Undo').not.toBeNull();
@@ -139,7 +131,7 @@ for (const size of SIZES) {
     test('a sheet about the thing taken back closes; a sheet about another thing stays', async ({ page }) => {
       await openPack(page, '1');
       await page.evaluate(() => (window as unknown as { __findArrives: (n: string) => Promise<void> }).__findArrives('Moon opals'));
-      await row(page, 'Moon opals').locator('.pack__row-main').click();
+      await row(page, 'Moon opals').locator('.thing-row__open').click();
       await expect(page.getByRole('dialog')).toBeVisible();
       expect(await page.evaluate(() => (window as unknown as { __gmUndoesFind: () => Promise<string> }).__gmUndoesFind())).toBe('ok');
       await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -147,7 +139,7 @@ for (const size of SIZES) {
       // Another thing's sheet stays open when a find is taken back.
       await page.evaluate(() => (window as unknown as { __findArrives: (n: string) => Promise<void> }).__findArrives('Eel trap'));
       await expect(row(page, 'Eel trap')).toBeVisible();
-      await row(page, 'Chalk').locator('.pack__row-main').click();
+      await row(page, 'Chalk').locator('.thing-row__open').click();
       await expect(page.getByRole('dialog')).toBeVisible();
       expect(await page.evaluate(() => (window as unknown as { __gmUndoesFind: () => Promise<string> }).__gmUndoesFind())).toBe('ok');
       await expect(card(page).getByText('Your GM took back the Eel trap.')).toBeVisible();
@@ -185,7 +177,7 @@ for (const size of SIZES) {
       await expect(card(page).locator('.find-card__name')).toHaveText(['240 herons']);
       await expect(card(page).getByText('In your coin.')).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Purse: .*, new$/ })).toBeVisible();
-      await expect(page.locator('.pack__item .pack__new')).toHaveCount(0);
+      await expect(page.locator('.thing-row-item .pack__new')).toHaveCount(0);
       const line = (await card(page).locator('.find-card__line').boundingBox())!;
       const got = (await gotIt(page).boundingBox())!;
       expect(got.x).toBeGreaterThanOrEqual(line.x + line.width);
@@ -250,7 +242,7 @@ for (const size of SIZES) {
       await openPack(page, 'many');
       await page.screenshot({ path: `test-results/layout-screens/k20b-many-${size.width}.png`, fullPage: true });
       await page.getByRole('button', { name: /^and \d+ more/ }).click();
-      const firstNew = page.locator('.pack__list .pack__new').first();
+      const firstNew = page.locator('.pack-page .pack-place .pack__new').first();
       await expect(firstNew).toBeInViewport();
       await expect(page.locator('.pack__new')).toHaveCount(6);
       await expect(card(page)).toBeAttached();
@@ -264,7 +256,7 @@ test.describe('phone, 375 px', () => {
   // Purpose 2.
   test('a long name wraps and its "New" stays with its last word', async ({ page }) => {
     await openPack(page, 'long');
-    const name = row(page, 'The Old Lantern').locator('.pack__name');
+    const name = row(page, 'The Old Lantern').locator('.thing-row__name');
     const tag = name.locator('.pack__new');
     await expect(tag).toBeVisible();
     const lines = await name.evaluate((el) => {

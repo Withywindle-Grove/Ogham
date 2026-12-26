@@ -12,6 +12,7 @@ import { StatusSymbol } from '../ui/parts.tsx';
 import { StatusRing } from '../ui/StatusRing.tsx';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { baseArmourChoices, wornForAc, type WornGear } from '../modules/characters/play.ts';
+import { effectsOnThing, thingConditionsOf } from '../modules/inventory/thingConditions.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { lineInPlay } from './lineInPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -110,6 +111,23 @@ export async function loadEquipContext(db: Db, userId: string, campaignId: strin
   return { hooks: setting.all.filter((e) => e.kind === 'hook').map((e) => e.data), character, item: (id) => entry('item', id), weaponRules: weaponRulesIn(setting) };
 }
 
+/** What equip checks need for one character, once read; null until then, and with no character. */
+export function useEquipContext(db: Db, userId: string, campaignId: string, actorId: string | null): EquipContext | null {
+  const [read, setRead] = useState<EquipContext | null>(null);
+  useEffect(() => {
+    if (!actorId) return;
+    let live = true;
+    loadEquipContext(db, userId, campaignId, actorId).then(
+      (context) => live && setRead(context),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [db, userId, campaignId, actorId]);
+  return read;
+}
+
 /** The equip checks for putting a line on, given what else the character has. */
 export function equipCheckWith(context: EquipContext | null, line: EquipLine, lines: readonly InventoryLine[]): EquipCheck {
   const equipped: Record<string, InventoryLine> = {};
@@ -131,6 +149,9 @@ export function equipCheckWith(context: EquipContext | null, line: EquipLine, li
   // Class rules are checked above; a hook repeating them (allows(…)) would only say it again.
   return { blocked, blocks, stopsCasting, warnings: found.warnings.filter((w) => !hookUsesAllows(context.hooks, w.id)), skipped: found.skipped, equipped };
 }
+
+/** Whether a thing may go on without a question: the class may use it, and the setting warns of nothing (Add item, #1883). */
+export const goesOnUnasked = (check: EquipCheck): boolean => check.blocked.length === 0 && check.warnings.length === 0;
 
 const hookUsesAllows = (hooks: readonly Record<string, unknown>[], id: string) =>
   hooks.some((h) => String(h.id ?? '') === id && typeof h.test === 'string' && /\ballows\s*\(/.test(h.test));
@@ -235,6 +256,7 @@ export function EquipWarningCard({
  * too, so a ring's or cloak's bonus the pack added counts (review of #596).
  */
 export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<CampaignSetting, 'patches' | 'all'> | null): WornGear[] {
+  const conditions = thingConditionsOf(setting?.all ?? []);
   return lines.flatMap((l) => {
     const now = lineInPlay(setting, l);
     if (!wornForAc(now.details)) return [];
@@ -249,6 +271,7 @@ export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<Campai
         told: l.revealedFields ?? [],
         baseArmourId: l.baseArmourId,
         line: { id: l.id, version: l.version },
+        conditions: effectsOnThing(l.conditions, conditions),
         ...(now.lines.length > 0 ? { patched: { before: now.armourBefore, lines: now.lines } } : {}),
       },
     ];

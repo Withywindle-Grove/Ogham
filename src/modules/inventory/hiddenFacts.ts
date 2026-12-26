@@ -9,7 +9,7 @@
 // ids in the same order.
 
 import { gmChargeUnitOf } from '../../core/chargeUnit.ts';
-import { plainLinks } from '../library/linkMarks.ts';
+import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
 
 /** A fact's id, as the line's `revealedFields` and inventory.tell name it. */
 export type FactId = 'magic' | 'name' | 'bonus' | 'cursed' | 'charges' | `power:${number}` | `ability:${number}` | `fields.${string}`;
@@ -122,10 +122,10 @@ function bonusWords(whole: Record<string, unknown>): string {
 
 /** A power's words: its name, and its note after a colon. */
 function powerWords(power: unknown): string {
-  if (typeof power === 'string') return power;
+  if (typeof power === 'string') return plainLinks(power);
   if (!isRecord(power)) return '';
   const name = typeof power.name === 'string' ? power.name.trim() : '';
-  const note = typeof power.note === 'string' ? power.note.trim() : '';
+  const note = plainTrimmed(power.note);
   return name && note ? `${name}: ${note}` : name || note;
 }
 
@@ -150,7 +150,7 @@ export function hiddenFacts(line: LineFacts, whole: Record<string, unknown> | nu
   const ownFields = isRecord(data.fields) ? data.fields : {};
   const fieldUntold = (fact: string) => (whole ? factFields(whole).some((f) => f.fact === fact && !Object.hasOwn(ownFields, f.label)) : false);
   if (whole && (BONUS_PATHS.some((path) => has(whole, path) && !has(data, path)) || fieldUntold('bonus'))) {
-    facts.push({ id: 'bonus', label: 'Its bonus', detail: bonusWords(whole) });
+    facts.push({ id: 'bonus', label: 'Its bonus', detail: plainLinks(bonusWords(whole)) });
   }
   if (whole && Array.isArray(whole.properties)) {
     const own = Array.isArray(data.properties) ? data.properties : [];
@@ -172,7 +172,7 @@ export function hiddenFacts(line: LineFacts, whole: Record<string, unknown> | nu
     const fields = whole.fields;
     const own = new Set(Object.keys(isRecord(data.fields) ? data.fields : {}).map(plainLinks));
     for (const label of hiddenLabels(whole)) {
-      if (Object.hasOwn(fields, label) && !own.has(plainLinks(label))) facts.push({ id: `fields.${label}`, label, detail: text(fields[label]) });
+      if (Object.hasOwn(fields, label) && !own.has(plainLinks(label))) facts.push({ id: `fields.${label}`, label, detail: plainLinks(text(fields[label])) });
     }
   }
   return facts;

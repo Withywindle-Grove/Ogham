@@ -127,14 +127,19 @@ describe('the Party Stash’s way back (FX3-4, fx3-8, 77-F1)', () => {
     expect(screen.queryByRole('region', { name: 'Party Stash' })).toBeNull();
   });
 
+  // The new page (#1887): the stash is a pop-up with its own ✕, and the page under it keeps the GM's way back.
   it('the GM’s Party Stash keeps “‹ Players” in the same back-link part', async () => {
+    window.history.replaceState(null, '', '/?new=pack');
     world.signInAs(gm);
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Inventory' }));
-    await screen.findByRole('region', { name: 'Party Stash' });
+    const whose = await screen.findByRole('group', { name: 'Whose pack' });
+    await user.click([...whose.querySelectorAll('button')].find((b) => b.textContent === 'Party Stash')!);
+    await screen.findByRole('dialog', { name: 'Party Stash' });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     const back = screen.getByRole('button', { name: '‹ Players' });
     expect(back.className).toContain('top-row__back');
   });

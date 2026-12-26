@@ -1,18 +1,18 @@
-// fix-one-off-undo-approval: the guard on players' item lines (private.guard_lines_from_players, newest in
-// 20261104230000_fix_review_2026_11_04.sql) lets every Undo through (grimoire.reverting). A one-off on a player's own
-// unapproved character comes in approved (that character's approval covers it); moved to an approved character it
-// waits for the GM again. But if the GM then approved the first character, never having seen the item, the player's
-// Undo of the move put it back there approved. TEST project only (CI: a local Supabase); invented content.
+// fix-one-off-undo-approval: what the guard on players' item lines (private.guard_lines_from_players, newest in
+// 20261229000060_plt10_1825_players_add_coin_and_items.sql) does at an Undo. A player's one-off counts at once (#1825),
+// so its Undo brings it back counting. One that waited for the GM before that rule keeps waiting: a player's Undo of a
+// move from before it, whose line says the item was approved then, must not approve it where the GM never saw it. TEST
+// project only (CI: a local Supabase); invented content.
 //   Purpose:
-//   1. Once the GM approves the character it came from, the player's Undo of a one-off's move puts it back there
-//      waiting for the GM (as adding a one-off to an approved character does), never approved.
+//   1. Once the GM approves the character it came from, the player's Undo of a one-off's move puts it back approved.
 //   2. The same for a one-off moved between two of the player's own drafts, the first approved since.
-//   3. While the character it came from still waits, the Undo puts it back approved, as before.
-//   4. The GM's Undo of that move is unchanged: it comes back approved.
-//   5. In a campaign whose one-offs need no approval, it comes back approved.
+//   3. While the character it came from still waits, the Undo puts it back approved.
+//   4. The GM's Undo of that move brings it back approved.
+//   5. One that waits since a move of before #1825 still waits after the player's Undo of it, once the character it came
+//      from is approved; back on one that isn't, that character's approval covers it.
 //   6. A one-off the GM approved, given whole to another player's character, comes back approved on Undo.
 //   7. Part of a one-off stack the GM approved, given to another player's character, merges back on Undo, approved.
-//   8. A one-off dropped from a draft that the GM approved since comes back on the player's Undo waiting for the GM.
+//   8. A one-off dropped from a draft that the GM approved since comes back approved on the player's Undo.
 //   9. While the draft still waits, the dropped one-off comes back approved, as before.
 //   10. A one-off the GM approved, dropped from an approved character, comes back approved on the player's Undo.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -26,14 +26,11 @@ import { addItem, moveItem, removeItem, type CarrierRef } from '../../src/module
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
-let original: unknown;
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
 async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I) {
   return runCommand(registry, asDb(person), (await loadCurrentUser(asDb(person))) as CurrentUser, command, input);
 }
-const settle = async (settings: Record<string, unknown>) =>
-  must(await world.admin.from('campaigns').update({ settings: { ...(original as object), ...settings } }).eq('id', world.campaignId).select('id'));
 const carrierOf = (actorId: string, ownerUserId: string): CarrierRef => ({ campaignId: world.campaignId, actorId, locationId: null, ownerUserId, archived: false });
 const wren = () => carrierOf(world.wrenId, world.playerA.id);
 const ash = () => carrierOf(world.ashId, world.playerB.id);
@@ -58,34 +55,42 @@ const lastMove = async (by: Person) =>
     .id as string;
 const undo = (person: Person, eventId: string, author: Person) => as(person, undoChange, { campaignId: world.campaignId, eventId, authorUserId: author.id });
 
-/** A one-off on a new draft of player A's (approved, the draft covering it), moved whole to Wren (waiting again). */
+/** A one-off on a new draft of player A's (approved, the draft covering it), moved whole to Wren (approved still). */
 async function movedOffDraft(draftName: string, itemName: string) {
   const draft = await draftOf(draftName);
   const line = await oneOff(world.playerA, carrierOf(draft.id, world.playerA.id), itemName);
   expect(await lineOf(line.id)).toMatchObject({ approval: 'approved' });
   expect(await as(world.playerA, moveItem, { line, to: wren(), qty: 1, of: 1 })).toMatchObject({ ok: true });
-  expect(await lineOf(line.id)).toMatchObject({ actor_id: world.wrenId, approval: 'pending' });
+  expect(await lineOf(line.id)).toMatchObject({ actor_id: world.wrenId, approval: 'approved' });
   return { draft, line, moved: await lastMove(world.playerA) };
+}
+/** The same, as a move of before #1825 left it: the item waits on Wren, and the move's own line says so. */
+async function movedOffDraftBefore(draftName: string, itemName: string) {
+  const made = await movedOffDraft(draftName, itemName);
+  const line = must(await world.admin.from('events').select('before, after').eq('id', made.moved).single()) as { before: object; after: object };
+  must(await world.admin.from('inventory_lines').update({ approval: 'pending' }).eq('id', made.line.id).select('id'));
+  // The move was the line's last change then: the log keeps no line of this set-up.
+  must(await world.admin.from('events').delete().eq('target_id', made.line.id).eq('type', 'inventory_lines.update').select('id'));
+  must(await world.admin.from('events').update({ before: { ...line.before, approval: 'approved' }, after: { ...line.after, approval: 'pending' } }).eq('id', made.moved).select('id'));
+  return made;
 }
 
 beforeAll(async () => {
   world = await buildWorld();
-  original = must(await world.admin.from('campaigns').select('settings').eq('id', world.campaignId).single()).settings;
 }, 300_000);
 afterAll(async () => {
-  await settle({});
   await tearDownWorld(world);
 }, 60_000);
 
 describe('the Undo of a one-off moved off a character that was approved since', () => {
-  it("1. the player's Undo puts it back waiting for the GM, not approved", async () => {
+  it("1. the player's Undo puts it back approved", async () => {
     const { draft, line, moved } = await movedOffDraft('Marram', 'A heron feather quill');
     await approve(draft);
     expect(await undo(world.playerA, moved, world.playerA)).toMatchObject({ ok: true });
-    expect(await lineOf(line.id)).toMatchObject({ actor_id: draft.id, approval: 'pending' });
+    expect(await lineOf(line.id)).toMatchObject({ actor_id: draft.id, approval: 'approved' });
   });
 
-  it('2. moved between two of the player\'s drafts, the first approved since, it comes back waiting', async () => {
+  it('2. moved between two of the player\'s drafts, the first approved since, it comes back approved', async () => {
     const first = await draftOf('Sorrel');
     const second = await draftOf('Yarrow');
     const line = await oneOff(world.playerA, carrierOf(first.id, world.playerA.id), 'A cracked moonstone');
@@ -94,32 +99,30 @@ describe('the Undo of a one-off moved off a character that was approved since', 
     const moved = await lastMove(world.playerA);
     await approve(first);
     expect(await undo(world.playerA, moved, world.playerA)).toMatchObject({ ok: true });
-    expect(await lineOf(line.id)).toMatchObject({ actor_id: first.id, approval: 'pending' });
+    expect(await lineOf(line.id)).toMatchObject({ actor_id: first.id, approval: 'approved' });
   });
 
-  it('3. while the character still waits, the Undo puts it back approved, as before', async () => {
+  it('3. while the character still waits, the Undo puts it back approved', async () => {
     const { draft, line, moved } = await movedOffDraft('Hawkbit', 'A tin of lamp soot');
     expect(await undo(world.playerA, moved, world.playerA)).toMatchObject({ ok: true });
     expect(await lineOf(line.id)).toMatchObject({ actor_id: draft.id, approval: 'approved' });
   });
 
-  it("4. the GM's Undo of the move is unchanged: it comes back approved", async () => {
+  it("4. the GM's Undo of the move brings it back approved", async () => {
     const { draft, line, moved } = await movedOffDraft('Tansy', 'A frog-shaped button');
     await approve(draft);
     expect(await undo(world.gm, moved, world.playerA)).toMatchObject({ ok: true });
     expect(await lineOf(line.id)).toMatchObject({ actor_id: draft.id, approval: 'approved' });
   });
 
-  it("5. in a campaign whose one-offs need no approval, the player's Undo puts it back approved", async () => {
-    const { draft, line, moved } = await movedOffDraft('Vetch', 'A ball of waxed twine');
-    await approve(draft);
-    await settle({ oneOffApproval: false });
-    try {
-      expect(await undo(world.playerA, moved, world.playerA)).toMatchObject({ ok: true });
-      expect(await lineOf(line.id)).toMatchObject({ actor_id: draft.id, approval: 'approved' });
-    } finally {
-      await settle({});
-    }
+  it("5. one that waits since a move of before #1825 still waits after the player's Undo, unless its character does", async () => {
+    const seen = await movedOffDraftBefore('Vetch', 'A ball of waxed twine');
+    await approve(seen.draft);
+    expect(await undo(world.playerA, seen.moved, world.playerA)).toMatchObject({ ok: true });
+    expect(await lineOf(seen.line.id)).toMatchObject({ actor_id: seen.draft.id, approval: 'pending' });
+    const covered = await movedOffDraftBefore('Burnet', 'A reed pen');
+    expect(await undo(world.playerA, covered.moved, world.playerA)).toMatchObject({ ok: true });
+    expect(await lineOf(covered.line.id)).toMatchObject({ actor_id: covered.draft.id, approval: 'approved' });
   });
 });
 
@@ -155,11 +158,11 @@ describe('the Undo of a one-off dropped from a draft', () => {
     return { draft, line, dropped };
   }
 
-  it('8. once the GM approves the draft, the player\'s Undo brings it back waiting for the GM', async () => {
+  it('8. once the GM approves the draft, the player\'s Undo brings it back approved', async () => {
     const { draft, line, dropped } = await droppedFromDraft('Pennywort', 'A snail-shell whistle');
     await approve(draft);
     expect(await undo(world.playerA, dropped, world.playerA)).toMatchObject({ ok: true });
-    expect(await lineOf(line.id)).toMatchObject({ actor_id: draft.id, approval: 'pending' });
+    expect(await lineOf(line.id)).toMatchObject({ actor_id: draft.id, approval: 'approved' });
   });
 
   it('9. while the draft still waits, the Undo brings it back approved, as before', async () => {

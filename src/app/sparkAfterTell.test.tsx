@@ -5,11 +5,12 @@
 // never hidden.
 //   Purpose:
 //   1. Hidden: Sam's row and sheet of the untold ring show no spark and no "Magic"; the GM's own Pack shows the spark.
-//   2. Told: once the GM tells "magic", Sam's row and sheet show the spark and "Magic", and they stay with the true name
-//      told too.
+//   2. Told: once the GM tells "magic", Sam's row and sheet show the spark and the sheet says "Magic", and the spark
+//      stays with the true name told too.
 //   3. Shut again: with the true name told and the spark shut (B5, B6), Sam's row and sheet lose the spark.
 //   4. Never hidden: the willow wand shows the spark to Sam on its row and its sheet, with no telling.
 //   5. The Party stash's rows read the same rule: the untold ring in the stash has no spark for Sam; told, it has one.
+//      The GM's row there has its true name and the spark, as on the GM's own Pack.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -88,7 +89,7 @@ beforeEach(() => {
   forgetFileLinks();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
   campaign = world.addCampaign('The Reed Marches', gm);
@@ -174,6 +175,7 @@ describe('MG-4: the spark only after the GM tells it', () => {
     expect(hasSpark(row)).toBe(false);
     expect(row.textContent).not.toMatch(/Magic/);
     expect(hasSpark(await sheetHeading(user, /^Plain silver ring/))).toBe(false);
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/Magic/);
     cleanup();
 
     user = await openAsGm();
@@ -187,8 +189,8 @@ describe('MG-4: the spark only after the GM tells it', () => {
     let user = await openAsSam();
     let row = await rowOf(/^Plain silver ring/);
     expect(hasSpark(row)).toBe(true);
-    expect(row.textContent).toMatch(/Magic/);
     expect(hasSpark(await sheetHeading(user, /^Plain silver ring/))).toBe(true);
+    expect(within(screen.getByRole('dialog')).getByText('Magic.')).toBeTruthy();
     cleanup();
 
     await tell('name');
@@ -205,23 +207,24 @@ describe('MG-4: the spark only after the GM tells it', () => {
     expect(hasSpark(row)).toBe(false);
     expect(row.textContent).not.toMatch(/Magic/);
     expect(hasSpark(await sheetHeading(user, /^Ring of the still pool/))).toBe(false);
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/Magic/);
   });
 
   it('never hidden: the willow wand shows the spark to Sam on its row and its sheet', async () => {
     const user = await openAsSam();
     const row = await rowOf(/^Willow wand/);
     expect(hasSpark(row)).toBe(true);
-    expect(row.textContent).toMatch(/Magic/);
     expect(hasSpark(await sheetHeading(user, /^Willow wand/))).toBe(true);
+    expect(within(screen.getByRole('dialog')).getByText('Magic.')).toBeTruthy();
   });
 
   it('the Party stash’s rows read the same rule: untold, no spark for Sam; told, the spark', async () => {
     Object.assign(ring(), { actor_id: null, location_id: `location-stash-${campaign}` });
-    /** Sam opens the Party stash's own screen from his Pack. */
+    /** Sam opens the Party stash over his Pack. */
     const openStash = async () => {
       const user = await openAsSam();
       await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
-      return within(await screen.findByRole('region', { name: 'Party Stash' }));
+      return within(await screen.findByRole('dialog', { name: 'Party Stash' }));
     };
     let stash = await openStash();
     expect(hasSpark(await stash.findByRole('button', { name: /^Plain silver ring/ }))).toBe(false);
@@ -230,5 +233,13 @@ describe('MG-4: the spark only after the GM tells it', () => {
     Object.assign(ring(), { revealed_fields: ['magic'] });
     stash = await openStash();
     await waitFor(async () => expect(hasSpark(await stash.findByRole('button', { name: /^Plain silver ring/ }))).toBe(true));
+  });
+
+  it('the Party stash’s row of the untold ring gives the GM its true name and the spark', async () => {
+    Object.assign(ring(), { actor_id: null, location_id: `location-stash-${campaign}` });
+    const user = await openAsGm();
+    await user.click(within(screen.getByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Party Stash' }));
+    const stash = within(await screen.findByRole('dialog', { name: 'Party Stash' }));
+    expect(hasSpark(await stash.findByRole('button', { name: /^Ring of the still pool/ }))).toBe(true);
   });
 });

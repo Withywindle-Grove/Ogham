@@ -1,0 +1,5 @@
+- 2026-12-26 — [items] A weapon's minus that its figures leave out keeps its "Bonus −1" line in the item's pop-up (#1887; a fault, F-038 corrected) — The line folds into the attack figures only when they count it, and they leave a visible minus out: it showed nowhere.
+- 2026-12-26 — [items] On the new Pack page the row that the player reads stays in its place when a find arrives or goes (#1887; p45-19 holds for the new page) — The new page had lost it: the find's card and row pushed the list down.
+- 2026-12-26 — [ui] A phone on its side has Log as its last tab, as a phone held upright (#1887; a phone layout, so Claude's to approve) — Its bar lost Log with the Scene's header (#1670), and neither ≡ nor ⋯ had it: the log could not be opened.
+- 2026-12-26 — [ui] The View band under the Scene's header is cut to the screen's width (#1887; M3k holds) — A long name made the bar wider than a tablet and pushed the day, ⋯ and Urgent off the screen.
+- 2026-12-26 — [items] The Party Stash’s rows have the spark by the page’s own rule, and give the GM the true name (#1887; MG-4, K22e hold) — The new stash had lost both.

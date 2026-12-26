@@ -7,7 +7,8 @@ import './parts.css';
 import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
-import { Embers, type EmberKind } from './Embers.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
+import { Embers, embersAsCounts } from './Embers.tsx';
 
 // Every screen imports these parts, so a busy button ignores a second tap everywhere (never disabled, 06).
 installBusyGuard();
@@ -50,7 +51,7 @@ export function WarningLine({ children }: { children: ReactNode }) {
   return (
     <span className="warning-line">
       <WarningSign />
-      <span>{children}</span>
+      <span>{typeof children === 'string' ? plainLinks(children) : children}</span>
     </span>
   );
 }
@@ -262,8 +263,9 @@ export function ButtonRow<T extends string>({
  * tappable (never greyed): at a limit it never calls `onChange` (#1474), and `onLimit` (bq3-4; required) says why (`LimitStepper` does it for a caller with no form of its own).
  * Variant **figure stepper** (G-208, ex-3; mockup december/29 X1–X5): `figure` shows what the count makes in the
  * middle (a skill's figure in its pack's style, "2-in-6", "5+") in place of the count itself; the count still steps.
+ * Variant **changed** (#1844; page 99, 99-P28, P29): `was`, the figure before, struck through, and the new one in the accent.
  */
-export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
+export function Stepper({ label, value, min, max, onChange, onLimit, figure, was, fromPlus = false }: {
   label: string;
   value: number;
   min: number;
@@ -273,22 +275,45 @@ export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
   onLimit: (side: 'min' | 'max') => void;
   /** The figure variant: the words shown between − and + in place of the count. */
   figure?: string;
+  /** The changed variant: the figure before this one. */
+  was?: string;
+  /** Variant "From a plus" (100-P21): at 0 it is the + alone, "Add <label>"; the count and − come with the first tap. */
+  fromPlus?: boolean;
 }) {
+  const plus = useRef<HTMLButtonElement>(null);
+  const alone = fromPlus && value === 0;
   const step = (by: number) => {
     if (by < 0 && value <= min) return onLimit('min');
     if (by > 0 && value >= max) return onLimit('max');
-    onChange(Math.min(max, Math.max(min, value + by)));
+    const next = Math.min(max, Math.max(min, value + by));
+    // The − goes with the last one: the focus stays on the row, on its +.
+    if (fromPlus && next === 0) plus.current?.focus({ preventScroll: true });
+    onChange(next);
   };
   return (
-    <div className={figure === undefined ? 'stepper' : 'stepper stepper--figure'} role="group" aria-label={label}>
+    <div className={`stepper${figure === undefined ? '' : ' stepper--figure'}${fromPlus ? ' stepper--from-plus' : ''}${alone ? ' stepper--alone' : ''}`} role="group" aria-label={label}>
       {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
-      <button type="button" className="stepper__step" aria-label={`Less ${label}`} onClick={() => step(-1)}>
-        <Icon name="minus" size={20} />
-      </button>
-      <output className="stepper__value" aria-live="polite">
-        {figure ?? value}
-      </output>
-      <button type="button" className="stepper__step" aria-label={`More ${label}`} onClick={() => step(1)}>
+      {!alone && (
+        <>
+          <button type="button" className="stepper__step" aria-label={`Less ${label}`} onClick={() => step(-1)}>
+            <Icon name="minus" size={20} />
+          </button>
+          <output className="stepper__value" aria-live="polite">
+            {was === undefined ? (
+              (figure ?? value)
+            ) : (
+              <>
+                <s className="stepper__was">
+                  <span className="visually-hidden">was </span>
+                  {was}
+                </s>{' '}
+                <span className="stepper__now">{figure ?? value}</span>
+              </>
+            )}
+          </output>
+        </>
+      )}
+      <button ref={plus} type="button" className="stepper__step" aria-label={`${alone ? 'Add' : 'More'} ${label}`} onClick={() => step(1)}>
         <Icon name="plus" size={20} />
       </button>
     </div>
@@ -311,6 +336,7 @@ export function TypedStepper({
   wide = false,
   describedBy,
   average = false,
+  joined = false,
 }: {
   id?: string;
   label: string;
@@ -324,11 +350,13 @@ export function TypedStepper({
   wide?: boolean;
   /** The average stepper's untouched look (final drafts A5): the number in the lighter weight, muted. */
   average?: boolean;
+  /** Variant **joined** (page 100, 100-P23): −, the number and + inside one edge, as wide as its caller makes it. */
+  joined?: boolean;
 }) {
   return (
     // No group name of its own: the box already carries `label`, and a second element named the same would make
     // "the field labelled Muscle" ambiguous (the caller's tile or row names the group).
-    <span className="typed-stepper">
+    <span className={joined ? 'typed-stepper typed-stepper--joined' : 'typed-stepper'}>
       {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
       <button type="button" className="button-secondary typed-stepper__step" aria-label={`Lower ${label}`} onClick={() => onStep(-1)}>
         <Icon name="minus" size={20} />
@@ -627,19 +655,23 @@ export function PinnedBox({ block = false, children }: { block?: boolean; childr
 /**
  * **Pin star** (plan C; dec-13 C8): the pin in the head of a thing's sheet beside ✕, a toggle: empty "Pin to top",
  * filled and washed "Unpin" (`aria-pressed`). An item's, a trait's and a spell's (the Magic tab, pss-6) sheet.
+ * Variant **plain** (page 104): a spell's and a power's, in its row and its pop-up: filled in the accent with no wash,
+ * else a muted outline.
  */
-export function PinStar({ pinned, onToggle, name, of, className }: {
+export function PinStar({ pinned, onToggle, name, of, plain = false, className }: {
   pinned: boolean;
   onToggle: () => void;
   /** The thing's name, where several stars share a screen (the Pack tab's rows, LR-6): "Pin Flask of oil". */
   name?: string;
   /** The thing's name in the label, where stars stand in a list ("Pin Mend wounds to top"; RC-5). */
   of?: string;
+  /** The Magic tab's star: no wash. */
+  plain?: boolean;
   className?: string;
 }) {
   const label = name ? `${pinned ? 'Unpin' : 'Pin'} ${name}` : of ? (pinned ? `Unpin ${of}` : `Pin ${of} to top`) : pinned ? 'Unpin' : 'Pin to top';
   return (
-    <button type="button" className={className ? `close-button pin-star ${className}` : 'close-button pin-star'} aria-pressed={pinned} aria-label={label} onClick={onToggle}>
+    <button type="button" className={['close-button pin-star', plain && 'pin-star--plain', className].filter(Boolean).join(' ')} aria-pressed={pinned} aria-label={label} onClick={onToggle}>
       <Icon name={pinned ? 'star-filled' : 'star'} size={22} />
     </button>
   );
@@ -1473,7 +1505,7 @@ export function OptionRow({
           {name}
           {marks && <span className="option-row__marks"> {marks}</span>}
         </span>
-        {summary && <span className="option-row__summary">{summary}</span>}
+        {summary && <span className="option-row__summary">{plainLinks(summary)}</span>}
         {notAllowed && (
           <span className="option-row__not-allowed">
             <strong>
@@ -1690,6 +1722,14 @@ export function SkillGrid({ skills, onOpen }: { skills: { key: string; name: str
   );
 }
 
+/** One part of a figure's breakdown. */
+export interface BreakdownRow {
+  label: string;
+  value: string;
+  /** Typed in Edit, or the setting's own figure under it, which reads quietly (99-P35). Either may be words, so it wraps. */
+  typed?: 'over' | 'given';
+}
+
 /**
  * A figure's breakdown in its pop-up (sr-8): one row per part, its name and its number ("Melee · STR +0 · 19"); with
  * descending AC the to-hit row (the d20 roll needed by the target's AC, the printed sheet's matrix); then where it
@@ -1704,7 +1744,7 @@ export function Breakdown({
   ending,
   empty,
 }: {
-  rows?: { label: string; value: string }[];
+  rows?: BreakdownRow[];
   lines?: readonly string[];
   toHit?: { ac: number; roll: number }[] | null;
   ending?: string;
@@ -1716,9 +1756,9 @@ export function Breakdown({
       {rows.length > 0 ? (
         <dl className="breakdown">
           {rows.map((row) => (
-            <div key={row.label} className="breakdown__row">
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
+            <div key={row.label} className={row.typed ? `breakdown__row breakdown__row--${row.typed}` : 'breakdown__row'}>
+              <dt>{plainLinks(row.label)}</dt>
+              <dd>{plainLinks(row.value)}</dd>
             </div>
           ))}
         </dl>
@@ -1727,7 +1767,7 @@ export function Breakdown({
       )}
       {lines.map((line, i) => (
         <p key={`${i}:${line}`} className="reading">
-          {line}
+          {plainLinks(line)}
         </p>
       ))}
       {toHit && toHit.length > 0 && (
@@ -1757,7 +1797,7 @@ export function Breakdown({
           </div>
         </div>
       )}
-      {ending && <p className="reading auth__meta">{ending}</p>}
+      {ending && <p className="reading auth__meta">{plainLinks(ending)}</p>}
     </>
   );
 }
@@ -1847,12 +1887,13 @@ function useTileColumns(labels: string[], max: number) {
  * Scores on the full sheet (plan m5b-players-screens-standard D): the **Score tile** variant of the vitals tile, one per
  * ability in the pack's order, the ability's full name (the 2026-11-09 ruling, gate finding F8), the score and its
  * modifier under it; three to a row, so six sit in two rows at 375 px, two to a row when a name's longest word wouldn't
- * fit three across (never a word broken). A tap opens its breakdown sheet.
+ * fit three across (never a word broken). A tap opens its breakdown sheet. `across`: more to a row where the page has the
+ * room (six on an upright tablet, 99-U1).
  */
-export function ScoreRow({ scores, onOpen }: { scores: { key: string; name: string; value: string; modifier?: string; modifierSaid?: string }[]; onOpen: (key: string) => void }) {
+export function ScoreRow({ scores, onOpen, across = 3 }: { across?: number; scores: { key: string; name: string; value: string; modifier?: string; modifierSaid?: string }[]; onOpen: (key: string) => void }) {
   const { ref, style } = useTileColumns(
     scores.map((s) => s.name),
-    3,
+    across,
   );
   return (
     <div ref={ref} className="score-row" style={style}>
@@ -1878,12 +1919,14 @@ export function ScoreRow({ scores, onOpen }: { scores: { key: string; name: stri
  * phone, fewer and even (three and two) when a label's longest word wouldn't fit (never a word broken). A tap opens its
  * breakdown sheet. Under a figure, a line a bonus that holds at times (`atTimes`, pp-24), heard in the tile's label
  * ("Fever 13, 11 against venom"); only the labels set the columns, so a long at-times line never drops the row from
- * five across (ruling 7: it breaks inside a word instead).
+ * five across (ruling 7: it breaks inside a word instead). `across`: fewer to a row, from the start (three on the Player
+ * page's phone and with larger text, 99-Q2). `setting`: the setting's own figure under one typed in Edit, "setting 11"
+ * (99-P35).
  */
-export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string; name: string; value: string; atTimes?: readonly AtTimesLine[] }[]; onOpen: (key: string) => void }) {
+export function SaveRow({ saves, onOpen, across = 5 }: { across?: number; saves: { key: string; short: string; name: string; value: string; setting?: string; atTimes?: readonly AtTimesLine[] }[]; onOpen: (key: string) => void }) {
   const { ref, style } = useTileColumns(
     saves.map((s) => s.short),
-    5,
+    across,
   );
   return (
     <div ref={ref} className="save-tiles" style={style}>
@@ -1893,9 +1936,10 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
           small
           label={save.short}
           value={save.value}
+          {...(save.setting === undefined ? {} : { caption: `setting ${save.setting}` })}
           atTimes={save.atTimes}
           onTap={() => onOpen(save.key)}
-          tapLabel={`${save.name} ${save.value}${atTimesHeard(save.atTimes)}: where it comes from`}
+          tapLabel={`${save.name} ${save.value}${save.setting === undefined ? '' : `, setting ${save.setting}`}${atTimesHeard(save.atTimes)}: where it comes from`}
         />
       ))}
     </div>
@@ -1907,10 +1951,12 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
  * app's one uses mark (plain `Embers`, lsc-6), an ember a use left, a cold ring a use spent, past five "×N" of each. The
  * embers together are one 44 px button that marks a use; the rings together are another that gives one back: so the marks
  * stand as close as on a row, and each target keeps its size. No count in words on screen: a screen reader hears it.
+ * Where the marks are counts, each button's name holds the count it shows ("Use Ember ward, ×4 left"; #2210).
  */
 export function UseDots({ name, uses, spent, onChange }: { name: string; uses: number; spent: number; onChange: (spent: number) => void }) {
   const left = Math.max(0, uses - spent);
   const cold = uses - left;
+  const counts = embersAsCounts(uses);
   const group = useRef<HTMLSpanElement>(null);
   const tapped = useRef<HTMLButtonElement | null>(null);
   // The last ember's (or ring's) button goes with it: a keyboard's place that went with that button moves to the one
@@ -1926,145 +1972,16 @@ export function UseDots({ name, uses, spent, onChange }: { name: string; uses: n
   return (
     <span ref={group} className="use-dots" role="group" aria-label={`${name}: ${left} of ${uses} left`}>
       {left > 0 && (
-        <button type="button" className="use-dots__left" aria-label={`Use ${name}`} onClick={(e) => change(e.currentTarget, spent + 1)}>
+        <button type="button" className="use-dots__left" aria-label={counts ? `Use ${name}, ×${left} left` : `Use ${name}`} onClick={(e) => change(e.currentTarget, spent + 1)}>
           <Embers left={left} spent={0} of={uses} kind="plain" />
         </button>
       )}
       {cold > 0 && (
-        <button type="button" className="use-dots__spent" aria-label={`Give back a use of ${name}`} onClick={(e) => change(e.currentTarget, spent - 1)}>
+        <button type="button" className="use-dots__spent" aria-label={counts ? `Give back a use of ${name}, ×${cold} used` : `Give back a use of ${name}`} onClick={(e) => change(e.currentTarget, spent - 1)}>
           <Embers left={0} spent={cold} of={uses} kind="plain" />
         </button>
       )}
     </span>
-  );
-}
-
-/** One ready spell on the Magic tab (mm-1): one row a spell at its level, whatever the times it is ready. */
-export interface ReadySpellRow {
-  key: string;
-  name: string;
-  /** Its duration and range, worked out for the caster ("6 turns, 30 ft"). */
-  line?: string;
-  /** How many castings it was prepared with; a spell prepared once has no dots (mm-1). */
-  times: number;
-  /** How many castings are left: none left, it is crossed out and says "Cast". */
-  left: number;
-  /**
-   * The times are an always-ready glimmer's uses a day (MG3, 68-A4): a dot each, even one, read aloud "2 of 3 left
-   * today".
-   */
-  usesADay?: boolean;
-  /**
-   * A reversible spell's other way (loop 9a, RC-5; 84-B1): its reversed name and when the way is chosen
-   * (`magicTabView`'s `reverse`). Chosen at the cast, the line under the name starts "⇄ or <name>, chosen at the cast".
-   */
-  reverse?: { name: string; at: 'cast' | 'memorise' } | null;
-}
-
-/**
- * The line a reversible spell shows under its name (84-B1): "⇄ or Open wounds, chosen at the cast" for a spell whose way
- * is chosen at the cast; none for one chosen when memorised (loop 9b stores that way and says it) or with no reversed name.
- */
-const otherWayLine = (reverse: ReadySpellRow['reverse']) => (reverse && reverse.at === 'cast' && reverse.name ? `⇄ or ${reverse.name}, chosen at the cast` : '');
-
-/**
- * One spell level on the Magic tab (mm-1, mp-20; mockup magic/04, approved 2026-11-10): the level line ("Level 1, 2 a
- * day"), then a row a ready spell: its name, with a dot for each casting when it was prepared more than once, or for
- * each use a day of an always-ready glimmer (MG3, 68-A4) (the use pips, the castings left filled, the cast ones
- * hollow), its duration and range under it, and **Cast** while a casting
- * is left. With none left the name is crossed out and the line says "Cast" in words, never colour alone, and the row
- * sinks below the others (06). Anywhere on the row but Cast opens the spell's rules.
- *
- * Loop 9a (RC-5; 84-A1, 84-B1, 84-L1, 84-M, approved 2026-12-10): the marks are embers in the caster's colour (`kind`)
- * in place of the use pips; each row starts with the pin star the caller gives (`star`); a reversible spell chosen at
- * the cast says its other way before its facts ("⇄ or Open wounds, chosen at the cast, instant, touch"; a comma for the
- * drawn middle dot, words rule 11).
- */
-export function SpellLevel({
-  level,
-  title = `Level ${level}`,
-  slots,
-  atWill = false,
-  fold,
-  spells,
-  kind = null,
-  star,
-  titleHidden = false,
-  onOpen,
-  onCast,
-}: {
-  /**
-   * The heading for a screen reader only (variant **heading hidden**; #1133 B, M5; Francis, 2026-12-17: the Magic tab's
-   * "In memory today" tile already shows each level and its count, top left). An at-will group keeps its heading in
-   * sight: that tile leaves it out.
-   */
-  titleHidden?: boolean;
-  /** The caster's kind, the embers' colour (mt-25): arcane blue, divine gold; null the muted ink. */
-  kind?: EmberKind;
-  /** The pin star at a row's start, by the row's key (the built `EntryPinStar`; mt-38 finding 5). None: no star. */
-  star?: (key: string) => ReactNode;
-  level: number;
-  /** The level's words: the list's own where it names the level (lv-1, pf-22; `levelWord`'s 'title'), else "Level N". */
-  title?: string;
-  /** The caster's spells a day at this level; 0 says only the level (a spell ready where the slots give none, level 0 too). */
-  slots: number;
-  /** An always-ready cantrip group with no uses a day (MG2; mg-10, 68-A1): headed "<word>, at will", never a count a day. */
-  atWill?: boolean;
-  /** Rows shown before the rest fold behind "N more" (the sheet's fold, `MAGIC_FOLD`; 68-D1); none: never folds. */
-  fold?: number;
-  spells: readonly ReadySpellRow[];
-  onOpen: (key: string) => void;
-  onCast: (key: string) => void;
-}) {
-  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
-  const [unfolded, setUnfolded] = useTabState(false);
-  const all = [...spells.filter((s) => s.left > 0), ...spells.filter((s) => s.left <= 0)];
-  const folded = fold !== undefined && !unfolded && all.length > fold;
-  const ordered = folded ? all.slice(0, fold) : all;
-  // Level 0 is "Level 0" like any other unless the list names it: the app writes no game's word (hard rule 2; lv-1).
-  const heading = atWill ? `${title}, at will` : slots > 0 ? `${title}, ${slots} a day` : title;
-  return (
-    <section className="spell-level" aria-label={heading}>
-      {/* An at-will group keeps its heading in sight: "In memory today" leaves it out (#1133 B, M5 review). */}
-      <h3 className={titleHidden && !atWill ? 'visually-hidden' : 'spell-level__title'}>{heading}</h3>
-      <RowList>
-        {ordered.map((spell) => {
-          const spent = spell.left <= 0;
-          const dots = !spent && (spell.times > 1 || !!spell.usesADay);
-          const sub = [otherWayLine(spell.reverse), spell.line ?? ''].filter(Boolean).join(', ');
-          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left${spell.usesADay ? ' today' : ''}` : '', spent ? 'cast' : sub].filter(Boolean).join(', ');
-          const start = star?.(spell.key);
-          if (spent)
-            return <ListRow key={spell.key} start={start} title={<s className="spell-level__cast">{spell.name}</s>} sub="Cast" openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
-          const title = (
-            <>
-              {spell.name}
-              {dots && <Embers left={spell.left} spent={spell.times - spell.left} kind={kind} />}
-            </>
-          );
-          return (
-            <ListRow
-              key={spell.key}
-              start={start}
-              title={title}
-              {...(sub ? { sub } : {})}
-              openLabel={said}
-              onOpen={() => onOpen(spell.key)}
-              action="Cast"
-              actionLabel={`Cast ${spell.name}`}
-              actionIcon="magic-palm"
-              onAction={() => onCast(spell.key)}
-            />
-          );
-        })}
-      </RowList>
-      {folded && (
-        // The sheet's fold (MagicBlock; critique 3 "A"): a small secondary button opening the rest in place.
-        <button type="button" className="button-secondary button-secondary--small spell-level__fold" onClick={() => setUnfolded(true)}>
-          {`${all.length - ordered.length} more`}
-        </button>
-      )}
-    </section>
   );
 }
 
@@ -2160,7 +2077,7 @@ export function DamagePad({
 
 /** One line of guidance at the top of a guided step (the named exception to "no explanations on screen"). */
 export function GuidedInstruction({ children }: { children: ReactNode }) {
-  return <p className="guided-instruction">{children}</p>;
+  return <p className="guided-instruction">{typeof children === 'string' ? plainLinks(children) : children}</p>;
 }
 
 /** "Step 3 of 8" above a guided step's title: only this character's steps count (05, M5b step 0). */
@@ -2208,7 +2125,7 @@ export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }:
           {help ? (
             help.split(/\n\s*\n/).map((paragraph, n) => (
               <p key={n} className="help-choose__text">
-                {paragraph}
+                {plainLinks(paragraph)}
               </p>
             ))
           ) : withBlurbs.length === 0 ? null : (
@@ -2216,7 +2133,7 @@ export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }:
               {withBlurbs.map((c) => (
                 <li key={c.name} className="help-choose__choice">
                   <span className="help-choose__name">{c.name}</span>
-                  <span className="help-choose__blurb">{c.blurb}</span>
+                  <span className="help-choose__blurb">{plainLinks(c.blurb)}</span>
                 </li>
               ))}
             </ul>

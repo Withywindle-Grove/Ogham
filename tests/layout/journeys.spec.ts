@@ -68,8 +68,8 @@ const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowne
 const NOTICES_TAP = 1;
 const notices = (page: Page) => page.getByRole('button', { name: /^Notices, \d+ waiting$/ });
 
-async function playerScreen(page: Page) {
-  await page.goto('/layout.html?as=player');
+async function playerScreen(page: Page, flags = '') {
+  await page.goto(`/layout.html?as=player${flags}`);
   await campaignRow(page).click();
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens' }).first()).toBeVisible();
 }
@@ -90,7 +90,7 @@ async function gmScene(page: Page, session = false) {
 }
 
 async function pack(page: Page) {
-  await playerScreen(page);
+  await playerScreen(page, '&new=pack');
   await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeVisible();
 }
@@ -160,14 +160,14 @@ for (const size of [
     });
 
     test('5. Light a torch (player): 1–2 taps, 0 screen changes', async ({ page }) => {
-      // Light (M5 step 7; lsc-3, page 91, 91-R2): Wren carries one light, rushlights, so it's two taps: the light
-      // tile's ring, then the pop-up's Light row (the pop-up is no screen change).
-      await playerScreen(page);
+      // Light (M5 step 7; lsc-3, page 91, 91-R2), on the new Player tab (page 99): Wren carries one light, rushlights, so
+      // it's two taps: the light tile's ring, then the row "Light Rushlight" of "Light which?" (the pop-up is no screen change).
+      await playerScreen(page, '&new=player');
       const journey = new Journey(page);
       await journey.start();
       const tile = page.locator('.player-tiles__light');
       await journey.tap(tile.getByRole('button', { name: /^Light / }));
-      await journey.tap(page.getByRole('dialog').getByRole('button', { name: 'Light', exact: true }));
+      await journey.tap(page.getByRole('dialog', { name: 'Light which?' }).getByRole('button', { name: /^Light Rushlight/ }));
       // Once lit, the light stays in its tile with no Light heading, its 6 turns inside the ring.
       await expect(tile.locator('.light-ring__figure')).toHaveText('6');
       // No toast any more (#1337): the lit ring is the answer; Undo is the log's.
@@ -181,13 +181,14 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Chalk/ }));
-      await journey.tap(page.getByRole('button', { name: 'Give to' }));
+      await journey.tap(page.getByRole('button', { name: 'Give Chalk' }));
       // The Party Stash has its own button (97-G27, #1672), so nobody needs choosing.
       await journey.tap(page.getByRole('dialog', { name: 'Give the Chalk' }).getByRole('button', { name: 'Send to party stash' }));
-      // It's left the pack; the Pack's Party Stash tile (K11; LR-6) counts one more.
+      // It's left the pack, and it stands in the Party Stash.
       await expect(page.getByRole('button', { name: /^Chalk/ })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Party Stash: 2 things/ })).toBeVisible();
       journey.expectWithin({ taps: 4, screens: 1 });
+      await page.getByRole('button', { name: 'Party Stash' }).click();
+      await expect(page.getByRole('dialog', { name: 'Party Stash' }).getByRole('button', { name: /^Chalk/ })).toBeVisible();
     });
 
     test('6b. Give part of a stack to someone (player): 5 taps, 1 screen change', async ({ page }) => {
@@ -195,7 +196,7 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Reed arrows/ }));
-      await journey.tap(page.getByRole('button', { name: 'Give to' }));
+      await journey.tap(page.getByRole('button', { name: 'Give Reed arrows' }));
       const give = page.getByRole('dialog', { name: /^Give Reed arrows/ });
       await journey.tap(give.getByRole('button', { name: 'Lower How many' }));
       await journey.tap(give.getByRole('radio', { name: 'Ash' }));

@@ -19,7 +19,7 @@ export function LinkInText({ text, canOpen, onOpen }: { text: string; canOpen: (
         if (!link || !canOpen(link)) return <Fragment key={i}>{part.text}</Fragment>;
         return (
           <TextLink key={i} onOpen={() => onOpen(link)}>
-            {part.text}
+            <span className="link-in-text__words">{part.text}</span>
           </TextLink>
         );
       })}

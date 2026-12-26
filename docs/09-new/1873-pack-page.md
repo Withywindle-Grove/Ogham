@@ -1,0 +1,2 @@
+- 2026-12-25 — [ui] The Pack page and the Hand row read one icon for an item's kind, `itemKindIcon` (#1873, technical, Claude's) — two lists would drift apart, and one thing would have two pictures on two tabs. The Hand row's arrows and plain gear change with it, to 100-P1's.
+- 2026-12-25 — [ui] The Pack page is drawn by `PlayerScreen` from its own parts, beside `PackScreen`, not inside it (#1873, technical, Claude's) — `PackScreen` is over the line limit and goes when the switch goes.

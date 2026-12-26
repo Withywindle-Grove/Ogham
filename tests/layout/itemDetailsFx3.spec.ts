@@ -4,11 +4,10 @@
 // bell with a long name whose two-word category ("magic-misc") the setting calls "Wondrous item". In a real browser at
 // 1180 × 820, the PC (1440) and 375, light and dark. Test pictures under test-results/layout-screens/fx3-*.png, to be
 // set beside the frames. Purposes, in plain words:
-//   67-7 B, 67-12 D. The Reed cutter's sheet has no "Part" and no "Replaces" row and prints no id. Since FX2-8 (#749;
-//        fx2-6, frames 72-B4 and B5) the Pack's pop-up reads the item's fields as words, with no Slot or Category row:
-//        "Weapon Reed cutter", then its Weight.
-//   67-7 C. The bell's long name wraps in the sheet's head, and its category reads the setting's word, "Gear Wondrous
-//        item" (fxl-5's word, in FX2-8's line).
+//   67-7 B, 67-12 D. The Reed cutter's pop-up on the new Pack page (100-P5) has no "Part", "Replaces", Slot or Category
+//        row and prints no id: its words alone, and its weight on its row.
+//   67-7 C. The bell's long name wraps in the pop-up's head; an icon says its type, and the raw category shows nowhere.
+//        Wren knows that it is magic, so "Magic." stands before its words (#2224).
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -25,46 +24,43 @@ const BELL = 'The Bell of the Nine Drowned Lock-keepers of the Lower Sluice';
 
 async function openSheet(page: Page, scheme: 'light' | 'dark', name: string): Promise<Locator> {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.goto('/layout.html?as=player&fx3=1');
+  await page.goto('/layout.html?as=player&new=pack&fx3=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
   await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
-  const sheet = page.getByRole('region', { name });
+  const sheet = page.getByRole('dialog', { name });
   await expect(sheet).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return sheet;
 }
 
-/** The sheet's field lines (FX2-8), label and words, in order. */
-const rowsOf = (sheet: Locator) => sheet.locator('.item-fields .book-line').evaluateAll((lines) => lines.map((l) => l.textContent ?? ''));
+/** The pop-up's lines of words, in order. */
+const rowsOf = (sheet: Locator) => sheet.locator('.item-popup__line').evaluateAll((lines) => lines.map((l) => l.textContent ?? ''));
 
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`an item's details in words (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
 
-      // Purpose: 67-7 B and 67-12 D, the Reed cutter's lines with no ids; FX2-8's "Weapon Reed cutter" and its Weight.
+      // Purpose: 67-7 B and 67-12 D, the Reed cutter's lines with no ids; its weight stands on its row (100-P1).
       test('no Part, no Replaces; the fields in words', async ({ page }) => {
         const sheet = await openSheet(page, scheme, 'Reed cutter');
-        // Since page 85 (85-B1; review of PR 1053, finding 3) the Weight leads the sheet in its facts line, not the lines.
-        expect(await rowsOf(sheet)).toEqual(['Weapon Reed cutter']);
-        await expect(sheet.locator('.pack__facts')).toContainText('Weight 30 coins');
-        // "Part" as a word: Move to's "Party stash" (LR-7) is not the pack's Part row.
+        expect(await rowsOf(sheet)).toEqual(['This weapon has no figures in the setting rules.', 'A hooked blade on a short haft.']);
+        await expect(page.locator('.thing-row').filter({ hasText: 'Reed cutter' }).locator('.thing-row__weight')).toHaveText(/30$/);
         await expect(sheet).not.toContainText(/\bPart\b|Replaces|Slot|Category|rz-arms-and-armour|rz-reed-hook|reed-hook-2/);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx3-${size.frame === '67-7' ? '67-7B' : size.frame}-${size.width}-${scheme}.png`, fullPage: true });
       });
 
-      // Purpose: 67-7 C, a long name and a two-word category, "Wondrous items", inside the sheet.
-      test('a long name and a two-word category stay inside the sheet', async ({ page }) => {
+      // Purpose: 67-7 C, a long name stays inside the pop-up; an icon says the type, and the raw category shows nowhere.
+      // "Magic." is said once, before its words (#2224).
+      test('a long name stays inside the sheet, and "Magic." is said once', async ({ page }) => {
         const sheet = await openSheet(page, scheme, BELL);
-        // Since page 85 (85-B1): the setting's name for the category stands as the facts line's Type (ruling 8 of
-        // sitting C on PR 1053), with the Weight, not as a Gear line.
-        expect(await rowsOf(sheet)).toEqual([]);
-        await expect(sheet.locator('.pack__facts')).toContainText('Weight 0 coins');
-        await expect(sheet.locator('.pack__facts')).toContainText('Type Wondrous items');
+        expect(await rowsOf(sheet)).toEqual(['Magic.', 'A green bronze bell no bigger than a thumb, worn on a cord.']);
+        await expect(sheet.locator('.thing-popup__icon')).toBeVisible();
+        await expect(sheet).not.toContainText('magic-misc');
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/fx3-${size.frame === '67-7' ? '67-7C' : `${size.frame}-messy`}-${size.width}-${scheme}.png`, fullPage: true });

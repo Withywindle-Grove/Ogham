@@ -18,6 +18,7 @@ import { loadTreasureSwitches, nextTreasureSwitch, setCarryingTreasure, type Tre
 import {
   carrierKey,
   lineKey,
+  living,
   loadCarriers,
   loadInventorySettings,
   mayChangeCarrier,
@@ -28,7 +29,9 @@ import {
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
 import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
-import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isSeparate, lightCarriesUse, possessive, shownName } from '../modules/inventory/packView.ts';
+import { campaignLoad, readCarried } from '../modules/inventory/carriedReading.ts';
+import { loadLimitScores, type LimitScores } from '../modules/inventory/limitScores.ts';
+import { atHandAction, atHandLines, countWords, inWeaponBlock, isSeparate, lightCarriesUse, possessive, shownName } from '../modules/inventory/packView.ts';
 import { PackAddItem } from './PackAddItem.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { forgetCampaignSetting, loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
@@ -56,6 +59,7 @@ import { useTabRef, useTabShowings, useTabShown, useTabState } from '../ui/tabSh
 import { itemCount } from './packHelpers.ts';
 import { CoinLine, PackDress, PackFoot, StashRow, WaitingCard } from './PackParts.tsx';
 import { StashScreen } from './StashScreen.tsx';
+import { WhoseRow } from './WhoseRow.tsx';
 import { overLimitWords, takeToast } from '../modules/inventory/stashTake.ts';
 import { OverLimitScope } from './GiveSheet.tsx';
 import { thingCount } from './stashWords.ts';
@@ -167,6 +171,7 @@ function PackTab({
   campaign,
   carrierId,
   onChanged,
+  onWhose,
   view = 'pack',
   side = null,
   weaponLine,
@@ -257,6 +262,8 @@ function PackTab({
   campaign: OpenCampaign;
   /** The character whose pack this is, or null for the Party stash (the GM's view from the console). */
   carrierId: string | null;
+  /** The new page's "Whose pack" (WhosePack.tsx, #1874): a character tapped there opens it, in place of this one. */
+  onWhose?: (actorId: string) => void;
   /** The whole Pack tab, or only the character's pinned items (At hand, on the Player screen). */
   view?: 'pack' | 'atHand';
   /** On a landscape tablet, the right-hand column: Add item opens there, beside the pack (M4 gate run). */
@@ -324,7 +331,7 @@ function PackTab({
   // A thing's sheet opened from its container's sheet (LR-7b, #1263; 85-B2): the container's sheet stays under it, and
   // closing the thing's comes back to it. Holds only while `open` is that thing, so any other change of `open` ends it.
   const [openFrom, setOpenFrom] = useTabState<{ container: string; thing: string } | null>(null);
-  // Add item's sheet (85-C1), and whether it opened on the make sheet from Make an item (85-A1, 85-D1).
+  // Add item's sheet (85-C1), and whether it opened on Custom item from Make an item (85-A1, 100-P23).
   const [adding, setAdding] = useTabState<NamedCarrier | null>(null);
   const [making, setMaking] = useTabState(false);
   const openAdding = (carrier: NamedCarrier, make = false) => {
@@ -447,10 +454,25 @@ function PackTab({
   // The carrier's own coin (FB-11), one weight a coin: as the store holds it, else this screen's own read; none when the
   // reader can't see it. Never the stash's coin: that is nobody's load.
   const coinOf = (actorId: string): Coins | null => (stored !== undefined ? (stored?.pack?.purses.get(actorId) ?? null) : read?.of === actorId ? read.coins : null);
+  // What holds each character's scores, asked only where a score moves the limit (#1872), again with each answer of the
+  // pack. The last read stays while the next is on its way or fails.
+  const [scores, setScores] = useState<LimitScores | null>(null);
+  const scoresAwaited = !!rules?.scoreLimit && scores === null;
+  useEffect(() => {
+    if (!rules?.scoreLimit) return;
+    let current = true;
+    loadLimitScores(db, campaign.id, rules).then(
+      (found) => current && found && setScores(found),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, campaign.id, rules, loaded]);
   const loadOf = (carrier: NamedCarrier | null, from = loaded): CarriedLoad => {
     if (!rules || !carrier?.actorId) return { mode: 'none' } as CarriedLoad;
-    const treasureOf: TreasureSwitch = from && from !== 'error' ? (from.treasure.get(carrier.actorId) ?? null) : null;
-    return carrierLoad(linesOf(carrier, from), carrier.actorId, rules, mode, treasureOf, coinOf(carrier.actorId));
+    const campaign = campaignLoad(rules, mode, from && from !== 'error' ? from.treasure : undefined);
+    return readCarried({ campaign, lines: linesOf(carrier, from), carrierId: carrier.actorId, purse: coinOf(carrier.actorId), scores: scores?.get(carrier.actorId) ?? null }).load;
   };
   const carried = loadOf(main);
   /** A give past the receiver's limit, in words (#1672): their load with the thing added, a container with what it holds. */
@@ -542,6 +564,8 @@ function PackTab({
   }, [db, campaign.id, stashCoinOf, logVersion, purseVersion, onPackStore]);
   useEffect(() => {
     if (!loaded || loaded === 'error' || !main) return;
+    // The limit isn't known before the score that moves it is read (#1872): no "is now" from the limit without it.
+    if (scoresAwaited) return;
     // Off the store, hidden or before this showing's read lands: the pack is the one kept while hidden, so the tier
     // waits (a toast here would say "is now" for a change made on another tab, which main's remount never did).
     if (!onPackStore && (!tabShown || readFor !== showings)) return;
@@ -552,7 +576,7 @@ function PackTab({
     setToast({ text: `${main.name} is now ${tier}`, warn: rank > Number(wasRank) });
     const timer = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(timer);
-  }, [tierKey, tier, rank, own, loaded, main, lastTierRef, onPackStore, tabShown, readFor, showings]);
+  }, [tierKey, tier, rank, own, loaded, main, lastTierRef, onPackStore, tabShown, readFor, showings, scoresAwaited]);
 
   // New until Got it (K20b). After a tap on "Got it" offline, FD9's box explains under the card until she is back
   // online (FD9b C), and nothing is written.
@@ -713,7 +737,7 @@ function PackTab({
           rules={ready.rules}
           user={user}
           campaign={campaign}
-          others={carriers.filter((c) => c !== ready.mine)}
+          others={living(carriers).filter((c) => c !== ready.mine)}
           open={open}
           setOpen={setOpen}
           busy={busy}
@@ -825,7 +849,7 @@ function PackTab({
           // After Add (K7, PK10b; tn-1): what was added, and a purchase's cost not spent yet with "Spend N", which opens
           // Spend filled in; nothing is charged by itself. Undo where the generic Undo can take it back (a joined add).
           // Put on at once and it stops casting (B25): the stop's words lead, and its Undo takes it off.
-          if (added && made && added.approval !== 'pending') {
+          if (added && made) {
             const coinNames = denominationsOf(loaded.setting.rulesSets);
             const cost = bought ? made.cost : '';
             const what = countWords(added, made.qty);
@@ -842,7 +866,7 @@ function PackTab({
                   purse &&
                   spendSheet.open({
                     carrier: mine,
-                    recipients: carriers.filter((c) => c !== mine),
+                    recipients: living(carriers).filter((c) => c !== mine),
                     denominations: coinNames,
                     coins: purse,
                     gm: coinAsGm,
@@ -857,15 +881,13 @@ function PackTab({
               }),
             );
           } else if (made?.stopped) show({ text: made.stopped.short, onUndo: made.stopped.undo });
-          // A player's one-off waits for the GM, and says so where the screen lands.
-          if (added?.approval === 'pending') setNote('Sent to the GM for approval.');
           // Handed out by the GM with charges not set yet: ask for them now.
           if (added && gmTools && chargesOf(added, loaded.setting.charges) && added.chargesLeft === null) setAskCharges(added);
         }}
       />
   );
 
-  const others = (from: NamedCarrier) => carriers.filter((c) => c !== from);
+  const others = (from: NamedCarrier) => living(carriers).filter((c) => c !== from);
   const categoryName = (id: string) => loaded.setting.itemCategories.get(id)?.name ?? (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
   const waitingLines = linesOf(main).filter((l) => l.approval === 'pending');
   const stashLines = mine ? linesOf(stash) : [];
@@ -931,6 +953,7 @@ function PackTab({
           sort,
           stashLines,
           purse: coinOf(mine.actorId),
+          scores: scores?.get(mine.actorId) ?? null,
           gm: isGm(user, campaign.id) && playerView === null,
         })
       : null;
@@ -1082,7 +1105,7 @@ function PackTab({
           db={db}
           user={user}
           carrier={mine}
-          recipients={carriers.filter((c) => c !== mine)}
+          recipients={living(carriers).filter((c) => c !== mine)}
           denominations={denominations}
           coins={purse}
           gm={coinAsGm}
@@ -1102,7 +1125,7 @@ function PackTab({
     // Whom it takes for (PK9b): the characters of whoever reads this pack as its own (cs-41: in the GM's view of a
     // character, its player's); a pack read as nobody's own (the GM's console on a player's character) takes for that
     // character only, never for the GM's own (review of PR 1381, finding 1).
-    const takers = mine.ownerUserId === viewer.readsAs ? carriers.filter((c) => c.actorId !== null && c.ownerUserId === viewer.readsAs) : [mine];
+    const takers = mine.ownerUserId === viewer.readsAs ? living(carriers).filter((c) => c.actorId !== null && c.ownerUserId === viewer.readsAs) : [mine];
     const taker = takers.find((c) => c.actorId === takerId) ?? mine;
     /**
      * Take (K12; pk-2, pk-3, PK4b): this many of the line goes loose to the taker (inventory.move, logged), then the toast
@@ -1251,23 +1274,15 @@ function PackTab({
       {/* Got it's and Carrying treasure's refusals: the pop-up from the tapped button (92-8; review Important 5). */}
       {blocked.sheet}
       {carrierId === null && (
-        <div className="pack__actions pack__whose" role="group" aria-label="Whose pack">
-          {/* The Party stash first, then each character (ruled 2026-10-24: "Inventory"). */}
-          {[...carriers.filter((c) => c.locationId !== null), ...carriers.filter((c) => c.locationId === null)].map((c) => (
-            <button
-              key={c.actorId ?? c.locationId}
-              type="button"
-              className="button-secondary"
-              aria-pressed={(c.actorId ?? null) === showing}
-              onClick={() => {
-                setShowing(c.actorId);
-                setOpen(null);
-              }}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
+        <WhoseRow
+          carriers={carriers}
+          showing={showing}
+          onShow={(actorId) => {
+            if (actorId !== null && onWhose) return onWhose(actorId);
+            setShowing(actorId);
+            setOpen(null);
+          }}
+        />
       )}
       <h1 className={inBar ? 'visually-hidden' : 'pack__title'}>{mine ? `${possessive(mine.name)} pack` : 'Party Stash'}</h1>
       {!side && summary}
@@ -1393,7 +1408,7 @@ function PackTab({
         </Dialog>
       )}
 
-      {/* The foot (85-A1): Make an item (the make sheet, 85-D1, MG-2), then Add item, the accent. */}
+      {/* The foot (85-A1): Make an item (Custom item, 100-P23), then Add item, the accent. */}
       <PackFoot onAdd={mayChangeCarrier(user, main) ? () => openAdding(main) : null} onMake={mayChangeCarrier(user, main) ? () => openAdding(main, true) : null} />
       </div>
       {addItem}

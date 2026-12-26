@@ -67,7 +67,7 @@ function holdsBonus(figure: unknown, plain: unknown, bonus: number): boolean {
  * has no `magicBonus` of its own (#2207). A missing `magicBonus` alone is not enough: an unidentified item's copy never
  * holds it, and its plain figure stays the line's own (fp-1).
  */
-function figuresWithBonus(block: string, mine: Record<string, unknown>, theirs: Record<string, unknown>): string[] {
+export function figuresWithBonus(block: string, mine: Record<string, unknown>, theirs: Record<string, unknown>): string[] {
   const bonus = theirs.magicBonus;
   if (typeof bonus !== 'number' || bonus === 0 || 'magicBonus' in mine) return [];
   return Object.entries(BONUS_IN_FIGURE[block] ?? {}).flatMap(([key, signs]) => (signs.some((sign) => holdsBonus(mine[key], theirs[key], sign * bonus)) ? [key] : []));

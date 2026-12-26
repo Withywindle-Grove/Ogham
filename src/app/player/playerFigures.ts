@@ -49,6 +49,7 @@ export function playerFigures({
       attack: mode?.attack ?? null,
       magic: mode?.magic ?? NO_MAGIC,
       skill: skillFor(item, mode),
+      conditions: mode?.conditions ?? [],
     });
   const weaponParts: WeaponBreakdown = (item, damageDelta, mode) =>
     weaponBreakdown(item, figures.filled, figures.klass, character.level, setting?.rulesSets ?? [], {
@@ -62,6 +63,7 @@ export function playerFigures({
       damageSource: mode?.damageSource ?? null,
       magic: mode?.magic ?? NO_MAGIC,
       skill: skillFor(item, mode),
+      conditions: mode?.conditions ?? [],
     });
   // The Attack sheet's rolls (as-1): the same parts, each with its own figure, the score named with its value.
   const scores = setting ? scoresOf(setting, character.fields, character.creation) : {};
@@ -77,6 +79,7 @@ export function playerFigures({
       damageSource: mode?.damageSource ?? null,
       magic: mode?.magic ?? NO_MAGIC,
       skill: skillFor(item, mode),
+      conditions: mode?.conditions ?? [],
     });
   // What the activity buttons need to know of this character (M5b step 3): their skills and the pack items they carry.
   const actorFacts: ActorFacts = {

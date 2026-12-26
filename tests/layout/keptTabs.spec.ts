@@ -9,7 +9,7 @@ import { accessibilityProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 async function openPlayer(page: Page) {
-  await page.goto('/layout.html?as=player&p1=1');
+  await page.goto('/layout.html?as=player&new=pack&p1=1');
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
@@ -48,7 +48,7 @@ for (const size of [
         await showTab(page, name);
         await page.waitForTimeout(300);
         if (name === 'Scene') await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
-        if (name === 'Pack') await expect(page.locator('.player__tab:not([hidden]) .pack').first()).toBeVisible();
+        if (name === 'Pack') await expect(page.locator('.player__tab:not([hidden]) .pack-page .pack-place').first()).toBeVisible();
         if (name === 'Player') await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
         expect(await stopsInHidden(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

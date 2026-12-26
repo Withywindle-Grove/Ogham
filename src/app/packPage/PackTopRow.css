@@ -1,0 +1,173 @@
+/* The Pack page's top row (#1874; page 100, 100-P1, P2, P29, U1, Q2, Q29): the portrait and Load, then the tiles; on a
+   phone the tiles stand under the first two. */
+.pack-top {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+}
+
+.pack-top__lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* With no Load tile the portrait stands alone, and the tiles have the rest. */
+.pack-top:not(:has(.pack-load)) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.pack-top__portrait {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* 84 px (100-P1), a step under the Player tab's own head. */
+.pack-top__portrait .portrait {
+  display: grid;
+  place-items: center;
+  inline-size: 84px;
+  block-size: 84px;
+}
+
+/* The words as 100-P1 draws them, a step under the Scene's; a phone keeps the tile's own size. */
+@media (min-width: 600px) {
+  .pack-top .raised-tiles {
+    --tile-word: var(--text-20);
+  }
+
+  /* The purse says more than the others. */
+  .pack-top > .raised-tiles--4 {
+    grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pack-top > .raised-tiles .raised-tile__icon {
+  --icon-size: var(--tap);
+}
+
+.pack-top > .open-tiles {
+  grid-column: 1 / -1;
+}
+
+/* Rules and Lists are lower than the row (100-P2). */
+.pack-top .open-tiles .raised-tile {
+  min-block-size: var(--tile-height-phone);
+}
+
+/* Load: the level large, its line, the bar at the foot. */
+.pack-load {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  line-height: var(--line-heading);
+  text-align: start;
+  cursor: pointer;
+}
+
+.pack-load:active {
+  background: var(--tint);
+}
+
+.pack-load__level {
+  font-size: var(--text-30);
+  font-weight: var(--weight-book-name);
+  overflow-wrap: break-word;
+}
+
+.pack-load__line {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* Past the limit (100-P29): the words and every block in red. */
+.pack-load--over,
+.pack-load--over .pack-load__line {
+  color: var(--danger);
+  font-weight: var(--weight-book-name);
+}
+
+.pack-load--over .load-bar__fill {
+  background: var(--danger);
+}
+
+.pack-top__note > .pack__banner {
+  margin-block-end: var(--space-3);
+}
+
+/* The upright tablet (100-U1): 8 px between the tiles of the row, and a smaller level, so that "Overburdened" is whole. */
+@media (max-width: 1023px) {
+  .pack-top,
+  .pack-top__lead,
+  .pack-top > .raised-tiles {
+    column-gap: var(--space-2);
+  }
+
+  .pack-load__level {
+    font-size: var(--text-24);
+  }
+}
+
+/* Load has the width for its line in one: the page's own edges are wider here than 100-U1 draws them. */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .pack-top:has(.pack-load) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .pack-top__portrait .portrait {
+    inline-size: 76px;
+    block-size: 76px;
+  }
+
+  .pack-top > .raised-tiles--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The app's larger text: two lines, so that no word of a tile is cut (page 100, its note on larger text). */
+:root[data-text-size='larger'] .pack-top:has(.pack-load) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 599px) {
+  .pack-top,
+  .pack-top:not(:has(.pack-load)) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .pack-top__lead {
+    gap: var(--space-3);
+  }
+
+  .pack-top__portrait .portrait {
+    inline-size: 76px;
+    block-size: 76px;
+  }
+
+  .pack-top > .raised-tiles .raised-tile__icon {
+    --icon-size: var(--tile-icon-phone);
+  }
+
+  .pack-top .open-tiles .raised-tile {
+    min-block-size: 0;
+  }
+}

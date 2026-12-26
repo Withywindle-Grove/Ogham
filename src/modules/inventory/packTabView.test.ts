@@ -16,6 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import { combineEncumbrance } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
+import { packPlaces } from './packPlaces.ts';
 import { carrierLimit, cannotTake, packTabView, turnAndRound, type PackSort, type PackTabGroup, type PackTabInput } from './packTabView.ts';
 
 let next = 0;
@@ -73,7 +74,7 @@ const charges = { hidden: false, dice: {}, rechargeable: null };
 const byName: PackSort = { by: 'name', reversed: false };
 
 function input(lines: InventoryLine[], extra: Partial<PackTabInput> = {}): PackTabInput {
-  return { lines, carrierId: 'actor-wenna', mode: 'coin', rules, charges, tinyCategories: new Set(['trinket']), treasureSwitch: null, sort: byName, purse: null, ...extra };
+  return { lines, carrierId: 'actor-wenna', mode: 'coin', rules, charges, tinyCategories: new Set(['trinket']), treasureSwitch: null, sort: byName, purse: null, scores: null, ...extra };
 }
 const names = (group: PackTabGroup | undefined) => group?.rows.map((r) => r.line.name);
 const kinds = (groups: readonly PackTabGroup[]) => groups.map((g) => g.kind);
@@ -152,16 +153,19 @@ describe('the Pack tab view model: the groups', () => {
   });
 });
 
-describe('the Pack tab view model: the quiver (G-280)', () => {
+/** The quiver's box on the new Pack page. */
+const quiverIn = (lines: InventoryLine[]) => packPlaces({ lines, carrierId: 'actor-wenna', mode: 'coin', rules }).bags.find((b) => b.container.name === 'Quiver')!;
+
+describe('the Pack’s places: the quiver (G-280)', () => {
   it('says how many it holds of its most and which kinds it takes', () => {
-    const quiver = packTabView(input(all(fenPack()))).groups.find((g) => g.kind === 'quiver');
-    expect(quiver?.kind === 'quiver' && { held: quiver.held, limit: quiver.limit }).toEqual({ held: 22, limit: { count: 24, holds: ['arrows'] } });
+    const quiver = quiverIn(all(fenPack()));
+    expect(quiver.holds).toEqual({ held: 22, of: 24 });
+    expect(carrierLimit(quiver.container)).toEqual({ count: 24, holds: ['arrows'] });
   });
 
   it('marks the kind the bow fires in use, and says which mode would fire the other', () => {
     const p = fenPack();
-    const quiver = packTabView(input(all(p))).groups.find((g) => g.kind === 'quiver');
-    const rows = quiver?.rows.map((r) => ({ name: r.line.name, inUse: r.inUse ?? false, fires: r.fires ?? null }));
+    const rows = quiverIn(all(p)).rows.map((r) => ({ name: r.line.name, inUse: r.inUse ?? false, fires: r.fires ?? null }));
     expect(rows).toEqual([
       { name: 'Reed arrows', inUse: true, fires: null },
       { name: 'Silver-tipped arrows', inUse: false, fires: { weaponLineId: p.bow.id, modeId: 'silver' } },
@@ -174,14 +178,12 @@ describe('the Pack tab view model: the quiver (G-280)', () => {
     const p = fenPack();
     const silver = { ...p.silver, name: 'Grey-fletched arrows', identified: false, details: { baseId: 'reed-arrows' } };
     const rowsOf = (bow: InventoryLine) =>
-      packTabView(input(all({ ...p, silver, bow })))
-        .groups.find((g) => g.kind === 'quiver')
-        ?.rows.map((r) => ({ name: r.line.name, inUse: r.inUse ?? false, fires: r.fires?.modeId ?? null }));
+      quiverIn(all({ ...p, silver, bow })).rows.map((r) => ({ name: r.line.name, inUse: r.inUse ?? false, fires: r.fires?.modeId ?? null }));
     expect(rowsOf(p.bow)).toEqual([
       { name: 'Grey-fletched arrows', inUse: true, fires: null },
       { name: 'Reed arrows', inUse: true, fires: null },
     ]);
-    expect(rowsOf({ ...p.bow, modeId: 'silver' })?.map((r) => [r.inUse, r.fires])).toEqual([
+    expect(rowsOf({ ...p.bow, modeId: 'silver' }).map((r) => [r.inUse, r.fires])).toEqual([
       [false, 'reed'],
       [false, 'reed'],
     ]);
@@ -190,8 +192,8 @@ describe('the Pack tab view model: the quiver (G-280)', () => {
   it('follows the mode the bow has stored', () => {
     const p = fenPack();
     const bow = { ...p.bow, modeId: 'silver' };
-    const quiver = packTabView(input([...all(p).filter((l) => l.id !== p.bow.id), bow])).groups.find((g) => g.kind === 'quiver');
-    expect(quiver?.rows.filter((r) => r.inUse).map((r) => r.line.name)).toEqual(['Silver-tipped arrows']);
+    const quiver = quiverIn([...all(p).filter((l) => l.id !== p.bow.id), bow]);
+    expect(quiver.rows.filter((r) => r.inUse).map((r) => r.line.name)).toEqual(['Silver-tipped arrows']);
   });
 
   it('reads a carrier limited by count and kind, and nothing from a plain bag', () => {

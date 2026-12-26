@@ -93,7 +93,7 @@ beforeEach(() => {
   forgetFileLinks();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
   campaign = world.addCampaign('The Reed Marches', gm);
@@ -133,29 +133,29 @@ async function openWrensPack(): Promise<User> {
 }
 
 describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
-  it("a cursed item's sheet is the player's, plus the GM's line and the eye rows above Give to; a plain item shows neither", async () => {
+  it("a cursed item's sheet is the player's, plus the GM's line and the eye rows above Give; a plain item shows neither", async () => {
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: /^Moon ring/ }));
-    const sheet = within(screen.getByRole('region', { name: 'Moon ring' }));
+    const sheet = within(screen.getByRole('dialog', { name:'Moon ring' }));
     expect(sheet.getByText('A plain band of old bronze.')).toBeTruthy();
     // The GM's line words the facts still hidden (K22e): its curse field says both that it's cursed and how.
     // Its lead-in is gone (fxl-2, ⚑ 7 B): the closed eye, then the facts, with a capital first letter (SB-7).
     expect(sheet.getByText('Cursed, Cold at the full moon.')).toBeTruthy();
     expect(sheet.queryByText(/Only you see this/)).toBeNull();
-    expect(screen.getByRole('region', { name: 'Moon ring' }).querySelector('.gm-line svg')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name:'Moon ring' }).querySelector('.gm-line svg')).toBeTruthy();
     // No GM tool on the player's sheet: the hidden group's facts are the eye rows (MG-5).
     expect(sheet.queryByRole('group', { name: 'Hidden from players' })).toBeNull();
-    // Give to sits in the leaving fill under the rows (LR-7, #1028).
-    const all = [...screen.getByRole('region', { name: 'Moon ring' }).querySelectorAll('button')];
+    // Give is at the pop-up's foot, under the rows (#1875).
+    const all = [...screen.getByRole('dialog', { name:'Moon ring' }).querySelectorAll('button')];
     const firstEye = all.findIndex((b) => b.getAttribute('role') === 'switch');
     expect(firstEye).toBeGreaterThanOrEqual(0);
-    expect(firstEye).toBeLessThan(all.findIndex((b) => b.textContent === 'Give to'));
+    expect(firstEye).toBeLessThan(all.findIndex((b) => b.getAttribute('aria-label') === 'Give Moon ring'));
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
-    const rope = within(screen.getByRole('region', { name: 'Coil of rope' }));
+    const rope = within(screen.getByRole('dialog', { name:'Coil of rope' }));
     expect(rope.queryByText(/Only you see this/)).toBeNull();
-    expect(screen.getByRole('region', { name: 'Coil of rope' }).querySelector('.gm-line')).toBeNull();
+    expect(screen.getByRole('dialog', { name:'Coil of rope' }).querySelector('.gm-line')).toBeNull();
     expect(rope.queryByRole('switch')).toBeNull();
   });
 
@@ -163,7 +163,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     line('Old bronze sword', { category: 'weapon', item_data: { category: 'weapon', weapon: { damage: '1d8', magicBonus: -1 } } });
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: /^Old bronze sword/ }));
-    const region = screen.getByRole('region', { name: 'Old bronze sword' });
+    const region = screen.getByRole('dialog', { name:'Old bronze sword' });
     const sheet = within(region);
     // The copy's bonus, in words (FX2-8): "Bonus −1", never the raw "Magic bonus".
     expect(sheet.getByText('Bonus')).toBeTruthy();
@@ -187,7 +187,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await samUser.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
     await openTab(samUser, 'Pack');
     await samUser.click(await screen.findByRole('button', { name: /^Old bronze sword/ }));
-    expect(playersWords(screen.getByRole('region', { name: 'Old bronze sword' }))).toBe(inView);
+    expect(playersWords(screen.getByRole('dialog', { name:'Old bronze sword' }))).toBe(inView);
   });
 
   it('a cursed blade whose −1 Sam\'s copy shows names the curse alone: "Cursed.", with its eye row', async () => {
@@ -208,7 +208,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     });
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: /^Old bronze sword/ }));
-    const sheet = within(screen.getByRole('region', { name: 'Old bronze sword' }));
+    const sheet = within(screen.getByRole('dialog', { name:'Old bronze sword' }));
     // Some of it shown (the −1, in Sam's copy), some hidden (the curse): the line names only the hidden part.
     expect(sheet.getByText('Bonus')).toBeTruthy();
     expect(sheet.getByText('Cursed.')).toBeTruthy();
@@ -219,10 +219,10 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
   it("puts the GM's line under the item's figures, after its details (M3g2)", async () => {
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: /^Moon ring/ }));
-    const region = screen.getByRole('region', { name: 'Moon ring' });
+    const region = screen.getByRole('dialog', { name:'Moon ring' });
     const gmLine = region.querySelector('.gm-line') as HTMLElement;
-    // Its figures lead the sheet in the facts line since page 85 (85-B1); a ring with no other field has no field lines.
-    const details = region.querySelector('.item-fields') ?? (region.querySelector('.pack__facts') as HTMLElement);
+    // The thing's own words, over the GM's line (#1875).
+    const details = within(region).getByText('A plain band of old bronze.');
     expect(gmLine).toBeTruthy();
     expect(details).toBeTruthy();
     expect(details.compareDocumentPosition(gmLine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -236,7 +236,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     expect(row.textContent).toContain('Charges: ?');
     expect(row.textContent).not.toMatch(/hidden|left/);
     await user.click(row);
-    const sheet = within(screen.getByRole('region', { name: 'Murky wand' }));
+    const sheet = within(screen.getByRole('dialog', { name:'Murky wand' }));
     expect(sheet.getByText('3 charges left.')).toBeTruthy();
     expect(sheet.queryByText(/Only you see this/)).toBeNull();
     expect(sheet.getByRole('switch', { name: 'Shown to players: Its charges' })).toBeTruthy();
@@ -293,8 +293,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Inventory' }));
     await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
-    await user.click(await screen.findByRole('button', { name: /waiting for the GM/ }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Waiting for the GM' })).getByRole('button', { name: /^Bone whistle/ }));
+    await user.click(await screen.findByRole('button', { name: /^Bone whistle.*Waits for the GM/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Bone whistle' }));
     expect(await sheet.findByText(/^Made by Wren, [^.]+\. Waiting in Notices\.$/)).toBeTruthy();
     expect(sheet.getByText('Heard a mile off.')).toBeTruthy();
@@ -335,8 +334,7 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Inventory' }));
     await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
-    await user.click(await screen.findByRole('button', { name: /waiting for the GM/ }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Waiting for the GM' })).getByRole('button', { name: /^Bone whistle/ }));
+    await user.click(await screen.findByRole('button', { name: /^Bone whistle.*Waits for the GM/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Bone whistle' }));
     await sheet.findByText(/Waiting in Notices\.$/);
     const events = world.tables.events.length;
@@ -367,15 +365,17 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'reed');
-    await user.click(screen.getByRole('button', { name: 'Choose Reed wand' }));
-    await user.click(screen.getByRole('button', { name: 'Add 1 Reed wand' }));
+    await user.click(await screen.findByRole('button', { name: 'Add Reed wand' }));
     await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.name === 'Reed wand')).toHaveLength(1));
     expect(world.tables.events.filter((e) => e.type === 'inventory.add').map((e) => e.actor_user_id)).toEqual([gm]);
+    await user.click(within(screen.getByRole('dialog', { name: 'Add item' })).getByRole('button', { name: 'Close' }));
     await screen.findByRole('button', { name: /^Reed wand/ });
     expect(screen.queryByRole('dialog', { name: 'Charges of Reed wand' })).toBeNull();
   });
 
   it("in armour mode the view's Pack has no treasure switch; the GM's own pack keeps it", async () => {
+    // The old page's switch: this test goes with that page (#1887).
+    window.history.replaceState(null, '', '/');
     Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: 'armour' } } });
     const rules = world.tables.library_entries.find((e) => e.id === 'entry-fen-rules')!;
     rules.data = { ...(rules.data as object), encumbrance: { mode: 'armour', armour: { maxLoadCoin: 500, movement: [{ armour: 'none', withoutTreasure: '100 ft', withTreasure: '70 ft' }] } } };
@@ -474,7 +474,7 @@ describe("an item's hidden abilities in the GM's line (RC-10a)", () => {
     line('Thornhilt blade', { library_entry_id: 'entry-thornhilt', source_pack_id: 'pack-fen', source_entry_id: 'thornhilt', item_data: { id: 'thornhilt', name: 'Thornhilt blade', category: 'gear' } });
     const user = await openWrensPack();
     await user.click(await screen.findByRole('button', { name: /^Thornhilt blade/ }));
-    const words = screen.getByRole('region', { name: 'Thornhilt blade' }).querySelector('.gm-line')?.textContent ?? '';
+    const words = screen.getByRole('dialog', { name:'Thornhilt blade' }).querySelector('.gm-line')?.textContent ?? '';
     // Once, as its fact: not again as the hidden field's lines ("Casts Unmake fear, Count 1, Per day").
     expect(words).toBe('Bolster courage: Casts Unmake fear.');
   });

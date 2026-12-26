@@ -338,6 +338,24 @@ describe('3. from her box on the place page, through the stand-in database', () 
     await waitFor(() => expect(carries()).toBe('Oil flask sent to Wren. Oil flask ×4 sent to Wren.'));
   });
 
+  // Purpose (#1879, #1870): neither Give from her sheet, one thing's or Send all's, offers a dead character.
+  it('offers her things to no dead character', async () => {
+    const user = userEvent.setup();
+    const osk = world.addCharacter(campaign, 'Osk', {});
+    Object.assign(world.tables.actors.find((a) => a.id === osk)!, { status: 'dead' });
+    const { row } = await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, Iron key.'));
+    for (const [tapped, title] of [[() => within(screen.getByRole('dialog', { name: 'Mother Sedge' })).getByText('Iron key'), 'Give the Iron key'], [() => within(screen.getByRole('dialog', { name: 'Mother Sedge' })).getByRole('button', { name: 'Send all' }), 'Give everything']] as const) {
+      await shedSheet();
+      await user.click(tapped());
+      const give = await screen.findByRole('dialog', { name: title });
+      expect(within(give).getByRole('radio', { name: 'Wren' })).toBeTruthy();
+      expect(within(give).queryByRole('radio', { name: 'Osk' })).toBeNull();
+      await user.click(within(give).getByRole('button', { name: 'Close' }));
+    }
+  });
+
   // Purpose (#1732): a thing given to someone outside the party leaves her list, since the app tracks it no further; no
   // one's pack gets it; the toast names who has it, and its Undo gives it back to her.
   it('gives a thing to someone outside the party, and Undo gives it back', async () => {

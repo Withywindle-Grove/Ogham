@@ -1,0 +1,100 @@
+/* The Pack tab's row for a thing (#1873; page 100, 100-P1, P3, Q1): 48 px at least, a rule above it. */
+.thing-row {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--space-7);
+  border-block-start: var(--line-hair) solid var(--rule);
+  color: var(--ink);
+}
+
+.thing-row__star {
+  flex: none;
+  inline-size: var(--tap);
+  min-block-size: var(--tap);
+}
+
+.thing-row__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  min-block-size: var(--space-7);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.thing-row__open {
+  cursor: pointer;
+}
+
+.thing-row__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.thing-row__icon--magic {
+  color: var(--info);
+}
+
+.thing-row__icon--gold {
+  color: var(--group-gold);
+}
+
+/* A long name wraps whole, never cut (100-P3, 100-Q3). */
+.thing-row__words {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.thing-row__name {
+  display: block;
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-name);
+  line-height: 1.2;
+}
+
+.thing-row__count {
+  color: var(--muted);
+  font-weight: var(--weight-book-text);
+}
+
+.thing-row__line {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: 1.2;
+}
+
+.thing-row__weight {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-variant-numeric: tabular-nums;
+}
+
+/* With a control (#1883; 100-P21, Q21): no star's room, and the line beside the name; on a phone under it. */
+.thing-row--control {
+  gap: var(--space-2);
+}
+
+.thing-row--control .thing-row__open {
+  padding-inline-start: var(--space-3);
+}
+
+@media (min-width: 600px) {
+  .thing-row--control .thing-row__name,
+  .thing-row--control .thing-row__line {
+    display: inline;
+  }
+
+  .thing-row--control .thing-row__line {
+    margin-inline-start: var(--space-2);
+  }
+}

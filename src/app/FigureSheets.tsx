@@ -4,15 +4,15 @@
 import { useState } from 'react';
 import './FigureSheets.css';
 import { skillLines, succeedsOn, type SkillRoll } from '../modules/characters/explain.ts';
-import { saveGeneralRule, saveModifierLines, saveRules, type Save, type Skill } from '../modules/characters/play.ts';
-import { saveWorking } from '../modules/characters/saveWorking.ts';
+import { saveGeneralRule, saveRules, type Save, type Skill } from '../modules/characters/play.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { scoresOf, type CharacterFigures } from './fromSetting.ts';
+import type { CharacterFigures } from './fromSetting.ts';
+import { savedFigure, saveReaders, typedSave } from './saveFigures.ts';
 import { BreakdownSheet, type Working, type WorkingRow } from '../ui/BreakdownSheet.tsx';
 import { saveAtTimesLine, saveOwnLine, savesLine, type RollLine } from '../modules/library/rolls.ts';
 import { DieGlyph, RollRow } from '../ui/dice.tsx';
-import { SaveRow, type AtTimesLine } from '../ui/parts.tsx';
+import { Breakdown, SaveRow, type AtTimesLine, type BreakdownRow } from '../ui/parts.tsx';
 import type { SavePart, SaveWorking } from '../modules/characters/saveWorking.ts';
 
 /** A roll line's parts as the Roll row and the sheet draw them: the glyph's die, the words. */
@@ -79,6 +79,8 @@ export interface SaveSheetInput {
   workedRules?: string[];
   /** The character's level, for the class's row ("Lantern Warden at level 3"). */
   level?: number | null;
+  /** The class's name, for the setting's figure under one typed in Edit (#1846). */
+  className?: string | null;
   /** The campaign's rules sets as the options leave them, lowest first: the roll lines are built from them. */
   rulesSets: readonly Record<string, unknown>[];
   source: string | null;
@@ -88,17 +90,22 @@ export interface SaveSheetInput {
   working?: (save: Save) => SaveWorking | null;
 }
 
-/** A save's figure as its tile and sheet show it: the counted number where it has a working (pp-24), else the save's own. */
-export const savedFigure = (save: Save, working: (save: Save) => SaveWorking | null = () => null): string => {
-  const worked = working(save);
-  return worked ? String(worked.figure) : save.value;
-};
+/**
+ * A figure typed in Edit over the setting's (#1846; 99-P35, Q21): what is typed, then quietly the setting's own and where
+ * it comes from. `given` null: the setting gives none, so what is typed stands alone.
+ */
+export const typedRows = (typed: string, given: { from: string; value: string } | null): BreakdownRow[] => [
+  { label: 'Typed in Edit', value: typed, typed: 'over' },
+  ...(given ? [{ label: given.from, value: given.value, typed: 'given' as const }] : []),
+];
+
+/** Whose figure the setting's is: "Lantern Warden, level 3". */
+export const classAtLevel = (className: string | null, level: number | null) => `${className ?? 'Your class'}${level === null ? '' : `, level ${level}`}`;
 
 /**
  * One save's breakdown sheet (sv-2; pp-30), as its Save tile opens it: the save's name and its number large in the
  * head, the pack's note, its roll line with its own number, the working's rows (or the Modifiers lines), the rule's
- * lines and the source. The Save tiles open it, and the Magic tab's Spell save ⓘ opens it for the save against spells
- * (84-R1, `magic-bento-18-dec`), so both say the same.
+ * lines and the source.
  */
 export function SaveSheet({
   save,
@@ -107,6 +114,7 @@ export function SaveSheet({
   rulesSets,
   source,
   level = null,
+  className = null,
   modifiers = () => [],
   working = () => null,
   onClose,
@@ -116,6 +124,15 @@ export function SaveSheet({
   const rolled = drawn(saveOwnLine(rulesSets, value));
   // With a working, the sheet's rows are its (pp-30); without one, the built Modifiers lines (saveModifierLines).
   const sheet = worked ? saveSheetOf(worked, level) : null;
+  // Typed in Edit (#1846): the figure stands as typed, as a typed armour class does, so no bonus is counted onto it. The
+  // class's figure is under it, then each bonus that the setting's counts.
+  const typed = typedSave(save, working);
+  const rows: BreakdownRow[] = typed
+    ? [
+        ...typedRows(value, typed.given === null ? null : { from: classAtLevel(className, level), value: worked ? String(worked.base) : typed.given }),
+        ...(worked?.counted ?? []).map((r) => ({ label: partWords(r), value: String(r.number), typed: 'given' as const })),
+      ]
+    : [];
   const openRules = sheet ? workedRules : rules;
   return (
     <BreakdownSheet
@@ -124,7 +141,7 @@ export function SaveSheet({
       figureHead
       lead={save.note}
       roll={rolled}
-      {...(sheet ? { moreRolls: sheet.rolls, working: sheet.working } : { modifiers: modifiers(save) })}
+      {...(typed ? { rows } : sheet ? { moreRolls: sheet.rolls, working: sheet.working } : { modifiers: modifiers(save) })}
       rule={openRules}
       {...(openRules.length === 0 && !rolled ? { ending: "Your setting doesn't say how saves are rolled. Ask your GM." } : {})}
       source={source}
@@ -134,8 +151,7 @@ export function SaveSheet({
 }
 
 /**
- * The inputs of a save's sheet for one character (pp-30), read once for the Player tab's Save tiles and the Magic tab's
- * Spell save, so the two never disagree: the rule's lines (the general rule apart where the Saves line's ⓘ says it,
+ * The inputs of a save's sheet for one character (pp-30), read once for its Save tiles: the rule's lines (the general rule apart where the Saves line's ⓘ says it,
  * l5b-6), the class's pack as the source, each save's Modifiers lines and its working.
  */
 export function saveSheetInput(
@@ -145,19 +161,6 @@ export function saveSheetInput(
 ): Required<SaveSheetInput> {
   const rulesSets = setting.rulesSets;
   const ruleApart = savesGeneralRule(rulesSets) !== null;
-  // What a save's Modifiers and its working read: the filled figures, the kindred and class, the scores.
-  const input = {
-    filled: figures.filled,
-    rulesSets,
-    race: figures.race,
-    raceName: figures.raceName,
-    klass: figures.klass,
-    className: figures.className,
-    scores: scoresOf(setting, character.fields, character.creation),
-    label: (k: string) => figures.abilityName(k).long,
-    // A picked trait's saveBonus, counted beside the kindred's (pp-14).
-    traits: figures.pickedTraits,
-  };
   const klass = entryByRef(setting.all, 'class', character.classRef);
   const pack = klass ? setting.packs.find((p) => p.packId === klass.packId) : undefined;
   return {
@@ -165,11 +168,11 @@ export function saveSheetInput(
     // A save with a working shows each save modifier as a row (pp-30), so its rule's lines leave them out.
     workedRules: saveRules(rulesSets, { ruleApart, modifiersApart: true }),
     level: character.level,
+    className: figures.className,
     rulesSets,
     source: (pack ? (pack.shortName ?? pack.name) : '') || null,
-    modifiers: (s) => saveModifierLines(s.key, input),
-    // The counted figure and its at-times lines (pp-24): the one counting.
-    working: (s) => saveWorking(s.key, input),
+    // The Modifiers lines, and the counted figure with its at-times lines (pp-24): the one counting.
+    ...saveReaders(setting, character, figures),
   };
 }
 
@@ -185,16 +188,22 @@ export function saveSheetInput(
 export function SaveTiles({
   saves,
   lineInHeading = false,
+  across,
   ...sheetInput
 }: SaveSheetInput & {
   saves: Save[];
+  /** How many stand in a row at most (`SaveRow`); left out, five. */
+  across?: number;
   /** The Saves heading's row carries the line (sv-3, `RuleHeading`), so it isn't drawn again under the tiles. */
   lineInHeading?: boolean;
 }) {
   const [openKey, setOpen] = useState<string | null>(null);
   const working = sheetInput.working ?? (() => null);
   // The counted figure and its at-times lines, read from the working; the save as before where there is none.
+  // One typed in Edit has the setting's figure under it in their place (#1846; 99-P35).
   const shown = saves.map((save) => {
+    const typed = typedSave(save, working);
+    if (typed) return { ...save, ...(typed.given === null ? {} : { setting: typed.given }) };
     const worked = working(save);
     return worked ? { ...save, value: String(worked.figure), atTimes: saveAtTimesLines(worked) } : save;
   });
@@ -202,7 +211,7 @@ export function SaveTiles({
   const line = drawn(savesLine(sheetInput.rulesSets));
   return (
     <>
-      <SaveRow saves={shown} onOpen={setOpen} />
+      <SaveRow saves={shown} onOpen={setOpen} {...(across ? { across } : {})} />
       {line && !lineInHeading && <RollRow die={line.die}>{line.words}</RollRow>}
       {open && <SaveSheet save={open} {...sheetInput} onClose={() => setOpen(null)} />}
     </>
@@ -248,6 +257,15 @@ export function SkillRollLine({ roll }: { roll: SkillRoll }) {
   );
 }
 
+/** The rows of a skill typed in Edit (#1846), each figure as `figure` writes it; none for the setting's own. */
+export function typedSkill(skill: Skill, classAt: string, figure: (of: Pick<Skill, 'shown' | 'chance'>) => string = (of) => of.shown): BreakdownRow[] {
+  if (skill.given === undefined) return [];
+  return typedRows(figure(skill), skill.given && { from: skill.group === 'class' ? classAt : 'Your setting', value: figure(skill.given) });
+}
+
+/** What stands in the place of a skill's words where the pack has none. */
+export const NO_SKILL_WORDS = "Your setting doesn't describe what this skill does. Ask your GM how it works at your table.";
+
 /**
  * A skill's breakdown sheet (tfs-1, 2026-11-19): one top line on what succeeds and what to roll ("Succeeds on a 5+,",
  * the die's glyph, "roll 1d6"; a skill rolled another way keeps today's words, ⚑ 13), whether the GM rolls it, then
@@ -261,11 +279,14 @@ export function SkillSheet({
   skill,
   roll,
   source,
+  classAt = classAtLevel(null, null),
   expertise,
   onMovePoints,
   onClose,
 }: {
   skill: Skill;
+  /** "Lantern Warden, level 3" (`classAtLevel`), for the setting's figure under one typed in Edit. */
+  classAt?: string;
   roll: SkillRoll | null;
   source: string | null;
   /**
@@ -283,7 +304,7 @@ export function SkillSheet({
       title={skill.name}
       figure={roll ? <SkillRollLine roll={roll} /> : top}
       lines={skill.text ? [...parts, skill.text] : parts}
-      {...(skill.text ? {} : { ending: "Your setting doesn't describe what this skill does. Ask your GM how it works at your table." })}
+      {...(skill.text ? {} : { ending: NO_SKILL_WORDS })}
       source={source}
       footAction={
         onMovePoints ? (
@@ -294,6 +315,7 @@ export function SkillSheet({
       }
       onClose={onClose}
     >
+      {skill.given !== undefined && <Breakdown rows={typedSkill(skill, classAt)} />}
       {skill.fromClass && (
         <p className="book-line skill-sheet__from-class">
           <span className="book-label">From your class</span> {skill.fromClass.name}, {skill.fromClass.shown}.

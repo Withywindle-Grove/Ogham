@@ -15,6 +15,7 @@
 //    then these words stay beside the number, not added in.
 import { abilityRollOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import { readTraitNote, type RuleTextBlocks } from '../library/ruleText.ts';
+import { plainTrimmed } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -61,7 +62,7 @@ export function readArmourWhen(when: string): ArmourState[] | null {
 export function bonusOf(field: unknown, source: string): AcBonus | null {
   const value = whole(field) ?? (isRecord(field) ? whole(field.value) ?? whole(field.bonus) : null);
   if (value === null || value === 0) return null;
-  const when = isRecord(field) ? text(field.when) : '';
+  const when = isRecord(field) ? plainTrimmed(field.when) : '';
   return { source, value, when: when || null };
 }
 
@@ -182,7 +183,7 @@ export function saveBonusesOf(field: unknown): SaveBonus[] {
   return list.flatMap((entry): SaveBonus[] => {
     const bonus = whole(entry) ?? (isRecord(entry) ? whole(entry.bonus) ?? whole(entry.value) : null);
     if (bonus === null || bonus === 0) return [];
-    const against = isRecord(entry) ? text(entry.vs) || text(entry.against) || text(entry.when) : '';
+    const against = isRecord(entry) ? plainTrimmed(entry.vs) || plainTrimmed(entry.against) || plainTrimmed(entry.when) : '';
     const saves = isRecord(entry) && Array.isArray(entry.saves) ? entry.saves.filter((s): s is string => typeof s === 'string' && s.trim() !== '').map((s) => s.trim()) : null;
     const short = isRecord(entry) ? text(entry.short) : '';
     return [{ bonus, against: against || null, saves: saves && saves.length > 0 ? saves : null, short: short || null }];

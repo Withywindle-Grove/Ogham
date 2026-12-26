@@ -278,6 +278,31 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(timeNotes({ formula: '2 + level', unit: 'turn' })).toEqual([]);
   });
 
+  // Purpose (loop 9d, SE-2, #1003): the checker reads a spell's `targets` and `cumulative` and the in-play fields the
+  // app now reads (`conditionId`, `concentration`), so a pack that writes them otherwise hears of it before a cast
+  // guesses: a targets that is not "self", words or { text, mayIncludeCaster }; a cumulative or concentration that is
+  // not true or false; a cumulative on a spell that puts no condition on; a conditionId (the spell's, keyed by class, or
+  // its reversed form's) naming no condition in the pack, unless the pack needs another pack. The right shapes raise none.
+  it("notes a spell's in-play fields written otherwise, and not the right shapes", () => {
+    const effectNotes = (spell, requires = false) => {
+      const pack = good();
+      if (!requires) delete pack.meta.requires;
+      pack.spells = [{ id: 'make-fear', name: 'Make fear', lists: { 'reed-songs': 1 }, ...spell }];
+      return additionNotes(pack).filter((n) => /targets|cumulative|concentration|conditionId/.test(n));
+    };
+    expect(effectNotes({ targets: 'self', conditionId: 'bog-sick', cumulative: false, concentration: true })).toEqual([]);
+    expect(effectNotes({ targets: 'creatures in range, chosen by you', conditionId: { wardens: 'bog-sick' }, cumulative: true })).toEqual([]);
+    expect(effectNotes({ targets: { text: 'allies in range', mayIncludeCaster: true }, reversed: { name: 'Unmake fear', conditionId: 'bog-sick', cumulative: false } })).toEqual([]);
+    expect(effectNotes({ targets: 3 })).toEqual(['spells: "make-fear": targets should be "self", words such as "creatures in range, chosen by you", or { text, mayIncludeCaster: true }.']);
+    expect(effectNotes({ targets: { text: 'allies', mayIncludeCaster: 'yes' } })).toHaveLength(1);
+    expect(effectNotes({ conditionId: 'bog-sick', cumulative: 'no' })).toEqual(['spells: "make-fear": cumulative should be true or false.']);
+    expect(effectNotes({ concentration: 'yes' })).toEqual(['spells: "make-fear": concentration should be true or false.']);
+    expect(effectNotes({ cumulative: false })).toEqual(['spells: "make-fear": cumulative is read only for a spell that puts a condition on (conditionId), so it does nothing here.']);
+    expect(effectNotes({ conditionId: 'frightened' })).toEqual(['spells: "make-fear": conditionId "frightened" isn\'t a condition in this pack, so a cast puts nothing on.']);
+    expect(effectNotes({ reversed: { name: 'Unmake fear', conditionId: 'frightened' } })).toEqual(['spells: "make-fear", reversed: conditionId "frightened" isn\'t a condition in this pack, so a cast puts nothing on.']);
+    expect(effectNotes({ conditionId: 'frightened' }, true)).toEqual([]);
+  });
+
   // Purpose: both warnings are notes, never errors, so pack:check still ends with exit code 0 when a pack has them; so
   // is a light spell's note (MG6).
   it('keeps the exit code at 0 with both warnings', () => {
@@ -347,7 +372,9 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(at({ ...base, notes: { snare: 'Catching small game.', fly: 'Not a skill here.' } })).toEqual([
       `classes: "reed-singer": skills.notes names "fly", not a skill in this class's skills.names or skills.byLevel; the sheet shows no words for it.`,
     ]);
-    expect(at({ ...base, notes: { snare: 3 } })).toEqual([`classes: "reed-singer": skills.notes "snare" should be words (what the skill does).`]);
+    expect(at({ ...base, notes: { snare: 3 } })).toEqual([`classes: "reed-singer": skills.notes "snare" should be words or { "blocks": [ … ] } (what the skill does).`]);
+    // Words in blocks (#1838) are the rule text check's, well formed or not.
+    expect(at({ ...base, notes: { snare: { blocks: [{ p: 'Catching small game.' }] } } })).toEqual([]);
     expect(at({ ...base, notes: ['Catching small game.'] })).toEqual([
       `classes: "reed-singer": skills.notes should map a skill key to its words, like { "snare": "Catching small game." } (the class-wide line is skills.note).`,
     ]);

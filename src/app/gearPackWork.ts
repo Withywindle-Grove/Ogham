@@ -81,7 +81,7 @@ export async function doStep(of: GearOf, group: OwedGroup, step: GearStep, first
       const on = step.kind === 'hold';
       if (!line || line.equipped === on) return null;
       const mine = lines.value.filter((l) => l.actorId === character.id);
-      const put = await within(runCommand(registry, db, user, equipItem, { line: { id: line.id, carrier, version: line.version }, equipped: on, ...(on && step.kind === 'hold' ? { lines: mine, first: step.first } : {}) }, on ? same : {}));
+      const put = await within(runCommand(registry, db, user, equipItem, { line: { id: line.id, carrier, version: line.version }, equipped: on, ...(on && step.kind === 'hold' ? { lines: mine, first: step.first, replace: step.replace ?? null } : {}) }, on ? same : {}));
       if (put.ok) return null;
       if (put.reason === 'stale') continue;
       if (!on && put.reason !== 'not-allowed') return put.message;

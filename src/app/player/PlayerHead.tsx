@@ -25,70 +25,47 @@ export function nameKindredTitle(name: string, kindred: string | null | undefine
   return words ? `${name}, ${words}` : name;
 }
 
-/** What joins the name to the words after it: a space before "the" kindred, a comma before a title alone. */
-function nameSeparator(words: string): string {
-  return words.startsWith('the ') ? ' ' : ', ';
-}
-
 /**
- * The Player screen's head (dec-13 C2, ps-5; frames P1 and P2 of december/14, approved ps-9; the portrait at 96 px,
- * page M1, approved 2026-11-19): the larger portrait (its tap the portrait sheet), and the statuses as 84 px rings with no
- * names (SB25, gms-1; page 97, 97-G76): up to four in view, the rest one tap away ("+N"); a tap on a ring opens that
- * status, and the GM's + at the row's end adds one (gms-2). On a tablet in two columns (`fixed`) the head is the portrait and the rings at its
- * right, one row 96 px tall, so the first row of score boxes at the right can start level with the hit points box (the
- * aligned top); the name, "the" kindred and the title are the bar's. In one column (a phone, a portrait tablet) the
- * bar keeps a name that fits (a cut one leads the head's line instead); beside the portrait the head's first line, `line`, gives the rest ("the Hornkin,
- * Shieldbearer") with the notices box under it, and the rings take their own row under the portrait (frame M1c).
- * On a tablet and a PC (the Menu bar, mpd-4; `strip` given) the head is the portrait and the rings, then the one-tap notice's strip (mpd-8); the name, the kindred and the title are the bar's at every width, and
- * the head draws no line, a character with no class too (its level stays in the level block).
+ * The Player tab's head (page 99, 99-P1, Q2): the portrait at 96 px (its tap the portrait sheet), and the statuses as
+ * 84 px rings with no names (SB25, gms-1; page 97, 97-G76): up to four in view, the rest one tap away ("+N"); a tap on a
+ * ring opens that status, and the GM's + at the row's end adds one (gms-2). The name, "the" kindred and the title are the
+ * bar's.
  */
 export function PlayerHead({
   db,
   user,
   character,
-  line,
-  fixed,
   book,
   onStatusesChanged,
   casting,
   onPortraitSaved,
   onOpenLog,
-  notices,
-  strip,
+  beside,
   hp,
   downAt,
+  onDown,
 }: {
   db: Db;
   user: CurrentUser;
   character: MyCharacter;
-  /** The head's first line beside the portrait: "the Hornkin, Shieldbearer", or the card line the GM's fields make. */
-  line: string;
-  /** Under the Menu bar (a tablet and a PC): no line, one row of a fixed height (mpd-4). */
-  fixed: boolean;
   book: StatusBook | null | 'error';
   onStatusesChanged: () => void;
   casting: CastingNow;
   onPortraitSaved?: (() => void) | undefined;
   onOpenLog: () => void;
   /**
-   * `null`: a phone, one column, the notices box out of the head (under it: 72-P1, finding 17); the rings take their own
-   * row under the portrait. Undefined: the rings beside the portrait (a tablet and a PC, where the box is gone, mpd-3).
-   * A node: the box's place under the head's line (no screen gives one since the Menu bar, mpd-3).
+   * On a phone, what stands at the portrait's side (or null), the rings on their own row under both; undefined, the rings
+   * stand beside the portrait.
    */
-  notices?: ReactNode | null;
-  /**
-   * A tablet and a PC (the Menu bar, mpd-4, mpd-8; frames 89-D1, 89-D3): the place for the one-tap notice's strip,
-   * beside the rings. Given, the head is the portrait and the rings; the
-   * strip follows the rings in the same row and goes under them, whole and wrapping, when it does not fit beside.
-   */
-  strip?: ReactNode;
+  beside?: ReactNode;
   /** The hit points the box shows (null: not set), for Down (pss-7). */
   hp: number | null;
   /** The HP at which the rules set marks a character Down (`downAtOf`); null: never Down. */
   downAt: number | null;
+  /** The Down ring's tap (#1841); left out, the ring has none. */
+  onDown?: () => void;
 }): ReactNode {
-  const column = notices !== undefined;
-  const named = strip !== undefined;
+  const column = beside !== undefined;
   const rings = (
     <CharacterStatuses
       db={db}
@@ -99,46 +76,22 @@ export function PlayerHead({
       head
       extra={casting ? <CastingStatusView status={casting} ring /> : undefined}
       onOpenLog={onOpenLog}
-      hp={{ current: hp, downAt }}
+      hp={{ current: hp, downAt, ...(onDown ? { onDown } : {}) }}
     />
   );
   return (
-    <div className={fixed ? 'player-head player-head--fixed' : 'player-head'}>
+    <div className="player-head">
       <PortraitTap db={db} user={user} character={character} onSaved={onPortraitSaved} size="head" />
       <div className="player-head__side">
+        {/* The name is the bar's title; a phone's bar that cuts it gives it to the head (PlayerScreen.css). */}
         {column ? (
-          // In one column, a tablet held upright (dec-14 row 3, frame 38-3; ruled 2026-11-24, 2 and 8) or a phone
-          // (pss-14, frame 47-1, A1: p47-1): while the bar's title is cut the name leaves the bar and leads the head's
-          // line, whole and wrapping, before "the" kindred and the title (PlayerScreen.css), so it shows once; the
-          // bar's title keeps its box, unseen, so the bar does not move. A short name stays the bar's (frame P2).
           <div className="player-head__words">
             <h1 className="player-head__name visually-hidden">{character.name}</h1>
-            {line && (
-              <>
-                <span className="player-head__sep visually-hidden" aria-hidden="true">
-                  {nameSeparator(line)}
-                </span>
-                <p className="player-head__line">{line}</p>
-              </>
-            )}
           </div>
         ) : (
-          <>
-            {/* The name is the bar's title (here for screen readers only). */}
-            <h1 className="visually-hidden">{character.name}</h1>
-            {line && <p className="player-head__line">{line}</p>}
-          </>
+          <h1 className="visually-hidden">{character.name}</h1>
         )}
-        {column ? (
-          notices
-        ) : named ? (
-          <div className="player-head__row">
-            {rings}
-            {strip}
-          </div>
-        ) : (
-          rings
-        )}
+        {column ? beside : rings}
       </div>
       {column && <div className="player-head__rings">{rings}</div>}
     </div>

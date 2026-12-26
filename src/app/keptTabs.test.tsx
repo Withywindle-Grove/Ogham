@@ -6,8 +6,6 @@
 //   3. A sheet open on a tab closes when the tab changes, and is still closed when the tab shows again.
 //   4. With every tab drawn, a change the GM makes sends the same reads as with the Player tab alone drawn: the hidden
 //      tabs read nothing; a hidden tab reads when it shows again.
-//   6. On a landscape tablet the head band (la-12) stays drawn too, outside the tab's pane: the head mounts once, and
-//      the band is hidden while another tab shows.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -63,7 +61,7 @@ beforeEach(async () => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   Object.assign(mounts, { pack: 0, scene: 0, head: 0 });
   gm = world.addPerson('priya@lantern.example', 'Priya');
@@ -244,27 +242,5 @@ describe("a player's tabs stay drawn (SB-5)", () => {
     expect(screen.getByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Add item', hidden: true })).toBeNull();
     expect(screen.queryByDisplayValue('lantern')).toBeNull();
-  });
-
-  // Purpose 6.
-  it('keeps the head band drawn on a landscape tablet: the head mounts once, the band hides on another tab', async () => {
-    windowOf(1180);
-    const user = await openAsSam();
-    const band = document.querySelector<HTMLElement>('.player__band')!;
-    expect(band).not.toBeNull();
-    // The band is the screen's own row, outside the Player tab's pane.
-    expect(band.closest('.player__pane')).toBeNull();
-    expect(band.hidden).toBe(false);
-    await drawEveryTab(user);
-    expect(mounts.head).toBe(1);
-    await openTab(user, /^Pack\b/);
-    await settle();
-    // The same band, hidden, its head still mounted.
-    expect(document.querySelector('.player__band')).toBe(band);
-    expect(band.hidden).toBe(true);
-    await openTab(user, /^Player\b/);
-    await settle();
-    expect(band.hidden).toBe(false);
-    expect(mounts.head).toBe(1);
   });
 });

@@ -96,6 +96,7 @@ import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { DOWN_RING, headStatusList, ringView } from './statusRings.ts';
 import { searchDone } from '../ui/searchDone.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import './Statuses.css';
 
 /** The most rings the Player screen's head draws, on every width; with more, "+N" beside them (ps-5). */
@@ -414,9 +415,10 @@ export function CharacterStatuses({
   onOpenLog?: () => void;
   /**
    * In the head, the hit points shown and the rules' `death.at` (`downAtOf`): at or below it, "Down" leads the rings
-   * (pss-7, psb-2), worked out each time by `headStatusList`. No tap until M6 builds the death panel (2026-11-28, B).
+   * (pss-7, psb-2), worked out each time by `headStatusList`. `onDown`: its tap, on the new Player tab (#1841); without
+   * it the ring has none (2026-11-28, B).
    */
-  hp?: { current: number | null; downAt: number | null };
+  hp?: { current: number | null; downAt: number | null; onDown?: () => void };
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -438,7 +440,7 @@ export function CharacterStatuses({
 
   // Down needs nothing from the statuses: while they load, or if they can't be read, the head still says it.
   const downNow = head && headStatusList([], hp?.current ?? null, hp?.downAt ?? null).length > 0;
-  const downRing = <StatusRing key="down" layout="head" {...DOWN_RING} words="" label={DOWN_RING.name} />;
+  const downRing = <StatusRing key="down" layout="head" {...DOWN_RING} words="" {...(hp?.onDown ? { label: `${DOWN_RING.name}. Details`, onOpen: hp.onDown } : { label: DOWN_RING.name })} />;
   if ((book === null || book === 'error') && downNow) {
     return (
       <div className="char-statuses char-statuses--head">
@@ -605,7 +607,7 @@ export function CharacterStatuses({
   if (head) {
     // The derived casting status leads, so it is always in view (and stays out of the "+N" sheet, which would otherwise
     // open a sheet over a sheet). Down (pss-7, psb-2) leads before it, as one of the rings in view and in the count, and
-    // stays out of the sheet the same way (it has no tap of its own until M6).
+    // stays out of the sheet the same way.
     const listed = headStatusList(mine, hp?.current ?? null, hp?.downAt ?? null);
     const down = listed[0]?.kind === 'down';
     const others = listed.flatMap((r) => (r.kind === 'status' ? [r.status] : []));
@@ -802,8 +804,8 @@ function StatusSheet({
             )}
           </ol>
         )}
-        {rules && <p className="status-sheet__rules">{rules}</p>}
-        {status.note && status.note !== rules && <p className="status-sheet__rules">{status.note}</p>}
+        {rules && <p className="status-sheet__rules">{plainLinks(rules)}</p>}
+        {status.note && status.note !== rules && <p className="status-sheet__rules">{plainLinks(status.note)}</p>}
         {truth && onEye && (
           <SecretPartsGroup
             truth={truth}
@@ -1202,7 +1204,7 @@ export function AddStatusSheet({
           <RowSymbol of={c} />
           <span className="add-status__words" id={`add-status-${c.id}`}>
             <span className="add-status__row-name">{c.name}</span>
-            {c.note && <span className="add-status__effect">{c.note}</span>}
+            {c.note && <span className="add-status__effect">{plainLinks(c.note)}</span>}
             {levels && <span className="add-status__effect">{levels}</span>}
             {/* KG-5 (P-4; frame 83-1): a secret condition says what players will read, with the closed eye. */}
             {seen && (

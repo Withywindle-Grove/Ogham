@@ -39,8 +39,8 @@ export function LimitStepper({ label, value, min, max, onChange, atLeast, atMost
   );
 }
 
-/** How many, for Give, Drop, Move and Sell: a stepper starting at the whole stack, plus "All N". */
-export function HowMany({ of, value, onChange }: { of: number; value: number; onChange: (value: number) => void }) {
+/** How many, for Give, Drop, Move and Sell: a stepper starting at the whole stack, plus "All N". `none`: how to take none, at −'s limit. */
+export function HowMany({ of, value, onChange, none = 'To keep them all, close this.' }: { of: number; value: number; onChange: (value: number) => void; none?: string }) {
   return (
     <div className="how-many">
       <LimitStepper
@@ -49,7 +49,7 @@ export function HowMany({ of, value, onChange }: { of: number; value: number; on
         min={1}
         max={of}
         onChange={onChange}
-        atLeast={{ title: '1 at least.', why: 'To keep them all, close this.' }}
+        atLeast={{ title: '1 at least.', why: none }}
         atMost={{ title: `${of} at most.`, why: "That's the whole stack." }}
       />
       <Chip onClick={() => onChange(of)}>All {of}</Chip>
