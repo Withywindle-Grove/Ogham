@@ -9,7 +9,7 @@
 //      "at level 4" alone, with no embers.
 //   3. Each row's heard name keeps the count's words.
 //   4. On the Player tab the Abilities book holds the four (1180, 820 and 375): Second wind's Uses line has two embers and
-//      a cold ring; Oath of light's has one ember, and its kind is "A drawback"; Small is a drawback with no embers;
+//      a cold ring, with the count heard and not seen; Oath of light's has one ember, and its kind is "A drawback"; Small is a drawback with no embers;
 //      Beacon call is gained at level 4, with no embers. (The foot rows and their pop-ups went with PLT13; the book has
 //      their things, ptb-4.)
 //   5. Pinned there, Second wind and Oath of light each stand in one row at the left with the same embers, their count
@@ -114,7 +114,8 @@ for (const scheme of ['light', 'dark'] as const) {
         // Purpose 4.
         const wind = await read(book, 'Second wind');
         expect(await marks(wind)).toEqual(['ember', 'ember', 'ring']);
-        await expect(wind.locator('.book-line').filter({ hasText: 'Uses per day' }).locator('.visually-hidden')).toHaveText('2 of 3 left');
+        // The count is the dots' spoken name; each tap there is a use or a use given back (ptb-29, #2210).
+        await expect(wind.locator('.book-line').filter({ hasText: 'Uses per day' }).getByRole('group', { name: 'Second wind: 2 of 3 left', exact: true })).toBeVisible();
         expect(await seen(wind)).not.toMatch(/of 3|use a day/);
         await clean(page);
         await page.screenshot({ path: shot(`91-F1-abilities-book-wind-${width}-${scheme}`) });
