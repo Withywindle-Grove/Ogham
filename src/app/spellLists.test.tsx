@@ -2,7 +2,7 @@
 // The spell lists in the open book (specs/magic-tab.md, MGT13; mgt-45; page 104, frame 104-G3; seam B). Invented packs,
 // lists and spells only (hard rule 2): Wenna Rook, an arcane caster of the Fen Almanac with the Salt Zine attached.
 // Each test's purpose is written over it.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
@@ -74,7 +74,7 @@ const MAGE = { id: 'fen-mage', spellcasting: { listId: 'fen-list', castingType: 
 const PLAY: CharacterPlay = { pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: true };
 const USER: CurrentUser = { id: 'sam', roles: { camp: 'player' } };
 
-function open({ all, book = ['glimmer', 'mend-wounds'], klass = MAGE as Record<string, unknown>, ready = ['glimmer'], at = 'lists', chapter = CHAPTER }: { all?: unknown[]; book?: string[]; klass?: Record<string, unknown>; ready?: string[]; at?: 'lists' | { section: string | null }; chapter?: typeof CHAPTER } = {}) {
+function open({ all, book = ['glimmer', 'mend-wounds'], klass = MAGE as Record<string, unknown>, ready = ['glimmer'], list = null as string | null, chapter = CHAPTER }: { all?: unknown[]; book?: string[]; klass?: Record<string, unknown>; ready?: string[]; list?: string | null; chapter?: typeof CHAPTER } = {}) {
   const onClose = vi.fn();
   render(
     <ToastHost>
@@ -87,13 +87,15 @@ function open({ all, book = ['glimmer', 'mend-wounds'], klass = MAGE as Record<s
         play={PLAY}
         chapter={chapter}
         ready={ready}
-        at={at}
+        at={null}
         onChanged={() => undefined}
         onClose={onClose}
       />
     </ToastHost>,
   );
-  return { user: userEvent.setup(), sheet: within(screen.getByRole('dialog', { name: at === 'lists' ? 'Spell lists' : 'Magic rules' })), onClose };
+  const sheet = within(screen.getByRole('dialog', { name: 'Spellcasting' }));
+  if (list) fireEvent.click(sheet.getByRole('button', { name: list }));
+  return { user: userEvent.setup(), sheet, onClose };
 }
 
 const page = () => screen.getByRole('article');
@@ -106,10 +108,10 @@ const bands = () =>
 const listNames = () => within(screen.getByRole('list', { name: 'Spell lists' })).getAllByRole('button').map((b) => b.textContent);
 
 describe('the spell lists of the open book (104-G3)', () => {
-  // Purpose: today's Spell lists button opens the caster's own list: a band for each level in the list's own words for
-  // it, each name with its duration and range, then the list's source.
-  it('opens at the caster’s own list, a band for each level', () => {
-    open();
+  // Purpose: the caster's own list has a band for each level in the list's own words for it, each name with its duration
+  // and range, then the list's source.
+  it('the caster’s own list, a band for each level', () => {
+    open({ list: 'Arcane spells' });
     expect(page().querySelector('h3')!.textContent).toBe('Arcane spells');
     expect(bands()).toEqual([
       {
@@ -152,16 +154,16 @@ describe('the spell lists of the open book (104-G3)', () => {
     expect(listNames()).toEqual(['Divine spells', 'Arcane spells']);
   });
 
-  // Purpose: with no list it may use there is no Spell lists part, and the button opens the rules instead of nothing.
+  // Purpose: with no list it may use there is no Spell lists part, and the book has the rules alone.
   it('no list: the rules alone', () => {
     open({ all: [entry('spell', 'almanac', 'glimmer', 'Glimmer')] });
     expect(screen.queryByText('Spell lists')).toBeNull();
     expect(page().textContent).toContain('Speak aloud.');
   });
 
-  // Purpose: today's Magic rules button opens the same book at the rules.
-  it('opens at a section of the rules, with the lists beside it', () => {
-    open({ at: { section: null } });
+  // Purpose (#2141): the Spellcasting tile opens one book at the caster's rules, with the lists beside them.
+  it('opens at the rules, with the lists beside them', () => {
+    open();
     expect(page().textContent).toContain('Speak aloud.');
     expect(listNames()).toEqual(['Arcane spells', 'Divine spells']);
   });
@@ -169,7 +171,7 @@ describe('the spell lists of the open book (104-G3)', () => {
   // Purpose (MGT5, #2132): from a list a spell is only to read. Glimmer is ready today, and still has no embers, no
   // count in its spoken name and no Cast; closing it leaves the book open at its page.
   it('opens the spell’s pop-up from a name, with no embers and no Cast, a ready spell too', async () => {
-    const { user, sheet } = open();
+    const { user, sheet } = open({ list: 'Arcane spells' });
     await user.click(sheet.getByRole('button', { name: 'Glimmer' }));
     const dialog = await screen.findByRole('dialog', { name: 'Glimmer' });
     const spell = within(dialog);
@@ -219,7 +221,7 @@ describe('the spell lists of the open book (104-G3)', () => {
       notes: { 'fen-mage': 'A pool lies flat as slate.', 'lamp-priest': 'A fevered sleeper grows calm.' },
     });
     const lampPriest = entry('class', 'almanac', 'lamp-priest', 'Lamp priest', { spellcasting: { listId: ['moss-list', 'lamp-list'] } });
-    const { user, sheet } = open({ all: [...ALL, stillWaters, lampPriest] });
+    const { user, sheet } = open({ all: [...ALL, stillWaters, lampPriest], list: 'Arcane spells' });
     await user.click(sheet.getByRole('button', { name: 'Still waters' }));
     const own = await screen.findByRole('dialog', { name: 'Still waters' });
     expect(own.textContent).toContain('A pool lies flat as slate.');

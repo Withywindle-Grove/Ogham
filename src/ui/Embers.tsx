@@ -19,10 +19,10 @@ export const embersAsCounts = (of: number): boolean => of > EMBERS_ONE_BY_ONE;
  * muted ink for a class with no kind); a casting spent is a cold dashed ring in the muted colour, the same for every
  * kind. The left ones first. Past five, one ember "×N" and one ring "×N". Hidden from a screen reader: the row's or
  * tile's words say what is left, or `said` does, a visually hidden line just before the marks where the words left the row
- * (lsc-6: "1 of 1 left, back each day"). `large`: the In memory today tile's size; a spell row's (and a pinned spell's)
- * small. `of`: the uses in all, where these marks are only a part of them (`UseDots`' two buttons), so both parts change
- * to "×N" together. The app's one mark for uses left and spent (lsc-6; 91-E1, 91-E2 colour A): its readers are `SpellLevel`'s
- * rows, the In memory today tile, `PinnedSpells`, and in the plain kind the trait chips, `UseDots`, `PlayerTraits`'
+ * (lsc-6: "1 of 1 left, back each day"). `large`: a light spell's castings in the Scene's light sheet (`SceneLightSheet`); small elsewhere.
+ *`of`: the uses in all, where these marks are only a part of them (`UseDots`' two buttons), so both parts change
+ * to "×N" together. The app's one mark for uses left and spent (lsc-6; 91-E1, 91-E2 colour A): its readers are `PreparedSpells`'
+ * rows, `PinnedSpells`, and in the plain kind the trait chips, `UseDots`, `PlayerTraits`'
  * rows, `MagicBlock`'s spells a day and `PinnedItemPowers`.
  */
 export function Embers({ left, spent, kind, size = 'small', said, of }: { left: number; spent: number; kind: EmberKind; size?: 'small' | 'large'; said?: string; of?: number }) {

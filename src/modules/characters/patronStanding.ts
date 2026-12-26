@@ -1,5 +1,5 @@
 // The patron's standing (MP-1, #989; docs/specs/magic-tab-memorise-and-pray.md, The data; sitting B, B2): a character
-// is favoured by its patron or not, and while not, the GM's penalty (−X to rolls, spells a day by level, other words),
+// is favoured by its patron or not, and while not, the GM's penalty (−X to attack, spells a day by level, other words),
 // why and how to atone. Kept in its own table (public.patron_standings,
 // supabase/migrations/20261217060000_mp1_989_patron_standing.sql) that only the GM writes and only the GM and the
 // character's player read (hard rule 5). One command sets the whole standing; Undo is the log's reversing event. No
@@ -19,7 +19,7 @@ export interface SpellsADay {
 /** What the GM sets: the whole standing at once (favoured holds no penalty and no words: turning it on clears them). */
 export interface StandingSet {
   favoured: boolean;
-  /** X of "−X to rolls"; null for none. */
+  /** X of "−X to attack"; null for none. */
   rolls: number | null;
   spellsADay: SpellsADay[];
   other: string | null;

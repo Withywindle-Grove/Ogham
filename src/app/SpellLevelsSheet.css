@@ -1,0 +1,226 @@
+/* Memorise and Pray (SpellLevelsSheet.tsx; page 104, frames 104-C1 to C5, Q6, Q7). Tokens only. */
+.dialog:has(> .spell-levels) {
+  inline-size: 100%;
+  max-inline-size: var(--spell-levels-width);
+
+  /* The frames' own space inside: 24 px, and 16 px on a phone. */
+  --dialog-pad: var(--space-5);
+  --dialog-pad-side: var(--space-5);
+  --dialog-pad-foot: var(--space-5);
+}
+
+/* The first row: the search with its glass inside, the rule book and the ✕. */
+.spell-levels__search {
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.spell-levels__search > .icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-3);
+  margin-block: auto;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.spell-levels__search > .field__input {
+  padding-inline-start: calc(var(--space-7) + var(--space-1));
+}
+
+.dialog__head--row:has(> .spell-levels__search) > .rule-book {
+  color: var(--info);
+}
+
+.spell-levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* The strip: a raised tile a level, in equal shares of the width. */
+.spell-levels__strip {
+  display: grid;
+  grid-template-columns: repeat(var(--strip-columns), minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.spell-levels__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: var(--spell-level-tile);
+  padding: var(--space-2) var(--space-1);
+  border: var(--line-selected) solid transparent;
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-raised);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.spell-levels__tile[aria-pressed='true'] {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+  box-shadow: none;
+}
+
+.spell-levels__tile > .embers {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0;
+}
+
+/* Their glows meet, as drawn: five fit a phone's tile. */
+.spell-levels__tile > .embers > * + .embers__ember,
+.spell-levels__tile > .embers > * + .embers__spent {
+  margin-inline-start: calc(-1 * var(--space-1));
+}
+
+.spell-levels__word {
+  max-inline-size: 100%;
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+/* The list: one raised box, a rule between its rows. */
+.spell-levels__list {
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-raised);
+  list-style: none;
+}
+
+.spell-levels__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+
+.spell-levels__row + .spell-levels__row {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.spell-levels__spell {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: var(--tap-step);
+  padding: 0 0 0 var(--space-5);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.spell-levels__name {
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+}
+
+.spell-levels__line {
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-heading);
+}
+
+.spell-levels__row--withheld .spell-levels__name {
+  color: var(--muted);
+  font-weight: var(--weight-book-text);
+}
+
+/* A reversible spell's two ways, under its name and its counter. */
+.spell-levels__way {
+  flex: 1 0 100%;
+  padding: var(--space-1) 0 var(--space-1) var(--space-5);
+}
+
+.spell-levels__note {
+  margin: 0;
+  font-size: var(--text-16);
+}
+
+/* Pray in disfavour (84-D2): the warning's box, its lead with the patron's icon on its own line. */
+.spell-levels__notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-control) solid var(--warning);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-size: var(--text-16);
+  overflow-wrap: anywhere;
+}
+
+.spell-levels__notice-lead {
+  display: block;
+  color: var(--warning);
+}
+
+/* − N + in one box once the spell is chosen; before that the plus alone, in the same place. */
+.spell-counter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  border: var(--line-control) solid transparent;
+  border-radius: var(--radius-card);
+}
+
+.spell-counter--chosen {
+  border-color: var(--control);
+}
+
+.spell-counter__step {
+  display: grid;
+  place-items: center;
+  inline-size: var(--tap-step);
+  block-size: var(--tap-step);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* Refused, and it says why on a tap (hard rule 10; 104-C1). */
+.spell-counter--refused > .spell-counter__plus {
+  color: var(--control);
+}
+
+.spell-counter__value {
+  min-inline-size: 3ch;
+  color: var(--accent);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-20);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: center;
+}
+
+@media (max-width: 699px) {
+  .dialog:has(> .spell-levels) {
+    --dialog-pad: var(--space-4);
+    --dialog-pad-side: var(--space-4);
+    --dialog-pad-foot: var(--space-4);
+  }
+
+  .spell-levels__strip {
+    grid-template-columns: repeat(var(--strip-columns-phone), minmax(0, 1fr));
+  }
+}

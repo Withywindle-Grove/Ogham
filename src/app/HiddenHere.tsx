@@ -24,6 +24,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import './HiddenHere.css';
 
 /** What the pop-up shows while it reads, when it can't, and when it has read. */
@@ -78,7 +79,7 @@ export function HiddenHereSheet({
                 {state.routes.map((route) => (
                   <li key={route.routeId} className="hidden-here__row">
                     <span className="hidden-here__text">
-                      <b>{route.title}</b>, {route.detail}
+                      <b>{route.title}</b>, {plainLinks(route.detail)}
                       {state.routeChance && (
                         <>
                           {', '}
@@ -95,7 +96,7 @@ export function HiddenHereSheet({
                   <li key={hazard.key} className="hidden-here__row">
                     <span className="hidden-here__text">
                       <b>{hazard.name}</b>
-                      {hazard.trigger && `, ${hazard.trigger}`}
+                      {hazard.trigger && `, ${plainLinks(hazard.trigger)}`}
                       {hazard.chance && (
                         <>
                           {`, ${HIDDEN_HERE_WORDS.springs} `}

@@ -34,11 +34,32 @@ const TABLE = {
     { key: '9-12', values: ['50%', '2'] },
     { key: '13+', values: ['65%', '—'] },
   ],
+  // Players are sent a table only when its pack says so.
+  gmOnly: false as unknown,
 };
 
 export type BookRule = 'standard' | 'advanced-books' | 'off';
 
-const pack = (rule: BookRule) => ({
+/** What a pack may say otherwise: its tables, and more patches. */
+export interface CopyPackParts {
+  tables?: object[];
+  patches?: object[];
+}
+
+/** The advanced rule's table as a pack may hold it: open, open but changed by an option, or out of the players' reach. */
+export const LEARNING_TABLES = {
+  open: [TABLE],
+  'changed by its own option': [{ ...TABLE, byOption: { 'kind-ink=on': { rows: [] } } }],
+  closed: [{ ...TABLE, gmOnly: undefined }],
+  missing: [],
+};
+
+/** A patch while Kind ink is on; `closed`: it names an entry that no pack has, so players are not sent it. */
+export const inkPatch = (closed: boolean, kind: string, id: string, change: object) => ({
+  id: `ink-${id}`, name: `Ink ${id}`, byOption: 'kind-ink=on', match: { kind, ids: closed ? [id, 'lost-to-the-fen'] : [id] }, change,
+});
+
+const pack = (rule: BookRule, more: CopyPackParts) => ({
   format: 'tabletop-pack',
   formatVersion: 2,
   meta: { name: 'Heronmere Scribes', version: '1.0.0' },
@@ -58,7 +79,7 @@ const pack = (rule: BookRule) => ({
     },
     { id: 'kind-ink', name: 'Kind ink', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] },
   ],
-  tables: [TABLE],
+  tables: more.tables ?? LEARNING_TABLES.open,
   spells: SPELLS,
   spellLists: [{ id: 'scribe-list', name: 'Scribe spells', levels: [{ level: 1, spells: ['glimmer', 'reed-hum', 'mud-wink', 'fen-sleep'] }, { level: 2, spells: ['heron-eye'] }] }],
   classes: [
@@ -69,7 +90,7 @@ const pack = (rule: BookRule) => ({
     scribe('keeps', { consumesScroll: false }),
     scribe('slow', { when: 'downtime' }),
   ],
-  patches: [{ id: 'kind-ink-scroll', name: 'Kind ink scroll', byOption: 'kind-ink=on', match: { kind: 'class', ids: ['never'] }, change: { 'spellcasting.scrollCopy.consumesScroll': false } }],
+  patches: [{ id: 'kind-ink-scroll', name: 'Kind ink scroll', byOption: 'kind-ink=on', match: { kind: 'class', ids: ['never'] }, change: { 'spellcasting.scrollCopy.consumesScroll': false } }, ...(more.patches ?? [])],
   items: [
     { id: 'reed-scroll', name: 'Reed scroll', category: 'scroll', stack: 10, spells: ['reed-hum'] },
     { id: 'long-scroll', name: 'Long scroll', category: 'scroll', stack: 10, spells: ['mud-wink', 'heron-eye', 'moth-word', 'spark'] },
@@ -99,7 +120,7 @@ const readOf = (json: object): ReadPack => {
   return read.pack;
 };
 
-export const copyPack = (rule: BookRule): ReadPack => readOf(pack(rule));
+export const copyPack = (rule: BookRule, more: CopyPackParts = {}): ReadPack => readOf(pack(rule, more));
 
 /** An add-on that gives "Book learning" two more choices, written before that option was renamed. */
 export const copyAddOn = (): ReadPack => readOf(ADD_ON);

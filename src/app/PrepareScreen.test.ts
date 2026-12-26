@@ -66,9 +66,8 @@ describe("the first spells' words", () => {
     ]);
     expect([readyAtOnceLine(0), readyAtOnceLine(1), readyAtOnceLine(2)]).toEqual(['Ready at once', 'Ready at once. 1 slot empty', 'Ready at once. 2 slots empty']);
     expect(CHOOSE_AT_ONCE).toBe('Choose in Prepare. What you choose is ready at once.');
-    expect(castToastText('Mire lamp', true)).toBe('Mire lamp cast. From now, what you choose is ready after you rest.');
-    expect(castToastText('Mire lamp', false)).toBe('Mire lamp cast');
-    const all = [OPEN_LINE, openFootLine(0), openFootLine(1), openFootLine(2), readyAtOnceLine(0), readyAtOnceLine(2), CHOOSE_AT_ONCE, castToastText('Mire lamp', true)];
+    expect(castToastText('Mire lamp')).toBe('Mire lamp cast. From now, what you choose is ready after you rest.');
+    const all = [OPEN_LINE, openFootLine(0), openFootLine(1), openFootLine(2), readyAtOnceLine(0), readyAtOnceLine(2), CHOOSE_AT_ONCE, castToastText('Mire lamp')];
     expect(all.filter((line) => line.includes('·'))).toEqual([]);
     expect(all.filter((line) => line.includes('Wren'))).toEqual([]);
   });
