@@ -11,6 +11,7 @@
 //   6. With larger text at 375 px everything stays inside the pop-up.
 //   7. A party that can't be read: the pop-up says so, with Try again and no Cast.
 //   8. While the patron's standing can't be read, the pinned Cast says so and asks nobody.
+//   9. So does the light ring's Cast of a spell that makes light, in a toast, for its pop-up closes on the tap.
 //   Each: 44 px targets, nothing past the screen, and the layout and accessibility checks find nothing.
 // Named pictures go to test-results/layout-screens (1005-*), beside the approved frames.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -200,6 +201,22 @@ for (const size of SIZES.filter((s) => s.width === 1180 || s.width === 375)) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/1005-pinned-unread-${size.width}-${scheme}.png`, animations: 'disabled' });
+      });
+
+      test(`9. the light ring's Cast while the patron's standing can't be read (${size.width}, ${scheme})`, async ({ page }) => {
+        await open(page, scheme, 'frame&unread=standingLight', { tab: 'Player' });
+        const tile = page.locator('.player-tiles__light');
+        await tile.getByRole('button', { name: 'Put out Glimmer' }).click();
+        await page.getByRole('dialog', { name: 'Put out Glimmer?' }).getByRole('button', { name: 'Put out' }).click();
+        await tile.getByRole('button', { name: 'Light Rushlight' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Cast Ward of the fen' }).click();
+        const toast = page.locator('.toast').filter({ hasText: 'Couldn’t read your patron’s favour. Check your connection and try again.' });
+        await expect(toast).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('dialog'), 'nothing is asked').toHaveCount(0);
+        await expect(tile.getByRole('button', { name: 'Put out Ward of the fen' }), 'nothing is lit').toHaveCount(0);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/1005-ring-unread-${size.width}-${scheme}.png`, animations: 'disabled' });
       });
     });
   }

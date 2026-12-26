@@ -2,7 +2,8 @@
 // 10), for the layout checks, with &unread=… beside the pop-up's own world: `party`, "Who it goes on" cannot read the
 // party; `lines`, "Copy a spell" cannot read what the character carries, and `linesSlow`, it waits for it (both only in
 // the GM's view: a player's device has the lines already); `standing`, the patron's standing cannot be read, on every
-// screen. The app's other reads of the same table answer.
+// screen, and `standingLight`, so too, with "Ward of the fen" a spell that makes light (the light ring's pop-up). The
+// app's other reads of the same table answer.
 import type { FakeWorld } from './fakeDb.ts';
 
 const FAILED = 'Failed to fetch';
@@ -13,7 +14,11 @@ const READS: Record<string, { table: keyof FakeWorld['tables']; popUp: string; s
 };
 
 export function addUnread(world: FakeWorld, flag: string) {
-  if (flag === 'standing') return world.failTable('patron_standings', FAILED);
+  if (flag === 'standing' || flag === 'standingLight') {
+    const ward = world.tables.library_entries.find((e) => e.kind === 'spell' && e.name === 'Ward of the fen');
+    if (flag === 'standingLight' && ward) ward.data = { ...(ward.data as object), lightTypeId: 'fen-glow' };
+    return world.failTable('patron_standings', FAILED);
+  }
   const read = READS[flag];
   if (!read) return;
   const real = world.db.from.bind(world.db) as unknown as (table: string) => object;
