@@ -28,9 +28,18 @@ async function openPack(page: Page, flag = '1') {
   await page.evaluate(() => document.fonts.ready);
 }
 
+/** The top row's Equipment tile, then its button for `name` (page 100). */
+async function fromTile(page: Page, name: 'Equipment rules' | 'Equipment lists') {
+  const tile = page.getByRole('button', { name: 'Equipment', exact: true });
+  if ((await tile.getAttribute('aria-expanded')) !== 'true') await tile.click();
+  await page.getByRole('group', { name: 'Equipment' }).getByRole('button', { name: name === 'Equipment rules' ? 'Rules' : 'Lists' }).click();
+}
+
 async function openSheet(page: Page, name: 'Equipment rules' | 'Equipment lists', flag = '1') {
-  await openPack(page, flag);
-  await page.getByRole('button', { name }).click();
+  await page.goto(`/layout.html?as=player&new=pack&lr9=${flag}`);
+  await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+  await openTab(page, 'Pack');
+  await fromTile(page, name);
   await expect(page.getByRole('dialog', { name })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -125,7 +134,7 @@ for (const scheme of SCHEMES) {
         expect(await smallTargets(page, 'Equipment lists')).toEqual([]);
         await sheet.getByRole('button', { name: 'Close' }).first().click();
 
-        await page.getByRole('button', { name: 'Equipment rules' }).click();
+        await fromTile(page, 'Equipment rules');
         const rules = page.getByRole('dialog', { name: 'Equipment rules' });
         await rules.getByRole('button', { name: 'Carrying the boats of the drowned ferrymen' }).click();
         await expect(rules.getByRole('article')).toContainText('999 coins');

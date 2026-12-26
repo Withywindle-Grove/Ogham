@@ -23,7 +23,7 @@ async function openPlayer(page: Page, size: { width: number; height: number }, l
   await page.addInitScript((big) => {
     if (big) localStorage.setItem('grimoire.textSize', 'larger');
   }, larger);
-  await page.goto('/layout.html?as=player&new=player&p1=1');
+  await page.goto('/layout.html?as=player&new=player&new=pack&p1=1');
   await page.getByRole('button', { name: P1_CAMPAIGN }).click();
   await expect(page.locator('.player-page__level .level-tile')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -124,7 +124,7 @@ test('sideways, a tab change opens the new tab at the top of the page (1180×600
   await page.evaluate(() => window.scrollTo(0, 300));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await openTab(page, 'Pack');
-  await expect(page.getByRole('group', { name: 'Pack at a glance' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Worn and in hand' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await page.evaluate(() => window.scrollTo(0, 200));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);

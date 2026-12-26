@@ -19,8 +19,8 @@
 //   3g. While the screen opens (the head not shown yet), the bar's title shows the name, so it always shows somewhere
 //       (the review on #154, finding 1).
 //   3i. From the new Player page (`new=player`; page 99, approved 2026-12-22), whose bar has no name (ptb-27: it is on
-//       the level's tile): the Pack tab's bar still holds the whole words, cut with "…" where they do not fit, with its
-//       44 px targets; the Scene's bar holds no name. 3a to 3h are of today's Player tab, which goes with #1850.
+//       the level's tile): the new Pack page's bar (page 100, `new=pack`) holds no name either, and keeps its 44 px
+//       targets; the heading and the portrait's label say the whole name; the Scene's bar holds no name. 3a to 3h are of today's Player tab, which goes with #1850.
 //   Each in light and dark, with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -96,21 +96,25 @@ for (const scheme of ['light', 'dark'] as const) {
     }
 
     for (const size of TABLETS) {
-      test(`tablet ${size.width}×${size.height}, long name, from the new Player page: the Pack tab's bar holds the whole words, cut with "…"; the Scene's holds no name (${scheme})`, async ({ page }) => {
+      test(`tablet ${size.width}×${size.height}, long name, from the new Player page: the Pack tab's bar and the Scene's hold no name, and the Pack's portrait says it whole (${scheme})`, async ({ page }) => {
         // 3i.
         await page.setViewportSize(size);
-        await page.goto('/layout.html?as=player&new=player&p1=messy');
+        await page.goto('/layout.html?as=player&new=player&new=pack&p1=messy');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
         await expect(page.locator('.player-page .score-row').first()).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         await expect(barTitle(page)).toHaveCount(0);
         await openTab(page, 'Pack');
-        await expect(barTitle(page)).toHaveText(new RegExp(`^${P1_LONG_NAME}, the [^,]+(, .+)?$`));
-        await barHolds(page);
-        const title = await barTitle(page).evaluate((el) => ({ over: el.scrollWidth > el.clientWidth + 1, cut: getComputedStyle(el).textOverflow }));
-        // Upright the words do not fit, so the cut is really tried there.
-        if (size !== SIDEWAYS) expect(title.over).toBe(true);
-        if (title.over) expect(title.cut).toBe('ellipsis');
+        await expect(page.getByRole('heading', { level: 1, name: `${P1_LONG_NAME}’s pack` })).toHaveCount(1);
+        await expect(barTitle(page)).toHaveCount(0);
+        for (const name of ['Menu', /^Notices/, 'Character options']) {
+          const box = (await bar(page).getByRole('button', { name }).first().boundingBox())!;
+          expect(box.width).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+        }
+        // Who the pack is of: the portrait's label has the whole name.
+        await expect(page.getByRole('button', { name: `${P1_LONG_NAME}, open the Player tab` })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         await openTab(page, 'Scene');
         await expect(bar(page).locator('.scene-bar__date')).toBeVisible();

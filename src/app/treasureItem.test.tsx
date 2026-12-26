@@ -21,7 +21,7 @@ import { TEST_UNITS } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage } from './GmPlacePage.tsx';
-import { PackScreen } from './PackScreen.tsx';
+import { PackPage } from './packPage/PackPage.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -126,6 +126,14 @@ const gone = () => world.tables.place_units_gone.filter((u) => !u.undone).map((u
 /** The rows' words, as the sheet says them. */
 const rows = (opened: HTMLElement) => [...opened.querySelectorAll('.magic-rows__row > p')].map((p) => p.textContent);
 
+const nothing = () => undefined;
+/** The GM's own Pack page of one character, as "Whose pack" draws it. */
+const packOf = (carrierId: string) => (
+  <ToastHost>
+    <PackPage db={world.db} user={gm()} campaign={openCampaign()} carrierId={carrierId} stored={undefined} light={null} finds={[]} toNew={false} onToNew={nothing} onPlayer={nothing} stashOpen={false} onStash={nothing} />
+  </ToastHost>
+);
+
 /** What was asked of the database for a magic item, by its key. */
 let asks: string[] = [];
 /** The GM's sheet of a thing Wren was sent as the first of the shed's treasure. */
@@ -140,11 +148,7 @@ async function carried(things: Parameters<typeof giveFind.run>[2]['things'], nam
     asks.push(`${called} of ${args.item_key ?? 'a line'}`);
     return rpc(called, args);
   }) as never);
-  render(
-    <ToastHost>
-      <PackScreen db={world.db} user={gm()} campaign={openCampaign()} carrierId={wren} />
-    </ToastHost>,
-  );
+  render(packOf(wren));
   await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }));
   return sheet(name);
 }
@@ -172,11 +176,7 @@ describe('who got the last one, as the device keeps it', () => {
     expect(world.tables.inventory_lines[0]).toMatchObject({ identified: false });
     expect(localStorage.getItem('grimoire.lastPlace')).toContain(wren);
     cleanup();
-    render(
-      <ToastHost>
-        <PackScreen db={world.db} user={gm()} campaign={openCampaign()} carrierId={wren} />
-      </ToastHost>,
-    );
+    render(packOf(wren));
     // The GM's row says the item it truly is.
     await userEvent.click(await screen.findByRole('button', { name: /^Glass dagger/ }));
     await userEvent.click(await screen.findByRole('button', { name: /^Give/ }));

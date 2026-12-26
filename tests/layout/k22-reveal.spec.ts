@@ -21,7 +21,7 @@ import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 async function openInView(page: Page, width: number, height: number, scheme: 'light' | 'dark', extra = '') {
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
   await page.setViewportSize({ width, height });
-  await page.goto(`/layout.html?as=gm&k22=1${extra}`);
+  await page.goto(`/layout.html?as=gm&new=pack&k22=1${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Players');
   await page.getByRole('button', { name: "Open Wren of the Lantern Wardens’ pack" }).click();
@@ -65,7 +65,7 @@ for (const size of [
     test(`the GM's eye rows and "What players see" (${size.name}, ${scheme})`, async ({ page }) => {
       await openInView(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Bronze ring/ }).click();
-      const sheet = page.getByRole('region', { name: 'Bronze ring' });
+      const sheet = page.getByRole('dialog', { name: 'Bronze ring' });
       await expectEyes(sheet, 4);
       await expect(sheet.getByText('Players see the spark')).toBeVisible();
       expect((await sheet.getByRole('button', { name: 'Edit what players see' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -101,20 +101,20 @@ for (const size of [
       await expect(name).toHaveAttribute('aria-checked', 'true');
       await expect(page.getByRole('switch', { name: 'Shown to players: It is magic' })).toHaveAttribute('aria-checked', 'true');
       await expect(page.locator('.toast-host .toast')).toHaveCount(0);
-      await expect(page.getByRole('region', { name: 'Ring of the Drowned Bell' })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Ring of the Drowned Bell' })).toBeVisible();
       await page.screenshot({ path: `test-results/layout-screens/mg5-85-F2-told-${size.width}-${scheme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await name.click();
       await expect(name).toHaveAttribute('aria-checked', 'false');
-      await expect(page.getByRole('region', { name: 'Bronze ring' })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Bronze ring' })).toBeVisible();
       await expect(page.locator('.toast-host .toast')).toHaveCount(0);
     });
 
     test(`nine facts, a long true name and 999 charges lay out cleanly (${size.name}, ${scheme})`, async ({ page }) => {
       await openInView(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Hooded lantern/ }).click();
-      const sheet = page.getByRole('region', { name: 'Hooded lantern' });
+      const sheet = page.getByRole('dialog', { name: 'Hooded lantern' });
       await expectEyes(sheet, 9);
       await expect(sheet.getByText('Truly: The Old Lantern of the Drowned and of the Nine Tides')).toBeVisible();
       await expect(sheet.getByText('999 of 999 left')).toBeAttached();
@@ -126,7 +126,7 @@ for (const size of [
     test(`"Its charges / Not set yet" says why from its eye and tells nothing (${size.name}, ${scheme})`, async ({ page }) => {
       await openInView(page, size.width, size.height, scheme, '&k22charges=unset');
       await page.getByRole('button', { name: /^Hooded lantern/ }).click();
-      const sheet = page.getByRole('region', { name: 'Hooded lantern' });
+      const sheet = page.getByRole('dialog', { name: 'Hooded lantern' });
       await expect(sheet.getByText('Not set yet')).toBeVisible();
       const eye = sheet.getByRole('switch', { name: 'Shown to players: Its charges' });
       await eye.click();
@@ -146,11 +146,11 @@ for (const size of [
     test(`Sam's sheet of the untold ring (${size.name}, ${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await page.setViewportSize({ width: size.width, height: size.height });
-      await page.goto('/layout.html?as=player&k22=1');
+      await page.goto('/layout.html?as=player&new=pack&k22=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Pack');
       await page.getByRole('button', { name: /^Bronze ring/ }).click();
-      const sheet = page.getByRole('region', { name: 'Bronze ring' });
+      const sheet = page.getByRole('dialog', { name: 'Bronze ring' });
       await expect(sheet).toContainText('A plain band of old bronze.');
       await expect(sheet).toContainText('What you notice. Cold to the touch, even by the fire.');
       await expect(sheet).not.toContainText('Drowned Bell');
@@ -168,7 +168,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`after a tell, "What players see" opens with no toast over its fields (phone, ${scheme})`, async ({ page }) => {
     await openInView(page, 375, 812, scheme);
     await page.getByRole('button', { name: /^Bronze ring/ }).click();
-    const sheet = page.getByRole('region', { name: 'Bronze ring' });
+    const sheet = page.getByRole('dialog', { name: 'Bronze ring' });
     const cursed = sheet.getByRole('switch', { name: 'Shown to players: That it’s cursed' });
     await cursed.click();
     await expect(cursed).toHaveAttribute('aria-checked', 'true');

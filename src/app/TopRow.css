@@ -377,6 +377,13 @@ html:has(.top-row__fold-next) .gm__main :not(dialog, dialog *) {
   grid-template-columns: minmax(max-content, 1fr) minmax(var(--tap), var(--time-diagram-width)) minmax(max-content, 1fr);
 }
 
+/* What stands under it (the GM's View band) never widens its columns: a long name is cut there, and the bar's right side
+   stays on screen. */
+.top-row--scene > .top-row__below {
+  inline-size: 0;
+  min-inline-size: 100%;
+}
+
 .top-row__words {
   flex: 0 1 auto;
   max-inline-size: calc(var(--tap) * 5);

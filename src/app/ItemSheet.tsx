@@ -376,10 +376,12 @@ export function ItemSheet(props: ItemSheetProps) {
   // A container's "weighs 20 empty" says its weight, so its sheet leaves the Weight line out (85-B2).
   // A weapon's Bonus rows go where its Attack row shows (F-038, ruled 17 Dec, "Fold into the Attack line"): the Attack
   // line already holds both numbers. Only a bare number goes ("+1"); a bonus in words ("+1 to saves") is not the Attack
-  // line's and stays (review of PR 1381, nit 4).
+  // line's and stays (review of PR 1381, nit 4). So does a minus the figures leave out (`weaponMagic`, as a curse's; #1887).
   const attackShown = !!weapon && (weaponRolls.length > 0 || weaponRows.length > 0);
+  const minusLeftOut = ![...weaponRolls.flatMap((r) => r.parts), ...weaponRows].some((part) => part.label.startsWith(`${line.name}, magic`));
+  const inFigures = (value: string) => BARE_BONUS.test(value) && !(minusLeftOut && !value.startsWith('+'));
   const typed = noType ? { ...fields, lines: fields.lines.filter((l) => !kindWord || l.value !== kindWord) } : fields;
-  const shownFields = attackShown ? { ...typed, lines: typed.lines.filter((l) => !(l.label === 'Bonus' && BARE_BONUS.test(l.value ?? ''))) } : typed;
+  const shownFields = attackShown ? { ...typed, lines: typed.lines.filter((l) => !(l.label === 'Bonus' && inFigures(l.value ?? ''))) } : typed;
   const fieldLines = factsFirst
     ? { ...shownFields, figures: [], lines: shownFields.lines.filter((l) => l.label !== 'Gear' && l.label !== 'Treasure') }
     : dressed && room && weighsEmpty != null

@@ -72,11 +72,11 @@ for (const size of [
 
       // Purpose 1.
       test('the item sheet: the toast names both long weapons whole, with Undo', async ({ page }) => {
-        await page.goto('/layout.html?as=player&hands=1');
+        await page.goto('/layout.html?as=player&new=pack&hands=1');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
         await openTab(page, 'Pack');
         await page.getByRole('button', { name: /^Bog maul of the last keeper/ }).first().click();
-        await page.getByRole('dialog').getByRole('radio', { name: 'In hand' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'In hand' }).click();
         await toastWhole(page, 'Bog maul of the last keeper of the long marsh in hand; Boat hook of the seven drowned lantern cairns and Reed spear of the old water gates at the weir put away', `sheet-${size.width}-${scheme}`);
       });
 

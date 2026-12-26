@@ -1866,15 +1866,12 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
   test.describe(`${size.name} (${size.width}×${size.height})`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
 
-    // On a phone (slice E; Design on #549) the back link is ≡, Log is in the tab bar and the drawer holds the ⋯'s
-    // items, so the row holds ≡ (and ✉).
-    // On a tablet and a PC the Menu bar (mpd-1, #1168): ≡ and Notices, the title, Messages; Log is in the drawer. A phone
-    // on its side keeps the back link, Log and ⋯.
-    const phone = size.width < 600;
-    const menuBar = !phone && size.height > 500;
-    test(`the top row comes back at the top of a long page on a scroll up, with ${phone ? '≡ (Log in the tab bar, no ⋯)' : menuBar ? '≡ and Notices (Log in the drawer, no ⋯)' : 'the back link, Log and ⋯'}`, async ({ page }) => {
+    // The Pack's bar is one at every size (100-P1, Q1): ≡, Notices and ⋯. Log is in the tab bar on a phone, upright or on
+    // its side (#1887), and in the drawer on a tablet.
+    const phone = size.width < 600 || size.height < 500;
+    test(`the top row comes back at the top of a long page on a scroll up, with ≡, Notices and ⋯ (Log in the ${phone ? 'tab bar' : 'drawer'})`, async ({ page }) => {
       await larger(page);
-      await openPack(page);
+      await openPack(page, '&new=pack');
       // A long Pack: room below to scroll on a tall iPad.
       await page.evaluate(() => document.querySelector('.player')!.append(Object.assign(document.createElement('div'), { style: 'height: 1500px' })));
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -1885,37 +1882,15 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       const row = page.locator('.top-row');
       const bar = (await row.boundingBox())!;
       expect(Math.round(bar.y)).toBe(0);
-      // The title is the standard bar's (plan A1; the Pack's own heading is for screen readers only since slice C).
-      const title = (await row.locator('.top-row__title', { hasText: menuBar ? /^Wren of the Lantern Wardens/ : 'Wren of the Lantern Wardens’ pack' }).boundingBox())!;
-      expect(title.y + title.height).toBeLessThanOrEqual(bar.y + bar.height);
+      // The bar has no title (100-P1): the page's heading is for screen readers only, and what the bar holds is inside it.
+      await expect(row.locator('.top-row__title')).toHaveCount(0);
+      const lead = (await row.locator('.top-row__group').first().boundingBox())!;
+      expect(lead.y + lead.height).toBeLessThanOrEqual(bar.y + bar.height);
 
-      if (menuBar) {
-        const menu = row.getByRole('button', { name: 'Menu' });
-        const notices = row.getByRole('button', { name: /^Notices/ });
-        await expect(row.getByRole('button', { name: 'Log', exact: true })).toHaveCount(0);
-        await expect(row.getByRole('button', { name: 'Character options' })).toHaveCount(0);
-        const boxes = await Promise.all([menu, notices].map(async (b) => (await b.boundingBox())!));
-        for (const box of boxes) {
-          expect(box.height).toBeGreaterThanOrEqual(43.5);
-          expect(box.x).toBeGreaterThanOrEqual(0);
-        }
-        expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);
-        // ≡, then the drawer's Log: the log opens over the page, which keeps its place.
-        await tap(page, menu);
-        await page.locator('.dialog--drawer:not(.dialog--preview)').getByRole('button', { name: 'Log', exact: true }).click();
-        await expect(page.getByRole('dialog', { name: 'Log' })).toBeVisible();
-        await page.getByRole('button', { name: 'Close' }).click();
-        await expect(page.getByRole('dialog', { name: 'Log' })).toHaveCount(0);
-        expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThanOrEqual(1);
-        return;
-      }
-
-      const back = phone ? row.getByRole('button', { name: 'Menu' }) : row.getByRole('button', { name: /^‹/ });
-      const log = phone ? page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Log' }) : row.getByRole('button', { name: 'Log', exact: true });
+      const back = row.getByRole('button', { name: 'Menu' });
       const more = row.getByRole('button', { name: 'Character options' });
-      if (phone) await expect(row.getByRole('button', { name: 'Log', exact: true })).toHaveCount(0);
-      if (phone) await expect(more).toHaveCount(0);
-      const inRow = phone ? [back] : [back, log, more];
+      await expect(row.getByRole('button', { name: 'Log', exact: true })).toHaveCount(0);
+      const inRow = [back, row.getByRole('button', { name: /^Notices/ }), more];
       const boxes = await Promise.all(inRow.map(async (b) => (await b.boundingBox())!));
       for (const box of boxes) {
         expect(box.height).toBeGreaterThanOrEqual(43.5);
@@ -1932,20 +1907,20 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       );
       expect(covered).toBe(0);
 
-      await tap(page, log);
+      // ≡ opens the drawer over the page, which keeps its place; the log does too.
+      await tap(page, back);
+      const drawer = page.locator('.dialog--drawer:not(.dialog--preview)');
+      await expect(drawer).toBeVisible();
+      if (phone) {
+        await page.keyboard.press('Escape');
+        await expect(drawer).toHaveCount(0);
+        await tap(page, page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Log' }));
+      } else await drawer.getByRole('button', { name: 'Log', exact: true }).click();
       await expect(page.getByRole('dialog', { name: 'Log' })).toBeVisible();
       await page.getByRole('button', { name: 'Close' }).click();
       await expect(page.getByRole('dialog', { name: 'Log' })).toHaveCount(0);
       expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThanOrEqual(1);
 
-      if (phone) {
-        // ≡ opens the drawer over the page, which keeps its place.
-        await tap(page, back);
-        await expect(page.getByRole('dialog', { name: /The Drowned Marches/ })).toBeVisible();
-        await page.keyboard.press('Escape');
-        expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThanOrEqual(1);
-        return;
-      }
       await tap(page, more);
       await expect(page.getByRole('group', { name: 'Text size' })).toBeVisible();
       // Its options are 48 px rows with no gaps, each with its symbol beside the words (ruled 2026-10-26).
@@ -1962,7 +1937,8 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
         expect(row.symbolInside).toBe(true);
         expect(row.words).toBeGreaterThan(0);
       }
-      expect(Math.round(rows[1]!.top - rows[0]!.bottom)).toBe(0);
+      // Messages stands first, over a line; the campaign's rows follow with no gap.
+      expect(Math.round(rows[2]!.top - rows[1]!.bottom)).toBe(0);
       // The whole menu can be reached: it ends on screen, and its last option scrolls into view inside it.
       // ⋯ is a Sheet on these screens since the standard (plan m5b-players-screens-standard A1).
       const menu = page.getByRole('dialog', { name: 'More' });
@@ -1996,17 +1972,17 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       expect(search.y + search.height).toBeLessThanOrEqual(size.height);
     });
 
-    // Purpose (ruling 12 of sitting C on PR 1053; 85-C1): with a result list longer than the pop-up, a scroll inside the
-    // pop-up leaves the search in view, just under the pop-up's title, not under it or scrolled away.
-    test('Add item’s search stays in view under its title while a long list scrolls inside the pop-up (85-C1)', async ({ page }) => {
+    // Purpose (ruling 12 of sitting C on PR 1053; 100-P21): with a result list longer than the pop-up, a scroll inside the
+    // pop-up leaves the search in view at its head, beside the ✕, not scrolled away.
+    test('Add item’s search stays in view beside the ✕ while a long list scrolls inside the pop-up (100-P21)', async ({ page }) => {
       await larger(page);
-      await openPack(page);
+      await openPack(page, '&new=pack');
       await page.getByRole('button', { name: 'Add item' }).click();
       const dialog = page.getByRole('dialog', { name: 'Add item' });
       await expect(dialog).toBeVisible();
       // The list made longer than the pop-up: its first row copied forty times.
       await page.evaluate(() => {
-        const row = document.querySelector('.add-item__table tbody tr')!;
+        const row = document.querySelector('.pack-add__list .thing-row')!;
         for (let n = 0; n < 40; n += 1) row.parentElement!.append(row.cloneNode(true));
       });
       const scrolled = await dialog.evaluate((el) => {
@@ -2015,17 +1991,17 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       });
       expect(scrolled).toBeGreaterThan(0);
       const card = (await dialog.boundingBox())!;
-      const title = (await dialog.getByRole('heading', { name: 'Add item' }).boundingBox())!;
       const search = (await dialog.getByLabel('Search items').boundingBox())!;
-      // Below the title, inside the card's view, and on top there (the box a tap at its middle reaches).
-      expect(search.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+      // Inside the card's view, and on top there (the box a tap at its middle reaches).
+      expect(search.y).toBeGreaterThanOrEqual(card.y);
       expect(search.y + search.height).toBeLessThanOrEqual(card.y + card.height);
       expect(
-        await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.add-item__search-row'), { x: search.x + search.width / 2, y: search.y + search.height / 2 }),
+        await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.pack-add__search'), { x: search.x + search.width / 2, y: search.y + search.height / 2 }),
       ).toBe(true);
-      // Just under the title: the search's top within a few px of the head's foot (the row's 4 px band and the gap).
-      const head = (await dialog.locator('.dialog__head').boundingBox())!;
-      expect(search.y - (head.y + head.height)).toBeLessThanOrEqual(24);
+      // In the pop-up's head, level with the ✕, which stays too.
+      const close = (await dialog.getByRole('button', { name: 'Close' }).boundingBox())!;
+      expect(search.y).toBeLessThan(close.y + close.height);
+      expect(close.y).toBeLessThan(search.y + search.height);
       await page.screenshot({ path: `test-results/layout-screens/85-C1-add-item-search-stuck-${size.name}.png` });
     });
 
@@ -2109,17 +2085,16 @@ test.describe('landscape tablet (1180×820): the Pack', () => {
     expect(summary.x).toBeGreaterThanOrEqual(list.x + list.width);
   });
 
-  test("the GM's Inventory lists whose pack on the left (the Party Stash first) and shows that pack on the right", async ({ page }) => {
-    await page.goto('/layout.html?as=gm');
+  test("the GM's Inventory lists whose pack in a row at the top (the Party Stash first) and shows that pack under it", async ({ page }) => {
+    await page.goto('/layout.html?as=gm&new=pack');
     await page.getByRole('button', { name: /The Drowned Marches/ }).click();
     await gmPlayers(page);
     await page.getByRole('button', { name: 'Inventory' }).click();
     const whose = page.getByRole('group', { name: 'Whose pack' });
     await expect(whose.getByRole('button').first()).toHaveText('Party Stash');
     const list = (await whose.boundingBox())!;
-    const title = (await page.getByRole('heading', { name: 'Party Stash' }).boundingBox())!;
-    expect(list.width).toBeGreaterThan(1180 / 6);
-    expect(title.x).toBeGreaterThan(list.x + list.width);
+    const pack = (await page.locator('.pack-page').boundingBox())!;
+    expect(pack.y).toBeGreaterThanOrEqual(list.y + list.height);
   });
 });
 

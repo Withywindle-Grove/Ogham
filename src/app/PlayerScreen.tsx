@@ -1027,7 +1027,8 @@ export function PlayerScreen({
       {/* The new Pack tab's ⋯ holds Messages itself. */}
       <DrawerMessages.Provider value={onPage && tab === 'player' && own && messaging ? <MessagesItem /> : null}>{top}</DrawerMessages.Provider>
       {/* The phone's tab bar (and a phone on its side's tab row); a tablet and a PC change tab from the drawer (mpd-1, mpd-2). */}
-      {!bar && <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew) : playerTabs(magic, packNew)} current={current} onSelect={select} />}
+      {/* Log is a tab on a phone on its side too: its bar has no Log since the Scene's header (#1670). */}
+      {!bar && <SectionNav label="Main" tabs={phoneTabs(waiting, magic, packNew)} current={current} onSelect={select} />}
       {logOpen && (
         <LogSheet
           // The phone's Log is one of its tabs: the card heads it as it heads the others (K18c).

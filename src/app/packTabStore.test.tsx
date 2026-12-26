@@ -37,7 +37,7 @@ beforeEach(async () => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
@@ -156,7 +156,7 @@ describe('the Pack tab and the stash on the campaign store (P5)', () => {
     expect(sent.rpcs.slice(openedWith)).not.toContain('pack_for_players');
     expect(sent.tables.slice(openTables).filter((t) => STORE_TABLES.includes(t))).toEqual([]);
     await user.click(screen.getByRole('button', { name: /^Party Stash/ }));
-    const stash = within(await screen.findByRole('region', { name: 'Party Stash' }));
+    const stash = within(await screen.findByRole('dialog', { name: 'Party Stash' }));
     expect(stash.getByRole('button', { name: 'Take Silver ewer' })).toBeTruthy();
     await settle();
     expect(sent.tables.slice(openTables).filter((t) => STORE_TABLES.includes(t))).toEqual([]);
@@ -277,8 +277,11 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     }) as never);
     return { release };
   }
-  // The Party Stash's tile (LR-6, 85-A1; it was the stash's row): its count and its waiting tag, beside its Stash button.
-  const stashRow = () => screen.getByRole('button', { name: /^Party Stash/ }).closest('.tile')!;
+  /** The Party Stash, opened from its tile (#1881). */
+  const openStash = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Party Stash' }));
+    return within(await screen.findByRole('dialog', { name: 'Party Stash' }));
+  };
 
   // Purpose (#736, ruling C): a move on the player's own Pack reads the Pack's slice and the Scene's slice once each.
   // The Pack reads both again after its change, and the screen that hosts it (the character list) read the Scene's
@@ -290,7 +293,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     await settle();
     const sent = reads();
-    await user.click(await screen.findByRole('button', { name: 'Give to' }));
+    await user.click(await screen.findByRole('button', { name: 'Give Coil of reed rope' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Give the Coil of reed rope' })).getByRole('button', { name: 'Send to party stash' }));
     expect(await screen.findByText('Gave Coil of reed rope to Party Stash')).toBeTruthy();
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
@@ -299,8 +302,8 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     expect(sent.rpcs.filter((name) => name === 'scene_for_players')).toHaveLength(1);
     expect(sent.rpcs.filter((name) => name === 'pack_for_players')).toHaveLength(1);
     // What the player sees is kept: the rope is in the stash, not in the pack.
-    await waitFor(() => expect(stashRow().textContent).toMatch(/2 things/));
     expect(screen.queryByRole('button', { name: /^Coil of reed rope/ })).toBeNull();
+    expect((await openStash(user)).getByRole('button', { name: /^Coil of reed rope/ })).toBeTruthy();
   });
 
   // Purpose (#809): what is new reads the log again only when the store's answer comes, never on a tap's prediction.
@@ -312,7 +315,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     await settle();
     const sent = reads();
-    await user.click(await screen.findByRole('button', { name: 'Give to' }));
+    await user.click(await screen.findByRole('button', { name: 'Give Coil of reed rope' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Give the Coil of reed rope' })).getByRole('button', { name: 'Send to party stash' }));
     expect(await screen.findByText('Gave Coil of reed rope to Party Stash')).toBeTruthy();
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
@@ -323,24 +326,25 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     expect(sent.findsLog).toHaveLength(2);
   });
 
-  // Purpose (B1, P2; pst-2): Give to the Party Stash shows at once: the sheet shuts, the rope leaves the pack, the
-  // stash's count moves and the toast shows; past a second without an answer, the dashed "waiting" tag stands after the
-  // stash's count (none beside it before); saved, the tag goes.
-  it('puts a thing in the stash at once, with the waiting tag on the stash’s count after a second', async () => {
+  // Purpose (B1, P2; pst-2): Give to the Party Stash shows at once, before the database answers: the sheet shuts, the rope
+  // leaves the pack, the toast shows and the rope is in the stash. (The Stash tile has no count since #1874, so it has no
+  // "waiting" tag either.)
+  it('puts a thing in the stash at once, before the database answers', async () => {
     const user = await openAsSam();
     await openTab(user, /^Pack\b/);
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     const held = holdMove();
-    await user.click(await screen.findByRole('button', { name: 'Give to' }));
+    await user.click(await screen.findByRole('button', { name: 'Give Coil of reed rope' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Give the Coil of reed rope' })).getByRole('button', { name: 'Send to party stash' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await screen.findByText('Gave Coil of reed rope to Party Stash')).toBeTruthy();
-    await waitFor(() => expect(stashRow().textContent).toMatch(/2 things/));
-    expect(stashRow().querySelector('.sync-tag')).toBeNull();
-    await waitFor(() => expect(stashRow().querySelector('.sync-tag--waiting')).toBeTruthy(), { timeout: 2000 });
+    expect(screen.queryByRole('button', { name: /^Coil of reed rope/ })).toBeNull();
+    const stash = await openStash(user);
+    expect(stash.getByRole('button', { name: /^Coil of reed rope/ })).toBeTruthy();
     held.release();
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
-    await waitFor(() => expect(stashRow().querySelector('.sync-tag')).toBeNull());
+    await settle();
+    expect(stash.getByRole('button', { name: /^Coil of reed rope/ })).toBeTruthy();
   });
 
   // Purpose (A3; pst-1, pst-8): a Take refused because someone moved the thing first: the thing comes back to the
@@ -349,7 +353,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     const user = await openAsSam();
     await openTab(user, /^Pack\b/);
     await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
-    const stash = within(await screen.findByRole('region', { name: 'Party Stash' }));
+    const stash = within(await screen.findByRole('dialog', { name: 'Party Stash' }));
     // Changed elsewhere meanwhile: the screen's copy is older than the database's.
     world.tables.inventory_lines.find((l) => l.id === 'line-ewer')!.version = 2;
     await user.click(stash.getByRole('button', { name: 'Take Silver ewer' }));

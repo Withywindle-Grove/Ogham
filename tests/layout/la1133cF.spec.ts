@@ -319,21 +319,22 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
 
-    // C-31 and C-73: Add item's accent with the plus ("Add 1" on a phone, 85-P2). Custom item (#1884) replaces C-73's
-    // one-off form: a player's thing counts at once (#1825), so its accent is Add, with the plus.
+    // C-31 and C-73: a search that finds nothing has the accent "Make “…”" in Add item (100-P21), with the plus. Custom
+    // item (#1884) replaces C-73's one-off form: a player's thing counts at once (#1825), so its accent is Add, with the plus.
     test("Add item's accent, and Custom item's, with the plus", async ({ page }) => {
-      await page.goto('/layout.html?as=player&lr7=1&lr8=1');
+      await page.goto('/layout.html?as=player&new=pack&lr7=1&lr8=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Pack');
       await page.getByRole('button', { name: 'Add item' }).click();
       const sheet = page.getByRole('dialog', { name: 'Add item' });
-      await sheet.getByLabel('Search items').fill('lantern');
-      await sheet.getByRole('button', { name: 'Choose Storm lantern' }).click();
-      await iconFirst(sheet.getByRole('button', { name: 'Add 1 Storm lantern' }));
+      await sheet.getByLabel('Search items').fill('moon ladder');
+      const makeIt = sheet.getByRole('button', { name: 'Make “moon ladder”' });
+      await expect(makeIt).toHaveClass(/button-primary/);
+      await iconFirst(makeIt);
       await settled(page, 'add item');
       await page.screenshot({ path: shot('add-item', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
-      await sheet.getByRole('button', { name: /Make an item/ }).click();
+      await makeIt.click();
       const make = page.getByRole('dialog', { name: 'Custom item' });
       await iconFirst(make.getByRole('button', { name: 'Add', exact: true }));
       await settled(page, 'one-off');

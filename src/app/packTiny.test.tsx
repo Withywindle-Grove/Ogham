@@ -209,10 +209,11 @@ describe('the Pack tab’s Tiny things section', () => {
 
   it('a line stored with a lower-case name shows with a capital first letter, and its stored name is unchanged', async () => {
     // Purpose: the display guard (R3, the Pack test): "torch ×3" in the database reads "Torch ×3" on the Pack's row.
+    window.history.replaceState(null, '', '/?new=pack');
     tinyWorld([{ name: 'bog candle', extra: { qty: 3, stack: 6 } }]);
     await openPack();
     const row = screen.getByRole('button', { name: /^Bog candle/ });
-    expect(row.querySelector('.pack__name')!.textContent).toBe('Bog candle ×3');
+    expect(row.querySelector('.thing-row__name')!.textContent).toBe('Bog candle ×3');
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-bog-candle')!.name).toBe('bog candle');
   });
 

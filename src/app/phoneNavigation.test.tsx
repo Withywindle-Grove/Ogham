@@ -53,7 +53,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
 });
 
 afterEach(() => {
@@ -138,9 +138,9 @@ describe("a player's phone", () => {
     expect(within(nav).getByRole('button', { name: 'Player' }).getAttribute('aria-current')).toBeNull();
     expect(document.querySelector('.top-row__title')?.textContent ?? '').toBe('');
     expect(within(document.querySelector('.top-row') as HTMLElement).getByRole('button', { name: 'Notices' })).toBeTruthy();
-    // On Pack the title is the character's pack (Design on #549).
+    // On Pack the portrait says whose it is, and the page's heading is for a screen reader (100-Q1).
     await user.click(within(nav).getByRole('button', { name: 'Pack' }));
-    expect(screen.getByText('Oswin Adderbald’s pack', { selector: '.top-row__title' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Oswin Adderbald’s pack' })).toBeTruthy();
   });
 
   // Purpose: Scene's badge shows how many of the GM's messages wait unread (their card is on Scene), says so to a
@@ -462,7 +462,7 @@ describe('after an update reloads the app (M5b gate walk, overnight item 8)', ()
     const user = await openAs(t.sam);
     const nav = await screen.findByRole('navigation', { name: 'Main' });
     await user.click(within(nav).getByRole('button', { name: 'Pack' }));
-    await screen.findByText('Oswin Adderbald’s pack', { selector: '.top-row__title' });
+    await screen.findByRole('heading', { name: 'Oswin Adderbald’s pack' });
     // The new version arrives while nothing is at risk: the app switches at once (appUpdates.ts).
     const pwa: { refresh?: () => void } = {};
     const updateSW = vi.fn<(reload?: boolean) => Promise<void>>(() => Promise.resolve());
@@ -485,7 +485,7 @@ describe('after an update reloads the app (M5b gate walk, overnight item 8)', ()
     render(<Root db={world.db} />);
     const back = await screen.findByRole('navigation', { name: 'Main' });
     expect(within(back).getByRole('button', { name: 'Pack' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByText('Oswin Adderbald’s pack', { selector: '.top-row__title' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Oswin Adderbald’s pack' })).toBeTruthy();
 
     // A later start with no update opens Your campaigns, as it always has.
     cleanup();

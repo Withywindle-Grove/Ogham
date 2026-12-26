@@ -25,7 +25,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -116,14 +116,15 @@ const oldBowWorld = () =>
     [{ id: 'reed-bow', name: 'Reed bow', data: { category: 'weapon', slot: 'hand', hands: 2, weapon: { damage: '1d6', qualities: ['Missile'], modes: QUIVER } } }],
   );
 
-const atHand = () => within(screen.getByRole('region', { name: 'At hand' }));
-
 describe('a pack update reaches items already owned, on the Pack (F27)', () => {
   it('1. a bow added before the update shows the quiver the update added', async () => {
     oldBowWorld();
-    await openPack();
-    expect(atHand().getByRole('button', { name: 'Quiver of Reed bow' })).toBeTruthy();
-    expect(atHand().getByRole('button', { name: /^Reed bow/ }).textContent).toContain('Quiver: Reed arrows ×18');
+    const user = await openPack();
+    await user.click(screen.getByRole('button', { name: /^Reed bow/ }));
+    const bow = within(await screen.findByRole('dialog', { name: 'Reed bow' }));
+    // Its one kind of arrow is what it draws from, so there is nothing to choose.
+    expect(bow.getByText('Reed arrows ×18')).toBeTruthy();
+    expect(bow.getByRole('button', { name: 'Fire one from Reed bow' })).toBeTruthy();
     // Reading only: the line's own copy is unchanged.
     expect(world.tables.inventory_lines.find((l) => l.name === 'Reed bow')!.item_data).toEqual({ slot: 'hand', hands: 2, weapon: { damage: '1d6', qualities: ['Missile'] } });
   });

@@ -3,7 +3,7 @@
 // light and dark. Purposes, in plain words:
 //   1. On Wren's Pack in the view, the wand with a hidden count reads as the player's row: nothing of the count.
 //   2. The ring with a long hidden curse opens the player's sheet plus the GM's line, at body size (16 px), with the
-//      closed eye, and its eye rows (MG-5, 85-F2) above Give to, each eye at least 44 px. No sideways scrolling, no
+//      closed eye, and its eye rows (MG-5, 85-F2) above Give, each eye at least 44 px. No sideways scrolling, no
 //      text under 14 px, no small targets, no serious accessibility problem.
 //   3. A tap on the curse's eye opens it in place, the sheet staying (the Reveal pop-up is gone with MG-5; the eye
 //      rows' own checks: k22-reveal.spec.ts).
@@ -19,7 +19,7 @@ import { openTab } from './playerTabs.ts';
 async function openPack(page: Page, width: number, height: number, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height });
-  await page.goto('/layout.html?as=gm&viewPack=1');
+  await page.goto('/layout.html?as=gm&new=pack&viewPack=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Players');
   await page.getByRole('button', { name: "Open Wren of the Lantern Wardens’ pack" }).click();
@@ -38,19 +38,18 @@ for (const size of [
       expect(await wand.textContent()).not.toMatch(/hidden|999|998/);
 
       await page.getByRole('button', { name: /^Mooring ring/ }).click();
-      const sheet = page.getByRole('region', { name: 'Mooring ring' });
+      const sheet = page.getByRole('dialog', { name: 'Mooring ring' });
       const line = sheet.locator('.gm-line');
       await expect(line).toContainText('Cursed, Whoever wears it');
       await expect(line).not.toContainText('Only you see this');
       expect(await line.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
       await expect(line.locator('svg')).toHaveCount(1);
-      // Under the item's figures, after its details (M3g2; audit fix 7): the figures are the one reader's lines since
-      // FX2-8 (#749, frame 72-B4), in `.item-fields`, or the facts line `.pack__facts` on the Pack tab's sheet (85-B1).
-      expect(await sheet.evaluate((el) => !!((el.querySelector('.item-fields') ?? el.querySelector('.pack__facts'))!.compareDocumentPosition(el.querySelector('.gm-line')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
-      // Give to is in the leaving fill under the rows since LR-7 (#1028; 85-B1); the eye rows stand above it (MG-5).
+      // After the item's own words (M3g2; audit fix 7).
+      expect(await sheet.evaluate((el) => !!(el.querySelector('.item-popup__line')!.compareDocumentPosition(el.querySelector('.gm-line')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+      // The eye rows stand above Give, at the foot (MG-5; 100-P5).
       const order = await sheet.evaluate((el) => {
         const all = [...el.querySelectorAll('button')];
-        return { eye: all.findIndex((b) => b.getAttribute('role') === 'switch'), give: all.findIndex((b) => b.textContent?.trim() === 'Give to') };
+        return { eye: all.findIndex((b) => b.getAttribute('role') === 'switch'), give: all.findIndex((b) => b.textContent?.trim() === 'Give') };
       });
       expect(order.eye).toBeGreaterThanOrEqual(0);
       expect(order.eye).toBeLessThan(order.give);
@@ -70,7 +69,7 @@ for (const size of [
     test(`an eye tapped from the keyboard keeps focus (${size.name}, ${scheme})`, async ({ page }) => {
       await openPack(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Mooring ring/ }).click();
-      const curse = page.getByRole('region', { name: 'Mooring ring' }).getByRole('switch', { name: 'Shown to players: Curse' });
+      const curse = page.getByRole('dialog', { name: 'Mooring ring' }).getByRole('switch', { name: 'Shown to players: Curse' });
       await curse.focus();
       await page.keyboard.press('Enter');
       await expect(curse).toHaveAttribute('aria-checked', 'true');
@@ -81,9 +80,9 @@ for (const size of [
     test(`the cursed sword's GM line, in M3g2's words (${size.name}, ${scheme})`, async ({ page }) => {
       await openPack(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Old bronze sword/ }).click();
-      const sheet = page.getByRole('region', { name: 'Old bronze sword' });
+      const sheet = page.getByRole('dialog', { name: 'Old bronze sword' });
       // Sam's copy shows its bonus, in the one reader's words since FX2-8 (#749, frame 72-B4): "Bonus −1".
-      await expect(sheet.locator('.item-fields').getByText(/^Bonus\s/)).toBeVisible();
+      await expect(sheet.locator('.item-popup__line').filter({ hasText: /^Bonus −1$/ })).toBeVisible();
       await expect(sheet.locator('.gm-line')).toHaveText('Cursed.');
       await expect(sheet.getByRole('switch', { name: 'Shown to players: That it’s cursed' })).toBeVisible();
       await page.screenshot({ path: `test-results/layout-screens/gm-view-pack-sword-${size.width}-${scheme}.png`, fullPage: true });

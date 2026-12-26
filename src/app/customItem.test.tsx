@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The custom item's form (docs/specs/pack-tab.md, PKT10; #1884; page 100, 100-P23), opened from today's Pack tab and from
-// Add item; it takes the place of the make sheet (MG-2, #1032). Invented packs, things and names only (hard rule 2).
+// The custom item's form (docs/specs/pack-tab.md, PKT10; #1884; page 100, 100-P23), opened from the Pack tab's Add
+// item; it takes the place of the make sheet (MG-2, #1032). Invented packs, things and names only (hard rule 2).
 // Purposes:
 //   1. It has no title on screen and is named "Custom item" for a screen reader. The type is one of six tiles; a weapon
 //      asks Damage, armour Armour class, a container Holds; nothing says that the GM sees it first (ptb-26, #1825).
@@ -38,7 +38,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -109,10 +109,16 @@ async function openPack(): Promise<User> {
   return user;
 }
 
+/** Opens the form from Add item's own Custom item. */
+async function makeOne(user: User) {
+  await user.click(await screen.findByRole('button', { name: 'Add item' }));
+  await user.click(within(await screen.findByRole('dialog', { name: 'Add item' })).getByRole('button', { name: 'Custom item' }));
+  await screen.findByRole('dialog', { name: 'Custom item' });
+}
+
 async function openForm(): Promise<User> {
   const user = await openPack();
-  await user.click(screen.getByRole('button', { name: 'Make an item' }));
-  await screen.findByRole('dialog', { name: 'Custom item' });
+  await makeOne(user);
   return user;
 }
 
@@ -277,8 +283,7 @@ describe('the custom item’s form (100-P23)', () => {
     });
     const user = await openPack();
     const make = async (name: string, more: number) => {
-      await user.click(screen.getByRole('button', { name: 'Make an item' }));
-      await screen.findByRole('dialog', { name: 'Custom item' });
+      await makeOne(user);
       await user.type(box('Name'), name);
       for (let i = 0; i < more; i++) await user.click(form().getByRole('button', { name: 'Raise How many' }));
       await user.click(form().getByRole('button', { name: 'Add' }));
@@ -294,8 +299,7 @@ describe('the custom item’s form (100-P23)', () => {
     fenWorld();
     const user = await openPack();
     const make = async (name: string) => {
-      await user.click(screen.getByRole('button', { name: 'Make an item' }));
-      await screen.findByRole('dialog', { name: 'Custom item' });
+      await makeOne(user);
       await user.click(form().getByRole('button', { name: 'Weapon' }));
       await user.type(box('Name'), name);
       await user.click(form().getByRole('button', { name: 'Add' }));
@@ -311,8 +315,9 @@ describe('the custom item’s form (100-P23)', () => {
     fenWorld();
     const user = await openPack();
     await user.click(screen.getByRole('button', { name: 'Add item' }));
-    await user.type(await screen.findByLabelText('Search items'), 'eel hook');
-    await user.click(screen.getByRole('button', { name: 'Not here? Make an item' }));
+    const adding = within(await screen.findByRole('dialog', { name: 'Add item' }));
+    await user.type(adding.getByRole('searchbox'), 'eel hook');
+    await user.click(await adding.findByRole('button', { name: 'Make “eel hook”' }));
     await screen.findByRole('dialog', { name: 'Custom item' });
     expect(box('Name').value).toBe('eel hook');
     await user.click(form().getByRole('button', { name: 'Close' }));
@@ -348,8 +353,7 @@ describe('the GM’s custom item', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
-    await user.click(await screen.findByRole('button', { name: 'Make an item' }));
-    await screen.findByRole('dialog', { name: 'Custom item' });
+    await makeOne(user);
     await user.type(box('Name'), 'Mill bell');
     await user.click(form().getByRole('button', { name: 'Treasure' }));
     await user.type(form().getByLabelText('Value in herons'), '30');

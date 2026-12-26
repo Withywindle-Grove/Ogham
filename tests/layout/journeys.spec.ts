@@ -90,7 +90,7 @@ async function gmScene(page: Page, session = false) {
 }
 
 async function pack(page: Page) {
-  await playerScreen(page);
+  await playerScreen(page, '&new=pack');
   await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeVisible();
 }
@@ -181,13 +181,14 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Chalk/ }));
-      await journey.tap(page.getByRole('button', { name: 'Give to' }));
+      await journey.tap(page.getByRole('button', { name: 'Give Chalk' }));
       // The Party Stash has its own button (97-G27, #1672), so nobody needs choosing.
       await journey.tap(page.getByRole('dialog', { name: 'Give the Chalk' }).getByRole('button', { name: 'Send to party stash' }));
-      // It's left the pack; the Pack's Party Stash tile (K11; LR-6) counts one more.
+      // It's left the pack, and it stands in the Party Stash.
       await expect(page.getByRole('button', { name: /^Chalk/ })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Party Stash: 2 things/ })).toBeVisible();
       journey.expectWithin({ taps: 4, screens: 1 });
+      await page.getByRole('button', { name: 'Party Stash' }).click();
+      await expect(page.getByRole('dialog', { name: 'Party Stash' }).getByRole('button', { name: /^Chalk/ })).toBeVisible();
     });
 
     test('6b. Give part of a stack to someone (player): 5 taps, 1 screen change', async ({ page }) => {
@@ -195,7 +196,7 @@ for (const size of [
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Reed arrows/ }));
-      await journey.tap(page.getByRole('button', { name: 'Give to' }));
+      await journey.tap(page.getByRole('button', { name: 'Give Reed arrows' }));
       const give = page.getByRole('dialog', { name: /^Give Reed arrows/ });
       await journey.tap(give.getByRole('button', { name: 'Lower How many' }));
       await journey.tap(give.getByRole('radio', { name: 'Ash' }));
