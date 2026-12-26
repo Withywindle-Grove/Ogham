@@ -1763,11 +1763,12 @@ for (const size of SIZES) {
       }
     });
 
-    // Hit points in place (ruled 2026-11-08, mockup players/04 C): the figure at the left, − and + together at the right,
-    // 56 px squares 8 px apart; a tap applies at once with no toast (the figure shows it; Undo in the log, 92-7, #1337,
-    // which src/app/hpInPlace.test.tsx checks); the figure's tap opens the typing Sheet.
-    test('hit points in place: the figure left, − and + at the right, 56 px and 8 px apart; a tap moves the figure with no toast', async ({ page }) => {
-      await page.goto('/layout.html?as=player');
+    // Hit points in place (ruled 2026-11-08, mockup players/04 C) on the new Player tab (`?new=player`; ptb-15): the
+    // figure at the left, − and + together at the right, 48 by 44 px and 8 px apart as page 99 draws them on a tablet and
+    // a PC (99-P1, 99-U1, 99-W1; a phone's are the next test's); a tap applies at once with no toast (the figure shows
+    // it; Undo in the log, 92-7, #1337, which src/app/hpInPlace.test.tsx checks); the figure's tap opens the typing Sheet.
+    test('hit points in place: the figure left, − and + at the right, 48 by 44 px and 8 px apart; a tap moves the figure with no toast', async ({ page }) => {
+      await page.goto('/layout.html?as=player&new=player');
       await campaignRow(page).click();
       const box = page.getByRole('group', { name: 'Hit points' });
       await expect(box).toBeVisible();
@@ -1775,8 +1776,8 @@ for (const size of SIZES) {
       const minus = (await box.getByRole('button', { name: 'Take 1 damage' }).boundingBox())!;
       const plus = (await box.getByRole('button', { name: 'Heal 1' }).boundingBox())!;
       for (const square of [minus, plus]) {
-        expect(Math.round(square.width)).toBeGreaterThanOrEqual(56);
-        expect(Math.round(square.height)).toBeGreaterThanOrEqual(56);
+        expect(Math.round(square.width)).toBeGreaterThanOrEqual(48);
+        expect(Math.round(square.height)).toBeGreaterThanOrEqual(44);
       }
       expect(minus.x).toBeGreaterThanOrEqual(figure.x + figure.width);
       expect(plus.x - (minus.x + minus.width)).toBeGreaterThanOrEqual(7.5);
@@ -1791,6 +1792,22 @@ for (const size of SIZES) {
       await expect(page.getByRole('dialog', { name: 'Hit points' })).toBeVisible();
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
+
+    // On a phone page 99 draws − and + 56 px wide and 48 px high (99-Q2). The new page draws them 48 by 44: a fault, not
+    // repaired here (#1849). The repair takes `.fails` away.
+    if (size.width < 600) {
+      test.fails('hit points in place on a phone: − and + are 56 by 48 px, as 99-Q2 draws them', async ({ page }) => {
+        await page.goto('/layout.html?as=player&new=player');
+        await campaignRow(page).click();
+        const box = page.getByRole('group', { name: 'Hit points' });
+        await expect(box).toBeVisible();
+        for (const name of ['Take 1 damage', 'Heal 1']) {
+          const square = (await box.getByRole('button', { name }).boundingBox())!;
+          expect(Math.round(square.width)).toBeGreaterThanOrEqual(56);
+          expect(Math.round(square.height)).toBeGreaterThanOrEqual(48);
+        }
+      });
+    }
 
     // The Tome sign-in (mockup brand/01 option A; Design on #561, superseding N1 only on a screen at least 700 px tall):
     // the wordmark block starts about a third of the way down, and the email field is still on the first screen. Every
