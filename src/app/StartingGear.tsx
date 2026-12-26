@@ -73,6 +73,7 @@ import { chargesOf } from '../modules/inventory/charges.ts';
 import type { ScoreRecord } from '../modules/characters/scores.ts';
 import { loadLimitScores } from '../modules/inventory/limitScores.ts';
 import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
+import { readLoadThings } from '../modules/inventory/loadThings.ts';
 import { isContainer } from '../modules/inventory/packView.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
@@ -89,6 +90,7 @@ import type { ShopBuy } from './shopMode.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { equipCheckWith, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
+import { hasLoadSheet, LoadSheet } from './packPage/LoadSheet.tsx';
 import { registry } from './services.ts';
 import { ApprovalFold, AVERAGE_LINE, AverageStepper, CreationStep, DetailRow, EntryPanel, FoldedGroup, PickGroup, PickRow, PickTableSheet, RolledPicks, RollSequence, type BookTapRow, type LongTable, type RolledPick, type RollSequenceRow } from '../ui/creation.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
@@ -386,7 +388,8 @@ export function StartingGear({
   // The load tier, live (cr-14): what the pack holds now, in the campaign's mode, as the Pack screen counts it (C-D1).
   const treasureSwitch = pack?.treasureSwitch ?? null;
   // Their own coin weighs too (FB-11): a draft has none, an approved character's purse counts.
-  const load: CarriedLoad = readCarried({ campaign: characterLoad(rules, mode, character.id, treasureSwitch), lines: mine, carrierId: character.id, purse: pack?.purse ?? null, scores: pack?.scores ?? null }).load;
+  const carried = { campaign: characterLoad(rules, mode, character.id, treasureSwitch), lines: mine, carrierId: character.id, purse: pack?.purse ?? null, scores: pack?.scores ?? null };
+  const load: CarriedLoad = readCarried(carried).load;
   const hasBackpack = mine.find(isContainer) ?? null;
   const asLine = (piece: KitPiece<ResolvedEntry>, n: number) =>
     ({ id: `kit-${n}`, name: piece.name, details: piece.data, sourceEntryId: piece.item.packEntryId, equipped: true }) as unknown as InventoryLine;
@@ -498,13 +501,13 @@ export function StartingGear({
     };
   }
   /** The shop's buy: carried, into a bag, or on, after what is in its way comes off (an offer from an equip warning). */
-  function shopBuy({ entry, qty, place, baseArmourId }: ShopBuy, takeOff: InventoryLine[]) {
+  function shopBuy({ entry, qty, place, baseArmourId, replace }: ShopBuy, takeOff: InventoryLine[]) {
     const copy = copyOf(entry);
     const price = (priced(entry) ?? 0) * qty;
     // Into the hands by the two-hands rule (#1016; sc-3): past two hands it goes in carried, then on as the item sheet's
     // In hand does, so what that puts away comes back with the put-on's Undo.
     const first = takeOff.map((l) => l.id);
-    const plan = equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false }, mine, first);
+    const plan = equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false }, mine, first, replace);
     const putsAway = place === 'equipped' && plan.putAway.length > 0;
     const line = crypto.randomUUID();
     // A bundle adds its units ("Torches (6)" → 6 torches).
@@ -518,7 +521,7 @@ export function StartingGear({
       steps: [
         ...first.map((id) => ({ kind: 'off' as const, id: crypto.randomUUID(), line: id })),
         { kind: 'add', id: line, ref: refOf(entry), qty: units, place: bag ? 'bag' : place === 'equipped' && !putsAway ? 'on' : 'carried' },
-        ...(putsAway ? [{ kind: 'hold' as const, id: crypto.randomUUID(), line, first }] : []),
+        ...(putsAway ? [{ kind: 'hold' as const, id: crypto.randomUUID(), line, first, ...(replace ? { replace } : {}) }] : []),
       ],
     };
     buy(shopPurchase(entry.name, qty, price, { id: line, qty: units }, units), group, show(price), putsAway && plan.words ? [plan.words] : []);
@@ -782,10 +785,10 @@ export function StartingGear({
       )}
       {load.mode !== 'none' && (
         <div className="gear-tally__load">
-          {/* A tap on the burden opens its levels in a pop-up, in creation's Gear step too (d5-19, 2026-11-20; frame M2h).
+          {/* A tap on the burden opens Load to read (#1885), or its levels by armour and with two bands (d5-19; frame M2h).
               The GM's switch, only when set (ca-1, frames 59-1 and 59-2): "the GM's call", and what the rules suggest
               when they differ; no Switch button here. With none set, the tally reads as before (C-D4). */}
-          <LoadSummary load={load} rules={rules} from={setting.encumbranceFrom} levelsPopUp {...(load.mode === 'armour' && treasureSwitch !== null ? { treasure: { gmSwitch: treasureSwitch, onSwitch: null } } : {})} />
+          <LoadSummary load={load} rules={rules} from={setting.encumbranceFrom} levelsPopUp popUp={hasLoadSheet(load) ? (close) => <LoadSheet load={load} rules={rules} things={readLoadThings(carried)} setting={setting} onClose={close} /> : undefined} {...(load.mode === 'armour' && treasureSwitch !== null ? { treasure: { gmSwitch: treasureSwitch, onSwitch: null } } : {})} />
         </div>
       )}
     </div>

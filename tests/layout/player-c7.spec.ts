@@ -2,14 +2,14 @@
 // 2026-11-19 with fixes, frame M2h), on the shared P1-like character (layout.html?as=player&p1=1, Brannoch Fenward;
 // src/testing/layoutP1Character.ts), in a real browser on a phone (375 px) and a tablet held sideways (1180 px), in
 // light and dark. Purposes, in plain words:
-//   1. On the Player tab a tap on the burden ("Light") opens a pop-up titled "Encumbrance" (fx2-15; was "Burden") with the levels as a book table,
-//      the character's own row in bold; the page under it does not move (Movement and the section after it stay where
-//      they were); nothing in it runs past the screen, nothing is under 14 px, and it passes the accessibility check.
-//      Escape closes it and focus is back on the burden.
-//   2. Over the limit (999 bundles of reeds), the pop-up's last row, "Over the limit", is the bold one, and the long
+//   1. On the Player tab a tap on the burden ("Light") opens Load to read (#1885; page 100, 100-P24) with a tile a level, the
+//      character's own marked; the page under it does not move (Movement and the section after it stay where they were);
+//      nothing in it runs past the screen, nothing is under 14 px, and it passes the accessibility check. Escape closes it
+//      and focus is back on the burden.
+//   2. Over the limit (999 bundles of reeds), Load says "Overburdened: Cannot move!", no level is marked, and the long
 //      figure fits.
-//   1a. The table's title band is left-aligned, as M2h draws it (Francis's fix of 2026-11-20).
-//   3. On the Pack tab the same tap opens the same pop-up, and the Pack under it does not move.
+//   3. On today's Pack tab the same tap opens the levels as a book table titled "Encumbrance" (fx2-15), and the Pack under
+//      it does not move; the table's title band is left-aligned, as M2h draws it (Francis's fix of 2026-11-20).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
@@ -48,12 +48,10 @@ for (const size of [
       const before = await placeOf(movement);
       const load = await placeOf(movement.locator('.pack__load'));
       await tier.click();
-      const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
+      const dialog = page.getByRole('dialog', { name: 'Load', exact: true });
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole('region', { name: 'Encumbrance by weight' })).toBeVisible();
-      await expect(dialog.locator('.book-table__marked')).toHaveCount(1);
-      // The table's title band is left-aligned, as M2h draws it (Francis's fix of 2026-11-20).
-      expect(await dialog.locator('.book-table caption').first().evaluate((el) => getComputedStyle(el).textAlign)).toMatch(/^(start|left)$/);
+      await expect(dialog.locator('.load-level')).toHaveCount(3);
+      await expect(dialog.locator('.load-level--mine')).toHaveCount(1);
       await expect(movement.locator('.pack__explain')).toHaveCount(0);
       expect(await placeOf(movement)).toEqual(before);
       expect(await placeOf(movement.locator('.pack__load'))).toEqual(load);
@@ -66,20 +64,19 @@ for (const size of [
       await expect(tier).toBeFocused();
     });
 
-    test(`Player tab, over the limit at 999: the last row is the bold one and it fits (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`Player tab, over the limit at 999: Overburdened, no level is marked, and it fits (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme, 'heavy');
       const tier = page.getByRole('region', { name: 'Movement' }).locator('.pack__tier');
       await tier.scrollIntoViewIfNeeded();
       await tier.click();
-      const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
-      await expect(dialog).toBeVisible();
-      await expect(dialog.locator('.book-table__marked td').first()).toHaveText(/^Over the limit/);
-      await expect(dialog.locator('tbody tr').last()).toHaveClass(/book-table__marked/);
+      const dialog = page.getByRole('dialog', { name: 'Load', exact: true });
+      await expect(dialog.locator('.load-alert')).toHaveText('Overburdened: Cannot move!');
+      await expect(dialog.locator('.load-level--mine')).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
       await dialog.screenshot({ path: `test-results/layout-screens/tf-c7-burden-over-${size.width}-${scheme}.png` });
     });
 
-    test(`Pack tab: the burden opens the same pop-up and the Pack doesn't move (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`Pack tab: the burden opens the levels as a table and the Pack doesn't move (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme);
       await openTab(page, 'Pack');
       // The Pack tab's Load tile, one button (LR-6, 85-A1; the Player tab stays drawn, hidden, with its own load: SB-5).
@@ -90,6 +87,8 @@ for (const size of [
       const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('region', { name: 'Encumbrance by weight' })).toBeVisible();
+      await expect(dialog.locator('.book-table__marked')).toHaveCount(1);
+      expect(await dialog.locator('.book-table caption').first().evaluate((el) => getComputedStyle(el).textAlign)).toMatch(/^(start|left)$/);
       await expect(page.locator('.pack__explain')).toHaveCount(0);
       expect(await placeOf(page.locator('.pack-tiles__load:visible').first())).toEqual(load);
       expect(await layoutProblems(page)).toEqual([]);

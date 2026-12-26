@@ -8,6 +8,8 @@ import { mayChangeCarrier, onLine, type CarrierRef, type LineRef } from './inven
 
 export const CONDITION_NAME_MAX = 60;
 export const CONDITION_WORDS_MAX = 500;
+/** The most conditions one thing has. */
+export const CONDITIONS_MAX = 20;
 
 /** One of the setting rules' conditions (`offeredThingConditions`), or one a person writes. */
 export type ConditionToMark = { id: string } | { name: string; words: string };

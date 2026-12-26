@@ -62,6 +62,8 @@ export interface PackPart {
   /** The GM's own rows and what a starting count is rolled with, between the words and the places. */
   rows: ReactNode;
   places: readonly PlaceTile[];
+  /** The conditions on the thing, as rows (#1877; 100-P9); null for none. */
+  conditions: ReactNode;
 }
 
 export function ItemPopUp({
@@ -75,6 +77,7 @@ export function ItemPopUp({
   changed,
   source,
   onPutAway,
+  onAlter = null,
   onGive,
   onDrop,
   onClose,
@@ -97,6 +100,8 @@ export function ItemPopUp({
   source: string | null;
   /** Null where the reader may not do it. */
   onPutAway: (() => void) | null;
+  /** Alter condition (#1877), on the Pack tab. */
+  onAlter?: (() => void) | null;
   onGive: (() => void) | null;
   onDrop: (() => void) | null;
   onClose: () => void;
@@ -143,6 +148,7 @@ export function ItemPopUp({
           </>
         )
       }
+      conditions={pack?.conditions}
       source={source}
       places={
         pack && (
@@ -152,6 +158,7 @@ export function ItemPopUp({
           </>
         )
       }
+      condition={onAlter && <StackedButton icon="anvil-impact" label="Alter condition" aria-label={`Alter condition of ${name}`} aria-haspopup="dialog" onClick={onAlter} />}
       foot={
         (onPutAway || onGive || onDrop) && (
           <StackedGroup>

@@ -413,4 +413,10 @@ describe('words guide', () => {
     const source = ['<p>Saved successfully!</p>', "const label = 'Add New Item';", "const hint = 'Add item to the Party stash';", "const x = a !== b;"].join('\n');
     expect(wordProblems(source).map((p) => p.why)).toEqual(['exclamation mark', '"successfully"', 'Title Case']);
   });
+
+  // Purpose (pkb-26, #1885): the one ruled text with an exclamation mark passes, and only as it was ruled.
+  it('passes "Cannot move!" alone, and no longer text that holds it', () => {
+    expect(wordProblems('<span>Cannot move!</span>')).toEqual([]);
+    expect(wordProblems('<span>You cannot move!</span>').map((p) => p.why)).toEqual(['exclamation mark']);
+  });
 });

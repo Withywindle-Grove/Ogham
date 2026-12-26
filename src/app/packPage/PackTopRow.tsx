@@ -1,8 +1,8 @@
 // The Pack page's top row (docs/specs/pack-tab.md, PKT4; #1874; page 100, 100-P1, P2, P29, G1, Q2, Q29, H1): the portrait
 // (a tap opens the Player tab), Load, Purse, Stash, Equipment and Add item, the page's one accent.
 //   - Equipment opens Rules and Lists under the row. A phone has Add item under the row, after those two.
-//   - Until its own ticket a tile opens what today's page opens: Load the levels (#1885), Stash its screen (#1881),
-//     Add item its sheet (#1883). Purse opens the Purse (#1880).
+//   - Load opens LoadSheet (#1885), and by armour or with two bands the built levels; Purse the Purse (#1880); Add item its
+//     own pop-up (PackAdd.tsx, #1883), whose Make opens the custom item's form (#1884). Stash opens today's screen until #1881.
 // The GM's own acts stand here too, outside the GM's view of a character: the charges to roll after Add item, and the
 // treasure switch, on the levels' pop-up.
 import { useContext, useEffect, useState } from 'react';
@@ -11,7 +11,7 @@ import type { Db } from '../../core/supabase.ts';
 import { undoLatest } from '../../core/undo.ts';
 import { coinsOf } from '../../modules/characters/startingGear.ts';
 import { chargesOf } from '../../modules/inventory/charges.ts';
-import { coinParts, denominationsOf, NO_COIN, readCost } from '../../modules/inventory/coinWords.ts';
+import { coinParts, denominationsOf, NO_COIN } from '../../modules/inventory/coinWords.ts';
 import type { CarriedLoad, EncumbranceRules } from '../../modules/inventory/encumbrance.ts';
 import { living, mayChangeCarrier, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { countWords } from '../../modules/inventory/packView.ts';
@@ -25,11 +25,11 @@ import { RaisedTile, RaisedTiles } from '../../ui/RaisedTile.tsx';
 import { useTabRef, useTabShown, useTabState } from '../../ui/tabShown.ts';
 import { useToast } from '../../ui/ToastHost.tsx';
 import type { OpenCampaign } from '../Campaigns.tsx';
+import { CustomItem } from '../CustomItem.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
 import { ChargesDialog } from '../ChargesDialog.tsx';
 import { EquipmentLists, EquipmentRules } from '../EquipmentSheets.tsx';
 import { barBands, BurdenSheet, loadTileWords } from '../LoadSummary.tsx';
-import { PackAddItem } from '../PackAddItem.tsx';
 import { tierWords } from '../packHelpers.ts';
 import { NewTag } from '../PackParts.tsx';
 import type { useLeftPack } from '../playerPage/useLeftPack.tsx';
@@ -38,10 +38,12 @@ import { Portrait } from '../Portrait.tsx';
 import { purchaseToast } from '../purchaseToast.ts';
 import { PursePopUp } from '../PursePopUp.tsx';
 import { registry } from '../services.ts';
-import { useSpendSheet } from '../spendSheet.tsx';
 import { AtOnce, useTapState } from '../tapShown.tsx';
 import { undoAnswered, whyNotUndone } from '../undoWords.ts';
 import { usePhone } from '../useWide.ts';
+import { hasLoadSheet, LoadSheet } from './LoadSheet.tsx';
+import { PackAdd } from './PackAdd.tsx';
+import { useDropOne } from './useDropOne.tsx';
 import type { PackCoin } from './usePackCoin.tsx';
 import './PackTopRow.css';
 
@@ -103,6 +105,7 @@ export function PackTopRow({
   coinNew,
   onPlayer,
   onStash,
+  onThing,
   onAdded,
   onChanged,
 }: {
@@ -117,17 +120,20 @@ export function PackTopRow({
   coinNew: boolean;
   onPlayer: (name: string) => void;
   onStash: () => void;
+  /** A thing's row on Load: its own pop-up. */
+  onThing: (line: InventoryLine) => void;
   /** A thing was added and the sheet has shut. */
   onAdded: () => void;
   onChanged: (() => void) | undefined;
 }) {
   const phone = usePhone();
   const show = useToast();
-  const spendSheet = useSpendSheet(db, user);
   // What the GM sees and does as the GM, not in the GM's view of a character (pg32-3, pg32-4).
   const asGm = useSeesAsGm(user, campaign.id);
   const [equipment, setEquipment] = useTabState(false);
   const [sheet, setSheet] = useTabState<'load' | 'purse' | 'rules' | 'lists' | 'add' | null>(null);
+  /** The name the custom item's form is open with; null: shut. */
+  const [making, setMaking] = useTabState<string | null>(null);
   const [askCharges, setAskCharges] = useState<InventoryLine | null>(null);
   const atOnce = useContext(AtOnce);
   const actorId = mine.actorId ?? '';
@@ -149,6 +155,13 @@ export function PackTopRow({
   const purse = (own || gmsPurse) && coins !== null && (denominations.length > 0 || most !== undefined);
   const stash = pack.carriers.find((c) => c.locationId !== null);
   const close = () => setSheet(null);
+  const stopMaking = () => setMaking(null);
+  /** Handed out by the GM with its charges not set yet: ask for them now. */
+  const askIfCharged = (added: InventoryLine) => {
+    if (asGm && chargesOf(added, setting.charges) && added.chargesLeft === null) setAskCharges(added);
+  };
+  const loadThings = left.loadThingsOf(actorId, coin.coins);
+  const dropOne = useDropOne({ db, user, campaignId: campaign.id, carrier: mine, run: left.run });
 
   const flipTreasure = () => {
     if (load.mode !== 'armour') return;
@@ -215,7 +228,25 @@ export function PackTopRow({
         {note && <p className={note.slower ? 'pack__banner pack__banner--warn' : 'pack__banner'}>{note.text}</p>}
       </div>
 
-      {sheet === 'load' && load.mode !== 'none' && (
+      {sheet === 'load' && hasLoadSheet(load) && loadThings && (
+        <LoadSheet
+          load={load}
+          rules={rules}
+          things={loadThings}
+          setting={setting}
+          gm={asGm}
+          acts={{
+            onThing: (line) => {
+              close();
+              onThing(line);
+            },
+            onPurse: purse ? () => setSheet('purse') : null,
+            onDrop: mayChangeCarrier(user, mine) ? dropOne : null,
+          }}
+          onClose={close}
+        />
+      )}
+      {sheet === 'load' && load.mode !== 'none' && !hasLoadSheet(load) && (
         <BurdenSheet
           load={load}
           rules={rules}
@@ -231,7 +262,7 @@ export function PackTopRow({
       {sheet === 'rules' && <EquipmentRules setting={setting} gm={asGm} onClose={close} />}
       {sheet === 'lists' && <EquipmentLists setting={setting} gm={asGm} lines={lines} onClose={close} />}
       {sheet === 'add' && (
-        <PackAddItem
+        <PackAdd
           db={db}
           user={user}
           campaign={campaign}
@@ -240,37 +271,53 @@ export function PackTopRow({
           mode={mode}
           lines={lines}
           onClose={close}
-          onAdded={(bought, added, made) => {
+          onCustom={(name) => {
+            close();
+            setMaking(name);
+          }}
+          onChanged={() => {
+            left.readAgain();
+            onChanged?.();
+          }}
+          onAdded={askIfCharged}
+        />
+      )}
+      {making !== null && (
+        <CustomItem
+          name={making}
+          db={db}
+          user={user}
+          campaign={campaign}
+          carrier={mine}
+          setting={setting}
+          mode={mode}
+          lines={lines}
+          onClose={stopMaking}
+          onAdded={(_bought, added, made) => {
             forgetCampaignSetting(campaign.id);
             left.readAgain();
             onChanged?.();
-            close();
+            stopMaking();
             onAdded();
-            // What was added, a cost not spent yet with its Spend, and Undo (K7, PK10b; B25), as today's page.
+            // What was added, and Undo (K7; B25), as today's page.
             if (added && made) {
-              const cost = bought ? made.cost : '';
-              const what = countWords(added, made.qty);
               show(
                 purchaseToast({
                   who: mine.name,
-                  what,
-                  cost,
+                  what: countWords(added, made.qty),
+                  cost: '',
                   denominations,
-                  coins: coins && cost ? readCost(denominations, cost) : null,
-                  onSpend: (spend) =>
-                    coins &&
-                    spendSheet.open({ carrier: mine, recipients: others, denominations, coins, gm: gmsPurse, spend: { coins: spend, whatFor: what }, onChanged: coinMoved }),
+                  coins: null,
+                  onSpend: () => undefined,
                   onUndo: made.stopped?.undo ?? (made.joined ? () => void undoAdd(made.on) : undefined),
                   stopped: made.stopped?.short,
                 }),
               );
-            } else if (made?.stopped) show({ text: made.stopped.short, onUndo: made.stopped.undo });
-            // Handed out by the GM with its charges not set yet: ask for them now.
-            if (added && asGm && chargesOf(added, setting.charges) && added.chargesLeft === null) setAskCharges(added);
+            }
+            if (added) askIfCharged(added);
           }}
         />
       )}
-      {spendSheet.sheet}
       {askCharges && (
         <ChargesDialog
           line={askCharges}

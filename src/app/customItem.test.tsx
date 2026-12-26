@@ -289,6 +289,24 @@ describe('the custom item’s form (100-P23)', () => {
     expect(await make('Brass file', 1)).toMatchObject({ qty: 2, container_line_id: null, equipped: false });
   });
 
+  // Purpose: a made weapon lands as a listed one does (pkb-17): in a free hand; with no hand free, carried loose.
+  it('a weapon goes in a free hand, and the third one is carried loose', async () => {
+    fenWorld();
+    const user = await openPack();
+    const make = async (name: string) => {
+      await user.click(screen.getByRole('button', { name: 'Make an item' }));
+      await screen.findByRole('dialog', { name: 'Custom item' });
+      await user.click(form().getByRole('button', { name: 'Weapon' }));
+      await user.type(box('Name'), name);
+      await user.click(form().getByRole('button', { name: 'Add' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Custom item' })).toBeNull());
+      return world.tables.inventory_lines.find((l) => l.name === name);
+    };
+    expect(await make('Eel hook')).toMatchObject({ equipped: true, container_line_id: null });
+    expect(await make('Reed cudgel')).toMatchObject({ equipped: true });
+    expect(await make('Bone pin')).toMatchObject({ equipped: false, container_line_id: null });
+  });
+
   it('from Add item, the search’s words are its name; its ✕ goes back to the page', async () => {
     fenWorld();
     const user = await openPack();

@@ -327,6 +327,29 @@
   color: var(--accent);
 }
 
+/* From a plus (#1883; page 100, 100-P21): one edge round the three, none of their own; at 0 the + alone. */
+.stepper--from-plus {
+  flex: none;
+  gap: 0;
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius-card);
+}
+
+.stepper--from-plus .stepper__step {
+  border: 0;
+  background: none;
+}
+
+.stepper--from-plus .stepper__value {
+  color: var(--accent);
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+}
+
+.stepper--alone {
+  border-color: transparent;
+}
+
 /* The typed stepper (cw-11): − [number] +, the number a field that takes typing; 44 px controls, 8 px apart. */
 .typed-stepper {
   display: inline-flex;

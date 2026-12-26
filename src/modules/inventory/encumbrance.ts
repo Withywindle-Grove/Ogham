@@ -354,9 +354,11 @@ export function fillWords(fill: number): string {
   return 'nearly full';
 }
 
+const raisesLimit = (l: LoadLine) => l.equipped && (l.carryBonus ?? 0) > 0;
+
 /** What worn or held items raise the limit by (eq-6): each item once, by its `carryBonus`. */
 export function carryBonuses(lines: LoadLine[]): CarryBonus[] {
-  return lines.filter((l) => l.equipped && (l.carryBonus ?? 0) > 0).map((l) => ({ name: l.name, amount: l.carryBonus! }));
+  return lines.filter(raisesLimit).map((l) => ({ name: l.name, amount: l.carryBonus! }));
 }
 
 /**
@@ -386,11 +388,61 @@ const coinSlots = (coins: number, coinsPerSlot: number | undefined) => (coinsPer
 
 const withScoreMove = (scoreMove: ScoreMove | null) => (scoreMove ? { scoreMove } : {});
 
-/** What the carried containers add to the max and to every tier, when containers add capacity. */
-function addedByContainers(lines: LoadLine[], rules: EncumbranceRules, key: 'capacityCoin' | 'capacitySlots'): number {
-  if (rules.containers !== 'add') return 0;
-  return lines.reduce((sum, l) => sum + (l.container && !sealed(l) ? (wholeOrNull(l.container[key]) ?? 0) * l.qty : 0), 0);
+/** One line's part of a figure: of the load, or of what moves the limit. */
+export interface LinePart {
+  id: string;
+  amount: number;
 }
+
+/** What the carried containers add to the max and to every tier, when containers add capacity: each that adds, by itself. */
+function containerMovers(counted: LoadLine[], rules: EncumbranceRules, unit: 'coin' | 'slot'): LinePart[] {
+  if (rules.containers !== 'add') return [];
+  const key = unit === 'slot' ? 'capacitySlots' : 'capacityCoin';
+  return counted.flatMap((l) => {
+    const amount = l.container && !sealed(l) ? (wholeOrNull(l.container[key]) ?? 0) * l.qty : 0;
+    return amount > 0 ? [{ id: l.id, amount }] : [];
+  });
+}
+
+const partsTotal = (parts: readonly LinePart[]) => parts.reduce((sum, p) => sum + p.amount, 0);
+
+/**
+ * The things that move the limit (Load's tiles, #1885): what is worn or held first (eq-6), then the containers that add
+ * room. With the score's move (`scoreMove`) they are the load's `added`.
+ */
+export function limitMovers(lines: LoadLine[], rules: EncumbranceRules, unit: 'coin' | 'slot'): LinePart[] {
+  return [...lines.filter(raisesLimit).map((l) => ({ id: l.id, amount: l.carryBonus! })), ...containerMovers(countedLines(lines), rules, unit)];
+}
+
+/** A load in one list by its parts (Load's rows, #1885): every line that counts, the coin, and the flat weight of small gear. */
+export interface LoadShares {
+  lines: LinePart[];
+  coin: number;
+  small: number;
+}
+
+/**
+ * What each part adds to the load, by weight or by slots. `carriedLoad` is their sum, so a list of them always adds up to
+ * it. A bag whose contents never count has its own weight, and what is in it has no share.
+ */
+export function loadShares(lines: LoadLine[], rules: EncumbranceRules, unit: 'coin' | 'slot', coins: number): LoadShares {
+  const counted = countedLines(lines);
+  const share = (l: LoadLine) => {
+    // A bag by fill weighs that (eq-5), before a fixed weight the pack may also give.
+    const fill = bagFill(l, lines, unit);
+    if (fill) return fill.weight;
+    // A bundle's weight is shared by its units, rounded once to a whole number (hard rule 8).
+    return unit === 'coin' && l.container?.fixedWeightCoin !== undefined ? l.container.fixedWeightCoin * l.qty : plainWeight(l, unit);
+  };
+  const small = unit === 'coin' && counted.some((l) => l.weightCoin === null && !sealed(l) && rules.coin?.miscGearCategories.includes(l.category));
+  return {
+    lines: counted.map((l) => ({ id: l.id, amount: share(l) })),
+    coin: unit === 'coin' ? coins : coinSlots(coins, rules.slot?.coinsPerSlot),
+    small: small ? (rules.coin?.miscGearCoin ?? 0) : 0,
+  };
+}
+
+const loadTotal = ({ lines, coin, small }: LoadShares) => partsTotal(lines) + coin + small;
 
 /**
  * The tiers as they stand for this carrier: every limit raised by what adds room (containers under `add`, carry
@@ -445,12 +497,12 @@ export function carriedLoad(
   const slotsOfCoin = coinSlots(coins, rules.slot?.coinsPerSlot);
 
   if (mode === 'slot' && rules.slot?.bands) {
-    const added = addedByContainers(counted, rules, 'capacitySlots') + raised;
+    const added = partsTotal(containerMovers(counted, rules, 'slot')) + raised;
     return { ...bandedLoad(counted, lines, rules.slot.bands, rules.slot.overMax, slotsOfCoin, added), ...withBonuses(bonuses), ...withScoreMove(scoreMove) };
   }
   if (mode === 'slot' && rules.slot) {
-    const load = counted.reduce((sum, l) => sum + (bagFill(l, lines, 'slot')?.weight ?? plainWeight(l, 'slot')), 0) + slotsOfCoin;
-    const added = addedByContainers(counted, rules, 'capacitySlots') + raised;
+    const load = loadTotal(loadShares(lines, rules, 'slot', coins));
+    const added = partsTotal(containerMovers(counted, rules, 'slot')) + raised;
     // The bar is full at the last tier's limit (baseSlots is kept for later modifiers; ruled 2026-10-23).
     const last = rules.slot.tiers.at(-1)?.max ?? null;
     const hardMax = last === null ? null : last + added;
@@ -459,13 +511,8 @@ export function carriedLoad(
 
   if (mode === 'coin' && rules.coin) {
     const coin = rules.coin;
-    // A bundle's weight is shared by its units, rounded once to a whole number (hard rule 8).
-    // A bag by fill weighs that (eq-5), before a fixed weight the pack may also give.
-    const weightOf = (l: LoadLine) =>
-      bagFill(l, lines, 'coin')?.weight ?? (l.container?.fixedWeightCoin !== undefined ? l.container.fixedWeightCoin * l.qty : plainWeight(l, 'coin'));
-    const misc = counted.some((l) => l.weightCoin === null && !sealed(l) && coin.miscGearCategories.includes(l.category));
-    const load = counted.reduce((sum, l) => sum + weightOf(l), 0) + (misc ? coin.miscGearCoin : 0) + coins;
-    const added = addedByContainers(counted, rules, 'capacityCoin') + raised;
+    const load = loadTotal(loadShares(lines, rules, 'coin', coins));
+    const added = partsTotal(containerMovers(counted, rules, 'coin')) + raised;
     const hardMax = coin.maxLoadCoin === null ? null : coin.maxLoadCoin + added;
     return { mode: 'coin', load, capacity: hardMax, ...placeInTier(load, coin.tiers, added, hardMax), overMax: coin.overMax, ...withBonuses(bonuses), ...withScoreMove(scoreMove), ...withAdded(added), ...withCoins(coins) };
   }
