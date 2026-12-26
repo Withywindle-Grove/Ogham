@@ -1,1 +1,2 @@
 - 2026-12-26 — [process] An entry of `scripts/approved-test-removals.json` may hold `approved: null` while Francis has not said yes; the shell guard then approves nothing for that file — Claude's (technical), #1887: the list of 20 old Pack test files is written and reviewed before he is asked, and only the date is left to fill in
+- 2026-12-26 — [process] The 20 whole old Pack test files of #1887 are on the approved list — Francis, a card, 11:21 UTC ("Yes, remove them", 291 tests, 20 whole files)
