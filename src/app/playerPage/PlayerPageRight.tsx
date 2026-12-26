@@ -25,7 +25,7 @@ import { RaisedTile, RaisedTiles } from '../../ui/RaisedTile.tsx';
 import { StarLine } from '../../ui/StarLine.tsx';
 import type { SheetParts } from '../CharacterSheet.tsx';
 import { PlayerNotesSheet } from '../player/PlayerNotesSheet.tsx';
-import { PurseSheet } from '../PurseSheet.tsx';
+import { PursePopUp } from '../PursePopUp.tsx';
 import { chapterFor } from '../RuleChapter.tsx';
 import { RuleReader } from '../RuleReader.tsx';
 import { DetailsBook } from './DetailsBook.tsx';
@@ -181,7 +181,7 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
   );
 }
 
-/** The Purse tile's pop-up: the Pack tab's own sheet (`PurseSheet`), on the coin read at the tap. */
+/** The Purse tile's pop-up: the Purse (`PursePopUp`), on the coin read at the tap. */
 function PagePurse({ data: { db, user, campaignId, character, setting, gm, onCoinChanged }, onClose }: { data: RightData; onClose: () => void }) {
   const [version, setVersion] = useState(0);
   const [read, setRead] = useState<{ carriers: NamedCarrier[]; coins: Coins } | 'failed' | null>(null);
@@ -205,7 +205,7 @@ function PagePurse({ data: { db, user, campaignId, character, setting, gm, onCoi
     );
   }
   return (
-    <PurseSheet
+    <PursePopUp
       db={db}
       user={user}
       carrier={carrier}

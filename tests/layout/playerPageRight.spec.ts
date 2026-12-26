@@ -132,7 +132,7 @@ for (const scheme of ['light', 'dark'] as const) {
       // Purpose 4: what each tile opens, and a sheet opened from inside one keeps its form and stands over it.
       test('the sheets the tiles open', async ({ page }) => {
         await openPage(page, 'p1=skills&pinned=1');
-        for (const [parent, name, dialog] of [['Character', 'Skills', 'Skills'], ['Character', 'Abilities', 'Abilities'], ['Character', 'Details', 'Details'], ['Domain', 'Purse', /coin$/], ['Rules', 'Notes', 'Notes'], ['Rules', 'Reference', 'Reference']] as const) {
+        for (const [parent, name, dialog] of [['Character', 'Skills', 'Skills'], ['Character', 'Abilities', 'Abilities'], ['Character', 'Details', 'Details'], ['Domain', 'Purse', 'Purse'], ['Rules', 'Notes', 'Notes'], ['Rules', 'Reference', 'Reference']] as const) {
           if ((await group(page, parent).getAttribute('aria-expanded')) === 'false') await group(page, parent).click();
           await group(page, name).click();
           await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();

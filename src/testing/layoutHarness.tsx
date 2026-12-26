@@ -2590,6 +2590,10 @@ if (p1Page && p1Head) {
   const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
   const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
   if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });
+  // &purse=1|four|one|plain|messy (#1880; layoutPurse.ts): the setting's coins, the purse, and who coin can go to.
+  const purseFlag = new URLSearchParams(window.location.search).get('purse');
+  const pursePage = purseFlag ? await import('./layoutPurse.ts') : null;
+  if (pursePage?.isPurseFlag(purseFlag)) pursePage.addPurse(world, { actor: p1Id, flag: purseFlag });
   // &details=1|long with ?p1=details (#1839; layoutDetails.ts): the ?new=player page's Details book.
   const detailsFlag = new URLSearchParams(window.location.search).get('details');
   const detailsPage = detailsFlag ? await import('./layoutDetails.ts') : null;

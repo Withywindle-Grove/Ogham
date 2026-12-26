@@ -22,6 +22,8 @@ export interface Denomination {
   pluralName?: string;
   /** Its metal, when the pack names one the app knows; without it the icon keeps the quiet colour. */
   metal?: CoinMetal;
+  /** What one is worth in the setting's base coin (`currency[].valueInBase`); none on a coin the setting doesn't list. */
+  valueInBase?: number;
 }
 
 const NO_COIN = 'No coin';
@@ -46,7 +48,7 @@ export function denominationsOf(rulesSets: readonly Record<string, unknown>[]): 
     for (const c of rules.currency) {
       if (!isRecord(c) || !words(c.key) || !whole(c.valueInBase) || c.valueInBase === 0) continue;
       if (coins.some((known) => known.key === c.key)) continue;
-      const coin: Denomination = { key: c.key, label: words(c.label) ? c.label : c.key };
+      const coin: Denomination = { key: c.key, label: words(c.label) ? c.label : c.key, valueInBase: c.valueInBase };
       if (words(c.unitName) && words(c.pluralName)) Object.assign(coin, { unitName: c.unitName, pluralName: c.pluralName });
       const metal = COIN_METALS.find((m) => m === c.metal);
       if (metal) coin.metal = metal;
@@ -67,6 +69,20 @@ export function amountWords(coin: Denomination, amount: number): string | null {
   const named = coin.unitName !== undefined && coin.pluralName !== undefined;
   const name = named ? (amount === 1 ? coin.unitName : coin.pluralName) : coin.label;
   return `${count(amount)} ${name}`;
+}
+
+/**
+ * What one of a coin is worth in the next coin down: "12 herons each" (pkb-8; 100-P14). The next is the dearest cheaper
+ * coin that it makes a whole number of (hard rule 8: no fraction is printed). '' for the least coin, one the setting
+ * doesn't list, and one that no cheaper coin divides.
+ */
+export function worthWords(denominations: readonly Denomination[], coin: Denomination): string {
+  const worth = coin.valueInBase;
+  if (worth === undefined) return '';
+  const next = denominations
+    .flatMap((d) => (d.valueInBase !== undefined && d.valueInBase < worth && worth % d.valueInBase === 0 ? [{ coin: d, value: d.valueInBase }] : []))
+    .sort((a, b) => b.value - a.value)[0];
+  return next ? `${amountWords(next.coin, worth / next.value)} each` : '';
 }
 
 /**
