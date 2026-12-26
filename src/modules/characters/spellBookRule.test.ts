@@ -1,6 +1,6 @@
 // The setting's spell-book rule (spec magic-tab-spell-books, Implementation Decisions: The readers; seam A). Invented
 // packs only (hard rule 2): the Fen Rules' "Book learning" option. What it checks:
-//   * the rule is found by `ruleKey: "spell-books"` and its choice: standard, advanced, or none;
+//   * the rule is found by `ruleKey: "spell-books"` and its choice: standard, advanced, or none; on and off of a plain switch;
 //   * the pack's words for the rule come with it (the Notice reads them, never the app's);
 //   * the cap a level: standard, the caster's spells a day there; advanced, the table's figure by INT; none, no cap;
 //   * the copy chance by INT at the table's edges and open ends; no roll under standard or none; nothing guessed.
@@ -31,8 +31,9 @@ interface Entry extends PackEntry {
 }
 
 /** A campaign with the Fen Rules attached, its spell-book option at `choice` (or no such option), and its table. */
-function setting(choice: string | null, options: { ruleKey?: string; table?: Record<string, unknown> } = {}) {
-  const option = { id: 'fen-books', name: 'Book learning', ruleKey: options.ruleKey ?? 'spell-books', default: 'standard', choices: [STANDARD, ADVANCED, { id: 'off', name: 'No spell books' }] };
+function setting(choice: string | null, options: { ruleKey?: string; table?: Record<string, unknown>; choices?: { id: string; name: string }[] } = {}) {
+  const choices = options.choices ?? [STANDARD, ADVANCED, { id: 'off', name: 'No spell books' }];
+  const option = { id: 'fen-books', name: 'Book learning', ruleKey: options.ruleKey ?? 'spell-books', default: choices[0]!.id, choices };
   const all: Entry[] = [
     ...(choice === null ? [] : [{ kind: 'option' as const, packEntryId: option.id, packId: 'pack-fen', name: option.name, data: option }]),
     { kind: 'table' as const, packEntryId: 'fen-book-learning', packId: 'pack-fen', name: 'Book learning', data: options.table ?? LEARNING_TABLE },
@@ -63,6 +64,42 @@ describe('the setting’s spell-book rule', () => {
     expect(spellBookRuleOf(setting(null)).kind).toBe('none');
     expect(spellBookRuleOf(setting('standard', { ruleKey: 'spell-lists' })).kind).toBe('none');
     expect(spellBookRuleOf(setting(null)).words).toBeNull();
+  });
+});
+
+describe('an option that is a plain switch for the advanced rule', () => {
+  const OFF = { ...STANDARD, id: 'off' };
+  const ON = { ...ADVANCED, id: 'on' };
+  const wenna = { slots: [3, 1], scores: { INT: 14 } };
+
+  // Purpose: `off` is the standard rule, with its cap and its words, and no roll.
+  it('reads off as standard books', () => {
+    const rule = spellBookRuleOf(setting('off', { choices: [OFF, ON] }));
+    expect(rule).toMatchObject({ kind: 'standard', name: 'Standard books', words: STANDARD.notes });
+    expect(bookCapAt(rule, 1, wenna)).toBe(3);
+    expect(copyChanceOf(rule, wenna.scores)).toBeNull();
+  });
+
+  // Purpose: `on` is the advanced rule, read with its table as "advanced-books" is.
+  it('reads on as advanced books, with the table’s chance and cap', () => {
+    const rule = spellBookRuleOf(setting('on', { choices: [OFF, ON] }));
+    expect(rule.kind).toBe('advanced');
+    expect(copyChanceOf(rule, wenna.scores)).toBe(65);
+    expect(bookCapAt(rule, 1, wenna)).toBe(6);
+  });
+
+  // Purpose: a pack that names no table still has the rule that rolls, with no chance and no cap guessed.
+  it('reads on as advanced books with no chance and no cap, where the choice names no table', () => {
+    const rule = spellBookRuleOf(setting('on', { choices: [OFF, { id: 'on', name: 'On' }] }));
+    expect(rule.kind).toBe('advanced');
+    expect(copyChanceOf(rule, wenna.scores)).toBeNull();
+    expect(bookCapAt(rule, 1, wenna)).toBeNull();
+  });
+
+  // Purpose: one choice that says standard or advanced is enough to make the option no plain switch.
+  it('reads on and off as no rule beside a choice that says standard or advanced', () => {
+    expect(spellBookRuleOf(setting('off', { choices: [OFF, ADVANCED] })).kind).toBe('none');
+    expect(spellBookRuleOf(setting('on', { choices: [ON, STANDARD] })).kind).toBe('none');
   });
 });
 

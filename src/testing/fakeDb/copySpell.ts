@@ -6,10 +6,10 @@
 // mirrors: private.entry_now from 20261230000110_mgt_2182_closed_patches_and_tables.sql
 // mirrors: private.choice_key_on from 20261228000030_mgt2_2140_copy_spell.sql
 // mirrors: private.spell_level_of from 20261228000030_mgt2_2140_copy_spell.sql
-// mirrors: private.copy_rules from 20261230000110_mgt_2182_closed_patches_and_tables.sql
+// mirrors: private.copy_rules from 20261230000130_mgt_spell_book_switch.sql
 // mirrors: private.is_spell_book from 20261228000030_mgt2_2140_copy_spell.sql
 // mirrors: public.copy_spell from 20261228000030_mgt2_2140_copy_spell.sql
-import { bookCapAt, copyChanceOf, spellBookRuleOf, SPELL_BOOKS_RULE_KEY, type SpellBookRule } from '../../modules/characters/spellBookRule.ts';
+import { bookCapAt, copyChanceOf, spellBookKindOf, spellBookRuleOf, SPELL_BOOKS_RULE_KEY, type SpellBookRule } from '../../modules/characters/spellBookRule.ts';
 import { characterListId } from '../../modules/characters/spellListPick.ts';
 import { heldSpellsOf, scrollCopyOf } from '../../modules/library/magicTabFields.ts';
 import { mergeOver, specParts } from '../../modules/library/optionGate.ts';
@@ -114,7 +114,7 @@ export function copySpellIn(host: CopyHost) {
     // A choice that an add-on gives keeps its table in the add-on: the database reads no roll and no cap of it.
     // So it does of a table that is closed, missing or changed by an option: one answer for the three.
     const choice = listOf(option.data.choices).filter(isObject).find((c) => c.id === choiceId);
-    if (choiceId.toLowerCase().split(/[-_\s]+/).includes('advanced')) {
+    if (spellBookKindOf(choiceId, option.data.choices) === 'advanced') {
       const table = choice && ofKindByRef(open.filter((t) => t.packId === option.packId), 'table', choice.tableId)?.data;
       const moves = Object.values(isObject(table?.byOption) ? table.byOption : {}).some((over) => isObject(over) && ('rows' in over || 'columns' in over));
       if (!table || moves) return null;

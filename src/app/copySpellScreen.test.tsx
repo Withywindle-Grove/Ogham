@@ -55,7 +55,10 @@ async function wenna({
   failures = [],
   asGm = false,
   openTable = true,
+  asSwitch = false,
 }: {
+  /** The book rule's choices are `off` and `on`, in place of the words standard and advanced. */
+  asSwitch?: boolean;
   /** The copy table is marked open to players. */
   openTable?: boolean;
   /** The GM, looking at Wenna's Magic tab: read off the player's store. */
@@ -81,7 +84,8 @@ async function wenna({
   for (const [id, name] of [['glimmer', 'Glimmer'], ['reed-hum', 'Reed hum'], ['mud-wink', 'Mud wink'], ['heron-eye', 'Heron eye'], ['bog-prayer', 'Bog prayer']] as const) entry('spell', id, name, { range: '30 ft', notes: `The words of ${name}.` });
   entry('spellList', 'fen-list', 'Fen spells', { levels: [{ level: 1, spells: ['glimmer', 'reed-hum', 'mud-wink'] }, { level: 2, spells: ['heron-eye'] }] });
   const choice = roll ? { id: 'advanced-books', name: 'Advanced books', tableId: 'book-learning', ability: 'INT', chanceColumn: 'Copy chance', capColumn: 'Spells a level', notes: 'Roll to learn the spell.' } : { id: 'standard', name: 'Standard books' };
-  entry('option', 'fen-books', 'Book learning', { ruleKey: 'spell-books', default: choice.id, choices: [choice] });
+  if (asSwitch) choice.id = roll ? 'on' : 'off';
+  entry('option', 'fen-books', 'Book learning', { ruleKey: 'spell-books', default: choice.id, choices: asSwitch ? [choice, { id: roll ? 'off' : 'on', name: 'The other' }] : [choice] });
   // Open to players, as a pack marks it: without the mark the table is the GM's, and no chance shows.
   entry('table', 'book-learning', 'Book learning', { ...(openTable ? { gmOnly: false } : {}), columns: ['Copy chance', 'Spells a level'], rows: [{ key: '≤12', values: ['30%', '1'] }, { key: '13+', values: ['65%', '2'] }] });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
@@ -284,6 +288,22 @@ describe('Copy a spell: the roll (104-D7, 104-D10)', () => {
     expect(roll.queryByRole('button', { name: 'Failed' })).toBeNull();
     await user.click(roll.getByRole('button', { name: 'Copied' }));
     await waitFor(() => expect(bookOf(1)).toEqual(['glimmer', 'reed-hum']));
+  });
+
+  // Purpose: a pack whose rule is a switch shows the same: `on` has the chance and Failed.
+  it('shows the chance and Failed where the pack’s rule is a switch that is on', async () => {
+    const roll = await openRoll(await wenna({ asSwitch: true }));
+    expect(roll.getAllByText('65%')).toHaveLength(2);
+    expect(roll.getByRole('button', { name: 'Failed' })).toBeTruthy();
+  });
+
+  // Purpose: `off` is the standard rule: Copied alone, and a book is full at the spells a day.
+  it('has Copied alone and the standard limit where the pack’s rule is a switch that is off', async () => {
+    const user = await wenna({ asSwitch: true, roll: false, books: [{ name: 'Mossy ledger', state: null, spells: ['glimmer', 'mud-wink'] }] });
+    const roll = await openRoll(user);
+    expect(roll.queryByRole('button', { name: 'Failed' })).toBeNull();
+    await user.click(roll.getByRole('button', { name: 'Copied' }));
+    expect(await screen.findByText('No room in your spell books')).toBeTruthy();
   });
 
   // Purpose: the first book with room is chosen, a lost one is not offered, and a full one says why and is not chosen.

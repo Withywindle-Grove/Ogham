@@ -1,6 +1,7 @@
 // The setting's spell-book rule (spec magic-tab-spell-books, Implementation Decisions: The readers; 07 Options,
 // `ruleKey: "spell-books"`). The campaign's choice of the option with that key says standard, advanced or none: a
-// choice whose id has the word `standard` or `advanced` (as "advanced-books"); any other choice, or no such option, is
+// choice whose id has the word `standard` or `advanced` (as "advanced-books"). An option with neither word in its choices
+// is a plain switch for the advanced rule: `on` is advanced, `off` is standard. Any other choice, or no such option, is
 // none (no cap and no roll: the GM's word). The chosen choice's `notes` are the pack's words for the rule, shown as
 // written. The advanced choice names its table (`tableId`, in the option's own pack), the score it is read by
 // (`ability`, "INT") and its two columns (`chanceColumn`, `capColumn`); its rows are read by the built table reader.
@@ -45,19 +46,31 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
 const NONE: SpellBookRule = { kind: 'none', name: null, words: null, ability: null, rows: [] };
 
-/** The kind a choice id says: the word `standard` or `advanced` as one of its hyphenated parts. */
-function kindOf(choiceId: string): SpellBookRuleKind {
+/** The kind that a choice id's own words say: `standard` or `advanced` as one of its hyphenated parts. */
+function worded(choiceId: string): SpellBookRuleKind {
   const parts = choiceId.toLowerCase().split(/[-_\s]+/);
   return parts.includes('advanced') ? 'advanced' : parts.includes('standard') ? 'standard' : 'none';
+}
+
+/**
+ * The kind a choice of the option says: its own words, else `on` (advanced) and `off` (standard) of a plain switch, an
+ * option whose `choices` name neither rule. Beside a choice that does, `off` is no rule at all.
+ */
+export function spellBookKindOf(choiceId: string, choices: unknown): SpellBookRuleKind {
+  const kind = worded(choiceId);
+  if (kind !== 'none') return kind;
+  if ((Array.isArray(choices) ? choices : []).some((c) => isRecord(c) && typeof c.id === 'string' && worded(c.id) !== 'none')) return 'none';
+  const id = choiceId.toLowerCase();
+  return id === 'on' ? 'advanced' : id === 'off' ? 'standard' : 'none';
 }
 
 /** The campaign's spell-book rule, from its choice of the option with `ruleKey: "spell-books"`. */
 export function spellBookRuleOf(setting: SettingParts): SpellBookRule {
   const chosen = groupChoice(setting, SPELL_BOOKS_RULE_KEY);
   if (!chosen) return NONE;
-  const kind = kindOf(chosen.choiceId);
-  if (kind === 'none') return NONE;
   const option = setting.all.find((e) => e.kind === 'option' && e.packEntryId === chosen.optionId && e.packId === chosen.packId);
+  const kind = spellBookKindOf(chosen.choiceId, option?.data.choices);
+  if (kind === 'none') return NONE;
   const choice = (Array.isArray(option?.data.choices) ? option.data.choices : []).filter(isRecord).find((c) => c.id === chosen.choiceId) ?? {};
   const base = { kind, name: text(choice.name) ?? chosen.choiceId, words: text(choice.notes), ability: null, rows: [] };
   if (kind !== 'advanced') return base;

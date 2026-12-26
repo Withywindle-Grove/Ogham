@@ -9,12 +9,12 @@ import { addSpellBook, copySpell, markSpellBook, setSpellBook } from '../../modu
 import { addItem, tellItem, type CarrierRef } from '../../modules/inventory/inventory.ts';
 import { attachPack, setPackOptions } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
-import { COPY_SECRETS, copyAddOn, copyPack, inkPatch, LEARNING_TABLES, type BookRule, type CopyPackParts } from './copyPack.ts';
+import { COPY_SECRETS, copyAddOn, copyPack, inkPatch, LEARNING_TABLES, switchChoices, type BookRule, type CopyPackParts } from './copyPack.ts';
 import { leaksIn, logRead, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { Row } from './sceneBuilder.ts';
 
 const mirrors = {
-  rule: 'public.copy_spell, private.copy_rules and private.entry_now (supabase/migrations/20261228000030_mgt2_2140_copy_spell.sql; the last two now in 20261230000110_mgt_2182_closed_patches_and_tables.sql)',
+  rule: 'public.copy_spell, private.copy_rules and private.entry_now (supabase/migrations/20261228000030_mgt2_2140_copy_spell.sql; entry_now is now in 20261230000110_mgt_2182_closed_patches_and_tables.sql, copy_rules in 20261230000130_mgt_spell_book_switch.sql)',
   test: 'supabase/tests/mgt2-2140-copy-spell.test.ts',
 };
 
@@ -190,6 +190,29 @@ export const scenarios: Scenario[] = [
           got.push(said.includes(FULL) ? 'full' : said);
         }
         expect(got, `${rule}, INT ${int} (${ctx.side})`).toEqual([1, 2, 3].map((n) => (n < room ? 'copied' : 'full')));
+      }
+    },
+  },
+  {
+    says: "a rule whose choices are only on and off is a switch for the advanced rule: off has the standard limit and no roll, on has the table's limit and a roll, and an on that names no table refuses nothing; beside a choice that says advanced, off is no rule",
+    mirrors,
+    async run(ctx) {
+      const NO_ROLL = "A copy has no roll in this campaign, so it can't fail.";
+      // Two spells a day of level 1, and INT 8 holds one: Glimmer and one more fill the standard book, Glimmer alone the other.
+      for (const [rule, choices, room, rolls] of [
+        ['off', switchChoices(), 1, false],
+        ['on', switchChoices(), 0, true],
+        ['on', switchChoices(true), 2, true],
+        ['off', [...switchChoices(), { id: 'advanced-books', name: 'Advanced books' }], 2, false],
+      ] as const) {
+        const d = await desk(ctx, 'keeps', rule, 8, { choices: [...choices] });
+        const [long, reed] = [await d.give('long-scroll'), await d.give('reed-scroll')];
+        const at = `${rule} of ${choices.map((c) => c.id).join(', ')} (${ctx.side})`;
+        // Heron eye is of level 2, where every book here has room.
+        if (rolls) expect(await d.copy(long, 'heron-eye', { copied: false }), at).toEqual({ usedUp: false });
+        else expect(await d.why(long, 'heron-eye', { copied: false }), at).toBe(NO_ROLL);
+        const got = await answersOf([() => d.copy(long, 'mud-wink'), () => d.copy(reed, 'reed-hum')]);
+        expect(got, at).toEqual([0, 1].map((n) => (n < room ? { usedUp: false } : FULL)));
       }
     },
   },
