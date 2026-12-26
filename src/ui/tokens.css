@@ -78,11 +78,7 @@
   --map-wave: #4c6c77;
   --map-pit: #5b5348;
   --map-pit-edge: #e9e1cf;
-  /* the patron's masks (loop 9b, MP-5; 84-N1, 84-N1b): the face and its glow, gold favoured, violet disfavoured; the
-     features in the mask's own ink. The same in light and dark: they are painted on the mask */
-  --glow-favoured: #e6ba66;
-  --glow-disfavoured: #9c8beb;
-  --mask-ink: #2a2118;
+  --glow-favoured: #e6ba66; /* the favoured switch's track and its glow (84-N2b), the same in light and dark */
   /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
   --accent-1: #e9e1dd;
   --accent-2: #d0bcb6;

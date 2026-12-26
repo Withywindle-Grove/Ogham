@@ -9,7 +9,7 @@ const SIZES = { small: 24, medium: 32, large: 40 } as const;
  * 2026-12-24; replaces the Patron mask): the patron's standing beside its name, gold in favour and red in disfavour. The
  * icons and the word are the pack's for that kind of patron (`patronWordsOf`): the app's own are the golden calf and the
  * ogre mask; a circle's stones keep one shape, so the spoken name says the standing too ("Circle, in disfavour"). Three
- * sizes: `small` (24 px, Pray's Notice), `medium` (32 px, the Serves tile), `large` (40 px, the patron's pop-up).
+ * sizes: `small` (24 px, Pray's Notice), `medium` (32 px, the standing's chip), `large` (40 px, the patron's pop-up).
  */
 export function PatronIcon({
   favoured,

@@ -51,14 +51,12 @@ import {
   Note,
   OfflinePill,
   OptionRow,
-  PinStar,
   RowList,
   SaveRow,
   SkeletonRows,
   SkillGrid,
   TraitChips,
   SourceLine,
-  SpellLevel,
   StatRow,
   StatTile,
   StatusSymbol,
@@ -611,40 +609,14 @@ export function Gallery() {
             />
           </div>
         </Specimen>
-        <Specimen name="Use dots beside their label, as an ability's Uses line has them (2 of 3 left, none left, 1 of 12 left) and the Magic tab's spells by level (embers a casting, arcane blue and divine gold; the pin star first; a reversible spell's other way; Cast; a cast one crossed out, last)">
-          <div className="gallery__col">
-            <div>
-              {([['Ember ward', 3, 1], ['Reed step', 1, 1], ['Marsh song', 12, 11]] as const).map(([name, uses, spent]) => (
-                <div key={name} className="book-line book-line--part">
-                  <span className="book-label">Uses</span>
-                  <UseDots name={name} uses={uses} spent={spent} onChange={(n) => setToast(`${uses - n} left`)} />
-                </div>
-              ))}
-            </div>
-            <SpellLevel
-              level={1}
-              slots={2}
-              kind="arcane"
-              star={(key) => <PinStar pinned={key === 'm'} of={key === 'm' ? 'Mire lamp' : 'Glimmer'} onToggle={() => setToast(`Pinned ${key}`)} />}
-              spells={[
-                { key: 'm', name: 'Mire lamp', line: '6 turns, 30 ft', times: 2, left: 1 },
-                { key: 'g', name: 'Glimmer', line: '5 turns, 30 ft', times: 3, left: 3 },
-              ]}
-              onOpen={(key) => setToast(`Opened ${key}`)}
-              onCast={(key) => setToast(`Cast ${key}`)}
-            />
-            <SpellLevel
-              level={2}
-              slots={99}
-              kind="divine"
-              spells={[
-                { key: 'w', name: 'Mend wounds', line: 'instant, touch', times: 2, left: 2, reverse: { name: 'Open wounds', at: 'cast' } },
-                { key: 'b', name: 'Beacon', line: 'Until dawn, Touch', times: 1, left: 0 },
-                { key: 'h', name: 'Hush of the long fen at the hour before the tide turns', line: '12 turns, 120 ft', times: 1, left: 1 },
-              ]}
-              onOpen={(key) => setToast(`Opened ${key}`)}
-              onCast={(key) => setToast(`Cast ${key}`)}
-            />
+        <Specimen name="Use dots beside their label, as an ability's Uses line has them (2 of 3 left, none left, 1 of 12 left)">
+          <div>
+            {([['Ember ward', 3, 1], ['Reed step', 1, 1], ['Marsh song', 12, 11]] as const).map(([name, uses, spent]) => (
+              <div key={name} className="book-line book-line--part">
+                <span className="book-label">Uses</span>
+                <UseDots name={name} uses={uses} spent={spent} onChange={(n) => setToast(`${uses - n} left`)} />
+              </div>
+            ))}
           </div>
         </Specimen>
         <Specimen name="Damage pad (−5 −1 [N] +1 +5 from the last amount; no fixed quick amounts)">

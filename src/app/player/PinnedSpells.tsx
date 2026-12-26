@@ -35,7 +35,7 @@ export interface PinnedSpellsInput {
 /**
  * A pinned spell's state line (frame M4g; psb-5): "Ready, 1 of 2 left" while ready today, every level together
  * (psb-6), "Ready, 0 of 2 left" with none left; "Not ready today" for a spell in the book not ready today. The Magic tab's
- * words (ruled 2026-11-28, "6b"): its "N of M left" count (ReadySpellRow) and its "ready today". An always-ready glimmer
+ * words (ruled 2026-11-28, "6b"): its "N of M left" count and its "ready today". An always-ready glimmer
  * with no uses a day reads "At will", the tab's word, with no count (sitting C, M6).
  */
 const pinnedSpellState = (block: PinnedSpellBlock) => (!block.ready ? 'Not ready today' : block.atWill ? 'At will' : `Ready, ${block.left} of ${block.times} left`);
