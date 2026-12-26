@@ -25,6 +25,7 @@ describe('the Attack sheet’s rolls (as-1)', () => {
       adds: 2,
       which: null,
       againstTarget: false,
+      limits: null,
       lineNote: null,
       notes: [],
       parts: [

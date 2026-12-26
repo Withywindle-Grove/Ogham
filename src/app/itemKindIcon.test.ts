@@ -1,7 +1,7 @@
 // The icon of an item's kind on the Player tab's and the Pack tab's rows (#1835, #1873; page 99, 99-P2; page 100, 100-P1,
 // 100-P3). Invented things only (hard rule 2).
 import { describe, expect, it } from 'vitest';
-import { itemKindIcon } from './itemKindIcon.ts';
+import { bagIcon, itemKindIcon } from './itemKindIcon.ts';
 
 const line = (category: string, details: Record<string, unknown> = {}, stack = 1, equipped = false) => ({ category, details, stack, qty: 1, equipped });
 const thing = (...given: Parameters<typeof line>) => itemKindIcon(line(...given));
@@ -30,6 +30,11 @@ describe('itemKindIcon', () => {
   it('draws treasure as a gem', () => {
     const rules = { treasureWeights: { pearl: 1 } };
     expect([itemKindIcon(line('pearl'), { rules }), itemKindIcon(line('gear', { treasure: true }), { rules }), itemKindIcon(line('gear'), { rules })]).toEqual(['gem', 'gem', 'swap-bag']);
+  });
+
+  // Purpose (#1875; 100-P5): a bag worn on the back is a knapsack; any other bag is a tied bag, a plain sack too.
+  it('tells a bag for the back from any other', () => {
+    expect(['Backpack', 'Small knapsack', 'Belt pouch', 'Sack', 'Pack saddle'].map((name) => bagIcon({ name }))).toEqual(['knapsack', 'knapsack', 'swap-bag', 'swap-bag', 'swap-bag']);
   });
 
   // Purpose: a wand whose type is hidden from who looks has the icon of any other thing (hard rule 5).

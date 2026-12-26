@@ -94,9 +94,13 @@ for (const scheme of SCHEMES) {
 
     test(`6c. the Pack tab's own At hand rows do the same on a phone (${scheme})`, async ({ page }) => {
       await page.setViewportSize(PHONE);
-      await openModes(page);
+      // By the new Player page (page 99), which has no At hand list; the other tests of row 6 go with #1850.
+      await page.goto('/layout.html?as=player&new=player&p1=modes');
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      await expect(page.locator('.player-page .hand-row').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
       await openTab(page, 'Pack');
-      // The shown tab's (the Player tab stays drawn, hidden, with At hand's own rows: SB-5).
+      // The shown tab's (the Player tab stays drawn, hidden: SB-5).
       const pack = page.locator('.player__tab:not([hidden]) .pack');
       await expect(pack.getByRole('button', { name: 'Quiver of Heron bow' })).toBeVisible();
       await expectButtonsUnder(rowOf(pack, 'Heron bow'));

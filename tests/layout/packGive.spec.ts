@@ -26,7 +26,7 @@ async function openGive(page: Page, thing: RegExp, flag = '1') {
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await openTab(page, 'Pack');
   await page.locator('.pack-page .thing-row__open').filter({ hasText: thing }).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: /^Give to/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Give / }).click();
   const sheet = page.getByRole('dialog', { name: /^Give / });
   await expect(sheet.getByRole('radio', { name: 'Wren' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

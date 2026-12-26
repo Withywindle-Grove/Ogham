@@ -8,7 +8,7 @@
 //   4. One change, one Undo: the toast's and the log's leave the same state.
 //   5. A character who dies while it is open is left out, with words, and the next tap divides among the others.
 //   6. A thing's condition shows. An unidentified thing keeps its face, and a player reads no type in its icon.
-//   7. Divide says why it can't: nothing to divide, nobody left, offline. Nothing is written.
+//   7. Divide says why it can't: nothing to divide, nobody left, offline, a stash that couldn't be read. Nothing is written.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -266,6 +266,25 @@ describe('why Divide can’t', () => {
     act(() => void window.dispatchEvent(new Event('offline')));
     await tap(user, sheet, 'Divide');
     expect(await screen.findByText(/^Dividing the stash needs/)).toBeTruthy();
+    expect(divisions()).toEqual([]);
+  });
+
+  it.each(['purses', 'actors'] as const)('a stash that couldn’t be read (%s): it says so, never “No coin.”, and so does Divide', async (table) => {
+    // Purpose: a failed read is not an empty stash, and Divide is no dead button then (hard rule 10).
+    await divideWorld({ crown: 4 });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, 'Pack');
+    await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
+    const page = await screen.findByRole('region', { name: 'Party Stash' });
+    world.failTable(table, 'The river took the line');
+    await user.click(within(page).getByRole('button', { name: 'Divide' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Divide the stash' });
+    expect((await within(sheet).findByRole('alert')).textContent).toContain('The stash couldn’t be read.');
+    expect(sheet.textContent).not.toContain('No coin.');
+    await tap(user, sheet, 'Divide');
+    await waitFor(() => expect(screen.getAllByText(/^The stash couldn’t be read/)).toHaveLength(2));
     expect(divisions()).toEqual([]);
   });
 

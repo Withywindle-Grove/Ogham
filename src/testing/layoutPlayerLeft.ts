@@ -9,14 +9,16 @@
 //               quality explained, a bow with two kinds of arrow, a rod with charges; pinned a draught, a wand, a stack;
 //               wielding the knife gives a warning
 //   &left=popuplong  the same pop-up on long names and words: two long grips, 999 of a draught, a wand with 0 charges
-//   &left=draw  things with a table of their own (#1886; 100-P30 to P32): a deck of 18 cards, a bag with a die, a deck not
+//   &left=drawthings with a table of their own (#1886; 100-P30 to P32): a deck of 18 cards, a bag with a die, a deck not
 //               known by its true name
 //   &left=drawlong  the same with long names, and 100 rows on d100 in the bag
 //   &left=drawfail  as draw, and one card's words can't be read
+//   &left=bent  conditions on things (#1878): the spear in hand hits and hurts less, its damage halved with a least of 1;
+//               the pinned knife hurts less; the worn coat protects less
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail'] as const;
+export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail', 'bent'] as const;
 export type LeftFlag = (typeof LEFT_FLAGS)[number];
 export const isLeftFlag = (flag: string | null): flag is LeftFlag => LEFT_FLAGS.some((f) => f === flag);
 
@@ -37,6 +39,21 @@ const trait = (key: string) => ({ kind: 'trait', key });
 const spell = (key: string) => ({ kind: 'spell', key });
 const torch = { category: 'light', item_data: { lightTypeId: 'reed-torch', slot: 'hand', weapon: { damage: '1d4' } } };
 const wand = { category: 'wand', item_data: { charges: { initial: '2d4' } } };
+
+const THING_CONDITIONS = {
+  bent: { name: 'Bent', effects: { attack: -1, damage: -1 } },
+  waterlogged: { name: 'Waterlogged', effects: { halfDamage: true, minDamage: 1 } },
+  torn: { name: 'Torn', effects: { ac: -1 } },
+  scuffed: { name: 'Scuffed' },
+} as const;
+export type ThingConditionId = keyof typeof THING_CONDITIONS;
+
+/** Puts conditions for things in the character's setting rules, as a pack writes them; "Scuffed" changes no figure (#1878). */
+export function addThingConditions(world: FakeWorld): void {
+  for (const [id, data] of Object.entries(THING_CONDITIONS)) {
+    world.tables.library_entries.push({ id: `entry-left-${id}`, pack_id: 'pack-p1-fen', kind: 'condition', pack_entry_id: id, name: data.name, data: { id, ...data, appliesTo: 'item' } });
+  }
+}
 
 export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): void {
   const actor = world.tables.actors.find((a) => a.id === character)!;
@@ -108,6 +125,14 @@ export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): vo
       : { die: 'd4', columns: ['Pulled', 'Weight'], rows: [{ min: 1, max: 2, cells: ['A wet boot (left)', 'Light'] }, { min: 3, max: 4, cells: ['A live eel', 'Heavy'] }] };
     drawn('bag', 'Bog bag', bag, 'Something in it moves.');
     drawn('veiled', 'Deck of drowned moons', { rows: cards }, 'Damp cards.', { name: 'Damp cards', identified: false });
+  }
+  if (flag === 'bent') {
+    addThingConditions(world);
+    const marked = (id: string, ...ids: ThingConditionId[]) =>
+      Object.assign(world.tables.inventory_lines.find((l) => l.id === id)!, { conditions: ids.map((c) => ({ id: c, name: THING_CONDITIONS[c].name })) });
+    marked('line-p1-spear', 'bent', 'waterlogged');
+    marked('line-p1-knife', 'bent');
+    marked('line-p1-coat', 'torn');
   }
   if (flag === 'popup' || flag === 'popuplong') {
     const long = flag === 'popuplong';

@@ -7,10 +7,12 @@
 //   4. 100 rows with a die, and long names, at the app's normal and larger text: the list scrolls down and never
 //      sideways, and the ✕ stays in view.
 //   5. A card that can't be read: the error, with Try again beside Draw another.
+//   6. The deck's pop-up on the Pack tab: its places and buttons under the words; Draw opens the same list.
 //   Each: 44 px targets, no sideways scroll, nothing cut, axe clean. Pictures go to test-results/layout-screens (1886-*).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { width: 1440, height: 900 },
@@ -114,6 +116,24 @@ for (const scheme of ['light', 'dark'] as const) {
         if (phone) expect(Math.abs(another.x - foot.x)).toBeLessThanOrEqual(1);
         else expect(another.x).toBeGreaterThan(foot.x + 1);
         await sound(page, card);
+      });
+
+      // Purpose 6: on the Pack tab the places and the buttons stay under the words, and the list takes the pop-up's place.
+      test('the deck on the Pack tab', async ({ page }) => {
+        await page.goto('/layout.html?as=player&new=pack&p1=spells&left=draw');
+        await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+        await openTab(page, 'Pack');
+        await page.locator('.pack-page .thing-row__open').filter({ hasText: DECK }).click();
+        const popup = page.getByRole('dialog');
+        await expect(popup.locator('.thing-popup__left')).toHaveText(/18 cards$/);
+        await expect(popup.getByRole('group', { name: `Move ${DECK} to` })).toBeVisible();
+        await waitForSettled(page, 'the pop-up');
+        await shot(page, 'pack-deck');
+        await sound(page, popup);
+        const list = await tapDraw(page, popup);
+        await tilesStand(list, phone ? 2 : 3);
+        await list.getByRole('button', { name: 'Close' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
       });
 
       // Purpose 4: 100 rows and long names.

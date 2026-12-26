@@ -24,7 +24,7 @@ import { type CampaignSetting, settledChoices } from '../modules/library/setting
 import { weaponDamageRule } from '../modules/characters/weaponDamage.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitLookup, traitSteps } from '../modules/characters/traitLists.ts';
 import { campaignChoices } from './weaponSetup.ts';
-import { acStyleOf, attackStyleOption, characterFigures } from './fromSetting.ts';
+import { acStyleOf, attackStyleOption, characterFigures, titleOf } from './fromSetting.ts';
 import { LogView } from './LogView.tsx';
 import { newPageOn } from './newPage.ts';
 import { PackScreen, type StoredPack } from './PackScreen.tsx';
@@ -842,7 +842,7 @@ export function PlayerScreen({
   // At hand once pinned. Only the holder's lines are read, so only the holder (and the GM) sees them.
   const itemPowers = itemPowersOf(held, character.level);
   // The pack's names and notation, everyone's skills first (sr-2).
-  const skills = skillsOf(figures.filled, figures.klass, figures.notes, setting?.rulesSets ?? [], { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests });
+  const skills = skillsOf(figures.filled, figures.klass, figures.notes, setting?.rulesSets ?? [], { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed });
   // The attack figure in the campaign's AC style (A4, bq3-13), with the sheet's breakdown (sr-8).
   const attackField = combatFields(fieldDefs).attack;
   const typedFields = character.fields && typeof character.fields === 'object' && !Array.isArray(character.fields) ? (character.fields as Record<string, unknown>) : {};
@@ -870,7 +870,7 @@ export function PlayerScreen({
   // one the class names (ruled 2026-10-29). The class and level are the level block's (C3). Without a class, the card
   // line the GM's fields make, as before. In two columns the bar reads them all (frame P1); in one, the bar keeps the
   // name and the head's first line gives the rest (frame P2).
-  const title = typeof figures.filled.title === 'string' ? figures.filled.title.trim() : '';
+  const title = titleOf(figures);
   const kindred = kindredAndTitle(figures.shownRace, title);
   const cardWords = figures.className ? '' : cardLine(fieldDefs, character.fields, character.level, traitLookup(traitListsOf(setting?.all ?? [])));
   // The bar carries the name, the kindred and the title on a tablet and a PC (mpd-4): there the head holds the portrait
@@ -886,7 +886,7 @@ export function PlayerScreen({
     name: character.name,
     initials: circleInitials([character]).get(character.id) ?? '?',
     portraitAssetId: character.portraitAssetId,
-    figures: { level: character.level, classRef: character.classRef, raceRef: figures.chanceRaceRef, klass: figures.klass, race: figures.race, filled: figures.filled, bests: figures.bests },
+    figures: { level: character.level, classRef: character.classRef, raceRef: figures.chanceRaceRef, klass: figures.klass, race: figures.race, filled: figures.filled, typed: figures.typed, bests: figures.bests },
     abilityName: (key) => figures.abilityName(key).long,
   };
   // The drawer's Sections (mpd-2; frame 89-D2): the tabs, the open one marked, the Pack's count in its words.
@@ -1234,6 +1234,7 @@ export function PlayerScreen({
                 toNew={packToNew}
                 onToNew={() => setPackToNew(false)}
                 {...(onDataChange ? { onChanged: onDataChange } : {})}
+                weaponLine={weaponLine}
                 weaponRolls={weaponRollsOf}
               />
             </>

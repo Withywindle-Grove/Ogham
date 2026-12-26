@@ -1,14 +1,14 @@
 // The new Pack tab (docs/specs/pack-tab.md, PKT4; #1873; page 100, 100-P1, P3, P4, U1, W1, Q1, Q3, Q4, Q28, approved
 // 2026-12-22), behind the switch in the address (newPage.ts) until #1887: what is worn, in hand and loose at the left, one
 // box for each bag at the right. The columns never balance; a phone has one. A tap on a row or on a bag's head opens the
-// built pop-up (ItemRow, ItemSheet), and the star pins. The top row over the places is
+// one pop-up of a thing (#1875; ItemRow, ItemSheet, ItemPopUp), and the star pins. The top row over the places is
 // PackTopRow.tsx (#1874).
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../../core/commands.ts';
 import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { FindEntry } from '../../modules/characters/findsSeen.ts';
-import { living, mayChangeCarrier, pinItem, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
+import { living, mayChangeCarrier, pinItem, setWeaponMode, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { packPlaces, type PackPlace } from '../../modules/inventory/packPlaces.ts';
 import { HIDDEN_TYPE, type PackTabRow } from '../../modules/inventory/packTabView.ts';
 import { isWornSlot, shownName } from '../../modules/inventory/packView.ts';
@@ -20,7 +20,7 @@ import { PinStar } from '../../ui/parts.tsx';
 import { useTabState } from '../../ui/tabShown.ts';
 import { ErrorToast } from '../../ui/ToastHost.tsx';
 import type { OpenCampaign } from '../Campaigns.tsx';
-import { CarrierItems, newFirst, type WeaponRolls } from '../CarrierItems.tsx';
+import { CarrierItems, newFirst, type WeaponLine, type WeaponRolls } from '../CarrierItems.tsx';
 import { OverLimitScope } from '../GiveSheet.tsx';
 import type { PlaceRow } from '../ItemRow.tsx';
 import { litLineOf, type CharacterLightView } from '../LightSection.tsx';
@@ -59,7 +59,8 @@ export interface PackPageProps {
   toNew: boolean;
   onToNew: () => void;
   onChanged?: () => void;
-  /** Read only in the GM's view of a character. */
+  /** The character's figures for a weapon; not in the GM's "Whose pack", which reads no character sheet. */
+  weaponLine?: WeaponLine;
   weaponRolls?: WeaponRolls;
 }
 
@@ -77,7 +78,7 @@ export function PackPage(props: PackPageProps) {
   );
 }
 
-function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash, above, finds, toNew, onToNew, onChanged, weaponRolls }: PackPageProps) {
+function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash, above, finds, toNew, onToNew, onChanged, weaponLine, weaponRolls }: PackPageProps) {
   const left = useLeftPack({ db, user, campaignId: campaign.id, stored, onChanged });
   const { pack, busy, problem, run, overLimit } = left;
   const coin = usePackCoin({ db, campaignId: campaign.id, carrierId, stored });
@@ -85,8 +86,6 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
   const blocked = useBlockedSheet();
   const { glow, glowClass } = useTapGlow();
   const [open, setOpen] = useTabState<string | null>(null);
-  // A thing's pop-up opened from its bag's (LR-7b): the bag's stays under it, and closing the thing's comes back to it.
-  const [from, setFrom] = useTabState<{ bag: string; thing: string } | null>(null);
   const place = useRef<HTMLDivElement | null>(null);
 
   // A thing that leaves the pack while its pop-up is open (the GM's Undo) closes it.
@@ -135,6 +134,13 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
     });
   };
 
+  /** Another kind in the quiver (pt-29): its weapon fires it from now on. The row shows it, so no toast. */
+  const fireThese = ({ weaponLineId, modeId }: { weaponLineId: string; modeId: string }) => {
+    const weapon = lines.find((l) => l.id === weaponLineId);
+    if (!weapon || busy) return;
+    void change(() => runCommand(registry, db, user, setWeaponMode, { line: { id: weapon.id, carrier: mine, version: weapon.version }, modeId }), true);
+  };
+
   const facts = new Map([...places, ...bags].flatMap((p) => p.rows.map((r) => [r.line.id, r] as const)));
   const factsOf = (line: InventoryLine): PlaceRow => {
     const row: PackTabRow | undefined = facts.get(line.id);
@@ -142,10 +148,13 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
       weight: row && row.weight > 0 ? row.weight.toLocaleString('en') : null,
       weightWord: word,
       states: [lit?.lit && lit.lineId === line.id ? 'lit' : '', line.equipped && !isWornSlot(line.details.slot) && handsOf(line) > 1 ? 'both hands' : '', row?.inUse ? 'in use' : ''],
+      total: row?.weight ?? 0,
+      holds: bags.find((b) => b.container.id === line.id)?.holds ?? null,
+      useThese: row?.fires && may ? { icon: 'striking-arrows', word: 'Use these', name: `Use these ${shownName(line.name)}`, onAct: () => fireThese(row.fires!) } : null,
     };
   };
 
-  const things = (shown: InventoryLine[], openId: string | null, setOpenId: (id: string | null) => void, sheetOnly?: string): ReactNode => (
+  const things = (shown: InventoryLine[], sheetOnly?: string): ReactNode => (
     <CarrierItems
       placeRow={factsOf}
       {...(sheetOnly ? { sheetOnly, sheetAlone: true } : {})}
@@ -158,8 +167,8 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
       user={user}
       campaign={campaign}
       others={living(pack.carriers).filter((c) => c !== mine)}
-      open={openId}
-      setOpen={setOpenId}
+      open={open}
+      setOpen={setOpen}
       busy={busy}
       gearOpen
       setGearOpen={() => undefined}
@@ -173,32 +182,21 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
       packs={setting.packs}
       setting={setting}
       flat
-      // Only for the GM's line on a weapon's pop-up in the GM's view (pg32-4): a row draws no rolls.
-      weaponRolls={asPlayer ? weaponRolls : undefined}
+      // For the pop-up (#1875): a weapon's rolls, a thing's own act, the light that burns.
+      atHand
+      playerAtHand
+      light={light}
+      weaponLine={weaponLine}
+      weaponRolls={weaponRolls}
       newLines={newLines}
       rowStart={(line) =>
         may && line.approval !== 'pending' ? (
           <PinStar pinned={line.pinned} name={shownName(line.name)} className={glowClass('pack__pin', line.id)} onToggle={() => togglePin(line)} />
         ) : null
       }
-      rowInside={insideRows}
     />
   );
-  const fromBag = from !== null && from.thing === open ? from : null;
-  const openOnPage = (id: string | null) => {
-    setFrom(null);
-    setOpen(id);
-  };
-  const rowsOf = (rows: readonly PackTabRow[]) => things(rows.map((r) => r.line), fromBag ? fromBag.bag : open, openOnPage);
-  /** What is in a bag, on its pop-up (85-B2): the page's own rows in the bag's order. */
-  function insideRows(bag: InventoryLine, inside: InventoryLine[]) {
-    const order = (bags.find((b) => b.container.id === bag.id)?.rows ?? []).map((r) => r.line.id);
-    const sorted = [...inside].sort((a, b) => (order.indexOf(a.id) + 1 || order.length + 1) - (order.indexOf(b.id) + 1 || order.length + 1));
-    return things(sorted, fromBag?.bag === bag.id ? open : null, (id) => {
-      setFrom(id === null ? null : { bag: bag.id, thing: id });
-      setOpen(id ?? bag.id);
-    });
-  }
+  const rowsOf = (rows: readonly PackTabRow[]) => things(rows.map((r) => r.line));
 
   const nameOf = (p: PackPlace) => {
     if (p.kind === 'worn') return 'Worn and in hand';
@@ -249,11 +247,11 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
               <div className="pack-page__column">
                 {bags.map(({ container, rows, holds, weight }) => (
                   <div key={container.id}>
-                    <PackBagTile id={container.id} name={shownName(container.name)} holds={holds} weight={weight} word={word} onOpen={() => openOnPage(container.id)}>
+                    <PackBagTile id={container.id} name={shownName(container.name)} holds={holds} weight={weight} word={word} onOpen={() => setOpen(container.id)}>
                       {rows.length > 0 && rowsOf(rows)}
                     </PackBagTile>
                     {/* The bag's own pop-up, which no row draws. */}
-                    {things([container], fromBag ? fromBag.bag : open, openOnPage, container.id)}
+                    {things([container], container.id)}
                   </div>
                 ))}
               </div>

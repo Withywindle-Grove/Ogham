@@ -1,6 +1,7 @@
 // LU12b (#834; the level-up loop, Seam 4; frames 75-F1 and 75-F2 of
 // docs/design/mockups/december/75-level-up-loop-sitting-a.html, approved 2026-12-08, redrawn 2026-12-17): after Confirm,
-// the Player tab with the toast and its Undo (`layout.html?as=player&p1=1&levelUp=preview`, Confirm on the preview);
+// the new Player tab (page 99) with the toast and its Undo (`layout.html?as=player&new=player&p1=1&levelUp=preview`,
+// Confirm on the preview);
 // the GM's log with the level's line and its Undo on top (`as=gm&p1=1&levelUp=logged`; src/testing/layoutHarness.tsx).
 // Tablet 1180 × 820, the PC 1440 × 900 and a phone 375 × 812, light and dark.
 // It saves pictures in test-results/layout-screens for sitting C to set beside the frames; not compared pixel by pixel.
@@ -33,7 +34,7 @@ async function checked(page: Page, name: string) {
   expect(await accessibilityProblems(page)).toEqual([]);
 }
 
-/** The level notice's Level up, then the preview with the roll and the knack made, then Confirm. */
+/** The level tile's tap, then the preview with the roll and the knack made, then Confirm. */
 async function confirmLevel(page: Page) {
   await openSheet(page);
   const sheet = page.getByRole('dialog', { name: /reaches level 4/ });
@@ -46,33 +47,14 @@ async function confirmLevel(page: Page) {
   await expect(sheet).toHaveCount(0);
 }
 
-/** The level notice's Level up: the preview's sheet, open. */
+/** The new Player tab's level tile. */
+const levelTile = (page: Page) => page.locator('.player-page .level-tile');
+
+/** The gold level tile's tap (99-P26; #1842): the preview's sheet, open. */
 async function openSheet(page: Page) {
-  await expect(page.locator('.player-level')).toBeVisible();
-  // Where the notices open: the box on a phone, the bar's Notices on a tablet and a PC (as buttonGroup1121a.spec.ts).
-  const box = page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
-  await expect(box).toBeVisible();
-  // The phone's box is drawn before the notices load, as "No notices": wait for the level notice (or a count) to reach
-  // it before reading its words. textContent does not wait, so it read "No notices", took the sheet's way and found no
-  // sheet (CI WebKit, 20 Dec).
-  if (await box.evaluate((el) => el.classList.contains('notices-box'))) await expect(box).toHaveText(/Ready for level 4|\d+ notices/);
-  if (((await box.textContent()) ?? '').includes('Ready for level 4')) await box.click();
-  else {
-    await box.click();
-    const sheet = page.getByRole('dialog', { name: 'Notices' });
-    // Wait for the sheet's notice to be drawn before asking whether it is the level's: isVisible does not wait, so a
-    // check made while the sheet still opens read "not yet" and clicked a Next that a lone notice never has (CI WebKit,
-    // 19 Dec).
-    const ready = sheet.getByText('Ready for level 4', { exact: true });
-    const next = sheet.getByRole('button', { name: 'Next' });
-    for (let i = 0; i < 10; i++) {
-      await expect(ready.or(next).first()).toBeVisible();
-      if (await ready.isVisible()) break;
-      await next.click();
-    }
-    await sheet.getByRole('button', { name: 'Level up', exact: true }).click();
-  }
-  await page.getByRole('dialog', { name: 'Ready for level 4' }).getByRole('button', { name: 'Level up' }).click();
+  // The tile is drawn before the level is worked out: wait for its words.
+  await expect(levelTile(page)).toContainText('Level up');
+  await levelTile(page).click();
   const sheet = page.getByRole('dialog', { name: /reaches level 4/ });
   await expect(sheet).toBeVisible();
 }
@@ -92,13 +74,13 @@ for (const size of SIZES) {
     // Purpose (75-F1; lu-26, lu-32): Confirm closes the sheet; the toast says the level, the hit points and the gains,
     // with Undo, the player's one undo; the Player tab reads level 4.
     test(`after Confirm, the toast with Undo (${at})`, async ({ page }) => {
-      await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=preview');
+      await opened(page, size.width, size.height, scheme, 'as=player&new=player&p1=1&levelUp=preview');
       await confirmLevel(page);
       const toast = page.locator('.toast').filter({ hasText: /reached level 4\. Hit points/ });
       await expect(toast).toBeVisible();
       await expect(toast).toContainText('Beacon call, Reed-step.');
       await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
-      await expect(page.locator('.player-level')).toContainText('level 4');
+      await expect(levelTile(page)).toContainText('level 4');
       await checked(page, `75-F1-confirmed-toast-${shot(size.width)}-${scheme}`);
     });
 
@@ -106,7 +88,7 @@ for (const size of SIZES) {
     // "The Heron Mother’s tier 2 garb", one gain, with no comma of its own.
     if (scheme === 'light' && (size.width === 1180 || size.width === 375)) {
       test(`after Confirm, the toast names the garb (${at})`, async ({ page }) => {
-        await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=previewgarb');
+        await opened(page, size.width, size.height, scheme, 'as=player&new=player&p1=1&levelUp=previewgarb');
         await openSheet(page);
         const sheet = page.getByRole('dialog', { name: /reaches level 4/ });
         await sheet.getByRole('button', { name: 'Confirm level 4' }).click();
@@ -115,7 +97,7 @@ for (const size of SIZES) {
         await expect(toast).toBeVisible();
         await expect(toast).toContainText('Beacon call, The Heron Mother’s tier 2 garb.');
         // The Player tab behind the toast has caught up (review 2 of PR 1440, nit 3), as the 75-F1 test waits.
-        await expect(page.locator('.player-level')).toContainText('level 4');
+        await expect(levelTile(page)).toContainText('level 4');
         await checked(page, `1378-toast-garb-${shot(size.width)}-light`);
       });
     }

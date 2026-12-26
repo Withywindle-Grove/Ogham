@@ -20,7 +20,7 @@ import type { AttackRoll } from '../modules/characters/play.ts';
 import { checkEquip } from './EquipWarning.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { AtHandFacts, AttackSheet, AttackView, LightPopupRows, ModeSheet, SpentSheet, type AtHandFact, type LightRefill } from './AtHandSheets.tsx';
-import { atHandAction, countWords, isWeapon, markerOf, packRowLine, rowWeight, shownName, stackable, typeHidden, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
+import { atHandAction, countWords, isContainer, isWeapon, markerOf, packRowLine, rowWeight, shownName, stackable, typeHidden, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
 import { itemRowParts } from './placeLinesAtHand.ts';
 import { usedWords } from '../core/useWords.ts';
 import { undoLatest } from '../core/undo.ts';
@@ -40,7 +40,7 @@ import { useRevealGlow, withRevealGlow } from './revealGlow.ts';
 import { RollFigures, RollLines, rollWords, WeaponTile } from './WeaponInHand.tsx';
 import { HandRow, type HandRowAct } from '../ui/HandRow.tsx';
 import { ThingRow } from '../ui/ThingRow.tsx';
-import { itemKindIcon } from './itemKindIcon.ts';
+import { bagIcon, itemKindIcon } from './itemKindIcon.ts';
 import { actionIcon } from './ItemAction.tsx';
 import { registry } from './services.ts';
 import { chargeFact, chargeShown, chargeWords, runAtOnce, type Run } from './packHelpers.ts';
@@ -55,6 +55,10 @@ export interface PlaceRow {
   weightWord: string;
   /** After "Worn" or "In hand": "lit", "both hands", "in use". */
   states: readonly string[];
+  /** For its pop-up (#1875): the whole line's weight as a number, a bag's fill, and "Use these" on a quiver's other kind. */
+  total: number;
+  holds: { held: number; of: number } | null;
+  useThese: HandRowAct | null;
 }
 
 export function ItemRow({
@@ -457,7 +461,7 @@ export function ItemRow({
   const facts: AtHandFact[] = [...chargeFacts(), ...lightFacts];
   // The burning light's own pop-up (lsc-3, 91-R5): Refill, then the item's Use a charge (no longer on the tile, lsc-4),
   // first, above Give to and Drop. Each closes the pop-up, then acts as the tile's button did.
-  const lightUse = lightActs && action ? { words: spendOneWords(chargeUnitOf(line.details)), left: line.chargesHidden ? null : line.chargesLeft, run: () => void spendCharge({ countHidden: true }) } : null;
+  const lightUse = lightActs && action && !placeRow ? { words: spendOneWords(chargeUnitOf(line.details)), left: line.chargesHidden ? null : line.chargesLeft, run: () => void spendCharge({ countHidden: true }) } : null;
   const first = lightActs && (lightActs.refill || lightUse) ? <LightPopupRows refill={lightActs.refill} use={lightUse} onClose={() => open && onToggle()} /> : null;
   // The new Player tab's own button (#1836): one act, on the row and in the pop-up. From the pop-up (`close`) a saved act
   // closes it; one that can't be done says why and leaves it open.
@@ -473,6 +477,8 @@ export function ItemRow({
       });
     }
     if (verb) return act(verb, () => void spendOne(verb, line, line.qty - 1, close));
+    // On the Pack tab the place In hand does this (100-P5).
+    if (placeRow) return null;
     // A torch that can't be lit now (another light burns) is still a weapon to take in hand (99-P2).
     return wield || (kind === 'light' && !inHand && isWeapon(line)) ? act('Wield', () => void wieldIt(close)) : null;
   };
@@ -486,12 +492,17 @@ export function ItemRow({
     const fire = drawing?.engaged && drawing.stack ? drawing.stack : null;
     const word = drawing && modeVerb(drawing.modes.button);
     // The burning light's acts are its rows (91-R5); a bow's is to spend one of what it draws.
-    const own = lightActs ? null : (pageAct(true) ?? (word && fire && inHand ? { icon: actionIcon(word), word, name: `${word} one from ${line.name}`, onAct: () => void spendOne(word, fire, drawing.left - 1, true) } : null));
+    const handed = inHand || (placeRow !== null && wornText(line) === 'In hand');
+    const own = lightActs && !placeRow ? null : (placeRow?.useThese ?? pageAct(true) ?? (word && fire && handed ? { icon: actionIcon(word), word, name: `${word} one from ${line.name}`, onAct: () => void spendOne(word, fire, drawing.left - 1, true) } : null));
     const drawn = !drawing ? '' : fire ? countWords(fire, drawing.left) : drawing.why === 'empty' ? emptyWords(drawing.modes) : 'Nothing chosen';
-    const said = [lightFacts[0]?.value, chargeText, verb || (charged && stackable(line)) ? `${line.qty} left` : '', drawn].filter(Boolean).join(', ');
+    // On the Pack tab a stack's count is its − and +, where the reader may change it (100-P8).
+    const counts = placeRow && stackable(line) ? !may : verb || (charged && stackable(line));
+    const said = [lightFacts[0]?.value, chargeText, counts ? `${line.qty} left` : '', drawn].filter(Boolean).join(', ');
+    const icon = placeRow && isContainer(line) ? bagIcon(line) : inHand ? 'broadsword' : itemKindIcon(line, { rules, typeHidden: typeHidden(line, gmHere) });
     return {
-      icon: inHand ? 'broadsword' : itemKindIcon(line, { rules, typeHidden: typeHidden(line, gmHere) }),
+      icon,
       inHand,
+      ...(placeRow ? { look: icon === 'crystal-wand' ? ('spell' as const) : asWeapon ? ('weapon' as const) : ('item' as const) } : {}),
       left: said && (
         <>
           {chargeMarks && <Embers left={chargeMarks.left} spent={chargeMarks.spent} kind="plain" />} {said}
@@ -565,7 +576,8 @@ export function ItemRow({
           offReason={offReason}
           onNote={onNote}
           atHand={popupTop}
-          page={pageRow && open ? pagePart() : null}
+          page={(pageRow || placeRow) && open ? pagePart() : null}
+          place={placeRow}
           insideRows={insideRows}
         />
   );

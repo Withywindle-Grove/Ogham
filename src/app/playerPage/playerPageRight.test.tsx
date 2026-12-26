@@ -147,13 +147,13 @@ describe('Character, Domain and Rules (99-P4 to P7)', () => {
     await waitFor(() => expect(document.querySelector('.player-page')!.closest('[hidden]')).not.toBeNull());
   });
 
-  // Purpose: the Purse tile opens the Pack's own sheet on the coin as it is now, and Notes the player's own page.
+  // Purpose: the Purse tile opens the Purse (#1880) on the coin as it is now, and Notes the player's own page.
   it('opens the purse and the player’s notes', async () => {
     const user = await open();
     world.tables.purses.find((p) => p.actor_id === brannoch)!.coins = { gp: 999 };
     await user.click(tile('Domain'));
     await user.click(tile('Purse'));
-    expect((await screen.findByRole('dialog', { name: /coin/i })).textContent).toContain('999');
+    expect((await screen.findByRole('dialog', { name: 'Purse' })).textContent).toContain('999');
     await user.keyboard('{Escape}');
     await user.click(tile('Rules'));
     await user.click(tile('Notes'));
@@ -168,8 +168,9 @@ describe('Character, Domain and Rules (99-P4 to P7)', () => {
     world.tables.purses.find((p) => p.actor_id === brannoch)!.coins = { gp: 9 };
     await user.click(tile('Domain'));
     await user.click(tile('Purse'));
-    await user.click(await screen.findByRole('button', { name: 'Give to' }));
-    const list = await screen.findByRole('radiogroup', { name: 'Give to' });
+    await user.type((await screen.findAllByRole('textbox'))[0]!, '1');
+    await user.click(screen.getByRole('button', { name: 'Give' }));
+    const list = await screen.findByRole('radiogroup', { name: 'Who gets it' });
     expect(within(list).getByRole('radio', { name: 'Wren' })).toBeTruthy();
     expect(within(list).queryByRole('radio', { name: 'Osk' })).toBeNull();
   });

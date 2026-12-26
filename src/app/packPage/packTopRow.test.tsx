@@ -102,10 +102,10 @@ describe('the Pack tab’s top row (#1874)', () => {
     expect(names()).toEqual([`${P1_CHARACTER}, open the Player tab`, 'Purse: No coin', 'Party Stash', 'Equipment', 'Add item']);
   });
 
-  // Purpose: until its own ticket each tile opens what today's page opens.
-  it('opens today’s pop-ups from Load, Purse and Add item', async () => {
+  // Purpose: Purse opens the Purse (#1880); until its own ticket each other tile opens what today's page opens.
+  it('opens the Purse, and today’s pop-ups from Load and Add item', async () => {
     const user = await open();
-    for (const [name, dialog] of [[/^Load:/, /^Load|^Encumbrance|^Movement/], [/^Purse:/, /coin$|^Purse/], ['Add item', 'Add item']] as const) {
+    for (const [name, dialog] of [[/^Load:/, /^Load|^Encumbrance|^Movement/], [/^Purse:/, 'Purse'], ['Add item', 'Add item']] as const) {
       await user.click(tile(name));
       await screen.findByRole('dialog', { name: dialog });
       await user.keyboard('{Escape}');
@@ -122,10 +122,11 @@ describe('the Pack tab’s top row (#1874)', () => {
       },
     });
     await user.click(tile(/^Purse:/));
-    await user.click(await screen.findByRole('button', { name: 'Give to' }));
-    const list = await screen.findByRole('radiogroup', { name: 'Give to' });
-    expect(within(list).getByRole('radio', { name: 'Wren' })).toBeTruthy();
-    expect(within(list).queryByRole('radio', { name: 'Osk' })).toBeNull();
+    const purse = within(await screen.findByRole('dialog', { name: 'Purse' }));
+    await user.type(purse.getAllByRole('textbox', { name: /^How many/ })[0]!, '1');
+    await user.click(purse.getByRole('button', { name: 'Give' }));
+    expect(await screen.findByRole('radio', { name: 'Wren' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Osk' })).toBeNull();
   });
 
   // Purpose: 100-P2. Equipment opens Rules and Lists under the row; a second tap closes them; each opens its sheet.

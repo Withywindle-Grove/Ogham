@@ -9,7 +9,7 @@ import { whenWords } from './SheetParts.tsx';
 import type { Db } from '../core/supabase.ts';
 import { classXpTable, startingXp } from '../modules/characters/startingXp.ts';
 import { createCharacter, deleteCharacter, editCharacter, resubmitCharacter, sendCharacter } from '../modules/characters/commands.ts';
-import { speedMarks } from '../modules/characters/movement.ts';
+import { handMarks } from '../modules/characters/movement.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { companiesOf, companiesOn, loadCompanies, type Company } from '../core/companies.ts';
 import { CampaignFields, type FieldHelp } from './CampaignFields.tsx';
@@ -939,7 +939,7 @@ function CreateCharacterSteps({
     const failed = (message: string) => (chosen || whoChange ? setSendFailed(typeof navigator !== 'undefined' && navigator.onLine === false ? SEND_OFFLINE : message) : setError(message));
     // A filled field the player changed keeps their value, and the GM sees it was edited (keep-or-use later). A speed
     // typed by hand is marked too, guided or freeform; one the fill gave is stored unmarked and follows the rules (mv-2).
-    const editedFields = speedMarks(fieldDefs, Object.keys(filledInputs).filter((key) => String(fieldInputs[key] ?? '') !== filledInputs[key]), fieldInputs, filledInputs);
+    const editedFields = handMarks(fieldDefs, Object.keys(filledInputs).filter((key) => String(fieldInputs[key] ?? '') !== filledInputs[key]), fieldInputs, filledInputs);
     // Who they are changed from the review (cr-18): the draft is edited, then the review again.
     if (whoChange && draftRef) {
       // First what the picks granted: a failure stops here with the picks still saved, so Next tries it again.
@@ -3241,7 +3241,7 @@ function CharacterReview({
         // The values of fields not on the form for this character are sent back as they are, so they stay saved.
         fields: { ...keptValues(character.fields, off), ...fields.values },
         // A speed typed here is marked as typed by hand; one left as the fill gave it stays unmarked (mv-2).
-        editedFields: speedMarks(fieldDefs, character.editedFields, inputs, { ...fieldInputsFrom(fieldDefs, character.fields), ...filledNow }),
+        editedFields: handMarks(fieldDefs, character.editedFields, inputs, { ...fieldInputsFrom(fieldDefs, character.fields), ...filledNow }),
       },
     });
     const pictureProblem = edited.ok ? await applyPortrait(db, user, character, portrait) : null;

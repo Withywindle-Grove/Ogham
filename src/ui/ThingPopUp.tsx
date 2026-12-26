@@ -2,7 +2,8 @@
 // page 100, 100-P26, Q26): one shape for a weapon, a spell, an ability and an item. In this order: the icon, the name,
 // the star and the ✕; what is left now, an item's own button at the right of that line; what the player rolls; the
 // book's words with the source line; the buttons at the foot, at the right. The words and the acts are the caller's:
-// `SpellSheet` and `PowerSheet` (src/app/SpellSheet.tsx) and `ItemPopUp` (src/app/ItemPopUp.tsx) fill it.
+// `SpellSheet` and `PowerSheet` (src/app/SpellSheet.tsx) and `ItemPopUp` (src/app/ItemPopUp.tsx) fill it. On the Pack tab
+// (#1875; 100-P5, P8, P27) the places stand between the words and the buttons.
 import type { ReactNode } from 'react';
 import { BookTypeScope, Dialog } from './Dialog.tsx';
 import { Icon } from './icons.tsx';
@@ -41,16 +42,16 @@ export function ThingPopUp({
   left?: ReactNode;
   /** An item's own button (Drink, Use a charge), at the right of that line (ptb-28). */
   act?: ReactNode;
-  /** The Pack tab's (#1875): a bag's Empty, where `act` stands. No caller yet. */
+  /** The Pack tab's (#1875): a bag's Empty, where `act` stands. */
   empty?: ReactNode;
-  /** The Pack tab's (#1875): a stack's − and +, on the same line. No caller yet. */
+  /** The Pack tab's (#1875): a stack's − and +, first on the same line. */
   count?: ReactNode;
   /** What the player sets and rolls at the table: a weapon's grip and its two rolls, an ability's roll. */
   rolls?: ReactNode;
   /** The book's words, whole. */
   children?: ReactNode;
   source?: ReactNode;
-  /** The Pack tab's (#1875): where the thing can go, as tiles. No caller yet. */
+  /** The Pack tab's (#1875): where the thing can go, as tiles (`PlaceTiles`), and the GM's rows over them. With them the foot is the whole width. */
   places?: ReactNode;
   /** A pinned one's place in the player's order. */
   moves?: ReactNode;
@@ -78,8 +79,8 @@ export function ThingPopUp({
       >
         {line && (
           <div className="thing-popup__now">
-            {left && <p className="thing-popup__left">{left}</p>}
             {count}
+            {left && <div className="thing-popup__left">{left}</div>}
             {act}
             {empty}
           </div>
@@ -90,7 +91,7 @@ export function ThingPopUp({
         {places}
         {moves}
         {(condition || foot) && (
-          <div className="dialog__actions thing-popup__foot">
+          <div className={places ? 'dialog__actions thing-popup__foot thing-popup__foot--whole' : 'dialog__actions thing-popup__foot'}>
             {condition}
             {foot}
           </div>

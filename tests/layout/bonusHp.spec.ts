@@ -1,8 +1,9 @@
 // A trait's bonus hit points (pp-33, ticket #637; page 66 of december, approved 2026-12-06), in a real browser on the
-// shared P1-like character (layout.html?as=player&p1=bonushp…; src/testing/layoutSaveBonuses.ts): a level 3 Lantern Warden
-// who picked Bark hide (2d4 bonus hit points at level 3, until he rests) and the 48-letter gift.
+// shared P1-like character's new Player tab (layout.html?as=player&new=player&p1=bonushp…;
+// src/testing/layoutSaveBonuses.ts): a level 3 Lantern Warden who picked Bark hide (2d4 bonus hit points at level 3,
+// until he rests) and the 48-letter gift.
 // Purposes, in plain words:
-//   1. 66-A1, A2: Bark hide's entry, opened from Details, has "Take bonus hit points" straight after its Counts line,
+//   1. 66-A1, A2: Bark hide's page, opened from the Abilities book, has "Take bonus hit points" straight after its Counts line,
 //      one plain button, 44 px tall.
 //   2. 66-B1, B2, B3: its tap asks for the roll, "Roll 2d4" and the stepper at 5; with +4 held, the line that the roll
 //      takes its place; on a phone the ask is the sheet from the foot.
@@ -33,27 +34,21 @@ const SCHEMES = ['light', 'dark'] as const;
 async function openHead(page: Page, head: string, width: number, height: number, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height });
-  await page.goto(`/layout.html?as=player&p1=${head}`);
+  await page.goto(`/layout.html?as=player&new=player&p1=${head}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.locator('.player-level')).toBeVisible();
+  await expect(page.locator('.player-page .level-tile')).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Bark hide's entry, opened from Details (the picks' first). */
+/** Bark hide's page in the Abilities book (Character, Abilities; #1838). */
 async function openBarkHide(page: Page) {
-  const details = page.getByRole('region', { name: 'Details' });
-  const fold = details.getByRole('button', { name: 'Details' });
-  await fold.scrollIntoViewIfNeeded();
-  // Opened once on this device, it stays open on the next visit.
-  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
-  await expect(fold).toHaveAttribute('aria-expanded', 'true');
-  const tap = details.getByRole('button', { name: /: Bark hide.*\. Open$/ });
-  await tap.scrollIntoViewIfNeeded();
-  await tap.click();
-  const entry = page.getByRole('dialog', { name: 'Bark hide' });
-  await expect(entry).toBeVisible();
-  return entry;
+  await page.getByRole('button', { name: 'Character', exact: true }).click();
+  await page.getByRole('button', { name: 'Abilities', exact: true }).click();
+  const book = page.getByRole('dialog', { name: 'Abilities', exact: true });
+  await book.getByRole('button', { name: 'Bark hide', exact: true }).click();
+  await expect(book.getByRole('heading', { name: 'Bark hide' })).toBeVisible();
+  return book;
 }
 
 const box = (page: Page) => page.getByRole('region', { name: 'Vitals' }).getByRole('group', { name: 'Hit points' });
@@ -208,12 +203,12 @@ for (const size of SIZES) {
     test(`${tablet ? '66-E1' : '66-E2'}: the GM takes them in the GM's view (${size.name}, ${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width: size.width, height: size.height });
-      await page.goto('/layout.html?as=gm&p1=bonushp');
+      await page.goto('/layout.html?as=gm&new=player&p1=bonushp');
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
       await openTab(page, 'Players');
       await page.getByRole('button', { name: /^View Brannoch.*’s sheet$/ }).click();
       await expect(page.getByRole('button', { name: '‹ Players' })).toBeVisible();
-      await expect(page.locator('.player-level')).toBeVisible();
+      await expect(page.locator('.player-page .level-tile')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       const entry = await openBarkHide(page);
       await expect(entry.getByRole('button', { name: 'Take bonus hit points' })).toBeVisible();

@@ -1,8 +1,8 @@
 // The Pack page's top row (docs/specs/pack-tab.md, PKT4; #1874; page 100, 100-P1, P2, P29, G1, Q2, Q29, H1): the portrait
 // (a tap opens the Player tab), Load, Purse, Stash, Equipment and Add item, the page's one accent.
 //   - Equipment opens Rules and Lists under the row. A phone has Add item under the row, after those two.
-//   - Until its own ticket a tile opens what today's page opens: Load the levels (#1885), Purse its sheet (#1880), Stash
-//     its screen (#1881), Add item its sheet (#1883).
+//   - Until its own ticket a tile opens what today's page opens: Load the levels (#1885), Stash its screen (#1881),
+//     Add item its sheet (#1883). Purse opens the Purse (#1880).
 // The GM's own acts stand here too, outside the GM's view of a character: the charges to roll after Add item, and the
 // treasure switch, on the levels' pop-up.
 import { useContext, useEffect, useState } from 'react';
@@ -36,7 +36,7 @@ import type { useLeftPack } from '../playerPage/useLeftPack.tsx';
 import { useSeesAsGm } from '../playerView.ts';
 import { Portrait } from '../Portrait.tsx';
 import { purchaseToast } from '../purchaseToast.ts';
-import { PurseSheet } from '../PurseSheet.tsx';
+import { PursePopUp } from '../PursePopUp.tsx';
 import { registry } from '../services.ts';
 import { useSpendSheet } from '../spendSheet.tsx';
 import { AtOnce, useTapState } from '../tapShown.tsx';
@@ -226,7 +226,7 @@ export function PackTopRow({
         />
       )}
       {sheet === 'purse' && coins && (
-        <PurseSheet db={db} user={user} carrier={mine} recipients={others} denominations={denominations} coins={coins} gm={gmsPurse} onClose={close} onChanged={coinMoved} />
+        <PursePopUp db={db} user={user} carrier={mine} recipients={others} denominations={denominations} coins={coins} gm={gmsPurse} onClose={close} onChanged={coinMoved} />
       )}
       {sheet === 'rules' && <EquipmentRules setting={setting} gm={asGm} onClose={close} />}
       {sheet === 'lists' && <EquipmentLists setting={setting} gm={asGm} lines={lines} onClose={close} />}

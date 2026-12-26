@@ -65,7 +65,7 @@ async function giveSheetOn(screen_: (typeof SCREENS)[number], thing: string, { d
   if (screen_.tab) await openTab(user, screen_.tab);
   if (screen_.tab) await user.click(await screen.findByRole('button', { name: new RegExp(`^${thing}`) }));
   else await user.click(await waitFor(() => within(playerRow(thing)).getAllByRole('button')[0]!));
-  // "Give to" on the Pack's pop-up, "Give Eel knife" on the Player page's.
+  // The one pop-up of a thing, on both tabs (#1875): "Give Eel knife".
   await user.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: /^Give / }));
   return { user, character, sheet: await screen.findByRole('dialog', { name: /^Give / }) };
 }

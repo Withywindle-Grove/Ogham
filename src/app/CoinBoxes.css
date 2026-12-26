@@ -1,0 +1,222 @@
+/* The coin boxes and their pop-up (#1880; page 100, 100-P14, P15, Q14, Q15). Tokens only. */
+
+/* Page 100's space inside a pop-up (100-P14, 100-Q14), the same as the Scene's. */
+.dialog:has(> .dialog__head > .dialog__lead > .coin-form) {
+  --dialog-pad: var(--space-4);
+  --dialog-pad-side: var(--space-4);
+  --dialog-pad-foot: var(--space-5);
+}
+
+@media (min-width: 700px) {
+  .dialog:has(> .dialog__head > .dialog__lead > .coin-form) {
+    --dialog-pad-side: var(--space-5);
+  }
+}
+
+/* The pop-up is as wide as its coins need: three across, or four. */
+@media (min-width: 700px) {
+  .dialog--centred:has(> .dialog__head > .dialog__lead > .coin-form) {
+    inline-size: min(var(--popup-width-purse), 100%);
+    max-inline-size: 100%;
+  }
+
+  .dialog--centred:has(> .dialog__head > .dialog__lead > .coin-form--four) {
+    inline-size: min(var(--popup-width-purse-four), 100%);
+  }
+}
+
+/* A phone gives the boxes the whole width, the ✕ on a line of its own over them (100-Q14). */
+@media (max-width: 699px) {
+  .dialog__head:has(> .dialog__lead > .coin-form) {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    margin-inline-end: 0;
+  }
+
+  .dialog__head:has(> .dialog__lead > .coin-form) > .close-button {
+    align-self: flex-end;
+  }
+}
+
+.coin-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.coin-boxes {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.coin-boxes--1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.coin-boxes--2,
+.coin-boxes--4,
+.coin-boxes--pairs:not(.coin-boxes--1) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.coin-boxes--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (min-width: 700px) {
+  .coin-boxes {
+    gap: var(--space-3);
+  }
+
+  .coin-boxes.coin-boxes--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .coin-boxes.coin-boxes--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The count and the name at the top, the box at the foot, level across a row whatever a long name takes. */
+.coin-box {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+}
+
+.coin-box__icon {
+  float: inline-end;
+  inline-size: var(--space-5);
+  margin-inline-start: var(--space-1);
+  color: var(--muted);
+}
+
+.coin-box__icon--gold {
+  color: var(--coin-gold);
+}
+
+.coin-box__icon--silver {
+  color: var(--coin-silver);
+}
+
+.coin-box__icon--copper {
+  color: var(--coin-copper);
+}
+
+.coin-box__icon--pale {
+  color: var(--coin-pale);
+}
+
+.coin-box__icon > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+/* On a phone the name has its own line under the figure (100-Q14); on a tablet it follows it. */
+.coin-box__count {
+  min-inline-size: 0;
+  margin: 0;
+  font-weight: var(--weight-bold);
+  line-height: var(--line-heading);
+  overflow-wrap: break-word;
+}
+
+.coin-box__figure {
+  font-size: var(--text-place-phone);
+  white-space: nowrap;
+}
+
+.coin-box__figure--long {
+  font-size: var(--text-16);
+}
+
+.coin-box__name {
+  display: block;
+  font-size: var(--text-16);
+}
+
+@media (min-width: 700px) {
+  .coin-box {
+    padding-inline: var(--space-4);
+  }
+
+  .coin-box__icon {
+    inline-size: var(--space-6);
+  }
+
+  .coin-box__figure {
+    margin-inline-end: var(--space-1);
+  }
+
+  .coin-box__figure--plain {
+    font-size: var(--text-36);
+  }
+
+  .coin-box__figure--wide {
+    font-size: var(--text-30);
+  }
+
+  .coin-boxes--4 .coin-box__figure--wide {
+    font-size: var(--text-24);
+  }
+
+  .coin-box__name {
+    display: inline;
+    font-size: var(--text-weather-line);
+  }
+}
+
+/* Drawn with no words too, so the boxes of a row stay level. */
+.coin-box__note {
+  min-block-size: calc(var(--text-14) * var(--line-heading));
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-heading);
+}
+
+.coin-box__input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--tap-step);
+  background: var(--page);
+  color: var(--accent);
+  font-size: var(--text-24);
+  font-weight: var(--weight-bold);
+  text-align: end;
+}
+
+.coin-box__input:not(:placeholder-shown) {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 var(--line-hair) var(--ink);
+}
+
+.coin-box__input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.coin-form__why {
+  margin: 0;
+}
+
+/* The buttons, each as wide as its share of the row over it (pkb-10). */
+.coin-form > .button-group {
+  gap: var(--space-2);
+}
+
+.coin-form > .button-group > .button-secondary {
+  min-block-size: var(--tap-hp);
+  padding-inline: var(--space-1);
+}
+
+@media (min-width: 700px) {
+  .coin-form > .button-group {
+    gap: var(--space-3);
+  }
+}

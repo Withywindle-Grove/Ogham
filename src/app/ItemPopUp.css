@@ -97,3 +97,39 @@
   color: var(--book-label);
   content: '▸' / '';
 }
+
+/* How full a bag is, on the line under its name (100-P27): the words and the bar; past its most, red and bold. */
+.item-popup__holds {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.item-popup__holds b {
+  color: var(--ink);
+}
+
+.item-popup__bar {
+  inline-size: calc(var(--tap) * 2);
+}
+
+.item-popup__bar .load-bar__block {
+  block-size: 10px;
+  border: var(--line-hair) solid var(--control);
+  background: none;
+}
+
+.item-popup__holds--over,
+.item-popup__holds--over b {
+  color: var(--danger);
+  font-weight: var(--weight-bold);
+}
+
+.item-popup__holds--over .load-bar__block {
+  border-color: var(--danger);
+}
+
+.item-popup__holds--over .load-bar__fill {
+  background: var(--danger);
+}

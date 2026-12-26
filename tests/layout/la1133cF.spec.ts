@@ -300,17 +300,15 @@ for (const size of SIZES) {
 
     // C-28: bonus hit points: Back and Take {n}, one group with their icons.
     test('bonus hit points: Back and Take, one group', async ({ page }) => {
-      await page.goto('/layout.html?as=player&p1=bonushp');
+      await page.goto('/layout.html?as=player&new=player&p1=bonushp');
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
       await expect(page.getByText('Opening…')).toHaveCount(0);
-      const details = page.getByRole('region', { name: 'Details' });
-      const fold = details.getByRole('button', { name: 'Details' });
-      await fold.scrollIntoViewIfNeeded();
-      if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
-      const tap = details.getByRole('button', { name: /: Bark hide.*\. Open$/ });
-      await tap.scrollIntoViewIfNeeded();
-      await tap.click();
-      await page.getByRole('dialog', { name: 'Bark hide' }).getByRole('button', { name: 'Take bonus hit points' }).click();
+      // Bark hide's page in the new Player tab's Abilities book (#1838).
+      await page.getByRole('button', { name: 'Character', exact: true }).click();
+      await page.getByRole('button', { name: 'Abilities', exact: true }).click();
+      const book = page.getByRole('dialog', { name: 'Abilities', exact: true });
+      await book.getByRole('button', { name: 'Bark hide', exact: true }).click();
+      await book.getByRole('button', { name: 'Take bonus hit points' }).click();
       const ask = page.getByRole('dialog', { name: 'Take bonus hit points' });
       await iconFirst(ask.getByRole('button', { name: 'Back', exact: true }));
       await iconFirst(ask.getByRole('button', { name: /^Take \d+ bonus hit points?$/ }));

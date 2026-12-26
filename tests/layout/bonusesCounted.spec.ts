@@ -1,5 +1,5 @@
 // Bonuses counted in the figures (pp-14, ticket #626; frames 64-A1, A2, A4 and A5 of december/64, approved 2026-12-05),
-// in a real browser on the shared P1-like character (layout.html?as=player&p1=traits; src/testing/layoutSaveBonuses.ts):
+// in a real browser on the shared P1-like character (layout.html?as=player&new=player&p1=traits; src/testing/layoutSaveBonuses.ts):
 // a level 3 Lantern Warden with no armour worn who picked Bark hide and a 48-letter gift from the Hedge gifts list.
 // Purposes, in plain words:
 //   1. 64-A1, A4, A5: the Armour class tile reads 15, the picked Bark hide counted in, with its at-times line "16 in the
@@ -13,7 +13,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openP1 } from './atTimesLines.ts';
+import { openNewP1 } from './atTimesLines.ts';
 import { P1_LONG_TRAIT } from '../../src/testing/layoutSaveBonuses.ts';
 
 const SIZES = [
@@ -27,7 +27,7 @@ const TILE = "Armour class 15, 16 in the dark: how it's worked out";
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`${size.frame}: the Armour class tile counts a picked trait, with its at-times line (${size.name}, ${scheme})`, async ({ page }) => {
-      await openP1(page, 'traits', size.width, size.height, scheme);
+      await openNewP1(page, 'traits', size.width, size.height, scheme);
       const tile = page.getByRole('button', { name: TILE });
       await expect(tile.locator('.stat-tile__value')).toHaveText('15');
       await expect(tile.locator('.stat-tile__at-times')).toHaveText('16 in the dark');
@@ -41,7 +41,7 @@ for (const size of SIZES) {
 
     if (size.name === 'pc') continue;
     test(`64-A2: the Breakdown names the kindred's and the trait's rows, the at-times row not added in (${size.name}, ${scheme})`, async ({ page }) => {
-      await openP1(page, 'traits', size.width, size.height, scheme);
+      await openNewP1(page, 'traits', size.width, size.height, scheme);
       await page.getByRole('button', { name: TILE }).click();
       const pop = page.getByRole('dialog', { name: 'Armour class' });
       await expect(pop).toBeVisible();
