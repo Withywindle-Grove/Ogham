@@ -33,6 +33,8 @@ import {
   type InventoryLine,
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
+import { endCondition, markCondition, type ConditionToMark } from '../modules/inventory/markCondition.ts';
+import type { ThingMark } from '../modules/inventory/thingConditions.ts';
 import { leadWords } from '../modules/expedition/magicItemRows.ts';
 import { amountText, isContainer, isWornSlot, heldIn, rowWeight, showsAtHandByItself, stackable, withThe } from '../modules/inventory/packView.ts';
 import { moveToPlaces, placeHolds, popUpPlaces, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
@@ -56,6 +58,7 @@ import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWord
 import { GiveSheet, OverLimitScope } from './GiveSheet.tsx';
 import { ItemPopUp, type ItemPopUpPart, type PackPart } from './ItemPopUp.tsx';
 import type { PlaceRow } from './ItemRow.tsx';
+import { AlterCondition, ThingConditions } from './AlterCondition.tsx';
 import { bagIcon } from './itemKindIcon.ts';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
 import { keptKind } from './lastPlace.ts';
@@ -435,6 +438,15 @@ export function ItemSheet(props: ItemSheetProps) {
     if (!done) return;
     toast({ text, ...(warning ? { warning } : {}), onUndo: undoLeaving(type, left.row()) });
   }
+  /** A change of the thing's conditions (#1877): the pop-up stays open, on the line it answered; its toast has Undo. */
+  async function altering(type: string, write: () => Promise<CommandResult<string>>, text: string): Promise<string | null> {
+    const kept = keepingRow(write);
+    if (!(await run(kept.write))) return null;
+    toast({ text, onUndo: undoLeaving(type, kept.row()) });
+    const at = kept.row()?.id ?? line.id;
+    if (at !== line.id) place?.follow(at);
+    return at;
+  }
   /**
    * A leaving toast's Undo: the log's Undo of the newest change of that kind on that line (#711: this thing, not another
    * row's), and what came back if some was used. `on` is the row the command answered (FX3-15): emptying changes the
@@ -467,6 +479,11 @@ export function ItemSheet(props: ItemSheetProps) {
   const many = stackable(line) && line.qty > 1;
   /** What of this stack leaves, in a toast's words: "all 3 torches", "2 torches", or the thing's name. */
   const wordsOf = (qty: number) => (many ? `${qty === line.qty ? 'all ' : ''}${countWords(line, qty)}` : line.name);
+  /** Alter condition (#1877): the list or the custom form, in the pop-up's place while it is open. */
+  const [conditionsOpen, setConditionsOpen] = useState(false);
+  const markIt = (qty: number, condition: ConditionToMark, name: string) =>
+    altering(markCondition.name, () => runCommand(registry, db, user, markCondition, { line: ref, qty, condition }), `Marked ${many ? wordsOf(qty) : withThe(title)}: ${name}`);
+  const endIt = (mark: ThingMark) => altering(endCondition.name, () => runCommand(registry, db, user, endCondition, { line: ref, conditionId: mark.id }), `Took ${mark.name} off ${withThe(title)}`);
   /** Empty (pt-19): what is directly inside goes to Carried loose, with Undo. */
   function emptyIt() {
     const things = inside.length === 1 ? '1 thing' : `${inside.length} things`;
@@ -804,6 +821,9 @@ export function ItemSheet(props: ItemSheetProps) {
           )}
         </>
       ),
+      conditions: (line.conditions ?? []).length > 0 && (
+        <ThingConditions marks={line.conditions ?? []} rules={at.thingRules} setting={at.setting} links={links} busy={busy} onEnd={may ? (mark) => void endIt(mark) : null} />
+      ),
       places: (may ? popUpPlaces(line, lines, mode, { carrier, rules }) : []).map((place) => ({
         key: place.kind === 'container' ? place.line.id : place.kind,
         icon: place.kind === 'container' ? bagIcon(place.line) : place.kind === 'loose' ? 'journey' : place.words === 'Worn' ? 'robe' : 'fist',
@@ -820,6 +840,9 @@ export function ItemSheet(props: ItemSheetProps) {
     const { weapon } = page;
     // On the Pack tab Give and Drop's how many take the pop-up's place, and their ✕ goes back to the page (PKT5).
     if (place && moving) return moveSheet;
+    if (place && conditionsOpen) {
+      return <AlterCondition line={line} rules={place.thingRules} setting={place.setting} links={links} busy={busy} onMark={markIt} onEnd={endIt} onClose={() => setConditionsOpen(false)} />;
+    }
     return (
       <>
         <ItemPopUp
@@ -852,6 +875,7 @@ export function ItemSheet(props: ItemSheetProps) {
           changed={patchLines}
           source={source}
           onPutAway={may && page.inHand ? () => (busy ? undefined : putAway()) : null}
+          onAlter={may && place ? () => (busy ? undefined : setConditionsOpen(true)) : null}
           onGive={may ? () => (busy ? undefined : setMoving('give')) : null}
           onDrop={may ? () => (busy ? undefined : stackable(line) && line.qty > 1 ? setMoving('drop') : onMove(line.qty, null, 'drop')) : null}
           onClose={onClose}

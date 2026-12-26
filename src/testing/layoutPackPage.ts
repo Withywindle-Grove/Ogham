@@ -8,10 +8,12 @@
 //   &packPage=armour the same by armour worn and treasure carried
 //   &packPage=marks  what a row can say: two kinds of arrow and the bow that fires one, a thing that waits for the GM, a
 //                    thing with a condition, an unknown wand, a tiny thing, a bag with no limit, a mule that is not carried
+//   &packPage=conditions  100-P9's: the setting has four conditions for things; the spear is bent and has a cracked shaft
+//   &packPage=conditionslong  the same with long names and words, 999 of a stack, and a setting with fourteen
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const PACK_PAGE_FLAGS = ['1', 'full', 'long', 'slots', 'none', 'armour', 'marks'] as const;
+export const PACK_PAGE_FLAGS = ['1', 'full', 'long', 'slots', 'none', 'armour', 'marks', 'conditions', 'conditionslong'] as const;
 export type PackPageFlag = (typeof PACK_PAGE_FLAGS)[number];
 export const isPackPageFlag = (flag: string | null): flag is PackPageFlag => PACK_PAGE_FLAGS.some((f) => f === flag);
 
@@ -25,6 +27,16 @@ const WAND = words('Reeds grow where the wand points, as tall as a door and as t
 const BACKPACK = words('Waxed canvas on a frame of ash, with two straps and a flap that keeps the rain out.', 43);
 const FROM_PACK = { source_pack_id: 'pack-p1-fen' };
 const fires = (id: string, name: string) => ({ id, name, draws: { itemId: id } });
+
+/** The setting's conditions for things (100-P10). */
+const CONDITIONS: Record<string, unknown>[] = [
+  { id: 'bent', name: 'Bent', notes: '−1 to hit until a smith straightens it.', effects: { attack: -1 }, source: 'p. 45' },
+  { id: 'broken', name: 'Broken', notes: 'It does not work. A smith repairs it in a week.', stopsWorking: true, endsWith: 'Mended', source: 'p. 45' },
+  { id: 'damp', name: 'Damp', notes: 'A powder weapon misfires more often until it is dried.', endsWith: 'Dried', source: 'p. 46' },
+  { id: 'rusted', name: 'Rusted', notes: '−1 to damage until it is cleaned with oil.', effects: { damage: -1 }, endsWith: 'Cleaned', next: 'broken', source: 'p. 46' },
+];
+export const LONG_CONDITION = 'Waterlogged through and through by the black marsh';
+const LONG_RULE = 'It weighs twice as much until it has hung a whole day over a fire. A cord slips, a strap stretches, and every knot in it must be tied again before it holds. '.repeat(3).trim();
 
 export function addPackPage(world: FakeWorld, character: string, flag: PackPageFlag): void {
   const actor = world.tables.actors.find((a) => a.id === character)!;
@@ -76,6 +88,24 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
     line('kettle', 'Copper kettle', 15, { conditions: [{ custom: true, id: 'condition-dented', name: 'Dented', words: 'It leaks at the seam.' }] });
     line('stick', 'Pale stick', 2, { category: 'wand', identified: false });
     line('mule', 'Fen mule', null, { category: 'animal', item_data: { animal: { name: 'Fen mule' } } });
+  }
+
+  if (flag === 'conditions' || flag === 'conditionslong') {
+    const many = flag === 'conditionslong';
+    const more = !many ? [] : [
+      { id: 'waterlogged', name: LONG_CONDITION, notes: LONG_RULE, endsWith: 'Dried out over a slow fire', stopsWorking: true, source: 'p. 46' },
+      ...Array.from({ length: 9 }, (_, n) => ({ id: `worn-${n + 1}`, name: `Worn, ${n + 1} of 9`, notes: 'The edge is dull.' })),
+    ];
+    const seed = world.tables.library_entries.find((e) => e.pack_id === 'pack-p1-fen')!;
+    for (const data of [...CONDITIONS, ...more]) {
+      world.tables.library_entries.push({ ...seed, id: `condition-${String(data.id)}`, kind: 'condition', pack_entry_id: data.id, name: data.name, data: { ...data, appliesTo: 'item' } });
+    }
+    const the = (id: string) => world.tables.inventory_lines.find((l) => l.id === `line-pack-${id}`)!;
+    the('spear').conditions = [
+      many ? { id: 'waterlogged', name: LONG_CONDITION } : { id: 'bent', name: 'Bent' },
+      { custom: true, id: 'condition-shaft', name: 'Cracked shaft', words: many ? 'Split near the head after the fall at the weir, bound with eel-skin, and sure to go at the next hard blow. '.repeat(2).trim() : 'Split near the head after the fall at the weir.' },
+    ];
+    if (many) Object.assign(the('rations'), { qty: 999 });
   }
 
   if (flag === 'slots' || flag === 'none' || flag === 'armour') {

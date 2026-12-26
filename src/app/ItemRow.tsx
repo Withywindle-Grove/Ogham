@@ -36,6 +36,8 @@ import { ChargeCount, ItemSheet, useItemSheetState } from './ItemSheet.tsx';
 import { ItemAction } from './ItemAction.tsx';
 import type { ItemPopUpPart } from './ItemPopUp.tsx';
 import { usePlayerView } from './playerView.ts';
+import type { ThingRules } from './thingRules.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useRevealGlow, withRevealGlow } from './revealGlow.ts';
 import { RollFigures, RollLines, rollWords, WeaponTile } from './WeaponInHand.tsx';
 import { HandRow, type HandRowAct } from '../ui/HandRow.tsx';
@@ -59,6 +61,11 @@ export interface PlaceRow {
   total: number;
   holds: { held: number; of: number } | null;
   useThese: HandRowAct | null;
+  /** The setting's conditions for things, for its pop-up (#1877), with what holds their tables and links. */
+  thingRules: ThingRules;
+  setting: Pick<CampaignSetting, 'all'>;
+  /** Keeps the pop-up on the line a command answered: a part marked off its stack, or the stack a mended thing joined. */
+  follow: (lineId: string) => void;
 }
 
 export function ItemRow({

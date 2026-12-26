@@ -1,0 +1,80 @@
+/* Alter condition (AlterCondition.tsx; #1877; page 100, 100-P10, P11, Q10, Q11). Tokens only. */
+.condition-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+/* A long list scrolls by itself, so the ✕ and the button under it stay in view. */
+.condition-list__rows {
+  inline-size: 100%;
+  max-block-size: calc(90dvh - 4 * var(--space-7));
+  overflow-y: auto;
+  /* Room for the tile's shadow, which a scroller would cut. */
+  margin: calc(0px - var(--space-2));
+  padding: var(--space-2);
+  box-sizing: content-box;
+}
+
+.condition-list__custom {
+  min-block-size: calc(var(--tap) + var(--space-3));
+  padding-inline: var(--space-5);
+  font-size: var(--text-16);
+  white-space: normal;
+}
+
+.custom-condition__name {
+  flex: 1;
+  min-inline-size: 0;
+  font-weight: var(--weight-book-name);
+}
+
+/* What a box waits for is quiet, never bold. */
+.custom-condition__name::placeholder,
+.custom-condition__words::placeholder {
+  color: var(--muted);
+  font-weight: var(--weight-book-text);
+}
+
+/* It grows with its words. */
+.custom-condition > .custom-condition__words {
+  field-sizing: content;
+  resize: none;
+  padding-block: calc(var(--space-3) - var(--line-control));
+  min-block-size: var(--space-7);
+  max-block-size: calc(var(--space-7) * 5);
+}
+
+.custom-condition__foot > .stacked-button {
+  min-block-size: calc(var(--tap) + var(--space-3));
+  padding-inline: var(--space-5);
+  font-size: var(--text-16);
+}
+
+@media (min-width: 700px) {
+  /* What stands under the name ends where its box ends: the ✕ has a column of its own. */
+  .custom-condition,
+  .custom-condition__foot {
+    padding-inline-end: calc(var(--tap) + var(--space-3));
+  }
+}
+
+@media (max-width: 699px) {
+  /* The ✕ has a line of its own over the list (100-Q10). */
+  .dialog__head--untitled:has(.condition-list) {
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+  }
+
+  .dialog__head--untitled > .dialog__lead:has(.condition-list) {
+    flex: 1 0 100%;
+    /* The head reaches 8 px into the card's edge for the ✕; the list keeps to it. */
+    box-sizing: border-box;
+    padding-inline-end: var(--space-2);
+  }
+
+  .custom-condition__foot > .stacked-button {
+    inline-size: 100%;
+  }
+}

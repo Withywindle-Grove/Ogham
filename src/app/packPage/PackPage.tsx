@@ -30,6 +30,7 @@ import { OTHER_THINGS } from '../PackTabList.tsx';
 import { useLeftPack } from '../playerPage/useLeftPack.tsx';
 import { usePlayerView } from '../playerView.ts';
 import { registry } from '../services.ts';
+import { thingRulesOf } from '../thingRules.ts';
 import { useTapGlow } from '../tapGlow.ts';
 import { AtOnce } from '../tapShown.tsx';
 import { PackBagTile, PackPlaceTile } from './PackPlace.tsx';
@@ -72,12 +73,21 @@ function Page({ db, user, campaign, carrierId, stored, light, finds, toNew, onTo
   const asPlayer = usePlayerView() !== null;
   const blocked = useBlockedSheet();
   const { glow, glowClass } = useTapGlow();
-  const [open, setOpen] = useTabState<string | null>(null);
+  const [open, setShown] = useTabState<string | null>(null);
+  // The line a condition's change answered (#1877): the pop-up goes to it once the pack that has it is read.
+  const [next, setNext] = useTabState<string | null>(null);
+  const setOpen = (id: string | null) => {
+    setNext(null);
+    setShown(id);
+  };
   const place = useRef<HTMLDivElement | null>(null);
 
+  if (next !== null && pack?.lines.some((l) => l.id === next)) setOpen(next);
   // A thing that leaves the pack while its pop-up is open (the GM's Undo) closes it.
-  if (open !== null && pack && !pack.lines.some((l) => l.id === open)) setOpen(null);
+  else if (open !== null && pack && !pack.lines.some((l) => l.id === open)) setOpen(null);
 
+  const settingNow = pack?.setting ?? null;
+  const thingRules = useMemo(() => (settingNow ? thingRulesOf(settingNow) : null), [settingNow]);
   const ready = pack !== null;
   useEffect(() => {
     if (!toNew || !ready) return;
@@ -87,7 +97,7 @@ function Page({ db, user, campaign, carrierId, stored, light, finds, toNew, onTo
 
   if (!answered) return <p role="status">Opening…</p>;
   const mine = pack?.carriers.find((c) => c.actorId === carrierId) ?? null;
-  if (!pack || !mine) {
+  if (!pack || !mine || !thingRules) {
     return (
       <p className="form-error" role="alert">
         Couldn’t open the pack. Check your connection and try again.
@@ -138,6 +148,9 @@ function Page({ db, user, campaign, carrierId, stored, light, finds, toNew, onTo
       total: row?.weight ?? 0,
       holds: bags.find((b) => b.container.id === line.id)?.holds ?? null,
       useThese: row?.fires && may ? { icon: 'striking-arrows', word: 'Use these', name: `Use these ${shownName(line.name)}`, onAct: () => fireThese(row.fires!) } : null,
+      thingRules,
+      setting,
+      follow: setNext,
     };
   };
 

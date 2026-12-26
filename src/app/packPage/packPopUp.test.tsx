@@ -82,15 +82,15 @@ const foot = (dialog: HTMLElement) => texts(dialog, '.thing-popup__foot button')
 const undo = async (user: User) => user.click(await screen.findByRole('button', { name: 'Undo' }));
 
 describe('where a thing can go (100-P5, P6)', () => {
-  // Purpose: the places stand in one order, the one it is in marked; the foot has Give and Drop, and no Alter condition
-  // (#1877) or Wield, which the place In hand does.
+  // Purpose: the places stand in one order, the one it is in marked; the foot has Alter condition, Give and Drop, and
+  // no Wield, which the place In hand does.
   it('shows each place once, and marks the one it is in', async () => {
     const user = await openPage();
     const dialog = await openThing(user, 'Eel knife');
     expect(places(dialog)).toEqual(['In hand', 'Loose', 'Backpack', 'Belt pouch', 'Sack']);
     expect(here(dialog)).toEqual(['Loose']);
-    expect(foot(dialog)).toEqual(['Give', 'Drop']);
-    expect(within(dialog).queryByRole('button', { name: /condition|Wield|Put away|Move to/ })).toBeNull();
+    expect(foot(dialog)).toEqual(['Alter condition', 'Give', 'Drop']);
+    expect(within(dialog).queryByRole('button', { name: /Wield|Put away|Move to/ })).toBeNull();
     expect(dialog.querySelector('.book-source')?.textContent).toContain('p. 41');
   });
 
