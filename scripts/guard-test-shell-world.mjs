@@ -34,8 +34,10 @@ export function readApproved(text) {
   const isPath = (path) => typeof path === 'string' && /^[A-Za-z0-9_-][A-Za-z0-9._/-]*$/.test(path) && endingOf(path) !== undefined && isTestFile(path);
   const isKept = (kept) =>
     isPath(kept?.in) && Array.isArray(kept.tests) && kept.tests.length > 0 && kept.tests.every((title) => typeof title === 'string' && title !== '');
+  // The day of Francis's yes; `null` stands for a yes still open, and the guard approves nothing for it.
+  const isDate = (approved) => typeof approved === 'string' && /^\d{4}-\d\d-\d\d$/.test(approved);
   const isEntry = (one) =>
-    isPath(one?.path) && Object.keys(one).every((key) => ['path', 'ticket', 'approved', 'kept'].includes(key)) && /^#\d+$/.test(one.ticket) && /^\d{4}-\d\d-\d\d$/.test(one.approved) && (one.kept === undefined || isKept(one.kept));
+    isPath(one?.path) && Object.keys(one).every((key) => ['path', 'ticket', 'approved', 'kept'].includes(key)) && /^#\d+$/.test(one.ticket) && (one.approved === null || isDate(one.approved)) && (one.kept === undefined || isKept(one.kept));
   if (!Array.isArray(list) || !list.every(isEntry)) return undefined;
   // Each file once, and no kept test in a file that may go too.
   const paths = new Set(list.map((one) => one.path));
