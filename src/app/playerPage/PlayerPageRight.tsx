@@ -3,9 +3,9 @@
 //   - The star line and the pinned half tiles, two across; with nothing pinned, neither (`pinnedAtRight`).
 //   - Character, Domain, Rules. One open at a time, its three tiles under the row; a second tap closes it.
 //   - A tile not built yet, or with nothing behind it, looks unavailable and says why on its tap.
-// Skills and Abilities open one book each (#1838; `PinnableBook`), Details its own (#1839; `DetailsBook`), a pinned one's
-// tile at its page. Until #1840 the Reference tile opens the part today's page draws.
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
+// Skills and Abilities open one book each (#1838; `PinnableBook`), Details its own (#1839; `DetailsBook`) and Reference its
+// own (#1840; `ReferenceBook`), a pinned one's tile at its page.
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -14,23 +14,21 @@ import type { Pin, PinKind } from '../../modules/characters/playState.ts';
 import { living, loadCarriers, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { denominationsOf } from '../../modules/inventory/coinWords.ts';
 import { loadPurse, type Coins } from '../../modules/inventory/purse.ts';
-import { characterRules } from '../../modules/library/gearRules.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { DieGlyph } from '../../ui/dice.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
-import { scrollIntoViewOwn } from '../../ui/ownScroll.ts';
+import { OpenTiles } from '../../ui/OpenTiles.tsx';
 import { RaisedTile, RaisedTiles } from '../../ui/RaisedTile.tsx';
 import { StarLine } from '../../ui/StarLine.tsx';
 import type { SheetParts } from '../CharacterSheet.tsx';
 import { PlayerNotesSheet } from '../player/PlayerNotesSheet.tsx';
 import { PursePopUp } from '../PursePopUp.tsx';
-import { chapterFor } from '../RuleChapter.tsx';
-import { RuleReader } from '../RuleReader.tsx';
 import { DetailsBook } from './DetailsBook.tsx';
 import { PinnableBook } from './PinnableBook.tsx';
 import { pinnedAtRight, type BookPlace } from './pinnedAtRight.ts';
+import { ReferenceBook, referenceOf, sectionPin } from './ReferenceBook.tsx';
 import './PlayerPageRight.css';
 
 /** What the Player screen gives the right, beside the sheet's own parts. */
@@ -72,15 +70,11 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const blocked = useBlockedSheet();
   // The GM's view shows the player's own page (pg32-3): a section the pack keeps for the GM is never here.
-  const chapters = useMemo(() => (setting ? chapterFor(characterRules, setting, false) : []), [setting]);
+  const chapters = useMemo(() => (setting ? referenceOf(setting) : []), [setting]);
+  const rules = useMemo(() => new Map(chapters.flatMap((c) => c.packs.flatMap((p) => p.sections)).map((s) => [sectionPin(s), s.title])), [chapters]);
   const details = parts.detailPages();
-  const pinned = pinnedAtRight(data.pins, parts, details, data.acts, chapters);
+  const pinned = pinnedAtRight(data.pins, parts, details, data.acts, rules);
   const close = () => setSheet(null);
-
-  const tiles = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (group) scrollIntoViewOwn(tiles.current, { block: 'nearest' });
-  }, [group]);
 
   const parent = (which: Group, word: string, icon: ReactNode, tone: 'group-gold' | 'group-red' | 'group-blue') => (
     <RaisedTile icon={icon} tone={tone} word={word} open={group === which} onClick={() => setGroup(group === which ? null : which)} />
@@ -128,30 +122,26 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
           {parent('domain', 'Domain', <Icon name="tower-flag" />, 'group-red')}
           {parent('rules', 'Rules', <DieGlyph die={20} />, 'group-blue')}
         </RaisedTiles>
-        {group && (
-          <div ref={tiles} className="page-groups__tiles">
-            {group === 'character' && (
-              <RaisedTiles key={group} label="Character">
-                {tile('Skills', 'bullseye', () => setSheet({ book: 'skills', at: null }))}
-                {tile('Abilities', 'heraldic-sun', () => setSheet({ book: 'abilities', at: null }))}
-                {tile('Details', 'scroll-unfurled', () => setSheet({ detail: null }))}
-              </RaisedTiles>
-            )}
-            {group === 'domain' && (
-              <RaisedTiles key={group} label="Domain">
-                {tile('Purse', 'two-coins', () => setSheet('purse'))}
-                {soon('Retinue', 'rally-the-troops')}
-                {soon('Strongholds', 'medieval-gate')}
-              </RaisedTiles>
-            )}
-            {group === 'rules' && (
-              <RaisedTiles key={group} label="Rules">
-                {tile('Notes', 'quill-ink', openNotes)}
-                {tile('Reference', 'open-book-full', () => setSheet({ rule: null }), chapters.length === 0 ? 'This setting has no rules marked for it.' : undefined)}
-                {tile('Magic', 'magic', data.onOpenMagic, data.magic ? undefined : `${character.name} has no magic.`)}
-              </RaisedTiles>
-            )}
-          </div>
+        {group === 'character' && (
+          <OpenTiles key={group} label="Character">
+            {tile('Skills', 'bullseye', () => setSheet({ book: 'skills', at: null }))}
+            {tile('Abilities', 'heraldic-sun', () => setSheet({ book: 'abilities', at: null }))}
+            {tile('Details', 'scroll-unfurled', () => setSheet({ detail: null }))}
+          </OpenTiles>
+        )}
+        {group === 'domain' && (
+          <OpenTiles key={group} label="Domain">
+            {tile('Purse', 'two-coins', () => setSheet('purse'))}
+            {soon('Retinue', 'rally-the-troops')}
+            {soon('Strongholds', 'medieval-gate')}
+          </OpenTiles>
+        )}
+        {group === 'rules' && (
+          <OpenTiles key={group} label="Rules">
+            {tile('Notes', 'quill-ink', openNotes)}
+            {tile('Reference', 'open-book-full', () => setSheet({ rule: null }), chapters.length === 0 ? 'This setting has no rules marked for it.' : undefined)}
+            {tile('Magic', 'magic', data.onOpenMagic, data.magic ? undefined : `${character.name} has no magic.`)}
+          </OpenTiles>
         )}
       </div>
     </>
@@ -175,7 +165,9 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
       )}
       {sheet === 'purse' && <PagePurse data={data} onClose={close} />}
       {sheet === 'notes' && <PlayerNotesSheet db={db} user={user} campaignId={campaignId} reads={data.asPlayer ? character.ownerUserId : null} onClose={close} />}
-      {sheet !== null && typeof sheet === 'object' && 'rule' in sheet && <RuleReader setting={setting} gm={false} read={characterRules} label="Reference" {...(sheet.rule === null ? {} : { openAt: sheet.rule })} onClose={close} />}
+      {sheet !== null && typeof sheet === 'object' && 'rule' in sheet && setting && chapters.length > 0 && (
+        <ReferenceBook db={db} campaignId={campaignId} setting={setting} chapters={chapters} whole={parts.wholeEntry} level={character.level} at={sheet.rule} star={(key, name) => data.star('reference', key, name)} onClose={close} />
+      )}
       {blocked.sheet}
     </>
   );

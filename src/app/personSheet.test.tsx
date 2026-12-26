@@ -36,6 +36,7 @@ import type { EntryWords } from './entryWords.ts';
 import { SentSheet } from './HoardSheet.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import { PersonSheetView } from './PersonSheet.tsx';
+import { EYES_UNREAD } from './PlaceBook.tsx';
 import { useCardLines } from './placeLinesAtHand.ts';
 
 vi.mock('./services.ts', async () => {
@@ -335,6 +336,24 @@ describe('3. from her box on the place page, through the stand-in database', () 
     // The rest goes too: the stack is gone, and each of its two sends still has a line of its own.
     await give(4, 4, 'Wren');
     await waitFor(() => expect(carries()).toBe('Oil flask sent to Wren. Oil flask ×4 sent to Wren.'));
+  });
+
+  // Purpose (#1879, #1870): neither Give from her sheet, one thing's or Send all's, offers a dead character.
+  it('offers her things to no dead character', async () => {
+    const user = userEvent.setup();
+    const osk = world.addCharacter(campaign, 'Osk', {});
+    Object.assign(world.tables.actors.find((a) => a.id === osk)!, { status: 'dead' });
+    const { row } = await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, Iron key.'));
+    for (const [tapped, title] of [[() => within(screen.getByRole('dialog', { name: 'Mother Sedge' })).getByText('Iron key'), 'Give the Iron key'], [() => within(screen.getByRole('dialog', { name: 'Mother Sedge' })).getByRole('button', { name: 'Send all' }), 'Give everything']] as const) {
+      await shedSheet();
+      await user.click(tapped());
+      const give = await screen.findByRole('dialog', { name: title });
+      expect(within(give).getByRole('radio', { name: 'Wren' })).toBeTruthy();
+      expect(within(give).queryByRole('radio', { name: 'Osk' })).toBeNull();
+      await user.click(within(give).getByRole('button', { name: 'Close' }));
+    }
   });
 
   // Purpose (#1732): a thing given to someone outside the party leaves her list, since the app tracks it no further; no
@@ -668,23 +687,27 @@ describe('3. from her box on the place page, through the stand-in database', () 
   });
 
   // Purpose (N13; hard rule 5): when the database reads other words at that row than the sheet has (the pack changed since),
-  // the rows stand with no eye, for a tap would show the other words.
-  it('gives no eyes when the database reads another item there', async () => {
+  // the rows stand with no eye, for a tap would show the other words. So they do when it reads no magic item there. Either
+  // way the sheet says that the eyes can't be read, and Try again brings them once the row is the same again (#2191).
+  it.each([
+    ['another item', { ...COMB, magicItem: { ...COMB.magicItem, properties: [{ id: 'calm', lead: 'Calm', text: 'It drowns its holder.' }] } }],
+    ['no magic item', { itemId: 'iron-key' }],
+  ])('gives no eyes, and says so, when the database reads %s there', async (_, now) => {
     const user = userEvent.setup();
     carrying([COMB]);
     const { row } = await atShed();
     await page(row);
     const words = await within(await shedSheet()).findByText('A shell comb');
-    carrying([{ ...COMB, magicItem: { ...COMB.magicItem, properties: [{ id: 'calm', lead: 'Calm', text: 'It drowns its holder.' }] } }]);
-    const asked = vi.spyOn(world.db, 'rpc');
+    carrying([now]);
     await user.click(words);
-    const item = await screen.findByRole('dialog', { name: 'Comb of the Tides' });
-    const read = () => asked.mock.calls.findIndex(([name]) => (name as string) === 'magic_item_rows');
-    await waitFor(() => expect(read()).toBeGreaterThanOrEqual(0));
-    await asked.mock.results[read()]!.value;
-    await new Promise((done) => setTimeout(done, 50));
-    expect(within(item).getByText('It calms one wave.', { exact: false })).toBeTruthy();
-    expect(within(item).queryAllByRole('switch')).toEqual([]);
+    const item = within(await screen.findByRole('dialog', { name: 'Comb of the Tides' }));
+    expect(await item.findByText(EYES_UNREAD)).toBeTruthy();
+    expect(item.getByText('It calms one wave.', { exact: false })).toBeTruthy();
+    expect(item.queryAllByRole('switch')).toEqual([]);
+    carrying([COMB]);
+    await user.click(item.getByRole('button', { name: 'Try again' }));
+    expect(await item.findAllByRole('switch')).toHaveLength(2);
+    expect(item.queryByText(EYES_UNREAD)).toBeNull();
   });
 
   // Purpose (sdq-4, 74-P7, page 74 finding 11): coin that was all she carried, once sent to Wren, leaves "Nothing now."

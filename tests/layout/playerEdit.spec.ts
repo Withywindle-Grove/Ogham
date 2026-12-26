@@ -7,6 +7,8 @@
 //   3. A changed score says "Waits for the GM" under its name.
 //   4. Long names, no points, scores of 0 and 999, and larger text: nothing cut, no sideways scroll, targets of 44 px,
 //      axe clean. Each is saved as a picture.
+//   5. The other eight parts (#1845; page 99 draws the rows of Figures in 99-P35 alone) keep today's fields in the same
+//      book, with Done in sight; the kindred's names open over it.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
@@ -30,7 +32,7 @@ async function openPage(page: Page, query: string) {
 const dots = (page: Page) => page.getByRole('button', { name: 'Character options' });
 
 /** Edit from ⋯, at one part: on a phone the part is opened from the list. */
-async function openEdit(page: Page, part: 'Skills' | 'Scores'): Promise<Locator> {
+async function openEdit(page: Page, part: string): Promise<Locator> {
   await dots(page).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const book = page.getByRole('dialog', { name: 'Edit' });
@@ -47,6 +49,22 @@ async function clean(page: Page) {
   await waitForSettled(page, 'Edit');
   expect(await layoutProblems(page)).toEqual([]);
   expect(await accessibilityProblems(page)).toEqual([]);
+}
+
+/** Another part of the open book: on a phone by way of the list of parts. */
+async function turnTo(book: Locator, name: string, phone: boolean) {
+  if (phone) await book.getByRole('button', { name: 'Back to Edit' }).click();
+  await book.getByRole('button', { name, exact: true }).click();
+  await expect(book.getByRole('heading', { name, exact: true })).toBeVisible();
+}
+
+/** The part open now: its picture (`player-edit-figures-messy-375-light`), Done in sight and nothing wrong. */
+async function part(page: Page, book: Locator, name: string, state: string) {
+  const { width } = page.viewportSize()!;
+  const scheme = await page.evaluate(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  await shot(page, `player-edit-${name.toLowerCase().replace(' ', '-')}-${state}-${width}-${scheme}`);
+  await expect(book.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
+  await clean(page);
 }
 
 /** Every − of the list is in one column and every + in another, inside the page, and Done is in sight. */
@@ -135,14 +153,26 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // Purpose 2: a part not built yet (#1845) opens today's form, whose way back is the character's name.
-      test('a part of #1845 opens today’s form', async ({ page }) => {
-        await openPage(page, 'p1=1&points=1&away=1');
-        await dots(page).click();
-        await page.getByRole('button', { name: 'Edit', exact: true }).click();
-        await page.getByRole('dialog', { name: 'Edit' }).getByRole('button', { name: 'Hit points' }).click();
-        await expect(page.getByRole('form', { name: /^Edit / })).toBeVisible();
-        await shot(page, `player-edit-form-${at}`);
+      // Purpose 5: the other eight parts, each in the same open book, with something in each.
+      test('the other parts, a figure and the most hit points changed', async ({ page }) => {
+        await openPage(page, 'p1=1&points=1&away=1&parts=1');
+        const book = await openEdit(page, 'Hit points');
+        await book.getByRole('button', { name: 'More Max HP' }).click();
+        await expect(book.getByText('Waits for the GM')).toBeVisible();
+        await part(page, book, 'Hit points', 'part');
+        await turnTo(book, 'Figures', phone);
+        await book.getByRole('button', { name: 'Less Save vs mire' }).click();
+        await part(page, book, 'Figures', 'part');
+        await linedUp(book, 2);
+        for (const name of ['Name', 'Looks', 'Outlook', 'Languages', 'Background', 'Backstory'] as const) {
+          await turnTo(book, name, phone);
+          await part(page, book, name, 'part');
+        }
+        // The kindred's names open over the book, and the way back is the book.
+        await turnTo(book, 'Name', phone);
+        await book.getByRole('button', { name: 'Roll for a name' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(2);
+        await shot(page, `player-edit-roll-${at}`);
         await clean(page);
       });
 
@@ -176,6 +206,36 @@ for (const scheme of ['light', 'dark'] as const) {
           await shot(page, `player-edit-scores-${name}-${at}`);
           await linedUp(book, 6);
           await clean(page);
+        });
+
+      // Purpose 5: a part with nothing in it says so, and Done with no name says why from its button.
+      test('a part with nothing in it, and no name', async ({ page }) => {
+        await openPage(page, 'p1=1&away=1');
+        const book = await openEdit(page, 'Looks');
+        await expect(book.getByText('Your sheet has no looks to change.')).toBeVisible();
+        await part(page, book, 'Looks', 'empty');
+        await turnTo(book, 'Name', phone);
+        await book.getByRole('textbox', { name: 'Name' }).fill('');
+        await book.getByRole('button', { name: 'Done' }).click();
+        await expect(page.getByText('Give your character a name.')).toBeVisible();
+        await shot(page, `player-edit-no-name-${at}`);
+        await clean(page);
+      });
+
+      // Purpose 5, messy: long words in every box, 0 and 999, and larger text.
+      for (const larger of [false, true])
+        test(`the other parts, long words, 0 and 999${larger ? ', larger text' : ''}`, async ({ page }) => {
+          if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
+          await openPage(page, 'p1=messy&parts=messy');
+          const book = await openEdit(page, 'Hit points');
+          await expect(book.getByRole('group', { name: 'Max HP' })).toContainText('999');
+          for (const [n, name] of (['Hit points', 'Figures', 'Name', 'Looks', 'Outlook', 'Languages', 'Background', 'Backstory'] as const).entries()) {
+            if (n > 0) await turnTo(book, name, phone);
+            await part(page, book, name, larger ? 'larger' : 'messy');
+          }
+          await turnTo(book, 'Figures', phone);
+          await expect(book.getByRole('group', { name: 'Save vs mire' })).toContainText('999');
+          await expect(book.getByRole('group', { name: 'Attack' })).toContainText('0');
         });
     });
   }

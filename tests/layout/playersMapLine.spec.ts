@@ -37,6 +37,9 @@ async function drawn(page: Page): Promise<Locator> {
   const map = theMap(page);
   await expect(map.locator('.big-map__img')).toBeVisible();
   await expect(playersMarker(page)).toBeVisible();
+  // In the book's letters, as the players' Scene opens it: a picture in plain letters is not the app's (#2191).
+  const letters = (part: Locator) => part.evaluate((el) => getComputedStyle(el).fontFamily);
+  expect(await letters(map)).toMatch(/^"?Bitter/);
   return map;
 }
 

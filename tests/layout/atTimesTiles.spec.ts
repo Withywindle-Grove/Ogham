@@ -1,13 +1,15 @@
 // The Save tiles and the Armour class tile with their at-times lines (pp-24, pp-31; ticket #632; frames 64-A1 to A4
 // and 64-B1b of december/64, approved 2026-12-05, and 42-29 of december/42, approved 2026-11-25), in a real browser on
-// the shared P1-like character (layout.html?as=player&p1=saves, savesmessy; src/testing/layoutSaveBonuses.ts).
+// the shared P1-like character's new Player tab (layout.html?as=player&new=player&p1=saves, savesmessy;
+// src/testing/layoutSaveBonuses.ts; page 99: 99-P1, and 99-Q2 for the phone).
 // Purposes, in plain words:
 //   1. 64-A1 to A4: the Armour class tile shows its figure, its built caption ("Nimbleness +1"), then last its at-times
 //      line, "14 in the dark", the number in ink as on a Save tile; it is heard "Armour class 13, 14 in the dark". The
 //      Fever tile shows 13 counted and "11 vs venom" on one line; Wisps shows 12 counted and no line.
 //   2. 64-B1b and the messy data: two conditions on Mire are two lines; two sources with one condition on Fever are one
 //      line; a long condition wraps at its spaces, every line inside its tile; a word too wide for the tile breaks
-//      inside itself and the row stays five across (ruling 7); two Armour class lines; the number never alone on a line.
+//      inside itself and the saves stay five across (ruling 7), on a phone three and two (99-Q2); two Armour class
+//      lines; the number never alone on a line.
 //   3. Tiles in a row keep one height; the line's number and words are 4.5 to 1 or better on the tile.
 //   4. At 1,180 × 820 and 375 (and 1,440 for the PC frame 64-A4), light and dark: nothing runs past the screen, no target
 //      under 44 px, nothing under 14 px but the at-times line (layoutProblems), and no serious accessibility problem.
@@ -15,7 +17,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { drawnLines, lineContrast, openP1 } from './atTimesLines.ts';
+import { drawnLines, lineContrast, openNewP1 } from './atTimesLines.ts';
 import { P1_LONG_AC_WHEN, P1_LONG_CONDITION, P1_UNBREAKABLE_CONDITION } from '../../src/testing/layoutSaveBonuses.ts';
 
 const SIZES = [
@@ -44,14 +46,17 @@ async function linesOf(tile: Locator): Promise<string[][]> {
   return out;
 }
 
-/** The tiles of the Saves row: five across, one top and one height. */
-async function fiveAcross(page: Page) {
+/** The tiles of Saves, five: in rows of `across`, each row with one top and one height. */
+async function savesAcross(page: Page, across: number) {
   const tiles = await page.locator('.save-tiles .stat-tile').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
   expect(tiles).toHaveLength(5);
-  for (const t of tiles) {
-    expect(Math.abs(t.top - tiles[0]!.top)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(t.height - tiles[0]!.height)).toBeLessThanOrEqual(0.5);
-  }
+  tiles.forEach((t, i) => {
+    const first = tiles[i - (i % across)]!;
+    expect(Math.abs(t.top - first.top)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(t.height - first.height)).toBeLessThanOrEqual(0.5);
+  });
+  // A second row stands under the first.
+  if (across < 5) expect(tiles[across]!.top).toBeGreaterThanOrEqual(tiles[0]!.bottom);
 }
 
 /** Tiles in one row keep one height (a phone may hold the saves as three and two). */
@@ -76,7 +81,7 @@ async function tilesPictures(page: Page, name: string) {
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`64-A1 to A4: the Armour class tile's line under its caption, Fever's line, counted Wisps (${size.name}, ${scheme})`, async ({ page }) => {
-      await openP1(page, 'saves', size.width, size.height, scheme);
+      await openNewP1(page, 'saves', size.width, size.height, scheme);
       const ac = page.getByRole('button', { name: "Armour class 13, 14 in the dark: how it's worked out" });
       await expect(ac.locator('.stat-tile__value')).toHaveText('13');
       await expect(ac.locator('.stat-tile__caption')).toHaveText('Nimbleness +1');
@@ -105,8 +110,8 @@ for (const size of SIZES) {
     });
 
     test(`64-B1b and the messy data: two lines, one line for two sources, a long wrap, a word broken, two AC lines (${size.name}, ${scheme})`, async ({ page }) => {
-      await openP1(page, 'savesmessy', size.width, size.height, scheme);
-      await fiveAcross(page);
+      await openNewP1(page, 'savesmessy', size.width, size.height, scheme);
+      await savesAcross(page, size.name === 'phone' ? 3 : 5);
       const mire = page.getByRole('button', { name: 'Mire 11, 9 against venom, 7 against marsh-rot: where it comes from' });
       expect((await linesOf(mire)).map(joined)).toEqual(['9 vs venom', '7 vs marsh-rot']);
       // Drowning: +2 always, counted.
@@ -118,7 +123,7 @@ for (const size of SIZES) {
       const wisps = page.getByRole('button', { name: `Wisps 14, 12 against ${P1_LONG_CONDITION}: where it comes from` });
       const wrapped = await linesOf(wisps);
       expect(joined(wrapped[0]!)).toBe(`12 vs ${P1_LONG_CONDITION}`);
-      // A word too wide for any tile breaks inside itself (ruling 7): nothing cut, the row still five across.
+      // A word too wide for any tile breaks inside itself (ruling 7): nothing cut, the rows as they were.
       const barrow = page.getByRole('button', { name: `Barrow 15, 12 against ${P1_UNBREAKABLE_CONDITION}: where it comes from` });
       const broken = await linesOf(barrow);
       expect(broken[0]!.length).toBeGreaterThan(1);

@@ -1187,6 +1187,12 @@ if (divideFlag) {
   else world.tables.purses.push({ id: 'purse-stash', campaign_id: campaign, actor_id: null, location_id: `location-stash-${campaign}`, coins, version: 1 });
   if (divideFlag === 'empty') world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.location_id !== `location-stash-${campaign}`);
 }
+// The new Divide (#1882; 100-P20), only with ?divided=… (layoutDivide.ts).
+const dividedFlag = new URLSearchParams(window.location.search).get('divided');
+if (dividedFlag) {
+  const { addDivided, isDividedFlag } = await import('./layoutDivide.ts');
+  if (isDividedFlag(dividedFlag)) addDivided(world, campaign, gm, wren, dividedFlag);
+}
 void ash;
 // A long Give list (#1535; page 96, 96-1B and 96-P1), only with ?give=crowd: six more people in Wren's party, as at the
 // table of 20 Dec, one with a 52-letter name, so the Give sheet's list scrolls under its foot; Hob a hireling and Mutt an
@@ -2579,14 +2585,28 @@ if (p1Page && p1Head) {
   // &points=1|messy (#1844; layoutPlayerPage.ts): skill points on the class, for Edit.
   const pointsFlag = new URLSearchParams(window.location.search).get('points');
   if (pointsFlag === '1' || pointsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addPoints(world, { character: p1Id, flag: pointsFlag });
-  // &left=ten|uses|long|popup|popuplong with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
+  // &parts=1|messy (#1845; layoutPlayerPage.ts): something in every part of Edit.
+  const partsFlag = new URLSearchParams(window.location.search).get('parts');
+  if (partsFlag === '1' || partsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addParts(world, { character: p1Id, fenPack, flag: partsFlag });
+  // &switch=1|waiting|dead|messy (#1847; layoutSwitches.ts): the player's other characters, for Your characters; with &away=1.
+  const ownSwitchFlag = new URLSearchParams(window.location.search).get('switch');
+  const ownSwitchPage = ownSwitchFlag ? await import('./layoutSwitches.ts') : null;
+  if (ownSwitchPage?.isOwnFlag(ownSwitchFlag)) await ownSwitchPage.addOwnCharacters(world, { gm, player: sam, character: p1Id, flag: ownSwitchFlag });
+  // &left=ten|uses|long|popup|popuplong|draw|drawlong|drawfail with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
   const leftFlag = new URLSearchParams(window.location.search).get('left');
   const leftPage = leftFlag ? await import('./layoutPlayerLeft.ts') : null;
   if (leftPage?.isLeftFlag(leftFlag)) leftPage.addLeft(world, p1Id, leftFlag);
-  // &packPage=1|long|slots|none|armour|marks (#1873; layoutPackPage.ts): what the character carries, for ?new=pack.
+  // &packPage=1|long|slots|none|armour|marks|over (#1873, #1874; layoutPackPage.ts): what the character carries, for ?new=pack.
   const packPageFlag = new URLSearchParams(window.location.search).get('packPage');
   const packPage = packPageFlag ? await import('./layoutPackPage.ts') : null;
   if (packPage?.isPackPageFlag(packPageFlag)) packPage.addPackPage(world, p1Id, packPageFlag);
+  // &packParty=1|long (#1879; layoutPackPage.ts): the people a thing can be given to.
+  const packParty = new URLSearchParams(window.location.search).get('packParty');
+  if (packParty) (await import('./layoutPackPage.ts')).addPackParty(world, p1Id, packParty);
+  // &packStash=1|long|empty (#1881; layoutStash.ts): what the Party Stash holds.
+  const stashFlag = new URLSearchParams(window.location.search).get('packStash');
+  const stashPage = stashFlag ? await import('./layoutStash.ts') : null;
+  if (stashPage?.isStashFlag(stashFlag)) stashPage.addStash(world, p1Id, stashFlag);
   const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
   const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
   if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });
@@ -2598,6 +2618,10 @@ if (p1Page && p1Head) {
   const detailsFlag = new URLSearchParams(window.location.search).get('details');
   const detailsPage = detailsFlag ? await import('./layoutDetails.ts') : null;
   if (detailsPage?.isDetailsFlag(detailsFlag)) detailsPage.addDetails(world, { actor: p1Id, flag: detailsFlag });
+  // &reference=1|long with ?p1=details (#1840; layoutReference.ts): the ?new=player page's Reference book.
+  const referenceFlag = new URLSearchParams(window.location.search).get('reference');
+  const referencePage = referenceFlag ? await import('./layoutReference.ts') : null;
+  if (referencePage?.isReferenceFlag(referenceFlag)) referencePage.addReference(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), flag: referenceFlag });
   // &trapped=1|two|bare (#1697; 97-P36; layoutTrapAlert.ts): a trap caught him; `two`, and his player's other character;
   // `bare`, with no damage and no effect.
   const trapped = new URLSearchParams(window.location.search).get('trapped');
@@ -4238,6 +4262,10 @@ if (timerFlag) (await import('./layoutTimer.ts')).addTimer(world, campaign, time
 const addedFlag = new URLSearchParams(window.location.search).get('added');
 if (addedFlag) await (await import('./layoutAddedNotes.ts')).addAddedNotes(world, { campaign, gm, sam, wren, flag: addedFlag });
 
+// &asks=1|long (#1847; layoutSwitches.ts): a player asks to play another character, for the GM's Scene.
+const asksFlag = new URLSearchParams(window.location.search).get('asks');
+if (asksFlag) await (await import('./layoutSwitches.ts')).addAsks(world, { campaign, player: sam, flag: asksFlag });
+
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
 if (as && people[as]) world.signInAs(people[as]);
@@ -4886,6 +4914,12 @@ function harnessDb(db: typeof world.db): typeof world.db {
       if (mode === 'refuse') return Promise.resolve({ data: { refused: true }, error: null });
       return rpc(name, args);
     };
+  }
+  // `&eyes=unread` (#2191): the eyes of a magic item at a place are not read.
+  if (params.get('eyes') === 'unread') {
+    const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+    (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+      name === 'magic_item_rows' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args);
   }
   if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);

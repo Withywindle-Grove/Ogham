@@ -12,6 +12,7 @@ import { StatusSymbol } from '../ui/parts.tsx';
 import { StatusRing } from '../ui/StatusRing.tsx';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { baseArmourChoices, wornForAc, type WornGear } from '../modules/characters/play.ts';
+import { effectsOnThing, thingConditionsOf } from '../modules/inventory/thingConditions.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { lineInPlay } from './lineInPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -235,6 +236,7 @@ export function EquipWarningCard({
  * too, so a ring's or cloak's bonus the pack added counts (review of #596).
  */
 export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<CampaignSetting, 'patches' | 'all'> | null): WornGear[] {
+  const conditions = thingConditionsOf(setting?.all ?? []);
   return lines.flatMap((l) => {
     const now = lineInPlay(setting, l);
     if (!wornForAc(now.details)) return [];
@@ -250,6 +252,7 @@ export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<Campai
         baseArmourId: l.baseArmourId,
         line: { id: l.id, version: l.version },
         ...(now.lines.length > 0 ? { patched: { before: l.details.armour, lines: now.lines } } : {}),
+        conditions: effectsOnThing(l.conditions, conditions),
       },
     ];
   });

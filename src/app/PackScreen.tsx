@@ -59,6 +59,7 @@ import { useTabRef, useTabShowings, useTabShown, useTabState } from '../ui/tabSh
 import { itemCount } from './packHelpers.ts';
 import { CoinLine, PackDress, PackFoot, StashRow, WaitingCard } from './PackParts.tsx';
 import { StashScreen } from './StashScreen.tsx';
+import { WhoseRow } from './WhoseRow.tsx';
 import { overLimitWords, takeToast } from '../modules/inventory/stashTake.ts';
 import { OverLimitScope } from './GiveSheet.tsx';
 import { thingCount } from './stashWords.ts';
@@ -170,6 +171,7 @@ function PackTab({
   campaign,
   carrierId,
   onChanged,
+  onWhose,
   view = 'pack',
   side = null,
   weaponLine,
@@ -260,6 +262,8 @@ function PackTab({
   campaign: OpenCampaign;
   /** The character whose pack this is, or null for the Party stash (the GM's view from the console). */
   carrierId: string | null;
+  /** The new page's "Whose pack" (WhosePack.tsx, #1874): a character tapped there opens it, in place of this one. */
+  onWhose?: (actorId: string) => void;
   /** The whole Pack tab, or only the character's pinned items (At hand, on the Player screen). */
   view?: 'pack' | 'atHand';
   /** On a landscape tablet, the right-hand column: Add item opens there, beside the pack (M4 gate run). */
@@ -327,7 +331,7 @@ function PackTab({
   // A thing's sheet opened from its container's sheet (LR-7b, #1263; 85-B2): the container's sheet stays under it, and
   // closing the thing's comes back to it. Holds only while `open` is that thing, so any other change of `open` ends it.
   const [openFrom, setOpenFrom] = useTabState<{ container: string; thing: string } | null>(null);
-  // Add item's sheet (85-C1), and whether it opened on the make sheet from Make an item (85-A1, 85-D1).
+  // Add item's sheet (85-C1), and whether it opened on Custom item from Make an item (85-A1, 100-P23).
   const [adding, setAdding] = useTabState<NamedCarrier | null>(null);
   const [making, setMaking] = useTabState(false);
   const openAdding = (carrier: NamedCarrier, make = false) => {
@@ -1270,23 +1274,15 @@ function PackTab({
       {/* Got it's and Carrying treasure's refusals: the pop-up from the tapped button (92-8; review Important 5). */}
       {blocked.sheet}
       {carrierId === null && (
-        <div className="pack__actions pack__whose" role="group" aria-label="Whose pack">
-          {/* The Party stash first, then each character (ruled 2026-10-24: "Inventory"). */}
-          {[...carriers.filter((c) => c.locationId !== null), ...carriers.filter((c) => c.locationId === null)].map((c) => (
-            <button
-              key={c.actorId ?? c.locationId}
-              type="button"
-              className="button-secondary"
-              aria-pressed={(c.actorId ?? null) === showing}
-              onClick={() => {
-                setShowing(c.actorId);
-                setOpen(null);
-              }}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
+        <WhoseRow
+          carriers={carriers}
+          showing={showing}
+          onShow={(actorId) => {
+            if (actorId !== null && onWhose) return onWhose(actorId);
+            setShowing(actorId);
+            setOpen(null);
+          }}
+        />
       )}
       <h1 className={inBar ? 'visually-hidden' : 'pack__title'}>{mine ? `${possessive(mine.name)} pack` : 'Party Stash'}</h1>
       {!side && summary}
@@ -1412,7 +1408,7 @@ function PackTab({
         </Dialog>
       )}
 
-      {/* The foot (85-A1): Make an item (the make sheet, 85-D1, MG-2), then Add item, the accent. */}
+      {/* The foot (85-A1): Make an item (Custom item, 100-P23), then Add item, the accent. */}
       <PackFoot onAdd={mayChangeCarrier(user, main) ? () => openAdding(main) : null} onMake={mayChangeCarrier(user, main) ? () => openAdding(main, true) : null} />
       </div>
       {addItem}

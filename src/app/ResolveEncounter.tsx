@@ -77,7 +77,11 @@ export function ResolveEncounter({ ask, added, treasure, onAddXp, onEnd, onClose
   // an encounter that is over shows no treasure, so Undo would bring the thing back out of sight. Skip ends it.
   const [had, setHad] = useState(left > 0);
   const [allGiven, setAllGiven] = useState(false);
-  if (left > 0 && !had) setHad(true);
+  // Something to give again (an Undo of the last give): the next last give ends the encounter anew.
+  if (left > 0 && !had) {
+    setHad(true);
+    setAllGiven(false);
+  }
   if (left === 0 && had && treasure?.ready) {
     setHad(false);
     if (!xpDone) setPicked('xp');
@@ -85,7 +89,7 @@ export function ResolveEncounter({ ask, added, treasure, onAddXp, onEnd, onClose
   }
   useEffect(() => {
     if (allGiven) onEnd({ said: true });
-    // Runs once, when the last is given; `onEnd` is this draw's.
+    // Runs each time the last is given; `onEnd` is this draw's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allGiven]);
 

@@ -26,7 +26,8 @@ import type { CastLight } from '../modules/expedition/spellLight.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import type { CharacterLightView } from './LightSection.tsx';
-import { SaveSheet, saveSheetInput, savedFigure } from './FigureSheets.tsx';
+import { SaveSheet, saveSheetInput } from './FigureSheets.tsx';
+import { savedFigure } from './saveFigures.ts';
 import { PatronEntrySheet } from './PatronEntrySheet.tsx';
 import { PatronPopUp } from './GmPatronParts.tsx';
 import { useServesStanding } from './patronStandingRead.ts';
@@ -203,7 +204,7 @@ export function MagicTab({
     spellBook: character.spellBook,
     creation: character.creation,
     patrons: setting.all.filter((e) => e.kind === 'patron'),
-    saves: savesOf(figures.filled, setting.rulesSets, figures.notes),
+    saves: savesOf(figures.filled, setting.rulesSets, figures.notes, figures.typed),
     spellData: (spell) => entryByRef(spells, 'spell', spell)?.data ?? null,
     classKeys,
     turning,

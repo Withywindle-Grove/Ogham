@@ -15,7 +15,8 @@ import { abilityRollChance } from '../modules/library/abilityRoll.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { SkillChance } from '../modules/library/skillChance.ts';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
-import { NO_SKILL_WORDS, SkillRollLine } from './FigureSheets.tsx';
+import { Breakdown } from '../ui/parts.tsx';
+import { NO_SKILL_WORDS, SkillRollLine, typedSkill } from './FigureSheets.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import './BookPages.css';
 
@@ -48,6 +49,7 @@ export function SkillPage({
   skill,
   roll,
   raceWord,
+  classAt,
   expertise,
   source,
 }: {
@@ -56,6 +58,8 @@ export function SkillPage({
   roll: SkillRoll | null;
   /** The setting's word for a kindred, over what the kindred says beside the skill. */
   raceWord: string;
+  /** "Lantern Warden, level 3" (`classAtLevel`), for the setting's figure under one typed in Edit. */
+  classAt: string;
   expertise: { label: string; words: string } | null;
   source: string | null;
 }) {
@@ -85,6 +89,7 @@ export function SkillPage({
   return (
     <>
       <Chance chance={skill.chance} shown={skill.shown} />
+      {skill.given !== undefined && <Breakdown rows={typedSkill(skill, classAt, skillPercent)} />}
       <BookBody lead={skill.textBlocks ?? skill.text ?? NO_SKILL_WORDS} headings={headings} />
       <Source words={source} />
     </>

@@ -40,7 +40,7 @@ function fitRow(row: HTMLElement) {
  * its tile on one line; at 16 px a word that still does not fit wraps between words. `label` names the group for a
  * screen reader, where the row is a tile's own small tiles.
  */
-export function RaisedTiles({ columns = 3, label, children }: { columns?: 2 | 3; label?: string; children: ReactNode }) {
+export function RaisedTiles({ columns = 3, label, children }: { columns?: 2 | 3 | 4; label?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const row = ref.current;
@@ -93,8 +93,11 @@ export type RaisedTileLook = 'quiet' | 'glowing' | 'accent';
 /**
  * One tile. `word` is what it shows, never ending in "…"; `name` is its spoken name where the word is not enough, and
  * holds the word ("Caller: No caller"). `open` is for a tile that shows its own small tiles under the row: whether they
- * show now (the ink ring, on any look). `tone` is the quiet icon's colour. `wide` spans two columns. `unavailable` looks
+ * show now (the ink ring, on any look). `selected` is for a tile of a strip to choose from (100-P23's six types): whether it
+ * is the chosen one, in the Selected wash and edge. `tone` is the quiet icon's colour. `wide` spans two columns. `unavailable` looks
  * grey and sunken (#1837; page 99, 99-P32, 99-P33): it stays a button, and its tap must say why (`useBlockedSheet`).
+ * `line` is one quiet line under the word (100-P1: the smaller coins). `beside` is the icon at the word's left, as low as a
+ * button (100-Q1: Add item on a phone).
  */
 export function RaisedTile({
   look = 'quiet',
@@ -102,32 +105,39 @@ export function RaisedTile({
   word,
   name,
   open,
+  selected,
   tone = 'muted',
   wide = false,
+  line,
+  beside = false,
   unavailable = false,
   className,
   onClick,
 }: {
   look?: RaisedTileLook;
   icon: ReactNode;
-  word: string;
+  word: ReactNode;
   name?: string;
   open?: boolean;
+  selected?: boolean;
   /** `group-…`: the Player tab's three groups (99-P4). */
   tone?: 'muted' | 'info' | 'accent' | 'gold' | 'brown' | 'group-gold' | 'group-red' | 'group-blue';
   wide?: boolean;
+  line?: ReactNode;
+  beside?: boolean;
   unavailable?: boolean;
   /** A name for its caller to find it by (the Scene puts the focus back on Light), never a look. */
   className?: string;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', tone === 'accent' && 'raised-tile--accent-icon', tone !== 'muted' && tone !== 'info' && tone !== 'accent' && `raised-tile--${tone}-icon`, unavailable && 'raised-tile--unavailable', open && 'raised-tile--open', wide && 'raised-tile--wide', className];
+  const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', tone === 'accent' && 'raised-tile--accent-icon', tone !== 'muted' && tone !== 'info' && tone !== 'accent' && `raised-tile--${tone}-icon`, unavailable && 'raised-tile--unavailable', open && 'raised-tile--open', wide && 'raised-tile--wide', beside && 'raised-tile--beside', className];
   return (
-    <button type="button" className={classes.filter(Boolean).join(' ')} aria-label={name} aria-expanded={open} aria-disabled={unavailable || undefined} onClick={onClick}>
+    <button type="button" className={classes.filter(Boolean).join(' ')} aria-label={name} aria-expanded={open} aria-pressed={selected} aria-disabled={unavailable || undefined} onClick={onClick}>
       <span className="raised-tile__icon" aria-hidden="true">
         {icon}
       </span>
       <span className="raised-tile__word">{word}</span>
+      {line ? <span className="raised-tile__line">{line}</span> : null}
     </button>
   );
 }

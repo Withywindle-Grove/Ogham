@@ -10,6 +10,9 @@ const WAND = /(^|-)(wands?|rods?|sta(ff|ffs|ves))(-|$)/;
 const OIL = /(^|-)oils?(-|$)/;
 const HERB = /(^|-)herbs?(-|$)/;
 
+/** A bag's icon on the new Pack tab (#1875; 100-P5, P27): one worn on the back is a knapsack, any other a tied bag. */
+export const bagIcon = (line: Pick<InventoryLine, 'name'>): SetIconName => (/(back|knap|ruck|haver)-?(pack|sack)/i.test(line.name) ? 'knapsack' : 'swap-bag');
+
 /**
  * `rules`: what counts as treasure. `typeHidden`: the thing's type is hidden from who looks (`typeHidden`, packView.ts),
  * so a wand has the icon of any other thing (hard rule 5).

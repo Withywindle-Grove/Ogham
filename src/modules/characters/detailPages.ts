@@ -69,6 +69,20 @@ function abilityBlocks(raw: unknown): RuleBlock[] {
  */
 const FACTS = new Set(['Score changes', 'Prime requisite', 'Hit die', 'Languages']);
 
+/** The character's own class or race: the entry they name, else the one of that name. */
+const ownEntry = (ctx: EntryContext, kind: 'class' | 'race', ref: string | null, name: string): ListedEntry | undefined =>
+  entryByRef(ctx.all, kind, ref) ?? ctx.all.find((e) => e.kind === kind && same(e.name, name));
+
+/** A class's or a race's whole entry, as Reference reads it (#1840), and whether it is the character's own class. */
+export interface WholeEntry extends Pick<Page, 'blocks' | 'source' | 'packId'> {
+  ownClass: boolean;
+}
+
+export function wholeEntry(ctx: EntryContext, className: string, kind: 'class' | 'race', entry: ListedEntry): WholeEntry {
+  const own = kind === 'class' ? ownEntry(ctx, kind, ctx.classRef, className) : undefined;
+  return { ...classOrRacePage(ctx, kind, entry), ownClass: !!own && own.packEntryId === entry.packEntryId && own.packId === entry.packId };
+}
+
 function classOrRacePage(ctx: EntryContext, kind: 'class' | 'race', entry: ListedEntry): Pick<Page, 'blocks' | 'source' | 'packId'> {
   const { spread } = spreadOf(ctx, entry);
   if (spread) return spread;
@@ -245,7 +259,7 @@ export interface DetailPages<V = string> {
 export function detailPages<V>({ ctx, fieldDefs, values, race, klass, alignment, patron, languages, fields, own, hidden }: DetailsInput<V>): DetailPages<V> {
   const bare = { blocks: [], source: '', packId: null };
   const entryPage = (kind: 'race' | 'class', ref: string | null, { label, name }: { label: string; name: string }): Page[] => {
-    const entry = entryByRef(ctx.all, kind, ref) ?? ctx.all.find((e) => e.kind === kind && same(e.name, name));
+    const entry = ownEntry(ctx, kind, ref, name);
     if (entry) return [{ key: kind, label, heading: entry.name, words: entry.name, ...classOrRacePage(ctx, kind, entry) }];
     return has(name) ? [{ key: kind, label, heading: name, words: name, ...bare }] : [];
   };

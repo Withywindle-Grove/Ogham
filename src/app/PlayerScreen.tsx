@@ -24,7 +24,7 @@ import { type CampaignSetting, settledChoices } from '../modules/library/setting
 import { weaponDamageRule } from '../modules/characters/weaponDamage.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitLookup, traitSteps } from '../modules/characters/traitLists.ts';
 import { campaignChoices } from './weaponSetup.ts';
-import { acStyleOf, attackStyleOption, characterFigures } from './fromSetting.ts';
+import { acStyleOf, attackStyleOption, characterFigures, titleOf } from './fromSetting.ts';
 import { LogView } from './LogView.tsx';
 import { newPageOn } from './newPage.ts';
 import { PackScreen, type StoredPack } from './PackScreen.tsx';
@@ -540,10 +540,10 @@ export function PlayerScreen({
   // The Scene's notices (#1689): the player's own, and in the GM's view that player's. None for the GM's own character:
   // the GM sent the hooks, and can put none away.
   const onScene = tab === 'scene' && (view ? view.player !== null : !isGm(user, campaign.id));
-  // The new Player tab and the new Pack tab hold them too, behind the banner: they draw no tile of one. The stash's own
-  // screen is today's until #1881.
-  const packPage = newPack && !stashOpen;
-  const onPage = tab === 'player' ? newPage : tab === 'pack' && packPage;
+  // The new Player tab and the new Pack tab hold them too, behind the banner: they draw no tile of one.
+  // Today's screen of the stash has its own top row; the new Pack page opens the stash over itself (#1881).
+  const stashScreen = tab === 'pack' && stashOpen && !newPack;
+  const onPage = tab === 'player' ? newPage : tab === 'pack' && newPack;
   const noticing = onScene || (onPage && (view ? view.player !== null : !isGm(user, campaign.id)));
   // The vote (#1686): a player's own on every tab, for the "!"; in the GM's view of a player, on the Scene.
   const party = useMemo(() => (storeTime ? { members: storeTime.members, marchers: storeTime.marchers } : null), [storeTime]);
@@ -747,7 +747,7 @@ export function PlayerScreen({
     // A tablet and a PC at the campaign's top level (mpd-1, mpd-2; frames 89-D1, 89-D3): the Menu bar. ≡ opens the
     // drawer, its Sections the tabs, then Log; Notices beside ≡; the name, the kindred and the title in the middle on
     // every tab, so the bar never changes between them; Messages at the right. A sub-screen keeps its own (mpd-6).
-    if (bar && sections && !(tab === 'pack' && stashOpen)) {
+    if (bar && sections && !stashScreen) {
       // Notices beside ≡ (mpd-3). In the GM's view (page 32) its way back in words, "‹ Players", comes first (the
       // driver's ruling on #1168, citing mpd-6); Notices stays, as the view's notices hold the player-only actions
       // the GM is told about (pg32-6).
@@ -765,7 +765,7 @@ export function PlayerScreen({
     }
     // On the stash's screen (K11, PK4): the bar reads "Party Stash"; its way back, in words, returns to the pack:
     // "‹ Wren’s pack", on a phone too, in ≡'s place (fx3-8, frame 77-F1); in the GM's view too (ff-10), before its bar.
-    if (tab === 'pack' && stashOpen) {
+    if (stashScreen) {
       return <TopRow back={`${possessive(character.name)} pack`} worded onBack={() => setStashOpen(false)} menuLabel="Character options" drawer={campaign.name} title="Party Stash" logTab standard catchingUp={pill} />;
     }
     // The GM's view (page 32, M3c, M3j): "‹ Players" at the left (in ≡'s place on a phone), the same title, and the
@@ -842,7 +842,7 @@ export function PlayerScreen({
   // At hand once pinned. Only the holder's lines are read, so only the holder (and the GM) sees them.
   const itemPowers = itemPowersOf(held, character.level);
   // The pack's names and notation, everyone's skills first (sr-2).
-  const skills = skillsOf(figures.filled, figures.klass, figures.notes, setting?.rulesSets ?? [], { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests });
+  const skills = skillsOf(figures.filled, figures.klass, figures.notes, setting?.rulesSets ?? [], { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed });
   // The attack figure in the campaign's AC style (A4, bq3-13), with the sheet's breakdown (sr-8).
   const attackField = combatFields(fieldDefs).attack;
   const typedFields = character.fields && typeof character.fields === 'object' && !Array.isArray(character.fields) ? (character.fields as Record<string, unknown>) : {};
@@ -870,7 +870,7 @@ export function PlayerScreen({
   // one the class names (ruled 2026-10-29). The class and level are the level block's (C3). Without a class, the card
   // line the GM's fields make, as before. In two columns the bar reads them all (frame P1); in one, the bar keeps the
   // name and the head's first line gives the rest (frame P2).
-  const title = typeof figures.filled.title === 'string' ? figures.filled.title.trim() : '';
+  const title = titleOf(figures);
   const kindred = kindredAndTitle(figures.shownRace, title);
   const cardWords = figures.className ? '' : cardLine(fieldDefs, character.fields, character.level, traitLookup(traitListsOf(setting?.all ?? [])));
   // The bar carries the name, the kindred and the title on a tablet and a PC (mpd-4): there the head holds the portrait
@@ -886,7 +886,7 @@ export function PlayerScreen({
     name: character.name,
     initials: circleInitials([character]).get(character.id) ?? '?',
     portraitAssetId: character.portraitAssetId,
-    figures: { level: character.level, classRef: character.classRef, raceRef: figures.chanceRaceRef, klass: figures.klass, race: figures.race, filled: figures.filled, bests: figures.bests },
+    figures: { level: character.level, classRef: character.classRef, raceRef: figures.chanceRaceRef, klass: figures.klass, race: figures.race, filled: figures.filled, typed: figures.typed, bests: figures.bests },
     abilityName: (key) => figures.abilityName(key).long,
   };
   // The drawer's Sections (mpd-2; frame 89-D2): the tabs, the open one marked, the Pack's count in its words.
@@ -1022,7 +1022,7 @@ export function PlayerScreen({
 
   return (
     <SpendSheetHost value={spendSheet.open}>
-    <section className={wide ? (tab === 'scene' || current === 'magic' || (newPage && current === 'player') || (packPage && current === 'pack') ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
+    <section className={wide ? (tab === 'scene' || current === 'magic' || (newPage && current === 'player') || (newPack && current === 'pack') ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
       {/* The new Pack tab's ⋯ holds Messages itself. */}
       <DrawerMessages.Provider value={onPage && tab === 'player' && own && messaging ? <MessagesItem /> : null}>{top}</DrawerMessages.Provider>
       {/* The phone's tab bar (and a phone on its side's tab row); a tablet and a PC change tab from the drawer (mpd-1, mpd-2). */}
@@ -1213,7 +1213,7 @@ export function PlayerScreen({
         )}
         {drawn.has('pack') && (
           <KeptTab shown={current === 'pack' && !lineAlone}>
-          {packPage ? (
+          {newPack ? (
             <>
               <PlayerPageHeader data={{ ...headerData, header: packHeader }} />
               {/* The find card stands above the page, as on the other tabs. */}
@@ -1225,10 +1225,14 @@ export function PlayerScreen({
                 carrierId={character.id}
                 stored={storedPack}
                 light={lightView}
+                onPlayer={() => select('player')}
+                stashOpen={stashOpen}
+                onStash={setStashOpen}
                 finds={finds?.entries ?? []}
                 toNew={packToNew}
                 onToNew={() => setPackToNew(false)}
                 {...(onDataChange ? { onChanged: onDataChange } : {})}
+                weaponLine={weaponLine}
                 weaponRolls={weaponRollsOf}
               />
             </>
@@ -1266,7 +1270,7 @@ export function PlayerScreen({
         </KeptTab>
       )}
       </SheetScope.Provider>
-      {wide && drawn.has('pack') && !packPage && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
+      {wide && drawn.has('pack') && !newPack && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
     </section>
     </SpendSheetHost>
   );

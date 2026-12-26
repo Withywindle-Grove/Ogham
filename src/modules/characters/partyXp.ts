@@ -333,7 +333,7 @@ export async function loadTreasureXp(db: Db, campaignId: string): Promise<boolea
 export async function loadShareActors(db: Db, campaignId: string): Promise<Record<string, unknown>[] | null> {
   const { data, error } = await db
     .from('actors')
-    .select('id, name, kind, level, classes, race_ref, fields, creation, expertise, portrait_asset_id, approval, status, created_at')
+    .select('id, name, kind, level, classes, race_ref, fields, edited_fields, creation, expertise, portrait_asset_id, approval, status, created_at')
     .eq('campaign_id', campaignId)
     .in('kind', ['pc', 'hireling'])
     .eq('approval', 'approved')

@@ -29,6 +29,15 @@
   cursor: pointer;
 }
 
+/* No star's room (100-P16): the icon stands where the star would. */
+.thing-row--starless {
+  padding-inline-start: var(--space-3);
+}
+
+.thing-row__open--still {
+  cursor: default;
+}
+
 .thing-row__icon {
   display: inline-flex;
   flex: none;
@@ -37,6 +46,10 @@
 
 .thing-row__icon--magic {
   color: var(--info);
+}
+
+.thing-row__icon--coin {
+  color: var(--group-gold);
 }
 
 /* A long name wraps whole, never cut (100-P3, 100-Q3). */

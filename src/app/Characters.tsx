@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode, useRef } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { loadCampaignSettings, loadNewCharacterRules, setActiveCharacter, switchSentWords } from '../core/campaignCommands.ts';
+import { loadCampaignSettings, loadNewCharacterRules, setActiveCharacter } from '../core/campaignCommands.ts';
 import { hpRequiredOf, joinsAtOnce, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadActiveCharacterId, loadMyCharacters, loadSentBackBy, myCharactersOf, parseHpMax, type MyCharacter, type MyCharacterRow } from '../core/myCharacters.ts';
@@ -9,7 +9,7 @@ import { whenWords } from './SheetParts.tsx';
 import type { Db } from '../core/supabase.ts';
 import { classXpTable, startingXp } from '../modules/characters/startingXp.ts';
 import { createCharacter, deleteCharacter, editCharacter, resubmitCharacter, sendCharacter } from '../modules/characters/commands.ts';
-import { speedMarks } from '../modules/characters/movement.ts';
+import { handMarks } from '../modules/characters/movement.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { companiesOf, companiesOn, loadCompanies, type Company } from '../core/companies.ts';
 import { CampaignFields, type FieldHelp } from './CampaignFields.tsx';
@@ -19,6 +19,9 @@ import { CampaignHeading } from './CampaignHeading.tsx';
 import { PartyList } from './PartyList.tsx';
 import { PlayerScreen } from './PlayerScreen.tsx';
 import { CampaignGone } from './player/PlayerStates.tsx';
+import { YourCharactersSheet } from './playerPage/YourCharactersSheet.tsx';
+import { WAITS_FOR_GM, waitsToast } from './switchWords.ts';
+import { useOwnSwitch } from './useOwnSwitch.tsx';
 import { useWide } from './useWide.ts';
 import { DownloadCopyButton, RemoveCharacter } from './RemoveCharacter.tsx';
 import { PhotoError, shrinkImage } from './image.ts';
@@ -375,7 +378,7 @@ async function joinedToast(db: Db, user: CurrentUser, campaignId: string, charac
     const target = { id: character.id, ownerUserId: user.id, approval: 'approved', archived: false };
     const result = await runCommand(registry, db, user, setActiveCharacter, { campaignId, character: target });
     if (!result.ok) show({ text: result.message, error: true });
-    else show({ text: result.value.waiting ? switchSentWords(character.name) : `${character.name} is now your active character.` });
+    else show({ text: result.value.waiting ? waitsToast(character.name) : `${character.name} is now your active character.` });
   };
   return { text, action: { label: `Play as ${character.name}`, run: () => void playAs() } };
 }
@@ -936,7 +939,7 @@ function CreateCharacterSteps({
     const failed = (message: string) => (chosen || whoChange ? setSendFailed(typeof navigator !== 'undefined' && navigator.onLine === false ? SEND_OFFLINE : message) : setError(message));
     // A filled field the player changed keeps their value, and the GM sees it was edited (keep-or-use later). A speed
     // typed by hand is marked too, guided or freeform; one the fill gave is stored unmarked and follows the rules (mv-2).
-    const editedFields = speedMarks(fieldDefs, Object.keys(filledInputs).filter((key) => String(fieldInputs[key] ?? '') !== filledInputs[key]), fieldInputs, filledInputs);
+    const editedFields = handMarks(fieldDefs, Object.keys(filledInputs).filter((key) => String(fieldInputs[key] ?? '') !== filledInputs[key]), fieldInputs, filledInputs);
     // Who they are changed from the review (cr-18): the draft is edited, then the review again.
     if (whoChange && draftRef) {
       // First what the picks granted: a failure stops here with the picks still saved, so Next tries it again.
@@ -2634,6 +2637,11 @@ export function PlayerCampaign({
     return at ? <span className="auth__meta character-card__line">{fromGmWords(at)}</span> : null;
   };
 
+  // Your characters, the pop-up of ⋯ (#1847), and the request it shows waiting on an expedition.
+  const [picking, setPicking] = useState(false);
+  const ownSwitch = useOwnSwitch({ db, user, campaignId: campaign.id, on: onStore, characters: Array.isArray(characters) ? characters : null });
+  const waitsFor = ownSwitch.waiting?.actorId ?? null;
+
   const [notice, setNotice] = useState<string | null>(null);
   const { tip, failed } = useRefusal();
   const [ownFields, setFieldDefs] = useState<FieldDefinition[]>([]);
@@ -2654,6 +2662,7 @@ export function PlayerCampaign({
   const [withCompanies, setWithCompanies] = useState(false);
   // The setting's trait lists, so a card's trait field shows the entry's name, not its id (M5b step 0b).
   const [lists, setLists] = useState<TraitList[]>([]);
+  const [entries, setEntries] = useState<CampaignSetting['all']>([]);
   const lookup = traitLookup(lists);
   const toast = useToast();
   // Statuses on the cards (M5 step 9): the symbols, read only (tap the character to see them in play). On the store
@@ -2666,6 +2675,7 @@ export function PlayerCampaign({
     void loadCampaignSetting(db, user.id, campaign.id).then((found) => {
       if (!current) return;
       setLists(found ? traitListsOf(found.all) : []);
+      setEntries(found?.all ?? []);
       setGates(found ? { fieldsOff: found.fieldsOff, fieldsFor: found.fieldsFor } : null);
     });
     return () => {
@@ -2712,18 +2722,29 @@ export function PlayerCampaign({
   const active = current.find((c) => c.active);
   const others = current.filter((c) => !c.active);
 
-  async function makeActive(character: MyCharacter) {
-    const button = tappedButton();
+  /**
+   * Play, from the pop-up, a card or the phone's drawer: the switch, or on an expedition the request to the GM (#1827),
+   * which the pop-up then shows waiting. Answers why it was refused, or null.
+   */
+  async function play(character: MyCharacter): Promise<string | null> {
     const result = await runCommand(registry, db, user, setActiveCharacter, { campaignId: campaign.id, character });
-    // Making one active goes straight to its Player screen (A8, ruled 2026-10-25), which shows it: no toast (table
-    // 92-T, a result the screen shows). A refusal is the pop-up from the tapped button while it is on screen.
-    if (!result.ok) failed(result.message, button);
-    // On an expedition the GM answers first (#1827): the list stays, and says so.
-    else if (result.value.waiting) reload(switchSentWords(character.name));
+    if (!result.ok) return result.message;
+    if (result.value.waiting) ownSwitch.read();
     else {
+      // Making one active goes straight to its Player screen (A8, ruled 2026-10-25), which shows it: no toast (table
+      // 92-T, a result the screen shows).
       reload();
       setShowList(false);
     }
+    setPicking(result.value.waiting);
+    return null;
+  }
+
+  async function makeActive(character: MyCharacter) {
+    const button = tappedButton();
+    // A refusal is the pop-up from the tapped button while it is on screen.
+    const refused = await play(character);
+    if (refused !== null) failed(refused, button);
   }
 
   const remove = (character: MyCharacter) => (
@@ -2737,6 +2758,7 @@ export function PlayerCampaign({
     setReviewing(null);
     setEditingId(null);
     setNotice(null);
+    setPicking(false);
     setShowList(to === 'list');
     setSheetOpen(to === 'sheet');
     setCompanyOpen(to === 'company');
@@ -2754,7 +2776,7 @@ export function PlayerCampaign({
       key={character.id}
       avatar={character.name.trim().charAt(0).toUpperCase() || '?'}
       current={character.active}
-      sub={{ approved: undefined, pending: 'Waiting for the GM', rejected: 'Sent back', draft: 'Not sent yet' }[character.approval]}
+      sub={{ approved: character.id === waitsFor ? WAITS_FOR_GM : undefined, pending: 'Waiting for the GM', rejected: 'Sent back', draft: 'Not sent yet' }[character.approval]}
       onClick={() => (character.active ? go(null) : character.approval === 'approved' ? void makeActive(character) : go('list'))}
     >
       {character.name}
@@ -2781,6 +2803,17 @@ export function PlayerCampaign({
   const wrap = (screen: ReactNode) => (
     <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows}>
       {screen}
+      {picking && (
+        <YourCharactersSheet
+          db={db}
+          characters={current.filter((c) => c.approval === 'approved')}
+          entries={entries}
+          waitsFor={waitsFor}
+          onPlay={play}
+          onTakeBack={ownSwitch.takeBack}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </CampaignMenuProvider>
   );
 
@@ -2898,7 +2931,7 @@ export function PlayerCampaign({
         companyOpen={companyOpen}
         onCompanyDone={() => setCompanyOpen(false)}
         onBack={onBack}
-        own={{ onYourCharacters: () => go('list'), onForm: () => setEditingId(active.id) }}
+        own={{ onYourCharacters: () => setPicking(true), onForm: () => setEditingId(active.id) }}
       />,
     );
   }
@@ -2974,7 +3007,9 @@ export function PlayerCampaign({
               <span className="auth__meta character-card__line">
                 {character.approval === 'pending'
                   ? `Level ${character.level}, waiting for your GM's approval.`
-                  : `Not active, level ${character.level}, tap to play`}
+                  : character.id === waitsFor
+                    ? `${WAITS_FOR_GM}, level ${character.level}`
+                    : `Not active, level ${character.level}, tap to play`}
               </span>
               {fromGm(character.id)}
             </CardHeading>
@@ -3206,7 +3241,7 @@ function CharacterReview({
         // The values of fields not on the form for this character are sent back as they are, so they stay saved.
         fields: { ...keptValues(character.fields, off), ...fields.values },
         // A speed typed here is marked as typed by hand; one left as the fill gave it stays unmarked (mv-2).
-        editedFields: speedMarks(fieldDefs, character.editedFields, inputs, { ...fieldInputsFrom(fieldDefs, character.fields), ...filledNow }),
+        editedFields: handMarks(fieldDefs, character.editedFields, inputs, { ...fieldInputsFrom(fieldDefs, character.fields), ...filledNow }),
       },
     });
     const pictureProblem = edited.ok ? await applyPortrait(db, user, character, portrait) : null;

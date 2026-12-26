@@ -8,3 +8,8 @@
   font-size: var(--text-24);
   font-weight: var(--weight-bold);
 }
+
+/* A chance typed in Edit has its rows between the figure and the skill's words (#1846). */
+.book-page__chance + .breakdown {
+  margin-block-end: var(--space-3);
+}

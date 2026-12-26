@@ -1,0 +1,75 @@
+/* Where a thing can go (PlaceTiles.tsx; #1875; page 100, 100-P5, P6, P27, Q5). Tokens only. */
+.place-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-8) + var(--space-7)), 1fr));
+  gap: var(--space-2);
+}
+
+.place-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: calc(var(--tap) + var(--space-6));
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+  color: var(--ink);
+  font-size: var(--text-16);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-heading);
+  text-align: center;
+  cursor: pointer;
+}
+
+.place-tile > span {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.place-tile:active {
+  background: var(--tint);
+}
+
+.place-tile__icon {
+  display: flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.place-tile--current,
+.place-tile--current:active {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+/* Full (100-P6), as the Raised tile's `unavailable`: flat, an edge in place of the shadow. The tap still answers. */
+.place-tile--full {
+  border: var(--line-control) solid var(--rule);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-weight: var(--weight-book-text);
+}
+
+.place-tile--full .place-tile__icon {
+  opacity: 0.45;
+}
+
+/* A phone: three to a line (100-Q5). */
+@media (max-width: 599px) {
+  .place-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The pop-up keeps one width whatever the thing's words are, so the strip is one line (100-P5, P27). */
+@media (min-width: 700px) {
+  .dialog--centred:has(.place-tiles) {
+    inline-size: min(var(--popup-width-max), 100%);
+  }
+}

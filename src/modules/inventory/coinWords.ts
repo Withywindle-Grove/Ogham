@@ -26,7 +26,7 @@ export interface Denomination {
   valueInBase?: number;
 }
 
-const NO_COIN = 'No coin';
+export const NO_COIN = 'No coin';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const whole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -92,7 +92,12 @@ export function worthWords(denominations: readonly Denomination[], coin: Denomin
  * is no purse: it never reads empty while it holds coin.
  */
 export function coinLine(denominations: readonly Denomination[], purse: unknown): string {
-  if (!isRecord(purse)) return NO_COIN;
+  return coinParts(denominations, purse).join(', ') || NO_COIN;
+}
+
+/** The coin line's parts, one a coin held, in the order of `denominations`: none for a purse that holds nothing. */
+export function coinParts(denominations: readonly Denomination[], purse: unknown): string[] {
+  if (!isRecord(purse)) return [];
   const listed = new Map<string, Denomination>();
   for (const coin of denominations) if (!listed.has(coin.key)) listed.set(coin.key, coin);
   const parts: string[] = [];
@@ -103,7 +108,7 @@ export function coinLine(denominations: readonly Denomination[], purse: unknown)
   for (const [key, amount] of Object.entries(purse)) {
     if (!listed.has(key) && whole(amount) && amount > 0) parts.push(`${count(amount)} ${key}`);
   }
-  return parts.length > 0 ? parts.join(', ') : NO_COIN;
+  return parts;
 }
 
 /**

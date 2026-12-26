@@ -15,10 +15,11 @@ const SIZES = [
   { name: 'phone', width: 375, height: 812 },
 ] as const;
 
-async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark') {
+/** `more`: "&new=player" opens the new Player tab (page 99). */
+async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark', more = '') {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.setViewportSize({ width, height });
-  await page.goto('/layout.html?as=player&p1=1');
+  await page.goto(`/layout.html?as=player&p1=1${more}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -37,7 +38,7 @@ async function gaps(scope: Locator) {
 
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
-    // Purpose 1.
+    // Purpose 1. It goes with #1850: the new page's pop-up (99-P21, 100-P26) has no labelled lines.
     test(`At hand's light pop-up: its labelled lines 8 px apart (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme);
       // The light's own tile, beside the level (79-11, la-5).
@@ -49,7 +50,7 @@ for (const size of SIZES) {
 
     // Purpose 2.
     test(`a status's pop-up: Source and Set by 8 px apart (${size.name}, ${scheme})`, async ({ page }) => {
-      await openPlayer(page, size.width, size.height, scheme);
+      await openPlayer(page, size.width, size.height, scheme, '&new=player');
       await page.getByRole('button', { name: /^Chilled, .*Details$/ }).first().click();
       const sheet = page.getByRole('dialog', { name: 'Chilled' }).locator('.status-sheet');
       await expect(sheet.locator('.book-line')).toHaveCount(1);
@@ -89,7 +90,8 @@ for (const size of SIZES) {
 }
 
 // Purpose (review of PR 713, nit 7; frame 70's `.pop .sh`): in a pop-up, a book sub-heading has 12 px above it and
-// 4 px under it, after a labelled line or after a list, as the frame draws, not 20 and 12.
+// 4 px under it, after a labelled line or after a list, as the frame draws, not 20 and 12. It reads today's Details: the
+// new page's class page (99-P12) has no sub-heading here, so #1850 must open another pop-up for this rule.
 for (const size of SIZES) {
   test(`a class's entry pop-up: 12 px over each sub-heading and 4 px under it (${size.name})`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });

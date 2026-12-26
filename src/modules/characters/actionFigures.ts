@@ -11,6 +11,7 @@ import { isOtherFaces, lowFaces, onScale, successChance, type SkillChance } from
 import { signed } from './explain.ts';
 import { columnKinds } from './modifierColumns.ts';
 import { everySkill, skillOdds, skillsOf } from './play.ts';
+import { withTyped, type TypedFigures } from './typedFigures.ts';
 
 /** What the figures are read from: a character as `characterFigures` (app/fromSetting.ts) works them out. */
 export interface ActionCharacter {
@@ -21,6 +22,8 @@ export interface ActionCharacter {
   klass: Record<string, unknown> | null;
   race: Record<string, unknown> | null;
   filled: Filled;
+  /** What is typed over them in Edit (#1846). */
+  typed?: TypedFigures;
   bests: Readonly<Record<string, BestFill>>;
 }
 
@@ -61,7 +64,7 @@ const EVERYONES: Origin = { from: null, classSkill: null, score: null };
 
 /** An action's own chance for a character, on its own scale; `unread` where it can't be told: the score's row not known, or a chance the pack writes that this scale can't read. */
 function ownValue(own: Record<string, unknown>, character: ActionCharacter, rulesSets: readonly Record<string, unknown>[]): { value: number | null; unread: boolean; origin: Origin } {
-  const { value, best, from, unread } = skillFigure(own, character, character.filled);
+  const { value, best, from, unread } = skillFigure(own, character, withTyped(character.filled, character.typed));
   const classSkill = best?.classSkills.find((s) => s.code === best.classCounted)?.name ?? null;
   const origin: Origin = { from: classSkill ? null : from, classSkill, score: null };
   const ability = abilityColumnOf(own);
@@ -100,12 +103,14 @@ function readFigure(action: RuleAction, character: ActionCharacter, rulesSets: r
     const figure = kept === null ? null : figureOf(chance, skillOdds(kept, scale.die, scale.rollMode).shown);
     return { figure, cannot: !unread && (value === null || chance?.hits === 0) ? 'nought' : null, origin };
   }
-  const skills = skillsOf(character.filled, character.klass, {}, rulesSets, { race: character.race, raceRef: character.raceRef, bests: character.bests });
+  const skills = skillsOf(character.filled, character.klass, {}, rulesSets, { race: character.race, raceRef: character.raceRef, bests: character.bests, ...(character.typed ? { typed: character.typed } : {}) });
   const skill = everySkill(skills).find((s) => s.code === action.skill);
   if (!skill) return { figure: null, cannot: 'skill', origin: EVERYONES };
   const figure = figureOf(skill.chance, skill.shown);
   const listed = Object.assign({}, ...rulesSets) as { skills?: unknown };
   const def = skill.group === 'everyone' && Array.isArray(listed.skills) ? listed.skills.find((s: unknown): s is Record<string, unknown> => isRecord(s) && s.id === skill.code) : undefined;
+  // A figure typed in Edit comes from nobody's rules.
+  if (skill.given !== undefined) return { figure, cannot: !figure && skill.chance?.hits === 0 ? 'nought' : null, origin: EVERYONES };
   const classSkill = skill.fromClass?.name ?? null;
   const from = classSkill ? null : def ? skillFigure(def, character, character.filled).from : 'class';
   return { figure, cannot: !figure && skill.chance?.hits === 0 ? 'nought' : null, origin: { from, classSkill, score: null } };

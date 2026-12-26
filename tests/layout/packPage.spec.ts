@@ -140,7 +140,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // Purpose 2: a row and a bag's head open today's pop-up over the page; the bag's holds the same rows.
+      // Purpose 2: a row and a bag's head open the one pop-up over the page (packPopUp.spec.ts holds its layout).
       test('the pop-ups of a thing and of a bag', async ({ page }) => {
         await openPage(page, packed('1'));
         await page.locator('.pack-page .thing-row__open').filter({ hasText: 'Waterskin' }).click();
@@ -149,7 +149,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
         await page.keyboard.press('Escape');
         await page.getByRole('button', { name: /^Backpack holds/ }).click();
-        await expect(page.getByRole('dialog', { name: 'Backpack' }).locator('.thing-row')).toHaveCount(4);
+        await expect(page.getByRole('dialog', { name: 'Backpack' }).getByRole('button', { name: 'Empty Backpack' })).toBeVisible();
         await save(page, `pack-page-bag-${at}`, false);
         await clean(page);
       });
