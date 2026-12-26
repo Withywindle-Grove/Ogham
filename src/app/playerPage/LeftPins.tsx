@@ -2,24 +2,21 @@
 // 99, 99-P1, P2, Q2): spells first, then abilities, each kind in the player's own order. An ability stands here when it
 // has uses, or an act of its own (turning the undead); which pins those are is `placePins`' to say.
 import { useState, type ComponentProps } from 'react';
-import { runCommand } from '../../core/commands.ts';
 import { itemPowerUsesWords } from '../../modules/characters/itemPowers.ts';
 import { placePins } from '../../modules/characters/pinPlaces.ts';
-import { noPlayRow, useAbility, type LimitedAbility } from '../../modules/characters/playState.ts';
+import { noPlayRow, type LimitedAbility } from '../../modules/characters/playState.ts';
 import { blocksOfRead, tablesOf } from '../../modules/expedition/placeRules.ts';
 import { ABILITY_ROLL_LINE, AbilityRollWords, RollFigure } from '../../ui/AbilityRoll.tsx';
-import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Embers } from '../../ui/Embers.tsx';
 import { HandRow } from '../../ui/HandRow.tsx';
-import { sayFailed, tappedButton } from '../../ui/onScreen.ts';
+import { tappedButton } from '../../ui/onScreen.ts';
 import { SortableList } from '../../ui/SortableList.tsx';
-import { useToast } from '../../ui/ToastHost.tsx';
 import { pinnedSpellsOf, usePinnedSpells, type PinnedSpellsInput, type PinnedSpellView } from '../player/PinnedSpells.tsx';
 import { EntryPinStar, traitsWithUses, type PlayerTraits } from '../player/PlayerTraits.tsx';
-import { registry } from '../services.ts';
 import { PowerSheet } from '../SpellSheet.tsx';
 import { turningFor, TurnSheet, TurnTargets } from '../turnUndead.tsx';
 import { faceWords } from '../WeaponInHand.tsx';
+import { useAbilityUses } from './abilityUses.tsx';
 import { usePinOrder } from './usePinOrder.tsx';
 
 /** What the page knows of the character's abilities, as today's list of them takes it. */
@@ -80,7 +77,7 @@ export function LeftPins({ db, user, spells, abilities }: Props) {
               />
             ) : (
               // A class's and a kindred's ability of one name share a pin: a row each, under the one place in the order.
-              <div className="player-left__rows">{powers.flatMap((a, at) => (a.name === key ? [<PowerRow key={at} power={a} spent={power.spentOf(a)} onUse={() => void power.use(a)} onOpen={() => power.open(a)} />] : []))}</div>
+              <div className="player-left__rows">{powers.flatMap((a, at) => (a.name === key ? [<PowerRow key={at} power={a} spent={power.spentOf(a)} onUse={() => power.use(a)} onOpen={() => power.open(a)} />] : []))}</div>
             )
           }
         />
@@ -145,29 +142,18 @@ function PowerRow({ power, spent, onUse, onOpen }: { power: LimitedAbility; spen
 /** An ability's Use, from its row and its pop-up alike, and that pop-up (the Magic tab's one for a power). */
 function useLeftPowers({ db, user, spells, abilities, moves }: Props & { moves: ReturnType<typeof usePinOrder>['moves'] }) {
   const { setting, figures, character, play, onChanged } = spells;
-  const toast = useToast();
-  const blocked = useBlockedSheet();
+  const uses = useAbilityUses({ db, user, character, play, onChanged });
   const [shown, setShown] = useState<{ name: string; from: LimitedAbility['from'] } | null>(null);
   const power = shown && traitsWithUses(figures, character.level, abilities.more ?? []).find((a) => a.name === shown.name && a.from === shown.from);
   const spentOf = (a: LimitedAbility) => Math.min(a.uses, play.usesSpent[a.name] ?? 0);
 
-  async function mark(a: LimitedAbility, spent: number, button: Element | null): Promise<boolean> {
-    const result = await runCommand(registry, db, user, useAbility, { character, ability: a.name, spent, of: a.uses });
-    if (result.ok) onChanged();
-    else sayFailed(blocked.explain, toast, result.message, button);
-    return result.ok;
-  }
-
   /** One more spent, at once; the marks show it. With none left it says when they come back (hard rule 10). */
-  async function use(a: LimitedAbility) {
-    const button = tappedButton();
+  function use(a: LimitedAbility) {
     const spent = spentOf(a);
     const per = a.refill.trim();
-    if (spent >= a.uses) return blocked.explain(`No uses of ${a.name} left.`, per ? `They come back each ${per}.` : 'Your GM says when they come back.', button);
+    if (spent >= a.uses) return uses.explain(`No uses of ${a.name} left.`, per ? `They come back each ${per}.` : 'Your GM says when they come back.', tappedButton());
     setShown(null);
-    // The first one makes the character's play row, and the log has no Undo on a line that made a row: its toast has it.
-    const first = noPlayRow(play);
-    if ((await mark(a, spent + 1, button)) && first) toast({ text: `Used ${a.name}, ${a.uses - spent - 1} of ${a.uses} left`, onUndo: () => void mark(a, spent, null) });
+    void uses.mark(a.name, spent + 1, a.uses);
   }
 
   const ofBook = power && (power.from === 'class' || power.from === 'race') ? power.from : null;
@@ -197,11 +183,11 @@ function useLeftPowers({ db, user, spells, abilities, moves }: Props & { moves: 
           countInWords
           back={power.refill.trim() ? `back each ${power.refill.trim()}` : ''}
           moves={moves(power.name, power.name)}
-          onUse={() => void use(power)}
+          onUse={() => use(power)}
           onClose={() => setShown(null)}
         />
       )}
-      {blocked.sheet}
+      {uses.sheet}
     </>
   );
   return { spentOf, use, open: (a: LimitedAbility) => setShown({ name: a.name, from: a.from }), popUps };

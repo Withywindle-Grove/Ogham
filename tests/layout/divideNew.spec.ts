@@ -1,5 +1,5 @@
 // Divide on the new Pack tab (#1882; docs/specs/pack-tab.md, PKT9; page 100, frames 100-P20, Q20), the app's own screen on
-// the layout page (`?new=divide&coin=1&divided=…`, src/testing/layoutDivide.ts), in light and dark. In plain words:
+// the layout page (`?new=pack&coin=1&divided=…`, src/testing/layoutDivide.ts), in light and dark. In plain words:
 //   1. The line at the top is level with the ✕. The circles stand at the right in columns, on a phone under the name.
 //      A marked circle does not look like the others, and marking one moves nothing.
 //   2. Two and eight who share, long names, 999, larger text, no coin, coin alone and an empty stash keep inside the
@@ -21,11 +21,11 @@ const SIZES = [
 ] as const;
 
 async function openDivide(page: Page, flag: string) {
-  await page.goto(`/layout.html?as=player&new=divide&coin=1&divided=${flag}`);
+  await page.goto(`/layout.html?as=player&new=pack&coin=1&divided=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Pack');
   await page.getByRole('button', { name: /^Party Stash/ }).click();
-  await page.getByRole('region', { name: 'Party Stash' }).getByRole('button', { name: 'Divide' }).click();
+  await page.getByRole('dialog', { name: 'Party Stash' }).getByRole('button', { name: 'Divide' }).click();
   const sheet = page.getByRole('dialog', { name: 'Divide the stash' });
   await expect(sheet.locator('.divide-stash__coin')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -116,11 +116,11 @@ for (const scheme of ['light', 'dark'] as const) {
 
       // Purpose 5.
       test('a stash that can’t be read', async ({ page }) => {
-        await page.goto('/layout.html?as=player&new=divide&coin=1&divided=six');
+        await page.goto('/layout.html?as=player&new=pack&coin=1&divided=six');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
         await openTab(page, 'Pack');
         await page.getByRole('button', { name: /^Party Stash/ }).click();
-        const stash = page.getByRole('region', { name: 'Party Stash' });
+        const stash = page.getByRole('dialog', { name: 'Party Stash' });
         await expect(stash.getByRole('button', { name: 'Divide' })).toBeVisible();
         await page.evaluate(() => (window as unknown as { purseUnread: () => void }).purseUnread());
         await stash.getByRole('button', { name: 'Divide' }).click();

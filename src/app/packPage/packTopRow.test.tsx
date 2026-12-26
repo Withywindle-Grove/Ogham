@@ -146,12 +146,14 @@ describe('the Pack tab’s top row (#1874)', () => {
     expect(screen.queryByRole('group', { name: 'Equipment' })).toBeNull();
   });
 
-  // Purpose: the portrait opens the Player tab; Stash opens the stash's screen, whose way back returns to this page.
-  it('goes to the Player tab, and to the stash and back', async () => {
+  // Purpose: the portrait opens the Player tab; Stash opens the Party Stash over this page, and its ✕ comes back to it.
+  it('goes to the Player tab, and opens the stash over the page', async () => {
     const user = await open();
     await user.click(tile('Party Stash'));
-    await user.click(await screen.findByRole('button', { name: /pack$/ }));
-    await waitFor(() => expect(top()).not.toBeNull());
+    const stash = await screen.findByRole('dialog', { name: 'Party Stash' });
+    expect(top()).not.toBeNull();
+    await user.click(within(stash).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     await user.click(tile(`${P1_CHARACTER}, open the Player tab`));
     await waitFor(() => expect(document.querySelector('.player__tab:not([hidden]) .pack-top')).toBeNull());
   });
@@ -184,13 +186,17 @@ describe('the GM on the Pack page (#1874)', () => {
   });
 
   // Purpose (hard rule 5): "Whose pack" opens this page with the truth of an unknown thing, where the player's own and the
-  // GM's view draw a plain one (packPage.test.tsx); its Stash goes to the Party Stash, and the row of names stays.
+  // GM's view draw a plain one (packPage.test.tsx); the row's Party Stash opens the stash over it, and closing that goes back to the same character.
   it('opens this page from Whose pack, with the true icon of an unknown wand', async () => {
     const user = await open({ as: 'whose', flag: 'marks' });
     expect(icon('Pale stick')).toBe(icon('Wand of reeds'));
-    await user.click(tile('Party Stash'));
-    await waitFor(() => expect(top()).toBeNull());
-    expect(within(await whoseRow()).getByRole('button', { name: 'Party Stash' }).getAttribute('aria-pressed')).toBe('true');
+    const pressed = async (name: string) => within(await whoseRow()).getByRole('button', { name }).getAttribute('aria-pressed');
+    await user.click(within(await whoseRow()).getByRole('button', { name: 'Party Stash' }));
+    const stash = await screen.findByRole('dialog', { name: 'Party Stash' });
+    expect(await pressed('Party Stash')).toBe('true');
+    await user.click(within(stash).getByRole('button', { name: 'Close' }));
+    expect(await pressed(P1_CHARACTER)).toBe('true');
+    expect(top()).not.toBeNull();
   });
 
   // Purpose: from "Whose pack" the charges of a thing the GM hands out are asked for at once.

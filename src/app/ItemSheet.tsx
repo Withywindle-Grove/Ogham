@@ -284,6 +284,8 @@ export function ItemSheet(props: ItemSheetProps) {
   const gmTruth = isGm(user, campaign.id);
   const gmHere = gmTruth && view === null;
   const [editingLook, setEditingLook] = useState(false);
+  // In the Party Stash (#1881): how many of a stack Take takes; all of it until − or + is tapped.
+  const [taking, setTaking] = useState<number | null>(null);
   const unidentified = line.identified === false;
   // The GM's own sheet outside the view reads the true name, "Players see: …" under it (K22g, 4; ⚑ 10, the driver's call).
   const title = shownName(gmHere && unidentified && entry ? entry.name : line.name);
@@ -788,6 +790,27 @@ export function ItemSheet(props: ItemSheetProps) {
   );
   /** The Pack tab's parts of the one pop-up (#1875; 100-P5 to P8, P27). */
   const packPart = (at: PlaceRow): PackPart => {
+    const part = ownPackPart(at);
+    return at.stash ? { ...part, ...stashPart(at, at.stash.onTake) } : part;
+  };
+  /** In the Party Stash (#1881; 100-P18): the − and + say how many to take and change nothing by themselves; nothing is emptied or moved there. */
+  const stashPart = (at: PlaceRow, onTake: ((qty: number) => void) | null): Partial<PackPart> => {
+    const stack = stackable(line) && line.qty > 1;
+    const qty = Math.min(taking ?? line.qty, line.qty);
+    const said = (n: number) => n.toLocaleString('en');
+    const limit = (side: 'min' | 'max') => blocked.explain(side === 'min' ? 'One is the fewest.' : `The stash has ${said(line.qty)}.`, '', tappedButton());
+    const each = at.total / line.qty;
+    const weight = stack && Number.isInteger(each) ? `${said(each)} each, ${said(at.total)} in all` : isContainer(line) && weighsEmpty ? `${said(at.total)}, ${said(weighsEmpty)} empty` : said(at.total);
+    return {
+      count: stack && onTake && <Stepper label={title} value={qty} min={1} max={line.qty} onChange={setTaking} onLimit={limit} />,
+      ...(isContainer(line) ? {} : { counted: stack && (onTake ? `of ${said(line.qty)}` : `${said(line.qty)} in the stash`) }),
+      ownWeight: at.total > 0 ? { label: capitalised(at.weightWord), value: weight } : null,
+      onEmpty: null,
+      places: [],
+      onTake: onTake && (() => onTake(qty)),
+    };
+  };
+  const ownPackPart = (at: PlaceRow): PackPart => {
     const each = at.total / line.qty;
     const weighs = at.total === 0 ? '' : `, ${at.weightWord} ${Number.isInteger(each) ? `${each.toLocaleString('en')} each` : `${at.total.toLocaleString('en')} in all`}`;
     const oneFewer = () => blocked.explain('One is the fewest.', 'To be rid of it, Drop it.', tappedButton());
@@ -830,7 +853,7 @@ export function ItemSheet(props: ItemSheetProps) {
         </>
       ),
       conditions: (line.conditions ?? []).length > 0 && (
-        <ThingConditions marks={line.conditions ?? []} rules={at.thingRules} setting={at.setting} links={links} busy={busy} onEnd={may ? (mark) => void endIt(mark) : null} />
+        <ThingConditions marks={line.conditions ?? []} rules={at.thingRules} setting={at.setting} links={links} busy={busy} onEnd={may && !at.stash ? (mark) => void endIt(mark) : null} />
       ),
       places: (may ? popUpPlaces(line, lines, mode, { carrier, rules }) : []).map((place) => ({
         key: place.kind === 'container' ? place.line.id : place.kind,
@@ -888,9 +911,9 @@ export function ItemSheet(props: ItemSheetProps) {
           changed={patchLines}
           source={source}
           onPutAway={may && page.inHand ? () => (busy ? undefined : putAway()) : null}
-          onAlter={may && place ? () => (busy ? undefined : setConditionsOpen(true)) : null}
+          onAlter={may && place && !place.stash ? () => (busy ? undefined : setConditionsOpen(true)) : null}
           onGive={may ? () => (busy ? undefined : setMoving('give')) : null}
-          onDrop={may ? () => (busy ? undefined : stackable(line) && line.qty > 1 ? setMoving('drop') : onMove(line.qty, null, 'drop')) : null}
+          onDrop={may && !place?.stash ? () => (busy ? undefined : stackable(line) && line.qty > 1 ? setMoving('drop') : onMove(line.qty, null, 'drop')) : null}
           onClose={onClose}
         />
         {moveSheet}

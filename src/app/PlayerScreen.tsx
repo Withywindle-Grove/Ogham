@@ -79,6 +79,7 @@ import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
 import { KeptTab, ShownOnly } from './player/KeptTab.tsx';
 import { playerFigures } from './player/playerFigures.ts';
 import { CampaignGone, CatchingUpSay, PlayerStateLine, useCatchingUpSay } from './player/PlayerStates.tsx';
+import { BookUses } from './playerPage/abilityUses.tsx';
 import { ExperienceSheet } from './playerPage/ExperienceSheet.tsx';
 import { PackPage } from './packPage/PackPage.tsx';
 import { PlayerPage, type PlayerPageData } from './playerPage/PlayerPage.tsx';
@@ -540,10 +541,10 @@ export function PlayerScreen({
   // The Scene's notices (#1689): the player's own, and in the GM's view that player's. None for the GM's own character:
   // the GM sent the hooks, and can put none away.
   const onScene = tab === 'scene' && (view ? view.player !== null : !isGm(user, campaign.id));
-  // The new Player tab and the new Pack tab hold them too, behind the banner: they draw no tile of one. The stash's own
-  // screen is today's until #1881.
-  const packPage = newPack && !stashOpen;
-  const onPage = tab === 'player' ? newPage : tab === 'pack' && packPage;
+  // The new Player tab and the new Pack tab hold them too, behind the banner: they draw no tile of one.
+  // Today's screen of the stash has its own top row; the new Pack page opens the stash over itself (#1881).
+  const stashScreen = tab === 'pack' && stashOpen && !newPack;
+  const onPage = tab === 'player' ? newPage : tab === 'pack' && newPack;
   const noticing = onScene || (onPage && (view ? view.player !== null : !isGm(user, campaign.id)));
   // The vote (#1686): a player's own on every tab, for the "!"; in the GM's view of a player, on the Scene.
   const party = useMemo(() => (storeTime ? { members: storeTime.members, marchers: storeTime.marchers } : null), [storeTime]);
@@ -747,7 +748,7 @@ export function PlayerScreen({
     // A tablet and a PC at the campaign's top level (mpd-1, mpd-2; frames 89-D1, 89-D3): the Menu bar. ≡ opens the
     // drawer, its Sections the tabs, then Log; Notices beside ≡; the name, the kindred and the title in the middle on
     // every tab, so the bar never changes between them; Messages at the right. A sub-screen keeps its own (mpd-6).
-    if (bar && sections && !(tab === 'pack' && stashOpen)) {
+    if (bar && sections && !stashScreen) {
       // Notices beside ≡ (mpd-3). In the GM's view (page 32) its way back in words, "‹ Players", comes first (the
       // driver's ruling on #1168, citing mpd-6); Notices stays, as the view's notices hold the player-only actions
       // the GM is told about (pg32-6).
@@ -765,7 +766,7 @@ export function PlayerScreen({
     }
     // On the stash's screen (K11, PK4): the bar reads "Party Stash"; its way back, in words, returns to the pack:
     // "‹ Wren’s pack", on a phone too, in ≡'s place (fx3-8, frame 77-F1); in the GM's view too (ff-10), before its bar.
-    if (tab === 'pack' && stashOpen) {
+    if (stashScreen) {
       return <TopRow back={`${possessive(character.name)} pack`} worded onBack={() => setStashOpen(false)} menuLabel="Character options" drawer={campaign.name} title="Party Stash" logTab standard catchingUp={pill} />;
     }
     // The GM's view (page 32, M3c, M3j): "‹ Players" at the left (in ≡'s place on a phone), the same title, and the
@@ -1022,7 +1023,7 @@ export function PlayerScreen({
 
   return (
     <SpendSheetHost value={spendSheet.open}>
-    <section className={wide ? (tab === 'scene' || current === 'magic' || (newPage && current === 'player') || (packPage && current === 'pack') ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
+    <section className={wide ? (tab === 'scene' || current === 'magic' || (newPage && current === 'player') || (newPack && current === 'pack') ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
       {/* The new Pack tab's ⋯ holds Messages itself. */}
       <DrawerMessages.Provider value={onPage && tab === 'player' && own && messaging ? <MessagesItem /> : null}>{top}</DrawerMessages.Provider>
       {/* The phone's tab bar (and a phone on its side's tab row); a tablet and a PC change tab from the drawer (mpd-1, mpd-2). */}
@@ -1129,7 +1130,7 @@ export function PlayerScreen({
                     asPlayer: !!view,
                     onCoinChanged: sheetChanged,
                   },
-                  sheet: { ...sheetProps, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) },
+                  sheet: { ...sheetProps, usesOnPage: play ? (of) => <BookUses db={db} user={user} character={character} play={play} onChanged={() => playChanged()} {...of} /> : undefined, itemPowers, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) },
                   readAgain,
                   onOpenScene: goToScene,
                   onOpenPack: () => select('pack'),
@@ -1213,7 +1214,7 @@ export function PlayerScreen({
         )}
         {drawn.has('pack') && (
           <KeptTab shown={current === 'pack' && !lineAlone}>
-          {packPage ? (
+          {newPack ? (
             <>
               <PlayerPageHeader data={{ ...headerData, header: packHeader }} />
               {/* The find card stands above the page, as on the other tabs. */}
@@ -1226,10 +1227,8 @@ export function PlayerScreen({
                 stored={storedPack}
                 light={lightView}
                 onPlayer={() => select('player')}
-                onStash={() => {
-                  setStashOpen(true);
-                  window.scrollTo?.({ top: 0 });
-                }}
+                stashOpen={stashOpen}
+                onStash={setStashOpen}
                 finds={finds?.entries ?? []}
                 toNew={packToNew}
                 onToNew={() => setPackToNew(false)}
@@ -1272,7 +1271,7 @@ export function PlayerScreen({
         </KeptTab>
       )}
       </SheetScope.Provider>
-      {wide && drawn.has('pack') && !packPage && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
+      {wide && drawn.has('pack') && !newPack && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
     </section>
     </SpendSheetHost>
   );

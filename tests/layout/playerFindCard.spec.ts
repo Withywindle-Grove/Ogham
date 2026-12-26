@@ -31,6 +31,50 @@ const head = (page: Page) => page.locator('.player-page__top');
 const card = (page: Page) => page.locator('.find-card').first();
 const arrives = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { __findArrives: (n: string) => Promise<void> }).__findArrives(n), name);
 
+/**
+ * What the page did from now on, for the words of a failed check: each frame in which something moved (the scroll, how
+ * far the page can scroll, the tops of the head and the eye's row, the card's height), and each scroll the app made.
+ * A browser that only runs on GitHub (WebKit) shows its reason in no other way.
+ */
+async function scrollStory(page: Page): Promise<() => Promise<string>> {
+  await page.evaluate(() => {
+    const lines: string[] = [];
+    (window as unknown as { __story: string[] }).__story = lines;
+    const start = performance.now();
+    const topOf = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().top.toFixed(1) ?? 'none';
+    const facts = () => {
+      const el = document.scrollingElement!;
+      return `scroll ${window.scrollY.toFixed(1)} of ${el.scrollHeight - el.clientHeight}, head ${topOf('.player-page__top')}, row ${topOf('[data-eye]')}, card ${document.querySelector('.find-card')?.getBoundingClientRect().height.toFixed(1) ?? 'none'}`;
+    };
+    const say = (what: string) => lines.push(`${(performance.now() - start).toFixed(0)} ms, ${what}: ${facts()}`);
+    const native = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+    Object.defineProperty(Element.prototype, 'scrollTop', {
+      configurable: true,
+      get() {
+        return native.get!.call(this) as number;
+      },
+      set(to: number) {
+        say(`the app sets ${(this as Element).tagName} to ${to}, before`);
+        native.set!.call(this, to);
+        say('after');
+      },
+    });
+    let last = '';
+    const frame = () => {
+      const now = facts();
+      if (now !== last) say('a frame');
+      last = now;
+      requestAnimationFrame(frame);
+    };
+    frame();
+  });
+  return async () => {
+    // A little longer: a move that comes a moment after the card is told too.
+    await page.waitForTimeout(300);
+    return (await page.evaluate(() => (window as unknown as { __story: string[] }).__story)).join('\n');
+  };
+}
+
 test.describe('the find card on the Player tab (K18c)', () => {
   for (const theme of ['light', 'dark'] as const) {
     // Purpose 1.
@@ -91,11 +135,12 @@ test.describe('the find card on the Player tab (K18c)', () => {
         rows[0]?.setAttribute('data-eye', '');
       });
       const target = page.locator('[data-eye]');
+      const story = await scrollStory(page);
       const was = (await target.boundingBox())!;
       await arrives(page, 'Silver key');
       await expect(card(page).getByText('Silver key')).toBeVisible();
       const now = (await target.boundingBox())!;
-      expect(Math.abs(now.y - was.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(now.y - was.y), `the row stood at ${was.y}, now at ${now.y}. ${await story()}`).toBeLessThanOrEqual(1);
     });
   }
 });

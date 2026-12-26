@@ -10,6 +10,9 @@ export type EmberKind = 'arcane' | 'divine' | 'plain' | null;
 /** The most embers drawn one by one: past it, one ember and one ring carry the counts ("×98 ×1"), as `UsePips` do. */
 const EMBERS_ONE_BY_ONE = 5;
 
+/** Whether so many uses show as counts ("×98 ×1"), not mark by mark. */
+export const embersAsCounts = (of: number): boolean => of > EMBERS_ONE_BY_ONE;
+
 /**
  * **Embers** (loop 9a, RC-5; mt-23, mt-25; frames 84-L1 and 84-M, approved 2026-12-10): the marks for castings left
  * today on the Magic tab. A casting left is a glowing ember in the caster chip's colour (blue arcane, gold divine; the
@@ -25,7 +28,7 @@ const EMBERS_ONE_BY_ONE = 5;
 export function Embers({ left, spent, kind, size = 'small', said, of }: { left: number; spent: number; kind: EmberKind; size?: 'small' | 'large'; said?: string; of?: number }) {
   const lit = Math.max(0, left);
   const cold = Math.max(0, spent);
-  const many = (of ?? lit + cold) > EMBERS_ONE_BY_ONE;
+  const many = embersAsCounts(of ?? lit + cold);
   const ember = (key: string) => <span key={key} className="embers__ember" />;
   const ring = (key: string) => <span key={key} className="embers__spent" />;
   const marks = (

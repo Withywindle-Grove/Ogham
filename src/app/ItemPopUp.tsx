@@ -64,6 +64,8 @@ export interface PackPart {
   places: readonly PlaceTile[];
   /** The conditions on the thing, as rows (#1877; 100-P9); null for none. */
   conditions: ReactNode;
+  /** Take, in the Party Stash (#1881; 100-P18); null everywhere else, and where nobody takes. */
+  onTake?: (() => void) | null;
 }
 
 export function ItemPopUp({
@@ -160,9 +162,10 @@ export function ItemPopUp({
       }
       condition={onAlter && <StackedButton icon="anvil-impact" label="Alter condition" aria-label={`Alter condition of ${name}`} aria-haspopup="dialog" onClick={onAlter} />}
       foot={
-        (onPutAway || onGive || onDrop) && (
+        (onPutAway || pack?.onTake || onGive || onDrop) && (
           <StackedGroup>
             {onPutAway && <StackedButton icon="knapsack" label="Put away" aria-label={`Put away ${name}`} onClick={onPutAway} />}
+            {pack?.onTake && <StackedButton icon="knapsack" label="Take" aria-label={`Take ${name}`} onClick={pack.onTake} />}
             {onGive && <StackedButton icon="open-palm" label="Give" aria-label={`Give ${name}`} aria-haspopup="dialog" onClick={onGive} />}
             {onDrop && <StackedButton icon="drop-weapon" label="Drop" aria-label={`Drop ${name}`} onClick={onDrop} />}
           </StackedGroup>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The new Divide (#1882; docs/specs/pack-tab.md, PKT9; page 100, 100-P20, approved 2026-12-22), opened from the app's own
-// stash behind the switch in the address, on the stand-in database. Invented coins, names and things only (hard rule 2).
+// Party Stash on the new Pack tab (#1881), on the stand-in database. Invented coins, names and things only (hard rule 2).
 // Purposes:
 //   1. Everyone in play has a circle on each thing, the Down too, the archived, the unapproved and the dead not.
 //   2. The line at the top says what each gets and what stays, for two and for eight.
@@ -38,7 +38,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.removeItem('grimoire.packOpen');
-  window.history.replaceState(null, '', '/?new=divide');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   online(true);
 });
@@ -95,7 +95,7 @@ async function openDivide() {
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await openTab(user, 'Pack');
   await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
-  await user.click(within(await screen.findByRole('region', { name: 'Party Stash' })).getByRole('button', { name: 'Divide' }));
+  await user.click(within(await screen.findByRole('dialog', { name: 'Party Stash' })).getByRole('button', { name: 'Divide' }));
   const sheet = await screen.findByRole('dialog', { name: 'Divide the stash' });
   await waitFor(() => expect(sheet.querySelector('.divide-stash__coin')).toBeTruthy());
   return { user, sheet };
@@ -277,7 +277,7 @@ describe('why Divide can’t', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Pack');
     await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
-    const page = await screen.findByRole('region', { name: 'Party Stash' });
+    const page = await screen.findByRole('dialog', { name: 'Party Stash' });
     world.failTable(table, 'The river took the line');
     await user.click(within(page).getByRole('button', { name: 'Divide' }));
     const sheet = await screen.findByRole('dialog', { name: 'Divide the stash' });

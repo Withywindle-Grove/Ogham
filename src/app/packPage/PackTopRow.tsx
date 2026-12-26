@@ -2,7 +2,7 @@
 // (a tap opens the Player tab), Load, Purse, Stash, Equipment and Add item, the page's one accent.
 //   - Equipment opens Rules and Lists under the row. A phone has Add item under the row, after those two.
 //   - Load opens LoadSheet (#1885), and by armour or with two bands the built levels; Purse the Purse (#1880); Add item its
-//     own pop-up (PackAdd.tsx, #1883), whose Make opens the custom item's form (#1884). Stash opens today's screen until #1881.
+//     own pop-up (PackAdd.tsx, #1883), whose Make opens the custom item's form (#1884). Stash opens the Party Stash (#1881).
 // The GM's own acts stand here too, outside the GM's view of a character: the charges to roll after Add item, and the
 // treasure switch, on the levels' pop-up.
 import { useContext, useEffect, useState } from 'react';

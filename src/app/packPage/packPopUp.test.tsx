@@ -382,6 +382,7 @@ describe('the GM’s rows', () => {
           toNew={false}
           onToNew={() => undefined}
           onPlayer={() => undefined}
+          stashOpen={false}
           onStash={() => undefined}
         />
       </ToastHost>,

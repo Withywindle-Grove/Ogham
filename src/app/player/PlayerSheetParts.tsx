@@ -2,10 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { CharacterSheet, type LevelFigures, type PageFigures, type PinnableRow, type SheetParts, type SheetPins, type StoredSheet } from '../CharacterSheet.tsx';
+import { CharacterSheet, type LevelFigures, type PageFigures, type PinnableRow, type SheetParts, type SheetPins, type StoredSheet, type UsesOnPage } from '../CharacterSheet.tsx';
 import { BookPopUpScope } from '../../ui/Dialog.tsx';
 import type { SheetEditing } from '../playerPage/EditBook.tsx';
 import { PlayerDetails } from './PlayerDetails.tsx';
+import type { LimitedAbility } from '../../modules/characters/playState.ts';
 import type { PartyXpPart } from '../../modules/characters/partyXpRead.ts';
 import type { LastShare } from '../useLastShare.ts';
 import { PlayerLevel } from './PlayerLevel.tsx';
@@ -60,6 +61,8 @@ export function PlayerSheetParts({
   notices = [],
   onPhase,
   pins,
+  usesOnPage,
+  itemPowers,
   traits,
   figures,
   right,
@@ -87,6 +90,10 @@ export function PlayerSheetParts({
   stored?: StoredSheet | null | undefined;
   /** The pins (row P3): a pinned ability or trait leaves the foot's rows' lines, and its pop-up ends with Move up and Move down. */
   pins?: SheetPins | undefined;
+  /** The new Player tab (#2210): an ability's uses on its page in the Abilities book, to tap. */
+  usesOnPage?: UsesOnPage | undefined;
+  /** The new Player tab (#2220): the carried items' powers with uses, for the Abilities book. */
+  itemPowers?: readonly LimitedAbility[] | undefined;
   /**
    * The new Player tab (#1834), in place of the saves', the scores' and Movement's blocks: what draws the sheet's figures
    * into the page's places (null until they are read, with the sheet's "Opening…" or its error).
@@ -128,6 +135,8 @@ export function PlayerSheetParts({
       refreshKey={refreshKey}
       {...(onSaved ? { onSaved } : {})}
       {...(pins ? { pins } : {})}
+      {...(usesOnPage ? { usesOnPage } : {})}
+      {...(itemPowers ? { itemPowers } : {})}
       {...(stored !== undefined ? { stored } : {})}
       host={({ parts, fullSheet, notices: sheetNotices, status, phase, editing }) => (
         <>
