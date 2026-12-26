@@ -12,9 +12,14 @@
  * edits these keys (the item edit writes top-level fields only; the chosen mode is the line's `mode_id`), so nothing a
  * person chose is lost.
  *
+ * And a copy from before the pack split an item's magic bonus out of its plain figure (#2207, BONUS_IN_FIGURE): its
+ * figure holds the bonus already, so the entry's new `magicBonus` would count it a second time. That figure is read
+ * without the bonus.
+ *
  * Not done (a design ruling after the gate, "option 2", the wider rule): a value the pack corrects on any other key
  * the line already has (a damage die) still doesn't reach the item, because the line's key wins.
  */
+import { adjustDice } from '../library/patches.ts';
 
 /** The blocks merged key by key; every other key is the line's alone, as before. */
 export const PLAY_BLOCKS = ['weapon', 'armour'] as const;
@@ -38,7 +43,35 @@ function same(a: unknown, b: unknown): boolean {
  */
 const LINE_ONLY: Readonly<Record<string, readonly string[]>> = { armour: ['baseArmour'] };
 
+/**
+ * The plain figures an old pack could write a magic bonus into, with the sign the bonus has there (#2207): `ac` counts
+ * down, and `base` is in the setting's own direction, so either. A weapon's to-hit has no figure of its own.
+ */
+const BONUS_IN_FIGURE: Readonly<Record<string, Readonly<Record<string, readonly (1 | -1)[]>>>> = {
+  weapon: { damage: [1] },
+  armour: { acBonus: [1], aac: [1], ac: [-1], base: [1, -1] },
+};
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Whether a figure is another with a bonus in it: 2 is 1 with +1, "1d6+1" is "1d6" with +1. */
+function holdsBonus(figure: unknown, plain: unknown, bonus: number): boolean {
+  if (typeof figure === 'number' && typeof plain === 'number') return figure === plain + bonus;
+  if (typeof figure !== 'string' || typeof plain !== 'string') return false;
+  const read = adjustDice(figure, 0);
+  return read !== null && read === adjustDice(plain, bonus);
+}
+
+/**
+ * The keys of the line's block whose figure is the entry's with the entry's magic bonus in it, when the line's block
+ * has no `magicBonus` of its own (#2207). A missing `magicBonus` alone is not enough: an unidentified item's copy never
+ * holds it, and its plain figure stays the line's own (fp-1).
+ */
+function figuresWithBonus(block: string, mine: Record<string, unknown>, theirs: Record<string, unknown>): string[] {
+  const bonus = theirs.magicBonus;
+  if (typeof bonus !== 'number' || bonus === 0 || 'magicBonus' in mine) return [];
+  return Object.entries(BONUS_IN_FIGURE[block] ?? {}).flatMap(([key, signs]) => (signs.some((sign) => holdsBonus(mine[key], theirs[key], sign * bonus)) ? [key] : []));
+}
 
 /** The entry's block without the keys that stay the line's own; null when nothing is left. */
 function entryBlock(block: string, theirs: Record<string, unknown>): Record<string, unknown> | null {
@@ -52,7 +85,8 @@ export interface WithEntryBlocks {
   details: Record<string, unknown>;
   /**
    * The paths that came from the entry ("weapon.modes"; a whole block the line hasn't: "armour"): new keys, and the
-   * ENTRY_ALWAYS keys whose value the entry's replaced or dropped (fp-1).
+   * ENTRY_ALWAYS keys whose value the entry's replaced or dropped (fp-1), and the figures read without the magic bonus
+   * the line's copy had in them (#2207).
    */
   fromEntry: string[];
 }
@@ -61,7 +95,8 @@ export interface WithEntryBlocks {
  * The line's details with the current entry's `weapon` and `armour` blocks under its own, key by key. A line
  * without the block takes the entry's whole; a line whose block isn't an object (or an entry whose isn't) keeps its
  * own. The ENTRY_ALWAYS keys are the entry's (fp-1): its value over the line's when they differ, and gone when the
- * entry's block (which it has) no longer has the key.
+ * entry's block (which it has) no longer has the key. A figure with the entry's magic bonus in it is the entry's too,
+ * so the bonus counts once (#2207).
  * `armour.baseArmour` is never taken from the entry (LINE_ONLY). No entry (a one-off, or one removed from the
  * pack): the line's copy as it is.
  */
@@ -83,7 +118,7 @@ export function withEntryBlocks(details: Record<string, unknown>, entryData: Rec
     if (!isObject(mine)) continue;
     const always = ENTRY_ALWAYS[block] ?? [];
     const added = Object.keys(theirs).filter((key) => !Object.hasOwn(mine, key));
-    const corrected = always.filter((key) => key in mine && key in theirs && !same(mine[key], theirs[key]));
+    const corrected = [...always.filter((key) => key in mine && key in theirs && !same(mine[key], theirs[key])), ...figuresWithBonus(block, mine, theirs)];
     // A key the entry's block no longer has is dropped from the item too (fp-1: read from the current entry).
     const dropped = always.filter((key) => key in mine && !(key in theirs));
     if (added.length === 0 && corrected.length === 0 && dropped.length === 0) continue;
