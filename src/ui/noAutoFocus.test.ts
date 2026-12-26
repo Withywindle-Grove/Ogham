@@ -28,6 +28,9 @@ const FOCUS_CALLS: Record<string, number> = {
   '/src/app/TopRow.tsx': 1,
   // Back to the phone's Log tab when the log closes (slice E): a button.
   '/src/app/PlayerScreen.tsx': 1,
+  // Load's list (#1885): the list itself, when a dropped thing's row went with the focus in it; only after the minus's
+  // tap, never on open and never a field (the pop-up holds none).
+  '/src/app/packPage/LoadSheet.tsx': 1,
   // The emptied screen's line, "You can no longer see this." (pst-11, perf P8): a paragraph (tabindex -1), the one
   // announcement; never a field.
   '/src/app/player/PlayerStates.tsx': 1,

@@ -330,6 +330,8 @@
      outside the tile, so neither moves its words. */
   --tile-fill: var(--page);
   --shadow-tile: 0 2px 6px rgb(0 0 0 / 28%);
+  /* the glow round Load's alert past the limit (#1885; 100-P25) */
+  --alert-glow: 0 0 14px color-mix(in srgb, var(--danger) 55%, transparent);
   --tile-glow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
   --tile-ring: 0 0 0 3px var(--page), 0 0 0 5px var(--ink);
   --tile-height: calc(120px * var(--text-scale, 1));

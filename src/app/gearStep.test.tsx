@@ -6,7 +6,7 @@
 //   The load tier follows the campaign's encumbrance rule: the coin tiers in coin mode, the slot tiers in slot mode,
 //   nothing when the load isn't tracked.
 //   Back keeps the money typed; Decide later puts Gear on the To finish list.
-//   A tap on the burden opens its levels in a pop-up, "Encumbrance" (fx2-15), as on the Player tab (d5-19, 2026-11-20): nothing
+//   A tap on the burden opens Load to read (#1885) in a pop-up, as on the Player tab (d5-19, 2026-11-20): nothing
 //   opens in place under the bar, and closing it returns focus to the burden.
 //   Starting coin (cw-11) starts at the pack's usual; untouched, Next keeps it as "the usual, not rolled" and records no
 //   roll; stepped or typed, it was rolled and the roll is recorded; cleared, the purse starts at 0 (ruled 2026-11-02).
@@ -444,9 +444,9 @@ describe('Gear (cr-14)', () => {
     }
   });
 
-  // Purpose: in the Gear step a tap on the burden opens its levels in a pop-up, not in place (d5-19), and closing it
-  // returns focus to the burden.
-  it('a tap on the burden opens its levels in a pop-up, nothing in place (d5-19)', async () => {
+  // Purpose: in the Gear step a tap on the burden opens Load to read (#1885), with no minus, not in place (d5-19), and
+  // closing it returns focus to the burden.
+  it('a tap on the burden opens Load to read in a pop-up, nothing in place (d5-19)', async () => {
     fenWorld();
     const user = openApp();
     await toGear(user);
@@ -455,11 +455,12 @@ describe('Gear (cr-14)', () => {
     const tier = await screen.findByRole('button', { name: /^Encumbrance: Light, speed 125,/ });
     expect(tier.getAttribute('aria-haspopup')).toBe('dialog');
     await user.click(tier);
-    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
-    expect(within(dialog).getByRole('region', { name: 'Encumbrance by weight' })).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Load' });
+    expect(within(dialog).getByRole('list', { name: 'Levels' })).toBeTruthy();
+    expect(within(within(dialog).getByRole('list', { name: 'What you carry, heaviest first' })).queryAllByRole('button')).toEqual([]);
     expect(document.querySelector('.pack__explain')).toBeNull();
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Encumbrance' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Load' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Gear' })).toBeTruthy();
     expect(document.activeElement).toBe(tier);
   });

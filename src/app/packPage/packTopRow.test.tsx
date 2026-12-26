@@ -102,10 +102,11 @@ describe('the Pack tab’s top row (#1874)', () => {
     expect(names()).toEqual([`${P1_CHARACTER}, open the Player tab`, 'Purse: No coin', 'Party Stash', 'Equipment', 'Add item']);
   });
 
-  // Purpose: until its own ticket each tile opens what today's page opens.
-  it('opens today’s pop-ups from Load, Purse and Add item', async () => {
+  // Purpose: Load opens its own pop-up (#1885; loadSheet.test.tsx); until its own ticket each other tile opens what today's
+  // page opens.
+  it('opens a pop-up from Load, Purse and Add item', async () => {
     const user = await open();
-    for (const [name, dialog] of [[/^Load:/, /^Load|^Encumbrance|^Movement/], [/^Purse:/, /coin$|^Purse/], ['Add item', 'Add item']] as const) {
+    for (const [name, dialog] of [[/^Load:/, 'Load'], [/^Purse:/, /coin$|^Purse/], ['Add item', 'Add item']] as const) {
       await user.click(tile(name));
       await screen.findByRole('dialog', { name: dialog });
       await user.keyboard('{Escape}');

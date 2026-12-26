@@ -50,6 +50,7 @@ import {
 } from "../modules/characters/sheetChanges.ts";
 import { downAtOf } from "../modules/characters/hp.ts";
 import { LoadSummary } from "./LoadSummary.tsx";
+import { hasLoadSheet, LoadSheet } from "./packPage/LoadSheet.tsx";
 import { BURDEN_HEADING } from "../modules/inventory/burdenWords.ts";
 import { PrimeXpTable } from "../ui/creation.tsx";
 import { Embers } from "../ui/Embers.tsx";
@@ -182,6 +183,7 @@ import { saidWithRoll, targetFigure } from "../modules/characters/skillOdds.ts";
 import type { AbilityRoll } from "../modules/library/abilityRoll.ts";
 import { ABILITY_ROLL_LINE, AbilityRollWords, rollRowValue } from "../ui/AbilityRoll.tsx";
 import { usePhone } from "./useWide.ts";
+import type { LoadThings } from "../modules/inventory/loadThings.ts";
 import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
 import { magicSummary, summaryLine } from "../modules/characters/sheetSummaries.ts";
@@ -1015,6 +1017,7 @@ export function CharacterSheet({
         beside={beside}
         worn={worn}
         load={load}
+        loadThings={carried && carried !== "error" ? carried.things : null}
         acOverride={acOverride}
         usesSpent={usesSpent}
         prepared={prepared}
@@ -1249,6 +1252,7 @@ function SheetView({
   beside = false,
   worn = null,
   load = null,
+  loadThings = null,
   acOverride = null,
   usesSpent = {},
   prepared = [],
@@ -1286,6 +1290,8 @@ function SheetView({
   companyName?: string | null;
   /** What they carry, in the campaign's encumbrance mode (null until known): Movement's speed and its load card. */
   load?: CarriedLoad | null;
+  /** What makes the load, for its pop-up (#1885). */
+  loadThings?: LoadThings | null;
   /** The class form switch (eq-8), for a class with forms; under Level. */
   formSwitch?: ReactNode;
   character: SheetCharacter;
@@ -2145,8 +2151,13 @@ function SheetView({
         from={setting!.encumbranceFrom ?? []}
         // The Player screen says the speed once, on the speed card (dec-13 C10): the load's "speed said once".
         speedOnce={!!hosted && speeds.length > 0}
-        // A tap on the burden opens its levels in a pop-up, on the Player tab and the full sheet (tfb-4, frame M2h).
+        // A tap on the burden opens Load to read (#1885), or its levels by armour and with two bands (tfb-4, frame M2h).
         levelsPopUp
+        popUp={
+          loadThings && hasLoadSheet(load!)
+            ? (close) => <LoadSheet load={load} rules={setting!.encumbrance!} things={loadThings} setting={setting!} onClose={close} />
+            : undefined
+        }
       />
     </div>
   );

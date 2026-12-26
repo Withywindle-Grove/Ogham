@@ -87,6 +87,8 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
   const [open, setOpen] = useTabState<string | null>(null);
   // A thing's pop-up opened from its bag's (LR-7b): the bag's stays under it, and closing the thing's comes back to it.
   const [from, setFrom] = useTabState<{ bag: string; thing: string } | null>(null);
+  // A thing's pop-up opened from Load stands alone: its row may be in a bag that is folded.
+  const [alone, setAlone] = useTabState(false);
   const place = useRef<HTMLDivElement | null>(null);
 
   // A thing that leaves the pack while its pop-up is open (the GM's Undo) closes it.
@@ -187,9 +189,11 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
   const fromBag = from !== null && from.thing === open ? from : null;
   const openOnPage = (id: string | null) => {
     setFrom(null);
+    setAlone(false);
     setOpen(id);
   };
-  const rowsOf = (rows: readonly PackTabRow[]) => things(rows.map((r) => r.line), fromBag ? fromBag.bag : open, openOnPage);
+  const rowsOf = (rows: readonly PackTabRow[]) => things(rows.map((r) => r.line), alone ? null : fromBag ? fromBag.bag : open, openOnPage);
+  const aloneLine = alone ? lines.find((l) => l.id === open) : undefined;
   /** What is in a bag, on its pop-up (85-B2): the page's own rows in the bag's order. */
   function insideRows(bag: InventoryLine, inside: InventoryLine[]) {
     const order = (bags.find((b) => b.container.id === bag.id)?.rows ?? []).map((r) => r.line.id);
@@ -230,12 +234,18 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
             coinNew={finds.some((e) => e.kind === 'coin' && e.takenBack === null)}
             onPlayer={onPlayer}
             onStash={onStash}
+            onThing={(line) => {
+              openOnPage(line.id);
+              // A bag's own pop-up is always drawn.
+              setAlone(!bags.some((b) => b.container.id === line.id));
+            }}
             onAdded={() => {
               setOpen(null);
               window.scrollTo?.({ top: 0 });
             }}
             onChanged={onChanged}
           />
+          {aloneLine && things([aloneLine], open, openOnPage, aloneLine.id)}
           <div className="pack-page" ref={place}>
             <h1 className="visually-hidden">{possessive(mine.name)} pack</h1>
             <div className="pack-page__column">

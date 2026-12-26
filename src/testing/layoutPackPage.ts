@@ -8,11 +8,15 @@
 //   &packPage=marks  what a row can say: two kinds of arrow and the bow that fires one, a thing that waits for the GM, a
 //                    thing with a condition, an unknown wand, a tiny thing, a bag with no limit, a mule that is not carried
 //   &packPage=over   100-P29: 100-P1's things and an idol too heavy to move with (#1874)
-// The purse holds 12 gold and 30 silver; `long` 999 of each, `slots` nothing.
+//   &packPage=limit  100-P25: the same idol, gauntlets that raise the limit, and a strength that moves it (#1885)
+//   &packPage=limitlong `long` with those two and a second thing that raises the limit, of a long name (#1885)
+//   &packPage=bare   nothing at all, and an empty purse (#1885)
+// The purse holds 12 gold and 30 silver; `long` 999 of each, `slots` nothing. By weight, each level has a figure for a turn
+// and one for a round, and the setting has a rule named "Encumbrance" (#1885).
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const PACK_PAGE_FLAGS = ['1', 'long', 'slots', 'none', 'armour', 'marks', 'over'] as const;
+export const PACK_PAGE_FLAGS = ['1', 'long', 'slots', 'none', 'armour', 'marks', 'over', 'limit', 'limitlong', 'bare'] as const;
 export type PackPageFlag = (typeof PACK_PAGE_FLAGS)[number];
 export const isPackPageFlag = (flag: string | null): flag is PackPageFlag => PACK_PAGE_FLAGS.some((f) => f === flag);
 
@@ -21,10 +25,29 @@ export const LONG_COAT = 'Quilted coat of the marsh wardens, patched at both elb
 const bag = (capacityCoin: number, capacitySlots: number) => ({ container: { capacityCoin, capacitySlots } });
 const fires = (id: string, name: string) => ({ id, name, draws: { itemId: id } });
 
+const ROUNDS: Record<string, string> = { '120 paces': '120 paces (40 paces)', '80 paces': '80 paces (27 paces)', '40 paces': '40 paces (13 paces)' };
+const ENCUMBRANCE = {
+  id: 'fen-load', title: 'Encumbrance', rulesFor: 'gear',
+  entries: [{ heading: 'What it weighs', source: 'Fen rules p. 21', text: 'All that a walker carries counts, coin and all. The heavier the load, the slower the step.' }],
+};
+
+/** The setting's rules as Load's pop-up reads them (#1885); `moved`: the strength's rows, and a strength of 16. */
+function setLoadRules(world: FakeWorld, actor: Record<string, unknown>, moved: boolean): void {
+  const entry = world.tables.library_entries.find((e) => e.pack_id === 'pack-p1-fen' && e.pack_entry_id === 'fen-rules')!;
+  const data = entry.data as { encumbrance: { coin: { tiers: { movement: string }[] } }; gmReference?: unknown[] };
+  const { coin } = data.encumbrance;
+  const tiers = coin.tiers.map((t) => ({ ...t, movement: ROUNDS[t.movement] ?? t.movement }));
+  const scoreLimit = { ability: 'MUS', table: [{ min: 0, add: -100 }, { min: 9, add: 0 }, { min: 16, add: 50 }] };
+  entry.data = { ...data, encumbrance: { ...data.encumbrance, coin: { ...coin, tiers }, ...(moved ? { scoreLimit } : {}) }, gmReference: [...(data.gmReference ?? []), ENCUMBRANCE] };
+  if (moved) actor.fields = { ...(actor.fields as Record<string, unknown>), MUS: 16 };
+}
+
 export function addPackPage(world: FakeWorld, character: string, flag: PackPageFlag): void {
   const actor = world.tables.actors.find((a) => a.id === character)!;
   const lantern = world.tables.inventory_lines.find((l) => l.id === 'line-p1-lantern')!;
-  const long = flag === 'long';
+  const long = flag === 'long' || flag === 'limitlong';
+  const limit = flag === 'limit' || flag === 'limitlong';
+  setLoadRules(world, actor, limit);
   const marks = flag === 'marks';
   world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.actor_id !== character);
   const line = (id: string, name: string, weight: number | null, more: Record<string, unknown> = {}, bagId: string | null = null) =>
@@ -33,8 +56,9 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
       container_line_id: bagId && `line-pack-${bagId}`, source_pack_id: null, source_entry_id: null, charges_left: null, ...more,
     });
   world.tables.purses = world.tables.purses.filter((p) => p.actor_id !== character);
-  const coins = long ? { gp: 999, sp: 999 } : flag === 'slots' ? {} : { gp: 12, sp: 30 };
+  const coins = long ? { gp: 999, sp: 999 } : flag === 'slots' || flag === 'bare' ? {} : { gp: 12, sp: 30 };
   world.tables.purses.push({ id: 'purse-pack', campaign_id: actor.campaign_id, actor_id: character, location_id: null, coins, version: 1 });
+  if (flag === 'bare') return;
   const worn = { category: 'armour', equipped: true, item_data: { slot: 'armour', armour: { type: 'light' } } };
   const spear = { category: 'weapon', equipped: true };
   const herons = { category: 'gem', item_data: { treasure: true } };
@@ -49,7 +73,9 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
   line('pearls', 'River pearls', null, { ...herons, qty: 6, stack: 20 });
   line('wand', 'Wand of reeds', 4, { category: 'wand', pinned: true, item_data: { charges: { initial: '2d4' } }, charges_left: 3 });
   if (long || flag === 'armour') line('stone', 'The Lady of the Lanterns’ drowned stone', 120, herons);
-  if (flag === 'over') line('idol', 'Bronze idol of the eel mother', 1250, herons);
+  if (flag === 'over' || flag === 'limit') line('idol', 'Bronze idol of the eel mother', 1250, herons);
+  if (limit) line('gauntlets', 'Gauntlets of the heron', 10, { category: 'armour', equipped: true, item_data: { slot: 'worn', carryBonus: 200 } });
+  if (flag === 'limitlong') line('belt', 'Broad belt of the drowned ferrymen, three times mended', 12, { equipped: true, item_data: { slot: 'worn', carryBonus: 999 } });
   if (long) line('rushlights', 'Rushlights', null, { category: 'light', qty: 999, stack: 999, item_data: { lightTypeId: 'reed-torch' } });
 
   line('backpack', 'Backpack', 20, { item_data: bag(380, 8) });

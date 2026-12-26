@@ -1,7 +1,8 @@
 // The Pack page's top row (docs/specs/pack-tab.md, PKT4; #1874; page 100, 100-P1, P2, P29, G1, Q2, Q29, H1): the portrait
 // (a tap opens the Player tab), Load, Purse, Stash, Equipment and Add item, the page's one accent.
 //   - Equipment opens Rules and Lists under the row. A phone has Add item under the row, after those two.
-//   - Until its own ticket a tile opens what today's page opens: Load the levels (#1885), Purse its sheet (#1880), Stash
+//   - Load opens LoadSheet (#1885), and by armour or with two bands the built levels. Until its own ticket each other tile
+//     opens what today's page opens: Purse its sheet (#1880), Stash
 //     its screen (#1881), Add item its sheet (#1883).
 // The GM's own acts stand here too, outside the GM's view of a character: the charges to roll after Add item, and the
 // treasure switch, on the levels' pop-up.
@@ -42,6 +43,8 @@ import { useSpendSheet } from '../spendSheet.tsx';
 import { AtOnce, useTapState } from '../tapShown.tsx';
 import { undoAnswered, whyNotUndone } from '../undoWords.ts';
 import { usePhone } from '../useWide.ts';
+import { hasLoadSheet, LoadSheet } from './LoadSheet.tsx';
+import { useDropOne } from './useDropOne.tsx';
 import type { PackCoin } from './usePackCoin.tsx';
 import './PackTopRow.css';
 
@@ -103,6 +106,7 @@ export function PackTopRow({
   coinNew,
   onPlayer,
   onStash,
+  onThing,
   onAdded,
   onChanged,
 }: {
@@ -117,6 +121,8 @@ export function PackTopRow({
   coinNew: boolean;
   onPlayer: (name: string) => void;
   onStash: () => void;
+  /** A thing's row on Load: its own pop-up. */
+  onThing: (line: InventoryLine) => void;
   /** A thing was added and the sheet has shut. */
   onAdded: () => void;
   onChanged: (() => void) | undefined;
@@ -149,6 +155,8 @@ export function PackTopRow({
   const purse = (own || gmsPurse) && coins !== null && (denominations.length > 0 || most !== undefined);
   const stash = pack.carriers.find((c) => c.locationId !== null);
   const close = () => setSheet(null);
+  const loadThings = left.loadThingsOf(actorId, coin.coins);
+  const dropOne = useDropOne({ db, user, campaignId: campaign.id, carrier: mine, run: left.run });
 
   const flipTreasure = () => {
     if (load.mode !== 'armour') return;
@@ -215,7 +223,25 @@ export function PackTopRow({
         {note && <p className={note.slower ? 'pack__banner pack__banner--warn' : 'pack__banner'}>{note.text}</p>}
       </div>
 
-      {sheet === 'load' && load.mode !== 'none' && (
+      {sheet === 'load' && hasLoadSheet(load) && loadThings && (
+        <LoadSheet
+          load={load}
+          rules={rules}
+          things={loadThings}
+          setting={setting}
+          gm={asGm}
+          acts={{
+            onThing: (line) => {
+              close();
+              onThing(line);
+            },
+            onPurse: purse ? () => setSheet('purse') : null,
+            onDrop: mayChangeCarrier(user, mine) ? dropOne : null,
+          }}
+          onClose={close}
+        />
+      )}
+      {sheet === 'load' && load.mode !== 'none' && !hasLoadSheet(load) && (
         <BurdenSheet
           load={load}
           rules={rules}

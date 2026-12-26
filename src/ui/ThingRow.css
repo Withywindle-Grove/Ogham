@@ -26,6 +26,9 @@
   color: inherit;
   font: inherit;
   text-align: start;
+}
+
+button.thing-row__open {
   cursor: pointer;
 }
 
@@ -37,6 +40,10 @@
 
 .thing-row__icon--magic {
   color: var(--info);
+}
+
+.thing-row__icon--gold {
+  color: var(--group-gold);
 }
 
 /* A long name wraps whole, never cut (100-P3, 100-Q3). */

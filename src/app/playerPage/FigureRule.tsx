@@ -14,18 +14,25 @@ const TITLES = {
   saves: /^(the )?(saves?|saving throws?)$/i,
 } as const;
 
+type Read = Parameters<typeof chapterFor>[0];
+
+/** The first section with such a title that this reader may read, in the order of `reads`; null for none. */
+export function sectionTitled(is: (title: string) => boolean, reads: readonly Read[], setting: ChapterSetting, gm: boolean): { pack: ChapterPack; section: ChapterSection } | null {
+  for (const read of reads) {
+    for (const pack of chapterFor(read, setting, gm)) {
+      const section = pack.sections.find((s) => is(s.title.trim()));
+      if (section) return { pack, section };
+    }
+  }
+  return null;
+}
+
 /**
  * The section titled for `on` that a player may read, the rules on characters before the rules on adventuring; null for
  * none. The GM's view shows the player's own page (pg32-3), so a section the pack keeps for the GM never counts.
  */
 export function figureRule(on: keyof typeof TITLES, setting: ChapterSetting): { pack: ChapterPack; section: ChapterSection } | null {
-  for (const read of [characterRules, adventuringChapter]) {
-    for (const pack of chapterFor(read, setting, false)) {
-      const section = pack.sections.find((s) => TITLES[on].test(s.title.trim()));
-      if (section) return { pack, section };
-    }
-  }
-  return null;
+  return sectionTitled((title) => TITLES[on].test(title), [characterRules, adventuringChapter], setting, false);
 }
 
 export function FigureRule({ on, figures }: { on: keyof typeof TITLES; figures: PageFigures }) {

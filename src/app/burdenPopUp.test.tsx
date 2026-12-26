@@ -17,7 +17,7 @@
 //   5a. A load raised by a worn item or a bag that adds room, above the first level: the table shows the raised levels
 //       (the same calculation as the load's tier, `raisedTiers`), so the bold row, the first line and the table agree.
 //   6. Closing the pop-up (✕ or Escape) returns focus to the burden that opened it.
-//   7. The same pop-up opens from the full sheet's Pack load and from the Player tab's Movement.
+//   7. The same pop-up opens from the full sheet's Pack load. The Player tab's Movement opens Load to read (#1885).
 //   8. A host that doesn't ask for the pop-up keeps the levels in place (no app screen does since d5-19; the gallery's
 //      Pack page still draws it).
 //   9. The GM's character overview opens the same pop-up (d5-19, 2026-11-20), with the setting's source at its foot,
@@ -409,8 +409,8 @@ describe('the Player tab’s Movement (tfb-4)', () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   });
 
-  // Purpose 7, the Player tab.
-  it('opens the pop-up from the load card, nothing in place, and returns focus on closing', async () => {
+  // Purpose 7, the Player tab: the levels by name, and no minus.
+  it('opens Load to read from the load card, nothing in place, and returns focus on closing', async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     await addP1Character(world, { gm, sam, fenPack: JSON.parse(fixture) as Record<string, Record<string, unknown>[]> });
@@ -422,8 +422,9 @@ describe('the Player tab’s Movement (tfb-4)', () => {
     const before = movement.innerHTML;
     const tier = within(movement).getByRole('button', { name: /^Encumbrance: Light,/ });
     await user.click(tier);
-    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
-    expect(within(dialog).getByRole('region', { name: 'Encumbrance by weight' })).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Load' });
+    expect(within(within(dialog).getByRole('list', { name: 'Levels' })).getAllByRole('listitem').map((l) => l.querySelector('b')?.textContent)).toEqual(['Light', 'Laden', 'Weighed down']);
+    expect(within(dialog).queryByRole('button', { name: /^Drop/ })).toBeNull();
     expect(movement.innerHTML).toBe(before);
     await user.keyboard('{Escape}');
     expect(document.activeElement).toBe(tier);
