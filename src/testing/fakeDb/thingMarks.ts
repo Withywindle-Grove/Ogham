@@ -5,7 +5,7 @@
 // mirrors: private.may_mark_thing from 20261230000020_km1_1869_conditions_stored.sql
 // mirrors: private.thing_condition from 20261230000020_km1_1869_conditions_stored.sql
 // mirrors: private.marked_off_from from 20261230000020_km1_1869_conditions_stored.sql
-// mirrors: public.mark_condition from 20261230000020_km1_1869_conditions_stored.sql
+// mirrors: public.mark_condition from 20261230000090_km1_marks_stay_in_container.sql
 // mirrors: public.end_condition from 20261230000020_km1_1869_conditions_stored.sql
 // mirrors: private.marked_part_of from 20261230000020_km1_1869_conditions_stored.sql
 // mirrors: private.undo_marked_part from 20261230000020_km1_1869_conditions_stored.sql
@@ -120,7 +120,8 @@ export function thingMarks<Tag>(tables: ThingMarkTables, parts: ThingMarkParts<T
       if (made.error) return made;
       marked = lineOf(made.data)!;
     }
-    change(marked, { conditions: marks }, tag);
+    // A part split off is in no container: it goes back beside its stack.
+    change(marked, { conditions: marks, container_line_id: thing.container_line_id ?? null }, tag);
     return { data: marked.id, error: null };
   }
 
