@@ -60,6 +60,8 @@ export interface ReviewInput {
    * the GM's Approve confirms. Given on the GM's card only; null or left out (a class with one list), no line.
    */
   spellList?: string | null;
+  /** What the patron's line is headed: the patron's own word (`PatronWords.tile`). */
+  patronTile: string;
 }
 
 export function reviewSections(input: ReviewInput): ReviewSection[] {
@@ -78,7 +80,7 @@ export function reviewSections(input: ReviewInput): ReviewSection[] {
       ...(input.made.kinds.length > 0 ? [{ text: input.made.kinds.join(', ') }] : []),
       { text: `Level ${input.level}` },
       // The patron picked (December 1a; pt-7): named for the player and the GM alike.
-      ...(patronNameOf(creation) ? [{ text: `Patron: ${patronNameOf(creation)}` }] : []),
+      ...(patronNameOf(creation) ? [{ text: `${input.patronTile}: ${patronNameOf(creation)}` }] : []),
       ...(input.spellList ? [{ text: `Spell list: ${input.spellList}` }] : []),
       ...special.map((s) =>
         input.exceptionsAbove

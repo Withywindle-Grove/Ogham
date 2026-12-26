@@ -31,6 +31,7 @@ import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { leftWords, lightState, secondsLeft } from '../modules/expedition/lightPlay.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import { withThe } from '../core/nameWords.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /** What the Attack view holds: the weapon's rolls and what bears on them (ah-1, as-1 … as-3). */
 export interface AttackViewProps {
@@ -85,12 +86,12 @@ export function AttackView({ figure, rolls, range = null, where = null, patchLin
           </ul>
         </section>
       )}
-      {rules.length > 0 && <FactLine label="Qualities">{rules.join(', ')}</FactLine>}
+      {rules.length > 0 && <FactLine label="Qualities">{plainLinks(rules.join(', '))}</FactLine>}
       {inflicts.map((c) => (
         // As a status shows its note (M5 gate B6): the name, then the brief effect, quiet, under it.
         <div key={c.name} className="at-hand-sheet__inflicts">
           <FactLine label="Inflicts">{c.name}</FactLine>
-          {c.note && <p className="auth__meta">{c.note}</p>}
+          {c.note && <p className="auth__meta">{plainLinks(c.note)}</p>}
         </div>
       ))}
       {spend && (

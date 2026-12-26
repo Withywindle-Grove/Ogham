@@ -29,6 +29,7 @@ import { registry } from "./services.ts";
 import { createFakeDb, type FakeWorld } from "../testing/fakeDb.ts";
 import { Root } from "./App.tsx";
 import { forgetCampaignSetting } from "./campaignSetting.ts";
+import { literacySentence } from "./CharacterSheet.tsx";
 import { openFullSheetFromMenu } from "../testing/openFullSheet.ts";
 import { findTab, openSections, openTab } from "../testing/playerTabs.ts";
 
@@ -622,6 +623,18 @@ describe("the saves rule line and the literacy line", () => {
         "Literacy: Reads slowly, reads with a finger, one word at a time.",
       ),
     ).toBeTruthy();
+  });
+
+  // Purpose: where the pack has no literacy rule, the line under Languages is the pack's word as a sentence ("Cannot
+  // read."); nothing written gives no line.
+  it("says the literacy under Languages in the pack’s word, as a sentence", () => {
+    expect(["Reads and writes", "cannot read", "Reads slowly."].map(literacySentence)).toEqual(["Reads and writes.", "Cannot read.", "Reads slowly."]);
+    expect(["—", "  "].map(literacySentence)).toEqual(["", ""]);
+  });
+
+  // Purpose: a checkbox or a number is no word to say, so it gives no line.
+  it("makes no sentence from a checkbox’s value or a number", () => {
+    expect([true, false, 2, "2"].map(literacySentence)).toEqual(["", "", "", ""]);
   });
 
   // Purpose: a pack with no literacy rule draws no literacy line; the figure stays a Details row.

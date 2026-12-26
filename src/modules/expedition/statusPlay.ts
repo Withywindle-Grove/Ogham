@@ -11,6 +11,7 @@
 import { defineCommand, fromError, isGm, isMember, ok, requestIdOf, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 import { isForThings } from '../inventory/thingConditions.ts';
 import { inUnit, toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Mode } from './modes.ts';
@@ -389,10 +390,10 @@ export function conditionRows(conditions: readonly Condition[], typed = ''): Con
   return rows.sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { sensitivity: 'base' }));
 }
 
-/** A status's brief effect, shown under its name everywhere (M5 gate B6): its condition's `notes`, else its own note. */
+/** A status's brief effect, shown under its name everywhere (M5 gate B6): its condition's `notes`, else its own note. A link in it is its words (#2143). */
 export function statusEffect(status: Pick<CharacterStatus, 'conditionId' | 'note'>, conditions: readonly Condition[]): string | null {
   const fromPack = status.conditionId ? (conditions.find((c) => c.id === status.conditionId)?.note ?? null) : null;
-  return fromPack ?? status.note;
+  return fromPack === null ? status.note : plainLinks(fromPack);
 }
 
 /**

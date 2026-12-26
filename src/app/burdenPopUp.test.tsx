@@ -17,7 +17,7 @@
 //   5a. A load raised by a worn item or a bag that adds room, above the first level: the table shows the raised levels
 //       (the same calculation as the load's tier, `raisedTiers`), so the bold row, the first line and the table agree.
 //   6. Closing the pop-up (✕ or Escape) returns focus to the burden that opened it.
-//   7. The same pop-up opens from the full sheet's Pack load and from the Player tab's Movement.
+//   7. The same pop-up opens from the full sheet's Pack load. (The Player tab's Load opens the Pack, ptb-25.)
 //   8. A host that doesn't ask for the pop-up keeps the levels in place (no app screen does since d5-19; the gallery's
 //      Pack page still draws it).
 //   9. The GM's character overview opens the same pop-up (d5-19, 2026-11-20), with the setting's source at its foot,
@@ -30,8 +30,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { carriedLoad, combineEncumbrance, toLoadLine, type CarriedLoad, type EncumbranceRules, type LoadLine } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { addP1Character, P1_CAMPAIGN } from '../testing/layoutP1Character.ts';
-import { Root } from './App.tsx';
+import { addP1Character } from '../testing/layoutP1Character.ts';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import { CharacterOverview } from './CharacterOverview.tsx';
 import { burdenParts, LoadSummary } from './LoadSummary.tsx';
@@ -384,7 +383,7 @@ describe('the burden’s levels as a pop-up (tfb-4)', () => {
   });
 });
 
-describe('the hosts (tfb-4: the Player tab, the Pack, the full sheet; d5-19: the overview, the Gear step)', () => {
+describe('the hosts (tfb-4: the Pack, the full sheet; d5-19: the overview, the Gear step)', () => {
   // Purpose 7, the full sheet.
   it("opens the pop-up from the full sheet's Pack load, nothing in place", async () => {
     const user = userEvent.setup();
@@ -394,39 +393,6 @@ describe('the hosts (tfb-4: the Player tab, the Pack, the full sheet; d5-19: the
     await user.click(screen.getByRole('button', { name: /^Encumbrance: Light, speed 120,/ }));
     expect(screen.getByRole('dialog', { name: 'Encumbrance' })).toBeTruthy();
     expect(container.querySelector('.pack__explain')).toBeNull();
-  });
-});
-
-describe('the Player tab’s Movement (tfb-4)', () => {
-  let world: FakeWorld;
-  beforeEach(() => {
-    world = createFakeDb();
-    forgetFileLinks();
-    forgetCampaignSetting();
-    sessionStorage.clear();
-    localStorage.clear();
-    window.history.replaceState(null, '', '/');
-    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-  });
-
-  // Purpose 7, the Player tab.
-  it('opens the pop-up from the load card, nothing in place, and returns focus on closing', async () => {
-    const gm = world.addPerson('priya@lantern.example', 'Priya');
-    const sam = world.addPerson('sam@lantern.example', 'Sam');
-    await addP1Character(world, { gm, sam, fenPack: JSON.parse(fixture) as Record<string, Record<string, unknown>[]> });
-    world.signInAs(sam);
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-    const movement = await screen.findByRole('region', { name: 'Movement' });
-    const before = movement.innerHTML;
-    const tier = within(movement).getByRole('button', { name: /^Encumbrance: Light,/ });
-    await user.click(tier);
-    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
-    expect(within(dialog).getByRole('region', { name: 'Encumbrance by weight' })).toBeTruthy();
-    expect(movement.innerHTML).toBe(before);
-    await user.keyboard('{Escape}');
-    expect(document.activeElement).toBe(tier);
   });
 });
 

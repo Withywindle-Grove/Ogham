@@ -8,9 +8,12 @@ import { AC_KEY, signed } from './explain.ts';
 import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus, type ClassUnarmouredAc } from './bonuses.ts';
 import { ruleDieFor } from './weaponDamage.ts';
 import { adjustDice } from '../library/patches.ts';
+import { readWordsOrBlocks, type RuleTextBlocks } from '../library/ruleText.ts';
 import { skillOdds } from './skillOdds.ts';
+import { withTyped, type TypedFigures } from './typedFigures.ts';
 import { isAmmunition } from '../../core/useWords.ts';
 import type { WeaponSkillModifier } from './weaponSkills.ts';
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 
 /**
  * The character's weapon skill for a weapon (weaponPenalty): its modifiers, or one alone. Specialised in a weapon outside
@@ -26,7 +29,6 @@ const skillParts = (skill: SkillOption) => ({
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 const isAcField = (f: FieldDefinition) => /^(ac|armou?r class)$/i.test(f.key) || /^(ac|armou?r class)$/i.test(f.label);
 /** A field that reads as an attack figure: linked to the attack fill, or labelled as the attack, the attack bonus or a THAC0 (a note in brackets is allowed; "Attacks per round" is not an attack figure). */
@@ -553,6 +555,8 @@ interface SkillRow {
   raceNote?: string;
   /** The race's number is the one that counts (sr-2: a kindred's change shows as a tag). */
   byRace?: boolean;
+  /** Present when its figure is typed in Edit (#1846): the setting's own; null when it gives none. */
+  given?: Pick<SkillRow, 'shown' | 'chance'> | null;
   /** Everyone's skill (the rules set's `skills`) or the class's own (sr-2). */
   group: 'everyone' | 'class';
   /**
@@ -561,6 +565,8 @@ interface SkillRow {
    * class-wide line (`skills.note`), never one skill's text.
    */
   text?: string;
+  /** Those words when the pack writes them in pf-18's blocks (99-P8): its page sets them out. Absent for plain words. */
+  textBlocks?: RuleTextBlocks;
 }
 
 /**
@@ -599,13 +605,15 @@ export { skillOdds };
  * (`refs.bests`, fills.ts skillBests) has no row while its value is comparable; the everyone's row carries it in
  * `hides`, is a GM roll when either is, and says `fromClass` when the class's chance is the one used. Otherwise both
  * rows show (plf-2). Every screen reads this list, so none filters a row by itself.
+ * A figure typed in Edit (`refs.typed`, #1846) stands in place of the setting's, which the row keeps in `given`. A class
+ * skill with one has a row of its own, or its figure would show nowhere; an everyone's skill with one takes no class's.
  */
 export function skillsOf(
   filled: Filled,
   klass: Record<string, unknown> | null,
   notes: Readonly<Record<string, string>> = {},
   rulesSets: readonly Record<string, unknown>[] = [],
-  refs: { race?: Record<string, unknown> | null; raceRef?: string | null; bests?: Readonly<Record<string, BestFill>> } = {},
+  refs: { race?: Record<string, unknown> | null; raceRef?: string | null; bests?: Readonly<Record<string, BestFill>>; typed?: TypedFigures } = {},
 ): Skill[] {
   const skills = klass && isRecord(klass.skills) ? klass.skills : {};
   const names = isRecord(skills.names) ? skills.names : {};
@@ -614,21 +622,32 @@ export function skillsOf(
   const listed = merged(rulesSets).skills;
   const everyone = (Array.isArray(listed) ? listed : []).filter(isRecord).filter((d) => text(d.id) !== '');
   const ofEveryone = new Map(everyone.map((d) => [text(d.id), d]));
-  const codes = Object.keys(filled).filter((k) => k.startsWith('skills.')).map((k) => k.slice('skills.'.length));
+  const figures = withTyped(filled, refs.typed);
+  const codes = Object.keys(figures).filter((k) => k.startsWith('skills.')).map((k) => k.slice('skills.'.length));
   const classOrder = [...Object.keys(names).filter((c) => codes.includes(c)), ...codes.filter((c) => !Object.hasOwn(names, c))].filter((c) => !ofEveryone.has(c));
   const raceTargets = isRecord(refs.race?.skillTargets) ? refs.race.skillTargets : {};
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  /** The setting's own figure under one typed over it; undefined with nothing typed, or the same figure. */
+  const givenOf = (code: string, scale: { die?: unknown; rollMode?: unknown }, shown: string): SkillRow['given'] => {
+    if (refs.typed?.[`skills.${code}`] === undefined) return undefined;
+    const value = filled[`skills.${code}`];
+    if (value === undefined) return null;
+    const given = { shown: skillOdds(value, scale.die, scale.rollMode).shown, chance: successChance(value, scale) };
+    return given.shown === shown ? undefined : given;
+  };
   const one = (code: string, group: Skill['group']): Skill => {
     const def = ofEveryone.get(code);
-    const value = filled[`skills.${code}`]!;
+    const value = figures[`skills.${code}`]!;
     // Everyone's skill reads its own die and roll; the class's own, the class's (or its own die in `skills.dice`, F11).
     const scale = def ? { die: def.die ?? skills.die, rollMode: def.rollMode ?? skills.rollMode } : classSkillScale(skills, code);
     const { shown, odds } = skillOdds(value, scale.die, scale.rollMode);
+    const given = givenOf(code, scale, shown);
     const raceNote = notes[`skills.${code}`];
     const fill = def && isRecord(def.fill) ? def.fill : {};
     const raceValue = num(raceTargets[code]) ?? (isRecord(fill.races) && refs.raceRef ? num(fill.races[refs.raceRef]) : null);
-    const byRace = def !== undefined && raceValue !== null && raceValue === num(value) && raceValue !== num(def.default);
-    const words = text(def?.notes) || text(classWords[code]);
+    const byRace = def !== undefined && given === undefined && raceValue !== null && raceValue === num(value) && raceValue !== num(def.default);
+    const own = readWordsOrBlocks(def?.notes);
+    const { words, blocks } = own.words ? own : readWordsOrBlocks(classWords[code]);
     return {
       code,
       name: (def ? text(def.name) : '') || text(names[code]) || code,
@@ -637,23 +656,25 @@ export function skillsOf(
       chance: successChance(value, scale),
       gmRolls: gm.includes(code) || def?.gmRolls === true,
       group,
+      ...(given === undefined ? {} : { given }),
       ...(raceNote ? { raceNote } : {}),
       ...(byRace ? { byRace } : {}),
       ...(words ? { text: words } : {}),
+      ...(words && blocks ? { textBlocks: blocks } : {}),
     };
   };
   const everyoneCodes = [...ofEveryone.keys()].filter((c) => codes.includes(c));
   // The class skills an everyone's skill stands for (plf-1): at this level, and comparable (plf-2). Each everyone's
   // skill reads its own, so two that name the same class skill both carry it.
   const bests = refs.bests ?? {};
-  const standsFor = (id: string): string[] => (bests[id]?.classSkills ?? []).filter((c) => c.onScale !== null && classOrder.includes(c.code)).map((c) => c.code);
+  const standsFor = (id: string): string[] => (bests[id]?.classSkills ?? []).filter((c) => c.onScale !== null && classOrder.includes(c.code) && one(c.code, 'class').given === undefined).map((c) => c.code);
   const folded = new Set(everyoneCodes.flatMap(standsFor));
   const kept = (id: string): Skill => {
     const own = one(id, 'everyone');
     const codesHidden = standsFor(id);
     const hides = classOrder.filter((c) => codesHidden.includes(c)).map((c) => one(c, 'class'));
     if (hides.length === 0) return own;
-    const from = hides.find((h) => h.code === bests[id]?.classCounted);
+    const from = own.given === undefined ? hides.find((h) => h.code === bests[id]?.classCounted) : undefined;
     return { ...own, gmRolls: own.gmRolls || hides.some((h) => h.gmRolls), hides, ...(from ? { fromClass: { name: from.name, shown: from.shown } } : {}) };
   };
   return [...everyoneCodes.map(kept), ...classOrder.filter((c) => !folded.has(c)).map((c) => one(c, 'class'))];
@@ -674,6 +695,8 @@ export interface Save {
   /** The Save tile's word: the pack's short name ("Wands"), else the name's first word, else "Save <key>"; never the bare key. */
   short: string;
   value: string;
+  /** Present when `value` is typed in Edit (#1846): the setting's figure, before any bonus; null when it gives none. */
+  given?: string | null;
   /** The pack's words for this save, if it has any. */
   note: string;
   /** What the race says beside it ("+3 to the roll vs poison"; fills.ts raceNotes); absent when it says nothing. */
@@ -683,15 +706,16 @@ export interface Save {
 /** The rules sets merged, the highest winning. */
 const merged = (rulesSets: readonly Record<string, unknown>[]) => Object.assign({}, ...rulesSets) as Record<string, unknown>;
 
-/** The saves at this level, in the setting's order, with its names; `notes` what the race says beside each. */
-export function savesOf(filled: Filled, rulesSets: readonly Record<string, unknown>[], notes: Readonly<Record<string, string>> = {}): Save[] {
+/** The saves at this level, in the setting's order, with its names; `notes` what the race says beside each, `typed` what stands over a figure (#1846). */
+export function savesOf(filled: Filled, rulesSets: readonly Record<string, unknown>[], notes: Readonly<Record<string, string>> = {}, typed: TypedFigures = {}): Save[] {
+  const figures = withTyped(filled, typed);
   const categories = merged(rulesSets).saveCategories;
   const list: Record<string, unknown>[] = Array.isArray(categories)
     ? categories.filter(isRecord)
     : isRecord(categories)
       ? Object.entries(categories).map(([key, c]) => (isRecord(c) ? { key, ...c } : { key, name: c }))
       : [];
-  const keys = Object.keys(filled).filter((k) => k.startsWith('saves.')).map((k) => k.slice('saves.'.length));
+  const keys = Object.keys(figures).filter((k) => k.startsWith('saves.')).map((k) => k.slice('saves.'.length));
   const known = (k: string) => list.find((c) => c.key === k || c.id === k);
   const order = [...list.map((c) => String(c.key ?? c.id ?? '')).filter((k) => keys.includes(k)), ...keys.filter((k) => !known(k))];
   return order.map((key) => {
@@ -703,7 +727,8 @@ export function savesOf(filled: Filled, rulesSets: readonly Record<string, unkno
       // name ("Death" from "Death ray or poison"), never the bare key; a pack fixes a wrong guess with `short` (G-216).
       // An `abbreviation` no longer than the key ("D") is the key again, so it doesn't count.
       short: text(c.short) || (text(c.abbreviation).length > key.length ? text(c.abbreviation) : '') || (text(c.name).split(/\s+/)[0] ?? '').replace(/[,;:/]+$/, '') || `Save ${key}`,
-      value: String(filled[`saves.${key}`] ?? '—'),
+      value: String(figures[`saves.${key}`] ?? '—'),
+      ...(typed[`saves.${key}`] === undefined ? {} : { given: filled[`saves.${key}`] === undefined ? null : String(filled[`saves.${key}`]) }),
       // The setting's short description (N23): `notes` as everywhere in packs, or `note` / `description`.
       note: text(c.notes) || text(c.note) || text(c.description),
       ...(notes[`saves.${key}`] ? { raceNote: notes[`saves.${key}`] } : {}),

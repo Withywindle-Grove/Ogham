@@ -88,7 +88,7 @@ async function aldo({ castingType = 'divine' as string | null, pins = [] as { ki
   return user;
 }
 
-const level = async () => within(await screen.findByRole('region', { name: 'Level 1, 3 a day' }));
+const level = async () => within(await screen.findByRole('region', { name: 'Spells' }));
 
 describe('embers on the Magic tab’s rows (RC-5; 84-M)', () => {
   it('draws a divine caster’s castings as gold embers, and a cast one as a cold ring', async () => {
@@ -97,12 +97,12 @@ describe('embers on the Magic tab’s rows (RC-5; 84-M)', () => {
     const mend = rows.getByRole('button', { name: /^Mend wounds, 2 of 2 left/ });
     expect(marks(mend)).toEqual(['ember', 'ember']);
     expect(mend.querySelector('.embers--divine')).not.toBeNull();
-    // A spell ready once has no marks (mt-4).
-    expect(marks(rows.getByRole('button', { name: /^Marsh light, / }))).toEqual([]);
+    // A spell ready once has its one ember (104-A1).
+    expect(marks(rows.getByRole('button', { name: /^Marsh light, 1 of 1 left/ }))).toEqual(['ember']);
 
-    // Mend wounds is reversed at the cast: its row's Cast asks which way on its sheet first (RC-7; 84-F1).
+    // Mend wounds is reversed at the cast: its row's Cast asks which way on its pop-up first (104-B2).
     await user.click(rows.getByRole('button', { name: 'Cast Mend wounds' }));
-    const ways = within(await screen.findByRole('group', { name: 'Cast which way' }));
+    const ways = within(await screen.findByRole('dialog', { name: 'Mend wounds, 2 of 2 left today' }));
     await user.click(ways.getByRole('button', { name: 'Cast Mend wounds' }));
     await waitFor(() => expect(marks(rows.getByRole('button', { name: /^Mend wounds, 1 of 2 left/ }))).toEqual(['ember', 'ring']));
   });
@@ -116,7 +116,7 @@ describe('embers on the Magic tab’s rows (RC-5; 84-M)', () => {
   it('says a reversible spell’s other way under its name', async () => {
     await aldo();
     const mend = (await level()).getByRole('button', { name: /^Mend wounds, 2 of 2 left/ });
-    expect(mend.textContent).toContain('⇄ or Open wounds, chosen at the cast');
+    expect(mend.textContent).toContain('⇄ or Open wounds');
   });
 
   // Purpose: each row starts with its pin star; a tap pins the spell with no toast, and the star fills, presses and glows.

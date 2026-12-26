@@ -316,6 +316,17 @@
   white-space: nowrap;
 }
 
+/* The changed stepper (#1844; 99-P28): the figure before, small and struck through, then the new one in the accent. */
+.stepper__was {
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-text);
+}
+
+.stepper__now {
+  color: var(--accent);
+}
+
 /* The typed stepper (cw-11): − [number] +, the number a field that takes typing; 44 px controls, 8 px apart. */
 .typed-stepper {
   display: inline-flex;
@@ -1674,6 +1685,27 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 
+/* A figure typed in Edit over the setting's, which stands under it quietly, a rule under each (99-P35). A title is
+   words, so it may wrap. */
+.breakdown__row:is(.breakdown__row--over, .breakdown__row--given) {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.breakdown__row--over dt {
+  flex: none;
+}
+
+.breakdown__row:is(.breakdown__row--over, .breakdown__row--given) dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+  white-space: normal;
+}
+
+.breakdown__row--given {
+  color: var(--muted);
+}
+
 /* The to-hit row by AC (descending AC), five ACs to a table: on a phone the two tables stack (AC 9–5 over 4–0), so
    every column is in sight with no sideways scroll (#410's pictures). */
 .breakdown__to-hit-rows {
@@ -1818,7 +1850,7 @@ details[open] > summary > .disclosure::before {
   content: '▾';
 }
 
-/* One spell level on the Magic tab (mm-1, mockup magic/04): the level line quiet, then its rows. */
+/* Prepare's level line (PrepareScreen.tsx), quiet over its rows. */
 .spell-level__title {
   margin: var(--space-3) 0 var(--space-1);
   color: var(--muted);
@@ -1843,16 +1875,6 @@ details[open] > summary > .disclosure::before {
 /* A spell chosen once or more: its name bold, in the book's bold (finding 12; page 72, 72-C1 and P6). */
 .prepare__chosen {
   font-weight: var(--weight-book-name);
-}
-
-/* An always-ready group's fold (MG2; 68-D1): the sheet's "N more", under the rows. */
-.spell-level__fold {
-  margin-top: var(--space-2);
-}
-
-/* A spell with no casting left: crossed out and muted, with "Cast" in words under it (never colour alone). */
-.spell-level__cast {
-  color: var(--muted);
 }
 
 /* The damage pad (M6-3): Damage or Heal, the −5 −1 [N] +1 +5 stepper, then the verb. */
@@ -2682,6 +2704,16 @@ details[open] > summary > .disclosure::before {
 /* Pin star (plan C; dec-13 C8): pressed, it is filled and washed. */
 .pin-star[aria-pressed='true'] {
   background: var(--selected);
+}
+
+/* Plain (page 104): a spell's and a power's star, in its row and its pop-up. */
+.pin-star--plain {
+  color: var(--muted);
+}
+
+.pin-star--plain[aria-pressed='true'] {
+  background: none;
+  color: var(--accent);
 }
 
 /* Pin moves (pg28-7; fx2-1 item 4, page 72, frame 72-B1): a pinned one's pop-up ends with one row over a hair rule,

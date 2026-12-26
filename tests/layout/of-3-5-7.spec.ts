@@ -11,7 +11,6 @@ import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
-// The full sheet has its own page below the landscape tablet's width (beside the Player tab there).
 const SIZES = [
   { name: 'phone', width: 375, height: 812 },
   { name: 'tablet', width: 768, height: 1024 },

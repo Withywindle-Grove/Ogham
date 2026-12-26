@@ -26,14 +26,20 @@ export interface PreparedSpell {
 }
 
 /**
- * What a player can pin beside items (pin-2; widened by euf-2, 2026-11-19): a spell of their own character (At hand), or
- * any ability or trait of it, with uses or without (the Player tab's right column's list). Kind `trait` covers both an
- * ability and a trait: either is keyed by its name, as its spent uses are.
+ * What a player can pin beside items (pin-2; widened by euf-2, 2026-11-19, and by ptb-2, #1824): a spell of their own
+ * character, any ability or trait of it, with uses or without, a skill, a detail (race, class, languages…) or a section
+ * of Reference. Kind `trait` covers both an ability and a trait: either is keyed by its name, as its spent uses are. An
+ * item's pin is on the item (`inventory.pin`), not here. Where each stands: `placePins` (pinPlaces.ts).
  */
-export type PinKind = 'spell' | 'trait';
+export const PIN_KINDS = ['spell', 'trait', 'skill', 'detail', 'reference'] as const;
+export type PinKind = (typeof PIN_KINDS)[number];
+export const isPinKind = (kind: unknown): kind is PinKind => (PIN_KINDS as readonly unknown[]).includes(kind);
 export interface Pin {
   kind: PinKind;
-  /** The pack spell id (kind spell) or the ability's or trait's name (kind trait). */
+  /**
+   * The pack spell id (spell), the ability's or trait's name (trait), the skill's code (skill), the category (detail),
+   * or the section's pack and id (reference, `referencePinKey`).
+   */
   key: string;
 }
 
@@ -90,9 +96,17 @@ export function readSpellList(value: unknown): PreparedSpell[] {
     : [];
 }
 
-/** The most pins a character holds, and the longest key (the database checks the same). */
+/**
+ * The most pins a character holds, and the longest key in bytes (the database checks the same: `private.valid_pins`,
+ * one case table, src/testing/pinCases.ts). 320 bytes holds 80 characters of any script, the limit before #1824, and a
+ * section's pack id with its own id; 24 keys that long still fit the column's own size limit.
+ */
 export const PIN_LIMIT = 24;
-export const PIN_KEY_LIMIT = 80;
+export const PIN_KEY_LIMIT = 320;
+export const pinKeyFits = (key: string): boolean => key !== '' && new TextEncoder().encode(key).length <= PIN_KEY_LIMIT;
+
+/** A section of Reference's pin key: its pack's id, then its own key in that pack. */
+export const referencePinKey = (packId: string, sectionKey: string): string => `${packId}:${sectionKey}`;
 
 /** Why a pin past the limit is refused (pg28-5, ⚑ 29; page 28, frame M4i): the blocked-action pop-up's line. */
 export const PIN_LIMIT_WORDS = `A character can have ${PIN_LIMIT} pins. Unpin one to make room.`;
@@ -102,7 +116,7 @@ export function readPins(value: unknown): Pin[] {
   const seen = new Set<string>();
   return Array.isArray(value)
     ? value.flatMap((p) => {
-        if (!isRecord(p) || (p.kind !== 'spell' && p.kind !== 'trait') || typeof p.key !== 'string' || !p.key.trim()) return [];
+        if (!isRecord(p) || !isPinKind(p.kind) || typeof p.key !== 'string' || !p.key.trim()) return [];
         const id = `${p.kind}:${p.key}`;
         if (seen.has(id)) return [];
         seen.add(id);
@@ -113,10 +127,11 @@ export function readPins(value: unknown): Pin[] {
 
 /**
  * The pins whose thing the character still has (a spell still in the book or ready, a trait still on the sheet): the
- * rest stay stored and are ignored, never an error. Every reader of pins goes through this.
+ * rest stay stored and are ignored, never an error. A kind the reader doesn't name is not its to show, so it is left out
+ * too. Every reader of pins goes through this.
  */
-export function livePins(pins: readonly Pin[], has: { spell: (key: string) => boolean; trait: (key: string) => boolean }): Pin[] {
-  return pins.filter((p) => (p.kind === 'spell' ? has.spell(p.key) : has.trait(p.key)));
+export function livePins(pins: readonly Pin[], has: Partial<Record<PinKind, (key: string) => boolean>>): Pin[] {
+  return pins.filter((p) => has[p.kind]?.(p.key) ?? false);
 }
 
 /** A stored count map read safely: only whole numbers above 0 are kept. */

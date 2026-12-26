@@ -27,6 +27,21 @@
   border-bottom: var(--line-hair) dotted var(--rule);
 }
 
+/* The experience's row as one tap (#1842): the row's own look, the press tint while pressed. */
+.level-need--opens {
+  inline-size: 100%;
+  border-width: 0 0 var(--line-hair);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.level-need--opens:active {
+  background: var(--tint);
+}
+
 .level-need__mark {
   display: flex;
   align-items: center;

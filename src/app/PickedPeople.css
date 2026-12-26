@@ -59,6 +59,25 @@
   overflow-wrap: break-word;
 }
 
+.picked-people__line {
+  display: block;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-text);
+}
+
+/* The party a spell goes on (104-H1, Q22): two columns on a phone too; a picked tile keeps its ground and glows. */
+.picked-people--pairs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.picked-people--pairs > .picked-people__person--picked {
+  align-content: center;
+  background: var(--surface);
+  box-shadow: var(--tile-glow);
+}
+
 /* A hireling or an animal, with the party but not of it. */
 .picked-people__person--with .portrait {
   border-style: dashed;

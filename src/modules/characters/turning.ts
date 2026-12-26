@@ -5,27 +5,41 @@
 // (the result-band shape) gives its words and its die only. A turning matrix carries no `die` (ds4-Fa): the die is the
 // table's own where it has one (a band table), else the one die its description, or the ability's words, names; two
 // different dice named, or none, is no die (never guessed). No words of the app's own: the screens hold them. Pure.
+import { plainTrimmed } from '../library/linkMarks.ts';
 import { readTable, rangeOf } from '../expedition/tables.ts';
-import { traitNoteWords } from '../library/ruleText.ts';
+import { powerIconOf } from '../library/magicTabFields.ts';
+import { readTraitNote, type RuleText } from '../library/ruleText.ts';
+import type { SetIconName } from '../../ui/iconSet.ts';
 import { limitedAbilities } from './playState.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
+const text = (value: unknown): string | null => plainTrimmed(value) || null;
 
 /** One Hit Dice column the turner can affect: a number to reach on the die, or the pack's automatic result as written. */
 export type TurnTarget = { column: string; roll: number } | { column: string; auto: string };
+
+/** A kind the turner cannot affect at this level: a cell with no chance. */
+export type TurnNever = { column: string; never: true };
 
 export interface Turning {
   /** The ability's name: its pin key and its spent uses' key, as every trait's (`character.useAbility`). */
   name: string;
   /** The ability's words, as the trait's row reads them. */
   words: string;
+  /** The ability's words as the pack sets them out, for the pop-up; null without any. */
+  text: RuleText | null;
+  /** The table's own words on how to read it (its description); '' without. */
+  tableWords: string;
+  /** The page the pack names, the ability's own, else its class's; '' without. */
+  page: string;
+  /** The pack's icon for the ability, else the sun (`powerIconOf`). */
+  icon: SetIconName;
   /** "d20"…; null when neither the table nor the words name one die. */
   die: string | null;
   /** The targets at the character's level, in the table's column order; null without a matrix (words and die only). */
   targets: TurnTarget[] | null;
-  /** The Hit Dice reached at all: the first and last columns with a target; null with no target. */
-  reach: { from: string; to: string } | null;
+  /** Every kind the table names, in its order, one the turner cannot affect too (104-E9); null without a matrix. */
+  kinds: (TurnTarget | TurnNever)[] | null;
   /** A limit on attempts and when it comes back (`turning.uses`, else the ability's `uses`); null without. */
   uses: { count: number; per: string } | null;
   /** The pack's outcome words for the log's chips (`turning.outcomes`). */
@@ -48,10 +62,10 @@ export const turnsAt = (klass: Record<string, unknown> | null, level: number): b
 
 const NO_CHANCE = /^[-–—\s]*$/u;
 
-/** One cell: a number ("7", "7+") to reach, nothing for no chance ("—", blank), else the pack's automatic result. */
-function targetOf(column: string, cell: string): TurnTarget | null {
+/** One cell: a number ("7", "7+") to reach, no chance ("—", blank), else the pack's automatic result. */
+function kindOf(column: string, cell: string): TurnTarget | TurnNever {
   const plain = cell.trim();
-  if (NO_CHANCE.test(plain)) return null;
+  if (NO_CHANCE.test(plain)) return { column, never: true };
   const n = /^(\d+)\s*\+?$/.exec(plain);
   return n ? { column, roll: Number(n[1]) } : { column, auto: plain };
 }
@@ -74,7 +88,8 @@ export function turningOf(klass: Record<string, unknown> | null, level: number, 
   if (!ability) return null;
   const name = text(ability.name)!;
   const turning = isRecord(ability.turning) ? ability.turning : {};
-  const words = traitNoteWords(ability.note) || (text(ability.notes) ?? '');
+  const note = readTraitNote(ability.note);
+  const words = note.words || (text(ability.notes) ?? '');
   const tableId = text(ability.turningTableId);
   const entry = tableId ? tables(tableId) : null;
   const table = entry ? readTable(tableId!, entry.name, entry.data) : null;
@@ -83,14 +98,19 @@ export function turningOf(klass: Record<string, unknown> | null, level: number, 
     const span = r.min !== null ? { min: r.min, max: r.max ?? r.min } : rangeOf(r.label);
     return span !== null && span.min <= level && level <= span.max;
   });
-  const targets = matrix ? (row ? matrix.columns.flatMap((column, i) => targetOf(column, row.results[i] ?? '') ?? []) : []) : null;
+  const kinds = matrix ? matrix.columns.map((column, i) => kindOf(column, row?.results[i] ?? '')) : null;
+  const targets = kinds?.filter((k): k is TurnTarget => !('never' in k)) ?? null;
   const ownUses = limitedAbilities({ abilities: [ability] }, null, level)[0];
   return {
     name,
     words,
+    text: (note.words && note.blocks) || words || null,
+    tableWords: (matrix && table?.description) || '',
+    page: text(ability.source) ?? text(klass?.source) ?? '',
+    icon: powerIconOf(ability),
     die: table?.die && !matrix ? table.die : dieIn(table?.description ?? null, words),
     targets,
-    reach: targets && targets.length > 0 ? { from: targets[0]!.column, to: targets[targets.length - 1]!.column } : null,
+    kinds,
     uses: usesOf(turning.uses) ?? (ownUses ? { count: ownUses.uses, per: ownUses.refill } : null),
     outcomes: Array.isArray(turning.outcomes) ? turning.outcomes.flatMap((o) => text(o) ?? []) : [],
     note: text(turning.note) ?? '',

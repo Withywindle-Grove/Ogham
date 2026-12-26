@@ -85,16 +85,14 @@ async function chooseOption(page: Page, name: string) {
 }
 
 // Wren's full sheet scrolled to its Magic section (layout.html ?magic=1 or ?magic=empty; sr-4).
-async function openMagic(page: Page, wide: boolean, magic: '1' | 'empty') {
+async function openMagic(page: Page, magic: '1' | 'empty') {
   await page.goto(`/layout.html?as=player&magic=${magic}`);
   await campaignRow(page).click();
-  if (!wide) {
-    await campaignMenu(page);
-    await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
-  }
+  await campaignMenu(page);
+  await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
   const section = page.getByRole('region', { name: 'Magic' });
   await expect(section).toBeVisible();
-  // On a phone (and beside the Player screen, plan D) the section starts folded to its fold row: open it.
+  // On a phone the section starts folded to its fold row: open it.
   await openSheetFold(section);
   await section.scrollIntoViewIfNeeded();
 }
@@ -105,7 +103,7 @@ async function openSheetFold(section: Locator) {
   if (await folded.count()) await folded.click();
 }
 
-// Wren's full sheet on its own (not beside the Player screen): from ⋯ below a landscape tablet.
+// Wren's full sheet: its own page, from the campaign's menu at every size (#1850).
 async function openFullSheet(page: Page, combat = false) {
   await page.goto(`/layout.html?as=player${combat ? '&combat=1' : ''}`);
   await campaignRow(page).click();
@@ -795,27 +793,19 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The full sheet revised (plan m5b-sheet-revised A): two columns on a tablet (beside the Player screen on a
-    // landscape one, the right column only), one on a phone, the left column (the HP box, AC, Attack) first.
+    // The full sheet revised (plan m5b-sheet-revised A): two columns on a tablet and a PC, one on a phone, the left
+    // column (the HP box, AC, Attack) first.
     name: 'full-sheet',
-    open: async (page, wide) => {
-      if (wide) {
-        await page.goto('/layout.html?as=player');
-        await campaignRow(page).click();
-        // The sheet's rows beside, with no heading (tfr-4): Notes is the last.
-        await expect(page.locator('.player__right').getByRole('button', { name: 'Notes' })).toBeVisible();
-      } else await openFullSheet(page);
-    },
+    open: async (page) => openFullSheet(page),
   },
   {
     // Gate check 64's character (Design, 2026-11-05): a full level 3 Lantern Warden on the invented fixture pack
     // (layout.html ?full=1): saves, movement, a skill, six scores, traits with a drawback and a later-level one, two
     // kinds of magic, the experience bar, bonus and title (the sheet revised: bonus an Abilities row, title by the name).
     name: 'full-character',
-    open: async (page, wide) => {
+    open: async (page) => {
       await page.goto('/layout.html?as=player&full=1');
       await page.getByRole('button', { name: /The Fen Ledger/ }).click();
-      if (wide) return void (await expect(page.locator('.player__right').getByRole('button', { name: 'Notes' })).toBeVisible());
       await campaignMenu(page);
       await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
       await expect(page.getByRole('region', { name: 'Abilities' })).toBeVisible();
@@ -823,10 +813,9 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The same sheet on a phone with every section opened in place (sr-7).
+    // The same sheet with every section opened in place (sr-7): a phone folds them, a wider screen has them open.
     name: 'full-sheet-open',
-    open: async (page, wide) => {
-      if (wide) return void (await page.goto('/layout.html?as=player'));
+    open: async (page) => {
       await openFullSheet(page);
       const folded = page.locator('.sheet details.creation-fold:not([open]) > summary');
       while ((await folded.count()) > 0) await folded.first().click();
@@ -1734,39 +1723,11 @@ for (const size of SIZES) {
       }
     });
 
-    test(`the full sheet is ${wide ? 'beside the Player screen, without repeating it' : 'its rows, not its page, on the Player screen'}`, async ({ page }) => {
-      await page.goto('/layout.html?as=player');
-      await campaignRow(page).click();
-      // The Player screen's HP figure (its tap types a value, ruled 2026-11-08).
-      const hp = page.getByRole('button', { name: /^Hit points .*(Type a value|Type them)$/ });
-      // The sheet's rows beside, with no heading (tfr-4).
-      const sheet = page.locator('.player__right');
-      await expect(hp).toBeVisible();
-      if (wide) {
-        await expect(sheet).toBeVisible();
-        // No party list on the Player screen: it lives on Scene (dec-13 C1, ps-4).
-        await expect(page.getByRole('heading', { name: 'The party' })).toHaveCount(0);
-        // The name and portrait show once, on the left; the sheet doesn't repeat them.
-        await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens' })).toHaveCount(1);
-        // Nothing the play column shows is repeated (ruled 2026-10-26): no second HP or AC, no second Combat heading.
-        await expect(sheet.getByRole('button', { name: /^Hit points/ })).toHaveCount(0);
-        await expect(sheet.getByRole('button', { name: /^(AC|Armour class) / })).toHaveCount(0);
-        await expect(sheet.getByRole('heading', { name: 'Combat' })).toHaveCount(0);
-        await expect(page.getByRole('heading', { name: 'Combat' })).toHaveCount(0);
-        const left = await hp.boundingBox();
-        const right = await sheet.boundingBox();
-        expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
-      } else {
-        // On a phone the rows stand where the one row "Full character sheet" was (tfr-5); the page itself is the menu's.
-        await expect(page.getByRole('button', { name: 'Full character sheet' })).toHaveCount(0);
-        await expect(page.locator('.player .sheet--beside').getByRole('button', { name: 'Notes' })).toBeVisible();
-      }
-    });
-
-    // Hit points in place (ruled 2026-11-08, mockup players/04 C): the figure at the left, − and + together at the right,
-    // 56 px squares 8 px apart; a tap applies at once with no toast (the figure shows it; Undo in the log, 92-7, #1337,
-    // which src/app/hpInPlace.test.tsx checks); the figure's tap opens the typing Sheet.
-    test('hit points in place: the figure left, − and + at the right, 56 px and 8 px apart; a tap moves the figure with no toast', async ({ page }) => {
+    // Hit points in place (ruled 2026-11-08, mockup players/04 C) on the Player tab (ptb-15): the
+    // figure at the left, − and + together at the right, 48 by 44 px and 8 px apart as page 99 draws them on a tablet and
+    // a PC (99-P1, 99-U1, 99-W1; a phone's are the next test's); a tap applies at once with no toast (the figure shows
+    // it; Undo in the log, 92-7, #1337, which src/app/hpInPlace.test.tsx checks); the figure's tap opens the typing Sheet.
+    test('hit points in place: the figure left, − and + at the right, 48 by 44 px and 8 px apart; a tap moves the figure with no toast', async ({ page }) => {
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
       const box = page.getByRole('group', { name: 'Hit points' });
@@ -1775,8 +1736,8 @@ for (const size of SIZES) {
       const minus = (await box.getByRole('button', { name: 'Take 1 damage' }).boundingBox())!;
       const plus = (await box.getByRole('button', { name: 'Heal 1' }).boundingBox())!;
       for (const square of [minus, plus]) {
-        expect(Math.round(square.width)).toBeGreaterThanOrEqual(56);
-        expect(Math.round(square.height)).toBeGreaterThanOrEqual(56);
+        expect(Math.round(square.width)).toBeGreaterThanOrEqual(48);
+        expect(Math.round(square.height)).toBeGreaterThanOrEqual(44);
       }
       expect(minus.x).toBeGreaterThanOrEqual(figure.x + figure.width);
       expect(plus.x - (minus.x + minus.width)).toBeGreaterThanOrEqual(7.5);
@@ -1791,6 +1752,21 @@ for (const size of SIZES) {
       await expect(page.getByRole('dialog', { name: 'Hit points' })).toBeVisible();
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
+
+    // On a phone page 99 draws − and + 56 px wide and 48 px high (99-Q2; #1849).
+    if (size.width < 600) {
+      test('hit points in place on a phone: − and + are 56 by 48 px, as 99-Q2 draws them', async ({ page }) => {
+        await page.goto('/layout.html?as=player&new=player');
+        await campaignRow(page).click();
+        const box = page.getByRole('group', { name: 'Hit points' });
+        await expect(box).toBeVisible();
+        for (const name of ['Take 1 damage', 'Heal 1']) {
+          const square = (await box.getByRole('button', { name }).boundingBox())!;
+          expect(Math.round(square.width)).toBeGreaterThanOrEqual(56);
+          expect(Math.round(square.height)).toBeGreaterThanOrEqual(48);
+        }
+      });
+    }
 
     // The Tome sign-in (mockup brand/01 option A; Design on #561, superseding N1 only on a screen at least 700 px tall):
     // the wordmark block starts about a third of the way down, and the email field is still on the first screen. Every
@@ -2199,9 +2175,8 @@ test.describe('landscape tablet (1024×768): what the GM’s Menu bar keeps', ()
 });
 
 // M5 gate fix (gate items 7, 8): on the iPad in landscape the Player screen's column scrolled on its own then; a pop-up
-// opened from it (+ Status, a skill's details) opens over the whole screen, centred and uncovered, not inside the column.
-// Since plan m5b-players-screens-standard D the skills sit in the sheet beside the column (folded), so the skill's
-// details are opened from there.
+// opened from it opens over the whole screen, uncovered, not inside the column. A skill's words are a page of the Skills
+// book (99-P8), so that book is what is measured.
 test.describe('landscape tablet (1024×768): pop-ups on the Player screen', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
@@ -2209,8 +2184,6 @@ test.describe('landscape tablet (1024×768): pop-ups on the Player screen', () =
     const dialog = page.getByRole('dialog', { name });
     await expect(dialog).toBeVisible();
     const box = (await dialog.boundingBox())!;
-    // A Sheet since the standard (plan m5b-players-screens-standard A4): beside what was tapped, whole on screen.
-    await expect(dialog).toHaveClass(/dialog--sheet/);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(1024);
     expect(box.y).toBeGreaterThanOrEqual(0);
@@ -2227,20 +2200,20 @@ test.describe('landscape tablet (1024×768): pop-ups on the Player screen', () =
     expect(await dialog.evaluate((el) => el.closest('.player__pane') === null)).toBe(true);
   };
 
-  // C1 (M5 gate): a player has no + Status (the GM's), so only a skill's details are checked here.
+  // Purpose: the Skills book at a skill's page is whole on the screen, with nothing over it. A player has no + Status
+  // (the GM's; C1, M5 gate).
   test('a skill’s details fit on screen, nothing clipped by the column; the player has no + Status', async ({ page }) => {
     await page.goto('/layout.html?as=player&skills=1');
     await campaignRow(page).click();
-    const skills = page.locator('.player__aside').getByRole('region', { name: 'Skills' });
-    await expect(skills).toBeVisible();
-    await expect(page.locator('.player__pane').getByRole('region', { name: 'Skills' })).toHaveCount(0);
+    await expect(page.locator('.player-page .vitals')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Add a status to / })).toHaveCount(0);
-    await openSheetFold(skills);
-    // Skills sit low in the sheet, so it's scrolled first, as on the iPad.
-    const skill = skills.getByRole('button', { name: /^Hide in reeds/ });
-    await skill.scrollIntoViewIfNeeded();
-    await skill.click();
-    await overTheScreen(page, 'Hide in reeds');
+    // A skill's words are a page of the Skills book (99-P8).
+    await page.getByRole('button', { name: 'Character', exact: true }).click();
+    await page.getByRole('button', { name: 'Skills', exact: true }).click();
+    const book = page.getByRole('dialog', { name: 'Skills', exact: true });
+    await book.getByRole('button', { name: 'Hide in reeds', exact: true }).click();
+    await expect(book.getByRole('heading', { name: 'Hide in reeds' })).toBeVisible();
+    await overTheScreen(page, 'Skills');
   });
 });
 
@@ -2589,7 +2562,7 @@ for (const size of [{ width: 375, height: 812 }, { width: 834, height: 1194 }, {
     test.describe(`Magic section at ${size.width}px (${magic === '1' ? 'with spells' : 'none picked'})`, () => {
       test.use({ viewport: size });
       test('fits, 44 px targets, 14 px text, accessible', async ({ page }) => {
-        await openMagic(page, size.width >= WIDE, magic);
+        await openMagic(page, magic);
         const section = page.locator(magicSection);
         await section.screenshot({ path: `test-results/layout-screens/sheet-magic-${magic}-${size.width}.png` });
         const problems = await section.evaluate((root) => {
@@ -2669,7 +2642,7 @@ for (const size of [{ width: 834, height: 1194 }, { width: 375, height: 812 }]) 
 test.describe('Magic section tabs at 375px', () => {
   test.use({ viewport: { width: 375, height: 812 } });
   test('the long name wraps in its row, Glamours shows its spells, a row opens its spell', async ({ page }) => {
-    await openMagic(page, false, '1');
+    await openMagic(page, '1');
     const section = page.getByRole('region', { name: 'Magic' });
     const sectionBox = (await section.boundingBox())!;
     const long = (await section.getByRole('button', { name: /^The long lantern of the drowned abbey/ }).boundingBox())!;

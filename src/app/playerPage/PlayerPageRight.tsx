@@ -1,0 +1,225 @@
+// The new Player tab's right, under Saves (#1837; docs/specs/player-tab.md, "The right"; page 99, 99-P3 to P7, P32, P33,
+// Q3, Q4, Q19, approved 2026-12-22): what is intrinsic.
+//   - The star line and the pinned half tiles, two across; with nothing pinned, neither (`pinnedAtRight`).
+//   - Character, Domain, Rules. One open at a time, its three tiles under the row; a second tap closes it.
+//   - A tile not built yet, or with nothing behind it, looks unavailable and says why on its tap.
+// Skills and Abilities open one book each (#1838; `PinnableBook`), Details its own (#1839; `DetailsBook`) and Reference its
+// own (#1840; `ReferenceBook`), a pinned one's tile at its page.
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { createPortal } from 'react-dom';
+import type { CurrentUser } from '../../core/commands.ts';
+import type { Db } from '../../core/supabase.ts';
+import type { PinnableAbility } from '../../modules/characters/pinPlaces.ts';
+import type { Pin, PinKind } from '../../modules/characters/playState.ts';
+import { loadCarriers, type NamedCarrier } from '../../modules/inventory/inventory.ts';
+import { denominationsOf } from '../../modules/inventory/coinWords.ts';
+import { loadPurse, type Coins } from '../../modules/inventory/purse.ts';
+import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
+import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
+import { DieGlyph } from '../../ui/dice.tsx';
+import { Dialog } from '../../ui/Dialog.tsx';
+import { Icon } from '../../ui/icons.tsx';
+import { scrollIntoViewOwn } from '../../ui/ownScroll.ts';
+import { RaisedTile, RaisedTiles } from '../../ui/RaisedTile.tsx';
+import { StarLine } from '../../ui/StarLine.tsx';
+import type { SheetParts } from '../CharacterSheet.tsx';
+import { PlayerNotesSheet } from '../player/PlayerNotesSheet.tsx';
+import { PurseSheet } from '../PurseSheet.tsx';
+import { DetailsBook } from './DetailsBook.tsx';
+import { PinnableBook } from './PinnableBook.tsx';
+import { pinnedAtRight, type BookPlace } from './pinnedAtRight.ts';
+import { ReferenceBook, referenceOf, sectionPin } from './ReferenceBook.tsx';
+import './PlayerPageRight.css';
+
+/** What the Player screen gives the right, beside the sheet's own parts. */
+export type RightData = {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  character: { id: string; name: string; ownerUserId: string | null; level: number };
+  pins: readonly Pin[];
+  /** The abilities with uses and the acts with their own button: pinned, they stand at the left (#1835). */
+  acts: readonly PinnableAbility[];
+  setting: CampaignSetting | null;
+  /** The star that pins a thing by its kind and key, or takes its pin off; its name is said with it. None before the play state is read. */
+  star: (kind: PinKind, key: string, name: string) => ReactNode;
+  /** The character has a Magic tab. */
+  magic: boolean;
+  onOpenMagic: () => void;
+  /** The person is the campaign's GM. */
+  gm: boolean;
+  /** The GM reads this page as its player's (the GM's view). */
+  asPlayer: boolean;
+  /** Coin moved: the page reads what it shows of it again. */
+  onCoinChanged: () => void;
+};
+
+/** Where the right stands in the page. */
+export function RightPlace({ place }: { place: Ref<HTMLDivElement> }) {
+  return <div className="player__slot" ref={place} />;
+}
+
+type TileIcon = ComponentProps<typeof Icon>['name'];
+type Group = 'character' | 'domain' | 'rules';
+type Sheet = BookPlace | 'purse' | 'notes' | { rule: string | null } | { detail: string | null };
+
+/** `place` is where the page has it (`RightPlace`). What is open is held here, over it: turning a tablet moves the place. */
+export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTMLElement | null; data: RightData; parts: SheetParts; fullSheet: ReactNode }) {
+  const { db, user, campaignId, character, setting } = data;
+  const [group, setGroup] = useState<Group | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const blocked = useBlockedSheet();
+  // The GM's view shows the player's own page (pg32-3): a section the pack keeps for the GM is never here.
+  const chapters = useMemo(() => (setting ? referenceOf(setting) : []), [setting]);
+  const rules = useMemo(() => new Map(chapters.flatMap((c) => c.packs.flatMap((p) => p.sections)).map((s) => [sectionPin(s), s.title])), [chapters]);
+  const details = parts.detailPages();
+  const pinned = pinnedAtRight(data.pins, parts, details, data.acts, rules);
+  const close = () => setSheet(null);
+
+  const tiles = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (group) scrollIntoViewOwn(tiles.current, { block: 'nearest' });
+  }, [group]);
+
+  const parent = (which: Group, word: string, icon: ReactNode, tone: 'group-gold' | 'group-red' | 'group-blue') => (
+    <RaisedTile icon={icon} tone={tone} word={word} open={group === which} onClick={() => setGroup(group === which ? null : which)} />
+  );
+  const tile = (word: string, icon: TileIcon, open: () => void, why?: string) => (
+    <RaisedTile icon={<Icon name={icon} />} word={word} unavailable={why !== undefined} onClick={why === undefined ? open : () => blocked.explain(word, why)} />
+  );
+  const soon = (word: string, icon: TileIcon) => tile(word, icon, () => undefined, 'Not built yet.');
+
+  function openNotes() {
+    if (data.asPlayer && !character.ownerUserId) blocked.explain('Notes', `No player has ${character.name}.`);
+    else setSheet('notes');
+  }
+
+  const shown = (
+    <>
+      {pinned.length > 0 && (
+        <>
+          <StarLine label="Pinned" />
+          <div className="pinned-tiles">
+            {pinned.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                className="pinned-tile"
+                aria-label={[p.name, p.percent ?? p.words].filter(Boolean).join(', ')}
+                onClick={() => {
+                  if (typeof p.open === 'function') p.open();
+                  else setSheet(p.open ?? { detail: null });
+                }}
+              >
+                <span>
+                  {p.name}
+                  {p.words && <span className="pinned-tile__words">{p.words}</span>}
+                </span>
+                {p.percent && <span className="pinned-tile__percent">{p.percent}</span>}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="page-groups">
+        <RaisedTiles>
+          {parent('character', 'Character', <Icon name="queen-crown" />, 'group-gold')}
+          {parent('domain', 'Domain', <Icon name="tower-flag" />, 'group-red')}
+          {parent('rules', 'Rules', <DieGlyph die={20} />, 'group-blue')}
+        </RaisedTiles>
+        {group && (
+          <div ref={tiles} className="page-groups__tiles">
+            {group === 'character' && (
+              <RaisedTiles key={group} label="Character">
+                {tile('Skills', 'bullseye', () => setSheet({ book: 'skills', at: null }))}
+                {tile('Abilities', 'heraldic-sun', () => setSheet({ book: 'abilities', at: null }))}
+                {tile('Details', 'scroll-unfurled', () => setSheet({ detail: null }))}
+              </RaisedTiles>
+            )}
+            {group === 'domain' && (
+              <RaisedTiles key={group} label="Domain">
+                {tile('Purse', 'two-coins', () => setSheet('purse'))}
+                {soon('Retinue', 'rally-the-troops')}
+                {soon('Strongholds', 'medieval-gate')}
+              </RaisedTiles>
+            )}
+            {group === 'rules' && (
+              <RaisedTiles key={group} label="Rules">
+                {tile('Notes', 'quill-ink', openNotes)}
+                {tile('Reference', 'open-book-full', () => setSheet({ rule: null }), chapters.length === 0 ? 'This setting has no rules marked for it.' : undefined)}
+                {tile('Magic', 'magic', data.onOpenMagic, data.magic ? undefined : `${character.name} has no magic.`)}
+              </RaisedTiles>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+  return (
+    <>
+      {place && createPortal(shown, place)}
+      {/* The hosted sheet's section, hidden: it opens the GM's Move points pop-up. */}
+      <div hidden>{fullSheet}</div>
+      {sheet !== null && typeof sheet === 'object' && 'book' in sheet && (
+        <PinnableBook
+          label={sheet.book === 'skills' ? 'Skills' : 'Abilities'}
+          pages={parts.books[sheet.book]}
+          at={sheet.at}
+          star={({ kind, pinKeys, name }) => data.star(kind, pinKeys.find((key) => data.pins.some((p) => p.kind === kind && p.key === key)) ?? pinKeys[0], name)}
+          onClose={close}
+        />
+      )}
+      {sheet !== null && typeof sheet === 'object' && 'detail' in sheet && (
+        <DetailsBook db={db} campaignId={campaignId} setting={setting} pages={details} level={character.level} at={sheet.detail} star={(key, name) => data.star('detail', key, name)} onClose={close} />
+      )}
+      {sheet === 'purse' && <PagePurse data={data} onClose={close} />}
+      {sheet === 'notes' && <PlayerNotesSheet db={db} user={user} campaignId={campaignId} reads={data.asPlayer ? character.ownerUserId : null} onClose={close} />}
+      {sheet !== null && typeof sheet === 'object' && 'rule' in sheet && setting && chapters.length > 0 && (
+        <ReferenceBook db={db} campaignId={campaignId} setting={setting} chapters={chapters} whole={parts.wholeEntry} level={character.level} at={sheet.rule} star={(key, name) => data.star('reference', key, name)} onClose={close} />
+      )}
+      {blocked.sheet}
+    </>
+  );
+}
+
+/** The Purse tile's pop-up: the Pack tab's own sheet (`PurseSheet`), on the coin read at the tap. */
+function PagePurse({ data: { db, user, campaignId, character, setting, gm, onCoinChanged }, onClose }: { data: RightData; onClose: () => void }) {
+  const [version, setVersion] = useState(0);
+  const [read, setRead] = useState<{ carriers: NamedCarrier[]; coins: Coins } | 'failed' | null>(null);
+  useEffect(() => {
+    let current = true;
+    Promise.all([loadCarriers(db, campaignId), loadPurse(db, campaignId, character.id)]).then(
+      // Every character has a purse, so no answer is one that couldn't be read, never an empty one (cs-22).
+      ([carriers, coins]) => current && setRead(carriers && coins ? { carriers, coins } : 'failed'),
+      () => current && setRead('failed'),
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, campaignId, character.id, version]);
+  if (read === null) return null;
+  const carrier = read === 'failed' ? undefined : read.carriers.find((c) => c.actorId === character.id);
+  if (read === 'failed' || !carrier) {
+    return (
+      <Dialog label="Purse" onClose={onClose}>
+        <p role="alert">Couldn’t load the purse. Check your connection and try again.</p>
+      </Dialog>
+    );
+  }
+  return (
+    <PurseSheet
+      db={db}
+      user={user}
+      carrier={carrier}
+      recipients={read.carriers.filter((c) => c !== carrier)}
+      denominations={denominationsOf(setting?.rulesSets ?? [])}
+      coins={read.coins}
+      gm={gm && carrier.ownerUserId !== user.id}
+      onClose={onClose}
+      onChanged={() => {
+        setVersion((v) => v + 1);
+        onCoinChanged();
+      }}
+    />
+  );
+}

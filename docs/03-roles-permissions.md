@@ -42,6 +42,9 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 | Action | GM | Owner player | Title holder | Other player |
 |---|---|---|---|---|
 | Change one of the rules set's own figures (the pack's scores, Max HP, the level) on an approved character (`sheet.requestChange`) | ✅ approves, or refuses with a reason; the GM's own edits apply at once | ✅ own: asks, and takes it back while it waits | — | — (only the GM and the character's player read the requests); details and the GM's own fields save at once |
+| Move skill points after approval (`character.movePoints`, #1826, ptb-26): the new set stays within each limit and does not raise the sum; the GM gets a note with Undo | — (the GM uses `character.edit`) | ✅ own approved character, not a dead one | — | — |
+| Add coin to a character's purse (`purse.add`, #1825, ptb-26): counts at once, with a note to the GM | ✅ any purse | ✅ own approved character, not a dead one | — | — |
+| Take back what a player added, or put the note away (#1825, #1843) | ✅ | — | — | — |
 | See a character's personal purse | ✅ | ✅ own | — | ❌ hidden |
 | Spend coin, or give it to another character or the stash (`purse.spend`, `purse.give`) | — (the GM takes it out or moves it) | ✅ own | — | — |
 | Take coin from the Party stash, or from a Down or dead character's purse (`purse.take`; the second part goes: Down or dead, below) | ✅ from any purse to a character's | ✅ from the stash, into their own purse; — from their own purse (spend or give) | — | ✅ into their own character's purse only |
@@ -89,7 +92,11 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 
 **Secret conditions** (kpg-2, P-2; KG-2, #968): players read the setting's conditions, except a condition whose pack lists secret parts in `gmOnly`. No player reads that condition's entry on any road (the rules library, the campaign's library, a search, a pack update's line); the database enforces it. Once the GM puts it on a character, every player who sees that character's statuses reads the same readable parts (kpg-6), and the GM shows each secret part to the whole table when the story calls for it. A secret effect changes no player's number until the GM shows it; the GM's view shows the true numbers (kpg-7). Today no number reads a status's effect at all.
 
-**Ruled 2026-12-24, not built** (`specs/magic-tab.md`; `design/rulings/magic-tab-2026-12-24.md`): a player's own cast puts that spell's status on members of the party; it is the one status that a player adds (an exception to gms-2 and to "Only the GM gives a status"). Only the GM marks a spell book lost, destroyed or found, and adds or names a book. The owner copies a spell from a thing that the character carries.
+**Spell books** (mgt-12; MGT2, #996): only the GM adds or names a book, marks it lost, destroyed or found, and changes the spells of one book. The GM and the character's player read the books, their states, the failed spells and their log lines; another player reads none of them. Another player who reads the character still reads the ids of the spells it knows (`actors.spell_book`), as before the books: the ids say which spells, never which book or its state.
+
+**Ruled 2026-12-24; built** (the cast #1002, the copy #2140; `specs/magic-tab.md`; `design/rulings/magic-tab-2026-12-24.md`): a player's own cast puts that spell's status on members of the party; it is the one status that a player adds (an exception to gms-2 and to "Only the GM gives a status"). The owner of an approved, not archived character, or the GM, copies a spell from a thing that the character carries (`spellBook.copy`). A thing that is not carried, not known, or without that spell is refused in one wording, to the GM too. The owner undoes their own copy.
+
+**What the database checks of a cast** (`cast_spell`, #1002): the person is approved, in play and in the caster's group (an animal goes with any group); the spell's own entry gives the status; the status is not secret and not for things. Each "no" about the status has the same words, so that it never tells that a secret one is there. The caster's Undo in the Log takes the statuses off again; by hand, a status on another player's character stays that player's and the GM's to change.
 
 Players see each other's HP (while the campaign setting **Show each other's HP** is Yes, the default; the setting promises no secrecy until HP moves into its own table at the start of M6, 08), level, XP, encumbrance tier, statuses and inventory. Purse amounts are hidden from everyone but the owner and the GM, with the exception below.
 
@@ -156,7 +163,7 @@ No command exists for these yet.
 | Call a charter vote (not a Scene vote, above) | ✅ | ✅ | ✅ | ✅ |
 | Cast a charter vote | ❌ | ✅ | ✅ | ✅ |
 | Sanction / overrule a vote | ✅ | — | — | — |
-| Switch the active character during an adventure (#1737; the approval has no command: `member.setActiveCharacter` switches at once) | ✅ approves | ✅ asks, own approved characters | — | — |
+| Switch the active character on an expedition (PLT12, #1827; enforced by the database). Off one, the switch is at once | ✅ says yes or no (`characterSwitch.approve`, `characterSwitch.refuse`); never chooses for a player (tfg-5) | ✅ asks for one of their own approved characters (`member.setActiveCharacter`), and takes it back (`characterSwitch.takeBack`) | — | — |
 | Refresh an ability's uses by hand | ✅ | — | — | — |
 | Restore a character from a file (arrives waiting for approval) | ✅ approves | ✅ | — | — |
 | Combat: enter initiative | ✅ | ✅ own (individual mode) | — | — |
@@ -166,7 +173,8 @@ No command exists for these yet.
 | Combat: end a turn (side initiative: End our turn; individual: End turn for a character) | ✅ any turn, and Next round as an override | ✅ any player for the party side; End turn for their own characters | — | ✅ (side initiative: any player for the party) |
 | Combat: Delay a character's turn (where the rules or the GM allow) | ✅ | ✅ own | — | — |
 | Combat: call We run for the party / resolve it (Got away / Caught) | ✅ / ✅ | ✅ / — | ✅ / — | ✅ / — (Undo from the toast or the log by whoever called it, or the GM) |
-| Death panel: Dies, Not yet (fiat) | ✅ | — | — | — (only the GM marks a character dead) |
+| Mark a character dead (`character.die`, #1828, ptb-16; the GM's **Dies** on the Down ring's pop-up, #1841; `public.character_dies`): an approved character that is not archived, with Undo; everyone reads the line | ✅ | — (not even their own) | — | — |
+| Death panel: Dies, Not yet (fiat) | ✅ | — | — | — (only the GM marks a character dead: the row above) |
 | Death panel: Helped, and Healed or Stabilised where the setting defines them | ✅ | ✅ | — | ✅ any player (each tap logged; Undo) |
 | Add bonus HP… by hand (character's ⋯) | ✅ | ✅ own (a hireling: the employer) | — | — (logged; Undo; a trait's bonus HP is built: `character.grantBonusHp`) |
 | Take an item from a Down or dead character's pack (never built, and it will not be: pkb-28, Down or dead, above; the purse is built: `purse.take`) | ✅ | — | — | ✅ while the character is Down or dead (per item, every take logged; closes when Down clears) |

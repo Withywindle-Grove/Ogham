@@ -31,6 +31,12 @@ function contrast(a: string, b: string): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
+/** A colour washed over another, as `color-mix(in srgb, top share, ground)` draws it. */
+function mix(top: string, ground: string, share: number): string {
+  const channel = (i: number) => Math.round(parseInt(top.slice(i, i + 2), 16) * share + parseInt(ground.slice(i, i + 2), 16) * (1 - share));
+  return `#${[1, 3, 5].map((i) => channel(i).toString(16).padStart(2, '0')).join('')}`;
+}
+
 describe('contrast, both themes (WCAG 2.2 AA)', () => {
   for (const theme of ['light', 'dark'] as const) {
     const c = colours(theme);
@@ -179,12 +185,43 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
         ['muted (icon, quiet eye) on the fill', c.muted!, fill, 3],
         ['info icon on the fill', c.info!, fill, 3],
         ['accent icon and edge on the fill', c.accent!, fill, 3],
+        ['a waiting level (blue edge and bar, #1842) on the fill', c['level-waits']!, fill, 3],
+        ['a level to take (gold edge and bar, #1842) on the fill', c['level-ready']!, fill, 3],
+        ['the gold group’s icon (#1837) on the fill', c['group-gold']!, fill, 3],
+        ['the red group’s icon (#1837) on the fill', c['group-red']!, fill, 3],
+        ['the blue group’s icon (#1837) on the fill', c['group-blue']!, fill, 3],
         ['sun on the page', c['light-glow']!, c.page!, 3],
         ['moon on the page', c.moon!, c.page!, 3],
       ];
       expect(pairs.filter(([, fg, bg, least]) => contrast(fg, bg) < least).map(([what, fg, bg]) => `${what}: ${contrast(fg, bg).toFixed(2)}`)).toEqual([]);
     });
+
+    // Purpose (MGT4, #2131; page 104): the red of disfavour is an icon's or an edge's colour, 3:1 on every ground page
+    // 104 puts it on, its own wash included (14% on a tile, 18% on a pop-up); words on those washes are ink or muted,
+    // 4.5:1. The raised tile is the page in light, the ink at 11% over the page in dark (97-G1).
+    it(`${theme}: the red of disfavour is at least 3:1 on its grounds and washes; words on the washes at least 4.5:1`, () => {
+      const tile = theme === 'light' ? c.page! : mix(c.ink!, c.page!, 0.11);
+      const washes = { 'the tile’s wash': mix(c.disfavour!, tile, 0.14), 'the pop-up’s wash': mix(c.disfavour!, c.popup!, 0.18) };
+      const grounds = { page: c.page!, surface: c.surface!, sheet: c.sheet!, popup: c.popup!, tile, ...washes };
+      const short = Object.entries(grounds).filter(([, bg]) => contrast(c.disfavour!, bg) < 3).map(([name]) => `disfavour on ${name}`);
+      for (const [name, bg] of Object.entries(washes)) for (const fg of ['ink', 'muted']) if (contrast(c[fg]!, bg) < 4.5) short.push(`${fg} on ${name}`);
+      expect(short).toEqual([]);
+    });
+
+    // Purpose (MGT4; 104-F1, 104-G1): the headings on the open book's pale band are ink, 4.5:1, and muted words are too.
+    it(`${theme}: ink and muted words are at least 4.5:1 on the open book’s band`, () => {
+      expect(['ink', 'muted'].filter((fg) => contrast(c[fg]!, c['open-book-band']!) < 4.5)).toEqual([]);
+    });
   }
+
+  // Purpose (MGT4; 104-D10): the gold symbol on each spell book's cover is measured against 3:1. Five approved covers
+  // fall short; their numbers stand here until Francis rules (#2131), so a changed colour shows. The book's title under
+  // the picture says which book it is, never the symbol alone.
+  it('the gold symbol on each spell book’s cover: 3:1, or the measured shortfall of the approved colour', () => {
+    const c = colours('light');
+    const measured = Object.fromEntries(['moss', 'slate', 'russet', 'umber', 'plum', 'iron'].map((id) => [id, contrast(c['cover-gold']!, c[`cover-${id}`]!).toFixed(2)]));
+    expect(measured).toEqual({ moss: '2.62', slate: '2.74', russet: '3.13', umber: '2.71', plum: '2.98', iron: '2.78' });
+  });
 });
 
 describe('tokens only', () => {

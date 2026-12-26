@@ -7,6 +7,7 @@
 // never count. A bag with `weightEmpty` and `weightFull` weighs by how full it is, and its contents never count
 // either (eq-5); an item's `carryBonus` raises its wearer's limit while worn or held (eq-6).
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
+import { plainTrimmed } from '../library/linkMarks.ts';
 
 export interface Tier {
   /** The level's name; empty when the pack gives none (kept, not dropped: B16), unless another pack's names fill it (burdenWords.ts). */
@@ -243,7 +244,7 @@ export function combineEncumbrance(sections: unknown[]): EncumbranceRules {
       ? {
           maxLoadCoin: wholeOrNull(coinRaw.maxLoadCoin),
           tiers: readTiers(coinRaw.tiers, 'max'),
-          overMax: text(coinRaw.overMax),
+          overMax: plainTrimmed(coinRaw.overMax),
           miscGearCoin: wholeOrNull(coinRaw.miscGearCoin) ?? 0,
           miscGearCategories: Array.isArray(coinRaw.miscGearCategories) ? coinRaw.miscGearCategories.map(String) : [],
           ...readUnit(coinRaw.unit),
@@ -253,7 +254,7 @@ export function combineEncumbrance(sections: unknown[]): EncumbranceRules {
       ? {
           baseSlots: wholeOrNull(slotRaw.baseSlots),
           tiers: readTiers(slotRaw.tiers, 'maxSlots'),
-          overMax: text(slotRaw.overMax),
+          overMax: plainTrimmed(slotRaw.overMax),
           bands: readBands(slotRaw, raw.labels),
           ...readUnit(slotRaw.unit),
           ...(isWhole(slotRaw.coinsPerSlot) && slotRaw.coinsPerSlot > 0 ? { coinsPerSlot: slotRaw.coinsPerSlot } : {}),
@@ -591,6 +592,13 @@ export function loadSpeed(load: CarriedLoad): { speed: number | null; why: strin
   const unit = speedUnitOf(load);
   if (load.mode === 'armour') return { speed, why: load.carriesTreasure ? 'the armour worn, carrying treasure' : 'the armour worn', ...(unit ? { unit } : {}) };
   return { speed, why: load.tier?.label ? `${load.tier.label} (your load)` : 'your load', ...(unit ? { unit } : {}) };
+}
+
+/** The speed with no load (the first level's), in coin and slot modes; null when the levels give none, with slot bands and by armour. */
+export function unladenSpeed(load: CarriedLoad, rules: EncumbranceRules): number | null {
+  if (load.mode !== 'coin' && (load.mode !== 'slot' || load.bands)) return null;
+  const found = (load.mode === 'coin' ? rules.coin : rules.slot)?.tiers[0]?.movement?.match(/\d+/);
+  return found ? Number(found[0]) : null;
 }
 
 /**

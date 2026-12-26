@@ -43,7 +43,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   gm = world.addPerson('priya@lantern.example', 'Priya');
   ola = world.addPerson('ola@lantern.example', 'Ola');
 });

@@ -20,6 +20,7 @@ import { stepSeconds } from './procedure.ts';
 import type { RestLength } from './sceneSuggestions.ts';
 import type { Condition } from './statusPlay.ts';
 import { lengthWords } from './travelRows.ts';
+import { plainTrimmed } from '../library/linkMarks.ts';
 
 /** Hours of sleep in a night (nrs-4). */
 const SLEEP_HOURS = 8;
@@ -103,7 +104,7 @@ export function nightRuleOf({ mode, modes, choices, conditions, withheld }: { mo
     const heal = step.onGoodRest.map((effect) => effect.heal).find((h) => (typeof h === 'number' && Number.isInteger(h) && h > 0) || (typeof h === 'string' && /\d/.test(h)));
     return {
       modeId: way.id,
-      text: step.note?.trim() || null,
+      text: plainTrimmed(step.note) || null,
       source: step.source ?? null,
       heal: typeof heal === 'number' ? Math.min(heal, HEAL_MOST) : typeof heal === 'string' ? (/^\s*\d+\s*$/.test(heal) ? Math.min(Number(heal), HEAL_MOST) || null : heal.trim()) : null,
       conditions: [...new Set(step.onBadRest.map((r) => r.condition))].filter((id) => !withheld?.has(id)).slice(0, CONDITIONS_MOST).map((id) => conditionNamed(id, conditions)),
@@ -129,8 +130,10 @@ export function nightPeople(characters: readonly RestCharacter[], rule: NightRul
 export function nightResults(characters: readonly RestCharacter[], sleptWell: ReadonlySet<string>, rule: NightRule | null): NightResult[] {
   const asked = nightPeople(characters, rule);
   const well = Object.fromEntries(characters.map((c) => [c.id, sleptWell.has(c.id) || !asked.includes(c.id)]));
-  const spells = restApply(characters, rule?.spellsAfterBad ? {} : well, true).spells;
-  const { refills } = restApply(characters, well, true);
+  const { spells: earned, refills } = restApply(characters, well, true);
+  // A caster's spells alone come back after a bad night too; a power's uses "a rest" do not (#1998).
+  const casters = new Set(rule?.spellsAfterBad ? restRows(characters).flatMap((row) => (row.caster ? [row.characterId] : [])) : []);
+  const spells = [...earned.filter((s) => !casters.has(s.characterId)), ...restApply(characters.filter((c) => casters.has(c.id)), {}, true).spells];
   return characters.flatMap(({ id }): NightResult[] => {
     const back = spells.find((s) => s.characterId === id);
     const uses = refills[id];
@@ -168,7 +171,7 @@ export function nightLines(characters: readonly RestCharacter[], rule: NightRule
   const bad = [
     ...(again ? ['New spells.'] : []),
     ...(lost.length > 0 ? [sentence(listed(lost))] : []),
-    ...(rule?.conditions ?? []).map((c) => sentence([c.name, goesOn(c.note?.trim() ?? '')].filter(Boolean).join(', '))),
+    ...(rule?.conditions ?? []).map((c) => sentence([c.name, goesOn(plainTrimmed(c.note))].filter(Boolean).join(', '))),
   ];
   return { well: good.length > 0 ? sentence(listed(good)) : 'Nothing more.', badly: bad.length > 0 ? bad.join(' ') : 'Nothing comes back.' };
 }

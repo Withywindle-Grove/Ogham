@@ -211,6 +211,7 @@ A player who casts spells must scroll to find them, because the six scores take 
 - **Readers of a skill's chance that change:** the pinned tile, this sheet, Edit's Skills. **Those that keep the pack's form** (CS-5a): the full sheet, creation, the level-up preview, the log, the Scene's rule reader, the GM's screens. The ticket searches again, and lists each one it finds.
 - **An ability not gained yet** is muted, with "At level N" at the right side.
 - **An ability with uses** has its marks on its page (`UseDots`; 99-P36, 99-Q22; ptb-29). A tap on a ring gives one use back; a tap on a green mark spends one. Past five uses, the two counts are tapped the same way. The book stays open and the marks follow at once. The left's pop-up is unchanged (PLT3).
+- **A carried item's power with uses** stands in the Abilities book, last of what is gained, as "<item>: <power>", with its star, words and uses (#2220, the coordinator's decision; Francis judges it in his end test). A power the player does not know of is not in the book.
 - The text is in the book's format where the pack writes blocks. #750 (an ability in book format) lands first or in this ticket.
 
 ### PLT6: the pack format

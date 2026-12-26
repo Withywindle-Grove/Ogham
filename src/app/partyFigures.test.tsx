@@ -100,6 +100,20 @@ describe('the party’s figures (97-G69)', () => {
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  // Purpose (#1846): a skill typed in Edit is the figure on the GM's table, as on the character's own sheet; one stored
+  // with no mark is only what creation filled, and the table keeps the setting's.
+  it('has the skill typed in Edit, and not one that creation stored', async () => {
+    const { world, campaignId, party } = table();
+    world.tables.field_definitions.push({ id: 'field-locks', campaign_id: campaignId, applies_to: 'pc', key: 'locks', label: 'Locks', type: 'number', choices: [], field_group: '', sort_order: 1, show_on_card: false, hidden: false, fill: 'skills.locks', required: false, from_list: null, created_at: '2026-12-25T12:00:00Z' });
+    const ash = world.tables.actors.find((a) => a.id === party[1]!.id)!;
+    for (const [edited, shown] of [[['locks'], '1 to 7'], [[], '1 to 5']] as const) {
+      Object.assign(ash, { fields: { locks: 7 }, edited_fields: edited });
+      cleanup();
+      open(world.db, campaignId, party);
+      await waitFor(() => expect(rows().at(-1)).toEqual(['Pick a lock', 'no figure', shown]));
+    }
+  });
+
   // Purpose (pts-5, "No best figure is marked"): the best and the worst cell of a row are the same to the eye.
   it('marks no best figure', async () => {
     const { world, campaignId, party } = table();

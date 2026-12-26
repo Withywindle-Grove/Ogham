@@ -4,7 +4,6 @@
 //   The Pack draws no " · ", "›" or "▲": the list, its fold rows, the waiting card, the foot, and an item's sheet.
 //   The Load and movement tile with its bar comes first, before any group (LR-6, 85-A1).
 //   A row opens the item's sheet (a chevron says so); the sheet holds the actions as rows, Drop last and set apart.
-//   An At hand row's button acts; a tap on its body opens the item's sheet.
 //   The star in the sheet's head toggles pinned (aria-pressed); a pinned item's line starts with the filled star and
 //   a screen reader hears "pinned"; the toast's Undo unpins.
 //   Drop removes the item at once with an Undo toast; no confirm appears, and Undo brings it back.
@@ -212,19 +211,6 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     for (const b of leaving) expect(b.className).toContain('button-secondary--leaving');
     // The old "Pin to At hand" row is gone: the star in the head pins.
     expect(within(sheet).queryByRole('button', { name: /Pin to At hand/ })).toBeNull();
-  });
-
-  it('an At hand row’s button acts; a tap on its body opens the item’s sheet', async () => {
-    fenWorld([{ name: 'Glow wand', extra: { category: 'wand', equipped: true, charges_left: 2, item_data: { slot: 'hand' } } }]);
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    const atHand = within(await screen.findByRole('region', { name: 'At hand' }));
-    await user.click(atHand.getByRole('button', { name: 'Use a charge of Glow wand' }));
-    await waitFor(() => expect(line('Glow wand')).toMatchObject({ charges_left: 1 }));
-    expect(screen.queryByRole('dialog', { name: 'Glow wand' })).toBeNull();
-    await user.click(atHand.getByRole('button', { name: /^Glow wand/ }));
-    expect(await screen.findByRole('dialog', { name: 'Glow wand' })).toBeTruthy();
   });
 
   // Purpose (page 92 part 2, 92-6): the sheet's star is an on/off control: no toast; the row shows the pin, and the

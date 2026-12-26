@@ -1,0 +1,20 @@
+/* The star line (#1837; page 99, 99-P4). Its light edge and its dark edge make it look cut into the page. */
+.star-line {
+  color: var(--star-line);
+}
+
+.star-line > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0.6px 0 var(--star-line-light)) drop-shadow(0 -0.5px 0 var(--star-line-dark));
+}
+
+.star-line__star {
+  fill: currentcolor;
+  stroke: none;
+}

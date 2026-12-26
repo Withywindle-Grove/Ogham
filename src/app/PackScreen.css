@@ -808,7 +808,7 @@
 }
 
 /* The Player tab's At hand pop-up (tfh-1, tfh-3; page M2, frames M2l to M2n): its quick rows are the List row's icon
-   column (Give to…'s open hand, Put in…'s tied bag, Hide from At hand's Dismiss mark, Drop's dropped sword), their words
+   column (Give to's open hand, Drop's dropped sword), their words
    plain as frame PK8 draws them, not the Reminders' bold names. The pop-up's own sheet, with no panel behind it (M2l). */
 .at-hand-popup {
   display: flex;

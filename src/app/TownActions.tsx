@@ -49,6 +49,7 @@ import { usePlayersScene } from './useCampaignStore.ts';
 import { searchDone } from '../ui/searchDone.ts';
 import './TownScreen.css';
 import { sayFailed } from '../ui/onScreen.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 export interface TownActionsProps {
   db: Db;
@@ -146,7 +147,7 @@ export function TownActions(props: TownActionsProps) {
   const buyers = shownServices(town, rules, 'sell');
   const shops = askShops(town, rules);
   const lodgings = shownInPlay(town.places, rules).filter((p) => p.kind === 'lodging');
-  const todo = [...props.activities.map((a) => ({ id: a.id, name: a.name, rule: [a.result, a.note].filter(Boolean).join(', '), cost: a.cost && 'steps' in a.cost && a.cost.steps > 0 ? props.stepWords(a.cost.steps) : '' })), ...(rules?.services ?? []).filter((s) => s.kind === 'other').map((s) => ({ id: `service:${s.id}`, name: s.name, rule: s.note, cost: '' }))];
+  const todo = [...props.activities.map((a) => ({ id: a.id, name: a.name, rule: plainLinks([a.result, a.note].filter(Boolean).join(', ')), cost: a.cost && 'steps' in a.cost && a.cost.steps > 0 ? props.stepWords(a.cost.steps) : '' })), ...(rules?.services ?? []).filter((s) => s.kind === 'other').map((s) => ({ id: `service:${s.id}`, name: s.name, rule: s.note, cost: '' }))];
   const stay = currentStay(requests, character.id, town.name);
   const asking = { id: character.id, campaignId: campaign.id, ownerUserId: user.id };
 

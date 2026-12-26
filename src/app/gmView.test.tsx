@@ -71,7 +71,7 @@ beforeEach(() => {
   forgetFileLinks();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
   const robin = world.addPerson('robin@lantern.example', 'Robin');
@@ -354,8 +354,10 @@ describe('keyboard focus in the view (audit fix 3)', () => {
     expect(document.activeElement?.classList.contains('top-row__title')).toBe(true);
     await user.click(screen.getByRole('button', { name: '‹ Players' }));
     await user.click(await screen.findByRole('button', { name: "View Wren’s sheet" }));
+    // The Player tab's page draws no name in its bar: the heading there is only heard, and holds focus once the page is in.
+    await screen.findByRole('region', { name: 'Vitals' });
     await waitFor(() => expect(document.activeElement?.textContent).toBe('Wren'));
-    expect(document.activeElement?.classList.contains('top-row__title')).toBe(true);
+    expect(document.activeElement?.classList.contains('visually-hidden')).toBe(true);
   });
 
   it("Enter on a row's ⋯ puts focus on the menu's first item; Escape puts it back on ⋯", async () => {

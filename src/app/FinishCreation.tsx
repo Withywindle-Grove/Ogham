@@ -14,7 +14,6 @@ import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type ExpertiseSetup } from './ExpertiseStep.tsx';
 import { pointsUnspent, readExpertise, type Expertise } from '../modules/characters/expertise.ts';
-import { findLatestChange, undoChange } from '../core/undo.ts';
 import { campaignChoices, weaponSetup } from './weaponSetup.ts';
 import { TraitListStep } from './TraitListStep.tsx';
 import { laterKeepsPicks, layoutHints, nothingLeftToPick, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
@@ -24,7 +23,8 @@ import { entryRollPlan, powerSpell, rolledSpellOf, type RolledSpell } from '../m
 import { readFieldInputs, fieldInputsFrom } from '../modules/characters/fields.ts';
 import { penaltyWords, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { exceptionsOf } from './creationReview.ts';
-import { InfoButton, ListRow, RowList } from '../ui/parts.tsx';
+import { InfoButton } from '../ui/parts.tsx';
+import { pointsToast } from './pointsToast.ts';
 import { registry } from './services.ts';
 import { saveToFinish } from './toFinish.ts';
 import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
@@ -380,9 +380,6 @@ export function ExpertisePopUp({
       failed(saved.message, at);
       return false;
     }
-    // On the row the command answers (FX3-15, #941).
-    const found = saved.target ? await findLatestChange(db, character.campaignId, 'character.edit', user.id, saved.target) : null;
-    const eventId = found?.kind === 'found' ? found.eventId : null;
     if (toFinishOf(creation).includes('expertise')) {
       const done = await saveToFinish(db, user, character, 'expertise', false);
       if (!done.ok) toast({ text: done.message, error: true });
@@ -390,18 +387,7 @@ export function ExpertisePopUp({
     // The pop-up closes, so the points leave the view: the toast with Undo stays (92-9).
     onClose();
     onSaved();
-    toast({
-      text: doneWords(setup, expertise, next),
-      ...(eventId
-        ? {
-            onUndo: () =>
-              void runCommand(registry, db, user, undoChange, { campaignId: character.campaignId, eventId, authorUserId: user.id }).then((undone) => {
-                if (!undone.ok) toast({ text: undone.message, error: true });
-                onSaved();
-              }),
-          }
-        : {}),
-    });
+    pointsToast(toast, { db, user, campaignId: character.campaignId, command: 'character.edit', target: saved.target, text: doneWords(setup, expertise, next), onUndone: onSaved });
     return true;
   }
   const afterApproval = who.approved && !who.gm;
@@ -439,7 +425,7 @@ export function ExpertisePopUp({
  * The full sheet's weapon skills row (the ruling, 2026-11-01): "Weapon skills · Reed spear, Eel knife · specialised",
  * with ⓘ for the pack's rule and the penalty. Only while the setting's weapon proficiency is on and something is picked.
  */
-export function WeaponSkillsLine({ setting, classRef, level, weaponSkills, asRow = false }: { setting: CampaignSetting | null; classRef: string | null; level: number; weaponSkills: unknown; /** Beside the Player screen (dec-13 C12): a summary row with a chevron that opens the pack's rule and the penalty. */ asRow?: boolean }) {
+export function WeaponSkillsLine({ setting, classRef, level, weaponSkills }: { setting: CampaignSetting | null; classRef: string | null; level: number; weaponSkills: unknown }) {
   const [about, setAbout] = useState(false);
   const weapons = weaponSetup(setting, classRef, level);
   const picks = weaponSkillsOf(weaponSkills);
@@ -451,27 +437,13 @@ export function WeaponSkillsLine({ setting, classRef, level, weaponSkills, asRow
   // weapon, usable at −2 to hit)".
   const outside = (itemId: string) => (penaltyWords(p) && !!entryByRef(weapons.restricted, 'item', itemId) ? ` (not your class’s weapon, ${penaltyWords(p)})` : '');
   const rule = about && (
-    <Dialog label="Weapon skills" onClose={() => setAbout(false)} reading={asRow}>
+    <Dialog label="Weapon skills" onClose={() => setAbout(false)}>
       {p.note && <p>{p.note}</p>}
       {penalty && <p>{penalty}</p>}
       {p.specialisation?.note && <p>{p.specialisation.note}</p>}
       {!p.note && !penalty && <p>Your setting says nothing more about weapon skills.</p>}
-      {/* The row’s line can be cut on a narrow screen: the pop-up says each outside pick’s cost too (as-8). */}
-      {asRow && picks.filter((pick) => outside(pick.itemId)).map((pick) => <p key={pick.itemId}>{name(pick.itemId)}{outside(pick.itemId)}.</p>)}
     </Dialog>
   );
-  if (asRow) {
-    // The cost of a pick outside the class is said in place here too (as-8).
-    const names = picks.map((pick) => `${name(pick.itemId)}${pick.specialised ? ', specialised' : ''}${outside(pick.itemId)}`);
-    return (
-      <section className="sheet__section sheet__block weapon-skills-line" aria-label="Weapon skills">
-        <RowList>
-          <ListRow title="Weapon skills" sub={names.join(', ')} openLabel={`Weapon skills, ${names.join(', ')}`} onOpen={() => setAbout(true)} />
-        </RowList>
-        {rule}
-      </section>
-    );
-  }
   return (
     <section className="sheet__section sheet__block weapon-skills-line" aria-label="Weapon skills">
       <p className="weapon-skills-line__text">

@@ -12,11 +12,14 @@ import './RuleText.css';
  * `text` the shared reader read (readRuleText or readTraitNote, src/modules/library/ruleText.ts), turned into blocks by
  * `blocksOfRead`; with `tableOf`, a table the text names by id draws where it stands from the tables the viewer's
  * setting holds (pp-9). `className` adds the host's spacing (an entry's paragraph gap in the book format).
+ * `marked`: a lead-in paragraph is a special case, with the book's red pointer before it (a spell's and a power's pop-up;
+ * page 104).
  * A table wider than its box is a stop for the keyboard (`TableBox`, #1952).
  */
-export function RuleText(props: { blocks: readonly RuleBlock[]; className?: string } | { text: RuleTextBlocks; tableOf?: TableOf; className?: string }) {
+export function RuleText(props: { blocks: readonly RuleBlock[]; marked?: boolean; className?: string } | { text: RuleTextBlocks; tableOf?: TableOf; className?: string }) {
   const blocks = 'blocks' in props ? props.blocks : blocksOfRead(props.text, props.tableOf);
-  return <div className={props.className ? `rule-text ${props.className}` : 'rule-text'}>{blocks.map((block, i) => ruleBlock(block, i))}</div>;
+  const marked = 'marked' in props && props.marked;
+  return <div className={['rule-text', marked && 'rule-text--marked', props.className].filter(Boolean).join(' ')}>{blocks.map((block, i) => ruleBlock(block, i))}</div>;
 }
 
 /**
@@ -97,7 +100,7 @@ function ruleBlock(block: RuleBlock, i: number) {
       </TableBox>
     );
   return (
-    <p key={i} className="rule-text__p">
+    <p key={i} className={block.lead ? 'rule-text__p rule-text__p--lead' : 'rule-text__p'}>
       {block.lead && <strong>{`${block.lead}${/[.:!?]$/.test(block.lead) ? '' : '.'} `}</strong>}
       {block.text}
     </p>

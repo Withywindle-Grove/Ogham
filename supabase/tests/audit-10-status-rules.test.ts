@@ -108,6 +108,7 @@ const CHANGES: Row = {
   caster_id: '00000000-0000-4000-8000-000000000004',
   length_figures: { level: 9 },
   ended_for: '00000000-0000-4000-8000-000000000005',
+  concentration_id: '00000000-0000-4000-8000-000000000006',
   tone: 'boon',
   created_at: '2020-01-01T00:00:00Z',
 };

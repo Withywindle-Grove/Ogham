@@ -5,7 +5,9 @@ import type { ReactElement, ReactNode } from 'react';
 import { timeUnits } from '../modules/expedition/clock.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
+import { DieGlyph } from '../ui/dice.tsx';
 import { RaisedTile, RaisedTilePlaceholder, RaisedTiles } from '../ui/RaisedTile.tsx';
+import { StarLine } from '../ui/StarLine.tsx';
 import { TimeDiagram } from '../ui/TimeDiagram.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
@@ -79,6 +81,21 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
             <RaisedTile icon={caller} word={BARTHOLOMEW} name={`Caller: ${BARTHOLOMEW}`} open={false} onClick={nothing} />
             <RaisedTile icon={<WeatherSymbol name="fog" size={56} />} tone="info" word="Freezing fog" name="Weather: Freezing fog" onClick={nothing} />
             <RaisedTile icon={encounter} word="Encounter" onClick={nothing} />
+          </RaisedTiles>
+        </div>
+      </Specimen>
+      <Specimen name="The Player tab's three groups, one open, over an unavailable tile; the star line (99-P4, 99-P5)">
+        <div className="gallery__scene">
+          <StarLine label="Pinned" />
+          <RaisedTiles>
+            <RaisedTile icon={<Icon name="queen-crown" size={56} />} tone="group-gold" word="Character" open={false} onClick={nothing} />
+            <RaisedTile icon={<Icon name="tower-flag" size={56} />} tone="group-red" word="Domain" open onClick={nothing} />
+            <RaisedTile icon={<DieGlyph die={20} size={56} />} tone="group-blue" word="Rules" open={false} onClick={nothing} />
+          </RaisedTiles>
+          <RaisedTiles label="Domain">
+            <RaisedTile icon={<Icon name="two-coins" size={56} />} word="Purse" onClick={nothing} />
+            <RaisedTile icon={<Icon name="rally-the-troops" size={56} />} word="Retinue" unavailable onClick={nothing} />
+            <RaisedTile icon={<Icon name="medieval-gate" size={56} />} word="Strongholds" unavailable onClick={nothing} />
           </RaisedTiles>
         </div>
       </Specimen>

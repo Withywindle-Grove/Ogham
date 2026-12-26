@@ -16,7 +16,9 @@ import {
   restRows,
   type RestCharacter,
   type RestRow,
+  type UsesPower,
 } from "../modules/characters/magicView.ts";
+import { spentPowers } from "../modules/characters/powers.ts";
 import {
   restApply,
   restMarksStart,
@@ -30,8 +32,11 @@ import {
   type LimitedAbility,
 } from "../modules/characters/playState.ts";
 import { loadRestActors } from "../modules/characters/restLoad.ts";
-import { standingCut } from "../modules/characters/memorisePray.ts";
-import type { CampaignSetting } from "../modules/library/settingInPlay.ts";
+import { lostBooksOf, standingCut } from "../modules/characters/memorisePray.ts";
+import {
+  settledChoices,
+  type CampaignSetting,
+} from "../modules/library/settingInPlay.ts";
 import { characterFigures } from "./fromSetting.ts";
 import "./NightRest.css";
 
@@ -54,6 +59,7 @@ export async function loadRestCharacters(
   ids: readonly string[],
 ): Promise<Rester[] | null> {
   const actors = await loadRestActors(db, ids);
+  const spells = setting?.all.filter((e) => e.kind === "spell") ?? [];
   return (
     actors?.map((a) => {
       const figures = characterFigures(
@@ -68,6 +74,10 @@ export async function loadRestCharacters(
         [],
       );
       const items = itemPowersOf(a.items, a.level);
+      const casting = figures.klass?.spellcasting as
+        | { type?: unknown }
+        | null
+        | undefined;
       return {
         ref: a.ref,
         name: a.name,
@@ -76,14 +86,35 @@ export async function loadRestCharacters(
           id: a.ref.id,
           play: a.play,
           slots: slotsOf(figures.filled),
-          // The patron's penalty cuts a level when the chosen spells become ready (MP-2). The book is at hand until
-          // loop 9c gives books a state.
-          limits: { cut: standingCut(a.standing) },
+          // The patron's penalty cuts a level when the chosen spells become ready (MP-2); a book caster studies
+          // nothing of a lost book (#2204).
+          limits: {
+            cut: standingCut(a.standing),
+            ...(casting?.type === "book"
+              ? { lost: lostBooksOf(a.spellBooks, spells).lost }
+              : {}),
+          },
           // The class's and kindred's powers, then the carried items' (RC-10, #988): their uses come back alike.
           powers: [
             ...limitedAbilities(figures.klass, figures.race, a.level),
             ...items,
-          ].map((p) => ({ name: p.name, uses: p.uses, refill: p.refill })),
+          ]
+            .map((p): UsesPower => ({ name: p.name, uses: p.uses, refill: p.refill }))
+            // The powers of a class with no spell slots, used today (#1998).
+            .concat(
+              setting
+                ? spentPowers(
+                    {
+                      klass: figures.klass,
+                      classRef: a.classRef,
+                      level: a.level,
+                      choices: settledChoices(setting),
+                      all: setting.all,
+                    },
+                    a.play.spellsCast,
+                  )
+                : [],
+            ),
         },
       };
     }) ?? null

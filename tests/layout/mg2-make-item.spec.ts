@@ -3,8 +3,8 @@
 // quiver) and ?lr9=1 (the Equipment lists). In a real browser at 1180 × 820 and 375 px, light and dark. Purposes, in
 // plain words:
 //   1. 85-D1: the make sheet from the tab's foot: Name, Type as a group with icons, the weight with "or small", How
-//      many, Value, What it is, Copy from, and the foot with the place and Send to the GM: no sideways scrolling, every
-//      target at least 44 px, no serious accessibility problem; ⓘ at its head.
+//      many, Value, What it is, Copy from, and the foot with the place and Add (#1825: a player's thing counts at once): no
+//      sideways scrolling, every target at least 44 px, no serious accessibility problem; no ⓘ at its head.
 //   2. A weapon's Damage, armour's Armour class and a container's room each show beside the weight's row and break
 //      nothing.
 //   3. A 45-letter name, a weight of 999 and 999 of it break nothing at either width.
@@ -62,8 +62,8 @@ for (const scheme of SCHEMES) {
         await sheet.getByLabel('Name').fill('Bone whistle');
         await sheet.getByLabel('Value (optional)').fill('2 herons');
         await sheet.getByLabel('What it is').fill('Carved from a heron’s wing bone. Heard a mile off across the fen.');
-        await expect(sheet.getByRole('button', { name: /Your GM sees it first/ })).toBeVisible();
-        await expect(sheet.getByRole('button', { name: 'Send to the GM' })).toBeVisible();
+        await expect(sheet.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+        await expect(sheet.getByRole('button', { name: /Your GM sees it first/ })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/85-D1-make-item-${size.width}-${scheme}.png` });
         await clean(page, 'Make an item');
         expect(await accessibilityProblems(page)).toEqual([]);

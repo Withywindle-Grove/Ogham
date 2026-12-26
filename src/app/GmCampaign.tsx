@@ -29,8 +29,8 @@ import { restoreCharacter, reviewCharacter } from '../modules/characters/command
 import { languageList, languageText } from '../modules/characters/creationGuide.ts';
 import { changeCreation } from './creationRecord.ts';
 import { exceptionsOf, withoutException } from './creationReview.ts';
-import { creationShown } from './patronGarb.ts';
-import { patronFirstForGm, patronNeededIn } from '../modules/characters/patrons.ts';
+import { creationShown, patronWordsIn } from './patronGarb.ts';
+import { patronFirstForGm, patronNeededIn, patronSaidFor } from '../modules/characters/patrons.ts';
 import { alignmentNamesOf } from '../modules/characters/whoTheyAre.ts';
 import { loadFieldDefinitions, type FieldDefinition } from '../modules/characters/fields.ts';
 import { CampaignHeading, EditCampaignDialog, useCampaignHeading } from './CampaignHeading.tsx';
@@ -56,7 +56,7 @@ import { gmPhoneTabs, gmTabs, waitingTotal, type GmWaiting } from './navTabs.ts'
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { traitListsOf } from '../modules/characters/traitLists.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { pickedSpellListName, reviewDetails } from './reviewDetails.ts';
@@ -93,6 +93,8 @@ import { SceneTime } from './SceneTime.tsx';
 import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
 import { GmTimers } from './gmTimers.tsx';
+import { GmAddedNotes } from './GmAddedNotes.tsx';
+import { GmSwitchNotes } from './GmSwitchNotes.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
@@ -292,7 +294,7 @@ export function GmCampaign({
 
   /** Whether a character has a Magic tab (tfg-2), as its Player screen decides it (`hasSpells`). */
   const hasMagicTab = (character: PlayerCharacter | GmCharacter) =>
-    !!setting && (prepared.has(character.id) || hasSpells(characterFigures(setting, character, fieldsInPlay(fieldDefs, fieldsOffFor(setting, character))), null, character.level));
+    !!setting && (prepared.has(character.id) || hasSpells(characterFigures(setting, character, fieldsInPlay(fieldDefs, fieldsOffFor(setting, character))), null, character.level, settledChoices(setting)));
 
   /**
    * One character's row on the Players page: a player's ("Sam, joined 12 Oct") or the GM's own ("Yours"). An approved
@@ -639,6 +641,10 @@ export function GmCampaign({
       <SceneHeaderProvider header={sceneHeader}>
       <GmNoticesProvider>
       <GmTimers db={db} user={user} campaignId={campaign.id} active={onScene && !viewing}>
+      {/* What a player added, whatever group the Scene shows (#1843). */}
+      <GmAddedNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} setting={setting} />
+      {/* A player who asks to play another character, whatever group the Scene shows (#1847). */}
+      <GmSwitchNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} />
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
@@ -1401,6 +1407,7 @@ function ApprovalRow({
     editedFields: character.editedFields,
     // A patron switched off by its option is hidden here, kept on the record (pt-9).
     creation: creationShown(setting, character.creation),
+    patronTile: patronWordsIn(setting, character.creation).tile,
     made,
     flagged: character.reviewSections,
     showHidden: true,
@@ -1462,7 +1469,7 @@ function ApprovalRow({
     // setting have loaded, the patron check can't tell which patrons are closed, so Approve says so and waits.
     if (!fieldsLoaded || !setting) return refuse(STILL_LOADING);
     // A character that somehow arrived without the patron its class needs is not approved (the lead's ruling, 2026-11-11).
-    if (patronNeededIn(setting?.all ?? [], character.classRef, character.creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []))) return refuse(patronFirstForGm(character.name, entryByRef(setting?.all, 'class', character.classRef)?.name ?? ''));
+    if (patronNeededIn(setting?.all ?? [], character.classRef, character.creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []))) return refuse(patronFirstForGm(character.name, entryByRef(setting?.all, 'class', character.classRef)?.name ?? '', patronSaidFor(setting.all, character.classRef, setting.rulesSets)));
     const button = tappedButton();
     setBusy(true);
     const result = await runCommand(registry, db, user, reviewCharacter, {
