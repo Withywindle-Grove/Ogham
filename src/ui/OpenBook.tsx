@@ -22,6 +22,8 @@ export interface OpenBookSection {
   quiet?: boolean;
   /** The page's own name, where it is not the one at the left: "Bog folk" under Race (99-P12). */
   heading?: string;
+  /** Its page draws no name, which would repeat the row just tapped, and keeps it spoken (99-P37). */
+  unnamed?: boolean;
 }
 
 export interface OpenBookGroup {
@@ -171,7 +173,7 @@ export function OpenBook({
           </button>
         </div>
       )}
-      <h3 id={nameId} className="book-heading open-book__name">
+      <h3 id={nameId} className={shown.unnamed ? 'visually-hidden' : 'book-heading open-book__name'}>
         {shown.heading ?? shown.title}
       </h3>
       <div className="open-book__words">{children(shown.id)}</div>

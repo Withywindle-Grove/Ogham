@@ -24,6 +24,8 @@ export interface WeaponSkill {
 /** The rules set's weaponProficiency for one class category, when its option is on. */
 export interface Proficiency {
   note: string;
+  /** Its book and page, when the pack gives them. */
+  source?: string;
   start: number;
   gainEvery: number | null;
   penalty: number;
@@ -67,6 +69,7 @@ export function proficiencyFor(rulesSets: readonly Record<string, unknown>[], kl
     const cost = sp ? int(sp.cost) : null;
     return {
       note: text(wp.note),
+      ...(text(wp.source) ? { source: text(wp.source) } : {}),
       start,
       gainEvery: every !== null && every > 0 ? every : null,
       penalty: int(row.penalty) ?? 0,
