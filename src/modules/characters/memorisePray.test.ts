@@ -120,6 +120,18 @@ describe('a reversed cast on the fake database (purpose 3)', () => {
     const play = { prepared: [normal('unmake-fear', 1), rev('unmake-fear', 1)], spellsCast: { '1:unmake-fear': 1 } };
     expect(pinnedSpellBlocks([{ kind: 'spell', key: 'unmake-fear' }], play, () => true)).toEqual([{ spell: 'unmake-fear', ready: true, level: 1, times: 2, left: 1, castLevel: 1, castReversed: true }]);
   });
+
+  // Purpose (#2141, #1005): Cast passes over a level the patron withholds; with only withheld castings the block names
+  // that level, also when none is left, since a rest would not bring it back.
+  it('a pinned block passes over a withheld level, and names it when nothing else is left to cast', () => {
+    const pins = [{ kind: 'spell' as const, key: 'mend-wounds' }];
+    const two = { prepared: [normal('mend-wounds', 1), normal('mend-wounds', 2)], spellsCast: {} };
+    const block = (play: typeof two | { prepared: PreparedSpell[]; spellsCast: Record<string, number> }, ...withheld: number[]) => pinnedSpellBlocks(pins, play, () => true, null, new Set(withheld))[0];
+    expect(block(two, 1)).toMatchObject({ castLevel: 2 });
+    expect(block(two, 1)).not.toHaveProperty('withheld');
+    expect(block(two, 1, 2)).toMatchObject({ castLevel: null, withheld: 1 });
+    expect(block({ prepared: [normal('mend-wounds', 1)], spellsCast: { '1:mend-wounds': 1 } }, 1)).toMatchObject({ castLevel: null, withheld: 1 });
+  });
 });
 
 describe('the rest under a penalty, and with no book at hand (purpose 4)', () => {

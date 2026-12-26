@@ -50,6 +50,13 @@ describe('what a spell does in play', () => {
     expect(play.length).toBe('7 turns');
   });
 
+  // Purpose: a length that goes by the spell's level reads the level it is cast at (#1005), as the length the cast sends does.
+  it("works the length out at the spell's level too", () => {
+    const spell = { ...makeFear, duration: { formula: 'level + spelllevel', unit: 'turn' } };
+    expect(spellInPlay(spell, keys, 5, conditions, units, false, 3).length).toBe('8 turns');
+    expect(castLength(spell, keys, units, { level: 5, spellLevel: 3 }).timer).toEqual({ seconds: 8 * TURN, unit: 'turn' });
+  });
+
   // Purpose: a fact the pack does not give is left out, never guessed (spec: "left out, never guessed").
   it('leaves out each fact the pack does not give', () => {
     const play = spellInPlay({ name: 'Reed whisper' }, keys, 5, conditions, units);

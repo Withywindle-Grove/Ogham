@@ -19,6 +19,8 @@ export type PinnedSpellBlock =
       level: number;
       /** The level Cast spends: the lowest with a casting left, as the Magic tab's first row for it; null with none. */
       castLevel: number | null;
+      /** The level the patron withholds, when Cast has only withheld ones to spend (#1005). */
+      withheld?: number;
       /** The casting Cast spends is memorised the reversed way (MP-2): the cast passes it on. */
       castReversed?: true;
       usesPerDay?: number; atWill?: true; // a glimmer's uses a day, passed on with its cast (MG3, SB-5); none: atWill, no count (M6)
@@ -29,7 +31,7 @@ export type PinnedSpellBlock =
  * live while the spell is ready today or `inBook` says the caster has it; a pin whose spell has left the book is
  * ignored, and stays stored. A spell ready at two levels is one block counting both; read as on the Magic tab (MG3).
  */
-export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, inBook: (spell: string) => boolean, cantrips: TabCantrips | null = null): PinnedSpellBlock[] {
+export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, inBook: (spell: string) => boolean, cantrips: TabCantrips | null = null, withheld: ReadonlySet<number> = new Set()): PinnedSpellBlock[] {
   const levels = magicTabLevels(play, [], undefined, cantrips), ready = levels.flatMap((l) => l.rows);
   const live = livePins(pins, { spell: (key) => inBook(key) || ready.some((r) => r.spell === key), trait: () => false });
   return live.map(({ key }): PinnedSpellBlock => {
@@ -38,7 +40,9 @@ export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay
     if (!first) return { spell: key, ready: false };
     const times = rows.reduce((n, r) => n + r.times, 0);
     const left = rows.reduce((n, r) => n + r.left, 0);
-    const castRow = rows.find((r) => r.offersCast);
-    return { spell: key, ready: true, level: first.level, times, left, castLevel: castRow?.level ?? null, ...(castRow?.reversed ? { castReversed: true as const } : {}), ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}), ...(levels.some((l) => l.group === 'always' && l.slots === 0 && l.rows.some((r) => r.spell === key)) ? { atWill: true as const } : {}) };
+    // The Magic tab's rows: a withheld one casts nothing, and says so before "none left".
+    const castRow = rows.find((r) => r.offersCast && !withheld.has(r.level));
+    const kept = castRow ? undefined : rows.find((r) => withheld.has(r.level))?.level;
+    return { spell: key, ready: true, level: first.level, times, left, castLevel: castRow?.level ?? null, ...(kept !== undefined ? { withheld: kept } : {}), ...(castRow?.reversed ? { castReversed: true as const } : {}), ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}), ...(levels.some((l) => l.group === 'always' && l.slots === 0 && l.rows.some((r) => r.spell === key)) ? { atWill: true as const } : {}) };
   });
 }

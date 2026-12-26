@@ -158,6 +158,10 @@ export function reversedForm(data: Record<string, unknown>, classKeys: readonly 
   };
 }
 
+/** The spell levels that the patron's disfavour cuts to none; the pinned spells read it too (#1005). */
+export const withheldLevels = (standing: MagicTabViewInput['standing']): ReadonlySet<number> =>
+  new Set(standing && !standing.favoured ? standing.spellsADay.filter((c) => c.count === 0).map((c) => c.level) : []);
+
 /**
  * The whole page as data (MGT6): the casting kind, the tiles by character (the table in the rulings, mgt-42 to mgt-50)
  * and the one list of prepared spells. No words: the screens hold them.
@@ -168,7 +172,7 @@ export function magicTabView(input: MagicTabViewInput): MagicTabView {
   const slots = slotsOf(input.filled);
   const caster = isRecord(input.klass?.spellcasting) && slots.some((n) => n > 0);
   const standing = input.standing ?? null;
-  const withheld = new Set(standing && !standing.favoured ? standing.spellsADay.filter((c) => c.count === 0).map((c) => c.level) : []);
+  const withheld = withheldLevels(standing);
 
   const rows = magicTabLevels(input.play, slots, input.packSpells, input.cantrips).flatMap((l) =>
     l.rows.map((r): MagicTabViewRow => {

@@ -242,6 +242,7 @@
      On the Player tab a pop-up fits its content between the two. */
   --popup-width-min: 440px;
   --popup-width-max: 720px;
+  --who-goes-on-width: 592px; /* the party that a spell goes on (104-H1): the pop-up is 640 px */
   --popup-width-list: 800px; /* the GM's list of statuses (97-G77): its time row on one line */
   /* The Open book (page 104, 104-G1 to G3; MGT13): its size, and where the fold between its two pages lies. */
   --open-book-width: 1000px;

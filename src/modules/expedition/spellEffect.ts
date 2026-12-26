@@ -44,8 +44,8 @@ function readTargets(value: unknown): SpellTargets | null {
 }
 
 /** A length in words, from what `readDuration` makes of it. */
-function lengthOf(duration: unknown, units: TimeUnits, level: number): string | null {
-  const lasting = readDuration(duration, units, level);
+function lengthOf(duration: unknown, units: TimeUnits, level: number, spellLevel: number): string | null {
+  const lasting = readDuration(duration, units, level, spellLevel);
   if (!lasting) return null;
   switch (lasting.kind) {
     case 'timed': {
@@ -81,6 +81,8 @@ export function spellInPlay(
   conditions: readonly Condition[],
   units: TimeUnits,
   reversed = false,
+  /** The level it is cast at, for a length that goes by it. */
+  spellLevel = 1,
 ): SpellInPlay {
   const form = reversed && isRecord(spell.reversed) ? spell.reversed : {};
   const field = (key: string) => forClass(key in form ? form[key] : spell[key], keys);
@@ -92,7 +94,7 @@ export function spellInPlay(
   return {
     targets: readTargets(field('targets')),
     condition: found ? { id: found.id, name: found.name, stacks: found.stacks, levels: found.levels } : null,
-    length: lengthOf(duration, units, level),
+    length: lengthOf(duration, units, level, spellLevel),
     saves: Array.isArray(saves) ? saves.map(text).filter(Boolean) : [],
     concentration: field('concentration') === true || duration === 'concentration',
     cumulative: typeof cumulative === 'boolean' ? cumulative : null,
