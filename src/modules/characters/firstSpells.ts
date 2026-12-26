@@ -6,6 +6,7 @@
 // (the class's `known` block, its own count) · Learned at level N (dec-1b: a character made above level 1 picks the
 // spells its class's `learnByLevel` gives at each level from 2 to the start level). Then what Next says, the foot's hint, the spell row's words, its full
 // rules, and the book the picks make. A list only: prepare, cast and Lost when hit stay in M7.
+import { plainTrimmed } from '../library/linkMarks.ts';
 import { workOut } from '../library/formula.ts';
 import { entriesInPlay } from '../library/optionGate.ts';
 import { ofKindByRef } from '../library/stack.ts';
@@ -17,7 +18,7 @@ import { listChoicesOf } from './spellListPick.ts';
 import { knownListId } from '../library/minorCaster.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
+const text = (value: unknown) => (typeof value === 'number' ? String(value) : plainTrimmed(value));
 
 /** A library entry as creation reads it (a spell, a spell list, a table, the class). */
 export interface SpellEntry {
@@ -322,11 +323,13 @@ export function spellHeadings(choice: SpellChoice, keys: readonly string[], atLe
  */
 export function spellDescription(choice: SpellChoice, keys: readonly string[]): { text: RuleText | null; source: string } {
   const d = choice.entry?.data ?? {};
-  const read = (field: unknown): RuleText | null => {
-    const { value } = readRuleText(forClass(field, keys));
-    return typeof value === 'string' ? value.trim() || null : value;
-  };
-  return { text: read(d.notes) ?? read(d.blurb), source: pageOf(d, keys) };
+  return { text: ruleTextFor(d.notes, keys) ?? ruleTextFor(d.blurb, keys), source: pageOf(d, keys) };
+}
+
+/** A field of rule text for this class or list (`forClass`), read by the shared reader; null when it is empty. */
+export function ruleTextFor(field: unknown, keys: readonly string[]): RuleText | null {
+  const { value } = readRuleText(forClass(field, keys));
+  return typeof value === 'string' ? value.trim() || null : value;
 }
 
 /**

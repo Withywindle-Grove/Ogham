@@ -40,13 +40,16 @@ import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } 
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { writeDownSent } from './fakeDb/magicSends.ts';
 import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
-import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
+import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { holdsMark, linksOpenToPlayers, linkTargets, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
+import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
+import { castStatusesIn } from './fakeDb/castStatuses.ts';
+import { copySpellIn } from './fakeDb/copySpell.ts';
 
 type Row = Record<string, unknown>;
 
@@ -100,6 +103,8 @@ export interface FakeWorld {
     | 'character_layouts'
     | 'character_play'
     | 'patron_standings'
+    | 'spell_books'
+    | 'spell_failures'
     | 'company_invitations'
     | 'campaign_clocks'
     | 'sessions'
@@ -265,6 +270,9 @@ export function createFakeDb(): FakeWorld {
     character_play: [],
     // MP-1 (#989; …_mp1_989_patron_standing.sql): a character's standing with its patron, the GM's to set.
     patron_standings: [],
+    // MGT2 (#996; …_mgt2_996_spell_books.sql): a character's spell books, and the spells it failed to learn.
+    spell_books: [],
+    spell_failures: [],
     company_invitations: [],
     // The clock, sessions and expeditions (M5 step 5).
     campaign_clocks: [],
@@ -666,8 +674,9 @@ export function createFakeDb(): FakeWorld {
           ? markOwner(row)
             ? 'owner'
             : 'gm'
-        : // Like the database (MP-1): a patron standing's lines are its character's player's and the GM's.
-          table === 'patron_standings'
+        : // Like the database (MP-1): a patron standing's lines are its character's player's and the GM's. So are a spell
+          // book's and a failed spell's (#996, private.log_audience_spell_books and log_audience_spell_failures).
+          table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures'
           ? markOwner(row)
             ? 'owner'
             : 'gm'
@@ -790,7 +799,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: suggestionLine ? suggestionLine.group : groupLine ? Number(row.group_number) : null,
@@ -818,6 +827,9 @@ export function createFakeDb(): FakeWorld {
       // mirrors: private.tick_picture_show from 20261226021551_m3_1664_shown_picture.sql
       if (table === 'picture_shows' && watcher.campaignId === campaignId && watcher.onSignal) queueMicrotask(watcher.onSignal);
     }
+    // Like the triggers spell_books_follow and spell_list_follows (#996): the old list and the books, kept equal.
+    if (table === 'actors' && after && JSON.stringify(before?.spell_book ?? []) !== JSON.stringify(after.spell_book ?? [])) books.booksFollowList(after, event, reverting);
+    if (table === 'spell_books' && after && (!before || JSON.stringify([before.spells, before.undone]) !== JSON.stringify([after.spells, after.undone]))) books.listFollowsBooks(after.actor_id, tag, reverting);
   };
   // Like the database: an entry's gmOnly fields (and the list) are kept apart, where players can't read them.
   const splitHidden = (entry: Row, dataChanged: boolean) => {
@@ -1183,7 +1195,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = lists.makings.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups', 'spell_books', 'spell_failures'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1841,6 +1853,7 @@ export function createFakeDb(): FakeWorld {
     const carrier = tables.actors.find((a) => a.id === l.actor_id);
     return isGmOf(l.campaign_id) || !!l.location_id || (!!carrier && (carrier.approval === 'approved' || carrier.owner_user_id === me()));
   };
+  const books = spellBooksIn({ tables, log, newId, isGm: isGmOf, repeated, madeBy });
   const isStale = (row: Row, seen: unknown) => seen !== undefined && seen !== null && row.version !== seen;
   const staleResult: Result = { data: null, error: { message: STALE, code: STALE_CODE } };
   const plain = (message: string): Result => ({ data: null, error: { message } });
@@ -7472,6 +7485,7 @@ export function createFakeDb(): FakeWorld {
       const attached = tables.campaign_packs
         .filter((cp) => cp.campaign_id === campaign && (!Array.isArray(packs) || packs.includes(cp.pack_id)))
         .map((cp) => cp.pack_id);
+      const faceOf = gm ? (e: Row) => ({ name: e.name, data: e.data }) : libraryFaces(tables, campaign);
       return {
         data: tables.library_entries
           .filter(
@@ -7485,9 +7499,10 @@ export function createFakeDb(): FakeWorld {
                 // LR-10 (G-247): a GM reference panel not marked "gmOnly": true.
                 (e.kind === 'gmReferencePanel' && panelOpenToPlayers(e.data))),
           )
-          // The row's own data, not a copy, as a read of the table gives it here (tests change an entry in place).
+          // A player reads an item that starts unidentified as its face (#2139). Any other is the row's own data, not a copy,
+          // as a read of the table gives it here (tests change an entry in place).
           // With whether it is kept, marked removed (#316; spec review, finding 9).
-          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, name: e.name, data: e.data, removed: e.removed === true }))
+          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, ...faceOf(e), removed: e.removed === true }))
           // A page by key: in id order, after `after_id`, at most `page_size` (1 to 1000).
           .sort((x, y) => (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0))
           .filter((e) => typeof after_id !== 'string' || String(e.id) > after_id)
@@ -7768,7 +7783,10 @@ export function createFakeDb(): FakeWorld {
   // times it is ready nor below 0; the owner of an approved character or the GM (private.may_play). With `reversed`
   // (MP-1): only the entries memorised the reversed way count, under "~<level>:<spell>"; the level 0 book path is the
   // normal way only.
-  // mirrors: public.cast_spell from 20261226010240_db_2030_xp_and_spells_once.sql
+  // With `targets` or a concentration spell it puts statuses on people too (#1002; fakeDb/castStatuses.ts).
+  // mirrors: public.cast_spell from 20261228000020_mgt3_1002_cast_statuses.sql
+  const castStatuses = castStatusesIn({ tables, log, changeRow, newId, clockNow });
+  const copies = copySpellIn({ tables, log, newId, mayPlay: mayPlayActor, requestTargets, entryInPlay: castStatuses.entryInPlay, listWithBookInHand: books.listWithBookInHand });
   async function castSpellRpc(args: Row, tag: string | null): Promise<Result> {
     const spell = String(args.spell ?? '');
     const level = Number(args.spell_level);
@@ -7779,32 +7797,52 @@ export function createFakeDb(): FakeWorld {
     // An always-ready glimmer's uses a day (MG3, SB-5): passed by the app, taken only at level 0, 1 to 99.
     const uses = args.uses_per_day === undefined || args.uses_per_day === null ? null : Number(args.uses_per_day);
     if (uses !== null && (!Number.isInteger(uses) || uses < 1 || uses > 99)) return { data: null, error: { message: 'Uses a day must be a whole number from 1 to 99.' } };
-    if (uses !== null && level !== 0) return { data: null, error: { message: 'Only a level 0 spell has uses a day.' } };
     // A cast that starts a light (MG6, …_magic_loop_cast_light.sql): the light type and length passed with the cast.
     const lightType = args.light_type === undefined || args.light_type === null ? null : String(args.light_type).trim();
     if (lightType !== null && (!lightType || lightType.length > 200 || !String(args.light_name ?? '').trim() || String(args.light_name).trim().length > 200)) return { data: null, error: { message: 'Which light?' } };
     const burn = args.burn_seconds === undefined || args.burn_seconds === null ? null : Number(args.burn_seconds);
     const warn = args.warn_seconds === undefined || args.warn_seconds === null ? null : Number(args.warn_seconds);
     if ((burn !== null && burn < 1) || (warn !== null && warn < 0)) return { data: null, error: { message: 'A light burns for a whole amount of time above 0.' } };
+    // Whom it goes on and how long (#1002).
+    const people = Array.isArray(args.targets) ? args.targets : [];
+    if (people.length > 0 && change === -1) return plain('Who a spell goes on is said when it is cast.');
+    if (new Set(people).size > 50) return plain('Who is it on?');
+    const timer = args.timer_seconds === undefined || args.timer_seconds === null ? null : Number(args.timer_seconds);
+    if (timer !== null && (timer < 1 || timer > 3153600000)) return plain('A timer runs for a whole amount of time above 0.');
+    if (String(args.timer_unit ?? '').trim().length > 40) return plain("A timer's unit is a word of up to 40 characters.");
+    const figures = args.length_figures;
+    if (figures !== undefined && figures !== null) {
+      if (!isObject(figures) || Object.entries(figures).some(([k, v]) => !['level', 'spellLevel', 'roll'].includes(k) || typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 9999)) return plain("The length's figures are whole numbers from 1 to 9999.");
+      if (Object.keys(figures).length > 0 && timer === null) return plain('Only a timed status keeps the figures of its length.');
+    }
     const actor = tables.actors.find((a) => a.id === args.actor);
     const member = !!actor && tables.members.some((m) => m.campaign_id === actor.campaign_id && m.user_id === me());
     if (!actor || (actor.approval ?? 'approved') !== 'approved' || !(isGmOf(actor.campaign_id) || (member && actor.owner_user_id === me()))) return refused("You don't have permission to do that.");
     const found = tables.character_play.find((p) => p.actor_id === actor.id);
     // A repeat of the call changes nothing and gives back the castings as they are.
-    if (requestTargets('character_play', readTag(new Headers(tag ? { 'x-grimoire-command': tag } : {}))).length > 0) return { data: { ...((found?.spells_cast as Row | undefined) ?? {}) }, error: null };
+    const castTag = readTag(new Headers(tag ? { 'x-grimoire-command': tag } : {}));
+    if (requestTargets('character_play', castTag).length > 0 || requestTargets('character_statuses', castTag).length > 0) return { data: { ...((found?.spells_cast as Row | undefined) ?? {}) }, error: null };
     const reversed = args.reversed === true;
+    const key = `${reversed ? '~' : ''}${level}:${spell}`;
+    if (change === -1 && castStatuses.stillOn(actor, key)) return plain('That spell put a status on someone. Take the cast back in the Log.');
     const ready = Array.isArray(found?.prepared) ? (found.prepared as { spell?: unknown; level?: unknown; reversed?: unknown }[]) : [];
     let times = ready.filter((p) => p.spell === spell && p.level === level && (p.reversed === true) === reversed).length;
     // A level-0 spell in the book but not ready is an always-ready glimmer (SB-1): counted up to its uses a day, or,
     // with none, up to 999 and never refused (the count is kept so the cast is logged; the screen shows none).
-    const atWill = times === 0 && level === 0 && !reversed && Array.isArray(actor.spell_book) && (actor.spell_book as unknown[]).includes(spell);
-    if (atWill) times = uses ?? 999;
+    const minor = times === 0 && level === 0 && !reversed && Array.isArray(actor.spell_book) && (actor.spell_book as unknown[]).includes(spell);
+    // Not ready, above level 0: a power picked from a list, up to the limit its pack gives (#1002). The device's is not read.
+    const power = times === 0 && level > 0 && !reversed ? castStatuses.powerOf(actor, spell, level) : { isPower: false, perDay: null };
+    const atWill = minor || power.isPower;
+    const limit = power.isPower ? power.perDay : uses;
+    if (uses !== null && level !== 0 && !power.isPower) return plain('Only a level 0 spell has uses a day.');
+    if (atWill) times = limit ?? 999;
     if (times === 0) return { data: null, error: { message: "That spell isn't ready." } };
-    const key = `${reversed ? '~' : ''}${level}:${spell}`;
     const spent = { ...((found?.spells_cast as Record<string, number> | undefined) ?? {}) };
-    const now = atWill && uses === null ? Math.min(Math.min(spent[key] ?? 0, times) + change, 999) : Math.min(spent[key] ?? 0, times) + change;
+    const now = atWill && limit === null ? Math.min(Math.min(spent[key] ?? 0, times) + change, 999) : Math.min(spent[key] ?? 0, times) + change;
     if (now > times) return { data: null, error: { message: 'Every casting of that spell is spent.' } };
     if (now < 0) return { data: null, error: { message: "That spell hasn't been cast." } };
+    const effect = change === 1 ? castStatuses.plan(args, actor) : { write: null };
+    if ('refusal' in effect) return raised(effect.refusal);
     if (now === 0) delete spent[key];
     else spent[key] = now;
     // Like the database (…_magic_loop_cast_undo.sql): a character with no play row gets one apart from the cast, on
@@ -7817,7 +7855,8 @@ export function createFakeDb(): FakeWorld {
     if (tag) query.headers.set('x-grimoire-command', tag);
     const saved = (await query.upsert({ actor_id: actor.id, campaign_id: actor.campaign_id, spells_cast: spent }).select('spells_cast')) as Result;
     if (saved.error) return saved;
-    castLight(actor.id, spell, change, lightType === null ? null : { type: lightType, name: String(args.light_name).trim(), burn, warn }, readTag(new Headers(tag ? { 'x-grimoire-command': tag } : {})));
+    castLight(actor.id, spell, change, lightType === null ? null : { type: lightType, name: String(args.light_name).trim(), burn, warn }, castTag);
+    effect.write?.(castTag);
     return { data: spent, error: null };
   }
 
@@ -8020,7 +8059,7 @@ export function createFakeDb(): FakeWorld {
         const own = (await read(
           db
             .from('actors')
-            .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, review_note, review_sections, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, spell_book, weapon_skills, expertise, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
+            .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, review_note, review_sections, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, spell_book, weapon_skills, expertise, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at, spell_books(id, name, state, spells, place), spell_failures(spell, again_at_level)')
             .eq('campaign_id', id)
             .eq('kind', 'pc')
             .eq('owner_user_id', String(me()))
@@ -8209,7 +8248,7 @@ export function createFakeDb(): FakeWorld {
         const own = await read(
           db
             .from('actors')
-            .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at')
+            .select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at, spell_books(id, name, state, spells, place), spell_failures(spell, again_at_level)')
             .eq('campaign_id', id)
             .eq('kind', 'pc')
             .eq('owner_user_id', String(me()))
@@ -8338,6 +8377,8 @@ export function createFakeDb(): FakeWorld {
     if (table === 'marching_orders') withMarchingRows();
     if (table === 'party_groups' || table === 'party_group_members') withGroupRows();
     if (table === 'character_rests') withRestRows();
+    // Characters a test put straight in: their books, as the migration makes them (#996).
+    if (table === 'actors' || table === 'spell_books') for (const actor of tables.actors) books.settleQuietly(actor.id);
     const query = new Query(tables, table, me, newInvite, log, splitHidden, (asset) => mayReadAssetRow(asset, assetReader()), storedLine);
     const failing = failingTables.get(table);
     return failing === undefined ? query : query.failing({ message: failing });
@@ -8519,6 +8560,8 @@ export function createFakeDb(): FakeWorld {
             if (name in groupRpcs) return groupRpcs[name]!(args, readTag(headers));
             if (name in campRpcs) return campRpcs[name]!(args, readTag(headers));
             if (name in statusRpcs) return statusRpcs[name]!(args, readTag(headers));
+            if (name in books.functions) return books.functions[name as keyof typeof books.functions](args, readTag(headers));
+            if (name === 'copy_spell') return copies.copy_spell(args, readTag(headers));
             if (name in purseRpcs) return purseRpcs[name]!(args, readTag(headers));
             return rpcs[name]?.(args, readTag(headers)) ?? { data: null, error: { message: `No fake for ${name}` } };
           };
@@ -8933,7 +8976,7 @@ class Query implements PromiseLike<Result> {
     } else if (this.table === 'character_play') {
       // Like the access rules: the owner or the GM, for an approved character.
       // A row made from now on starts not rested (rested_once's default, fsr-4).
-      this.inserted = list.map((row) => ({ prepared: [], uses_spent: {}, ac_override: null, form_id: null, form_name: null, pins: [], rested_once: false, ...row }));
+      this.inserted = list.map((row) => ({ prepared: [], uses_spent: {}, spells_cast: {}, ac_override: null, form_id: null, form_name: null, pins: [], rested_once: false, ...row }));
       if (!this.inserted.every((row) => this.mayPlay(row))) this.inserted = [];
     } else if (this.table === 'carrier_loads') {
       this.inserted = list.map((row) => ({ updated_at: new Date().toISOString(), ...row }));
@@ -9170,6 +9213,10 @@ class Query implements PromiseLike<Result> {
     if ((PICTURE_TABLES.includes(this.table) || SENT_HOOK_TABLES.includes(this.table) || MAGIC_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || this.table === 'trap_answer_rows' || TRAP_TABLES.includes(this.table) || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table) || this.table === 'campaign_timers' || SCENE_SUGGESTION_TABLES.includes(this.table) || DUNGEON_DOOR_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
+    // Like the database (#996): the books and the failed spells are written by the database's functions alone.
+    if ((this.table === 'spell_books' || this.table === 'spell_failures') && (this.inserted || this.patch || this.deleting)) {
+      return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
+    }
     if (this.inserted && this.duplicate) {
       return { data: null, error: { message: 'duplicate key value violates unique constraint', code: '23505' } };
     }
@@ -9347,6 +9394,8 @@ class Query implements PromiseLike<Result> {
         return this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && actor?.owner_type === 'user' && actor.owner_user_id === this.me());
       });
     }
+    // Like the access rules (#996; hard rule 5): the GM and the character's player, and never a row marked undone.
+    if (this.table === 'spell_books' || this.table === 'spell_failures') rows = rows.filter((row) => bookRowReadable(this.tables, row, this.me()));
     // Like the access rule (LU7b; hard rule 5): the mentors are the GM's; a member reads those shown through shown_mentors.
     if (this.table === 'mentors') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'party_xp_counts') rows = rows.filter((row) => this.isMember(row.campaign_id));
@@ -9587,6 +9636,9 @@ class Query implements PromiseLike<Result> {
       );
       const gone = new Set(rows.map((row) => row.id));
       this.tables.actors = this.tables.actors.filter((row) => !gone.has(row.id));
+      // Like the database: its books and failed spells go with it.
+      this.tables.spell_books = this.tables.spell_books.filter((row) => !gone.has(row.actor_id));
+      this.tables.spell_failures = this.tables.spell_failures.filter((row) => !gone.has(row.actor_id));
       for (const member of this.tables.members) if (gone.has(member.active_actor_id)) member.active_actor_id = null;
       return { data: rows.map((row) => ({ ...row })), error: null };
     }
@@ -9746,6 +9798,7 @@ class Query implements PromiseLike<Result> {
       if (this.columns.includes('party_xp_counts(')) {
         copy.party_xp_counts = this.tables.party_xp_counts.filter((c) => c.xp_line_id === row.id).map(({ line_id, units }) => ({ line_id, units }));
       }
+      if (this.columns.includes('spell_books(')) Object.assign(copy, bookParts(this.tables, row, this.me()));
       if (this.columns.includes('campaigns(')) {
         const campaign = this.tables.campaigns.find((c) => c.id === row.campaign_id);
         copy.campaigns = campaign
@@ -9782,6 +9835,7 @@ const LOGGED = [
   // LU12a (#1329), LU12b (#834): the level-up record, so level.confirm's Undo marks it undone here too.
   'level_ups',
   'patron_standings',
+  'spell_books', 'spell_failures',
 ] as const;
 
 /**

@@ -27,7 +27,10 @@ import { campaignChoices } from './weaponSetup.ts';
 import { acStyleOf, attackStyleOption, characterFigures } from './fromSetting.ts';
 import { LogView } from './LogView.tsx';
 import { PackScreen, type StoredPack } from './PackScreen.tsx';
+import { SpellLinksContext, type SpellLinks } from './spellLinks.ts';
 import { SpendSheetHost, useSpendSheetState } from './spendSheet.tsx';
+import { useWhoItGoesOn } from './WhoItGoesOn.tsx';
+import { WhoItGoesOnContext } from './whoItGoesOnContext.ts';
 import { PartyGroups } from './PartyGroups.tsx';
 import { loadCarriedLines, type HeldItem } from '../modules/characters/restLoad.ts';
 import { carriesUnreadWords } from '../modules/expedition/personHolds.ts';
@@ -69,6 +72,8 @@ import { BookType, useOnline } from '../ui/creation.tsx';
 import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHead.tsx';
 import { PlayerVitals } from './player/PlayerVitals.tsx';
+import { LightSpellSheet, type PinnedSpellsInput } from './player/PinnedSpells.tsx';
+import { useServedPatron } from './patronStandingRead.ts';
 import { PlayerAtHand } from './player/PlayerAtHand.tsx';
 import { PlayerSheetTiles, PlayerTiles } from './player/PlayerTiles.tsx';
 import { EntryPinStar, movePinTo, PinMoves, PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
@@ -273,6 +278,9 @@ export function PlayerScreen({
   // A purchase toast's Spend (Buy it on the Scene, Add item on the Pack): the sheet is hosted here, above the tabs, so
   // it opens wherever the player is when they tap Spend (TC13 piece C, sb5-5; spendSheet.tsx).
   const spendSheet = useSpendSheetState(db, user);
+  // Who a spell's effect goes on (#1005), hosted here for the Cast of every tab and of the light ring, whose own pop-up
+  // has closed by then.
+  const whoItGoesOn = useWhoItGoesOn(db);
   const messaging = useMessaging();
   const waiting = messaging && messaging.user.roles[campaign.id] !== 'gm' ? messaging.unread : 0;
   // Log in a phone's tab bar (slice E) opens the whole log full screen, as the top row's Log does elsewhere (06: full
@@ -760,11 +768,13 @@ export function PlayerScreen({
   // no part of the screen's grid. The character's figures are worked out once, above the early returns, for the pop-up's
   // casts and the tabs alike.
   const figures = characterFigures(setting, character, fieldDefs);
+  // The patron's standing, read once here for the Magic tab, the pinned spells and the light ring.
+  const served = useServedPatron(db, character, figures.klass, setting, `${tab}:${readAgain}`);
   const lightPopUp = !lightView.ring?.open ? null : play && setting ? (
     <LightRingWithCasts
       db={db}
       user={user}
-      spells={{ setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units }}
+      spells={{ setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units, served }}
       view={lightView}
     />
   ) : (
@@ -793,13 +803,14 @@ export function PlayerScreen({
       <section className="player">
         {topRow(character.name)}
         <CompanyPage db={db} user={user} campaign={campaign} character={character} onDone={onCompanyDone} />
-        {lightRing}
+        <WhoItGoesOnContext.Provider value={whoItGoesOn.ask}>{lightRing}</WhoItGoesOnContext.Provider>
+        {whoItGoesOn.sheet}
       </section>
     );
   }
 
   // The Magic tab (mp-20, mm-2; dec-8 B): for a character with spells. Should they go (a level lost), Player shows.
-  const magic = !!setting && !!play && hasSpells(figures, play, character.level);
+  const magic = !!setting && !!play && hasSpells(figures, play, character.level, settledChoices(setting));
   const current: Tab = tab === 'magic' && !magic ? 'player' : tab;
   // The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9): Traits rows with dots.
   // The same reading as the full sheet's foot (`powersWithUses`).
@@ -960,7 +971,20 @@ export function PlayerScreen({
     </>
   );
 
+  const spellsInput: PinnedSpellsInput | null = play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units, served } : null;
+  // What a spell's link in a note opens on this character's screens (#2143): the spell as this character reads it.
+  const spellLinks: SpellLinks | null = spellsInput && {
+    spellOf: (id) => entryByRef(spellsInput.setting.all, 'spell', id)?.packEntryId ?? null,
+    sheet: (spell, onClose) => (
+      <SheetScope.Provider value>
+        <LightSpellSheet db={db} user={user} input={spellsInput} spell={spell} onClose={onClose} />
+      </SheetScope.Provider>
+    ),
+  };
+
   return (
+    <SpellLinksContext.Provider value={spellLinks}>
+    <WhoItGoesOnContext.Provider value={whoItGoesOn.ask}>
     <SpendSheetHost value={spendSheet.open}>
     <section className={wide ? (tab === 'scene' || current === 'magic' ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
       {top}
@@ -1078,7 +1102,7 @@ export function PlayerScreen({
               weaponLine={weaponLine}
               weaponBreakdown={weaponParts}
               weaponRolls={weaponRollsOf}
-              spells={play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units } : null}
+              spells={spellsInput}
               itemPowers={itemPowers}
               onRead={onPackRead}
               stored={storedPack}
@@ -1118,7 +1142,7 @@ export function PlayerScreen({
           <KeptTab shown={current === 'magic'}>
             {/* The find card above the tab's own content (FD1c B); the tab takes the whole width (84-A1, RC-6). */}
             {tabCard}
-            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={() => playChanged()} lightUnits={lightView.units} light={lightView} />}
+            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} lines={storeLines} onChanged={() => playChanged()} onCopied={sheetChanged} onPlayer={() => select('player')} lightUnits={lightView.units} served={served} />}
           </KeptTab>
         )}
         {drawn.has('scene') && (
@@ -1199,5 +1223,8 @@ export function PlayerScreen({
       {wide && drawn.has('pack') && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
     </section>
     </SpendSheetHost>
+    {whoItGoesOn.sheet}
+    </WhoItGoesOnContext.Provider>
+    </SpellLinksContext.Provider>
   );
 }

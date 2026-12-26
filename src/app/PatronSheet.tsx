@@ -1,180 +1,100 @@
-// The patron's pop-up, the player's (loop 9b, MP-5 #993; spec magic-tab-memorise-and-pray, Solution: The patron's
-// standing; page 84, frames 84-N1 and 84-N1b, approved 2026-12-10, mt-27, mt-37). The Serves tile opens it: the
-// patron's name with its mask, in the book format; "Patron deity", "Served by" the character, "Standing" favoured or
-// disfavoured since the campaign date; while disfavoured the penalty in words (`standingView`) and the sub-headings Why
-// and To atone, each only where the GM wrote it, and "Set by your GM."; at its foot "Full entry ›" (the patron's whole
-// entry, `PatronEntrySheet`, RC-8) and "Rules: Deity disfavour ›" (Magic rules at its section). The GM's parts (the
-// Favoured switch, Penalty, Reduced spellcasting; 84-N2, MP-6, `GmPatronParts`) go in `gm`, in place of the player's
-// standing lines: the facts lose "Standing" (the switch says it), and the foot is "Rules: Deity disfavour ›" and Done.
-import { useEffect, useState, type ReactNode } from 'react';
+// The patron's standing, opened from its page (specs/magic-tab.md, MGT12, #2136; page 104, frames 104-F3 and F4,
+// approved 2026-12-23): why, the penalty and how to atone, each only where the GM set it, then the setting's rule on
+// disfavour, whole; in favour the rule alone. The GM's is the form that sets it (`GmPatronParts`; 104-F7 and Q24,
+// #2137), with the rule behind the open book beside the ✕.
+import { useState } from 'react';
+import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { standingView } from '../modules/characters/memorisePray.ts';
+import type { DisfavourRule } from '../modules/characters/patronPage.ts';
 import type { PatronStanding } from '../modules/characters/patronStanding.ts';
-import type { Patron } from '../modules/characters/patrons.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { BookFacesScope, Dialog } from '../ui/Dialog.tsx';
-import { PatronMask } from '../ui/PatronMask.tsx';
-import { StackedButton } from '../ui/parts.tsx';
-import { readStandingDated, type StandingRead } from './patronStandingRead.ts';
+import type { TableOf } from '../modules/expedition/placeRules.ts';
+import type { PatronWords } from '../modules/library/magicTabFields.ts';
+import { BookBlocks, type BookLinks } from '../ui/BookBlocks.tsx';
+import { Dialog } from '../ui/Dialog.tsx';
+import { PatronIcon } from '../ui/PatronIcon.tsx';
+import { standingWord } from '../ui/PatronStandingChip.tsx';
+import { RuleBookButton } from '../ui/RuleBookButton.tsx';
+import { settingSourceLine } from '../ui/SpreadReader.tsx';
+import { GmPatronParts } from './GmPatronParts.tsx';
 import './PatronSheet.css';
 
-/** The pop-up's words (84-N1, 84-N1b): its labelled facts, the penalty, the GM's why and how to atone. */
-export interface PatronSheetWords {
-  favoured: boolean;
-  /** "Patron deity", "Served by Brother Aldo", "Standing disfavoured since 4 Thawmonth": label and words each. */
-  facts: { label: string; words: string }[];
-  /** "−1 to rolls, level 2 spells withheld"; null in favour or with no penalty set. */
-  penalty: string | null;
-  why: string | null;
-  atone: string | null;
-}
+type RuleShown = { rule: DisfavourRule | null; tableOf: TableOf; links: BookLinks };
 
-/**
- * The pop-up's words from the standing: in favour the facts alone ("Standing favoured"); disfavoured, since the date
- * where known, the penalty (commas, words rule 11), Why and To atone where written. A patron's kind is always "deity"
- * until a pack can say "demon" (story 55; MP-5 ⚑ 1).
- */
-export function patronSheetWords(servedBy: string, standing: PatronStanding, since: string | null): PatronSheetWords {
-  const view = standingView(standing);
-  const facts = [
-    { label: 'Patron', words: 'deity' },
-    { label: 'Served by', words: servedBy },
-    { label: 'Standing', words: view.favoured ? 'favoured' : `disfavoured${since ? ` since ${since}` : ''}` },
-  ];
-  return { favoured: view.favoured, facts, penalty: view.penalty.length > 0 ? view.penalty.join(', ') : null, why: view.why, atone: view.atone };
-}
-
-/**
- * The player's pop-up, read fresh as it opens (the standing and its date, as Pray reads them); it opens once read.
- * `onRead` hands the fresh standing back, so the Serves tile's mask follows it.
- */
-export function PatronSheet(props: {
-  db: Db;
-  character: { id: string; campaignId: string; name: string };
-  setting: CampaignSetting;
-  patron: Patron;
-  onRead: (standing: PatronStanding | null) => void;
-  onFullEntry: () => void;
-  /** Magic rules at the disfavour section; null with no magic chapter (no link). */
-  onRules: (() => void) | null;
+export function PatronStandingSheet({
+  standing,
+  words,
+  gm,
+  onClose,
+  ...rule
+}: RuleShown & {
+  standing: PatronStanding;
+  words: PatronWords;
+  /** On the GM's device, what the form saves with; null for a player. */
+  gm: { db: Db; user: CurrentUser; character: { id: string; campaignId: string; name: string }; slots: readonly number[]; saved: (standing: PatronStanding) => void } | null;
   onClose: () => void;
-  /**
-   * The GM's parts (MP-6, 84-N2), in place of the player's standing lines, given the standing as read and `saved`, which
-   * takes each standing the GM saves, so the heading's mask and the tile's follow it.
-   */
-  gm?: (standing: PatronStanding, saved: (standing: PatronStanding) => void) => ReactNode;
 }) {
-  const { db, character, setting, onRead } = props;
-  const [read, setRead] = useState<StandingRead | null>(null);
-  useEffect(() => {
-    let live = true;
-    void readStandingDated(db, character, setting).then((dated) => {
-      if (!live) return;
-      setRead(dated);
-      onRead(dated.standing);
-    });
-    return () => {
-      live = false;
-    };
-    // Read once as it opens; the tab's setter needn't start it again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, character.id, character.campaignId, setting]);
-  const saved = (standing: PatronStanding) => {
-    setRead((had) => ({ standing, since: had?.since ?? null }));
-    onRead(standing);
+  const [ruleOpen, setRuleOpen] = useState(false);
+  const view = standingView(standing);
+  const said = [
+    { label: 'Why', text: view.why },
+    { label: 'Penalty', text: view.penalty.join(' ') },
+    { label: 'To atone', text: view.atone },
+  ].filter((s) => s.text);
+  const close = () => {
+    // The ✕ takes no focus on an iPad, and Escape never does: words still being typed are left, so they are saved.
+    if (gm && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    onClose();
   };
-  return read ? <PatronSheetCard {...props} read={read} saved={saved} /> : null;
-}
-
-function PatronSheetCard({ character, patron, onFullEntry, onRules, onClose, gm: gmParts, read, saved }: Parameters<typeof PatronSheet>[0] & { read: StandingRead; saved: (standing: PatronStanding) => void }) {
-  // Unreadable: the pop-up still names the patron and opens the entry, with no standing (no mask, no lines); the GM's
-  // parts too wait for a standing read.
-  const words = read.standing ? patronSheetWords(character.name, read.standing, read.since) : null;
-  const gm = gmParts && read.standing ? gmParts(read.standing, saved) : null;
-  if (gm && words) return <GmCard patron={patron} words={words} onRules={onRules} onClose={onClose}>{gm}</GmCard>;
   return (
-    <BookFacesScope.Provider value>
-      <Dialog label={patron.name} onClose={onClose} bookHeading titleMark={words ? <PatronMask favoured={words.favoured} size="large" /> : undefined}>
+    <>
+      <Dialog
+        label={standingWord(standing.favoured)}
+        bookHeading
+        titleIcon={<PatronIcon favoured={standing.favoured} words={words} size="large" quiet />}
+        headAction={gm && rule.rule ? <RuleBookButton label={`${words.disfavour} rule`} onOpen={() => setRuleOpen(true)} /> : undefined}
+        onClose={close}
+      >
         <div className="patron-sheet">
-          {words && (
+          {gm ? (
+            <GmPatronParts {...gm} standing={standing} />
+          ) : (
             <>
-              <p className="book-line patron-sheet__facts">
-                {words.facts.map((f) => (
-                  <span key={f.label} className="patron-sheet__fact">
-                    <span className="book-label">{f.label}</span> {f.words}
-                  </span>
-                ))}
-              </p>
-              {words.penalty && (
-                <p className="book-line">
-                  <span className="book-label">Penalty</span> {words.penalty}
-                </p>
-              )}
-              {words.why && (
-                <>
-                  <h3 className="book-subhead">Why</h3>
-                  <p className="book-line">{words.why}</p>
-                </>
-              )}
-              {words.atone && (
-                <>
-                  <h3 className="book-subhead">To atone</h3>
-                  <p className="book-line">{words.atone}</p>
-                </>
-              )}
+              {said.map(({ label, text }) => (
+                <section key={label}>
+                  <h3 className="book-subhead">{label}</h3>
+                  <p className="book-line patron-sheet__said">{text}</p>
+                </section>
+              ))}
+              {said.length > 0 && rule.rule && <hr className="patron-sheet__line" />}
+              {rule.rule ? <RuleWords {...rule} rule={rule.rule} titled /> : said.length === 0 && <p className="book-line">{`Your setting has no rule on this ${words.said}’s disfavour to read here.`}</p>}
             </>
           )}
-          <div className="patron-sheet__foot">
-            {words && !words.favoured && <span className="patron-sheet__set-by">Set by your GM.</span>}
-            <button type="button" className="button-quiet patron-sheet__link" onClick={onFullEntry}>
-              Full entry ›
-            </button>
-            {onRules && (
-              <button type="button" className="button-quiet patron-sheet__link" onClick={onRules}>
-                Rules: Deity disfavour ›
-              </button>
-            )}
-          </div>
         </div>
       </Dialog>
-    </BookFacesScope.Provider>
+      {ruleOpen && rule.rule && (
+        <Dialog label={rule.rule.title || words.disfavour} bookHeading onClose={() => setRuleOpen(false)}>
+          <div className="patron-sheet">
+            <RuleWords {...rule} rule={rule.rule} />
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 }
 
-/**
- * The GM's pop-up (84-N2, 84-N2b): the name and mask; "Patron deity" and "Served by" (no "Standing": the switch says it);
- * the GM's parts; at the foot "Rules: Deity disfavour ›" at the left and Done, which closes (each change is saved as
- * it is made).
- */
-function GmCard({ patron, words, onRules, onClose, children }: { patron: Patron; words: PatronSheetWords; onRules: (() => void) | null; onClose: () => void; children: ReactNode }) {
+/** The rule as the pack writes it, under its title where the pop-up does not say it, then its source. */
+function RuleWords({ rule, tableOf, links, titled = false }: RuleShown & { rule: DisfavourRule; titled?: boolean }) {
   return (
-    <BookFacesScope.Provider value>
-      <Dialog label={patron.name} onClose={onClose} bookHeading titleMark={<PatronMask favoured={words.favoured} size="large" />}>
-        <div className="patron-sheet">
-          <p className="book-line patron-sheet__facts">
-            {words.facts
-              .filter((f) => f.label !== 'Standing')
-              .map((f) => (
-                <span key={f.label} className="patron-sheet__fact">
-                  <span className="book-label">{f.label}</span> {f.words}
-                </span>
-              ))}
-          </p>
-          {children}
-          <div className="patron-sheet__foot patron-sheet__foot--gm">
-            {onRules && (
-              <button type="button" className="button-quiet patron-sheet__link" onClick={onRules}>
-                Rules: Deity disfavour ›
-              </button>
-            )}
-            {/* The same Done as Reduced spellcasting's foot (84-N3): the tick at the left, 16 px words (review of PR
-                1320, nit 1; 84-N2 draws no tick: a departure for sitting C). */}
-            <div className="rest-sheet__buttons">
-              <StackedButton icon="tick" label="Done" variant="primary" onClick={onClose} />
-            </div>
-          </div>
+    <section>
+      {titled && rule.title && <h3 className="book-subhead">{rule.title}</h3>}
+      {rule.parts.map((part, n) => (
+        <div key={n}>
+          {part.heading !== null && <h4 className="book-subhead">{part.heading}</h4>}
+          <BookBlocks text={{ blocks: part.blocks }} tableOf={tableOf} links={links} />
         </div>
-      </Dialog>
-    </BookFacesScope.Provider>
+      ))}
+      {rule.source && <p className="book-source">{settingSourceLine(rule.source)}</p>}
+    </section>
   );
 }

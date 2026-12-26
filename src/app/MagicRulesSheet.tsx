@@ -1,92 +1,79 @@
-// The Magic rules sheet (loop 9a, spec magic-tab-read-and-cast, Solution "Magic rules"; mt-9, mt-30, mt-37; page 84,
-// frame 84-G1, approved 2026-12-10): the setting's magic chapter word for word, its headings as the contents at the
-// left and the chosen section at the right in the book format, the other packs' magic rules after it under their own
-// names. A tile opens it at its section (`at`, from `chapterSection`). The Magic tab's button opens it (RC-6).
-// Under 700 px there is no room for two columns (84-G1 draws the tablet only): the contents are the first screen and a
-// section opens over them with "‹ Back", as the GM reference does on a phone.
-import { useState } from 'react';
-import type { ChapterPack, ChapterSection } from '../modules/characters/magicChapter.ts';
+// The setting's magic rules as an open book (specs/magic-tab.md, MGT13; mgt-39, mgt-45; page 104, frames 104-G1, G2
+// and Q18, Q19, the tablet approved by Francis 2026-12-23): the chapter word for word, by section, as this kind of
+// caster reads it; then `lists`, the character's own spell lists, where the caller has them (`SpellcastingBook`); then
+// each other pack's sections under its own name. The pages are the Open book, the words the book's blocks.
+import { useMemo, type ReactNode } from 'react';
+import { chapterFor, chapterStart, type ChapterPack } from '../modules/characters/magicChapter.ts';
 import type { TableOf } from '../modules/expedition/placeRules.ts';
+import { BookBlocks } from '../ui/BookBlocks.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
-import { SourceLine } from '../ui/parts.tsx';
-import { RuleText } from '../ui/RuleText.tsx';
+import { OpenBook, type OpenBookGroup } from '../ui/OpenBook.tsx';
 import { useCreationSplit } from './useWide.ts';
-import './MagicRulesSheet.css';
 
-/** A section's name in the contents and over its words: the heading as written; words before any heading are the chapter's opening. */
-const titleOf = (section: ChapterSection) => section.title ?? 'Magic';
+/** The part of the book that is the character's spell lists. */
+export interface SpellListsPart {
+  sections: readonly { id: string; title: string }[];
+  /** One list's page. */
+  page: (id: string) => ReactNode;
+}
 
 export function MagicRulesSheet({
   chapter,
+  castingType = null,
+  lists,
+  label = 'Magic rules',
   at = null,
   tableOf,
   onClose,
   preview = false,
 }: {
   chapter: readonly ChapterPack[];
-  /** The section to open at (a tile's, `chapterSection`); null opens at the start. */
+  /** The class's `castingType`: a section marked for another kind does not show. Null: every section shows. */
+  castingType?: string | null;
+  lists?: SpellListsPart;
+  /** The pop-up's spoken name: the words of the button that opened it. */
+  label?: string;
+  /** The section to open at (`chapterSection`, or a list's id); null opens at the caster's own first section. */
   at?: string | null;
   tableOf?: TableOf;
   onClose: () => void;
   /** Drawn in place for the gallery. */
   preview?: boolean;
 }) {
-  const two = useCreationSplit();
-  const sections = chapter.flatMap((pack) => pack.sections);
-  const first = sections[0]?.id ?? null;
-  const [chosen, setChosen] = useState<string | null>(() => (at && sections.some((s) => s.id === at) ? at : null));
-  // Two columns always show a section; on a phone none is shown until one is picked.
-  const shown = sections.find((s) => s.id === (chosen ?? (two ? first : null))) ?? null;
+  const twoPages = useCreationSplit();
+  const read = useMemo(() => chapterFor(chapter, castingType), [chapter, castingType]);
+  const sections = new Map(read.flatMap((pack) => pack.sections).map((s) => [s.id, s]));
+  const packGroup = (pack: (typeof read)[number]): OpenBookGroup => ({
+    id: pack.packId,
+    name: pack.setting ? null : pack.name,
+    // Words before the first heading have no name of their own.
+    sections: pack.sections.map((s) => ({ id: s.id, title: s.title ?? 'Magic', sub: s.sub, opens: s.opens })),
+  });
+  const groups = [
+    ...read.filter((pack) => pack.setting).map(packGroup),
+    ...(lists && lists.sections.length > 0 ? [{ id: 'spell-lists', name: 'Spell lists', sections: lists.sections }] : []),
+    ...read.filter((pack) => !pack.setting).map(packGroup),
+  ];
 
-  if (sections.length === 0)
+  if (groups.length === 0)
     return (
-      <Dialog label="Magic rules" largeTitle onClose={onClose} preview={preview}>
-        <p className="magic-rules__empty">Your setting has no magic rules to read here.</p>
-      </Dialog>
-    );
-
-  const contents = (
-    <nav className="magic-rules__contents" aria-label="Contents">
-      {chapter.map((pack) => (
-        <div key={pack.packId} className="magic-rules__pack">
-          <p className="magic-rules__pack-name">{pack.setting ? 'Your setting' : pack.name}</p>
-          <ul className="magic-rules__list">
-            {pack.sections.map((section) => (
-              <li key={section.id}>
-                <button type="button" className="magic-rules__entry" aria-current={shown?.id === section.id ? 'true' : undefined} onClick={() => setChosen(section.id)}>
-                  {titleOf(section)}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </nav>
-  );
-
-  const section = shown && (
-    <article className="magic-rules__section" aria-labelledby={`magic-rules-${shown.id}`}>
-      <h3 id={`magic-rules-${shown.id}`} className="magic-rules__name">
-        {titleOf(shown)}
-      </h3>
-      <RuleText text={{ blocks: shown.blocks }} {...(tableOf ? { tableOf } : {})} className="magic-rules__words" />
-      {shown.source && <SourceLine>{shown.source}</SourceLine>}
-    </article>
-  );
-
-  if (!two && shown)
-    return (
-      <Dialog label="Magic rules" largeTitle onClose={onClose} wide preview={preview} onBack={() => setChosen(null)} backTo="Contents">
-        {section}
+      <Dialog label={label} untitled onClose={onClose} preview={preview}>
+        <p>Your setting has no magic rules to read here.</p>
       </Dialog>
     );
 
   return (
-    <Dialog label="Magic rules" largeTitle onClose={onClose} wide preview={preview}>
-      <div className={two ? 'magic-rules magic-rules--two' : 'magic-rules'}>
-        {contents}
-        {two && section}
-      </div>
-    </Dialog>
+    <OpenBook label={label} groups={groups} at={at} start={chapterStart(read, castingType)} twoPages={twoPages} backTo="Spells" onClose={onClose} preview={preview}>
+      {(id) => {
+        const section = sections.get(id);
+        if (!section) return lists?.page(id);
+        return (
+          <>
+            <BookBlocks text={{ blocks: section.blocks }} {...(tableOf ? { tableOf } : {})} />
+            {section.source && <p className="book-source">{section.source}</p>}
+          </>
+        );
+      }}
+    </OpenBook>
   );
 }

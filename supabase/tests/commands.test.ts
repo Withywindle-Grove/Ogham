@@ -813,6 +813,18 @@ beforeAll(async () => {
       );
       return { spell, level: 1 };
     },
+    async freshSpellBook() {
+      const character = await this.freshCharacter('playerA', 'approved');
+      must(await world.admin.from('actors').update({ spell_book: ['glimmer'] }).eq('id', character.id).select('id'));
+      const book = must(await world.admin.from('spell_books').select('id').eq('actor_id', character.id).single());
+      return { character, bookId: book.id as string, spell: 'glimmer' };
+    },
+    async freshSpellCopy() {
+      const { character, bookId } = await this.freshSpellBook();
+      const scroll = { campaign_id: world.campaignId, actor_id: character.id, name: 'Reed scroll', category: 'scroll', qty: 1, how_got: 'found', item_data: { spells: ['reed-hum'] } };
+      const line = must(await world.admin.from('inventory_lines').insert(scroll).select('id').single());
+      return { character, bookId, lineId: line.id as string, spell: 'reed-hum', copied: true };
+    },
     async freshLight(on, holder = false) {
       const carrier = await this.carrier(on);
       const line = must(

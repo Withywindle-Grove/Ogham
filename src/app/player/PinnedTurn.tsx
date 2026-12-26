@@ -6,13 +6,10 @@
 import { useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { chapterSection, magicChapter } from '../../modules/characters/magicChapter.ts';
 import type { Turning } from '../../modules/characters/turning.ts';
-import { tablesOf } from '../../modules/expedition/placeRules.ts';
 import type { SetIconName } from '../../ui/iconSet.ts';
 import { PinnedName, StackedButton } from '../../ui/parts.tsx';
-import { MagicRulesSheet } from '../MagicRulesSheet.tsx';
-import { turningFor, TurnTargets, useTurn } from '../turnUndead.tsx';
+import { turningFor, TurnSheet, TurnTargets } from '../turnUndead.tsx';
 import type { PinnedSpellsInput } from './PinnedSpells.tsx';
 
 /**
@@ -72,12 +69,10 @@ export function pinnedTurningOf({ setting, figures, character, play }: Pick<Pinn
   return turning && play.pins.some((p) => p.kind === 'trait' && p.key === turning.name) ? turning : null;
 }
 
-/** The pinned Turn block (84-I1): Turn as the Magic tab's tile turns; the name opens Magic rules at turning. */
+/** The pinned Turn block (84-I1): its name and its Turn open the turning's pop-up, as Divinity's row does (#2133). */
 export function PinnedTurn({ db, user, input, turning }: { db: Db; user: CurrentUser; input: PinnedSpellsInput; turning: Turning }) {
   const { setting, character, play, onChanged } = input;
-  const [rules, setRules] = useState(false);
-  const turnNow = useTurn({ db, user, character, play, onChanged });
-  const chapter = magicChapter(setting.packs, setting.all);
+  const [open, setOpen] = useState(false);
   return (
     <>
       <ul className="pack__rows pinned-spells" aria-label="Pinned turning">
@@ -86,12 +81,12 @@ export function PinnedTurn({ db, user, input, turning }: { db: Db; user: Current
           line={<TurnTargets turning={turning} />}
           icon="sun"
           action="Turn"
-          onAction={() => turnNow.turn(turning)}
-          onOpen={chapter.length > 0 ? () => setRules(true) : null}
+          onAction={() => setOpen(true)}
+          onOpen={() => setOpen(true)}
         />
       </ul>
-      {rules && <MagicRulesSheet chapter={chapter} at={chapterSection(chapter, 'turning')} tableOf={tablesOf(setting.all, null)} onClose={() => setRules(false)} />}
-      {turnNow.sheet}
+      {/* The Player tab keeps the count in words (99-P19) until question 6 of specs/magic-tab.md is answered. */}
+      {open && <TurnSheet {...{ db, user, setting, character, play, turning, onChanged }} countInWords onClose={() => setOpen(false)} />}
     </>
   );
 }

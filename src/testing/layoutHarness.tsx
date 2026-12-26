@@ -79,7 +79,13 @@ import { applyTextSize, getTextSize } from '../ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';
 import { BOOK_PLACES, LONG_HITS, markPlace, withHeldMagic, withTraps } from './bookPlaces.ts';
 import { createFakeDb } from './fakeDb.ts';
+import { addArcana } from './layoutArcana.ts';
+import { addMagicPage } from './layoutMagicPage.ts';
+import { addPatronPage } from './layoutPatronPage.ts';
+import { addPowers } from './layoutPowers.ts';
+import { addSpellLevels } from './layoutSpellLevels.ts';
 import { addSetting } from './layoutSetting.ts';
+import { addWhoItGoesOn } from './layoutWhoItGoesOn.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
 import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
@@ -662,11 +668,11 @@ if (magicFlag === '1' || magicFlag === 'empty') {
     row.spells_cast = { '1:glimmer': 1 };
     row.pins = [{ kind: 'spell', key: 'glimmer' }];
     // The spell's sheet (loop 9a, RC-7 #985; 84-F1), with &spellSheet=1 too: the class says what casting needs; Mire
-    // grip has a save and its reversed form its own range; the long lantern turns reversible, its reversed name as long
+    // grip has a save and its reversed form its own range and words (#1293); the long lantern turns reversible, its reversed name as long
     // as its own, so the two-way Cast has two long names. Invented words.
     if (new URLSearchParams(window.location.search).get('spellSheet') === '1') {
       warden.spellcasting.castingNeeds = 'Speak the words aloud and move both hands freely; see the target or the place.';
-      Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-mire-grip')!.data as Record<string, unknown>, { saves: ['spells'], reversed: { name: 'Mire release', range: '30 ft' } });
+      Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-mire-grip')!.data as Record<string, unknown>, { saves: ['spells'], reversed: { name: 'Mire release', range: '30 ft', text: 'The mud lets go of one creature it holds.' } });
       Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-long-lantern')!.data as Record<string, unknown>, { reversible: true, reversedName: 'The long darkness of the drowned abbey that smothers every lantern till dawn' });
     }
     // The Magic tab rebuilt (loop 9a, RC-6 #984; 84-A1, 84-B1, 84-P1, 84-Q1 to 84-Q4), with &magicTab=1 too: the class
@@ -688,7 +694,7 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         const wardenData = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { progression: Record<string, unknown>[] };
         wardenData.progression = wardenData.progression.map((p) => ({ ...p, saves: { spells: p.level === 3 ? 13 : 15 } }));
         (world.tables.library_entries.find((e) => e.id === 'entry-fill-level')!.data as { target: string[] }).target.push('saves');
-        // Two lists Wren holds no spell from, behind "More lists ▾" on Spell lists (84-R4, 84-R4b; review of PR 1320,
+        // Two lists Wren holds no spell from, so Spell lists has neither (mgt-45; first built for review of PR 1320,
         // finding 3). Invented words.
         spell('moss-call', 'Moss call', { range: '30 ft', duration: '1 turn' });
         spell('rune-of-reeds', 'Rune of reeds', { range: 'touch', duration: 'instant' });
@@ -698,9 +704,92 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       // Memorise (loop 9b, MP-3 #991; 84-C1, 84-P2), with &memorise=1 too: the class memorises a reversible spell's way
       // (`reverseAt: "memorise"`), so Mire grip's row offers Mire grip and Mire release. Invented words.
       if (new URLSearchParams(window.location.search).get('memorise') === '1') warden.spellcasting.reverseAt = 'memorise';
+      // The open book (specs/magic-tab.md, MGT13; 104-G1 to G3, Q18 to Q20), with &openBook=1 too: the Fen rules are the
+      // campaign's setting, their chapter has sections for each kind of caster, sub-headings, a heading with no words of
+      // its own and a source; Lamp lore has three levels; the Eel Market is a second pack with a section of its own. With
+      // &openBook=messy, headings, a pack's name and a spell's facts are long, a word has no space to break at, there are
+      // twenty more sections, 999 and 0 stand in a wide table, and a level holds 40 spells. Invented words.
+      const openBookFlag = new URLSearchParams(window.location.search).get('openBook');
+      if (openBookFlag === '1' || openBookFlag === 'messy') {
+        const messy = openBookFlag === 'messy';
+        // Homebrew stacks over a setting: without its own Lantern Warden, the River rules leave Wren the Fen rules' one.
+        world.tables.packs.find((p) => p.id === 'pack-river')!.kind = 'homebrew';
+        world.tables.library_entries = world.tables.library_entries.filter((e) => !(e.pack_id === 'pack-river' && e.kind === 'class' && e.pack_entry_id === 'lantern-warden'));
+        Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-fen-magic')!.data as Record<string, unknown>, {
+          magic: {
+            source: 'p. 68',
+            sections: [
+              { heading: 'Memorising spells', castingTypes: ['arcane'] },
+              { heading: 'Spell books', castingTypes: ['arcane'] },
+              { heading: 'Praying for spells', castingTypes: ['divine'] },
+              { heading: 'A patron’s disfavour', castingTypes: ['divine'] },
+            ],
+            text: {
+              blocks: [
+                { h: 'Spells' },
+                { p: 'A spell is a set of words that the marsh answers.' },
+                { h: 'Memorising spells' },
+                { p: 'A Fen-witch reads at dawn, from a book that is their own. The reading takes one turn for each spell that they wish to hold.' },
+                { p: 'The same spell may be held twice. It then fills two places.' },
+                { lead: 'When', text: 'After a night’s rest with no alarm' },
+                { lead: 'Needs', text: 'The spell book, and light to read by' },
+                { lead: 'A lost book.', text: 'The spells that are held stay until they are cast. No new ones are read.' },
+                { lead: 'A two-way spell.', text: 'The witch chooses its turn when they read it.' },
+                { h: 'Praying for spells' },
+                { p: 'A Warden prays at first light, with a lit lamp and wet hands. The prayer takes one turn for each circle of prayers the Warden holds.' },
+                { lead: 'Needs', text: 'A flame and open water' },
+                { h: 'A patron’s disfavour' },
+                { p: 'A Warden who lets a flame die prays to a dark house.' },
+                { h: 'Casting a spell' },
+                { p: 'The caster speaks the words aloud and moves both hands freely.' },
+                { h: 'What a spell does' },
+                { h: 'Range', sub: true },
+                { p: 'A range is measured from the caster’s own feet.' },
+                { h: 'Two spells at once', sub: true },
+                { p: 'The second spell waits until the first one is over.' },
+                { h: 'Spell books' },
+                { p: 'A book holds as many spells as its pages allow.' },
+                { list: ['A wet page is a lost spell.', 'A dry one may be read again.'] },
+                ...(messy
+                  ? [
+                      { h: 'Lanterns, wards and the turning of the restless dead who walk below the drowned abbey at the year’s end' },
+                      { p: 'Reedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreed is one word.' },
+                      { table: { title: 'The restless turned, by the level of the Warden', columns: ['Level', '1 HD', '2 HD', '3 HD', '4 HD', '5 HD', '6 HD', '7 HD', 'Of the drowned abbey'], rows: [['0', '0', '999', '999', '999', '999', '999', '999', '999'], ['999', '7', '9', '11', '13', '15', '17', '19', 'none']] } },
+                      ...Array.from({ length: 20 }, (_, i) => [{ h: `Rule ${i + 1} of the fen` }, { p: 'The reeds keep it.' }]).flat(),
+                    ]
+                  : []),
+              ],
+            },
+          },
+        });
+        spell('hush', 'Hush', { range: 'touch', duration: { value: 6, unit: 'turn' } });
+        spell('marsh-light', 'Marsh light', { range: '30 paces', duration: '2d4 +2 turns' });
+        spell('fog-on-the-water', 'Fog on the water', { range: '120 paces', duration: '1 turn a level' });
+        spell('heron-sight', 'Heron sight', { range: 'yourself', duration: { value: 1, unit: 'hour' } });
+        spell('long-stride', 'Long stride', { range: 'touch', duration: { value: 1, unit: 'hour' } });
+        spell('tide-of-sleep', 'Tide of sleep', { range: '240 paces', duration: '4d4 turns' });
+        const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { source?: string; levels: { level: number; spells: string[] }[] };
+        lore.source = 'p. 74';
+        lore.levels = [
+          { level: 1, spells: ['glimmer', 'reed-whisper', 'mire-grip', 'damp-wick', 'hush', 'marsh-light'] },
+          { level: 2, spells: ['fog-on-the-water', 'heron-sight', 'long-lantern'] },
+          { level: 3, spells: ['long-stride', 'tide-of-sleep'] },
+        ];
+        if (messy) {
+          spell('mile-of-reeds', 'Reedreedreedreedreedreedreedreedreedreedreedreedreedreed', { range: 'a mile along still water, and 999 paces over dry land', duration: 'until the next new moon, or 0 turns by day' });
+          const many = Array.from({ length: 40 }, (_, i) => `rite-${i + 1}`);
+          many.forEach((id, i) => spell(id, `Rite ${i + 1}`, i % 3 === 0 ? {} : { range: `${i} paces` }));
+          lore.levels.push({ level: 9, spells: ['mile-of-reeds', ...many] });
+        }
+        world.tables.packs.push({ ...world.tables.packs.find((p) => p.id === 'pack-fen')!, id: 'pack-eel', name: messy ? 'The Eel Market, a zine of odd and borrowed hedge-magic from the lower fen, issue 999' : 'The Eel Market, issue 2', kind: 'homebrew' });
+        world.tables.campaign_packs.push({ id: 'campaign-pack-eel', campaign_id: campaign, pack_id: 'pack-eel', option_choices: {}, overrides: {}, priority: 9 });
+        world.tables.library_entries.push({ id: 'entry-eel-magic', pack_id: 'pack-eel', kind: 'rulesSet', pack_entry_id: 'eel-magic', name: 'Eel magic', data: { id: 'eel-magic', name: 'Eel magic', magic: { source: 'p. 4', text: { blocks: [{ h: 'Charms of the marsh' }, { p: 'A charm costs one silver eel.' }] } } } });
+      }
       if (embersFlag === 'divine') {
         world.tables.library_entries.push({ id: 'entry-lantern-saint', pack_id: 'pack-fen', kind: 'patron', pack_entry_id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', data: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', blurb: 'Keeper of the marsh lights.' } });
         Object.assign(wrenRow, { creation: { patron: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells' } } });
+        // The patron's own words (MGT12 #2134; 104-A4, A6, A7), with &patronKind=demon or circle too.
+        givePatronKind('entry-fen-magic', 'entry-lantern-saint');
         // Pray (loop 9b, MP-4 #992; 84-D1, 84-D2), with &pray=1 too: the warden prays for any spell of the whole list;
         // with &pray=displeased, the saint is displeased since the clock's start (−1 to rolls, level 2 withheld, the
         // GM's why). Invented words.
@@ -716,6 +805,13 @@ if (magicFlag === '1' || magicFlag === 'empty') {
           world.tables.patron_standings.push({
             actor_id: wren, campaign_id: campaign, favoured: false, since: 0, rolls: 1, spells_a_day: [{ level: 2, count: 0 }], other: null,
             why: 'Left the shrine burning.', atone: 'Rekindle the shrine lamp at Saltmere, and keep a night’s vigil beside the drowned abbey’s last bell.',
+          });
+        }
+        // The GM's form at its limits (#2137), with &patron=harsh: −99, every level withheld, long words that cannot break.
+        if (new URLSearchParams(window.location.search).get('patron') === 'harsh') {
+          const long = `Lampblackenedwardenhoodofthedrownedabbeybellsandtheirkeepers, ${'and carry the lamp round the marsh again '.repeat(8)}999 times.`;
+          world.tables.patron_standings.push({
+            actor_id: wren, campaign_id: campaign, favoured: false, since: 0, rolls: 99, spells_a_day: [1, 2, 3].map((level) => ({ level, count: 0 })), other: long, why: long, atone: long,
           });
         }
         // The patron's whole entry (loop 9a, RC-8 #986; 84-N4), with &patronEntry=1 too: the saint's title, depiction,
@@ -734,6 +830,9 @@ if (magicFlag === '1' || magicFlag === 'empty') {
             marks: [{ atSpellLevel: 1, text: 'Your eyes catch the light like a cat’s.' }],
           });
         }
+        // The patron's page (#2136), with &patronPage=1, long or empty too: layoutPatronPage.ts.
+        const patronPageFlag = new URLSearchParams(window.location.search).get('patronPage');
+        if (patronPageFlag) addPatronPage(world, patronPageFlag, wrenRow);
       }
       world.tables.library_entries.push({ id: 'entry-fen-glow-tab', pack_id: 'pack-fen', kind: 'lightType', pack_entry_id: 'fen-glow', name: 'Fen glow', data: { id: 'fen-glow', name: 'Fen glow', duration: 6, unit: 'turn', warnAt: 1 } });
       const now = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
@@ -744,15 +843,15 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       // Turn the undead (loop 9a, RC-9 #987; 84-B1, 84-I1), with &turning=1 too: the warden sends back the restless from
       // level 1, by a table of the warden's level and the restless's Hit Dice (a d20 roll, an automatic result at 1 HD),
       // two uses a day; the chapter has a turning section; the ability is pinned At hand after Glimmer. With
-      // &turning=long, the ability's name is 70 letters. Invented words.
+      // &turning=long, the ability's name is 70 letters and so is a kind's; with &turning=999, 999 uses a day. Invented words.
       const turningFlag = new URLSearchParams(window.location.search).get('turning');
-      if (turningFlag === '1' || turningFlag === 'long') {
+      if (turningFlag === '1' || turningFlag === 'long' || turningFlag === '999') {
         const name = turningFlag === 'long' ? 'Send back the restless dead of the drowned abbey with lantern and bell' : 'Send back the restless';
         const warden2 = warden as unknown as { abilities?: Record<string, unknown>[] };
-        warden2.abilities = [...(warden2.abilities ?? []), { name, note: 'Hold up the lantern and roll; your GM says what turns.', fromLevel: 1, uses: { count: 2, per: 'day' }, turningTableId: 'fen-sending', turning: { outcomes: ['sent back', 'unmade'] } }];
+        warden2.abilities = [...(warden2.abilities ?? []), { name, note: 'Hold up the lantern and roll; your GM says what turns.', fromLevel: 1, icon: 'shambling-zombie', source: 'p. 19', uses: { count: turningFlag === '999' ? 999 : 2, per: 'day' }, turningTableId: 'fen-sending', turning: { outcomes: ['sent back', 'unmade'] } }];
         world.tables.library_entries.push({
           id: 'entry-fen-sending', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'fen-sending', name: 'Sending back the restless',
-          data: { id: 'fen-sending', name: 'Sending back the restless', gmOnly: false, kind: 'matrix', description: 'Roll d20 and reach the number for the restless one’s Hit Dice.', columns: ['1 HD', '2 HD', '3 HD', '4 HD', '5 HD'], rows: [{ level: '1-2', results: ['7', '10', '13', '16', '—'] }, { level: '3+', results: ['S', '5', '9', '13', '—'] }] },
+          data: { id: 'fen-sending', name: 'Sending back the restless', gmOnly: false, kind: 'matrix', description: 'Roll d20 and reach the number for the restless one’s Hit Dice.', columns: ['1 HD', '2 HD', '3 HD', '4 HD', turningFlag === 'long' ? 'The restless kings who lie in the barrows under the black water of the fen' : '5 HD'], rows: [{ level: '1-2', results: ['7', '10', '13', '16', '—'] }, { level: '3+', results: ['S', '5', '9', '13', '—'] }] },
         });
         const magic = (world.tables.library_entries.find((e) => e.id === 'entry-fen-magic')!.data as { magic: { text: { blocks: Record<string, unknown>[] } } }).magic.text.blocks;
         magic.push({ h: 'Turning the restless' }, { p: 'A warden holds up the lantern and rolls; the GM says which of the restless turn back.' });
@@ -774,6 +873,108 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         (world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] }).levels[0]!.spells.push('frog-song', 'heron-hush', 'moss-mote', 'eel-ward', 'fog-bell');
         row.prepared = [...Array.from({ length: 999 }, () => ({ spell: 'glimmer', level: 1 })), { spell: 'mire-grip', level: 1 }, ...extra.map((spell) => ({ spell, level: 1 })), { spell: 'long-lantern', level: 2 }];
       }
+      // The levels of Memorise and Pray (#2138), with &levels=two, pray, six or messy too: layoutSpellLevels.ts.
+      const levelsFlag = new URLSearchParams(window.location.search).get('levels');
+      if (levelsFlag) addSpellLevels(world, levelsFlag, wrenRow);
+    }
+  }
+  // The Magic tab's page (MGT6, #2141; 104-A1 to A7, Q1 to Q5), with &magicPage=… beside &embers=… and &magicTab=1:
+  // layoutMagicPage.ts.
+  const search = new URLSearchParams(window.location.search);
+  if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('magicPage')) addMagicPage(world, search, wrenRow);
+  // Arcana and Divinity (MGT11, #2142; 104-E1 to E8, Q12 to Q15), with &arcana=… too: layoutArcana.ts.
+  if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('arcana')) addArcana(world, search);
+  // A class with powers and no spell slots (#1998; 104-A8, Q17), with &powers=… too: layoutPowers.ts.
+  if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('powers')) addPowers(world, search.get('powers')!, wrenRow);
+  // The spell books (MGT9 #998; page 104, 104-D1 to D4, Q9), only with ?magic=1&embers=arcane&magicTab=1&books=…: 1, 2,
+  // 3 or 8 books; lost, the first of two lost and the second destroyed with &both=1; long, a name of 80 letters and a
+  // spell's of 78; many, a book of 40 spells; 0, no book; blank, a book with no spells. The rule is standard books (as many spells a level as a day's), or with
+  // &bookRule=none no limit, or with &bookRule=999 a limit of 999. Invented names.
+  const booksFlag = new URLSearchParams(window.location.search).get('books');
+  if (magicFlag === '1' && booksFlag) {
+    const bookRule = new URLSearchParams(window.location.search).get('bookRule') ?? 'standard';
+    spell('fen-hush', 'Hush', { range: 'touch', duration: { value: 6, unit: 'turn' }, notes: 'No sound leaves the thing you touch.' });
+    spell('marsh-light', 'Marsh light', { range: '30 paces', duration: '2d4 +2 turns' });
+    spell('reed-wall', 'Reed wall', { range: '60 paces', duration: '1 turn a level' });
+    spell('quiet-reeds', 'Quiet the reeds', { range: '60 paces', duration: '1 hour' });
+    spell('mud-grip', 'Mud grip', { range: '70 paces', duration: '2 rounds' });
+    spell('water-fog', 'Fog on the water', { range: '120 paces', duration: '1 turn a level' });
+    const many = Array.from({ length: 36 }, (_, i) => `fen-verse-${i + 1}`);
+    if (booksFlag === 'many') many.forEach((id, i) => spell(id, `Fen verse ${i + 1}`, { range: '30 paces', duration: '1 turn' }));
+    const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] };
+    lore.levels[0]!.spells.push('fen-hush', 'marsh-light', 'reed-wall', 'quiet-reeds', ...(booksFlag === 'many' ? many : []));
+    lore.levels[1]!.spells.push('mud-grip', 'water-fog');
+    world.tables.library_entries.push({
+      id: 'entry-fen-books', pack_id: 'pack-fen', kind: 'option', pack_entry_id: 'fen-books', name: 'Book learning',
+      data: {
+        id: 'fen-books', name: 'Book learning', ruleKey: 'spell-books', default: bookRule === '999' || bookRule === 'roll' ? 'advanced-books' : bookRule === 'none' ? 'off' : 'standard',
+        choices: [{ id: 'standard', name: 'Standard books' }, { id: 'advanced-books', name: 'Advanced books', tableId: 'fen-book-learning', ability: 'STR', chanceColumn: 'Copy chance', capColumn: 'Spells a level' }, { id: 'off', name: 'No limit' }],
+      },
+    });
+    world.tables.library_entries.push({
+      id: 'entry-fen-book-learning', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'fen-book-learning', name: 'Book learning',
+      // Open to players, as a pack marks it: without the mark the table is the GM's, and a book shows no count.
+      data: { id: 'fen-book-learning', name: 'Book learning', gmOnly: false, columns: ['Copy chance', 'Spells a level'], rows: [{ key: '3-18', values: bookRule === 'roll' ? ['65%', '3'] : ['50%', '999'] }] },
+    });
+    // The limit is read by STR: the River rules, on top of the stack, name two scores, STR and DEX.
+    if (bookRule === '999' || bookRule === 'roll') wrenRow.creation = { ...(wrenRow.creation as object | null), scores: { STR: 9, DEX: 9 } };
+    const ledger = { name: 'Mossy ledger', spells: ['fen-hush', 'marsh-light', 'reed-wall', 'mud-grip'] };
+    const folio = { name: 'Grey folio', spells: ['fen-hush', 'quiet-reeds'] };
+    const eel = { name: 'Eel-skin book', spells: ['fen-hush', 'water-fog'] };
+    const others = ['Tin psalter', 'Heron daybook', 'Black water notes', 'Lamp roll', 'Ferry book'].map((name) => ({ name, spells: ['marsh-light'] }));
+    const long = { name: 'The long account of the drowned abbey bells, kept by its last lantern warden there', spells: ['long-lantern', 'fen-hush'] };
+    const shown: { name: string; spells: string[]; state?: string }[] =
+      booksFlag === '0' ? []
+      : booksFlag === 'blank' ? [{ name: 'Mossy ledger', spells: [] }]
+      : booksFlag === '1' ? [ledger]
+      : booksFlag === '3' ? [ledger, folio, eel]
+      : booksFlag === '8' ? [ledger, folio, eel, ...others]
+      : booksFlag === 'lost' ? [{ ...ledger, state: 'lost' }, { ...folio, ...(new URLSearchParams(window.location.search).get('both') === '1' ? { state: 'destroyed' } : {}) }]
+      : booksFlag === 'long' ? [{ ...long, state: 'destroyed' }, long]
+      : booksFlag === 'many' ? [{ name: 'Mossy ledger', spells: [...many, ...ledger.spells] }, folio]
+      : [ledger, folio];
+    shown.forEach(({ name, spells, state = null as string | null }, i) =>
+      world.tables.spell_books.push({ id: `book-${i + 1}`, campaign_id: campaign, actor_id: wren, name, state, spells, place: i + 1, undone: false, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z' }),
+    );
+    wrenRow.spell_book = [...new Set(shown.flatMap((b) => b.spells))];
+    // Copy a spell (MGT10 #999; page 104, 104-D6 to D10, Q10, Q11), with &copy=… too: 1, a scroll and a book in Wren's
+    // pack with a spell of each kind of grey plus, and an unidentified scroll that no list shows; long, a scroll and a
+    // spell of 80 letters; many, a book of 40 spells; 0, only the unidentified scroll; downtime, a copy takes downtime.
+    // The chance is 65% by STR, and three spells a level fit in a book, with &bookRule=roll. Invented names.
+    const copyFlag = new URLSearchParams(window.location.search).get('copy');
+    if (copyFlag) {
+      const longSpell = 'The word that calls the grey heron over the black water of the drowned abbey fen';
+      spell('heron-word', 'Word of the heron', { range: 'yourself', duration: '3 turns' });
+      spell('heron-sight', 'Heron sight', { range: 'yourself', duration: '1 hour' });
+      spell('stone-tongue', 'Stone tongue', { range: '10 paces', duration: '1 turn' });
+      spell('fen-spark', 'Spark of the fen', { range: '10 paces', duration: 'instant' });
+      spell('moth-call', 'Moth call', { range: '10 paces', duration: '1 turn' });
+      spell('saint-word', 'The saint’s word', { range: 'touch', duration: 'instant' });
+      if (copyFlag === 'long') spell('heron-long', longSpell, { range: 'everyone who stands within sight of the lantern', duration: '6 turns, and 1 turn more for each level of the caster' });
+      const verses = Array.from({ length: 40 }, (_, i) => `copy-verse-${i + 1}`);
+      if (copyFlag === 'many') verses.forEach((id, i) => spell(id, `Reed verse ${i + 1}`, { range: '30 paces', duration: '1 turn' }));
+      lore.levels[0]!.spells.push('heron-word', 'fen-spark', 'moth-call', ...(copyFlag === 'long' ? ['heron-long'] : []), ...(copyFlag === 'many' ? verses : []));
+      lore.levels[1]!.spells.push('heron-sight');
+      lore.levels.push({ level: 9, spells: ['stone-tongue'] });
+      (world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting.scrollCopy = {
+        onFailure: 'never', ...(copyFlag === 'downtime' ? { when: 'downtime' } : {}),
+        note: bookRule === 'roll' || bookRule === '999'
+          ? 'Roll d100. If the roll is your chance or lower, the spell is yours and goes into the book. If it is higher, the words will not hold, and you can never learn this spell.'
+          : 'Write the words into the book by lamplight. The scroll crumbles when the last word is dry.',
+      };
+      const thing = (id: string, name: string, category: string, spells: string[], more: Record<string, unknown> = {}) =>
+        world.tables.inventory_lines.push({ id: `line-${id}`, campaign_id: campaign, actor_id: wren, location_id: null, name, category, qty: 1, stack: 1, approval: 'approved', identified: true, item_data: { id, name, category, spells }, source_entry_id: null, version: 1, ...more });
+      if (copyFlag === 'long') thing('heron-scroll', 'Scroll of the grey heron that stands in the black water below the drowned abbey', 'scroll', ['heron-long', 'heron-word']);
+      else if (copyFlag === 'many') thing('verse-book', 'Book of reed verses', 'book', verses);
+      else if (copyFlag !== '0') {
+        thing('heron-scroll', 'Scroll of the heron', 'scroll', ['heron-word', 'heron-sight']);
+        thing('eel-book', 'Eel-skin notes', 'book', ['quiet-reeds', 'fen-spark', 'moth-call', 'stone-tongue', 'saint-word']);
+      }
+      thing('damp-scroll', 'Damp scroll', 'scroll', ['heron-sight'], { identified: false });
+      const failed = (spellId: string, again: number | null) =>
+        world.tables.spell_failures.push({ id: `failure-${spellId}`, campaign_id: campaign, actor_id: wren, spell: spellId, again_at_level: again, undone: false, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z' });
+      failed('fen-spark', null);
+      failed('moth-call', 14);
     }
   }
   // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
@@ -910,7 +1111,13 @@ if (new URLSearchParams(window.location.search).get('alignments') === '1') {
   });
 }
 const ash = world.addCharacter(campaign, 'Ash', { ownerId: gm });
-const line = (id: string, actorId: string | null, name: string, extra: Record<string, unknown> = {}) =>
+// Who a spell's effect goes on (MGT7, #1005; 104-H1 to H3, Q22, Q23), only with ?magic=1&magicTab=1&magicPage=…&who=…:
+// layoutWhoItGoesOn.ts, after the campaign's own people, whom it puts away.
+{
+  const search = new URLSearchParams(window.location.search);
+  if (search.get('magicPage') && search.get('who')) addWhoItGoesOn(world, search, world.tables.actors.find((a) => a.id === wren)!, sam);
+}
+const line =(id: string, actorId: string | null, name: string, extra: Record<string, unknown> = {}) =>
   world.tables.inventory_lines.push({
     id,
     campaign_id: campaign,
@@ -1362,6 +1569,27 @@ if (torchFlag === 'low') {
 if (new URLSearchParams(window.location.search).get('crowd') === '1') {
   const names = ['Weary', 'Soaked through by the sluice-gate spray', 'Chilled', 'Heartened by the long causeway song', 'Watchful'];
   names.forEach((name, i) => status(`status-bram-${i}`, { campaign_id: causeway, actor_id: bram, name }));
+}
+/**
+ * With &patronKind=demon or circle (MGT12 #2134): the setting names a demon and a circle, and this patron is of that
+ * kind, with a symbol of its own. New objects, so the fixture files stay as they were. Invented words.
+ */
+function givePatronKind(rulesEntryId: string, patronEntryId: string) {
+  const kind = new URLSearchParams(window.location.search).get('patronKind');
+  if (!kind) return;
+  const add = (id: string, more: Record<string, unknown>) => {
+    const row = world.tables.library_entries.find((e) => e.id === id)!;
+    row.data = { ...(row.data as Record<string, unknown>), ...more };
+    return row;
+  };
+  const rules = add(rulesEntryId, {
+    patronKinds: [
+      { id: 'demon', name: 'Demon', word: 'demon', disfavour: { label: 'Demon’s wrath' } },
+      { id: 'circle', name: 'Circle', tile: 'Circle', word: 'circle', disfavour: { label: 'Disfavour' }, icons: { favoured: 'dolmen', disfavoured: 'dolmen' }, realmLabel: 'Waters', symbolItemId: 'reed-token' },
+    ],
+  });
+  add(patronEntryId, { kind, holySymbol: 'Worn at the belt, never hidden.', realm: 'The low fen' });
+  world.tables.library_entries.push({ id: 'entry-reed-token', pack_id: rules.pack_id, kind: 'item', pack_entry_id: 'reed-token', name: 'Token of plaited reed and heron bone', data: { id: 'reed-token', name: 'Token of plaited reed and heron bone' } });
 }
 /**
  * A session under way in a campaign whose expedition is running (plan dec-9-the-whole-scene S9: with no session the
@@ -1875,6 +2103,7 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
         const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
+  givePatronKind(world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === 'rulesSet')!.id as string, 'entry-full-patron-the-drowned-lamp');
   // With &marked=1 (CEF5, #708; FX7, fxb-1 to fxb-5): the Marsh Chaplain is marked for the methods it lists only
   // (`creationMethodsOnly`, offered by "Kindred, then calling" alone), and a third method the players choose among,
   // "Point buy", leaves it out, so it is hidden there and a pick of Point buy over it clears it with Undo. New objects
@@ -4020,6 +4249,10 @@ if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchPara
 
 if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') world.failTable('place_row_shows', 'Failed to fetch');
 
+// &unread=party|lines|linesSlow|standing (review of PR 2182; layoutUnread.ts).
+const unreadFlag = new URLSearchParams(window.location.search).get('unread');
+if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag);
+
 // &stillShown=1|many (#2083; layoutStillShown.ts).
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');
 if (stillShownFlag) (await import('./layoutStillShown.ts')).addStillShown(world, { campaign, flag: stillShownFlag });
@@ -4991,6 +5224,14 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <La1133cBScene scene={new URLSearchParams(window.location.search).get('la1133cB')!} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).get('powerSheet')) {
+  // A power's pop-up (#2132; 104-A8): no page of the app opens it until #1998 and #2142, so it is drawn alone.
+  const { PowerSheetScene } = await import('./powerSheetScenes.tsx');
+  createRoot(root).render(
+    <StrictMode>
+      <PowerSheetScene scene={new URLSearchParams(window.location.search).get('powerSheet')!} />
     </StrictMode>,
   );
 } else

@@ -14,17 +14,22 @@ export function knownListId(casting: unknown): string {
   return (isRecord(casting.known) ? text(casting.known.listId) : '') || text(casting.listId);
 }
 
-/** Whether a class (its data) casts minor spells only: `known`, no list of its own and no spell slots at any level. */
-export function isMinorCaster(klass: unknown): boolean {
-  if (!isRecord(klass) || !isRecord(klass.spellcasting)) return false;
+/** For a class with `known` and no spell slots at any level: whether it has a spell list of its own; null for any other. */
+function slotlessKnown(klass: unknown): { ownList: boolean } | null {
+  if (!isRecord(klass) || !isRecord(klass.spellcasting)) return null;
   const casting = klass.spellcasting;
-  if (!isRecord(casting.known)) return false;
-  const ownList = Array.isArray(casting.listId) ? casting.listId.some((id) => text(id)) : !!text(casting.listId);
+  if (!isRecord(casting.known)) return null;
   const slots = (Array.isArray(klass.progression) ? klass.progression : []).some(
     (row) => isRecord(row) && Array.isArray(row.spellSlots) && row.spellSlots.some((n) => typeof n === 'number' && n > 0),
   );
-  return !ownList && !slots;
+  return slots ? null : { ownList: Array.isArray(casting.listId) ? casting.listId.some((id) => text(id)) : !!text(casting.listId) };
 }
+
+/** Whether a class (its data) casts minor spells only: `known`, no list of its own and no spell slots at any level. */
+export const isMinorCaster = (klass: unknown): boolean => slotlessKnown(klass)?.ownList === false;
+
+/** Whether a class (its data) has powers and no spell slots (#1998): `known` from a list of its own, no slots at any level. */
+export const isPowersClass = (klass: unknown): boolean => slotlessKnown(klass)?.ownList === true;
 
 /**
  * A minor-only class's casting type: its own `castingType` when the pack writes one, else the `castingType` of the

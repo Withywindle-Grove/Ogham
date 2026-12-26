@@ -51,14 +51,12 @@ import {
   Note,
   OfflinePill,
   OptionRow,
-  PinStar,
   RowList,
   SaveRow,
   SkeletonRows,
   SkillGrid,
   TraitChips,
   SourceLine,
-  SpellLevel,
   StatRow,
   StatTile,
   StatusSymbol,
@@ -82,6 +80,7 @@ import { CreationGearSpecimens } from './CreationGearSpecimens.tsx';
 import { CreationLongTablesSpecimens } from './CreationLongTablesSpecimens.tsx';
 import { EndSafetySpecimens } from './EndSafetySpecimens.tsx';
 import { NightRestSpecimens } from './NightRestSpecimens.tsx';
+import { MagicLooksSpecimens } from './MagicLooksSpecimens.tsx';
 import { MagicRulesSpecimens } from './MagicRulesSpecimens.tsx';
 import { PrepareSpecimens } from './PrepareSpecimens.tsx';
 import { PackLoadSpecimens } from './PackLoadSpecimens.tsx';
@@ -103,6 +102,7 @@ import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
 import { StockToggleSpecimens } from './StockToggleSpecimens.tsx';
+import { PreparedSpellsSpecimens } from './PreparedSpellsSpecimens.tsx';
 import { SpellListsSpecimens } from './SpellListsSpecimens.tsx';
 import { MagicBlock } from '../ui/MagicBlock.tsx';
 import { magicOf } from '../modules/characters/magic.ts';
@@ -609,40 +609,14 @@ export function Gallery() {
             />
           </div>
         </Specimen>
-        <Specimen name="Use dots beside their label, as an ability's Uses line has them (2 of 3 left, none left, 1 of 12 left) and the Magic tab's spells by level (embers a casting, arcane blue and divine gold; the pin star first; a reversible spell's other way; Cast; a cast one crossed out, last)">
-          <div className="gallery__col">
-            <div>
-              {([['Ember ward', 3, 1], ['Reed step', 1, 1], ['Marsh song', 12, 11]] as const).map(([name, uses, spent]) => (
-                <div key={name} className="book-line book-line--part">
-                  <span className="book-label">Uses</span>
-                  <UseDots name={name} uses={uses} spent={spent} onChange={(n) => setToast(`${uses - n} left`)} />
-                </div>
-              ))}
-            </div>
-            <SpellLevel
-              level={1}
-              slots={2}
-              kind="arcane"
-              star={(key) => <PinStar pinned={key === 'm'} of={key === 'm' ? 'Mire lamp' : 'Glimmer'} onToggle={() => setToast(`Pinned ${key}`)} />}
-              spells={[
-                { key: 'm', name: 'Mire lamp', line: '6 turns, 30 ft', times: 2, left: 1 },
-                { key: 'g', name: 'Glimmer', line: '5 turns, 30 ft', times: 3, left: 3 },
-              ]}
-              onOpen={(key) => setToast(`Opened ${key}`)}
-              onCast={(key) => setToast(`Cast ${key}`)}
-            />
-            <SpellLevel
-              level={2}
-              slots={99}
-              kind="divine"
-              spells={[
-                { key: 'w', name: 'Mend wounds', line: 'instant, touch', times: 2, left: 2, reverse: { name: 'Open wounds', at: 'cast' } },
-                { key: 'b', name: 'Beacon', line: 'Until dawn, Touch', times: 1, left: 0 },
-                { key: 'h', name: 'Hush of the long fen at the hour before the tide turns', line: '12 turns, 120 ft', times: 1, left: 1 },
-              ]}
-              onOpen={(key) => setToast(`Opened ${key}`)}
-              onCast={(key) => setToast(`Cast ${key}`)}
-            />
+        <Specimen name="Use dots beside their label, as an ability's Uses line has them (2 of 3 left, none left, 1 of 12 left)">
+          <div>
+            {([['Ember ward', 3, 1], ['Reed step', 1, 1], ['Marsh song', 12, 11]] as const).map(([name, uses, spent]) => (
+              <div key={name} className="book-line book-line--part">
+                <span className="book-label">Uses</span>
+                <UseDots name={name} uses={uses} spent={spent} onChange={(n) => setToast(`${uses - n} left`)} />
+              </div>
+            ))}
           </div>
         </Specimen>
         <Specimen name="Damage pad (−5 −1 [N] +1 +5 from the last amount; no fixed quick amounts)">
@@ -938,7 +912,7 @@ export function Gallery() {
       <Section id="patron-first" title="Creation: Pick a patron first">
         <BookType>
           <Specimen name="Next on the Patron step with none picked (cs-50, 23-H5): one sentence, the two ways out, no X">
-            <PatronFirstDialog className="Marsh Chaplain" classStep="Class" onBack={() => undefined} onChoose={() => undefined} preview /> {/* words: names */}
+            <PatronFirstDialog className="Marsh Chaplain" said="patron" classStep="Class" onBack={() => undefined} onChoose={() => undefined} preview /> {/* words: names */}
           </Specimen>
         </BookType>
       </Section>
@@ -1045,14 +1019,23 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (loop 9a, RC-3 #981; page 84, 84-G1): new pictures. */}
-      <Section id="magic-rules" title="Magic rules: the setting's magic chapter, its headings as contents">
+      <Section id="magic-rules" title="Magic rules: the setting's magic chapter as an open book">
         <MagicRulesSpecimens Specimen={Specimen} />
       </Section>
 
       {/* Last, so the sections above keep their pictures (loop 9a, RC-4 #982; page 84, 84-H1): new pictures. */}
-      <Section id="spell-lists" title="Spell lists: every spell on every list, as the book's tables">
-        {/* No BookType: the Magic tab opens Spell lists outside its book type (delta review 2 of PR 1009). */}
+      <Section id="spell-lists" title="Spell lists: a list's page in the open book, by level">
         <SpellListsSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* A section of its own, so the others keep their pictures (MGT4, #2131; page 104): new pictures. */}
+      <Section id="magic-looks" title="The Magic tab's icons, colours and spell books">
+        <MagicLooksSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* A section of its own, so the others keep their pictures (MGT6, #2141; page 104, 104-A1 to A7): new pictures. */}
+      <Section id="prepared-spells" title="The Magic tab: the portrait and its tiles, the prepared spells">
+        <PreparedSpellsSpecimens Specimen={Specimen} />
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}

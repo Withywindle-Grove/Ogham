@@ -26,7 +26,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `character_lights` | read like the character | — | the owner or the GM | — |
 | `character_play` | read like the character | the owner or the GM | the owner or the GM, again | — |
 | `character_rests` | read like the character | — | the owner or the GM | — |
-| `character_statuses` | read like the character | the owner or the GM | the owner or the GM, again | — |
+| `character_statuses` | read like the character | the owner or the GM | a cast's Undo, by its caster; the owner or the GM, again | — |
 | `check_dismissals` | the GM reads | — | an undo by the GM | — |
 | `check_results` | the GM reads, members once revealed | the GM records one | the GM changes one | — |
 | `check_reveals` | the GM reads | — | — | — |
@@ -106,6 +106,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `sessions` | members read | the GM starts one | the GM changes one | — |
 | `sheet_changes` | the GM and the character's player | — | an undo by the GM or the change's player | — |
 | `shop_stock` | the GM reads | — | an undo by the GM | — |
+| `spell_books` | the GM and the character's player read | — | a copy's Undo, by who made it | — |
+| `spell_failures` | read while a copy's Undo marks it; the GM and the character's player read | — | a copy's Undo, by who made it | — |
 | `status_hidden_parts` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `status_secrets` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `table_pins` | the GM reads | the GM pins | the GM unpins | — |

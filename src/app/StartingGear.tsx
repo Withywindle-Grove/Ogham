@@ -97,6 +97,7 @@ import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { blurbOf } from '../modules/characters/creationGuide.ts';
 import { patronGarbGiven } from './patronGarb.ts';
 import { garbMissingLine } from '../modules/characters/patrons.ts';
+import { plainTrimmed } from '../modules/library/linkMarks.ts';
 
 type Picks = (number | undefined)[][];
 
@@ -158,7 +159,7 @@ export function StartingGear({
    * patronGarb.ts; null or left out without a patron. Given once, as the Given group is; a changed patron's garb is
    * taken back out and the new one's put in when the step next opens.
    */
-  patronGarb?: { id: string; name: string; itemIds: string[]; words: Map<string, string> } | null;
+  patronGarb?: { id: string; name: string; said: string; itemIds: string[]; words: Map<string, string> } | null;
   /** The character's creation record; what's spent and bought is saved into it. */
   creation: Record<string, unknown>;
   title: string;
@@ -830,7 +831,7 @@ export function StartingGear({
   }
 
   /** A kit's own notes (07, startingKits): its `notes` as text, or nothing. */
-  const kitNote = (kit: ResolvedEntry) => (typeof kit.data.notes === 'string' ? kit.data.notes.trim() : '');
+  const kitNote = (kit: ResolvedEntry) => plainTrimmed(kit.data.notes);
   const openKit = kits.find((k) => k.packEntryId === opened) ?? null;
   const panel = openKit ? kitPanel(openKit) : null;
   function kitPanel(kit: ResolvedEntry) {
@@ -1144,7 +1145,7 @@ export function StartingGear({
               source={sourceOf(entry)}
               picked
               given
-              onPick={() => refuse(`${entry.name} is your patron's holy garb, given free: it stays in the pack.`)}
+              onPick={() => refuse(`${entry.name} is your ${patronGarb.said}'s holy garb, given free: it stays in the pack.`)}
             />
           ))}
         </FoldedGroup>

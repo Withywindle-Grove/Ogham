@@ -84,9 +84,12 @@ export function EntryPinStar({
   noRow = false,
   onChanged,
   named = false,
+  plain = false,
 }: {
   /** The star names its thing ("Pin Mend wounds to top"), where stars stand in a list: a Magic tab row's (RC-5). */
   named?: boolean;
+  /** A spell's or a power's star (page 104): red, with no wash (`PinStar`'s `plain`). */
+  plain?: boolean;
   db: Db;
   user: CurrentUser;
   character: MyCharacter;
@@ -117,7 +120,7 @@ export function EntryPinStar({
   const glowing = glowClass('', 'star').trim();
   return (
     <>
-      <PinStar pinned={pinned} onToggle={() => void pin(!pinned)} {...(named ? { of: name } : {})} {...(glowing ? { className: glowing } : {})} />
+      <PinStar pinned={pinned} onToggle={() => void pin(!pinned)} plain={plain} {...(named ? { of: name } : {})} {...(glowing ? { className: glowing } : {})} />
       {blocked.sheet}
     </>
   );

@@ -137,7 +137,7 @@ const optionCopies = (tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_e
  * (another pack's option, an add-on, an id two packs have, a choice the option doesn't list), and, as
  * private.option_spec_stray, when no pack holds the option while one still stores a choice for it.
  */
-function optionOn(tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_entries'>, campaign: unknown, spec: string): boolean | null {
+export function optionOn(tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_entries'>, campaign: unknown, spec: string): boolean | null {
   let unsure = false;
   for (const part of specParts(spec)) {
     const copies = optionCopies(tables, campaign, part.option);
@@ -234,6 +234,22 @@ function faceName(appears: string, category: string, categories: Row[]): string 
   if (named) return (said(named, 'singular') || said(named, 'name')).slice(0, 200);
   const tidy = category.replace(/[-_]/g, ' ').trim();
   return (tidy ? `${tidy.charAt(0).toUpperCase()}${tidy.slice(1)}` : 'Item').slice(0, 200);
+}
+
+/**
+ * How a player reads an item entry of the campaign's packs (private.library_read, …_rules_read_lists_once.sql, #2139): one
+ * that starts unidentified as its face, by the face's name, with its look and what they notice; any other as it is.
+ */
+export function libraryFaces(tables: ItemCopyTables, campaign: unknown): (entry: Row) => { name: unknown; data: unknown } {
+  const unidentified = unidentifiedCategories(tables, campaign);
+  const categories = categoriesInForce(tables, campaign);
+  return (entry) => {
+    const whole = { ...((entry.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === entry.id)?.data as Row | undefined) ?? {}) };
+    if (entry.kind !== 'item' || !startsUnidentified(whole, unidentified)) return { name: entry.name, data: entry.data };
+    const face = itemFaceData(whole);
+    const said = Object.fromEntries(['appearsAs', 'noticed'].filter((key) => typeof whole[key] === 'string').map((key) => [key, whole[key]]));
+    return { name: faceName(typeof whole.appearsAs === 'string' ? whole.appearsAs : '', typeof face.category === 'string' ? face.category : '', categories), data: { ...face, ...said } };
+  };
 }
 
 /** private.same_face: the same facts told of the same item, under the same look (or both identified with nothing told). */

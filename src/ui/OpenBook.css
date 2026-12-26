@@ -1,0 +1,450 @@
+/* The Open book (OpenBook.tsx; page 104, frames 104-G1 to G3 and Q18 to Q20). Tokens only. */
+
+/* The card is the book itself: its pages reach its edges, and each scrolls by itself under the ✕. */
+.dialog:has(> .dialog__head > .dialog__lead > .open-book) {
+  position: relative;
+  inline-size: 100%;
+  max-inline-size: var(--open-book-width);
+  padding: 0;
+  overflow: hidden;
+  background: var(--page);
+}
+
+.dialog > .dialog__head:has(> .dialog__lead > .open-book) {
+  position: static;
+  flex: 1;
+  align-items: stretch;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.dialog__lead:has(> .open-book) {
+  display: flex;
+  min-block-size: 0;
+  padding: 0;
+}
+
+.dialog__head > .dialog__lead:has(> .open-book) ~ .close-button {
+  position: absolute;
+  /* Over the page's first line, which stays while the page scrolls. */
+  z-index: 2;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
+}
+
+.open-book {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+/* The two pages with the fold between them: the fold's shade is the paper's, so it lies on the ground, not on a page. */
+.open-book--two {
+  position: relative;
+  block-size: min(var(--open-book-height), calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  background: linear-gradient(
+    90deg,
+    transparent calc(var(--open-book-fold) - var(--space-7)),
+    var(--open-book-shade-faint) calc(var(--open-book-fold) - var(--space-5)),
+    var(--open-book-shade) var(--open-book-fold),
+    var(--open-book-shade-faint) calc(var(--open-book-fold) + var(--space-5)),
+    transparent calc(var(--open-book-fold) + var(--space-7))
+  );
+}
+
+/* In the dark the shade alone does not show the fold: a hairline does (104-G1, dark). */
+.open-book--two::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--open-book-fold);
+  inline-size: var(--line-control);
+  background: var(--open-book-fold-line);
+  pointer-events: none;
+}
+
+.open-book__contents {
+  flex: 1;
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  overflow-y: auto;
+}
+
+.open-book--two > .open-book__contents {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: var(--open-book-fold);
+  padding-inline-end: var(--space-5);
+}
+
+.open-book__group + .open-book__group {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.open-book__group-name {
+  margin: 0;
+  padding-inline: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-14);
+  overflow-wrap: anywhere;
+}
+
+.open-book__list,
+.open-book__names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.open-book__entry {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-selected) solid transparent;
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.open-book__entry--sub {
+  padding-inline-start: var(--space-6);
+}
+
+.open-book__entry:active {
+  background: var(--tint);
+}
+
+.open-book__entry[aria-current='true'] {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+  font-weight: var(--weight-bold);
+}
+
+.open-book__page {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 0 var(--space-4) var(--space-5);
+  /* A name that takes the focus comes to rest under the first line, not behind it. */
+  scroll-padding-block-start: calc(var(--tap) + var(--space-5));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+/* The page's first line stays while its words scroll, so no words pass under the ✕: the name, on a phone the way back. */
+.open-book--two .open-book__name,
+.open-book__top {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+.open-book__top {
+  padding-block: var(--space-3) var(--space-2);
+  background: var(--popup);
+}
+
+/* It takes focus so that keys can scroll it: the ring inside its edge, where the card's cut does not hide it. */
+.open-book__page:focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
+.open-book--two > .open-book__page {
+  padding: 0 var(--space-4) var(--space-4) var(--space-7);
+}
+
+/* The name's line leaves the ✕ its room. */
+.open-book__name {
+  margin: 0 0 var(--space-2);
+}
+
+.open-book--two .open-book__name {
+  margin: 0;
+  padding-block: var(--space-4) var(--space-2);
+  padding-inline-end: var(--space-7);
+  background: var(--page);
+}
+
+.open-book:not(.open-book--two) .open-book__group-name,
+.open-book:not(.open-book--two) .open-book__entry {
+  padding-inline-end: var(--space-7);
+}
+
+.open-book__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--tap);
+  min-inline-size: var(--tap);
+  max-inline-size: calc(100% - var(--space-7));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-16);
+  cursor: pointer;
+}
+
+/* A page of words is read at the book's larger size, its lines no longer than the drawn page's. */
+.open-book__words {
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+}
+
+.open-book__words > :is(.book-paragraph, .book-line, .book-list) {
+  max-inline-size: var(--reading-width);
+}
+
+.open-book__words > :first-child {
+  margin-block-start: 0;
+}
+
+/* The page's bullets are the book's red pointers (104-G1; RuleText.css draws them). */
+.open-book__words ul.book-list {
+  padding-inline-start: var(--space-5);
+  list-style: none;
+}
+
+/* A special case: the pointer (RuleText.css) and its lead-in bold in the words' own ink (104-G1). */
+.open-book__words .book-line--case {
+  margin-inline-start: var(--space-5);
+}
+
+.open-book__words .book-line--case .book-label {
+  margin-inline-end: 0;
+  color: inherit;
+  font-weight: var(--weight-bold);
+}
+
+.open-book__band {
+  margin: var(--space-3) 0 var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--open-book-band);
+  font-size: inherit;
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+}
+
+.open-book__names {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--space-5);
+  padding-inline: var(--space-2);
+}
+
+.open-book--two .open-book__names {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.open-book__open {
+  display: grid;
+  align-content: center;
+  inline-size: 100%;
+  row-gap: var(--line-control);
+  min-block-size: var(--tap-step);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: var(--line-heading);
+  text-align: start;
+  cursor: pointer;
+}
+
+.open-book__open:active {
+  background: var(--tint);
+}
+
+.open-book__open-name {
+  justify-self: start;
+  text-decoration: underline dotted var(--accent);
+  text-decoration-thickness: var(--line-control);
+  text-underline-offset: var(--space-1);
+}
+
+.open-book__open-line {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* The book with words on both pages (104-F1, F2, F5): the fold in the middle, the words in two columns on either side
+   of it, what is left in the columns after them, and the chevrons in the margins. */
+.dialog:has(> .dialog__head > .dialog__lead > .open-book--pages) {
+  max-inline-size: var(--open-pages-width);
+}
+
+.open-book--pages {
+  --open-book-fold: 50%;
+  --open-book-height: var(--open-pages-height);
+  --page-margin: var(--space-3);
+}
+
+.open-book__columns {
+  position: relative;
+  flex: 1;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  /* The words' own inset lets a focus ring and the standing's glow draw whole. */
+  margin-block: var(--page-margin);
+  margin-inline: calc(var(--space-8) - var(--page-margin));
+  padding: var(--page-margin);
+  columns: 2;
+  column-gap: calc(var(--space-8) + var(--space-4));
+  column-fill: balance;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.open-book__room {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: var(--page-margin);
+  block-size: var(--line-control);
+  pointer-events: none;
+}
+
+.open-book--pages .open-book__part {
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  break-inside: avoid;
+}
+
+.open-book--pages .open-book__opening {
+  break-inside: avoid;
+}
+
+.open-book--pages :is(.open-book__opening, .open-book__part) + .open-book__part {
+  padding-block-start: var(--space-1);
+}
+
+.open-book--pages .book-label {
+  margin-inline-end: 0;
+  color: inherit;
+  font-weight: var(--weight-bold);
+}
+
+.open-book--pages .open-book__part :is(.book-line, .book-paragraph) {
+  margin-block: 0 var(--space-1);
+}
+
+.open-book--pages .open-book__band {
+  margin-block-start: var(--space-1);
+  font-size: var(--text-20);
+  break-inside: avoid;
+  break-after: avoid;
+}
+
+/* A table too wide for a page moves in its own frame: its long words stay whole, so its columns keep their room. */
+.open-book--pages .book-table__box {
+  overflow-wrap: break-word;
+}
+
+/* Links stand on lines one under the other here, and each one's tap area reaches over its neighbour's words: the words
+   lie over every tap area of their part, so a tap on a name opens that name. */
+.open-book--pages .open-book__part {
+  isolation: isolate;
+}
+
+.open-book--pages .link-in-text__words {
+  position: relative;
+  z-index: 1;
+}
+
+/* A link keeps the words' own colour here: its dotted line tells it (104-F1). */
+.open-book--pages .link-in-text {
+  color: inherit;
+  text-decoration-color: var(--accent);
+}
+
+.open-book__leaf-name {
+  flex: 1 1 50%;
+  min-inline-size: 0;
+  margin: 0;
+  break-after: avoid;
+}
+
+.open-book__byname {
+  margin: 0 0 var(--space-1);
+  font-weight: var(--weight-bold);
+}
+
+.open-book__first {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-end: var(--space-1);
+  break-inside: avoid;
+}
+
+.open-book__turn {
+  position: absolute;
+  inset-block-start: calc(50% - var(--tap) / 2);
+  display: grid;
+  place-items: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  padding: 0;
+  border: var(--line-control) solid var(--muted);
+  border-radius: 50%;
+  background: var(--page);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* The same chevron, the other way (104-F5). */
+.open-book__turn--back > svg {
+  transform: scaleX(-1);
+}
+
+.open-book__turn--back {
+  inset-inline-start: var(--space-2);
+}
+
+.open-book__turn--next {
+  inset-inline-end: var(--space-2);
+}
+
+.open-book--pages .open-book__top {
+  padding-inline-end: var(--space-7);
+}
+
+.open-book--pages > .open-book__page > .patron-chip {
+  margin-block-end: var(--space-2);
+}
+
+.open-book--pages > .open-book__page > section + section {
+  margin-block-start: var(--space-5);
+}
+
+/* A phone (Q18 to Q20): the sheet from the foot at its full height, on the pop-up's own ground, with no fold. */
+@media (max-width: 699px) {
+  .dialog.dialog--sheet:has(> .dialog__head > .dialog__lead > .open-book) {
+    block-size: 90dvh;
+    max-inline-size: none;
+    padding: 0;
+  }
+
+  .dialog.dialog:has(> .dialog__head > .dialog__lead > .open-book) {
+    background: var(--popup);
+  }
+
+  .open-book {
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+}

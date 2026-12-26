@@ -27,6 +27,7 @@
 //
 // Pure; every name and number comes from the pack, and it carries no words of the app's own: a source with no name
 // has `from: null`, and the screens word it.
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { conSaveBonus, saveKeyOf } from '../library/fills.ts';
 import { rollInForce, type RollPass, type RollSides } from '../library/rolls.ts';
 import { isOtherwise, saveBonusesOn } from './bonuses.ts';
@@ -108,7 +109,6 @@ export interface SaveWorkingInput extends SaveModifierInput {
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 /** A save's filled figure as a whole number: a number, or digits as text; else null ("—"). */
 const wholeOf = (value: unknown): number | null =>
   typeof value === 'number' && Number.isInteger(value) ? value : typeof value === 'string' && /^\s*-?\d+\s*$/.test(value) ? Number(value) : null;

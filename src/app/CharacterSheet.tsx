@@ -39,7 +39,7 @@ import {
   patronNameOf,
   topSpellLevel,
 } from "../modules/characters/patrons.ts";
-import { classListOf, patronInSetting } from "./patronGarb.ts";
+import { classListOf, patronInSetting, patronWordsIn } from "./patronGarb.ts";
 import { usePlayerOnly } from "./playerOnly.tsx";
 import { usePlayerView } from "./playerView.ts";
 import {
@@ -195,7 +195,7 @@ import {
   type MagicRow,
 } from "../modules/characters/magic.ts";
 import { spellHeadings } from "../modules/characters/firstSpells.ts";
-import { spellBookOf } from "../modules/characters/spellBook.ts";
+import { spellsKnown } from "../modules/characters/spellBook.ts";
 import { MagicBlock } from "../ui/MagicBlock.tsx";
 import { kindredOfCharacter } from "./KindredTables.tsx";
 import { detailLines, detailsOf } from "../modules/characters/kindredTables.ts";
@@ -209,6 +209,7 @@ import {
   fieldsOffFor,
 } from "../modules/library/optionGate.ts";
 import { entryByRef, resolveReplaced, idsOfRef } from "../modules/library/stack.ts";
+import { plainTrimmed } from '../modules/library/linkMarks.ts';
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -1390,7 +1391,7 @@ function SheetView({
         klass: classAsCast(classEntryFound, character.creation),
         race: raceAsPlayed(raceEntryFound, classEntryFound),
         level: character.level,
-        book: spellBookOf(character.spellBook),
+        book: spellsKnown(character.spellBook),
         prepared,
         slots: slotsOf(figures.filled),
         spells: setting.all.filter((e) => e.kind === "spell"),
@@ -2008,7 +2009,7 @@ function SheetView({
   // with an ⓘ that says the general rule once, and then no save's sheet says it (l5b-6); with no line or no rule, no ⓘ
   // and each sheet keeps the rule as before. The Player tab, the full sheet's page and the GM's view alike.
   const savesGeneral = savesGeneralRule(rulesSets);
-  // What a save's sheet reads (FigureSheets.tsx `saveSheetInput`), shared with the Magic tab's Spell save (84-R1).
+  // What a save's sheet reads (FigureSheets.tsx `saveSheetInput`).
   const saveSheet = setting ? saveSheetInput(setting, character, figures) : null;
   const savesBlock =
     saves.length > 0 ? (
@@ -2451,7 +2452,9 @@ function SheetView({
   // what it gives this character now: the holy symbol, the garb of every tier reached, the prayer, the strictures, the
   // swapped spells and a line for each mark reached. Only for a character with a patron an attached pack still has.
   const patron = setting ? patronInSetting(setting, character.creation) : null;
+  const patronWords = patronWordsIn(setting ?? null, character.creation);
   const patronNames = {
+    words: patronWords,
     spell: (id: string) =>
       entryByRef(setting?.all, "spell", id)
         ?.name,
@@ -2503,11 +2506,11 @@ function SheetView({
     hosted ? (
       // Beside the Player screen (dec-13 C12): a row, the patron's name in its line; it opens the ladder, with the
       // patron's own entry one row away (nothing the sheet showed is lost).
-      <SheetSection key="patron" label="Patron" row summary={patron.name}>
+      <SheetSection key="patron" label={patronWords.tile} row summary={patron.name}>
         <RowList>
           <ListRow
             title={patron.name}
-            openLabel={`Patron ${patron.name}: open its entry`}
+            openLabel={`${patronWords.tile} ${patron.name}: open its entry`}
             onOpen={openPatron}
           />
         </RowList>
@@ -2516,10 +2519,10 @@ function SheetView({
     ) : (
       <SheetSection
         key="patron"
-        label="Patron"
+        label={patronWords.tile}
         labelAction={{
           text: patron.name,
-          label: `Patron ${patron.name}: open its entry`,
+          label: `${patronWords.tile} ${patron.name}: open its entry`,
           onTap: openPatron,
         }}
       >
@@ -2529,11 +2532,11 @@ function SheetView({
   ) : patronGone ? (
     <SheetSection
       key="patron"
-      label="Patron"
+      label={patronWords.tile}
       {...(hosted ? { row: true, summary: patronGone } : {})}
     >
       <DetailsLedger
-        rows={[{ key: "patron", label: "Patron", value: patronGone }]}
+        rows={[{ key: "patron", label: patronWords.tile, value: patronGone }]}
         story=""
       />
     </SheetSection>
@@ -2998,7 +3001,7 @@ export function firstSentence(text: string): string {
 export function literacySentence(value: unknown): string {
   // Words only: a checkbox's true or a number is no sentence (the review of #910).
   if (typeof value !== "string") return "";
-  const words = value.trim();
+  const words = plainTrimmed(value);
   if (!words || words === "—" || !/\p{L}/u.test(words)) return "";
   const capital = words.charAt(0).toUpperCase() + words.slice(1);
   return /[.!?]$/.test(capital) ? capital : `${capital}.`;
@@ -3028,15 +3031,15 @@ export function literacyLine(
       break;
     }
   }
-  let words = "";
+  let words: string;
   if (isPlainRecord(note)) {
     const found = Object.entries(note).find(
       ([k, v]) =>
         k.trim().toLowerCase() === value.trim().toLowerCase() &&
         typeof v === "string",
     );
-    words = found ? String(found[1]).trim() : "";
-  } else if (typeof note === "string") words = note.trim();
+    words = found ? plainTrimmed(found[1]) : "";
+  } else words = plainTrimmed(note);
   if (!words) return "";
   const sentence = firstSentence(words);
   return `Literacy: ${value}, ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`;

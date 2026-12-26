@@ -10,7 +10,9 @@ import { redoCreation } from '../../modules/characters/redo.ts';
 import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
 import { giveLevel } from '../../modules/characters/levelUpData.ts';
 import { allowTraining, askTraining, confirmLevel, notYetTraining } from '../../modules/characters/levelUpData.ts';
+import { castSpell } from '../../modules/characters/magicState.ts';
 import { setPatronStanding } from '../../modules/characters/patronStanding.ts';
+import { addSpellBook, markSpellBook, renameSpellBook } from '../../modules/characters/spellBook.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
 import { douseLight, keepLightLit, lightLight, refillLight, toCharacterLight, type CharacterLight } from '../../modules/expedition/lightPlay.ts';
 import { addStatus, hideStatusPart, removeStatus, setStatusTime, showStatusPart, stepStatus, toCharacterStatus, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
@@ -18,6 +20,13 @@ import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
 
 /** Wren as the permission rules see her: the player's approved character. */
 const wrenRef = (w: RowWorld): CharacterRef => ({ id: w.wrenId, campaignId: w.campaignId, ownerType: 'user', ownerUserId: w.player.id, approval: 'approved', archived: false });
+
+/** An empty spell book of Wren's, as the database keeps it. */
+const wrensBook = (w: RowWorld) => {
+  const book = { id: 'spell-book-wren', campaign_id: w.campaignId, actor_id: w.wrenId, name: 'Spell book', state: null, spells: [], place: 1, undone: false };
+  if (!w.fake.tables.spell_books.some((b) => b.id === book.id)) w.fake.tables.spell_books.push(book);
+  return { character: { id: w.wrenId, campaignId: w.campaignId }, bookId: book.id };
+};
 
 /** A purse with this coin in it (the character's, or the Party stash's), as the database keeps it. */
 const purse = (w: RowWorld, on: CarrierRef, coins: Coins): CarrierRef => {
@@ -124,6 +133,17 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
   rowCase('the GM hides a secret status’s name again', hideStatusPart, 'gm', (w) => ({ character: wrenForStatus(w), status: wrenSecretStatus(w, ['name']), part: 'name' as const }), {
     table: 'status_hidden_parts',
   }),
+  // The cast's own row, the castings, also when it puts a ring on the caster (#1005).
+  rowCase('a player casts a concentration spell', castSpell, 'player', (w) => {
+    w.fake.tables.character_play.push({ actor_id: w.wrenId, campaign_id: w.campaignId, prepared: [{ spell: 'reed-hum', level: 1 }], chosen: null, spells_cast: {}, uses_spent: {}, ac_override: null, form_id: null, version: 1, rested_once: true });
+    return {
+      character: wrenForStatus(w),
+      spell: 'reed-hum',
+      level: 1,
+      name: 'Reed hum',
+      effect: { targets: [], conditionId: null, length: { timer: null, untilRest: false, figures: null }, cumulative: null, concentration: true },
+    };
+  }),
   // MP-1 (#989): the GM marks a character disfavoured; its row (made apart on a first change) is the character's own.
   rowCase('the GM marks a character disfavoured by their patron', setPatronStanding, 'gm', (w) => ({
     character: { id: w.wrenId, campaignId: w.campaignId },
@@ -134,6 +154,10 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     why: 'Left the lantern unlit',
     atone: null,
   })),
+  // MGT2 (#996): the book added, named or marked is the row it wrote.
+  rowCase('the GM gives a character a spell book', addSpellBook, 'gm', (w) => ({ character: { id: w.wrenId, campaignId: w.campaignId }, name: 'Oilskin book' })),
+  rowCase("the GM names a character's spell book", renameSpellBook, 'gm', (w) => ({ ...wrensBook(w), name: 'Oilskin book' })),
+  rowCase("the GM marks a character's spell book lost", markSpellBook, 'gm', (w) => ({ ...wrensBook(w), state: 'lost' as const })),
   // Coin: the purse the person acts on (the giver's, the taker's; both purses hold an event of a give or a take).
   rowCase('the GM gives a character coin', addCoin, 'gm', (w) => ({ to: purse(w, w.wren, {}), coins: { heron: 40 } })),
   rowCase("the GM takes coin out of a character's purse", removeCoin, 'gm', (w) => ({ from: purse(w, w.wren, { heron: 5 }), coins: { heron: 2 } })),
