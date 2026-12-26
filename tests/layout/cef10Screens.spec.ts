@@ -216,15 +216,13 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // The full sheet: beside the Player screen on a landscape tablet and the PC, from the menu on a phone.
+    // The full sheet, from the menu at every size.
     id: 'full-sheet',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&full=1', size, scheme);
       await page.getByRole('button', { name: /The Fen Ledger/ }).click();
-      if (size.width < 600) {
-        await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
-      }
+      await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
       const level = page.getByRole('region', { name: 'Level' });
       await settle(page, level);
       return page.locator('body');

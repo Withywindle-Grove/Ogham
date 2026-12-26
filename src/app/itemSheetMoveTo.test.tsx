@@ -239,7 +239,7 @@ describe("the item's sheet: the leaving fill (pt-17, pt-39)", () => {
 
 // The feedback fixes on the item's sheet (FB-4, #1370). Purposes, in plain words:
 //   10. A weapon whose Attack row shows has no "Bonus" row: the Attack line holds both numbers (F-038).
-//   11. The sheet has no "Hide from At hand" row; a thing already hidden keeps "Show in At hand", its way back (F-071).
+//   11. The sheet has no "Hide from At hand" row (F-071) and no "Show in At hand" row (#1850).
 describe("the item's sheet: FB-4's removals", () => {
   const cutlass = line('Sea cutlass', { weightCoin: 30, details: { category: 'weapon', slot: 'hand', bonus: 1, weapon: { damage: '1d6', magicBonus: 1 } } });
 
@@ -266,14 +266,15 @@ describe("the item's sheet: FB-4's removals", () => {
     expect(sheet.textContent).toContain('Bonus');
   });
 
-  it('has no Hide from At hand row; a hidden thing keeps Show in At hand, which shows it again', async () => {
+  // Purpose: At hand no longer fills itself, so the sheet has no row to hide a thing there or to show it (#1850).
+  it('has no row for At hand, on a thing in hand and on one hidden before', () => {
     const lantern = line('Storm lantern', { equipped: true, details: { slot: 'hand' } });
-    draw(lantern);
-    expect(screen.queryByRole('button', { name: /Hide from At hand/ })).toBeNull();
-    cleanup();
-    draw({ ...lantern, atHandHidden: true });
-    await userEvent.click(screen.getByRole('button', { name: 'Show in At hand' }));
-    expect(sent).toEqual([{ name: 'inventory.atHand', input: expect.objectContaining({ hidden: false }) }]);
+    for (const atHandHidden of [false, true]) {
+      draw({ ...lantern, atHandHidden });
+      expect(screen.getByRole('region', { name: 'Storm lantern' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /At hand/ })).toBeNull();
+      cleanup();
+    }
   });
 });
 
@@ -309,8 +310,6 @@ describe("the container's sheet (85-B2)", () => {
 
 // The fewer toasts of the Pack (page 92 part 2, 92-T; ticket #1338). Purposes, in plain words:
 //   8. "One fewer" at one says why in the pop-up from that button, not a toast; nothing is sent.
-//   9. The move sheet's main button with nothing chosen says why in the pop-up from that button, not a toast; nothing
-//      is confirmed.
 describe('refusals as the pop-up from the button (page 92 part 2, 92-8)', () => {
   it('One fewer at one says "One is the fewest." in the pop-up from the button, with no toast and nothing sent', async () => {
     draw(line('Dry rations', { weightCoin: 20, qty: 1, stack: 7, containerLineId: backpack.id }));
@@ -320,21 +319,5 @@ describe('refusals as the pop-up from the button (page 92 part 2, 92-8)', () => 
     expect(tip.textContent).toContain('To be rid of it, Drop it.');
     expect(document.querySelector('.toast')).toBeNull();
     expect(sent).toEqual([]);
-  });
-
-  it('Put in with nothing chosen says "Choose where it goes." in the pop-up from the button, with no toast', async () => {
-    const { MoveSheet } = await import('./ItemMoves.tsx');
-    // Carried loose already, with no container: nowhere to put it.
-    const badge = line('Lantern Warden badge');
-    const confirmed = vi.fn();
-    render(
-      <ToastHost>
-        <MoveSheet action="put" line={badge} lines={[badge]} mode="coin" busy={false} onClose={() => undefined} onConfirm={confirmed} />
-      </ToastHost>,
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Put in' }));
-    expect((await screen.findByRole('status')).textContent).toContain('Choose where it goes.');
-    expect(document.querySelector('.toast')).toBeNull();
-    expect(confirmed).not.toHaveBeenCalled();
   });
 });

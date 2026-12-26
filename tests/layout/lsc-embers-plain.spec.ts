@@ -98,10 +98,7 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       });
 
-      // The full sheet's own page opens from the menu on a phone only (a landscape tablet has no such row); one code
-      // draws it on both.
       test(`4, 3. the full sheet's spells a day take the caster's colour, and its Abilities draw plain embers (${size.name}, ${scheme})`, async ({ page }) => {
-        test.skip(size.name !== '375', 'the full sheet’s own page opens from the menu on a phone');
         await dark(page, scheme);
         await page.goto('/layout.html?as=player&new=player&magic=1&embers=divine&magicTab=1&turning=1&itemPower=1');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();

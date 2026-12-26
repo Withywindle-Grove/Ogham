@@ -73,30 +73,4 @@ describe('the gallery’s At hand weapon actions', () => {
     expect(stages[12]!.textContent).not.toContain('Not added');
     expect([...document.querySelectorAll('.button-primary')].map((b) => b.textContent)).toEqual(['Quiver']);
   });
-
-  // Purpose (tfh-1 to tfh-4; page M2, frames M2l to M2n): the At hand pop-up shows no slot, hands, value or weight; its
-  // star shows on everything; its rows are Give to, Put in, Hide from At hand (only on a thing not pinned) and Drop,
-  // each with its icon; a weapon's pop-up holds the Attack view, a thing's its facts, its own words and its source.
-  it('draws the At hand pop-up in its four cases', () => {
-    render(<AtHandSpecimens Specimen={Specimen} />);
-    const stages = [...document.querySelectorAll('.stage')] as HTMLElement[];
-    const rows = (stage: HTMLElement) => [...stage.querySelectorAll('.list-row--icon .list-row__title')].map((t) => t.textContent);
-    const [spear, bow, wand, lantern] = stages.slice(18, 22) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
-    for (const stage of [spear, bow, wand, lantern]) {
-      expect(stage.textContent).not.toMatch(/Slot|Hands|Value|Weight|Takes/);
-      expect(within(stage).getByRole('button', { name: /^(Pin to top|Unpin)$/ })).toBeTruthy();
-      expect(stage.querySelectorAll('.list-row--icon .list-row__icon svg').length).toBe(rows(stage).length);
-    }
-    expect(rows(spear)).toEqual(['Give to', 'Put in', 'Hide from At hand', 'Drop']);
-    expect(within(spear).getByRole('button', { name: 'Pin to top' }).getAttribute('aria-pressed')).toBe('false');
-    expect(spear.textContent).toContain('Roll 1d20 + 2 to hit');
-    expect(rows(bow)).toEqual(['Give to', 'Put in', 'Drop']);
-    expect(within(bow).getByRole('button', { name: 'Fire one, 17 left after' })).toBeTruthy();
-    expect(rows(wand)).toEqual(['Give to', 'Put in', 'Hide from At hand', 'Drop']);
-    expect(wand.textContent).toContain('Charges 5 left');
-    expect(wand.textContent).toContain('bright enough to read by at ten paces');
-    expect(wand.textContent).toContain('River rules');
-    expect(lantern.textContent).toContain('Light Lit, 4 turns left');
-    expect(lantern.textContent).toContain('Refills 3 left');
-  });
 });

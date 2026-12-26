@@ -23,7 +23,7 @@ import { entryRollPlan, powerSpell, rolledSpellOf, type RolledSpell } from '../m
 import { readFieldInputs, fieldInputsFrom } from '../modules/characters/fields.ts';
 import { penaltyWords, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { exceptionsOf } from './creationReview.ts';
-import { InfoButton, ListRow, RowList } from '../ui/parts.tsx';
+import { InfoButton } from '../ui/parts.tsx';
 import { pointsToast } from './pointsToast.ts';
 import { registry } from './services.ts';
 import { saveToFinish } from './toFinish.ts';
@@ -425,7 +425,7 @@ export function ExpertisePopUp({
  * The full sheet's weapon skills row (the ruling, 2026-11-01): "Weapon skills · Reed spear, Eel knife · specialised",
  * with ⓘ for the pack's rule and the penalty. Only while the setting's weapon proficiency is on and something is picked.
  */
-export function WeaponSkillsLine({ setting, classRef, level, weaponSkills, asRow = false }: { setting: CampaignSetting | null; classRef: string | null; level: number; weaponSkills: unknown; /** Beside the Player screen (dec-13 C12): a summary row with a chevron that opens the pack's rule and the penalty. */ asRow?: boolean }) {
+export function WeaponSkillsLine({ setting, classRef, level, weaponSkills }: { setting: CampaignSetting | null; classRef: string | null; level: number; weaponSkills: unknown }) {
   const [about, setAbout] = useState(false);
   const weapons = weaponSetup(setting, classRef, level);
   const picks = weaponSkillsOf(weaponSkills);
@@ -437,27 +437,13 @@ export function WeaponSkillsLine({ setting, classRef, level, weaponSkills, asRow
   // weapon, usable at −2 to hit)".
   const outside = (itemId: string) => (penaltyWords(p) && !!entryByRef(weapons.restricted, 'item', itemId) ? ` (not your class’s weapon, ${penaltyWords(p)})` : '');
   const rule = about && (
-    <Dialog label="Weapon skills" onClose={() => setAbout(false)} reading={asRow}>
+    <Dialog label="Weapon skills" onClose={() => setAbout(false)}>
       {p.note && <p>{p.note}</p>}
       {penalty && <p>{penalty}</p>}
       {p.specialisation?.note && <p>{p.specialisation.note}</p>}
       {!p.note && !penalty && <p>Your setting says nothing more about weapon skills.</p>}
-      {/* The row’s line can be cut on a narrow screen: the pop-up says each outside pick’s cost too (as-8). */}
-      {asRow && picks.filter((pick) => outside(pick.itemId)).map((pick) => <p key={pick.itemId}>{name(pick.itemId)}{outside(pick.itemId)}.</p>)}
     </Dialog>
   );
-  if (asRow) {
-    // The cost of a pick outside the class is said in place here too (as-8).
-    const names = picks.map((pick) => `${name(pick.itemId)}${pick.specialised ? ', specialised' : ''}${outside(pick.itemId)}`);
-    return (
-      <section className="sheet__section sheet__block weapon-skills-line" aria-label="Weapon skills">
-        <RowList>
-          <ListRow title="Weapon skills" sub={names.join(', ')} openLabel={`Weapon skills, ${names.join(', ')}`} onOpen={() => setAbout(true)} />
-        </RowList>
-        {rule}
-      </section>
-    );
-  }
   return (
     <section className="sheet__section sheet__block weapon-skills-line" aria-label="Weapon skills">
       <p className="weapon-skills-line__text">

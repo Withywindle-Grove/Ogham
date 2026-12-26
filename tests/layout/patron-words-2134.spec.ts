@@ -97,10 +97,7 @@ for (const size of SIZES) {
         await page.screenshot(picture('circle-pray'));
       });
 
-      // On a wide screen the sheet left the Player tab's side, and its own page has no way there yet: #1850's second
-      // part gives it one, and takes this `.fails` away.
-      const check = size.width >= 1024 ? test.fails : test;
-      check(`3, 6. "Circle" on the full sheet (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`3, 6. "Circle" on the full sheet (${size.name}, ${scheme})`, async ({ page }) => {
         await openWren(page, scheme, 'magicTab=1&patronKind=circle');
         await openTab(page, 'Player');
         await openFullSheetFromMenu(page);

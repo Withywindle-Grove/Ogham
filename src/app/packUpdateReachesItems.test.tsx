@@ -3,16 +3,15 @@
 // sheet names the book, not its code (gate check 73). Invented names only (hard rule 2). Purposes:
 //   1. An item added before a pack update shows a mode the update added: the Reed bow's own copy has no modes, the
 //      Fen Rules' entry now has a quiver, and At hand shows the Quiver button and the "Quiver: Reed arrows" line.
-//   2. The GM's character overview reads the same bow with its quiver: "Reed bow, Quiver: Reed arrows ×18".
+//   2. The same bow's pop-up on the Player tab says its quiver: "Reed arrows ×18".
 //   3. The item sheet's source line shows the book's title (the pack's meta.sourceTitles), not its code.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
-import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
-import { CharacterOverview } from './CharacterOverview.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -128,23 +127,20 @@ describe('a pack update reaches items already owned, on the Pack (F27)', () => {
     expect(world.tables.inventory_lines.find((l) => l.name === 'Reed bow')!.item_data).toEqual({ slot: 'hand', hands: 2, weapon: { damage: '1d6', qualities: ['Missile'] } });
   });
 
-  it('2. the GM’s character overview reads the old bow with its quiver', async () => {
-    const { gm, campaign, wren } = oldBowWorld();
-    world.signInAs(gm);
-    const setting = await loadCampaignSetting(world.db, gm, campaign);
-    render(
-      <CharacterOverview
-        db={world.db}
-        user={{ id: gm, roles: { [campaign]: 'gm' } }}
-        character={{ id: wren, campaignId: campaign, name: 'Wren', ownerUserId: null, level: 1, hpCurrent: null, hpMax: null, archived: false }}
-        setting={setting}
-        settings={null}
-        showHp
-        refresh={0}
-        onClose={() => undefined}
-      />,
-    );
-    expect(await screen.findByText('Reed bow, Quiver: Reed arrows ×18')).toBeTruthy();
+  it('2. the old bow’s pop-up on the Player tab says its quiver', async () => {
+    oldBowWorld();
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, 'Player');
+    const bow = await waitFor(() => {
+      const tile = [...document.querySelectorAll<HTMLElement>('.player-page .weapon-tile')].find((t) => t.textContent?.includes('Reed bow'));
+      expect(tile).toBeDefined();
+      return tile!;
+    });
+    await user.click(bow);
+    const dialog = await screen.findByRole('dialog', { name: 'Reed bow' });
+    expect(dialog.querySelector('.thing-popup__left')?.textContent).toContain('Reed arrows ×18');
   });
 
   it('3. the item sheet’s source line shows the book’s title, not its code', async () => {
