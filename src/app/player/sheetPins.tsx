@@ -27,7 +27,7 @@ export function sheetPinsOf({
 }): SheetPins {
   return {
     names: play.pins.filter((p) => p.kind === 'trait').map((p) => p.key),
-    star: (name) => <EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} />,
+    star: (name) => <EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} plain />,
     moves: (name, names) => {
       const live = pinnedNames(play.pins, [...names, ...withUses]);
       return <PinMoves name={name} live={live} onMove={(from, to) => void movePinTo(db, user, character, play.pins, live, from, to).then((result) => (result.ok ? onChanged() : onRefused(result.message)))} />;

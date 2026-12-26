@@ -3,8 +3,8 @@
 // and traits only), on the shared P1-like character (src/testing/layoutP1Character.ts, heads abilitybookmessy, starmoves
 // and starfull), at 1180 × 820, the PC and 375, light and dark. On the new Player tab the pinned rows with an act keep
 // their order at the left (99-P2), and a trait's star is in the Abilities book (99-P10). Purposes, each a plain sentence:
-//   1. 72-B1: a pinned one's pop-up has one row, "Order in At hand" at its left and two 44 px square icon buttons at its
-//      right, 8 px apart, named for the entry; the star in its head is pressed. The messy case: a 48-letter ability, in
+//   1. 72-B1: a pinned one's pop-up has one row, "Order" at its left (the drawing's "in At hand" went with that list, PR
+//      2201's PT-12) and two 44 px square icon buttons at its right, 8 px apart, named for the entry; the star in its head is pressed. The messy case: a 48-letter ability, in
 //      the middle of three, so both buttons show beside its long name.
 //   2. A tap on the down button moves it at once, the pop-up stays open, and the last one has no down button.
 //   3. Item 8: a picked trait carries the star in the Abilities book, a 44 px target.
@@ -53,7 +53,7 @@ const square = async (button: Locator) => {
 for (const size of SIZES) {
   for (const scheme of SCHEMES) {
     // Purposes 1, 2.
-    test(`72-B1: "Order in At hand" and two 44 px icon buttons, the long name in the middle (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`72-B1: "Order" and two 44 px icon buttons, the long name in the middle (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, 'abilitybookmessy', size, scheme);
       // Two more abilities with uses pinned after the long one, so three stand in its list.
       const book = await openAbilities(page);
@@ -69,15 +69,15 @@ for (const size of SIZES) {
       const dialog = page.getByRole('dialog', { name: LONG_QUELL });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('button', { name: 'Unpin' })).toHaveAttribute('aria-pressed', 'true');
-      const moves = dialog.getByRole('group', { name: 'Order in At hand' });
-      const [upButton, downButton] = [moves.getByRole('button', { name: `Move ${LONG_QUELL} up in At hand` }), moves.getByRole('button', { name: `Move ${LONG_QUELL} down in At hand` })];
+      const moves = dialog.getByRole('group', { name: 'Order', exact: true });
+      const [upButton, downButton] = [moves.getByRole('button', { name: `Move ${LONG_QUELL} up`, exact: true }), moves.getByRole('button', { name: `Move ${LONG_QUELL} down`, exact: true })];
       // First of the three, it has no up button; down puts it in the middle.
       await expect(upButton).toHaveCount(0);
       await downButton.click();
       await expect(upButton).toBeVisible();
       await expect(rows.nth(1)).toContainText(LONG_QUELL);
       await moves.scrollIntoViewIfNeeded();
-      const words = (await moves.getByText('Order in At hand').boundingBox())!;
+      const words = (await moves.getByText('Order', { exact: true }).boundingBox())!;
       const [up, down] = [await square(upButton), await square(downButton)];
       // The words at the left, the buttons at the right, up then down, 8 px apart, on one line.
       expect(words.x + words.width).toBeLessThanOrEqual(up.x);

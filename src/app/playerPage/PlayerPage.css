@@ -78,8 +78,16 @@
 }
 
 /* The page stands as close under the header as its own things stand to each other (99-P1). */
-.player:has(> .player__pane > .player__tab:not([hidden]) > .player__opened > .player-page) {
+.player:has(> .player__pane > .player__tab:not([hidden]) > .player__opened:not([hidden]) .player-page) {
   gap: var(--space-3);
+}
+
+/* On a PC the page takes the drawing's 1,376 px between the shell's side margins (99-W1), the Scene header with it. The
+   shell's own limit (App.css) stays every other tab's. */
+@media (min-width: 1024px) {
+  .shell:has(.player__pane > .player__tab:not([hidden]) > .player__opened:not([hidden]) .player-page) {
+    max-inline-size: 1440px;
+  }
 }
 
 /* The foot (99-P1): the level and the load, three to two; one under the other on a phone (99-Q2). */

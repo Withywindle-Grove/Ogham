@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The Player tab's page (#1833; docs/specs/player-tab.md, PLT2), as a player and the GM use it. Its layout at each width is tests/layout/playerPage.spec.ts's. Invented names only (hard rule 2).
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -151,6 +151,20 @@ describe('the Player tab (#1833)', () => {
     await user.click(tile);
     await waitFor(() => expect(page()!.closest('[hidden]')).not.toBeNull());
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Purpose: when the picture can't load, the tile says so with Try again, and names no list of locations: this page has none
+  // (the Scene's tile keeps that line: ui/mapParts.test.tsx).
+  it.each(['1', 'level'] as const)('says the map’s picture couldn’t load, with no word of a list (%s)', async (away) => {
+    await setUp({ away });
+    const user = await asSam();
+    const tile = await screen.findByRole('region', { name: 'The map' });
+    await waitFor(() => expect(tile.querySelector('img')).not.toBeNull());
+    fireEvent.error(tile.querySelector('img')!);
+    expect(within(tile).getByRole('alert').textContent).toContain('The map’s picture couldn’t load.');
+    expect(tile.textContent).not.toContain('list');
+    await user.click(within(tile).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(tile.querySelector('img')).not.toBeNull());
   });
 
   // Purpose: with no map shared, or no expedition, no tile stands for one.

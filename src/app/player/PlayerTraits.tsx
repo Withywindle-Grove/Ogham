@@ -34,23 +34,23 @@ export async function movePinTo(db: Db, user: CurrentUser, character: MyCharacte
 }
 
 /**
- * The moves at the foot of a pinned one's own pop-up (pg28-7; fx2-1 item 4, page 72, frame 72-B1): one row, "Order in
- * At hand" at its left and two 44 px square icon buttons at its right, 8 px apart, named for the entry ("Move Steady
- * flame up in At hand"). Each moves it at once and the pop-up stays open; the first has no up button, the last no down
- * button (no disabled button). Nothing when it isn't pinned or is the only one.
+ * The moves at the foot of a pinned one's own pop-up (pg28-7; fx2-1 item 4, page 72, frame 72-B1): one row, "Order" at
+ * its left (72-B1 drew "Order in At hand"; that list is gone) and two 44 px square icon buttons at its right, 8 px apart,
+ * named for the entry ("Move Steady flame up"). Each moves it at once and the pop-up stays open; the first has no up
+ * button, the last no down button (no disabled button). Nothing when it isn't pinned or is the only one.
  */
 export function PinMoves({ name, live, onMove }: { name: string; live: readonly string[]; onMove: (from: number, to: number) => void }) {
   const at = live.indexOf(name);
   if (at < 0 || live.length < 2) return null;
   const move = (to: number, way: 'up' | 'down') => (
-    <button type="button" className="button-secondary button-secondary--small pin-moves__button" aria-label={`Move ${name} ${way} in At hand`} onClick={() => onMove(at, to)}>
+    <button type="button" className="button-secondary button-secondary--small pin-moves__button" aria-label={`Move ${name} ${way}`} onClick={() => onMove(at, to)}>
       <Icon name={way === 'up' ? 'chevron-up' : 'chevron-down'} />
     </button>
   );
   return (
-    <div className="pin-moves" role="group" aria-label="Order in At hand">
+    <div className="pin-moves" role="group" aria-label="Order">
       <span className="pin-moves__words" aria-hidden="true">
-        Order in At hand
+        Order
       </span>
       {at > 0 && move(at - 1, 'up')}
       {at < live.length - 1 && move(at + 1, 'down')}

@@ -8,11 +8,12 @@
 //   4. Long names, 999 and 0, and larger text keep inside the screen.
 //   5. A pop-up opened from it keeps its own form: on a phone the warning is a card, with its sides clear of the screen's
 //      edges, and the one Give sheet rises from the foot as it does everywhere.
+//   6. A pinned item's star is the accent red with no ground; unpinned, it is a muted outline.
 //   Each: 44 px targets, no sideways scroll, nothing cut, axe clean. Pictures go to test-results/layout-screens (1836-*).
 // The spell's and the ability's (99-P19, P20) are playerPageLeft.spec.ts's and spell-sheet.spec.ts's.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems, PINNED_STAR, pinStarLook, waitForSettled } from './checks.ts';
 
 const SIZES = [
   { width: 1440, height: 900 },
@@ -129,6 +130,16 @@ for (const scheme of ['light', 'dark'] as const) {
         await oneLine(rod);
         await shot(page, 'rod');
         await sound(page, rod);
+      });
+
+      // Purpose 6: the star in the head of a pinned draught (99-P21, Q11), and of a spear in hand that is not pinned (99-P18, Q10).
+      test('an item’s pin star: the accent with no ground when pinned, else a muted outline', async ({ page }) => {
+        await openPage(page, 'popup');
+        const draught = await openThing(page, 'Moss draught');
+        await expect.poll(() => pinStarLook(draught.getByRole('button', { name: 'Unpin' }))).toEqual(PINNED_STAR);
+        await close(page);
+        const spear = await openThing(page, 'Reed spear');
+        await expect.poll(() => pinStarLook(spear.getByRole('button', { name: 'Pin to top' }))).toMatchObject({ accent: false, muted: true });
       });
 
       // Purpose 3: a draught (99-P21, Q11, as 100-P26 and Q26 redraw its button) and a wand.
