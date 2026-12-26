@@ -1,6 +1,6 @@
 // Cast, on every screen that has one: the Magic tab's rows and pop-up, the pinned spells and the light ring.
 import { useContext } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
@@ -12,7 +12,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import type { spellFacts } from './spellFacts.ts';
-import { whyNotUndone } from './undoWords.ts';
+import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { WhoItGoesOnContext } from './whoItGoesOnContext.ts';
 
 /** The one toast of a cast: the cast that closes the first spells (fsr-8; 46C): "Mire lamp cast. From now, …". */
@@ -51,8 +51,8 @@ export function useCast({
   const toast = useToast();
   const logChanged = useLogChanged();
   const askWho = useContext(WhoItGoesOnContext);
-  async function undo() {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, character.campaignId, castSpell.name, { table: 'character_play', id: character.id }));
+  async function undo(row: ChangeTarget | null) {
+    const notUndone = whyNotUndone(await undoAnswered((on) => undoLatest(registry, db, user, character.campaignId, castSpell.name, on), row));
     logChanged();
     onChanged();
     if (notUndone) toast({ text: notUndone, error: true });
@@ -76,7 +76,7 @@ export function useCast({
       if (!result.ok) return result.message;
       if (effect) logChanged();
       onChanged();
-      if (closes) toast({ text: castToastText(name), onUndo: () => void undo() });
+      if (closes) toast({ text: castToastText(name), onUndo: () => void undo(answeredRow(result)) });
       return null;
     };
     // Offline the cast is refused as any other: the party can't be read to ask about.

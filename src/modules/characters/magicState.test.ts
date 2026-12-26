@@ -90,10 +90,11 @@ describe('choosing for the next rest', () => {
 });
 
 describe('casting', () => {
-  it('4. a cast marks one casting of a spell ready twice; its undo gives that one back', async () => {
+  // Purpose: one cast spends one casting and answers the row it wrote, where its toast's Undo looks (#1005).
+  it('4. a cast marks one casting of a spell ready twice, and answers its row; its undo gives that one back', async () => {
     ready([{ spell: 'mire-lamp', level: 1 }, { spell: 'mire-lamp', level: 1 }]);
     const spell = { character: wren, spell: 'mire-lamp', level: 1, name: 'Mire lamp' };
-    expect(await runCommand(registry, world.db, as(sam), castSpell, spell)).toEqual({ ok: true, value: { '1:mire-lamp': 1 } });
+    expect(await runCommand(registry, world.db, as(sam), castSpell, spell)).toEqual({ ok: true, value: { '1:mire-lamp': 1 }, target: { table: 'character_play', id: wren.id } });
     expect(readySpells((await play())!)).toEqual([{ spell: 'mire-lamp', level: 1, times: 2, cast: 1 }]);
     expect(await runCommand(registry, world.db, as(sam), uncastSpell, spell)).toEqual({ ok: true, value: {} });
     expect(readySpells((await play())!)).toEqual([{ spell: 'mire-lamp', level: 1, times: 2, cast: 0 }]);
