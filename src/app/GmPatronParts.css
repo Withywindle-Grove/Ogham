@@ -123,3 +123,39 @@
   field-sizing: content;
   min-block-size: var(--tap);
 }
+
+/* Reduced spellcasting (84-N3): its lines at the larger reading size (mt-35), then Done at the right, 56 px high. The foot
+   is the dialog's own (`.dialog__actions`), but keeps its row, never the dialog's stacked column. */
+.gm-patron__reduced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.gm-patron__reduced .list-row__sub,
+.gm-patron__reduced-note {
+  font-size: var(--text-16);
+}
+
+.gm-patron__reduced-note {
+  margin: 0;
+  color: var(--ink);
+}
+
+.gm-patron__reduced-level {
+  font-weight: var(--weight-book-name);
+}
+
+.gm-patron__reduced > .gm-patron__reduced-foot.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.gm-patron__reduced-foot > .stacked-button {
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-16);
+}

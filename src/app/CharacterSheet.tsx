@@ -2009,7 +2009,7 @@ function SheetView({
   // with an ⓘ that says the general rule once, and then no save's sheet says it (l5b-6); with no line or no rule, no ⓘ
   // and each sheet keeps the rule as before. The Player tab, the full sheet's page and the GM's view alike.
   const savesGeneral = savesGeneralRule(rulesSets);
-  // What a save's sheet reads (FigureSheets.tsx `saveSheetInput`), shared with the Magic tab's Spell save (84-R1).
+  // What a save's sheet reads (FigureSheets.tsx `saveSheetInput`).
   const saveSheet = setting ? saveSheetInput(setting, character, figures) : null;
   const savesBlock =
     saves.length > 0 ? (

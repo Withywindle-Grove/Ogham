@@ -18,9 +18,8 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
 import { Icon } from '../ui/icons.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
-import { ListRow, RowList, Stepper, Switch } from '../ui/parts.tsx';
+import { ListRow, RowList, StackedButton, Stepper, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { RestSheetFoot } from './RestSheet.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
 import '../ui/TimeRow.css';
@@ -299,19 +298,22 @@ export function ReducedSpellcastingSheet({
 }) {
   return (
     <Dialog label="Reduced spellcasting" onClose={onClose} largeTitle>
-      <div className="rest-sheet gm-patron__reduced">
-        <p className="rest-sheet__note">{`${who} can pray for this many spells a day until the GM lifts the penalty.`}</p>
+      <div className="gm-patron__reduced">
+        <p className="gm-patron__reduced-note">{`${who} can pray for this many spells a day until the GM lifts the penalty.`}</p>
         <RowList>
           {levels.map((l) => (
             <ListRow
               key={l.level}
-              title={<b className="rest-row__chosen">{`Level ${l.level}`}</b>}
+              title={<b className="gm-patron__reduced-level">{`Level ${l.level}`}</b>}
               sub={normallyLine(l.normal, l.count)}
               control={<Stepper label={`Level ${l.level} spells a day`} value={l.count} min={0} max={l.normal} onChange={(n) => onStep(l.level, n, l.normal)} onLimit={(side) => onLimit(l.level, side, l.normal)} />}
             />
           ))}
         </RowList>
-        <RestSheetFoot rules={null} buttons={[{ label: 'Done', icon: 'tick', onClick: onClose, primary: true }]} />
+        {/* The dialog's foot (`.dialog__actions`), so Done stays in view while the levels scroll (FX2-7). */}
+        <div className="gm-patron__reduced-foot dialog__actions">
+          <StackedButton icon="tick" label="Done" variant="primary" onClick={onClose} />
+        </div>
       </div>
     </Dialog>
   );

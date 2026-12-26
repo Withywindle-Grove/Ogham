@@ -8,7 +8,7 @@ import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
-import { Embers, type EmberKind } from './Embers.tsx';
+import { Embers } from './Embers.tsx';
 
 // Every screen imports these parts, so a busy button ignores a second tap everywhere (never disabled, 06).
 installBusyGuard();
@@ -1937,135 +1937,6 @@ export function UseDots({ name, uses, spent, onChange }: { name: string; uses: n
         </button>
       )}
     </span>
-  );
-}
-
-/** One ready spell on the Magic tab (mm-1): one row a spell at its level, whatever the times it is ready. */
-export interface ReadySpellRow {
-  key: string;
-  name: string;
-  /** Its duration and range, worked out for the caster ("6 turns, 30 ft"). */
-  line?: string;
-  /** How many castings it was prepared with; a spell prepared once has no dots (mm-1). */
-  times: number;
-  /** How many castings are left: none left, it is crossed out and says "Cast". */
-  left: number;
-  /**
-   * The times are an always-ready glimmer's uses a day (MG3, 68-A4): a dot each, even one, read aloud "2 of 3 left
-   * today".
-   */
-  usesADay?: boolean;
-  /**
-   * A reversible spell's other way (loop 9a, RC-5; 84-B1): its reversed name and when the way is chosen
-   * (`magicTabView`'s `reverse`). Chosen at the cast, the line under the name starts "⇄ or <name>, chosen at the cast".
-   */
-  reverse?: { name: string; at: 'cast' | 'memorise' } | null;
-}
-
-/**
- * The line a reversible spell shows under its name (84-B1): "⇄ or Open wounds, chosen at the cast" for a spell whose way
- * is chosen at the cast; none for one chosen when memorised (loop 9b stores that way and says it) or with no reversed name.
- */
-const otherWayLine = (reverse: ReadySpellRow['reverse']) => (reverse && reverse.at === 'cast' && reverse.name ? `⇄ or ${reverse.name}, chosen at the cast` : '');
-
-/**
- * One spell level on the Magic tab (mm-1, mp-20; mockup magic/04, approved 2026-11-10): the level line ("Level 1, 2 a
- * day"), then a row a ready spell: its name, with a dot for each casting when it was prepared more than once, or for
- * each use a day of an always-ready glimmer (MG3, 68-A4) (the use pips, the castings left filled, the cast ones
- * hollow), its duration and range under it, and **Cast** while a casting
- * is left. With none left the name is crossed out and the line says "Cast" in words, never colour alone, and the row
- * sinks below the others (06). Anywhere on the row but Cast opens the spell's rules.
- *
- * Loop 9a (RC-5; 84-A1, 84-B1, 84-L1, 84-M, approved 2026-12-10): the marks are embers in the caster's colour (`kind`)
- * in place of the use pips; each row starts with the pin star the caller gives (`star`); a reversible spell chosen at
- * the cast says its other way before its facts ("⇄ or Open wounds, chosen at the cast, instant, touch"; a comma for the
- * drawn middle dot, words rule 11).
- */
-export function SpellLevel({
-  level,
-  title = `Level ${level}`,
-  slots,
-  atWill = false,
-  fold,
-  spells,
-  kind = null,
-  star,
-  titleHidden = false,
-  onOpen,
-  onCast,
-}: {
-  /**
-   * The heading for a screen reader only (variant **heading hidden**; #1133 B, M5; Francis, 2026-12-17: the Magic tab's
-   * "In memory today" tile already shows each level and its count, top left). An at-will group keeps its heading in
-   * sight: that tile leaves it out.
-   */
-  titleHidden?: boolean;
-  /** The caster's kind, the embers' colour (mt-25): arcane blue, divine gold; null the muted ink. */
-  kind?: EmberKind;
-  /** The pin star at a row's start, by the row's key (the built `EntryPinStar`; mt-38 finding 5). None: no star. */
-  star?: (key: string) => ReactNode;
-  level: number;
-  /** The level's words: the list's own where it names the level (lv-1, pf-22; `levelWord`'s 'title'), else "Level N". */
-  title?: string;
-  /** The caster's spells a day at this level; 0 says only the level (a spell ready where the slots give none, level 0 too). */
-  slots: number;
-  /** An always-ready cantrip group with no uses a day (MG2; mg-10, 68-A1): headed "<word>, at will", never a count a day. */
-  atWill?: boolean;
-  /** Rows shown before the rest fold behind "N more" (the sheet's fold, `MAGIC_FOLD`; 68-D1); none: never folds. */
-  fold?: number;
-  spells: readonly ReadySpellRow[];
-  onOpen: (key: string) => void;
-  onCast: (key: string) => void;
-}) {
-  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
-  const [unfolded, setUnfolded] = useTabState(false);
-  const all = [...spells.filter((s) => s.left > 0), ...spells.filter((s) => s.left <= 0)];
-  const folded = fold !== undefined && !unfolded && all.length > fold;
-  const ordered = folded ? all.slice(0, fold) : all;
-  // Level 0 is "Level 0" like any other unless the list names it: the app writes no game's word (hard rule 2; lv-1).
-  const heading = atWill ? `${title}, at will` : slots > 0 ? `${title}, ${slots} a day` : title;
-  return (
-    <section className="spell-level" aria-label={heading}>
-      {/* An at-will group keeps its heading in sight: "In memory today" leaves it out (#1133 B, M5 review). */}
-      <h3 className={titleHidden && !atWill ? 'visually-hidden' : 'spell-level__title'}>{heading}</h3>
-      <RowList>
-        {ordered.map((spell) => {
-          const spent = spell.left <= 0;
-          const dots = !spent && (spell.times > 1 || !!spell.usesADay);
-          const sub = [otherWayLine(spell.reverse), spell.line ?? ''].filter(Boolean).join(', ');
-          const said = [spell.name, dots ? `${spell.left} of ${spell.times} left${spell.usesADay ? ' today' : ''}` : '', spent ? 'cast' : sub].filter(Boolean).join(', ');
-          const start = star?.(spell.key);
-          if (spent)
-            return <ListRow key={spell.key} start={start} title={<s className="spell-level__cast">{spell.name}</s>} sub="Cast" openLabel={said} onOpen={() => onOpen(spell.key)} chevron={false} />;
-          const title = (
-            <>
-              {spell.name}
-              {dots && <Embers left={spell.left} spent={spell.times - spell.left} kind={kind} />}
-            </>
-          );
-          return (
-            <ListRow
-              key={spell.key}
-              start={start}
-              title={title}
-              {...(sub ? { sub } : {})}
-              openLabel={said}
-              onOpen={() => onOpen(spell.key)}
-              action="Cast"
-              actionLabel={`Cast ${spell.name}`}
-              actionIcon="magic-palm"
-              onAction={() => onCast(spell.key)}
-            />
-          );
-        })}
-      </RowList>
-      {folded && (
-        // The sheet's fold (MagicBlock; critique 3 "A"): a small secondary button opening the rest in place.
-        <button type="button" className="button-secondary button-secondary--small spell-level__fold" onClick={() => setUnfolded(true)}>
-          {`${all.length - ordered.length} more`}
-        </button>
-      )}
-    </section>
   );
 }
 
