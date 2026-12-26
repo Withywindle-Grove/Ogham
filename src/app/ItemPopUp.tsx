@@ -1,7 +1,7 @@
 // What a weapon and an item put in the one pop-up of a thing (docs/specs/player-tab.md, PLT3; #1836; ptb-24, ptb-27,
 // ptb-28; page 99, 99-P18, P21, Q10, Q11; page 100, 100-P26, Q26), opened from the new Player tab's left: what is left
 // now with the thing's own button; a weapon's grip, its rolls with their parts, its range and qualities; the book's
-// words. No weight, value or slot (tfh-1). `ItemRow` says what the thing can do and `ItemSheet` holds its commands.
+// words. No weight, value or slot (tfh-1). On the Pack tab (#1875) `pack` adds the places, a stack's − and +, and Empty. `ItemRow` says what the thing can do and `ItemSheet` holds its commands.
 import type { ReactNode } from 'react';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { rangeWords, type InflictedCondition, type WeaponRange } from '../modules/inventory/weaponModes.ts';
@@ -9,6 +9,8 @@ import type { ItemFields } from '../modules/library/itemFields.ts';
 import type { HandRowAct } from '../ui/HandRow.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
 import { Breakdown, ButtonRow, StackedButton, StackedGroup, WarningLine } from '../ui/parts.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
+import { PlaceTiles, type PlaceTile } from '../ui/PlaceTiles.tsx';
 import { ThingPopUp } from '../ui/ThingPopUp.tsx';
 import { rollFace } from './WeaponInHand.tsx';
 import './ItemPopUp.css';
@@ -36,6 +38,8 @@ export interface ItemPopUpPart {
   icon: SetIconName | 'gem';
   /** A weapon in hand: the sword in ink, and Put away at the foot. */
   inHand: boolean;
+  /** The icon's colour on the Pack tab (100-P5, P26); left out, ink for a weapon in hand, else quiet. */
+  look?: 'weapon' | 'spell' | 'item';
   /** What is left now, or null. */
   left: ReactNode;
   /** Its own button. A saved act closes the pop-up; one that can't be done says why and leaves it open. */
@@ -43,6 +47,21 @@ export interface ItemPopUpPart {
   weapon: WeaponPart | null;
   /** The burning light's own rows (Refill, Use a charge; lsc-3, 91-R5). */
   rows: ReactNode;
+}
+
+/** What the Pack tab adds (#1875; docs/specs/pack-tab.md, PKT5; 100-P5 to P8, P27). */
+export interface PackPart {
+  /** A stack's − and +, where the reader may change it. */
+  count: ReactNode;
+  /** What the count is of ("left, weight 5 each"), or how full a bag is; before what else is left. */
+  counted: ReactNode;
+  /** A bag's own weight ("20, empty"), with the word heard for a weight. */
+  ownWeight: { label: string; value: string } | null;
+  /** A bag's Empty; null for a thing that holds nothing, or where the reader may not. */
+  onEmpty: ((button: Element) => void) | null;
+  /** The GM's own rows and what a starting count is rolled with, between the words and the places. */
+  rows: ReactNode;
+  places: readonly PlaceTile[];
 }
 
 export function ItemPopUp({
@@ -58,8 +77,11 @@ export function ItemPopUp({
   onGive,
   onDrop,
   onClose,
+  pack = null,
 }: {
   part: ItemPopUpPart;
+  /** On the Pack tab only: the Player tab's pop-up has none of it. */
+  pack?: PackPart | null;
   name: string;
   star?: ReactNode;
   /** Worn or held against the rules: the reason. */
@@ -84,9 +106,19 @@ export function ItemPopUp({
     <ThingPopUp
       name={name}
       icon={part.icon}
-      look={part.inHand ? 'weapon' : 'item'}
+      look={part.look ?? (part.inHand ? 'weapon' : 'item')}
       star={star}
-      left={part.left}
+      count={pack?.count}
+      left={
+        pack?.counted && part.left ? (
+          <>
+            {pack.counted}, {part.left}
+          </>
+        ) : (
+          pack?.counted || part.left
+        )
+      }
+      empty={pack?.onEmpty && <StackedButton icon="export" label="Empty" aria-label={`Empty ${name}`} onClick={() => pack.onEmpty!(tappedButton()!)} />}
       act={act && <StackedButton icon={act.icon} label={act.word} aria-label={act.name} onClick={act.onAct} />}
       rolls={
         weapon && (
@@ -97,6 +129,14 @@ export function ItemPopUp({
         )
       }
       source={source}
+      places={
+        pack && (
+          <>
+            {pack.rows}
+            {pack.places.length > 0 && <PlaceTiles label={`Move ${name} to`} places={pack.places} />}
+          </>
+        )
+      }
       foot={
         (onPutAway || onGive || onDrop) && (
           <StackedGroup>
@@ -119,6 +159,7 @@ export function ItemPopUp({
           {line.value}
         </Labelled>
       ))}
+      {pack?.ownWeight && <Labelled label={pack.ownWeight.label}>{pack.ownWeight.value}</Labelled>}
       {weapon?.range && <Labelled label="Range">{rangeWords(weapon.range)}</Labelled>}
       {named.length > 0 && <Labelled label="Qualities">{named.join(', ')}</Labelled>}
       {explained.length > 0 && (

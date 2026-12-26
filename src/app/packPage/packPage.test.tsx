@@ -167,8 +167,8 @@ describe('the new Pack tab (#1873)', () => {
     expect(rows('Backpack')).toHaveLength(4);
   });
 
-  // Purpose: a row opens today's pop-up; the rest of a bag's head opens the bag's own, whose things are the same rows; a
-  // thing opened from there closes back to the bag.
+  // Purpose: a row opens the thing's pop-up; the rest of a bag's head opens the bag's own, which leaves its things to the
+  // page. What stands in them is packPopUp.test.tsx's.
   it('opens the thing’s pop-up from a row, and the bag’s from its head', async () => {
     const user = await openPage();
     await user.click(tap('Waterskin'));
@@ -178,12 +178,10 @@ describe('the new Pack tab (#1873)', () => {
 
     await user.click(screen.getByRole('button', { name: /^Backpack holds/ }));
     const bag = await screen.findByRole('dialog', { name: 'Backpack' });
-    expect([...bag.querySelectorAll('.thing-row__name')].map(words)).toEqual(['Coil of rope', 'Dry rations ×3', 'Moss draught ×2', 'Waterskin']);
-    await user.click(within(bag).getByRole('button', { name: /^Coil of rope/ }));
-    await screen.findByRole('dialog', { name: 'Coil of rope' });
+    expect(bag.querySelectorAll('.thing-row')).toHaveLength(0);
+    expect(within(bag).getByRole('button', { name: 'Empty Backpack' })).toBeTruthy();
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Coil of rope' })).toBeNull());
-    expect(screen.getByRole('dialog', { name: 'Backpack' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   // Purpose: what is new has its tag and stands first in its place, and the find card stands above the page until Got it.
@@ -214,7 +212,7 @@ describe('the new Pack tab (#1873)', () => {
       },
     });
     await user.click(tap('Eel knife'));
-    await user.click(await screen.findByRole('button', { name: /^Give to/ }));
+    await user.click(await screen.findByRole('button', { name: /^Give / }));
     const who = await screen.findByRole('dialog', { name: /^Give / });
     expect(within(who).getByText('Wren')).toBeTruthy();
     expect(within(who).queryByText('Osk')).toBeNull();

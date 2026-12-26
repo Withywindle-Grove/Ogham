@@ -1,6 +1,7 @@
 // What the character carries for the new Pack tab, on the layout page and in its tests (#1873; page 100), in place of the
 // P1-like character's own things (`?new=pack&p1=1&packPage=…`):
 //   &packPage=1      100-P1's pack: three things worn and in hand, three loose, a backpack, a pouch and an empty sack
+//   &packPage=full   100-P6's: the same, with a belt pouch that has no room left
 //   &packPage=long   100-P3's: long names, 999 of a thing, a backpack past its limit, a quiver that counts
 //   &packPage=slots  100-P1's things in a campaign that counts slots
 //   &packPage=none   the same in a campaign that doesn't track the load
@@ -10,13 +11,19 @@
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const PACK_PAGE_FLAGS = ['1', 'long', 'slots', 'none', 'armour', 'marks'] as const;
+export const PACK_PAGE_FLAGS = ['1', 'full', 'long', 'slots', 'none', 'armour', 'marks'] as const;
 export type PackPageFlag = (typeof PACK_PAGE_FLAGS)[number];
 export const isPackPageFlag = (flag: string | null): flag is PackPageFlag => PACK_PAGE_FLAGS.some((f) => f === flag);
 
 export const LONG_COAT = 'Quilted coat of the marsh wardens, patched at both elbows';
 
 const bag = (capacityCoin: number, capacitySlots: number) => ({ container: { capacityCoin, capacitySlots } });
+// What the frames' pop-ups say (100-P5, P8, P26, P27).
+const words = (description: string, page: number) => ({ description, source: `p. ${page}` });
+const RATIONS = words('Smoked eel, hard bread and a twist of salt, wrapped in waxed cloth. One bundle feeds one person for one day, and keeps for two months if it stays dry.', 44);
+const WAND = words('Reeds grow where the wand points, as tall as a door and as thick as a hedge. They stand until the next sunrise.', 58);
+const BACKPACK = words('Waxed canvas on a frame of ash, with two straps and a flap that keeps the rain out.', 43);
+const FROM_PACK = { source_pack_id: 'pack-p1-fen' };
 const fires = (id: string, name: string) => ({ id, name, draws: { itemId: id } });
 
 export function addPackPage(world: FakeWorld, character: string, flag: PackPageFlag): void {
@@ -40,21 +47,22 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
   // The lit lantern keeps its line, so the light that burns is this one.
   if (!long) world.tables.inventory_lines.push({ ...lantern, name: 'Storm lantern', weight_coin: 20, slots: 1, equipped: true, pinned: false, container_line_id: null, item_data: { lightTypeId: 'storm-lantern', slot: 'hand' } });
 
-  line('knife', 'Eel knife', 8, { category: 'weapon', pinned: true, item_data: { slot: 'hand', weapon: { damage: '1d4' } } });
+  line('knife', 'Eel knife', 8, { ...FROM_PACK, category: 'weapon', pinned: true, item_data: { slot: 'hand', source: 'p. 41', weapon: { damage: '1d4', qualities: ['Melee'] } } });
   line('pearls', 'River pearls', null, { ...herons, qty: 6, stack: 20 });
-  line('wand', 'Wand of reeds', 4, { category: 'wand', pinned: true, item_data: { charges: { initial: '2d4' } }, charges_left: 3 });
+  line('wand', 'Wand of reeds', 4, { ...FROM_PACK, category: 'wand', pinned: true, item_data: { ...WAND, slot: 'hand', charges: { initial: '2d4' } }, charges_left: 3 });
   if (long || flag === 'armour') line('stone', 'The Lady of the Lanterns’ drowned stone', 120, herons);
   if (long) line('rushlights', 'Rushlights', null, { category: 'light', qty: 999, stack: 999, item_data: { lightTypeId: 'reed-torch' } });
 
-  line('backpack', 'Backpack', 20, { item_data: bag(380, 8) });
+  line('backpack', 'Backpack', 20, { ...FROM_PACK, item_data: { ...BACKPACK, ...bag(380, 8) } });
   line('rope', 'Coil of rope', 27, {}, 'backpack');
-  line('rations', 'Dry rations', 5, { category: 'food', qty: 3, stack: 1 }, 'backpack');
+  line('rations', 'Dry rations', 5, { ...FROM_PACK, category: 'food', qty: 3, stack: 1, item_data: RATIONS }, 'backpack');
   line('draught', 'Moss draught', 3, { category: 'draught', qty: 2, stack: 1, pinned: true }, 'backpack');
   line('waterskin', 'Waterskin', 10, {}, 'backpack');
   if (long) line('pole', 'Iron-shod boat pole in three parts', 372, {}, 'backpack');
   line('pouch', 'Belt pouch', null, { item_data: bag(45, 1) });
   line('chalk', 'Chalk', null, marks ? { item_data: { unencumbering: true } } : {}, 'pouch');
   line('tinderbox', 'Tinderbox', null, {}, 'pouch');
+  if (flag === 'full') line('weights', 'Lead weights', 5, { qty: 9, stack: 20 }, 'pouch');
   if (long || marks) {
     line('quiver', 'Quiver', null, { item_data: { container: { capacityCount: 24, holds: ['ammunition'] } } });
     line('arrows', 'Reed arrows', 1, { category: 'ammunition', qty: 18, stack: 20, source_entry_id: 'reed-arrows' }, 'quiver');
@@ -70,7 +78,7 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
     line('mule', 'Fen mule', null, { category: 'animal', item_data: { animal: { name: 'Fen mule' } } });
   }
 
-  if (flag !== '1' && !long && !marks) {
+  if (flag === 'slots' || flag === 'none' || flag === 'armour') {
     const campaign = world.tables.campaigns.find((c) => c.id === actor.campaign_id)!;
     campaign.settings = { ...(campaign.settings as Record<string, unknown>), encumbrance: { mode: flag === 'slots' ? 'slot' : flag } };
   }

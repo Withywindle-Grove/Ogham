@@ -45,6 +45,16 @@
   flex: none;
 }
 
+/* Under the places, equal parts of the whole width (100-P5). */
+.thing-popup__foot--whole > .stacked-group {
+  inline-size: 100%;
+}
+
+.thing-popup__foot--whole .stacked-button {
+  min-block-size: calc(var(--tap) + var(--space-3));
+  font-size: var(--text-16);
+}
+
 /* A phone: the foot's buttons share the whole width (99-Q10). */
 @media (max-width: 599px) {
   .thing-popup__foot > .stacked-group {

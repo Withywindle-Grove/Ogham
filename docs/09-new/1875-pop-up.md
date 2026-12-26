@@ -1,0 +1,2 @@
+- 2026-12-25 — [ui] On the Pack tab's pop-up each place keeps its own spot, and a bag that takes another kind of thing is left out (#1875, technical, Claude's; pkb-3) — a tile that moves is tapped by mistake. Today's sheet keeps its order, the place the thing is in first.
+- 2026-12-25 — [ui] A put-on from the Pack tab's pop-up always has a toast with Undo (#1875; departs from 92-7, which gives none where the row shows it) — the ticket asks for Undo on every tap of a place, and the thing leaves the place it was in.

@@ -1229,6 +1229,7 @@ export function PlayerScreen({
                 toNew={packToNew}
                 onToNew={() => setPackToNew(false)}
                 {...(onDataChange ? { onChanged: onDataChange } : {})}
+                weaponLine={weaponLine}
                 weaponRolls={weaponRollsOf}
               />
             </>
