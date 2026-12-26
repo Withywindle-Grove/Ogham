@@ -7,10 +7,12 @@
 //   &packPage=armour the same by armour worn and treasure carried
 //   &packPage=marks  what a row can say: two kinds of arrow and the bow that fires one, a thing that waits for the GM, a
 //                    thing with a condition, an unknown wand, a tiny thing, a bag with no limit, a mule that is not carried
+//   &packPage=over   100-P29: 100-P1's things and an idol too heavy to move with (#1874)
+// The purse holds 12 gold and 30 silver; `long` 999 of each, `slots` nothing.
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const PACK_PAGE_FLAGS = ['1', 'long', 'slots', 'none', 'armour', 'marks'] as const;
+export const PACK_PAGE_FLAGS = ['1', 'long', 'slots', 'none', 'armour', 'marks', 'over'] as const;
 export type PackPageFlag = (typeof PACK_PAGE_FLAGS)[number];
 export const isPackPageFlag = (flag: string | null): flag is PackPageFlag => PACK_PAGE_FLAGS.some((f) => f === flag);
 
@@ -30,6 +32,9 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
       ...lantern, id: `line-pack-${id}`, name, category: 'gear', weight_coin: weight, slots: weight ? 1 : null, qty: 1, stack: 1, item_data: {}, equipped: false, pinned: false,
       container_line_id: bagId && `line-pack-${bagId}`, source_pack_id: null, source_entry_id: null, charges_left: null, ...more,
     });
+  world.tables.purses = world.tables.purses.filter((p) => p.actor_id !== character);
+  const coins = long ? { gp: 999, sp: 999 } : flag === 'slots' ? {} : { gp: 12, sp: 30 };
+  world.tables.purses.push({ id: 'purse-pack', campaign_id: actor.campaign_id, actor_id: character, location_id: null, coins, version: 1 });
   const worn = { category: 'armour', equipped: true, item_data: { slot: 'armour', armour: { type: 'light' } } };
   const spear = { category: 'weapon', equipped: true };
   const herons = { category: 'gem', item_data: { treasure: true } };
@@ -44,6 +49,7 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
   line('pearls', 'River pearls', null, { ...herons, qty: 6, stack: 20 });
   line('wand', 'Wand of reeds', 4, { category: 'wand', pinned: true, item_data: { charges: { initial: '2d4' } }, charges_left: 3 });
   if (long || flag === 'armour') line('stone', 'The Lady of the Lanterns’ drowned stone', 120, herons);
+  if (flag === 'over') line('idol', 'Bronze idol of the eel mother', 1250, herons);
   if (long) line('rushlights', 'Rushlights', null, { category: 'light', qty: 999, stack: 999, item_data: { lightTypeId: 'reed-torch' } });
 
   line('backpack', 'Backpack', 20, { item_data: bag(380, 8) });
@@ -70,7 +76,7 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
     line('mule', 'Fen mule', null, { category: 'animal', item_data: { animal: { name: 'Fen mule' } } });
   }
 
-  if (flag !== '1' && !long && !marks) {
+  if (flag === 'slots' || flag === 'none' || flag === 'armour') {
     const campaign = world.tables.campaigns.find((c) => c.id === actor.campaign_id)!;
     campaign.settings = { ...(campaign.settings as Record<string, unknown>), encumbrance: { mode: flag === 'slots' ? 'slot' : flag } };
   }

@@ -59,6 +59,7 @@ import { useTabRef, useTabShowings, useTabShown, useTabState } from '../ui/tabSh
 import { itemCount } from './packHelpers.ts';
 import { CoinLine, PackDress, PackFoot, StashRow, WaitingCard } from './PackParts.tsx';
 import { StashScreen } from './StashScreen.tsx';
+import { WhoseRow } from './WhoseRow.tsx';
 import { overLimitWords, takeToast } from '../modules/inventory/stashTake.ts';
 import { OverLimitScope } from './GiveSheet.tsx';
 import { thingCount } from './stashWords.ts';
@@ -170,6 +171,7 @@ function PackTab({
   campaign,
   carrierId,
   onChanged,
+  onWhose,
   view = 'pack',
   side = null,
   weaponLine,
@@ -260,6 +262,8 @@ function PackTab({
   campaign: OpenCampaign;
   /** The character whose pack this is, or null for the Party stash (the GM's view from the console). */
   carrierId: string | null;
+  /** The new page's "Whose pack" (WhosePack.tsx, #1874): a character tapped there opens it, in place of this one. */
+  onWhose?: (actorId: string) => void;
   /** The whole Pack tab, or only the character's pinned items (At hand, on the Player screen). */
   view?: 'pack' | 'atHand';
   /** On a landscape tablet, the right-hand column: Add item opens there, beside the pack (M4 gate run). */
@@ -1270,23 +1274,15 @@ function PackTab({
       {/* Got it's and Carrying treasure's refusals: the pop-up from the tapped button (92-8; review Important 5). */}
       {blocked.sheet}
       {carrierId === null && (
-        <div className="pack__actions pack__whose" role="group" aria-label="Whose pack">
-          {/* The Party stash first, then each character (ruled 2026-10-24: "Inventory"). */}
-          {[...carriers.filter((c) => c.locationId !== null), ...carriers.filter((c) => c.locationId === null)].map((c) => (
-            <button
-              key={c.actorId ?? c.locationId}
-              type="button"
-              className="button-secondary"
-              aria-pressed={(c.actorId ?? null) === showing}
-              onClick={() => {
-                setShowing(c.actorId);
-                setOpen(null);
-              }}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
+        <WhoseRow
+          carriers={carriers}
+          showing={showing}
+          onShow={(actorId) => {
+            if (actorId !== null && onWhose) return onWhose(actorId);
+            setShowing(actorId);
+            setOpen(null);
+          }}
+        />
       )}
       <h1 className={inBar ? 'visually-hidden' : 'pack__title'}>{mine ? `${possessive(mine.name)} pack` : 'Party Stash'}</h1>
       {!side && summary}

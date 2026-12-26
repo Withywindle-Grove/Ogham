@@ -74,7 +74,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const plain = await page.locator('.pinned-tile').first().evaluate((el) => getComputedStyle(el).backgroundColor);
         for (const name of ['Character', 'Domain', 'Rules']) {
           await group(page, name).click();
-          const small = page.locator('.page-groups__tiles');
+          const small = page.locator('.page-groups .open-tiles');
           await expect(small).toHaveCount(1);
           await expect(small).toBeInViewport({ ratio: 1 });
           if (phone) {
