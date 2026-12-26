@@ -1,6 +1,5 @@
-// Opens the full sheet's own page through the campaign's menu (≡'s drawer, on a phone and, since the Menu bar, on a
-// tablet too: mpd-1, mpd-2, #1168): the Player tab's own row "Full character sheet" is gone (row C10, tfr-4, tfr-5); the
-// page stays while ⚑ 11 is open.
+// Opens the full sheet's own page through the campaign's menu (≡'s drawer: mpd-1, mpd-2, #1168), at every size since
+// #1850: the Player tab's own row "Full character sheet" is gone (row C10, tfr-4, tfr-5).
 import { expect, type Page } from '@playwright/test';
 
 export async function openFullSheetFromMenu(page: Page): Promise<void> {

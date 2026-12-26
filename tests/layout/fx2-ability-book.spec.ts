@@ -77,7 +77,7 @@ async function sound(page: Page) {
   expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
 }
 
-// The full sheet's own page opens from the menu on an upright tablet and a phone only (a wide screen has it in tiles).
+// The full sheet's own page, on an upright tablet and a phone.
 for (const size of [{ name: 'upright', width: 820, height: 1180 }, SIZES[2]] as const) {
   for (const scheme of SCHEMES) {
     test(`the full sheet: the ability's Uses line, and a picked trait's power's (${size.name}, ${scheme})`, async ({ page }) => {

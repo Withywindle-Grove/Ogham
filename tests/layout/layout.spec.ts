@@ -85,16 +85,14 @@ async function chooseOption(page: Page, name: string) {
 }
 
 // Wren's full sheet scrolled to its Magic section (layout.html ?magic=1 or ?magic=empty; sr-4).
-async function openMagic(page: Page, wide: boolean, magic: '1' | 'empty') {
+async function openMagic(page: Page, magic: '1' | 'empty') {
   await page.goto(`/layout.html?as=player&magic=${magic}`);
   await campaignRow(page).click();
-  if (!wide) {
-    await campaignMenu(page);
-    await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
-  }
+  await campaignMenu(page);
+  await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
   const section = page.getByRole('region', { name: 'Magic' });
   await expect(section).toBeVisible();
-  // On a phone (and beside the Player screen, plan D) the section starts folded to its fold row: open it.
+  // On a phone the section starts folded to its fold row: open it.
   await openSheetFold(section);
   await section.scrollIntoViewIfNeeded();
 }
@@ -105,7 +103,7 @@ async function openSheetFold(section: Locator) {
   if (await folded.count()) await folded.click();
 }
 
-// Wren's full sheet on its own (not beside the Player screen): from ⋯ below a landscape tablet.
+// Wren's full sheet: its own page, from the campaign's menu at every size (#1850).
 async function openFullSheet(page: Page, combat = false) {
   await page.goto(`/layout.html?as=player${combat ? '&combat=1' : ''}`);
   await campaignRow(page).click();
@@ -795,26 +793,19 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The full sheet revised (plan m5b-sheet-revised A): two columns on a tablet, one on a phone, the left column (the
-    // HP box, AC, Attack) first. On a landscape tablet and a PC the Player tab, which has no way to the sheet yet (#1850).
+    // The full sheet revised (plan m5b-sheet-revised A): two columns on a tablet and a PC, one on a phone, the left
+    // column (the HP box, AC, Attack) first.
     name: 'full-sheet',
-    open: async (page, wide) => {
-      if (wide) {
-        await page.goto('/layout.html?as=player');
-        await campaignRow(page).click();
-        await expect(page.locator('.player-page .vitals')).toBeVisible();
-      } else await openFullSheet(page);
-    },
+    open: async (page) => openFullSheet(page),
   },
   {
     // Gate check 64's character (Design, 2026-11-05): a full level 3 Lantern Warden on the invented fixture pack
     // (layout.html ?full=1): saves, movement, a skill, six scores, traits with a drawback and a later-level one, two
     // kinds of magic, the experience bar, bonus and title (the sheet revised: bonus an Abilities row, title by the name).
     name: 'full-character',
-    open: async (page, wide) => {
+    open: async (page) => {
       await page.goto('/layout.html?as=player&full=1');
       await page.getByRole('button', { name: /The Fen Ledger/ }).click();
-      if (wide) return void (await expect(page.locator('.player-page .score-row').first()).toBeVisible());
       await campaignMenu(page);
       await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
       await expect(page.getByRole('region', { name: 'Abilities' })).toBeVisible();
@@ -822,10 +813,9 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The same sheet on a phone with every section opened in place (sr-7).
+    // The same sheet with every section opened in place (sr-7): a phone folds them, a wider screen has them open.
     name: 'full-sheet-open',
-    open: async (page, wide) => {
-      if (wide) return void (await page.goto('/layout.html?as=player'));
+    open: async (page) => {
       await openFullSheet(page);
       const folded = page.locator('.sheet details.creation-fold:not([open]) > summary');
       while ((await folded.count()) > 0) await folded.first().click();
@@ -2571,11 +2561,8 @@ for (const size of [{ width: 375, height: 812 }, { width: 834, height: 1194 }, {
   for (const magic of ['1', 'empty'] as const) {
     test.describe(`Magic section at ${size.width}px (${magic === '1' ? 'with spells' : 'none picked'})`, () => {
       test.use({ viewport: size });
-      // On a landscape tablet the sheet left the Player tab's side, and its own page has no way there yet: #1850's
-      // second part gives it one, and takes this `.fails` away.
-      const check = size.width >= WIDE ? test.fails : test;
-      check('fits, 44 px targets, 14 px text, accessible', async ({ page }) => {
-        await openMagic(page, size.width >= WIDE, magic);
+      test('fits, 44 px targets, 14 px text, accessible', async ({ page }) => {
+        await openMagic(page, magic);
         const section = page.locator(magicSection);
         await section.screenshot({ path: `test-results/layout-screens/sheet-magic-${magic}-${size.width}.png` });
         const problems = await section.evaluate((root) => {
@@ -2655,7 +2642,7 @@ for (const size of [{ width: 834, height: 1194 }, { width: 375, height: 812 }]) 
 test.describe('Magic section tabs at 375px', () => {
   test.use({ viewport: { width: 375, height: 812 } });
   test('the long name wraps in its row, Glamours shows its spells, a row opens its spell', async ({ page }) => {
-    await openMagic(page, false, '1');
+    await openMagic(page, '1');
     const section = page.getByRole('region', { name: 'Magic' });
     const sectionBox = (await section.boundingBox())!;
     const long = (await section.getByRole('button', { name: /^The long lantern of the drowned abbey/ }).boundingBox())!;

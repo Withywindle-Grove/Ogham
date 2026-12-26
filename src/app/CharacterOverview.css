@@ -58,12 +58,6 @@
   color: var(--warning);
 }
 
-.overview__list {
-  margin: 0;
-  padding-inline-start: var(--space-4);
-  overflow-wrap: anywhere;
-}
-
 .overview__actions {
   display: flex;
   flex-wrap: wrap;

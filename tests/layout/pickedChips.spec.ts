@@ -70,7 +70,7 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    // The full sheet has its own page on a phone only.
+    // The full sheet is checked on a phone only: one code draws its chips at every size.
     if (size.name !== 'phone') continue;
 
     // Purpose 2.
