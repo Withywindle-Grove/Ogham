@@ -11,6 +11,7 @@
 //   6. A word that changes after the row was drawn is measured again.
 //   7. The row is measured again when the fonts arrive, in WebKit too, which fires no `loadingdone`.
 //   8. Beside a portrait the tiles are a named group; a washed tile and a red or gold icon take their tone's class.
+//   9. A word too wide by less than a pixel shrinks the row too, or its last letter falls on a second line.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RaisedTile, RaisedTiles } from './RaisedTile.tsx';
@@ -34,9 +35,9 @@ beforeEach(() => {
   fullSize(24);
   document.head.append(sizes);
   stub(HTMLElement.prototype, 'clientWidth', { get: () => ROOM });
-  stub(HTMLElement.prototype, 'scrollWidth', {
-    get(this: HTMLElement) {
-      return Math.max(ROOM, (this.textContent?.length ?? 0) * letter);
+  stub(Range.prototype, 'getBoundingClientRect', {
+    value(this: Range) {
+      return { width: this.toString().length * letter };
     },
   });
 });
@@ -108,6 +109,12 @@ describe("a row's words shrink together", () => {
   it('takes the size the longest word needs, for the whole row', () => {
     // Twelve letters need 120 of the 100 there are to spare: 100 / 120.
     expect(fitOf(render(row(['Wren', 'Freezing fog', 'Bog lurkers'])).container)).toBeCloseTo(100 / 120, 5);
+  });
+
+  it('shrinks for a word that is wider than its tile by less than a pixel', () => {
+    // The tile may have half a pixel less than the 101 it reads as: ten letters of 10.07 need 100.7.
+    letter = 10.07;
+    expect(fitOf(render(row(['Encounters'])).container)).toBeCloseTo(100 / 100.7, 5);
   });
 
   it('stops at two thirds, however long the word', () => {
