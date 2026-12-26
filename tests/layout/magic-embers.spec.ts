@@ -8,7 +8,7 @@
 //   3. The 78-letter name wraps beside its embers and Cast, never under the star or past Cast, and nothing spills
 //      sideways; the page's layout and accessibility checks find nothing.
 //   4. Mire grip's line says its other way, "⇄ or Mire release, chosen at the cast".
-//   5. The pinned Glimmer's block At hand shows the same embers as its row.
+//   5. The pinned Glimmer's row on the new Player tab (page 99, 99-P2; `?new=player`) shows the same embers as its row here.
 // Each run saves a picture of the tab (`magic-embers-<size>-<kind>-<scheme>.png`) and of At hand, the built screen
 // beside frames 84-L1 and 84-M.
 import { expect, type Page } from '@playwright/test';
@@ -21,9 +21,9 @@ const SIZES = [
   { name: 'phone', width: 375, height: 812 },
 ] as const;
 
-async function openMagic(page: Page, kind: 'arcane' | 'divine' | 'none', scheme: 'light' | 'dark') {
+async function openMagic(page: Page, kind: 'arcane' | 'divine' | 'none', scheme: 'light' | 'dark', flags = '') {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
-  await page.goto(`/layout.html?as=player&magic=1&embers=${kind}`);
+  await page.goto(`/layout.html?as=player&magic=1&embers=${kind}${flags}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -90,9 +90,9 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      test(`5. the pinned Glimmer's block At hand shows its embers (${size.name}, ${scheme})`, async ({ page }) => {
-        await openMagic(page, 'arcane', scheme);
-        const block = page.locator('.weapon-in-hand--spell', { hasText: 'Glimmer' });
+      test(`5. the pinned Glimmer's row on the Player tab shows its embers (${size.name}, ${scheme})`, async ({ page }) => {
+        await openMagic(page, 'arcane', scheme, '&new=player');
+        const block = page.getByRole('list', { name: 'Pinned spells' }).locator('.hand-row').filter({ hasText: 'Glimmer' });
         await expect(block.locator('.embers--arcane .embers__ember')).toHaveCount(1);
         await expect(block.locator('.embers__spent')).toHaveCount(1);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);

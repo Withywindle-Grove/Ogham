@@ -5,7 +5,7 @@
 //   1. From the tile: the embers after the name, the die with "the number or higher", a line for each kind with its
 //      number at the right (one that cannot be turned too), and Turn, the one accent, at the right of the foot.
 //   2. Turn closes the pop-up with no toast; with none left, Turn says why.
-//   3. From the pinned block on the Player tab the same pop-up writes the count in words (99-P19).
+//   3. From the pinned row on the new Player tab (page 99; `?new=player`) the same pop-up writes the count in words (99-P19).
 //   4. A 70-letter name, a 70-letter kind, 999 uses and larger text at 375 px fit.
 //   Each pop-up: 44 px targets, nothing past the screen, and the layout and accessibility checks find nothing.
 // Named pictures go to test-results/layout-screens (2133-*), beside the approved frames.
@@ -26,7 +26,7 @@ type Scheme = 'light' | 'dark';
 async function open(page: Page, scheme: Scheme, { turning = '1', tab = 'Magic' as 'Magic' | 'Player', larger = false } = {}) {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
-  await page.goto(`/layout.html?as=player&magic=1&embers=divine&magicTab=1&turning=${turning}`);
+  await page.goto(`/layout.html?as=player&new=player&magic=1&embers=divine&magicTab=1&turning=${turning}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, tab);
 }
@@ -115,9 +115,9 @@ for (const size of SIZES) {
         await shot(page, 'none-left');
       });
 
-      test(`3. from the pinned block on the Player tab, the count in words (${at})`, async ({ page }) => {
+      test(`3. from the pinned row on the Player tab, the count in words (${at})`, async ({ page }) => {
         await open(page, scheme, { tab: 'Player' });
-        await page.getByRole('list', { name: 'Pinned turning' }).getByRole('button', { name: 'Turn Send back the restless' }).click();
+        await page.getByRole('list', { name: 'Pinned abilities' }).getByRole('button', { name: 'Turn Send back the restless' }).click();
         const sheet = await settled(page);
         await expect(sheet.locator('.dialog__title .embers')).toHaveCount(0);
         await expect(sheet.locator('.thing-popup__left')).toHaveText(/^\s*2 of 2 left today$/);
