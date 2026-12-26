@@ -5,9 +5,10 @@
 //   A1. In the Player tab's Abilities book (99-P10) the page of an ability with uses is its entry in the book format:
 //       sub-headings, the list, the book table, "Uses per day" with its embers beside it and no other words (Francis,
 //       2026-12-23), the source with the ability's own page, and ✕, which closes the book. A screen reader hears the count.
-//   A2. On today's page the embers mark a use and the rings give one back, and the line follows at once.
+//   A2. On that page the embers mark a use and the rings give one back; the line follows at once and the book stays open.
 //   A3. A link in it opens the thing's own entry over it, and closing that comes back to the ability.
-//   A4. The same ability opened from the full sheet, which keeps its own form, says the same words, with the same embers.
+//   A4. The same ability opened from the full sheet, which keeps its own form, says the same words, with the same embers,
+//       to read only.
 //   A5. An ability without uses, on its page in the same book, draws the table its setting holds and no Uses line.
 //   A6. A picked trait's power, on the full sheet, has its embers too, and says when they come back.
 //   A7. A link to a thing this player's read of the setting lacks is its label, with nothing to tap.
@@ -91,7 +92,7 @@ describe('an ability in book format on the Player tab (72-B2)', () => {
     expect(sheet.querySelectorAll('.book-list li')).toHaveLength(3);
     expect(within(sheet).getByRole('table', { name: 'Quelling' })).toBeTruthy();
     expect(usesLine(sheet)).toEqual({ words: ['Uses per day'], marks: ['ember', 'ring', 'ring'] });
-    expect(within(sheet).getByText('1 of 3 left').className).toBe('visually-hidden');
+    expect(within(sheet).getByRole('group', { name: `${QUELL}: 1 of 3 left` })).toBeTruthy();
     expect(sheet.querySelector('.book-source')?.textContent).toBe('Fen sample, Lantern Warden, p. 22');
     const book = within(screen.getByRole('dialog', { name: 'Abilities' }));
     await user.click(book.getByRole('button', { name: 'Back to Abilities' }));
@@ -100,18 +101,15 @@ describe('an ability in book format on the Player tab (72-B2)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  // Purpose A2: the rings give a use back and the embers mark one, the line with them. On today's page: the new one has
-  // nothing that gives a use back (#1848's status, for the join and #1850).
+  // Purpose A2: the rings give a use back and the embers mark one, the line with them, and the book stays open.
   it('gives a use back by its rings and marks one by its embers', async () => {
-    window.history.replaceState(null, '', '/');
     const user = await openPlayer();
-    const list = await screen.findByRole('region', { name: 'Abilities and traits' });
-    await user.click(await within(list).findByRole('button', { name: new RegExp(`^${QUELL}`) }));
-    const sheet = await screen.findByRole('dialog', { name: QUELL });
-    await user.click(within(sheet).getByRole('button', { name: `Give back a use of ${QUELL}` }));
-    await waitFor(() => expect(usesLine(screen.getByRole('dialog', { name: QUELL })).marks).toEqual(['ember', 'ember', 'ring']));
-    await user.click(within(screen.getByRole('dialog', { name: QUELL })).getByRole('button', { name: `Use ${QUELL}` }));
-    await waitFor(() => expect(usesLine(screen.getByRole('dialog', { name: QUELL })).marks).toEqual(['ember', 'ring', 'ring']));
+    await openPage(user, QUELL);
+    await user.click(within(bookPage()).getByRole('button', { name: `Give back a use of ${QUELL}` }));
+    await waitFor(() => expect(usesLine(bookPage()).marks).toEqual(['ember', 'ember', 'ring']));
+    await user.click(within(bookPage()).getByRole('button', { name: `Use ${QUELL}` }));
+    await waitFor(() => expect(usesLine(bookPage()).marks).toEqual(['ember', 'ring', 'ring']));
+    expect(within(bookPage()).getByRole('heading', { name: QUELL })).toBeTruthy();
   });
 
   // Purpose A3: the link opens the thing's entry over the ability; closing it leaves the ability open.
@@ -151,6 +149,7 @@ describe('the same ability on the full sheet (72-B2)', () => {
     await user.click(within(abilities).getByRole('button', { name: new RegExp(`^${QUELL}`) }));
     const sheet = await screen.findByRole('dialog', { name: QUELL });
     expect(usesLine(sheet).marks).toEqual(['ember', 'ring', 'ring']);
+    expect(within(sheet).queryByRole('button', { name: new RegExp(QUELL) })).toBeNull();
     expect(within(sheet).getByText('1 of 3 left').className).toBe('visually-hidden');
     expect(within(sheet).getByText('Uses per day')).toBeTruthy();
     expect(within(sheet).getByText('What answers')).toBeTruthy();

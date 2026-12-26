@@ -79,6 +79,7 @@ import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
 import { KeptTab, ShownOnly } from './player/KeptTab.tsx';
 import { playerFigures } from './player/playerFigures.ts';
 import { CampaignGone, CatchingUpSay, PlayerStateLine, useCatchingUpSay } from './player/PlayerStates.tsx';
+import { BookUses } from './playerPage/abilityUses.tsx';
 import { ExperienceSheet } from './playerPage/ExperienceSheet.tsx';
 import { PlayerPage, type PlayerPageData } from './playerPage/PlayerPage.tsx';
 import { MessagesItem } from './playerPage/PlayerPageHeader.tsx';
@@ -1120,7 +1121,7 @@ export function PlayerScreen({
                     asPlayer: !!view,
                     onCoinChanged: sheetChanged,
                   },
-                  sheet: { ...sheetProps, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) },
+                  sheet: { ...sheetProps, usesOnPage: play ? (of) => <BookUses db={db} user={user} character={character} play={play} onChanged={() => playChanged()} {...of} /> : undefined, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) },
                   readAgain,
                   onOpenScene: goToScene,
                   onOpenPack: () => select('pack'),
