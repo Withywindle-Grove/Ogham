@@ -4,7 +4,7 @@
 // database's functions (supabase/migrations/…_dec_6b_purse_commands.sql), which check who is asking, keep every
 // purse at zero or more, and log each change (Undo puts it back while nothing has changed since).
 //   purse.add     the GM gives coin to a character's purse or the stash; a player adds coin to their own approved
-//                 character's (PLT10, #1825), and the GM gets a note (addedNotes.ts)
+//                 character's while it lives (PLT10, #1825), and the GM gets a note (addedNotes.ts)
 //   purse.remove  the GM takes coin from either, out of play
 //   purse.spend   a player spends from their own character's purse (it leaves play; a few words on what for)
 //   purse.give    a player gives from their own character's purse to another character or to the stash
@@ -41,6 +41,8 @@ export type PurseRef = Pick<CarrierRef, 'campaignId' | 'actorId' | 'locationId' 
   approval?: string;
   /** The character's kind, where it matters: a player adds coin to their character's purse, not a hireling's. Left out, a character. */
   kind?: string;
+  /** The character is dead: its player adds no coin to its purse. Left out, it is not. */
+  dead?: boolean;
 };
 
 /** As the database has it: coin goes only to an approved character (or the stash). */
@@ -173,7 +175,7 @@ export const addCoin = defineCommand({
   name: 'purse.add',
   describe: addCoinSentence,
   target: (input: { to: PurseRef; coins: Coins; names?: CoinNames }) => input.to,
-  allowed: (user, to) => (isGm(user, to.campaignId) ? !othersDraft(user, to) : owns(user, to) && (to.kind ?? 'pc') === 'pc'),
+  allowed: (user, to) => (isGm(user, to.campaignId) ? !othersDraft(user, to) : owns(user, to) && (to.kind ?? 'pc') === 'pc' && !to.dead),
   wrote: onPurse,
   run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);

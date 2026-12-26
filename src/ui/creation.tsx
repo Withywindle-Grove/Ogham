@@ -792,6 +792,12 @@ export function PickRow({
   );
 }
 
+/** Words with each "3-in-6" in them kept on one line: a browser may break a line at its hyphens (PR 2201's review). */
+export function WholeOdds({ text }: { text: string }) {
+  const parts = plainLinks(text).split(/(\d+-in-\d+)/);
+  return <>{parts.map((part, i) => (i % 2 === 1 ? <span key={i} className="book-line__odds">{part}</span> : part))}</>;
+}
+
 /** One heading of an entry (ct-2): its words, bullet lines "name — effect", or chips that open another entry. */
 export interface EntrySection {
   label: string;
@@ -864,7 +870,7 @@ export function BookBody({ tagline, lead, description, headings, onChip, tableOf
         <Fragment key={h.label}>
           {(h.text || h.lines) && !h.content && (
             <p className="book-line">
-              <span className="book-label">{h.label}</span> {h.text && plainLinks(h.text)}
+              <span className="book-label">{h.label}</span> {h.text && <WholeOdds text={h.text} />}
             </p>
           )}
           {h.content && (

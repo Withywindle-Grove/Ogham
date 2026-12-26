@@ -93,13 +93,15 @@
   text-align: center;
 }
 
+/* Its words and figures stay whole, so a narrow column never breaks "900" in two on a phone (PR 2201's review): a table
+   too wide moves in its box. */
 .rule-text__table th,
 .rule-text__table td {
   padding: var(--space-1) var(--space-2);
   text-align: start;
   vertical-align: top;
   border-block-end: var(--line-hair) solid var(--rule);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* A table drawn from a table entry (pp-9): its die and its ranges ("1–2", "d6") never break inside, so a long result

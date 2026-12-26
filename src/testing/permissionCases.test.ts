@@ -67,6 +67,7 @@ const world: CaseWorld = {
   ash: character('actor-ash', 'playerB', 'approved'),
   freshCompany: async () => 'company-fresh',
   freshCharacter: async (owner, approval, archived) => character('actor-fresh', owner, approval, archived),
+  freshDead: async () => ({ ...character('actor-dead', 'playerA', 'approved'), dead: true }),
   freshInvite: async () => ({ id: 'invite-fresh', code: 'ABCD2345' }),
   freshField: async () => ({ id: 'field-fresh', campaignId, key: 'fresh' }),
   freshChange: async (by) => ({ campaignId, eventId: 'event-fresh', authorUserId: users[by].id }),
@@ -93,7 +94,11 @@ const world: CaseWorld = {
         ? { campaignId, actorId: 'actor-archived', locationId: null, ownerUserId: users.playerA.id, archived: true, downOrDead: false }
         : on === 'pip'
           ? { campaignId, actorId: 'actor-pip', locationId: null, ownerUserId: users.playerA.id, archived: false, kind: 'hireling', downOrDead: false }
-          : { ...carriers[on], downOrDead: false },
+          : on === 'dead'
+            ? { campaignId, actorId: 'actor-dead', locationId: null, ownerUserId: users.playerA.id, archived: false, dead: true, downOrDead: true }
+            : on === 'draft'
+              ? { campaignId, actorId: 'actor-draft', locationId: null, ownerUserId: users.playerA.id, archived: false, approval: 'draft', downOrDead: false }
+              : { ...carriers[on], downOrDead: false },
   freshAddedNote: async () => ({ campaignId, playerUserId: users.playerA.id, through: 7 }),
   freshCompanyInvitation: async () => 'invitation-fresh',
   clockOf: async (id) => ({ id: `clock-${id}`, campaignId: id, seconds: 0, version: 1 }),

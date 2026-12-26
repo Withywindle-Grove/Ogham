@@ -149,7 +149,10 @@ for (const size of SIZES) {
         await closePopup(page);
         expect(await marks(await openLeft(page, pinned, 'Lamp oil can'))).toEqual(['ember', 'ember', 'ring', 'ring']);
         await closePopup(page);
-        expect(await marks(await openLeft(page, pinned, LONG))).toEqual(['ember×999']);
+        const many = await openLeft(page, pinned, LONG);
+        expect(await marks(many)).toEqual(['ember×999']);
+        // The marks' figure and the words' own do not run together (PR 2201's review).
+        expect(await seen(many)).toBe('×999, 999 of 999 doses');
         await clean(page, size.width);
         await page.screenshot({ path: `test-results/layout-screens/91-F5-embers-messy-popup-${size.name}-${scheme}.png` });
       });

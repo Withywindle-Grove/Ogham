@@ -2,16 +2,19 @@
 // The left of the new Player tab (#1835; docs/specs/player-tab.md, PLT3, PLT1), as a player uses it on the app's own page:
 // what stands there, what a row says, what its button does, and the player's order. Its layout is
 // tests/layout/playerPageLeft.spec.ts's. Invented names only (hard rule 2).
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
+import { updateCampaign } from '../../core/campaignCommands.ts';
+import { runCommand } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER, type P1Head } from '../../testing/layoutP1Character.ts';
 import { addLeft, ITEM_POWER, TURNING, type LeftFlag } from '../../testing/layoutPlayerLeft.ts';
 import { openTab } from '../../testing/playerTabs.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
+import { createAppRegistry } from '../commandRegistry.ts';
 
 vi.mock('../services.ts', async () => {
   const { createAppRegistry } = await import('../commandRegistry.ts');
@@ -206,6 +209,33 @@ describe('what a row does', () => {
     await opens(document.querySelector('.player-page .weapon-tile')!, /Reed spear/);
     await opens(within(document.querySelector<HTMLElement>('.player-tiles__light')!).getByRole('button', { name: /^Storm lantern/ }), /Storm lantern/);
   });
+});
+
+// Purpose: when the GM changes only the campaign's own inventory setting, and no thing moves, the left of an open page
+// follows it: the campaign counted no load, and once the GM counts coins a give says the taker is over the limit
+// (PR 2201's review, PT-8).
+it('follows the GM’s inventory setting when nothing else changes', async () => {
+  const campaign = () => world.tables.campaigns.find((c) => c.name === P1_CAMPAIGN)!;
+  const user = await open({ left: 'ten', change: () => {
+    campaign().settings = { encumbrance: { mode: 'none' } };
+    lineOf('line-left-oil').weight_coin = 5000;
+    world.addCharacter(campaign().id as string, 'Moss', { ownerId: gm, approval: 'approved' });
+  } });
+  // No give comes before the GM's change: the thing moved would have the settings read again by itself.
+  world.signInAs(gm);
+  await act(async () => {
+    const done = await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign().id as string]: 'gm' } }, updateCampaign, { campaignId: campaign().id as string, settings: { encumbrance: { mode: 'coin' } } });
+    expect(done.ok).toBe(true);
+  });
+  world.signInAs(sam);
+  // The log's own wait before a reload, and the read.
+  await act(async () => void (await new Promise((done) => setTimeout(done, 700))));
+  await user.click(tap('Heron oil'));
+  await user.click(within(await screen.findByRole('dialog', { name: /Heron oil/ })).getByRole('button', { name: /^Give/ }));
+  const give = within(await screen.findByRole('dialog', { name: /^Give / }));
+  await user.click(give.getByRole('radio', { name: /^Moss/ }));
+  await user.click(give.getByRole('button', { name: 'Give' }));
+  expect((await screen.findByText('Gave Heron oil to Moss')).closest('.toast')!.textContent).toContain('Over the limit');
 });
 
 describe('the player’s own order', () => {

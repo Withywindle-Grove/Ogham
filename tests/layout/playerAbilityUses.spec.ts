@@ -9,6 +9,7 @@
 //   3. Why a tap was refused opens over the book, by the mark, in its own form.
 //   4. The first use ever, which makes the character's play row, says so in a toast with Undo; Undo gives it back and
 //      the book stays open.
+//   5. In the pinned ability's own pop-up no word or figure of a 40-row table breaks in two ("900 to 924").
 // Each is saved as a picture.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -109,6 +110,34 @@ for (const scheme of SCHEMES) {
           await expect(book.locator('.use-dots')).toHaveText('×1×998');
         });
       }
+
+      // Purpose 5: the words' own rects are read, not the cell's box.
+      test('a long table’s figures stay whole in the pinned ability’s pop-up', async ({ page }) => {
+        await page.goto('/layout.html?as=player&new=player&p1=abilitybookmessy');
+        await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+        await page.getByRole('region', { name: 'Pinned' }).locator('.hand-row__open').filter({ hasText: LONG_QUELL }).click();
+        const popup = page.getByRole('dialog', { name: LONG_QUELL });
+        const table = popup.locator('.rule-text__table');
+        await expect(table).toBeVisible();
+        await waitForSettled(page, 'the pop-up');
+        const broken = await table.evaluate((el) => {
+          const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          const found: string[] = [];
+          for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+            for (const word of (node.textContent ?? '').matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(node, word.index);
+              range.setEnd(node, word.index + word[0].length);
+              if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) found.push(word[0]);
+            }
+          }
+          return found;
+        });
+        expect(broken).toEqual([]);
+        expect(await layoutProblems(page)).toEqual([]);
+        await table.getByText('900 to 924').scrollIntoViewIfNeeded();
+        await save(page, `ability-popup-table-${at}`);
+      });
 
       // Purpose 3.
       test('a refused tap says why over the book', async ({ page }) => {

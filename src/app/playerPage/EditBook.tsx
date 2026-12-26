@@ -119,7 +119,7 @@ function Book({ db, user, points: setup, waiting, onSaved, onClose, ...reads }: 
         return result.message;
       }
       setMoved(null);
-      void pointsToast(toast, { db, user, campaignId: character.campaignId, command: movePoints.name, target: result.target, text: doneWords(setup, saved, now, figurePercent), onUndone: onSaved });
+      pointsToast(toast, { db, user, campaignId: character.campaignId, command: movePoints.name, target: result.target, text: doneWords(setup, saved, now, figurePercent), onUndone: onSaved });
     }
     // The words in one change, then each field in its own, as the form saves them. What is saved is no longer typed.
     const words = edits.filter(({ row }) => row.kind !== 'field');
@@ -245,12 +245,12 @@ function Details({ part, level, setting, nameTables, rows, typed, onType, onLimi
     if (given === undefined || given === null || !words) return [];
     const saved = row.typed === '' ? given : wholeFigure(String(row.typed));
     if (saved === null || (row.value !== String(row.typed) && row.value !== words(saved))) return [];
-    return [{ row, given, words, saved }];
+    return [{ row, given, words: row.percent?.of ?? words, saved }];
   });
   const boxes = rows.filter((row) => !steps.some((s) => s.row === row));
   const fields = boxes.flatMap((row) => (row.field ? [{ row, field: { ...row.field, group: '', hidden: false } }] : []));
   // What the sheet shows, under a box that does not hold it.
-  const help = Object.fromEntries(fields.flatMap(({ row, field }) => (row.part === 'Figures' && row.value && row.value !== String(row.typed) ? [[field.key, { hint: `The sheet shows ${row.value}.` }]] : [])));
+  const help = Object.fromEntries(fields.flatMap(({ row, field }) => (row.part === 'Figures' && row.value && row.value !== String(row.typed) ? [[field.key, { hint: `The sheet shows ${row.percent?.now ?? row.value}.` }]] : [])));
   const words = boxes.filter((row) => !row.field);
   return (
     <div className={rows.length === 1 && rows[0]!.label === part ? 'edit-book__details edit-book__details--alone' : 'edit-book__details'}>

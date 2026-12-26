@@ -3,8 +3,8 @@
 // scenarios (src/testing/scenarios/movePoints.scenario.ts) hold the database's reading against it. The copies, checked by
 // the function-lineage check:
 // mirrors: private.points_problem from 20261230000050_ptb_1826_move_points.sql
-// mirrors: private.guard_expertise from 20261230000050_ptb_1826_move_points.sql
-// mirrors: public.move_skill_points from 20261230000050_ptb_1826_move_points.sql
+// mirrors: private.guard_expertise from 20261230000120_ptb_2201_review_fixes.sql
+// mirrors: public.move_skill_points from 20261230000120_ptb_2201_review_fixes.sql
 import { STALE, STALE_CODE } from '../../core/commands.ts';
 import { classSkillCodes, pointsAllowed, pointsRule, pointsSpent, pointsToBest, skillDirection, type Expertise } from '../../modules/characters/expertise.ts';
 

@@ -1167,7 +1167,7 @@ export function inventoryOf(
  * A carrier with a name to show ("Ash", "Party Stash"). `kind` (what a character, hireling or animal is) and
  * `portraitAssetId` are the Give sheet's; the campaign store's rows carry no portrait, so there it is left out.
  */
-export type NamedCarrier = CarrierRef & { name: string; kind?: string; portraitAssetId?: string | null };
+export type NamedCarrier = CarrierRef & { name: string; kind?: string; dead?: boolean; portraitAssetId?: string | null };
 
 /** Who can carry things in a campaign: approved characters still in play, and the Party stash. */
 export async function loadCarriers(db: Db, campaignId: string): Promise<NamedCarrier[] | null> {
@@ -1190,7 +1190,7 @@ export function carriersOf(
 ): NamedCarrier[] {
   const carrying = actors.filter((a) => (a.approval === undefined || a.approval === 'approved') && a.status !== 'archived');
   return [
-    ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name, ...(a.kind ? { kind: a.kind } : {}), ...(a.portrait_asset_id ? { portraitAssetId: a.portrait_asset_id } : {}) })),
+    ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name, ...(a.kind ? { kind: a.kind } : {}), ...(a.status === 'dead' ? { dead: true } : {}), ...(a.portrait_asset_id ? { portraitAssetId: a.portrait_asset_id } : {}) })),
     ...places.map((l) => ({ campaignId, actorId: null, locationId: l.id, ownerUserId: null, archived: false, name: shownPlaceName(l.name) })),
   ];
 }

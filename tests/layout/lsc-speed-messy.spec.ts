@@ -4,7 +4,7 @@
 // 2026-12-22): the speed out of a fight on the tile, the one in a fight in its pop-up. Purposes:
 //   1. The tile's figure stays whole, on one line and inside its tile, at 1180, 1024 and 375, at the token's 36 px, and
 //      the page has no sideways scroll. Its unit stays whole too; at 375 it goes under the figure.
-//   2. The tile's pop-up says the speed in a fight.
+//   2. The tile's pop-up says the speed in a fight, and writes 9,999 with its comma.
 //   3. A phone's full sheet still has both speeds in two boxes: side by side, the same size (30 px), no figure or unit
 //      on two lines, no box wider than its room.
 // Named pictures go to test-results/layout-screens for sitting C, beside 91-S2s: the tile at 1180 (light and dark),
@@ -60,7 +60,11 @@ for (const { width, height, scheme } of CASES) {
       expect(await layoutProblems(page)).toEqual([]);
       await movement.screenshot({ path: shot(`lsc5-91-S2s-app-${width}-${scheme}`) });
       await tile.click();
-      await expect(page.getByRole('dialog', { name: 'Movement' })).toContainText('In a fight: 999 paces.');
+      const sheet = page.getByRole('dialog', { name: 'Movement' });
+      await expect(sheet).toContainText('In a fight: 999 paces.');
+      // Its lines write the figure as the tile does, with the comma (PR 2201's review).
+      await expect(sheet).toContainText('9,999');
+      await expect(sheet).not.toContainText(/\d{4}/);
       expect(await layoutProblems(page)).toEqual([]);
     });
 
