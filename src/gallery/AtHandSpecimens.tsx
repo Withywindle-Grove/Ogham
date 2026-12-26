@@ -305,12 +305,12 @@ export function AtHandSpecimens({ Specimen }: { Specimen: (props: { name: string
           <ModeSheet preview weaponName="Reed bow" state={EMPTY_STATE} lines={[BOW_LINE]} actorId={DORN.actorId} weaponDamage="1d6" onPick={() => undefined} onClose={() => undefined} />
         </BookPopUpScope.Provider>
       </Specimen>
-      <Specimen name="The At hand pop-up on the Player tab (tfh-1, tfh-2, tfh-4; page M2, frame M2l), under the book's red heading (tfb-1, row C8): a weapon in hand, not pinned; the Attack view, the empty star, then Give to…, Put in…, Hide from At hand and Drop with their icons">
+      <Specimen name="The At hand pop-up on the Player tab (tfh-1, tfh-2, tfh-4; page M2, frame M2l), under the book's red heading (tfb-1, row C8): a weapon in hand, not pinned; the Attack view, the empty star, then Give to… and Drop with their icons">
         <BookPopUpScope.Provider value>
           <Popup item={SPEAR_IN_HAND} top={<AttackView figure="+2, 1d6+1" rolls={SPEAR_ROLLS} rules={['Melee']} spend={null} />} />
         </BookPopUpScope.Provider>
       </Specimen>
-      <Specimen name="The At hand pop-up, a pinned bow not in hand (frame M2m): the star filled, the range, Fire one, no Hide from At hand">
+      <Specimen name="The At hand pop-up, a pinned bow not in hand (frame M2m): the star filled, the range, Fire one">
         <BookPopUpScope.Provider value>
           <Popup item={BOW_AT_HAND} top={<AttackView figure="+0, 1d6" rolls={BOW_ROLLS} range={attackRange(BOW_LINE.details, null)} rules={attackRules(BOW_LINE.details, null)} spend={{ label: 'Fire one, 17 left after', run: () => undefined }} />} />
         </BookPopUpScope.Provider>

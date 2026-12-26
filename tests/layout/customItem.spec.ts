@@ -1,5 +1,5 @@
 // The custom item's form (#1884; docs/specs/pack-tab.md, PKT10; page 100, frames 100-P23 and 100-Q23, approved
-// 2026-12-22), the app's own screen on the layout page, from today's Pack tab, in light and dark. In plain words:
+// 2026-12-22), the app's own screen on the layout page, opened from Add item, in light and dark. In plain words:
 //   1. 100-P23, 100-Q23: the name's box on the ✕'s line and no title; six types in one row on a tablet, three and three on
 //      a phone; every box and stepper of the panel at one right edge; what stands under the name ends where its box ends.
 //   2. Each type's own field shows in the panel and breaks nothing.
@@ -25,10 +25,11 @@ const form = (page: Page) => page.getByRole('dialog', { name: 'Custom item' });
 
 /** `?coin=1`: the setting names coins, bits worth 1. */
 async function openForm(page: Page, query = 'lr7=1&lr9=1&coin=1', campaign = /The Drowned Marches/) {
-  await page.goto(`/layout.html?as=player&${query}`);
+  await page.goto(`/layout.html?as=player&new=pack&${query}`);
   await page.getByRole('button', { name: campaign }).click();
   await openTab(page, 'Pack');
-  await page.getByRole('button', { name: 'Make an item' }).click();
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await page.getByRole('dialog', { name: 'Add item' }).getByRole('button', { name: 'Custom item' }).click();
   await expect(form(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -178,11 +179,12 @@ for (const scheme of ['light', 'dark'] as const) {
     test.use({ viewport: { width: 1180, height: 820 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
     test('from the GM’s view of a pack', async ({ page }) => {
-      await page.goto('/layout.html?as=gm&lr7=1&lr9=1&coin=1');
+      await page.goto('/layout.html?as=gm&new=pack&lr7=1&lr9=1&coin=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Players');
       await page.getByRole('button', { name: 'Open Wren of the Lantern Wardens’ pack' }).click();
-      await page.getByRole('button', { name: 'Make an item' }).click();
+      await page.getByRole('button', { name: 'Add item' }).click();
+      await page.getByRole('dialog', { name: 'Add item' }).getByRole('button', { name: 'Custom item' }).click();
       await expect(form(page)).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await save(page, `custom-item-gm-1180-${scheme}`);

@@ -2599,7 +2599,7 @@ export function PlayerCampaign({
   const [showList, setShowList] = useState(opening === 'list');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(opening === 'rules');
-  // On a landscape tablet the full sheet sits beside the Player screen; HP changes refresh it.
+  // HP changes on the Player screen refresh the sheet it hosts.
   const wide = useWide();
   const [sheetRefresh, setSheetRefresh] = useState(0);
   const [givenAt, setGivenAt] = useState<ReadonlyMap<string, string>>(new Map());
@@ -2784,7 +2784,7 @@ export function PlayerCampaign({
   ));
   const campaignItems = (
     <>
-      {active && !wide && (
+      {active && (
         <MenuItem icon="sheet" onClick={() => go('sheet')}>
           Full character sheet
         </MenuItem>
@@ -2892,7 +2892,7 @@ export function PlayerCampaign({
     );
   }
 
-  if (active && !showList && sheetOpen && !wide) {
+  if (active && !showList && sheetOpen) {
     return wrap(
       <CharacterSheet
         db={db}

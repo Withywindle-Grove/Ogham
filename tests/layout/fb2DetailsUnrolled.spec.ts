@@ -42,7 +42,7 @@ for (const size of SIZES) {
       await details.screenshot({ path: `test-results/layout-screens/fb-2-details-unrolled-${size.name}-${size.scheme}.png` });
     });
 
-    // The phone opens the full sheet from the menu; a tablet held sideways has no row for it.
+    // The full sheet, on a phone alone: one code draws the section at every size.
     if (size.name === 'phone') test(`2. the full sheet's Details and backstory shows Weight alone (${size.name}, ${size.scheme})`, async ({ page }) => {
       await openCharacter(page);
       await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();

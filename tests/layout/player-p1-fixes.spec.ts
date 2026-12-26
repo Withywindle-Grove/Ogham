@@ -7,7 +7,7 @@
 // The two fixes of the same approval (`dec-13-p1-fixes`):
 //   5. (The "Full character sheet" heading's size: the heading left the Player tab, tfr-4; its test went on Francis's yes
 //      of 20 Nov 2026.)
-//   6. Off the Player screen the Pack tab's row names take the folio heading weight, as page 85 draws them (85-A1), and
+//   6. Off the Player screen the Pack tab's row names take the book's bold, as page 100 draws them (100-P1), and
 //      the full sheet's own page keeps the book's regular weight (opened from the menu's "Full character sheet"; the tab's row is gone, tfr-5), whose bar keeps its page
 //      heading.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -15,8 +15,8 @@ import { test } from '../fails.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 import { openTab } from './playerTabs.ts';
 
-async function openPlayer(page: Page) {
-  await page.goto('/layout.html?as=player&p1=1');
+async function openPlayer(page: Page, flags = '') {
+  await page.goto(`/layout.html?as=player&p1=1${flags}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
@@ -53,9 +53,9 @@ async function nameWeight(row: Locator) {
   });
 }
 
-test('the Pack tab’s row names are in the folio heading weight, as page 85 draws them; the full sheet’s own page keeps the regular weight', async ({ page }) => {
+test('the Pack tab’s row names are in the book’s bold, as page 100 draws them; the full sheet’s own page keeps the regular weight', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await openPlayer(page);
+  await openPlayer(page, '&new=pack');
   // The full sheet's own page (from the menu): its bar keeps the page's heading, and its skill rows stay regular.
   await openFullSheetFromMenu(page);
   const skills = page.getByRole('region', { name: 'Skills' });
@@ -64,18 +64,15 @@ test('the Pack tab’s row names are in the folio heading weight, as page 85 dra
   await expect(page.locator('.sheet__pane-title')).toHaveCount(0);
   const onPage = await nameWeight(skills.locator('.list-row').filter({ hasText: /^Hark/ }));
   expect(onPage.weight).toBe(onPage.regular);
-  // The Pack tab's rows: the list's folio heading weight, as page 85 draws them (85-A1, approved 2026-12-10; fix B of
-  // PR 1053), which replaces page 08's book bold (PK1, PK6; K29) on the Pack tab.
+  // The Pack tab's rows: the book's bold (100-P1, approved 2026-12-22), which replaces page 85's folio heading weight.
   await page.getByRole('button', { name: /^Back to / }).first().click();
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
   await openTab(page, 'Pack');
-  // The shown tab's row (the Player tab stays drawn, hidden, with At hand's own: SB-5).
-  const knife = page.locator('.pack__item:visible').filter({ hasText: /^Eel knife/ }).first();
-  const name = knife.locator(NAME).first();
+  const name = page.locator('.pack-page .thing-row__name').filter({ hasText: /^Eel knife/ }).first();
   await expect(name).toBeVisible();
-  const onPack = await name.evaluate((el) => ({ weight: getComputedStyle(el).fontWeight, folio: getComputedStyle(el).getPropertyValue('--weight-folio-heading').trim() }));
-  expect(onPack.folio).toBe('600');
-  expect(onPack.weight).toBe(onPack.folio);
+  const onPack = await name.evaluate((el) => ({ weight: getComputedStyle(el).fontWeight, bold: getComputedStyle(el).getPropertyValue('--weight-book-name').trim() }));
+  expect(onPack.bold).toBe('700');
+  expect(onPack.weight).toBe(onPack.bold);
 });
 
 // tf-A5 (the test feedback of 19 Nov 2026, item 11): the experience bar is the experience over the next level's figure,

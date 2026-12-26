@@ -145,9 +145,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // On a wide screen nothing opens the full sheet's own page yet: #1850's second part does, and takes this `.fails` away.
-      const check = size.width >= 1024 ? test.fails : test;
-      check('only read, from the full sheet’s Movement', async ({ page }) => {
+      test('only read, from the full sheet’s Movement', async ({ page }) => {
         await page.goto('/layout.html?as=player&p1=four&packPage=limit');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
         await openFullSheetFromMenu(page);

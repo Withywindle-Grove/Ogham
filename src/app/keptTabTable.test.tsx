@@ -344,12 +344,13 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
   {
     name: 'the bar’s Notices is still there and still answers after the Party Stash opens and closes',
     setUp: () => {
+      window.history.replaceState(null, '', '/?new=pack');
       askMaxHp();
     },
     hidden: async (user) => {
       await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
-      await screen.findByRole('region', { name: 'Party Stash' });
-      await user.click(screen.getByRole('button', { name: /’s pack$/ }));
+      const stash = await screen.findByRole('dialog', { name: 'Party Stash' });
+      await user.click(within(stash).getByRole('button', { name: 'Close' }));
       await screen.findByRole('button', { name: /^Party Stash/ });
       await waitFor(() => expect(barNotices()).toBeTruthy(), { timeout: 2000 });
       await tapNotices(user);

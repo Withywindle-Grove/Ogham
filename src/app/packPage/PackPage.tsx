@@ -37,6 +37,7 @@ import { AtOnce } from '../tapShown.tsx';
 import { PackBagTile, PackPlaceTile } from './PackPlace.tsx';
 import { PackTopRow } from './PackTopRow.tsx';
 import { PartyStash } from './PartyStash.tsx';
+import { useEyeStays } from './useEyeStays.ts';
 import { usePackCoin } from './usePackCoin.tsx';
 import './PackPage.css';
 
@@ -111,6 +112,12 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, stashOpe
     place.current?.querySelector('.pack__new')?.closest('li')?.scrollIntoView?.({ block: 'center' });
     onToNew();
   }, [toNew, ready, onToNew]);
+  // The finds and the pack are two reads: a find counts again once its row is in the pack.
+  const inPack = new Set(pack?.lines.map((l) => l.id));
+  const findsKey = finds
+    .map((e) => [e.kind === 'thing' ? [e.lineId, e.arrived, e.lineId !== null && inPack.has(e.lineId)] : [e.purseId, JSON.stringify(e.coins)], e.takenBack !== null].join(':'))
+    .join('|');
+  useEyeStays(place, findsKey);
 
   if (!left.answered || (pack && !coin.answered)) return <p role="status">Opening…</p>;
   const mine = pack?.carriers.find((c) => c.actorId === carrierId) ?? null;

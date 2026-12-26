@@ -73,6 +73,7 @@ for (const scheme of SCHEMES) {
 
       // Purpose 3.
       test('long names, 0 and 999, and larger text', async ({ page }) => {
+        test.setTimeout(90_000); // eight pictures and six axe runs
         for (const text of ['normal', 'larger'] as const) {
           await page.addInitScript((value) => (value === 'larger' ? localStorage.setItem('grimoire.textSize', value) : undefined), text);
           const book = await openDetails(page, 'long');

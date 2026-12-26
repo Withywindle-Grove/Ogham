@@ -347,11 +347,12 @@ describe('the view (C15b; M3c, M3d, M3j, M3k)', () => {
 
 describe('keyboard focus in the view (audit fix 3)', () => {
   it("a door on the Players row puts focus on the view's heading, the character's name", async () => {
+    window.history.replaceState(null, '', '/?new=player&new=pack');
     const user = await openPlayers();
     await user.click(screen.getByRole('button', { name: "Open Wren’s pack" }));
-    // A tablet's Menu bar reads the character's name on every tab (mpd-1).
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('Wren'));
-    expect(document.activeElement?.classList.contains('top-row__title')).toBe(true);
+    // The Pack page draws no name in its bar either (#1887): its heading is only heard.
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^Wren/));
+    expect(document.activeElement?.classList.contains('visually-hidden')).toBe(true);
     await user.click(screen.getByRole('button', { name: '‹ Players' }));
     await user.click(await screen.findByRole('button', { name: "View Wren’s sheet" }));
     // The Player tab's page draws no name in its bar: the heading there is only heard, and holds focus once the page is in.

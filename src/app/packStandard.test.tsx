@@ -45,7 +45,7 @@ beforeEach(() => {
   localStorage.removeItem('grimoire.lastPlace');
   window.history.replaceState(null, '', '/');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-  marks = watchMarks('section.pack, [role="dialog"], .toast');
+  marks = watchMarks('section.pack, .pack-top, .pack-page, [role="dialog"], .toast');
 });
 
 afterEach(() => {
@@ -125,11 +125,21 @@ async function openPack(): Promise<User> {
   return user;
 }
 
+/** The new Pack page (#1873), then a thing's pop-up on it (#1875). */
+async function openNewPack(): Promise<User> {
+  window.history.replaceState(null, '', '/?new=pack');
+  return openPack();
+}
+async function openThing(user: User, name: string) {
+  await user.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }));
+  return within(await screen.findByRole('dialog', { name }));
+}
+
 const pack = () => screen.getByRole('region', { name: 'Wren’s pack' });
 const line = (name: string) => world.tables.inventory_lines.find((l) => l.name === name);
 
 describe('the Pack on the standard (plan m5b-players-screens-standard C)', () => {
-  it('draws no middle dot, angle quote or plain ▲: the list, the folds, the waiting card, an item’s sheet and its toasts', async () => {
+  it('draws no middle dot, angle quote or plain ▲: the places, a thing that waits, a thing’s pop-up, its toasts and the stash', async () => {
     fenWorld([
       { name: 'Lantern', extra: { equipped: true, item_data: { slot: 'hand' } } },
       { name: 'Torch', extra: { qty: 6, stack: 6 } },
@@ -138,47 +148,38 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
       { name: 'Silver ewer', stash: true },
       { name: 'Strange key', extra: { approval: 'pending' } },
     ]);
-    const user = await openPack();
-    await user.click(screen.getByRole('button', { name: /^Lantern/ }));
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: /^Glow wand/ }));
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: /waiting for the GM/ }));
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    // The Heaviest tile's rows (LR-6) and their sheets too.
-    await user.click(screen.getByRole('button', { name: /^Heaviest: Coil of rope/ }));
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
-    await user.click(screen.getByRole('button', { name: 'Drop' }));
+    const user = await openNewPack();
+    for (const name of ['Lantern', 'Torch', 'Glow wand', 'Strange key']) {
+      await user.click((await openThing(user, name)).getByRole('button', { name: 'Close' }));
+    }
+    await user.click((await openThing(user, 'Coil of rope')).getByRole('button', { name: 'Drop Coil of rope' }));
     await screen.findByText('Dropped Coil of rope');
-    // The stash's own screen (K11), opened from its row on the Pack.
+    // The Party Stash (#1881), opened from its tile on the Pack.
     await user.click(screen.getByRole('button', { name: /^Party Stash/ }));
     await screen.findByRole('button', { name: /^Silver ewer/ });
     expect([...marks!.found]).toEqual([]);
   });
 
-  it('the bar carries the title on the Pack tab; the Pack keeps its heading for screen readers only', async () => {
+  it('the portrait says whose pack it is, with no title in the bar; the heading is for screen readers only', async () => {
     fenWorld([{ name: 'Coil of rope' }]);
-    await openPack();
-    // On a tablet the Menu bar's title is the character's on every tab (mpd-1): Wren has no kindred or title here.
-    expect(document.querySelector('.top-row__title')!.textContent).toBe('Wren');
+    await openNewPack();
+    // The new page has the portrait in the title's place (100-P1).
+    expect(document.querySelector('.top-row__title')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Wren, open the Player tab' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Wren’s pack' }).className).toBe('visually-hidden');
   });
 
-  // A name ending in "s" takes a bare apostrophe in the Pack's heading, its region's name and the bar: "Wardens’ pack",
-  // never "Wardens’s pack" (Home One audit of #50 round 3, finding 1).
-  it('a name ending in "s" reads "Wren of the Lantern Wardens’ pack" in the heading and the region', async () => {
+  // A name ending in "s" takes a bare apostrophe in the Pack's heading: "Wardens’ pack", never "Wardens’s pack" (Home One
+  // audit of #50 round 3, finding 1).
+  it('a name ending in "s" reads "Wren of the Lantern Wardens’ pack" in the heading', async () => {
+    window.history.replaceState(null, '', '/?new=pack');
     fenWorld([{ name: 'Coil of rope' }]);
     world.tables.actors.find((a) => a.id === wren)!.name = 'Wren of the Lantern Wardens';
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Pack');
-    const words = 'Wren of the Lantern Wardens’ pack';
-    expect(await screen.findByRole('heading', { name: words })).toBeTruthy();
-    expect(screen.getByRole('region', { name: words })).toBeTruthy();
-    // The Menu bar (a tablet, mpd-1) reads the character's name on every tab; the phone's bar keeps "<name>’s pack".
-    expect(document.querySelector('.top-row__title')!.textContent).toBe('Wren of the Lantern Wardens');
+    expect(await screen.findByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeTruthy();
   });
 
   it('puts the Load and movement tile with its bar first, before any group', async () => {
@@ -255,9 +256,8 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
   // Purpose (#711): the drop toast's Undo brings back the rope it dropped, not a lamp dropped after it.
   it('Undo on the rope’s drop leaves a later drop of another thing as it is', async () => {
     fenWorld([{ name: 'Coil of rope' }, { name: 'Hooded lamp' }]);
-    const user = await openPack();
-    await user.click(screen.getByRole('button', { name: /^Coil of rope/ }));
-    await user.click(screen.getByRole('button', { name: 'Drop' }));
+    const user = await openNewPack();
+    await user.click((await openThing(user, 'Coil of rope')).getByRole('button', { name: 'Drop Coil of rope' }));
     expect(await screen.findByText('Dropped Coil of rope')).toBeTruthy();
     // Meanwhile the same player drops the lamp (another row, the same kind of change), after the rope.
     const { runCommand } = await import('../core/commands.ts');
@@ -339,8 +339,8 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
   // shows it, so no toast; the log keeps its Undo.
   it('use one up: Fire counts a stack down by one, logged, and the row shows it with no toast', async () => {
     fenWorld([{ name: 'Reed arrows', extra: { pinned: true, category: 'ammunition', qty: 18, stack: 20 } }]);
-    const user = await openPack();
-    await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Fire Reed arrows' }));
+    const user = await openNewPack();
+    await user.click((await openThing(user, 'Reed arrows')).getByRole('button', { name: 'Fire Reed arrows' }));
     await waitFor(() => expect(line('Reed arrows')).toMatchObject({ qty: 17 }));
     // Its own command, item.use (Design on #552), never a drop.
     expect(world.tables.events.some((e) => e.type === 'item.use')).toBe(true);
@@ -357,8 +357,8 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
       { name: 'Reed arrows', extra: { pinned: true, category: 'ammunition', qty: 1, stack: 20 } },
       { name: 'Bog darts', extra: { pinned: true, category: 'ammunition', qty: 9, stack: 20 } },
     ]);
-    const user = await openPack();
-    await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Fire Reed arrows' }));
+    const user = await openNewPack();
+    await user.click((await openThing(user, 'Reed arrows')).getByRole('button', { name: 'Fire Reed arrows' }));
     await waitFor(() => expect(line('Reed arrows')).toBeUndefined());
     expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy();
     // Meanwhile the same player uses a dart (another row, the same kind of change), after the arrow.
@@ -376,8 +376,8 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
 
   it('use one up: drinking the last draught takes it out of play, the log keeps a copy, and Undo brings it back', async () => {
     fenWorld([{ name: 'Moss draught', extra: { pinned: true, category: 'potion' } }]);
-    const user = await openPack();
-    await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Drink Moss draught' }));
+    const user = await openNewPack();
+    await user.click((await openThing(user, 'Moss draught')).getByRole('button', { name: 'Drink Moss draught' }));
     await waitFor(() => expect(line('Moss draught')).toBeUndefined());
     // Hard rule 4: the line is deleted and the log keeps a copy.
     const gone = world.tables.events.find((e) => e.type === 'item.use' && e.after === null);

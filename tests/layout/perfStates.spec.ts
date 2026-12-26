@@ -75,7 +75,7 @@ for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.name}, ${scheme}`, () => {
       test(`${tablet ? 'C1, C2' : 'P3, P3t'}: catching up on the Pack, then its sentence`, async ({ page }) => {
-        await open(page, size.width, size.height, scheme, 'live', '&coin=1');
+        await open(page, size.width, size.height, scheme, 'live', '&new=pack&coin=1');
         // The Player tab finishes its first open before Pack is tapped, or its "Opening…" stays hidden in the page.
         await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
         await openTab(page, 'Pack');
@@ -87,9 +87,13 @@ for (const size of SIZES) {
         await readsFromNow(page, 'hold');
         const pill = page.getByRole('button', { name: 'Catching up…' });
         await expect(pill).toBeVisible();
-        // In the header: before its icons on a tablet; on a phone in the title's place, and the list does not move.
+        // In the header: before ⋯ on a tablet; on a phone in the bar's middle, and the list does not move.
         await expect(page.locator('.top-row').getByRole('button', { name: 'Catching up…' })).toBeVisible();
-        if (tablet) await expect(page.locator('.top-row__end > .top-row__pill:first-child')).toBeVisible();
+        if (tablet) {
+          const more = (await page.locator('.top-row').getByRole('button', { name: 'Character options' }).boundingBox())!;
+          const at = (await pill.boundingBox())!;
+          expect(at.x + at.width).toBeLessThanOrEqual(more.x);
+        }
         else {
           await expect(page.locator('.top-row__title')).toHaveCount(0);
           expect((await page.locator('.player__pane').boundingBox())?.y).toBe(first?.y);

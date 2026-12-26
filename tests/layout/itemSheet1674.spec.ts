@@ -162,10 +162,10 @@ for (const size of SIZES) {
       // spark and no eye; the longest name fits.
       test('a player’s sheet of the item, once shown', async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
-        await page.goto('/layout.html?as=player&placePage=wreck&session=running&magicItem=messy&magicShown=1');
+        await page.goto('/layout.html?as=player&new=pack&placePage=wreck&session=running&magicItem=messy&magicShown=1');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await openTab(page, 'Pack');
-        await page.locator('.pack__list').getByText(LONG).first().click();
+        await page.locator('.pack-page .thing-row').getByText(LONG).first().click();
         const sheet = page.getByRole('dialog', { name: LONG });
         await expect(sheet.getByText('Once a day, the holder breathes water for one turn.')).toBeVisible();
         await expect(sheet).not.toContainText('The holder can never swim.');
@@ -177,17 +177,17 @@ for (const size of SIZES) {
       // Purpose: the GM's sheet of the item someone carries has the same rows and eyes.
       test('the GM’s sheet of the carried item has the eyes', async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
-        await page.goto('/layout.html?as=gm&placePage=wreck&session=running&magicItem=1&magicShown=1');
+        await page.goto('/layout.html?as=gm&new=pack&placePage=wreck&session=running&magicItem=1&magicShown=1');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await page.getByRole('button', { name: /^Wren/ }).first().click();
         await openTab(page, 'Pack');
-        await page.locator('.pack__list').getByText('Tideglass dagger').first().click();
+        await page.locator('.pack-page .thing-row').getByText('Tideglass dagger').first().click();
         const sheet = page.getByRole('dialog', { name: 'Tideglass dagger' });
         await expectEyes(sheet, 4);
         // Said once, in the rows with the eyes, which begin at the sheet's own edge.
         await expect(sheet.getByText('+1 to hit and damage.')).toHaveCount(1);
-        const type = (await sheet.getByText('Type', { exact: true }).boundingBox())!;
-        expect(Math.abs((await sheet.locator('.magic-rows__row').first().boundingBox())!.x - type.x)).toBeLessThan(2);
+        const edge = (await sheet.getByRole('group', { name: 'Move Tideglass dagger to' }).boundingBox())!;
+        expect(Math.abs((await sheet.locator('.magic-rows__row').first().boundingBox())!.x - edge.x)).toBeLessThan(2);
         await page.evaluate(() => document.fonts.ready);
         await drawn(page, 'gm-carried', size.width, scheme);
       });
