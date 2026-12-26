@@ -1,0 +1,2 @@
+- 2026-12-26 — [ui] #2144: the replaced parts of the old Magic tab leave the app: the Patron mask with `--glow-disfavoured` and `--mask-ink`, the Spell level, the rest sheets' foot, and the entry's own act at its foot. `--glow-favoured` stays, because the GM's favoured switch glows with it — Nothing draws the others (MGT14, mgt-25, mgt-44).
+- 2026-12-26 — [ui] Page 84's pictures are replaced by page 104, but for 84-N3 (Reduced spellcasting) and 84-I1 (pins At hand) — Those two screens are still built from them (#2144).

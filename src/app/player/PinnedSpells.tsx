@@ -13,8 +13,10 @@ import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
 import { chooseIn } from '../chooseWords.ts';
 import { SpellSheet, useCast } from '../MagicTab.tsx';
+import type { ServedPatron } from '../patronStandingRead.ts';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
+import { unreadCastWords, withheldCastWords } from '../withheldWords.ts';
 import { diceFace, type RollFace } from '../WeaponInHand.tsx';
 
 /** What the Player screen hands the pinned spells (Player sitting piece 2). */
@@ -26,12 +28,14 @@ export interface PinnedSpellsInput {
   onChanged: () => void;
   /** The campaign's time units, for the length of a light a cast starts (MG6); null or missing: a cast lights nothing. */
   lightUnits?: TimeUnits | null;
+  /** The caster's patron and what it withholds, as the screen read it (`useServedPatron`). */
+  served: ServedPatron;
 }
 
 /**
  * A pinned spell's state line (frame M4g; psb-5): "Ready, 1 of 2 left" while ready today, every level together
  * (psb-6), "Ready, 0 of 2 left" with none left; "Not ready today" for a spell in the book not ready today. The Magic tab's
- * words (ruled 2026-11-28, "6b"): its "N of M left" count (ReadySpellRow) and its "ready today". An always-ready glimmer
+ * words (ruled 2026-11-28, "6b"): its "N of M left" count and its "ready today". An always-ready glimmer
  * with no uses a day reads "At will", the tab's word, with no count (sitting C, M6).
  */
 const pinnedSpellState = (block: PinnedSpellBlock) => (!block.ready ? 'Not ready today' : block.atWill ? 'At will' : `Ready, ${block.left} of ${block.times} left`);
@@ -45,13 +49,14 @@ function cantCastWords(block: PinnedSpellBlock, name: string, choosesAtOnce: boo
 /**
  * The pinned spells as At hand shows them, in the pins' order (`pinnedSpellBlocks`): a spell pin is live while the
  * spell is ready today or in the caster's book (Prepare's candidates: a book caster's book, any other caster's list).
+ * Cast passes over the levels the patron withholds (`served`).
  */
-export function pinnedSpellsOf({ setting, figures, character, play }: Omit<PinnedSpellsInput, 'onChanged'>) {
+export function pinnedSpellsOf({ setting, figures, character, play, served }: Omit<PinnedSpellsInput, 'onChanged'>) {
   if (!play.pins.some((p) => p.kind === 'spell')) return [];
   const source = prepareSource(setting, figures, character);
   const bookLevel = (spell: string) => [...source.candidates].find(([, ids]) => ids.includes(spell))?.[0] ?? null;
   // An always-ready glimmer reads through the cantrip group, as on the Magic tab (MG3; review finding 2).
-  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
+  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips, served.withheld).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
 }
 
 type PinnedSpellsProps = PinnedSpellsInput & { db: Db; user: CurrentUser; blocks: ReturnType<typeof pinnedSpellsOf> };
@@ -81,6 +86,7 @@ export function usePinnedSpells({
   onChanged,
   blocks,
   lightUnits = null,
+  served,
   moves,
 }: PinnedSpellsProps & {
   /** What ends a spell's pop-up: its moves in the player's order (the Player tab's left, #1835). */
@@ -89,7 +95,7 @@ export function usePinnedSpells({
   const [open, setOpen] = useState<string | null>(null);
   const blocked = useBlockedSheet();
   const facts = spellFacts(setting, figures, character);
-  const castNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
+  const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits });
   const choiceOf = (b: (typeof blocks)[number]) => facts.choiceOf(b.spell, b.readAt, facts.packSpells.has(b.spell));
   const shown = open ? blocks.find((b) => b.spell === open) : undefined;
   // The caster chip's colour, for the embers (loop 9a, RC-5; mt-23).
@@ -99,6 +105,11 @@ export function usePinnedSpells({
   function cast(b: (typeof blocks)[number], { reversed = false, fromBlock = false }: { reversed?: boolean; fromBlock?: boolean } = {}) {
     const name = choiceOf(b).name;
     const level = b.ready ? b.castLevel : null;
+    if (b.ready && b.withheld !== undefined) return blocked.explain(`Can't cast ${name}`, withheldCastWords(setting, served.patron, b.withheld).join(' '));
+    if (b.ready && b.unread) {
+      if (served.standing === null) served.again();
+      return blocked.explain(`Can't cast ${name}`, unreadCastWords(setting, served.patron, served.standing).join(' '));
+    }
     if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play), chooseIn(castingKindOf(figures.klass))));
     // A reversible spell whose way is chosen at the cast asks which way first, on its sheet (G-250; 84-F1).
     if (fromBlock && facts.packSpells.has(b.spell) && facts.reverseOf(b.spell)?.at === 'cast') return setOpen(b.spell);
@@ -161,8 +172,9 @@ export function usePinnedSpells({
 }
 
 /**
- * The entry of the spell whose cast lit the light (the magic loop, MG6; SB-9; frame 68-F1), opened by the light's name
- * At hand: the Magic tab's own spell sheet, read at the spell's level in the caster's book, to read (Cast stays
+ * A spell to read: the entry of the one whose cast lit the light (the magic loop, MG6; SB-9; frame 68-F1), opened by the
+ * light's name At hand, or of the one a note's link names (`SpellLinksContext`, #2143): the Magic tab's own spell sheet, read
+ * at the spell's level in the caster's book, to read (Cast stays
  * on the Magic tab and the pinned spells).
  */
 export function LightSpellSheet({ db, user, input, spell, onClose }: { db: Db; user: CurrentUser; input: PinnedSpellsInput; spell: string; onClose: () => void }) {

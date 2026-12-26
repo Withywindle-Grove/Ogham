@@ -1,5 +1,5 @@
 // The magic rules as an open book (specs/magic-tab.md, MGT13; page 104, frames 104-G1, G2, Q18, Q19, the tablet approved
-// by Francis 2026-12-23), opened from the Magic tab's own "Magic rules" button, in a real browser. Purposes, each a
+// by Francis 2026-12-23), opened from the Magic tab's Spellcasting tile (#2141), in a real browser. Purposes, each a
 // plain sentence:
 //   1. At 1440, 1180, 1024 and 820 px, light and dark, the contents stand at the left and the caster's own section is
 //      open beside them; a mage and a cleric each find their own sections; the book is no larger than drawn.
@@ -26,7 +26,7 @@ for (const size of SIZES) {
         const others = kind === 'arcane' ? 'Praying for spells' : 'Memorising spells';
 
         test(`1-2. the rules for ${kind === 'arcane' ? 'a mage' : 'a cleric'} (${at})`, async ({ page }) => {
-          const book = await openBook(page, 'Magic rules', { scheme, kind });
+          const book = await openBook(page, 'rules', { scheme, kind });
           const contents = book.getByRole('navigation', { name: 'Contents' });
           await expect(contents.getByRole('button', { name: own })).toBeVisible();
           await expect(contents.getByRole('button', { name: others })).toHaveCount(0);
@@ -56,7 +56,7 @@ for (const size of SIZES) {
       }
 
       test(`3. a heading with no words, a sub-heading, a second pack (${at})`, async ({ page }) => {
-        const book = await openBook(page, 'Magic rules', { scheme });
+        const book = await openBook(page, 'rules', { scheme });
         const contents = book.getByRole('navigation', { name: 'Contents' });
         const [head, sub] = [contents.getByRole('button', { name: 'What a spell does' }), contents.getByRole('button', { name: 'Range' })];
         const left = (el: Element) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft);
@@ -71,7 +71,7 @@ for (const size of SIZES) {
 
       for (const larger of phone ? [false, true] : [false]) {
         test(`4. messy data${larger ? ', larger text' : ''} (${at})`, async ({ page }) => {
-          const book = await openBook(page, 'Magic rules', { scheme, world: 'messy', larger });
+          const book = await openBook(page, 'rules', { scheme, world: 'messy', larger });
           const contents = book.getByRole('navigation', { name: 'Contents' });
           await sound(page, book);
           await contents.getByRole('button', { name: /^Lanterns, wards/ }).click();
@@ -85,9 +85,9 @@ for (const size of SIZES) {
   }
 }
 
-// Purpose (4): a book of thirty sections, opened at a list after them, shows that list's name in the contents.
+// Purpose (4): a book of thirty sections shows the name of the section it opens at in the contents.
 test('4. the section that is read is in sight in long contents (1180 px, light)', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
-  const book = await openBook(page, 'Spell lists', { world: 'messy' });
-  await expect(book.getByRole('navigation', { name: 'Contents' }).getByRole('button', { name: 'Lamp lore' })).toBeInViewport({ ratio: 1 });
+  const book = await openBook(page, 'rules', { world: 'messy' });
+  await expect(book.getByRole('navigation', { name: 'Contents' }).locator('[aria-current="true"]')).toBeInViewport({ ratio: 1 });
 });

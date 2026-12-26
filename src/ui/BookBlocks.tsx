@@ -3,6 +3,8 @@
 // heading is the book's sub-heading, a lead-in a labelled line, a table the Book table, a list the book's list, and a
 // link the reader can open the Link in text. No look of its own: each part is the one the entry's other lines use. The
 // blocks have no box round them, so the card spaces them as it spaces its own lines.
+// A lead-in that ends as a sentence ("A lost book.") is a special case, and one with no stop ("When") a label: the open
+// book draws the two apart (`book-line--case`; 104-G1).
 import { Fragment } from 'react';
 import { blocksOfRead, type TableOf } from '../modules/expedition/placeRules.ts';
 import { plainLinks, type LinkMark } from '../modules/library/linkMarks.ts';
@@ -62,8 +64,11 @@ export function BookBlocks({ text, tableOf, links, ownRow }: { text: RuleTextBlo
         return <h3 className="book-subhead">{plainLinks(block.text)}</h3>;
       case 'lead':
         return (
-          <p className="book-line">
-            <span className="book-label">{plainLinks(block.lead)}</span> <BookWords text={block.text} links={links} />
+          <p className={/[.!?]$/.test(plainLinks(block.lead).trim()) ? 'book-line book-line--case' : 'book-line'}>
+            <span className="book-label">
+              <BookWords text={block.lead} links={links} />
+            </span>{' '}
+            <BookWords text={block.text} links={links} />
           </p>
         );
       case 'p':

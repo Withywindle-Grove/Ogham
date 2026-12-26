@@ -78,11 +78,7 @@
   --map-wave: #4c6c77;
   --map-pit: #5b5348;
   --map-pit-edge: #e9e1cf;
-  /* the patron's masks (loop 9b, MP-5; 84-N1, 84-N1b): the face and its glow, gold favoured, violet disfavoured; the
-     features in the mask's own ink. The same in light and dark: they are painted on the mask */
-  --glow-favoured: #e6ba66;
-  --glow-disfavoured: #9c8beb;
-  --mask-ink: #2a2118;
+  --glow-favoured: #e6ba66; /* the favoured switch's track and its glow (84-N2b), the same in light and dark */
   /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
   --accent-1: #e9e1dd;
   --accent-2: #d0bcb6;
@@ -119,6 +115,10 @@
      edge and never words; the pale band behind an open book's headings */
   --disfavour: #a81c1c;
   --open-book-band: #d9e8d3;
+  /* the icon on a washed Memorise or Pray tile (#2141; page 104): the wash takes 3:1 from the plain tones */
+  --washed-arcane: #1f4f86;
+  --washed-divine: #8a5a0c;
+  --washed-disfavour: var(--disfavour);
   /* the six spell books' covers, each with its shaded edge, their gold symbol, their brass and their leaves (104-D7,
      104-D10): the same in light and dark. scripts/draw-book-covers.mjs draws the pictures from these */
   --cover-moss: #5d6f5b;
@@ -251,11 +251,15 @@
      On the Player tab a pop-up fits its content between the two. */
   --popup-width-min: 440px;
   --popup-width-max: 720px;
+  --who-goes-on-width: 592px; /* the party that a spell goes on (104-H1): the pop-up is 640 px */
   --popup-width-list: 800px; /* the GM's list of statuses (97-G77): its time row on one line */
   /* The Open book (page 104, 104-G1 to G3; MGT13): its size, and where the fold between its two pages lies. */
   --open-book-width: 1000px;
   --open-book-height: 640px;
   --open-book-fold: 264px;
+  /* The same book with words on both pages (104-F1): its size; its fold is in the middle. */
+  --open-pages-width: 1148px;
+  --open-pages-height: 788px;
   /* The widest centred card (the picture pop-up, mc-43). */
   --card-widest: 1120px;
   /* A place in town's left column in two columns (the picture, then the keeper's box; page 19 TW2), scaled with the
@@ -266,6 +270,15 @@
   /* The spell books' pop-up (page 104, 104-D1, D2): one book in one column, two or more in two. */
   --spell-book-width: 520px;
   --spell-books-width: 880px;
+  /* Memorise and Pray (104-C1 to C5): the pop-up, and the height of a level's tile. */
+  --spell-levels-width: 760px;
+  --spell-level-tile: 76px;
+  --patron-form-width: 640px; /* the GM's form for a patron (104-F7) */
+  /* Copy a spell (104-D6, D7, Q11): the list, the roll, and a book with its cover. */
+  --copy-list-width: 720px;
+  --copy-roll-width: 640px;
+  --copy-book-width: 150px;
+  --copy-book-width-phone: 110px;
 
   /* Tap targets */
   --tap: 44px;
@@ -276,9 +289,7 @@
   /* A button across its tile (Memorise, Pray, Spellbook; magic-bento-18-dec, page 84, 84-R1): never wider than this, which
      binds only on a PC. */
   --tile-button-max: 320px;
-  /* A row's own big button (Cast, Turn; magic-bento-18-dec, 84-R1): 128 px wide, and at least 96 px on a phone (84-RP1). */
-  --row-button-width: 128px;
-  --row-button-width-phone: 96px;
+  --prepared-cast-width: calc(112px * var(--text-scale, 1)); /* Cast on a prepared spell (104-A1, #2141) */
   --tab-bar: 62px;
   /* A Scene fact tile's narrowest (S4): its icon, padding and a 20 px value such as "On every move", whole on one line;
      scaled with the device's text size. */
@@ -338,6 +349,13 @@
   --map-tile-height-phone: calc(180px * var(--text-scale, 1)); /* a map tile on a phone (97-H2, 97-Q2) */
   --tile-icon: calc(56px * var(--text-scale, 1));
   --tile-icon-phone: calc(40px * var(--text-scale, 1));
+  /* the Magic tab's row of a portrait and its tiles (#2141; 104-A1, 104-Q1) */
+  --caster-portrait-column: 128px;
+  --caster-portrait: 104px;
+  --caster-portrait-phone: 68px;
+  --caster-tile-height: calc(112px * var(--text-scale, 1));
+  --caster-tile-height-phone: calc(76px * var(--text-scale, 1));
+  --caster-tile-icon-phone: calc(32px * var(--text-scale, 1));
   --time-diagram-height: 54px;
   --time-diagram-width: 440px; /* at its widest */
   --scene-menu-width: 300px; /* the card of the Scene's ⋯ (97-G2) */
@@ -386,6 +404,10 @@
     --book-subhead: var(--muted);
     --book-band: #36312a;
     --open-book-band: #2c3a2a;
+    /* the icon on a washed Memorise or Pray tile (#2141) */
+    --washed-arcane: #9cc8ff;
+    --washed-divine: var(--light-glow);
+    --washed-disfavour: #ff7a6c;
     --open-book-fold-line: var(--rule);
     --scrim: rgb(0 0 0 / 55%);
     /* a level the app draws (crosshatch-maps CM2, #1861; page 98): one dark ground for the GM and the players */
@@ -503,6 +525,10 @@
   --book-subhead: var(--muted);
   --book-band: #36312a;
   --open-book-band: #2c3a2a;
+  /* the icon on a washed Memorise or Pray tile (#2141) */
+  --washed-arcane: #9cc8ff;
+  --washed-divine: var(--light-glow);
+  --washed-disfavour: #ff7a6c;
   --open-book-fold-line: var(--rule);
   --scrim: rgb(0 0 0 / 55%);
   /* a level the app draws (crosshatch-maps CM2, #1861; page 98): one dark ground for the GM and the players */

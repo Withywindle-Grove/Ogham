@@ -96,6 +96,7 @@ import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { DOWN_RING, headStatusList, ringView } from './statusRings.ts';
 import { searchDone } from '../ui/searchDone.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import './Statuses.css';
 
 /** The most rings the Player screen's head draws, on every width; with more, "+N" beside them (ps-5). */
@@ -803,8 +804,8 @@ function StatusSheet({
             )}
           </ol>
         )}
-        {rules && <p className="status-sheet__rules">{rules}</p>}
-        {status.note && status.note !== rules && <p className="status-sheet__rules">{status.note}</p>}
+        {rules && <p className="status-sheet__rules">{plainLinks(rules)}</p>}
+        {status.note && status.note !== rules && <p className="status-sheet__rules">{plainLinks(status.note)}</p>}
         {truth && onEye && (
           <SecretPartsGroup
             truth={truth}
@@ -1203,7 +1204,7 @@ export function AddStatusSheet({
           <RowSymbol of={c} />
           <span className="add-status__words" id={`add-status-${c.id}`}>
             <span className="add-status__row-name">{c.name}</span>
-            {c.note && <span className="add-status__effect">{c.note}</span>}
+            {c.note && <span className="add-status__effect">{plainLinks(c.note)}</span>}
             {levels && <span className="add-status__effect">{levels}</span>}
             {/* KG-5 (P-4; frame 83-1): a secret condition says what players will read, with the closed eye. */}
             {seen && (

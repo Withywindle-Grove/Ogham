@@ -278,7 +278,7 @@ describe('the icon set (ds-6)', () => {
       'secret-book': 'Delapouite', pentacle: 'Skoll', 'fire-shrine': 'Delapouite', oni: 'Delapouite', dolmen: 'Delapouite', erlenmeyer: 'Lorc', 'wizard-staff': 'Lorc',
       eel: 'Delapouite', footprint: 'Lorc', heron: 'Caro Asercion', lungs: 'Delapouite', 'rope-coil': 'Delapouite', 'lantern-flame': 'Lorc',
       'shambling-zombie': 'Delapouite', 'candle-flame': 'Lorc', drowning: 'Lorc',
-      'linden-leaf': 'Lorc', flame: 'Carl Olsen', mountains: 'Lorc', 'third-eye': 'Lorc', 'book-key': 'Sbed',
+      'linden-leaf': 'Lorc', flame: 'Carl Olsen', mountains: 'Lorc', 'third-eye': 'Lorc', 'book-key': 'Sbed', 'book-open': 'Lorc',
     } as const;
     for (const [name, author] of Object.entries(picked) as [keyof typeof picked, string][]) {
       expect(ICON_SET[name].author.name, name).toBe(author);

@@ -68,6 +68,8 @@ export interface PatronWords {
   word: string;
   /** The name of its disfavour, as the link to its rule says it: "Deity disfavour", "Disfavour". */
   disfavour: string;
+  /** The reference panel that holds that rule; '' where the kind names none. */
+  disfavourRuleId: string;
   icons: { favoured: SetIconName | 'calf'; disfavoured: SetIconName };
   /** The label of its realm. */
   realm: string;
@@ -92,6 +94,7 @@ export function patronWordsOf(from: PatronWordsFrom | null, patron: { kind: stri
     said: kind.tile.toLowerCase(),
     word: kind.word,
     disfavour: kind.disfavour.label,
+    disfavourRuleId: kind.disfavour.ruleId,
     icons: { favoured: kind.icons.favoured ?? 'calf', disfavoured: kind.icons.disfavoured ?? 'oni' },
     realm: kind.realmLabel || 'Realm',
     symbol: (kind.symbolItemId && entryByRef(from?.all, 'item', kind.symbolItemId)?.name) || 'Holy symbol',
@@ -136,6 +139,13 @@ function usageAt(usage: unknown, level: number): PowerLimit | null {
     .sort((a, b) => Number(b.level) - Number(a.level));
   const times = whole(usage.times) ? usage.times : rows[0]?.times;
   return whole(times) ? { per: text(usage.per), times } : null;
+}
+
+/** Whether a power has begun at `level`: false only where its `usage` goes by level and the first row is a later one. */
+export function powerStarted(usage: unknown, level: number): boolean {
+  if (!isRecord(usage) || whole(usage.times)) return true;
+  const levels = records(usage.byLevel).flatMap((row) => (whole(row.level) && whole(row.times) ? [row.level] : []));
+  return levels.length === 0 || levels.some((at) => at <= level);
 }
 
 /**

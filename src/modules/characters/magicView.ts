@@ -2,14 +2,16 @@
 // dec-8-magic-first-cut.md; mp-1 to mp-5, mp-20, mm-1, mm-4, mm-5; mockups magic/04-magic-tab and 06-prepare-and-rest).
 // Pure: each function takes a character's state (character_play, read by readPlay) and the pack's facts as arguments
 // and returns plain data, so the screens compose them and work nothing out themselves. No words: names, sentences and
-// the pop-up's text are the screens'. Built on piece A's state (magicState.ts: readySpells, nextReady, afterRest),
+// the pop-up's text are the screens'. Built on piece A's state (magicState.ts: readySpells, nextReady) and afterRest.ts,
 // never a second copy of it.
 //   magicTabLevels    the Magic tab's ready spells, by level (piece B)
 //   prepareView       Prepare: each level's slots and steppers, Same as yesterday, chosen and ready kept apart (piece C)
 //   restRows          the GM's rest prompt: who is listed and what a tick does (piece D)
 //   refillUses        the uses a rest or the new day gives back, by `uses.per` (piece D)
-import { afterRest, castKey, entryKey, nextReady, readySpells, type RestLimits } from './magicState.ts';
+import { afterRest, type RestLimits } from './afterRest.ts';
+import { castKey, entryKey, nextReady, readySpells } from './magicState.ts';
 import type { CantripGroup } from './firstSpells.ts';
+import type { PowerLimit } from '../library/magicTabFields.ts';
 import { preparedProblem, type CharacterPlay, type GroupRoom, type PreparedSpell } from './playState.ts';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -41,6 +43,8 @@ export interface MagicTabRow {
    * one; the cast passes it on to the database (SB-5). Absent everywhere else.
    */
   usesPerDay?: number;
+  /** A power of a class with no slots (#1998), and when its uses come back, in the pack's word; null with no limit. */
+  power?: { per: string | null };
   /** Memorised its reversed way (MP-2): a row of its own beside the normal way's, cast that way. Absent for the normal way. */
   reversed?: true;
 }
@@ -62,6 +66,8 @@ export interface MagicTabLevel {
 export interface TabCantrips {
   group: CantripGroup;
   book: readonly string[];
+  /** Set for the powers of a class with no slots (`powersOf`, #1998): each one's own limit, in the group's place. */
+  limits?: ReadonlyMap<string, PowerLimit | null>;
 }
 
 /**
@@ -94,7 +100,7 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
   const spellLevels = [...levels].sort(([a], [b]) => a - b).map(([level, rows]) => ({ level, slots: slots[level - 1] ?? 0, rows }));
   if (!cantrips) return spellLevels;
   // The cantrip group first, before the spell levels (mg-2).
-  const { group, book } = cantrips;
+  const { group, book, limits } = cantrips;
   if (group.ready === 'prepared') {
     const chosen = spellLevels.find((l) => l.level === group.level);
     // Nothing chosen: no empty group, as a spell level with nothing ready is not shown (MG2).
@@ -104,14 +110,16 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
   // Always ready: each book spell once, Cast offered, never crossed out (mg-10). With uses a day (MG3, 68-A4) a dot a
   // use, counted in the casts under "<level>:<spell>" as a ready spell's are; the last use crosses the row out until
   // the caster's rest clears the casts (SB-4). Without, a count kept for the log is never shown.
-  const uses = group.usesPerDay;
   const rows = [...new Set(book)].map((spell): MagicTabRow => {
-    if (uses === null) return { spell, level: group.level, inPack: inPack(spell), times: 1, cast: 0, left: 1, dots: [], offersCast: true, spent: false };
+    const limit = limits?.get(spell) ?? null;
+    const uses = limits ? (limit?.times ?? null) : group.usesPerDay;
+    const power = limits ? { power: { per: limit?.per ?? null } } : {};
+    if (uses === null) return { spell, level: group.level, inPack: inPack(spell), times: 1, cast: 0, left: 1, dots: [], offersCast: true, spent: false, ...power };
     const cast = Math.min(uses, play.spellsCast[castKey(group.level, spell)] ?? 0);
     const left = uses - cast;
-    return { spell, level: group.level, inPack: inPack(spell), times: uses, cast, left, dots: Array.from({ length: uses }, (_, i) => i >= left), offersCast: left > 0, spent: left === 0, usesPerDay: uses };
+    return { spell, level: group.level, inPack: inPack(spell), times: uses, cast, left, dots: Array.from({ length: uses }, (_, i) => i >= left), offersCast: left > 0, spent: left === 0, usesPerDay: uses, ...power };
   });
-  return rows.length > 0 ? [{ level: group.level, slots: uses ?? 0, rows, group: 'always' }, ...spellLevels] : spellLevels; // slots: M4
+  return rows.length > 0 ? [{ level: group.level, slots: group.usesPerDay ?? 0, rows, group: 'always' }, ...spellLevels] : spellLevels; // slots: M4
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -296,6 +304,8 @@ export interface UsesPower {
   uses: number;
   /** When its uses come back, as the pack says it (`LimitedAbility.refill`): "rest", "day", "week"… */
   refill: string;
+  /** Its spent uses are casts, under this key (a power picked from a list, `spentPowers`, #1998); absent: `usesSpent`. */
+  castKey?: string;
 }
 
 /** What comes back at a rest, or at the new day. */
@@ -349,7 +359,7 @@ export interface RestCharacter {
   play: Pick<CharacterPlay, 'prepared' | 'chosen' | 'spellsCast' | 'usesSpent'> & Partial<Pick<CharacterPlay, 'restedOnce'>>;
   /** Its spell slots a level (`slotsOf`). */
   slots: readonly number[];
-  /** What limits its rest (MP-2): the patron's penalty's cut levels, and whether an arcane caster's book is at hand. */
+  /** What limits its rest: the patron's penalty's cut levels (MP-2), and the spells of a lost book (#2204). */
   limits?: RestLimits;
   /** Its limited-use powers (the class's and kindred's `limitedAbilities`, and any trait's). */
   powers: readonly UsesPower[];
@@ -357,22 +367,22 @@ export interface RestCharacter {
 
 /**
  * The GM's rest prompt's rows (mp-5): each caster (slots, anything ready or chosen, or a glimmer cast today, a "0:" key,
- * whose uses a day return as the rest clears the casts, SB-4) and each character with a power whose uses return at a
+ * whose uses a day return as the rest clears the casts, SB-4; a power's cast is in `powers`) and each character with a power whose uses return at a
  * rest, in the order given; one with neither isn't listed. Per-day uses return to all at the new day (refillUses).
  */
 export function restRows(characters: readonly RestCharacter[]): RestRow[] {
   return characters.flatMap((c) => {
-    const caster = c.slots.some((n) => n > 0) || c.play.prepared.length > 0 || (c.play.chosen?.length ?? 0) > 0 || Object.keys(c.play.spellsCast).some((k) => k.startsWith('0:'));
+    const caster = c.slots.some((n) => n > 0) || c.play.prepared.length > 0 || (c.play.chosen?.length ?? 0) > 0 || Object.keys(c.play.spellsCast).some((k) => k.startsWith('0:') && !c.powers.some((p) => p.castKey === k));
     const restPowers = c.powers.filter((p) => perOf(p.refill) === 'rest' && p.uses > 0);
     if (!caster && restPowers.length === 0) return [];
-    const after = afterRest(c.play, c.limits);
+    const after = afterRest(c.play, c.limits, c.slots);
     return [
       {
         characterId: c.id,
         caster,
         becomeReady: caster ? countSpells(after.prepared) : [],
         castsCleared: caster ? { ...c.play.spellsCast } : {},
-        usesBack: restPowers.map((p) => ({ name: p.name, uses: p.uses, spent: Math.min(p.uses, c.play.usesSpent[p.name] ?? 0) })),
+        usesBack: restPowers.map((p) => ({ name: p.name, uses: p.uses, spent: Math.min(p.uses, (p.castKey ? c.play.spellsCast[p.castKey] : c.play.usesSpent[p.name]) ?? 0) })),
       },
     ];
   });

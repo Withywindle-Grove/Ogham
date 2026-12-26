@@ -37,7 +37,15 @@ const PACK = {
   format: 'tabletop-pack',
   formatVersion: 2,
   meta: { name: 'Fen Line Marks', version: '1.0.0' },
-  items: [LAMP, RING, { id: 'silver-key', name: 'Silver key', category: 'gear' }],
+  items: [
+    LAMP,
+    RING,
+    { id: 'silver-key', name: 'Silver key', category: 'gear' },
+    { id: 'lull-card', name: 'Card', category: 'gear', notes: 'Says [[spell:lull|the lull]].' },
+    { id: 'lost-card', name: 'Torn card', category: 'gear', notes: 'Says [[spell:lost-word|a lost word]].' },
+    { id: 'sealed-roll', name: 'Roll of the lull', category: 'gear', startsUnidentified: true, appearsAs: 'Old roll', looks: 'Marked [[spell:lull|with a word]].', notes: 'Says [[spell:lull|the lull]].' },
+  ],
+  spells: [{ id: 'lull', name: 'Lull', notes: 'All is still.' }],
   conditions: [ILL],
 };
 
@@ -88,6 +96,19 @@ export const scenarios: Scenario[] = [
       await ctx.as('gm', tellItem, { line, fact: 'power:1' });
       expect(await powers(), ctx.side).toEqual(['Burns for the monk', 'Sings at dusk']);
       await nothingInTheLog(ctx, campaignId);
+    },
+  },
+  {
+    says: 'an item line that names only a spell keeps its link mark; one that names a spell the players may not read holds its label and no id; an unidentified one that names a spell holds neither, nor does any log',
+    mirrors: { rule: 'private.line_links_open (supabase/migrations/20261230000060_mgt3_2143_spell_links.sql)', test: 'supabase/tests/mgt3-2143-spell-links.test.ts K6 and K7' },
+    async run(ctx) {
+      const { campaignId, packId, carrier } = await marked(ctx);
+      const dataOf = async (item: string) => (await stored(ctx, 'inventory_lines', (await give(ctx, packId, carrier, item)).id)).item_data;
+      expect(await dataOf('sealed-roll'), ctx.side).toMatchObject({ looks: 'Marked with a word.' });
+      for (const who of PLAYERS) expect(leaksIn((await logRead(ctx, who, campaignId)).all, ['spell:', 'lost-word']), `${who}'s log (${ctx.side})`).toEqual([]);
+      expect(await dataOf('lost-card'), ctx.side).toMatchObject({ notes: 'Says a lost word.' });
+      for (const who of PLAYERS) expect(leaksIn((await logRead(ctx, who, campaignId)).all, ['lost-word']), `${who}'s log (${ctx.side})`).toEqual([]);
+      expect(await dataOf('lull-card'), ctx.side).toMatchObject({ notes: 'Says [[spell:lull|the lull]].' });
     },
   },
   {

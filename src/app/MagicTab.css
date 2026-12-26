@@ -54,72 +54,76 @@
   text-align: end;
 }
 
-/* The Magic tab (loop 9a, RC-6; frames 84-A1, 84-B1, 84-P1): the bento at the left and the spells at the right, their
-   tops level, from a tablet's width; one column under it, the bento first (84-P1: two tiles across on a phone, the
-   tile grid's own rule). */
+/* The Magic tab (MGT6, #2141; page 104, 104-A1, 104-Q1): the portrait and its tiles, what is kept under them, then the
+   prepared spells, one under the other at every width. */
 .magic-tab {
   display: grid;
-  gap: var(--space-5);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
 }
 
-@media (min-width: 900px) {
-  .magic-tab {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-6);
+/* A wide screen's gap under the bar is 32 px; 104-A1 draws the row 12 px under it. */
+.player--wide .magic-tab {
+  margin-block-start: calc(var(--space-3) - var(--space-6));
+}
+
+/* A class with powers alone (104-A8): its one tile is as wide as one of four, not the whole row. On a phone, and for a
+   caster with Next rest under the row, the tile fills the row as it was built. */
+@media (min-width: 600px) {
+  .magic-tab:not(:has(> .magic-bento)) .raised-tile:nth-child(2):last-child {
+    max-inline-size: calc((100% - 3 * var(--space-3)) / 4);
   }
 }
 
-/* The levels' headings are for a screen reader only (#1133 B, M5; an at-will group's stays in sight): the first level's
-   rows start at the column's top, level with the bento's first tile (mt-13), unless an at-will heading comes first;
-   a level stands 12 px under the one before it. */
-.magic-tab__spells > .spell-level + .spell-level {
-  margin-top: var(--space-3);
+/* The portrait in the caster's glow (mgt-5): the round picture is the tap. */
+.caster-portrait {
+  --caster-glow: transparent;
+  --caster-ring: var(--control);
+  align-self: center;
+  justify-self: center;
+  inline-size: var(--caster-portrait);
+  block-size: var(--caster-portrait);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: 0 0 var(--space-5) var(--space-1) color-mix(in srgb, var(--caster-glow) 70%, transparent);
+  cursor: pointer;
 }
 
-/* The tile grid's Magic variant (mt-13): each value in the heading type at 24 px; tiles fill the gaps a tall tile
-   leaves, in reading order. */
-.magic-bento {
-  grid-auto-flow: row dense;
+.caster-portrait--arcane {
+  --caster-glow: var(--ember-arcane-glow);
+  --caster-ring: var(--ember-arcane);
 }
 
+.caster-portrait--divine {
+  --caster-glow: var(--ember-divine-glow);
+  --caster-ring: var(--ember-divine);
+}
+
+.caster-portrait > .portrait {
+  inline-size: 100%;
+  block-size: 100%;
+  border: var(--line-strong) solid var(--caster-ring);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+}
+
+@media (max-width: 599px) {
+  .caster-portrait {
+    inline-size: var(--caster-portrait-phone);
+    block-size: var(--caster-portrait-phone);
+    box-shadow: 0 0 var(--space-4) var(--space-1) color-mix(in srgb, var(--caster-glow) 70%, transparent);
+  }
+}
+
+/* The two tiles kept from the page before, on the tile grid: each value in the heading type at 24 px (mt-13). */
 .magic-bento .tile__figure {
   font-size: var(--text-24);
 }
 
-/* On a phone the half-width tiles' values are 20 px, as 84-P1 and 84-Q4 draw them (the tile grid's phone break). */
-@media (max-width: 599px) {
-  .magic-bento > .tile:not(.tile--phone-full) .tile__figure {
-    font-size: var(--text-20);
-  }
-}
-
-/* Magic rules and Spell lists: one button group across the column (la-4). */
-.magic-bento__rules {
-  grid-column: 1 / -1;
-}
-
-/* In memory today: a line a level, its words then its embers. */
-.magic-memory__levels {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  flex: 1;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.magic-memory__level {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  min-block-size: var(--tap);
-}
-
-/* A tile's button (Memorise, Pray, Spellbook) under its words, across the tile (F-043, F-077, F-080; 84-R1): 56 px
+/* A tile's button (Next rest's) under its words, across the tile (F-043, F-077, F-080; 84-R1): 56 px
    high, as wide as the tile's inside up to --tile-button-max (it binds only on a PC), at the tile's foot. */
 .magic-tile__actions {
   display: flex;
@@ -134,28 +138,6 @@
   font-size: var(--text-16);
 }
 
-/* Spell save top right and Next rest under it (F-080; 84-R1, 84-R2): from a tablet's width the two take the right
-   column, and the tiles after them fill the left one in reading order (the grid's dense flow). A phone keeps the
-   reading order, two by two (84-RP1, 84-RP2). */
-@media (min-width: 600px) {
-  .magic-bento > .magic-save,
-  .magic-bento > .magic-rest {
-    grid-column: 3 / span 2;
-  }
-}
-
-/* Spell save's figure (84-R1): the die's glyph, then the roll in short, its lead ("Roll d20:") in the accent. It wraps
-   on as many lines as it needs. */
-.magic-save__roll .die-glyph {
-  margin-inline-end: var(--space-1);
-  vertical-align: -0.1em;
-}
-
-.magic-save__lead {
-  color: var(--accent);
-  font-weight: inherit;
-}
-
 /* Same as today (84-R1, 84-R2): the built switch as Next rest's figure, its name in the figure's type, the track at the
    row's right. */
 .magic-rest > .tile__figure {
@@ -168,82 +150,10 @@
   font: inherit;
 }
 
-/* Cast on each spell row and Turn on Turn the undead (F-043; 84-R1, 84-R2): 56 px high and 128 px wide; on a phone at
-   least 96 px, their words' width where more (84-RP1). */
-.magic-tab__spells .list-row__action.stacked-button,
-.magic-turn__action > .stacked-button {
-  min-block-size: var(--tap-hp);
-  inline-size: var(--row-button-width);
-  font-size: var(--text-16);
-}
-
 @media (max-width: 599px) {
   .magic-tile__actions > .stacked-button {
     max-inline-size: none;
   }
-
-  .magic-tab__spells .list-row__action.stacked-button,
-  .magic-turn__action > .stacked-button {
-    inline-size: auto;
-    min-inline-size: var(--row-button-width-phone);
-  }
-}
-
-/* A tile that opens a rule (mt-14): the whole tile is the tap, its chevron at the label's right. */
-.magic-tile__tap {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  inline-size: 100%;
-  block-size: 100%;
-  min-block-size: var(--tap);
-  padding: var(--space-3);
-  border: 0;
-  border-radius: var(--radius-card);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-/* Next rest's label with its ⓘ at the right (#1133 B, M1), the ⓘ's 44 px reach kept out of the label's height. */
-.magic-tile__label-info {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.magic-tile__label-info .info-button {
-  margin-block: calc(var(--space-3) * -1);
-}
-
-.magic-tile__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  color: var(--muted);
-}
-
-/* Turn the undead (RC-9; 84-B1): across the bento, the tap at the left, Turn at the right (over
-   the tile's own column, so `.tile` in its class). */
-.tile.magic-turn {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.magic-turn__tap {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-
-.magic-turn__action {
-  display: flex;
-  flex: 0 0 auto;
-  padding-inline-end: var(--space-3);
 }
 
 /* The targets' die: its glyph before its name (la-12), kept together. */
@@ -253,59 +163,4 @@
   gap: var(--space-1);
   white-space: nowrap;
   vertical-align: middle;
-}
-
-/* The head (84-Q1 to 84-Q4): the caster chip and the class line in one row at the top left, across both columns. */
-.magic-head {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  min-block-size: var(--tap);
-  /* 84-Q1 to 84-Q4: 8 px under the bar (the screen's own 24 px gap above, less) and 16 px over the bento (the tab's own
-     gap under, less), so the bento starts where the frames draw it. */
-  margin-block: calc(var(--space-2) - var(--space-5)) calc(var(--space-4) - var(--space-5));
-}
-
-/* A wide screen's gap under the bar is 32 px. */
-.player--wide .magic-head {
-  margin-block-start: calc(var(--space-2) - var(--space-6));
-}
-
-/* From a tablet's width the tab's own gap is 32 px. */
-@media (min-width: 900px) {
-  .magic-head {
-    margin-block-end: calc(var(--space-4) - var(--space-6));
-  }
-}
-
-/* The caster chip: a label, not a control (no tap): its kind's colour on its words, its edge and its icon. */
-.magic-head__chip {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  min-block-size: 32px;
-  padding: 0 var(--space-3) 0 var(--space-2);
-  border: var(--line-control) solid currentcolor;
-  border-radius: var(--radius-pill);
-  font-size: var(--text-14);
-  font-weight: var(--weight-bold);
-  white-space: nowrap;
-}
-
-.magic-head__chip--arcane {
-  color: var(--info);
-}
-
-.magic-head__chip--divine {
-  color: var(--warning);
-}
-
-.magic-head__class {
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-20);
-  overflow-wrap: anywhere;
 }

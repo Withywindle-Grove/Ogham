@@ -85,59 +85,9 @@ export function firstSpellsOpen(play: Pick<CharacterPlay, 'restedOnce' | 'spells
 /** Whether a cast of `spell` at `level` (the way memorised) closes the first spells (fsr-8's toast sentence): open now, and not after it. */
 export function castClosesFirstSpells(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast' | 'prepared'>, spell: string, level: number, reversed = false): boolean {
   const key = castKey(level, spell, reversed);
+  // Not in the ready list: a glimmer or a power (#1998), which is never chosen.
+  if (!play.prepared.some((p) => entryKey(p) === key)) return false;
   return firstSpellsOpen(play) && !firstSpellsOpen({ ...play, spellsCast: { ...play.spellsCast, [key]: (play.spellsCast[key] ?? 0) + 1 } });
-}
-
-/** A level's spells a day under the patron's penalty (`SpellsADay` of patronStanding.ts): 0 withholds the level. */
-export interface LevelCut {
-  level: number;
-  count: number;
-}
-
-/** How a rest is limited (MP-2): the levels the patron's penalty cuts, and whether an arcane caster's book is at hand. */
-export interface RestLimits {
-  /** While disfavoured: each cut level keeps only its first `count` entries (0: none) when the list becomes ready. */
-  cut?: readonly LevelCut[];
-  /**
-   * False for an arcane caster with no book at hand (spec, The rest; story 58): nothing new is studied, so the spells
-   * still in memory (today's, less the castings spent) stay ready and the choice waits. Until loop 9c, always at hand.
-   */
-  bookAtHand?: boolean;
-}
-
-/** A list cut to the penalty's counts: at each cut level its first `count` entries, in the list's order; others kept. */
-export function cutToCounts(list: readonly PreparedSpell[], cut: readonly LevelCut[]): PreparedSpell[] {
-  const left = new Map(cut.map((c) => [c.level, Math.max(0, c.count)]));
-  return list.filter((p) => {
-    const n = left.get(p.level);
-    if (n === undefined) return true;
-    left.set(p.level, n - 1);
-    return n > 0;
-  });
-}
-
-/** Today's ready spells less those whose castings are spent (the last of each spell and way spent first). */
-export function stillInMemory(play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>): PreparedSpell[] {
-  const spent = new Map(Object.entries(play.spellsCast));
-  return [...play.prepared].reverse().filter((p) => {
-    const n = spent.get(entryKey(p)) ?? 0;
-    if (n <= 0) return true;
-    spent.set(entryKey(p), n - 1);
-    return false;
-  }).reverse();
-}
-
-/**
- * The spells after a rest that brings magic back (piece D): the chosen set ready (cut to the patron's penalty, MP-2),
- * nothing chosen anew, no casts. An arcane caster with no book at hand keeps what is still in memory and its choice.
- */
-export function afterRest(
-  play: Pick<CharacterPlay, 'prepared' | 'chosen'> & Partial<Pick<CharacterPlay, 'spellsCast'>>,
-  limits: RestLimits = {},
-): Pick<CharacterPlay, 'prepared' | 'chosen' | 'spellsCast'> {
-  const cut = limits.cut ?? [];
-  if (limits.bookAtHand === false) return { prepared: cutToCounts(stillInMemory({ prepared: play.prepared, spellsCast: play.spellsCast ?? {} }), cut), chosen: play.chosen, spellsCast: {} };
-  return { prepared: cutToCounts(nextReady(play), cut), chosen: null, spellsCast: {} };
 }
 
 /** Casts kept only for spells still ready (by way), and never more than the times each is ready (after the GM changes the ready set). */
@@ -334,6 +284,8 @@ export const castSpell = defineCommand({
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
   change: (input) => castChange(input, 1),
+  // The casting is the change's line whatever else it wrote; the toast's Undo looks there (FX3-15; #1005).
+  wrote: (input) => ({ table: 'character_play', id: input.character.id }),
   run: async (db, _user, input): Promise<CommandResult<Record<string, number>>> =>
     castResult(await db.rpc('cast_spell', castArgs(input, 1)), input.name),
 });
