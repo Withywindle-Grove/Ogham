@@ -1,8 +1,8 @@
 // The stand-in's copy of the conditions on a thing (KM1, #1869; …_km1_1869_conditions_stored.sql): put on by its owner or
 // the GM, on part of a stack too, taken off again, and the Undo of a mark on part of a stack. Held to the database by
 // src/testing/scenarios/thingConditions.scenario.ts.
-// mirrors: private.guard_conditions from 20261230000150_pack_2229_own_modifiers.sql
-// mirrors: private.with_modifiers from 20261230000150_pack_2229_own_modifiers.sql
+// mirrors: private.guard_conditions from 20261230000170_pack_2193_review_fixes.sql
+// mirrors: private.with_modifiers from 20261230000170_pack_2193_review_fixes.sql
 // mirrors: private.own_effects from 20261230000150_pack_2229_own_modifiers.sql
 // mirrors: private.may_mark_thing from 20261230000020_km1_1869_conditions_stored.sql
 // mirrors: private.thing_condition from 20261230000020_km1_1869_conditions_stored.sql
@@ -119,30 +119,35 @@ function withModifiers(tables: OfferedTables, campaign: unknown, now: readonly R
       adding = { id: offered.id, name: offered.name };
     }
     if (marks.some((m) => sameMark(m, adding))) continue;
+    if (marks.length >= 20) {
+      if (strict) return 'A thing has 20 modifiers at most.';
+      break;
+    }
     marks.push(adding);
-    if (marks.length > 20) return 'A thing has 20 modifiers at most.';
   }
   return marks;
 }
 
-/** private.guard_conditions: the modifiers in a line's item data become its conditions, and leave the data. Words when refused. */
-export function modifiersMoved(tables: OfferedTables, line: Row, splitting = false): string | null {
+/**
+ * private.guard_conditions: the modifiers in a line's item data become its conditions, and leave the data. Words when
+ * refused. `told`: a tell brings them, and each says so (`brought`).
+ */
+export function modifiersMoved(tables: OfferedTables, line: Row, { splitting = false, told = false }: { splitting?: boolean; told?: boolean } = {}): string | null {
   const data = line.item_data as Row | null;
   if (!data || typeof data !== 'object' || !('modifiers' in data)) return null;
   if (!splitting) {
-    const marks = withModifiers(tables, line.campaign_id, marksOn(line), data.modifiers, !line.library_entry_id && !line.source_pack_id);
+    const had = marksOn(line);
+    const strict = !line.library_entry_id && !line.source_pack_id;
+    const marks = withModifiers(tables, line.campaign_id, had, data.modifiers, strict);
     if (typeof marks === 'string') return marks;
-    line.conditions = marks;
+    line.conditions = told && !strict ? marks.map((m, at) => (at < had.length ? m : { ...m, brought: true })) : marks;
   }
   line.item_data = Object.fromEntries(Object.entries(data).filter(([key]) => key !== 'modifiers'));
   return null;
 }
 
-/** private.guard_conditions: a line's conditions without those its entry brought, once the GM hides something of it again. */
-export function modifiersHidden(tables: OfferedTables, line: Row, entry: Row | null): Row[] {
-  const brought = withModifiers(tables, line.campaign_id, [], entry?.modifiers, false);
-  return marksOn(line).filter((m) => typeof brought === 'string' || !brought.some((b) => sameMark(b, m)));
-}
+/** private.guard_conditions: a line's conditions without those a tell brought, once the GM hides something of it again. */
+export const modifiersHidden = (line: Row): Row[] => marksOn(line).filter((m) => m.brought !== true);
 
 export function thingMarks<Tag>(tables: ThingMarkTables, parts: ThingMarkParts<Tag>) {
   const lineOf = (id: unknown) => tables.inventory_lines.find((l) => l.id === id);

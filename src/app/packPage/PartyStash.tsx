@@ -143,6 +143,7 @@ export function PartyStash({
   };
 
   // A thing that left the stash while its pop-up is open (taken here, or by another): the list again.
+  // Set while rendering on purpose, as React advises for a component's own state; the lint refuses the same in an effect.
   const shown = over?.on === 'thing' ? [...rows.map((r) => r.line), ...places.bags.map((b) => b.container)].find((l) => l.id === over.id) : undefined;
   if (over?.on === 'thing' && !shown) toList();
 

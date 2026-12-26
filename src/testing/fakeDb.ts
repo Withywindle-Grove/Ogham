@@ -408,7 +408,7 @@ export function createFakeDb(): FakeWorld {
     camp_entries: [],
     activity_runs: [],
     // Purses (December step 6a): a row per character, hireling and Party stash (made by the database with them; here,
-    // when first read). Read by the owner and the GM, by everyone for the stash and for a Down or dead character.
+    // when first read). Read by the owner and the GM, a Down or dead character's too (#1871); by everyone for the stash.
     purses: [],
     // Calls to adventure (dec-12 piece B): one row per send of a hook, made by send_hook.
     hook_sends: [],
@@ -1394,7 +1394,7 @@ export function createFakeDb(): FakeWorld {
       const was = change.before as Row;
       const row = rowOf(change);
       const more = change.target_table === 'purses' && Object.entries((was.coins ?? {}) as Record<string, number>).some(([key, n]) => n > Number(((row?.coins ?? {}) as Row)[key] ?? 0));
-      const comes = change.target_table === 'inventory_lines' && !!was.actor_id && row?.actor_id !== was.actor_id;
+      const comes = change.target_table === 'inventory_lines' && !!was.actor_id && (row?.actor_id !== was.actor_id || Number(was.qty) > Number(row?.qty));
       const dead = more || comes ? deadReceiver(tables.actors, more ? row?.actor_id : was.actor_id, { line: change, events: tables.events }) : null;
       if (dead) return dead;
     }
@@ -4929,7 +4929,7 @@ export function createFakeDb(): FakeWorld {
       const category = shownCategory(data, trueCategoryOf(l), left);
       // Like private.guard_conditions (#2229): the modifiers its entry brings become its conditions.
       const line: Row = { ...l, item_data: data };
-      modifiersMoved(tables, line);
+      modifiersMoved(tables, line, { told: true });
       changeRow('inventory_lines', l, { ...patch, category, item_data: line.item_data, conditions: marksOn(line), revealed_fields: revealed }, tag);
       return { data: told.length, error: null };
     },
@@ -5025,7 +5025,7 @@ export function createFakeDb(): FakeWorld {
       // category the line shows after the hide (the face's while "magic" is hidden).
       if (hiding.includes('name') && !String(l.appears_as ?? '')) patch.name = singularOf(l.campaign_id, category);
       // Like private.guard_conditions (#2229): the modifiers its entry brought go with the parts its face leaves out.
-      const conditions = wasFace && hiding.some((f) => f !== 'magic') ? modifiersHidden(tables, l, wholeOfEntry(entry)) : marksOn(l);
+      const conditions = wasFace && hiding.some((f) => f !== 'magic') ? modifiersHidden(l) : marksOn(l);
       changeRow('inventory_lines', l, { ...patch, category, item_data: data, conditions, revealed_fields: revealedAfter }, tag);
       return { data: hiding.length, error: null };
     },
@@ -9134,7 +9134,7 @@ class Query implements PromiseLike<Result> {
       // Like private.guard_conditions (KM1): only a split carries a line's conditions on.
       if (!splittingLine && list.some((row) => writesMarks(row, null))) return this.failWith({ message: "You don't have permission to do that.", code: '42501' });
       // And (#2229) the modifiers in its item data become its conditions.
-      const wrong = copied.map((row) => row && modifiersMoved(this.tables, row, !!splittingLine)).find((words) => words);
+      const wrong = copied.map((row) => row && modifiersMoved(this.tables, row, { splitting: !!splittingLine })).find((words) => words);
       if (wrong) return this.failWith({ message: wrong });
       // Like private.no_things_for_the_dead (KM2, #1870).
       const dead = splittingLine ? null : list.map((row) => deadReceiver(this.tables.actors, row.actor_id)).find((no) => no);
@@ -9533,8 +9533,8 @@ class Query implements PromiseLike<Result> {
     if (this.table === 'actors') rows = rows.filter((row) => (row.approval ?? 'approved') === 'approved' || row.owner_user_id === this.me() || this.isGm(row.campaign_id));
     // Like the access rule (M5b step 0c): an alignment is read by its owner, the GM, or everyone when the setting says all.
     if (this.table === 'character_alignments') rows = rows.filter((row) => this.mayReadAlignment(row));
-    // Like the access rule (December step 6a): a purse is read by its owner and the GM; the stash's by every member; a
-    // Down or dead character's by every member.
+    // Like the access rule (December step 6a): a purse is read by its owner and the GM, a Down or
+    // dead character's too (#1871); the stash's by every member.
     if (this.table === 'purses') rows = rows.filter((row) => this.mayReadPurse(row));
     // Like the access rules: lines are seen like their carrier; changed or removed by who may change it.
     if (this.table === 'inventory_lines') {
@@ -9826,8 +9826,10 @@ class Query implements PromiseLike<Result> {
       // Like private.guard_conditions (KM1): a device never writes a line's conditions itself.
       if (this.table === 'inventory_lines' && rows.some((row) => writesMarks(patch, row))) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
       // Like private.no_things_for_the_dead (KM2, #1870).
-      if (this.table === 'inventory_lines' && patch.actor_id && rows.some((row) => row.actor_id !== patch.actor_id)) {
-        const dead = deadReceiver(this.tables.actors, patch.actor_id);
+      if (this.table === 'inventory_lines') {
+        const more = (row: Row) => Number(patch.qty ?? row.qty) > Number(row.qty);
+        const comes = rows.filter((row) => (patch.actor_id !== undefined && row.actor_id !== patch.actor_id) || more(row));
+        const dead = comes.map((row) => deadReceiver(this.tables.actors, patch.actor_id === undefined ? row.actor_id : patch.actor_id)).find((no) => no);
         if (dead) return dead;
       }
       // Like the database (M5 small fixes): magic armour's base is one of its own choices, picked once by a player.

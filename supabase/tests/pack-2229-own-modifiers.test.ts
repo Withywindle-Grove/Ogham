@@ -2,24 +2,28 @@
 // rules met through the app are the shared scenarios' (src/testing/scenarios/madeModifiers.scenario.ts, run on this database
 // by scenarios.test.ts). Here: what only the real database can answer. Invented names only.
 //   Purpose:
-//   1. A modifier's weight is in the load word the database keeps, the same as the app's, in coins and in slots, for a stack
-//      whose weight is for several, for a small thing and never under 0; ended, the word goes back.
+//   1. A modifier's weight is in the load word the database keeps, the same as the app's, in coins and in slots, for one thing
+//      and for two, for a small thing and never under 0; ended, the word goes back.
 //   2. The canary (hard rule 5): no player reads a modifier or an own quality of an unidentified thing, from the table, the
-//      log, the lists or the screens' reads, until all of it is told; nor after it is hidden again.
+//      log, the lists or the screens' reads, until all of it is told; nor after it is hidden again. The same for the bare
+//      name of a quality that a person typed, on the form or in the GM's Edit; "Melee" stays, or the thing can't be rolled.
 //   3. The conditions stored before effects read and end as they did, and weigh nothing.
 //   4. A device writes no condition by itself, and only the GM changes what an item says, so a player adds no modifier to a
 //      line that is there. The inner functions can't be called.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { loadCampaignSetting } from '../../src/app/campaignSetting.ts';
-import { tierWords } from '../../src/app/packHelpers.ts';
+import { homebrewItem, madeHomebrewItem, tierWords } from '../../src/app/packHelpers.ts';
 import { runCommand, type Command, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { addItem, loadInventory, tellItem, untellItem, type CarrierRef, type ItemCopy } from '../../src/modules/inventory/inventory.ts';
+import { addItem, approveItem, loadInventory, tellItem, untellItem, type CarrierRef, type ItemCopy } from '../../src/modules/inventory/inventory.ts';
+import { blankMake, checkMake, madeEdits, valuesOfLine, type MakeRules, type MakeType, type MakeValues } from '../../src/modules/inventory/makeItem.ts';
 import { endCondition } from '../../src/modules/inventory/markCondition.ts';
 import { carrierLoad } from '../../src/modules/inventory/packView.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
+import { findHomebrewItem, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
+import { itemFields } from '../../src/modules/library/itemFields.ts';
 import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { runSql } from './sqlQuery.mjs';
@@ -40,7 +44,10 @@ const PACK = {
     {
       id: 'fen-wear-rules',
       name: 'Fen wear rules',
-      itemCategories: [{ id: 'relic', name: 'Relics', singular: 'Relic', unidentified: true }],
+      itemCategories: [
+        { id: 'relic', name: 'Relics', singular: 'Relic', unidentified: true },
+        ...['weapon', 'armour', 'gear'].map((type) => ({ id: `odd-${type}`, name: `Odd ${type}`, singular: `Odd ${type}`, unidentified: true })),
+      ],
       encumbrance: { coin: { maxLoadCoin: 1000, tiers: TIERS }, slot: { tiers: TIERS.map(({ label, max }) => ({ label, maxSlots: max })) } },
     },
   ],
@@ -143,6 +150,64 @@ describe('the modifiers of an unidentified thing', () => {
     await ok(world.gm, untellItem, { line: ref, fact: 'everything' });
     expect((await lineOf(line.id)).conditions).toEqual([]);
     for (const player of [world.playerA, world.playerB]) expect(await seen(player), 'hidden again').toEqual([]);
+  });
+});
+
+describe('a quality a person typed, on a thing whose category starts unidentified', () => {
+  const FORM: MakeRules = { mode: 'coin', denominations: [], ascending: true, categories: new Map(['odd-weapon', 'odd-armour', 'odd-gear'].map((id) => [id, {}])), named: [] };
+  const typed = (values: MakeValues): MakeValues => ({ ...values, qualities: [...values.qualities, { name: 'Melee', words: '' }, { name: 'Canary slayer', words: '' }] });
+  const made = (values: MakeValues) => {
+    const checked = checkMake(values, FORM);
+    if (!checked.ok) throw new Error(checked.problem);
+    return checked;
+  };
+  const form = (type: MakeType): MakeValues => ({ ...blankMake('Canary thing'), type, damage: '1d6', armourClass: '13' });
+  const intoLists = async (data: Row) => {
+    const id = await ok(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Mossy Steps', kind: 'item', data });
+    return (await findHomebrewItem(asDb(world.gm), world.campaignId, id))!;
+  };
+  /** The GM's own form: into the lists, as CustomItem.tsx does. */
+  const byMake = (type: MakeType) => {
+    const { item } = made(typed(form(type)));
+    return intoLists(homebrewItem({ ...item, details: item.details ?? {} }));
+  };
+  /** A player's thing, the quality typed in the GM's Edit, approved and added to the lists, as MadeThingSheet.tsx does. */
+  const byEdit = async (type: MakeType) => {
+    const carried = carrier(world.wrenId);
+    const line = await ok(world.playerA, addItem, { carrier: carried, item: made(form(type)).item, qty: 1, howGot: 'found' });
+    const edits = madeEdits(line, made(typed(valuesOfLine(line, FORM))), FORM);
+    await ok(world.gm, approveItem, { line: { id: line.id, carrier: carried }, edits });
+    const entry = await intoLists(madeHomebrewItem(line, edits));
+    // The approved thing itself is known: its players read all of it. It goes, so what is left to read is the new copy's.
+    must(await world.admin.from('events').delete().eq('target_id', line.id).select('id'));
+    must(await world.admin.from('inventory_lines').delete().eq('id', line.id).select('id'));
+    must(await world.admin.from('events').delete().eq('target_id', line.id).select('id'));
+    return entry;
+  };
+  const paths = (['weapon', 'armour', 'gear'] as const).flatMap((type) => [[type, 'made', byMake] as const, [type, 'edited', byEdit] as const]);
+
+  it.each(paths)('reaches no player until all of it is told, nor once it is hidden again: %s, %s', async (type, _how, make) => {
+    const entry = await make(type);
+    const line = await ok(world.gm, addItem, { carrier: carrier(world.wrenId), item: { libraryEntryId: entry, name: 'x', category: 'x', weightCoin: null, slots: null, stack: 1 }, qty: 1, howGot: 'found' });
+    expect(await lineOf(line.id)).toMatchObject({ identified: false });
+    const ref = { id: line.id, carrier: carrier(world.wrenId) };
+    const seen = async (person: Person) => {
+      const lines = await person.db.from('inventory_lines').select('*').eq('id', line.id);
+      const events = await person.db.from('events').select('*').eq('campaign_id', world.campaignId);
+      const entries = await person.db.from('library_entries').select('*').eq('id', entry);
+      const reads = await Promise.all(['scene_for_players', 'player_tab_for_players', 'pack_for_players', 'log_names', 'campaign_library'].map((name) => person.db.rpc(name, { campaign: world.campaignId })));
+      for (const { error } of [lines, events, entries, ...reads]) expect(error).toBeNull();
+      // What the pop-up lists of it.
+      const popUp = itemFields({ name: line.name, data: lines.data![0]!.item_data as Row }).qualities.map((q) => q.label);
+      expect(popUp).toContain('Melee');
+      return JSON.stringify([lines.data, popUp, events.data, entries.data, reads.map((r) => r.data as unknown)]).includes('Canary slayer');
+    };
+    const both = async () => [await seen(world.playerA), await seen(world.playerB)];
+    expect(await both(), 'added').toEqual([false, false]);
+    await ok(world.gm, tellItem, { line: ref, fact: 'everything' });
+    expect(await both(), 'told').toEqual([true, true]);
+    await ok(world.gm, untellItem, { line: ref, fact: 'everything' });
+    expect(await both(), 'hidden again').toEqual([false, false]);
   });
 });
 

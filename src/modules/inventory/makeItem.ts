@@ -6,13 +6,14 @@
 //   A made thing's value rides its item data as `madeValue`, never `value` (B2): `value` is the price the shop, the
 // stock table and treasure's XP read, and a made thing's counts in no total until the money loop.
 //   Its modifiers (#2229) ride as `modifiers`: the database moves them to the new line's conditions in the same write
-// (private.guard_conditions), and the homebrew keeps them for the next one. Its qualities: one the setting names, or a
-// bare name, in the block the rolls read (`weapon.qualities`, `armour.qualities`, else `qualities`); a person's own that
-// has words in `ownQualities`.
+// (private.guard_conditions), and the homebrew keeps them for the next one. Its qualities: one the setting names, or one
+// the rolls read (Melee, Missile, Two-handed), in the block they read (`weapon.qualities`, `armour.qualities`, else
+// `qualities`), which the face of an unidentified thing shows; any other, a person's own, in `ownQualities`, which it keeps
+// back until all is told (private.face_keys).
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { priceWords, readCost, type Denomination } from './coinWords.ts';
-import { ownQualitiesOf, qualitiesOf, TWO_HANDED } from '../library/itemFields.ts';
+import { offeredQualities, ownQualitiesOf, qualitiesOf, TWO_HANDED } from '../library/itemFields.ts';
 import type { ApproveEdits, ItemCopy } from './inventory.ts';
 import { CONDITION_NAME_MAX, CONDITION_WORDS_MAX, CONDITIONS_MAX, OWN_EFFECT_KEYS, OWN_EFFECT_LIMITS, NO_OWN_EFFECTS, readOwnEffects, storedEffects, type OwnEffects } from './thingConditions.ts';
 
@@ -33,7 +34,7 @@ export type MakeAsk = 'damage' | 'armourClass' | 'holds';
 /** A modifier on the form (#2229): one of the setting's (`offeredThingConditions`), or a person's own. */
 export type MadeModifier = { kind: 'pack'; id: string; name: string } | { kind: 'custom'; name: string; words: string; effects: OwnEffects };
 
-/** A quality on the form: its name, and a person's own words for it ('' for one the setting names, or a bare name). */
+/** A quality on the form: its name, and a person's own words for it ('' for one the setting names, or a bare name of one's own). */
 export interface MadeQuality {
   name: string;
   words: string;
@@ -66,6 +67,8 @@ export interface MakeRules {
   /** The setting's armour class goes up (`aac`) or down (`ac`). */
   ascending: boolean;
   categories: ReadonlyMap<string, unknown>;
+  /** The names of the qualities the setting lists (`namedQualities`): any other is a person's own. */
+  named: readonly string[];
   /** The custom item's form (#1884): its Value is a whole number of this coin. Left out: coin words, as the GM's Edit. */
   valueCoin?: ValueCoin | null;
 }
@@ -97,6 +100,17 @@ function valueIn({ coin, worth }: ValueCoin, value: unknown): string {
   }
   const one = worth.get(coin.key) ?? 1;
   return base > 0 && base % one === 0 ? String(base / one) : '';
+}
+
+/** The names of the qualities the setting lists, as plain words. */
+export const namedQualities = (rulesSets: readonly Record<string, unknown>[]): string[] => offeredQualities(rulesSets).map((q) => plainLinks(q.name));
+
+const ROLLED = ['melee', 'missile', TWO_HANDED.toLowerCase()];
+/** Whether a quality is the setting's or one the rolls read; figures may follow its name ("Missile (30/60/90)"), but no words. */
+function isNamed(quality: string, named: readonly string[]): boolean {
+  const names = [...ROLLED, ...named.map((n) => n.toLowerCase())];
+  const said = quality.toLowerCase();
+  return names.some((n) => said === n || (said.startsWith(`${n} `) && !/\p{L}/u.test(said.slice(n.length))));
 }
 
 /** The most qualities one made thing has. */
@@ -206,8 +220,10 @@ export function checkMake(values: MakeValues, rules: MakeRules): Made {
     if (problem) return failed(problem);
   }
   if (values.qualities.length > QUALITIES_MAX) return failed(`A thing has ${QUALITIES_MAX} qualities at most.`);
-  const named = values.qualities.filter((q) => !q.words.trim()).map((q) => q.name.trim());
-  const own = values.qualities.filter((q) => q.words.trim()).map((q) => ({ name: q.name.trim(), words: q.words.trim() }));
+  const qualities = values.qualities.map((q) => ({ name: q.name.trim(), words: q.words.trim() }));
+  const isOwn = (q: MadeQuality) => q.words !== '' || !isNamed(q.name, rules.named);
+  const named = qualities.filter((q) => !isOwn(q)).map((q) => q.name);
+  const own = qualities.filter(isOwn);
   // Where the rolls read them: a weapon's own are what makes it melee or missile.
   const block = values.type === 'weapon' ? details.weapon : values.type === 'armour' ? details.armour : details;
   if (named.length > 0) (block as Record<string, unknown>).qualities = named;

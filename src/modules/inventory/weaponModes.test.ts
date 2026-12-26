@@ -302,5 +302,7 @@ describe('weapon modes (G-211)', () => {
     expect(withMode(REED_BOW, null)).toBe(REED_BOW);
     expect(attackRules(withMode(REED_BOW, bow.list[1]!), bow.list[1]!, ['By the Fen bow rule', null])).toEqual(['Missile', 'Two-handed', 'Counts as bone', 'By the Fen bow rule']);
     expect(attackRules({ hands: 2, weapon: { qualities: [] } }, null)).toEqual(['two-handed']);
+    // A person's own quality that is a name alone stands with them; one with words has its own line in the pop-up (PR 2193).
+    expect(attackRules({ weapon: { qualities: ['Melee'] }, ownQualities: [{ name: 'Tide bane', words: '' }, { name: 'Snags nets', words: 'It holds a net.' }] }, null)).toEqual(['Melee', 'Tide bane']);
   });
 });

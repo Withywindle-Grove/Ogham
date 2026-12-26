@@ -17,7 +17,7 @@ const categories = new Map([
   ['gear', { name: 'Gear', order: 1 }],
   ['weapons', { name: 'Weapons', order: 2 }],
 ]);
-const rules: MakeRules = { mode: 'coin', denominations: coins, ascending: true, categories };
+const rules: MakeRules = { mode: 'coin', denominations: coins, ascending: true, categories, named: [] };
 const whistle = { name: 'Bone whistle', category: 'gear', weightCoin: 1, slots: null, qty: 1, details: { description: 'Carved from a heron’s wing bone.', madeValue: { sp: 2 } } };
 
 describe('madeFacts', () => {

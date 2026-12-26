@@ -2,11 +2,18 @@
 // numbers 41 to 68 of SCENE_SECRETS (hiddenCanaryScene.ts, which says how a mark is written and found). A pack of their own,
 // one Update of it that renames what it can, a town, a split of the party, a return, and a level with a labelled map. And
 // 69 to 73, the Magic tab's (PR 2182): a cast and a copy by a player, whose answers could tell what a pack keeps closed,
-// and a spell book's name and a failed spell, which another player never reads.
+// and a spell book's name and a failed spell, which another player never reads. And 74 to 78, the Pack tab's (PR 2193):
+// what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
+import type { CharacterRef } from '../../src/modules/characters/commands.ts';
+import { characterDies } from '../../src/modules/characters/dies.ts';
 import { copySpell, renameSpellBook } from '../../src/modules/characters/spellBook.ts';
+import { addItem, tellItem, untellItem, type CarrierRef } from '../../src/modules/inventory/inventory.ts';
+import { endCondition, markCondition } from '../../src/modules/inventory/markCondition.ts';
+import { findHomebrewItem, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
+import { undoLatest } from '../../src/core/undo.ts';
 import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
 import { loadBigMapLevels } from '../../src/modules/expedition/bigMap.ts';
 import { showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
@@ -79,7 +86,76 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   71: { what: "the closed table of the advanced rule for spell books, asked by a copy (PR 2182)", told: [], gm: 'table library_entries, column name' },
   72: { what: "a spell book's name, its player's and the GM's (PR 2182)", told: ['A'], tells: 'table spell_books, column name', gm: 'table spell_books, column name' },
   73: { what: 'a spell that a character failed to learn (PR 2182)', told: ['A'], tells: 'table spell_failures, column spell', gm: 'table spell_failures, column spell' },
+  74: { what: "an unidentified thing's modifier (#2229)", told: [], gm: 'table library_entries, column data' },
+  75: { what: "an unidentified thing's own quality (#2229)", told: [], gm: 'table library_entries, column data' },
+  76: { what: "an unidentified thing's own quality that is a name alone (PR 2193)", told: [], gm: 'table library_entries, column data' },
+  77: { what: "a row that a thing's own table keeps for the GM, asked by its holder (#1871)", told: [], gm: 'function item_table' },
+  78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
 };
+
+/**
+ * The Pack tab's (PR 2193): a thing nobody has identified, with a modifier and two qualities of its own, on three
+ * characters. One dies, so the thing lies in the Party stash; one dies and the death is undone, after its thing had a
+ * condition put on it and ended; the third's thing is told in full and hidden again. And a thing with a table of its own,
+ * one row of it the GM's, which its holder asks by the reads behind Draw. Nobody plays the dead ones and they are in no
+ * expedition's records but their deaths'.
+ */
+export async function keepPackTabSecrets({ world, did, registry, userOf }: SceneTools, run: SceneRun): Promise<void> {
+  const { campaignId, gm, playerA, playerB } = world;
+  const bell = {
+    id: 'canary-bell', name: 'Canary bell', category: 'trinket', startsUnidentified: true, appearsAs: 'Dull bell',
+    modifiers: [{ custom: true, name: `Hum ${mark(74)}`, words: `It hums ${mark(74)}.` }],
+    ownQualities: [{ name: `Bane ${mark(75)}`, words: 'It rings at eels.' }, { name: `Ward ${mark(76)}`, words: '' }],
+  };
+  const bellId = await did(gm, saveHomebrewEntry, { campaignId, campaignName: 'The Reedmouth Delve', kind: 'item', data: bell });
+  const entry = await findHomebrewItem(gm.db as unknown as Db, campaignId, bellId);
+  const carrierOf = (actorId: string, ownerUserId: string): CarrierRef => ({ campaignId, actorId, locationId: null, ownerUserId, archived: false });
+  const give = async (carrier: CarrierRef, libraryEntryId: string | null, name: string) => {
+    const line = await did(gm, addItem, { carrier, item: { libraryEntryId, name, category: 'trinket', weightCoin: null, slots: null, stack: 1 }, qty: 1, howGot: 'found' });
+    return { id: line.id, carrier };
+  };
+  const fresh = async (name: string): Promise<CharacterRef> => {
+    const values = { campaign_id: campaignId, kind: 'pc', name, owner_type: 'user', owner_user_id: playerB.id, approval: 'approved', status: 'active', level: 1 };
+    const id = must(await world.admin.from('actors').insert(values).select('id').single()).id as string;
+    return { id, campaignId, ownerType: 'user', ownerUserId: playerB.id, approval: 'approved', archived: false };
+  };
+
+  const [hob, nan] = [await fresh('Hob'), await fresh('Nan')];
+  const lost = await give(carrierOf(hob.id, playerB.id), entry, 'canary-bell');
+  await did(gm, characterDies, { character: hob });
+  expect(must(await playerB.db.from('inventory_lines').select('actor_id, identified').eq('id', lost.id).single()), 'the dead one’s bell lies in the stash').toEqual({ actor_id: null, identified: false });
+
+  const kept = await give(carrierOf(nan.id, playerB.id), entry, 'canary-bell');
+  await did(playerB, markCondition, { line: kept, qty: 1, condition: { name: 'Damp', words: 'It drips.' } });
+  const [damp] = must(await playerB.db.from('inventory_lines').select('conditions').eq('id', kept.id).single()).conditions as { id: string }[];
+  await did(playerB, endCondition, { line: kept, conditionId: damp!.id });
+  await did(playerB, markCondition, { line: kept, qty: 1, condition: { name: 'Damp', words: 'It drips.' } });
+  await did(gm, characterDies, { character: nan });
+  const undone = await undoLatest(registry, gm.db as unknown as Db, await userOf(gm), campaignId, 'character.die', { table: 'actors', id: nan.id });
+  expect(undone.kind === 'undone' && undone.result.ok, 'the death was undone').toBe(true);
+  expect(must(await playerB.db.from('inventory_lines').select('actor_id').eq('id', kept.id).single()), 'the bell came back').toEqual({ actor_id: nan.id });
+
+  const told = await give(carrierOf(world.wrenId, playerA.id), entry, 'canary-bell');
+  await did(gm, tellItem, { line: told, fact: 'everything' });
+  const readsAll = JSON.stringify(must(await playerA.db.from('inventory_lines').select('item_data, conditions').eq('id', told.id).single()));
+  for (const n of [74, 75, 76]) expect(readsAll, `told: ${LATER_SECRETS[n]!.what}`).toContain(mark(n));
+  await did(gm, untellItem, { line: told, fact: 'everything' });
+
+  const read = readPackJson(
+    JSON.stringify({
+      format: 'tabletop-pack',
+      formatVersion: 2,
+      meta: { name: 'Canary Decks', version: '1.0.0' },
+      items: [{ id: 'canary-deck', name: 'Deck of reeds', category: 'trinket', refs: { tableId: 'canary-draws' } }],
+      tables: [{ id: 'canary-draws', name: 'Reed draws', uses: ['treasure.itemUse'], rows: [{ key: 'Reed', result: `A friend writes ${mark(78)}.` }, { key: `Moon ${mark(77)}`, result: `It wakes ${mark(77)}.`, gmOnly: true }] }],
+    }),
+  );
+  if (!read.ok) throw new Error(read.message);
+  const packId = String(await did(gm, importPack, { pack: read.pack }));
+  await did(gm, attachPack, { campaignId, packId });
+  const deck = must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).eq('pack_entry_id', 'canary-deck').single()).id as string;
+  run.deck = (await give(carrierOf(world.wrenId, playerA.id), deck, 'canary-deck')).id;
+}
 
 /**
  * A cast and a copy by a player (PR 2182), with what the pack keeps closed: a patch that names a spell's status, a patch

@@ -11,7 +11,8 @@
 //     unidentified, that of one whose bonus is told, and that of one told in full. Hidden again, the last two get the plain
 //     figure; so does the Undo of the tell.
 //   The Undo of an older change (a told name, a removal) works after the Update, and brings the plain figure back.
-//   The Update taken back: the figures go back, on the line and in its log.
+//   The Update taken back: the figures go back, on the line and in its log; also where the pack keeps the block for the GM,
+//     in both versions or in one.
 //   An edit of the one item does what the Update does, and an entry whose armour the pack now keeps for the GM too.
 //   An Update by the pack's owner reaches a campaign that another person runs, and a retired one.
 //   An ordinary write still meets each trigger made again: it is logged, takes the item's details, is refused with an old
@@ -280,6 +281,27 @@ describe('#2208: an unidentified item’s copy from before its setting split the
     }
     await undoLatest('inventory.remove');
     expect(await blocksOn(gone.id)).toEqual(FIGURES.spear[0]);
+  }, 120_000);
+
+  it('the Update taken back reaches a block that the pack keeps for the GM, in both versions or in one', async () => {
+    for (const [first, second] of [[true, true], [true, false], [false, true]] as const) {
+      const versions = (split: boolean) => {
+        const pack = fenRules(split);
+        for (const entry of pack.entries) if (entry.kind === 'item' && (split ? second : first)) entry.data.gmOnly = ['armour', 'weapon'];
+        return as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack });
+      };
+      const old = await Promise.all(MOVED.map((id) => add(id)));
+      await versions(false);
+      await versions(true);
+      for (const [i, id] of MOVED.entries()) expect(await blocksOn(old[i]!.id), id).toEqual(plainOf(id));
+      await versions(false);
+      for (const [i, id] of MOVED.entries()) {
+        expect(await blocksOn(old[i]!.id), `${id}, ${first}, ${second}`).toEqual(FIGURES[id][0]);
+        await expectLogged(world.gm, old[i]!.id, FIGURES[id][0]);
+      }
+      await update(false);
+      for (const line of old) await remove(line);
+    }
   }, 120_000);
 
   it('an edit of the one item does the same, also when its armour becomes the GM’s', async () => {

@@ -158,7 +158,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { keepSceneSecrets, LURKER, mayReadScene, SCENE_SECRETS, sceneSecretsIn, suggestPaths, type SceneRun, type SceneTools } from './hiddenCanaryScene.ts';
-import { keepLaterSecrets, keepMagicSecrets } from './hiddenCanaryLater.ts';
+import { keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets } from './hiddenCanaryLater.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { STORE_DOOR } from '../../src/testing/scenarios/gullTower.ts';
@@ -384,7 +384,7 @@ let stairPackId = '';
 let gridId = '';
 let hooksSent = 0;
 /** The new Scene's secrets as its steps left them (#1959). */
-const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', town: '' };
+const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', town: '', deck: '' };
 const itemEntries = new Map<number, string>();
 let wrenRef: CharacterRef;
 
@@ -856,9 +856,8 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   the_entry: () => LURKER,
   // The visit of the Scene's town (#2098); no visit's id until the party comes there.
   visit: () => sceneRun.town || '00000000-0000-0000-0000-000000000000',
-  // The read behind Draw (#1871), asked of no line: no canary thing names a table, so no line here would tell more. What
-  // it tells whom is in pt-1871-who-reads-coin.test.ts and itemTable.scenario.ts.
-  the_line: () => '00000000-0000-0000-0000-000000000000',
+  // The read behind Draw (#1871), asked of Wren's thing with a table (PR 2193); of no line until it is given out.
+  the_line: () => sceneRun.deck || '00000000-0000-0000-0000-000000000000',
 };
 /** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
 const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId].filter(Boolean).map((grid) => ({ grid }));
@@ -866,6 +865,8 @@ const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId].filter(Bool
 const ASKED_AGAIN: Record<string, () => Record<string, unknown>[]> = {
   // The GM's eyes on the dagger's properties, by its place in the mill's treasure.
   magic_item_rows: () => [{ the_place: sceneRun.places[0], item_key: '0:thing' }],
+  // The names of a thing's own table, then each of its two rows (#1871).
+  item_table: () => [{}, { row_at: 0 }, { row_at: 1 }],
   // What a pack said of its ways and places, for each pack with a level (#1955).
   door_shape: () => [sceneRun.packId, sceneRun.laterPackId].filter(Boolean).map((pack) => ({ pack })),
 };
@@ -1243,6 +1244,7 @@ beforeAll(async () => {
   await keepSceneSecrets(tools, sceneRun, statusWords(OWN.caught), statusWords(OWN.woken));
   await keepLaterSecrets(tools, sceneRun);
   await keepMagicSecrets(tools);
+  await keepPackTabSecrets(tools, sceneRun);
   seconds.scene = (Date.now() - sceneBegun) / 1000;
   for (const [index, order] of [[OWN.caught, 'put on by a rule'], [OWN.woken, 'put on by a bad night']] as const) outcomes.push({ ...own(index, order), kind: 'status' });
   await planOnTheMap();

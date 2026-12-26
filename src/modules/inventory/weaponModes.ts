@@ -7,6 +7,7 @@ import type { InventoryLine } from './inventory.ts';
 import { countWords } from './packView.ts';
 import type { UseVerb } from '../../core/useWords.ts';
 import { withThe } from '../../core/nameWords.ts';
+import { ownQualitiesOf } from '../library/itemFields.ts';
 import { APP_THROWN_ID } from '../../core/appGrip.ts';
 import { appGrips, bothKinds, gripKind, gripNames, oneKind, withThrownGrip, type GripKind } from './gripKinds.ts';
 
@@ -369,7 +370,8 @@ export function inflictedBy(
 }
 
 /**
- * The rules that bear on an attack (ah-1), in order: the weapon's qualities in this mode, two-handed, the mode's note,
+ * The rules that bear on an attack (ah-1), in order: the weapon's qualities in this mode, the bare names of a person's own
+ * (one with words has its own line, #2229), two-handed, the mode's note,
  * then what the screen adds (the class's weapon rule, a patch's change). Each a short phrase.
  */
 export function attackRules(item: Record<string, unknown>, mode: WeaponMode | null, extra: readonly (string | null | undefined)[] = []): string[] {
@@ -378,5 +380,6 @@ export function attackRules(item: Record<string, unknown>, mode: WeaponMode | nu
   // One comma list (Design on #569): "Missile, two-handed, counts as bone"; the sheet heads it "Qualities:". The app's own
   // "two-handed" only when no quality already says it, whatever its case (as-3).
   const saysTwoHanded = qualities.some((q) => /\btwo[-\s]?handed\b/i.test(q));
-  return [...qualities, item.hands === 2 && !saysTwoHanded ? 'two-handed' : null, mode?.note ?? null, ...extra].filter((r): r is string => typeof r === 'string' && r.trim() !== '');
+  const own = ownQualitiesOf(item).filter((q) => !q.words).map((q) => q.name);
+  return [...qualities, ...own, item.hands === 2 && !saysTwoHanded ? 'two-handed' : null, mode?.note ?? null, ...extra].filter((r): r is string => typeof r === 'string' && r.trim() !== '');
 }

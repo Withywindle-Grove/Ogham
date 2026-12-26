@@ -19,7 +19,7 @@
 import { allowedParts } from './campaignAllowed.ts';
 import { rulesSetsLowestFirst } from './categoryWord.ts';
 import { byItemCategory, itemCategoriesOf } from './gmReference.ts';
-import { hiddenFields, itemFields, ownFigures, ownPowers, qualitiesOf } from './itemFields.ts';
+import { hiddenFields, itemFields, ownFigures, ownPowers, ownQualitiesOf, qualitiesOf } from './itemFields.ts';
 import { panelOpenToPlayers, type PackEntry, type PackKind } from './packFile.ts';
 import type { RuleSource } from './ruleGroups.ts';
 import { readRuleText, type RuleBlock, type RuleText } from './ruleText.ts';
@@ -341,7 +341,7 @@ export function equipmentLists(packs: readonly { packId: string; shortName: stri
       const own = ownFigures(entry.data, hidden);
       const apart = new Set([...own, ...ownPowers(entry.data, hidden)].map((l) => l.label));
       const kind = fields.lines.filter((l) => !SAID_ALREADY.has(l.label) && !apart.has(l.label));
-      const qualities = qualitiesOf(entry.data);
+      const qualities = [...qualitiesOf(entry.data), ...ownQualitiesOf(entry.data).filter((q) => !q.words).map((q) => q.name)];
       return { entry, figures: fields.figures, kind, qualities: qualities.length > 0 ? [{ label: 'Qualities', value: qualities.join(', ') }] : [], own };
     });
     // Figures first (Cost or Value, then Weight), then the kind's own in the order they first come, Qualities, the pack's own.
