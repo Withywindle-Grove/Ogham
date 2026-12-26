@@ -12,6 +12,8 @@
 //   7. The refusal says how a file gets on the list, and the repository's own list can be read and names only
 //      files that are there.
 //   8. An entry with `approved: null`, Francis's yes still open, approves nothing for its own file (#1887).
+//   9. An approved gallery picture goes by its exact path on the list, once his yes has a date; a picture that is not
+//      listed, another verb or option, and any other picture or name on the list approve nothing (#1887).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,8 +32,12 @@ const put = (path, text) => writeFileSync(join(dir, path), text);
 const entry = (path, more = {}) => ({ path, ticket: '#12', approved: '2026-12-26', ...more });
 const OLD = 'src/log/old.test.ts';
 const OLD_SPEC = 'tests/layout/old.spec.ts';
+const PICTURES = 'tests/layout/gallery-baselines';
+const OLD_PICTURE = `${PICTURES}/phone-dark-old.png`;
+const LIVE_PICTURE = `${PICTURES}/phone-dark-live.png`;
 
-for (const folder of ['src/log', 'tests/layout', 'scripts']) mkdirSync(join(dir, folder), { recursive: true });
+for (const folder of ['src/log', PICTURES, 'scripts']) mkdirSync(join(dir, folder), { recursive: true });
+for (const path of [OLD_PICTURE, LIVE_PICTURE, 'tests/layout/other.png']) put(path, 'a picture');
 for (const path of [OLD, OLD_SPEC, 'src/log/live.test.ts', 'src/log/older.test.ts']) put(path, "it('works', () => {});\n");
 put('src/log/old.ts', 'export const old = 1;\n');
 put('src/log/gone.ts', 'export const gone = 1;\n');
@@ -170,6 +176,48 @@ describe('git rm of test files approved by name', () => {
     approve([entry(OLD, { kept })]);
     expect(ask(`git rm ${OLD}`)).toBeNull();
     approve([entry(OLD, { approved: null, kept })]);
+    expect(ask(`git rm ${OLD}`)).toBe(MESSAGE);
+  });
+
+  // Purpose 9.
+  it('takes a listed gallery picture, alone, beside a listed test file, and from its own folder', () => {
+    approve([entry(OLD), entry(OLD_PICTURE)]);
+    expect(ask(`git rm ${OLD_PICTURE}`)).toBeNull();
+    expect(ask(`git rm ${OLD} ${OLD_PICTURE}`)).toBeNull();
+    expect(ask('git rm phone-dark-old.png', join(dir, PICTURES))).toBeNull();
+  });
+  it('a picture that is not on the list blocks the whole command', () => {
+    approve([entry(OLD), entry(OLD_PICTURE)]);
+    expect(ask(`git rm ${LIVE_PICTURE}`)).toBe(MESSAGE);
+    expect(ask(`git rm ${OLD_PICTURE} ${LIVE_PICTURE}`)).toBe(MESSAGE);
+    expect(ask('git rm tests/layout/other.png')).toBe(MESSAGE);
+  });
+  it('a listed picture whose yes is still open stays', () => {
+    approve([entry(OLD), entry(OLD_PICTURE, { approved: null })]);
+    expect(ask(`git rm ${OLD_PICTURE}`)).toBe(MESSAGE);
+    expect(ask(`git rm ${OLD}`)).toBeNull();
+  });
+  it.each([
+    `rm ${OLD_PICTURE}`,
+    `git rm -f ${OLD_PICTURE}`,
+    `git rm ${PICTURES}`,
+    `git rm ${PICTURES}/*.png`,
+    `git rm ${OLD_PICTURE} && echo done`,
+    `git mv ${OLD_PICTURE} ${PICTURES}/phone-dark-new.png`,
+    `cp ${LIVE_PICTURE} ${OLD_PICTURE}`,
+  ])('blocks %s, though the picture is on the list', (command) => {
+    approve([entry(OLD_PICTURE)]);
+    expect(ask(command)).toBe(MESSAGE);
+  });
+  it.each([
+    ['a picture in another folder', entry('tests/layout/other.png')],
+    ['a picture in a folder below', entry(`${PICTURES}/more/phone-dark-old.png`)],
+    ['a pattern', entry(`${PICTURES}/*.png`)],
+    ['another kind of file there', entry(`${PICTURES}/notes.md`)],
+    ['a picture that keeps tests', entry(OLD_PICTURE, { kept: { in: 'src/log/live.test.ts', tests: ['works'] } })],
+    ['tests kept in a picture', entry(OLD_SPEC, { kept: { in: OLD_PICTURE, tests: ['works'] } })],
+  ])('approves nothing when the list names %s', (_name, faulty) => {
+    approve([entry(OLD), faulty]);
     expect(ask(`git rm ${OLD}`)).toBe(MESSAGE);
   });
 
