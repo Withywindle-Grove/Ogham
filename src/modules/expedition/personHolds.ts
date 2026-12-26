@@ -275,7 +275,8 @@ export function heldStates(holds: PersonHolds, sent: ReadonlyMap<string, HeldSen
 
 /**
  * Her things (`heldStates`) with a line for each part sent of a stack, its count that send's, so each can be taken back.
- * A stack she still has some of keeps its row; one gone in more than one send has the sends' lines in place of its own.
+ * A stack she still has some of keeps its row; one gone in more than one send, or part sent and the rest given outside the
+ * party or destroyed, has the sends' lines in place of its own.
  * Coin once sent has no line (sdq-1). Each line's key is its own; `sends`: the GM's log, oldest first (`liveSends`).
  */
 export function withPartSends(states: readonly HeldState[], sends: readonly LiveSend[]): HeldState[] {
@@ -284,8 +285,9 @@ export function withPartSends(states: readonly HeldState[], sends: readonly Live
   for (const thing of states) {
     const went = thing.treasure === 'coin' ? [] : sends.flatMap((send) => send.units.filter((u) => u.key === thing.key).map(({ qty }) => ({ send, qty })));
     const lines = went.map(({ send: { to, placeId, eventId, seq }, qty }): HeldState => ({ ...thing, key: `${thing.key} ${eventId}`, remaining: qty, sent: { to, placeId, eventId, seq } }));
-    // Gone in one send, its own line says it; so it does when a send has no count of its own.
-    const goneInParts = thing.sent !== null && went.length > 1 && went.reduce((n, w) => n + w.qty, 0) === heldPieces(thing);
+    // Gone in one send, its own line says it; so it does when a send has no count of its own (it took the stack whole).
+    const uncounted = sends.some((send) => send.rows.includes(thing.key) && !send.units.some((u) => u.key === thing.key));
+    const goneInParts = thing.sent !== null && !uncounted && (went.length > 1 || went.some((w) => w.qty < heldPieces(thing)));
     if (!goneInParts) kept.push(thing);
     if (goneInParts || (thing.sent === null && thing.remaining !== undefined)) parts.push(...lines);
   }

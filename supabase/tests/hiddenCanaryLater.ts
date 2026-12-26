@@ -1,5 +1,5 @@
 // The secrets that the last tickets of the new Scene added, for the hidden-values canary (the Scene's final review, N16):
-// numbers 41 to 67 of SCENE_SECRETS (hiddenCanaryScene.ts, which says how a mark is written and found). A pack of their own,
+// numbers 41 to 68 of SCENE_SECRETS (hiddenCanaryScene.ts, which says how a mark is written and found). A pack of their own,
 // one Update of it that renames what it can, a town, a split of the party, a return, and a level with a labelled map.
 // Every name is invented.
 import { expect } from 'vitest';
@@ -69,6 +69,7 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   65: { what: 'the open check of the Area around that place, which does not stand in for it (#1970)', told: [], gm: 'table library_entries, column data' },
   66: { what: "a check closed under a place's old id, the place renamed since (#2064)", told: [], gm: 'table library_entries, column data' },
   67: { what: "a place's open encounter check (#1970)", told: ['A', 'B'], tells: 'function encounter_check_for_players', gm: 'table library_entries, column data' },
+  68: { what: "the name of a person's magic item shown on their sheet and only then sent, said by its own shown property (#2191)", told: [], gm: 'table magic_items, column name' },
 };
 
 const INN: TownPlaceRef = { key: 'lodging:the inn', name: `The ${mark(55)} inn`, group: 'lodging' };
@@ -90,7 +91,7 @@ function laterPack(updated: boolean) {
       items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }],
       images: [{ id: LABELS, file: `maps/${idMark(57)}.webp`, type: 'map', title: `Rooms ${mark(57)}`, alt: mark(57), visibility: 'gm' }],
       npcs: [
-        { id: 'cn-odo', name: 'Odo the reed-cutter', locationId: hut, holds: [{ text: 'A grey splinter', ...saying(46, 'cn-splinter') }, { itemRef: 'canary-heron-house:cn-horn', ...saying(49, 'cn-ebb') }] },
+        { id: 'cn-odo', name: 'Odo the reed-cutter', locationId: hut, holds: [{ text: 'A grey splinter', ...saying(46, 'cn-splinter') }, { itemRef: 'canary-heron-house:cn-horn', ...saying(49, 'cn-ebb') }, { text: 'A bent spoon', ...saying(68, 'cn-spoon') }] },
         { id: 'cn-far', name: 'Marda of the far weir', holds: [{ text: 'A blue key', magicItem: { name: mark(45), properties: [] } }] },
       ],
       tables: [
@@ -191,11 +192,15 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
     const line = itemKey.startsWith('table:') ? { lineId: await lineOf(name!) } : {};
     for (const rowId of rows) await gm(showMagicRow, { campaignId, placeId: hut, itemKey, ...line, rowId });
   }
+  // The other order: the row shown on the person's sheet while the thing is still theirs, and the thing sent after.
+  const spoon = 'held:cn-odo:holds-3';
+  await gm(showMagicRow, { campaignId, placeId: hut, itemKey: spoon, rowId: 'cn-spoon' });
+  await gm(giveFind, { campaignId, to: world.wrenId, placeId: hut, things: [{ name: 'A bent spoon', qty: 1 }], coins: {}, rows: [spoon] });
 
   run.places.push(byre, hut);
-  // Each of the five reached its holder, under the thing's plain name: a line tied to no item would keep its secret for nothing.
+  // Each of the six reached its holder, under the thing's plain name: a line tied to no item would keep its secret for nothing.
   const reads = JSON.stringify(must(await world.playerA.db.rpc('magic_rows_shown', { campaign: campaignId })));
-  for (const plain of ['The A dented tin lamp hums', 'A grey splinter hums', 'A chipped blade hums', 'A reed flute hums', 'Tin horn hums']) expect(reads).toContain(plain);
+  for (const plain of ['The A dented tin lamp hums', 'A grey splinter hums', 'A chipped blade hums', 'A reed flute hums', 'Tin horn hums', 'A bent spoon hums']) expect(reads).toContain(plain);
   // The market's check, closed under the id of before.
   await gm(setCheckInForce, { campaignId, packId, entryId: 'cn-old-market', on: false });
 
