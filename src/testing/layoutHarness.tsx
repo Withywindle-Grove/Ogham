@@ -4800,6 +4800,10 @@ if (lr9 === '1' || lr9 === 'messy' || lr9 === 'types') {
   }
 }
 
+// &made=1|many (#2229; layoutMadeThings.ts): the modifiers and qualities the custom item's form offers.
+const madeFlag = new URLSearchParams(window.location.search).get('made');
+if (madeFlag) (await import('./layoutMadeThings.ts')).addMadeThings(world, madeFlag);
+
 // The Scene in the GM's view as the player (page 32, M3i; C15f), only with ?viewScene=1: Sam's request waiting on the
 // GM ("Search the hold"), so the view's prompt slot shows it with its Cancel. Use with &placePage=spot&ways=1 for M3i's
 // place and ways.

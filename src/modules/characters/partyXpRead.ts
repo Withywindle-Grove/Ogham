@@ -7,6 +7,7 @@ import { coinsOf, priceOf, type Coin } from './startingGear.ts';
 import { isTreasure } from '../inventory/encumbrance.ts';
 import { isMagicItem } from '../inventory/hiddenFacts.ts';
 import type { InventoryLine } from '../inventory/inventory.ts';
+import { valueFactor } from '../inventory/thingConditions.ts';
 import { levelGatesOf, xpRulesOf, type XpRules, type XpSource } from '../library/levelUpRules.ts';
 import { optionSpecOn } from '../library/optionGate.ts';
 import type { PartyXpLine } from './partyXp.ts';
@@ -117,7 +118,7 @@ export function treasureToCount(input: {
   const count = waiting.flatMap((l): TreasureCount[] => {
     if (!gold || (!magicCounts && isMagicItem(l.details, l.category))) return [];
     const each = priceOf(l.details.value, coins, gold);
-    const xp = each === null ? 0 : Math.floor((each * uncounted(l) * perGp) / gold.valueInBase);
+    const xp = each === null ? 0 : Math.floor((each * valueFactor(l.conditions) * uncounted(l) * perGp) / gold.valueInBase);
     return xp > 0 ? [{ lineId: l.id, name: l.name, xp }] : [];
   });
   return { count, notCounted: waiting.map((l) => l.name) };

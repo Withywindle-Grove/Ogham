@@ -5,11 +5,9 @@
 import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { endConditionSentence, markConditionSentence } from './conditionLog.ts';
 import { mayChangeCarrier, onLine, type CarrierRef, type LineRef } from './inventory.ts';
+import { CONDITION_NAME_MAX, CONDITION_WORDS_MAX, CONDITIONS_MAX } from './thingConditions.ts';
 
-export const CONDITION_NAME_MAX = 60;
-export const CONDITION_WORDS_MAX = 500;
-/** The most conditions one thing has. */
-export const CONDITIONS_MAX = 20;
+export { CONDITION_NAME_MAX, CONDITION_WORDS_MAX, CONDITIONS_MAX };
 
 /** One of the setting rules' conditions (`offeredThingConditions`), or one a person writes. */
 export type ConditionToMark = { id: string } | { name: string; words: string };
