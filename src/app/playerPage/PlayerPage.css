@@ -77,8 +77,10 @@
   }
 }
 
-/* The page stands as close under the header as its own things stand to each other (99-P1). The tab has this class only
-   while its page shows: a :has() that looked for the tab's `hidden` kept the page's width on the next tab in WebKit. */
+/* The page stands as close under the header as its own things stand to each other (99-P1). The tab has this class while
+   it is the current tab, from its first draw, so the header does not move when the page has loaded (the GM's view
+   has it on its loading screen too). A :has() that looked for the tab's `hidden` kept the page's width on the next tab
+   in WebKit. */
 .player:has(> .player__pane > .player__tab--page) {
   gap: var(--space-3);
 }

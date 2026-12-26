@@ -1055,7 +1055,8 @@ function CharacterView({
           />
         ) : (
           // Loading and couldn't load (M3k): the top row and the band at once, then still bars, or the warning.
-          <section className="player">
+          // On the Player tab it has that tab's width already (PlayerPage.css), so the bar stands still as the sheet comes.
+          <section className={startTab === 'player' ? 'player player__tab--page' : 'player'}>
             {bar ? (
               // A tablet and a PC: the view's Menu bar as the sheet will draw it, "‹ Players" beside ≡ (PR 1182 review,
               // nit); its Sections come with the sheet.
