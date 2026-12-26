@@ -91,6 +91,40 @@
   border-radius: var(--radius-pill);
 }
 
+.custom-item__chips {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+/* 100-P33: round ends, as Small; one that is on is filled with ink. A long name wraps inside its chip. */
+.custom-item__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+  padding-block: var(--space-1);
+  /* Half of one line's height: round at one line, and the curve keeps off the words at three. */
+  border-radius: calc(var(--tap) / 2);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.custom-item__mark > svg {
+  flex: none;
+}
+
+.custom-item__mark[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: none;
+  background: var(--ink);
+  color: var(--page);
+  font-weight: var(--weight-book-name);
+}
+
 .custom-item__foot {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -99,6 +133,18 @@
 
 .custom-item__foot > .stacked-button {
   white-space: normal;
+}
+
+@media (max-width: 699px) {
+  /* 100-Q33: the name on a line of its own, the chips under it from the left. */
+  .custom-item__row--chips {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .custom-item__row--chips > .custom-item__chips {
+    flex: none;
+  }
 }
 
 @media (min-width: 700px) {
@@ -118,6 +164,15 @@
 
   .custom-item__small {
     padding-inline: var(--space-3);
+  }
+
+  .custom-item__row--chips > .custom-item__label {
+    flex: none;
+    inline-size: 110px;
+  }
+
+  .custom-item__chips {
+    justify-content: flex-end;
   }
 
   .custom-item__label {

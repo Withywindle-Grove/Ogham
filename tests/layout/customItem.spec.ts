@@ -136,7 +136,8 @@ for (const scheme of ['light', 'dark'] as const) {
           const rows = await form(page)
             .locator('.custom-item__row')
             .evaluateAll((all) => all.map((row) => ({ lines: row.querySelector('.custom-item__label > span')!.getClientRects().length, tall: row.querySelector('.custom-item__label > span')!.getBoundingClientRect().height, line: parseFloat(getComputedStyle(row).fontSize) * 2, inside: row.scrollWidth <= row.clientWidth })));
-          expect(rows).toHaveLength(4);
+          // Holds, Modifiers, Qualities, Weight, How many, Value.
+          expect(rows).toHaveLength(6);
           for (const row of rows) {
             expect(row.inside).toBe(true);
             expect(row.tall).toBeLessThan(row.line * 1.25);

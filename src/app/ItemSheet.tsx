@@ -29,7 +29,7 @@ import {
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
 import { endCondition, markCondition, type ConditionToMark } from '../modules/inventory/markCondition.ts';
-import { valueFactor, weighed, type ThingMark } from '../modules/inventory/thingConditions.ts';
+import { effectLines, valueFactor, weighed, type ThingMark } from '../modules/inventory/thingConditions.ts';
 import { leadWords } from '../modules/expedition/magicItemRows.ts';
 import { amountText, isContainer, isWornSlot, heldIn, stackable, withThe } from '../modules/inventory/packView.ts';
 import { popUpPlaces, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
@@ -745,13 +745,15 @@ export function ItemSheet(props: ItemSheetProps) {
       chevron={false}
     />
   );
+  /** A weight or a value with the modifiers that changed it, by name (#2229): "5, Tide-forged +2". */
+  const changedBy = (words: string, figure: 'weight' | 'value') => [words, ...effectLines(line.conditions, figure).map((e) => `${e.label} ${e.value}`)].join(', ');
   /** The Pack tab's parts of the one pop-up (#1875; 100-P5 to P8, P27). */
   const packPart = (at: PlaceRow): PackPart => {
     const part = ownPackPart(at);
-    return at.stash ? { ...part, ...stashPart(at, at.stash.onTake) } : part;
+    return at.stash ? { ...part, ...stashPart(at, part, at.stash.onTake) } : part;
   };
   /** In the Party Stash (#1881; 100-P18): the − and + say how many to take and change nothing by themselves; nothing is emptied or moved there. */
-  const stashPart = (at: PlaceRow, onTake: ((qty: number) => void) | null): Partial<PackPart> => {
+  const stashPart = (at: PlaceRow, part: PackPart, onTake: ((qty: number) => void) | null): Partial<PackPart> => {
     const stack = stackable(line) && line.qty > 1;
     const qty = Math.min(taking ?? line.qty, line.qty);
     const said = (n: number) => n.toLocaleString('en');
@@ -761,7 +763,7 @@ export function ItemSheet(props: ItemSheetProps) {
     return {
       count: stack && onTake && <Stepper label={title} value={qty} min={1} max={line.qty} onChange={setTaking} onLimit={limit} />,
       ...(isContainer(line) ? {} : { counted: stack && (onTake ? `of ${said(line.qty)}` : `${said(line.qty)} in the stash`) }),
-      ownWeight: at.total > 0 ? { label: capitalised(at.weightWord), value: weight } : null,
+      ownWeight: at.total > 0 || part.ownWeight ? { label: capitalised(at.weightWord), value: changedBy(weight, 'weight') } : null,
       onEmpty: null,
       places: [],
       onTake: onTake && (() => onTake(qty)),
@@ -775,6 +777,9 @@ export function ItemSheet(props: ItemSheetProps) {
     const counts = may && stackable(line);
     const fill = at.holds;
     const addRow = may && homebrewRow;
+    // A thing's weight stands on its row; its pop-up says it where a modifier changed it.
+    const weighsNow = isContainer(line) ? (weighsEmpty ? `${weighsEmpty.toLocaleString('en')}, empty` : null) : effectLines(line.conditions, 'weight').length > 0 ? `${(Number.isInteger(each) ? each : at.total).toLocaleString('en')}${line.qty > 1 ? (Number.isInteger(each) ? ' each' : ' in all') : ''}` : null;
+    const price = shownFields.figures.find((f) => f.label !== 'Weight');
     return {
       count: counts && <Stepper label={title} value={line.qty} min={1} max={Number.MAX_SAFE_INTEGER} onChange={setCount} onLimit={oneFewer} />,
       counted: isContainer(line) ? (
@@ -791,9 +796,9 @@ export function ItemSheet(props: ItemSheetProps) {
       ) : (
         counts && `left${weighs}`
       ),
-      ownWeight: isContainer(line) && (mode === 'coin' || mode === 'slot') && weighsEmpty ? { label: capitalised(at.weightWord), value: `${weighsEmpty.toLocaleString('en')}, empty` } : null,
+      ownWeight: (mode === 'coin' || mode === 'slot') && weighsNow ? { label: capitalised(at.weightWord), value: changedBy(weighsNow, 'weight') } : null,
       // Cost, or Value for treasure and a made thing, as the old sheet said it. An unknown thing's copy holds none (pp-3).
-      price: shownFields.figures.find((f) => f.label !== 'Weight') ?? null,
+      price: price ? { ...price, value: price.value && changedBy(price.value, 'value') } : null,
       onEmpty: isContainer(line) && may ? (button) => (busy ? undefined : inside.length === 0 ? blocked.explain('Nothing is in it.', '', button) : emptyIt()) : null,
       rows: (
         <>
