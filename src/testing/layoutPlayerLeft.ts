@@ -15,10 +15,14 @@
 //   &left=drawfail  as draw, and one card's words can't be read
 //   &left=bent  conditions on things (#1878): the spear in hand hits and hurts less, its damage halved with a least of 1;
 //               the pinned knife hurts less; the worn coat protects less
+//   &left=notes what a rule or the GM says of a thing (PR 2201's PT-16, PT-17): in hand a fork the class may not use, with
+//               what it inflicts and a note under each roll; worn and pinned the coat, not allowed either; pinned a ring not
+//               identified, with what the character notices, and a lantern to light. Best with &p1=unlit: no light burns
+//   &left=noteslong  the same with long names and long words
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail', 'bent'] as const;
+export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail', 'bent', 'notes', 'noteslong'] as const;
 export type LeftFlag = (typeof LEFT_FLAGS)[number];
 export const isLeftFlag = (flag: string | null): flag is LeftFlag => LEFT_FLAGS.some((f) => f === flag);
 
@@ -29,6 +33,18 @@ export const LONG_THING = 'Stoppered flask of the elder weir-keeper’s bitter b
 export const LONG_SPEAR = 'Hooked eel-spear of the Seven Drowned Cairns, twice reforged in barrow-bronze';
 export const LONG_CARD = 'The Lady of the Lanterns who waits below the seventh weir';
 export const LONG_WAND = 'Wand of the seven reeds that never bend in any wind';
+/** The things of `notes`, and of `noteslong`: the fork in hand, the coat worn, the ring and the lantern pinned. */
+export const NOTED = {
+  notes: { fork: 'Barbed eel-fork', coat: 'Waxed coat', ring: 'Grey ring', lantern: 'Wicker lantern' },
+  noteslong: {
+    fork: 'Barbed eel-fork of the Seven Drowned Cairns, its tines filed to needles',
+    coat: 'Waxed coat of the last causeway warden, patched with eel-skin and barrow-cloth',
+    ring: 'Grey ring from under the third cairn, too cold to be only stone',
+    lantern: 'Wicker lantern of the elder weir-keeper, hung with nine small bells',
+  },
+} as const;
+export const NOTICED = 'It is warm to the touch, and it hums near deep water.';
+export const FORK_RULE = 'An oath keeps barbs from a warden’s hand.';
 
 const CARDS = ['The Heron', 'The Ferryman', 'The Lantern', 'The Empty Boat', 'The Eel Queen', 'The Toll', 'The Weir', 'The Drowned Bell', 'The Reed Crown', 'The Ninth Oar', 'The Fog', 'The Two Sisters', 'The Broken Lock', 'The Salt Gate', 'The Guest', 'The Low Moon', 'The Net', 'The Last Candle'];
 const RANKS = ['King', 'Queen', 'Jack', 'Ten', 'Nine', 'Eight', 'Seven', 'Six', 'Five'];
@@ -158,5 +174,15 @@ export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): vo
     // Wielding the knife too gives the warning's card over its pop-up.
     world.tables.library_entries.push({ id: 'entry-left-crowded', pack_id: 'pack-p1-fen', kind: 'hook', pack_entry_id: 'warn-crowded', name: 'warn-crowded', data: { id: 'warn-crowded', name: 'warn-crowded', kind: 'warn', when: 'equip', test: 'item.id == "eel-knife" and equipped.hand != null', message: 'The hands are full.', offer: 'swap' } });
     line('spikes', 'Bog spikes', { qty: 12, stack: 20 });
+  }
+  if (flag === 'notes' || flag === 'noteslong') {
+    const long = flag === 'noteslong';
+    const name = NOTED[flag];
+    const foes = long ? 'the drowned bell-ringers of the Seven Cairns and all who answer them' : 'bog lurkers';
+    Object.assign(warden.data as object, { weaponsAllowed: { mode: 'list', ids: ['reed-spear', 'eel-knife'], note: FORK_RULE }, armourAllowed: { types: ['heavy'], note: 'Wax will not stand near a keeper’s flame.' } });
+    line('fork', name.fork, { category: 'weapon', equipped: true, pinned: false, item_data: { slot: 'hand', description: 'Three barbed tines on an ash pole.', weapon: { damage: '1d6', qualities: ['Melee'], bonusVs: [{ against: foes, bonus: 3 }, { against: foes, damage: 4 }] }, applies: { conditionId: 'reed-cut' } } });
+    Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-p1-coat')!, { name: name.coat, pinned: true });
+    line('ring', name.ring, { category: 'ring', identified: false, appears_as: name.ring, noticed: long ? `${NOTICED} The hum stops when a bell rings, and starts again an hour after the last stroke has died away.` : NOTICED });
+    line('lantern', name.lantern, { category: 'light', item_data: { lightTypeId: 'storm-lantern' } });
   }
 }

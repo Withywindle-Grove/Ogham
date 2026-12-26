@@ -245,6 +245,24 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
     expect(document.querySelector('.open-book__page')!.textContent).toContain("Your setting doesn't describe what this skill does");
   });
 
+  // Purpose: a secondary skill picked from the setting's list is in the Abilities book, and its page says the list's words.
+  it('opens a secondary skill at its own page', async () => {
+    const user = await open({
+      head: 'skillbook',
+      change: () => {
+        const campaign = String(world.tables.actors.find((a) => a.id === brannoch)!.campaign_id);
+        const trades = { id: 'fen-trades', name: 'Trades', source: 'Trades, p. 19', entries: [{ id: 'lamp-mender', name: 'Lamp-mender', blurb: 'You can mend a lamp, a lock or a bell in an hour.' }] };
+        world.tables.library_entries.push({ id: 'entry-test-trades', pack_id: 'pack-p1-fen', kind: 'traitList', pack_entry_id: 'fen-trades', name: 'Trades', data: trades });
+        world.tables.field_definitions.push({ id: 'field-test-secondary', campaign_id: campaign, applies_to: 'pc', key: 'secondarySkill', label: 'Secondary skill', type: 'list', choices: [], field_group: 'Skills', sort_order: 90, show_on_card: false, hidden: false, fill: null, required: false, from_list: 'fen-trades', created_at: '2026-11-15T12:00:00Z' });
+        const who = world.tables.actors.find((a) => a.id === brannoch)!;
+        who.fields = { ...(who.fields as object), secondarySkill: 'lamp-mender' };
+      },
+    });
+    const book = await openBook(user, 'Abilities');
+    await user.click(book.getByRole('button', { name: /^Secondary skill/ }));
+    expect(document.querySelector('.open-book__page')!.textContent).toContain('You can mend a lamp, a lock or a bell in an hour.');
+  });
+
   // Purpose: the star beside a name pins it to the page and takes it off again, and never turns the book's page.
   it('pins a skill and an ability by the star beside the name', async () => {
     const user = await open({ head: 'skillbook' });
