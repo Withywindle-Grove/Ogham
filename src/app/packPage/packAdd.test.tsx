@@ -95,6 +95,20 @@ describe('Add item’s plus and minus (#1883)', () => {
     expect(named('Reed rope')).toMatchObject([{ qty: 1, container_line_id: 'line-pack-backpack', equipped: false, how_got: 'found', cost: '' }]);
   });
 
+  // Purpose: Add item is not a shop (pt-21): a thing with a cost goes in the Pack, no purse changes and no spend is written.
+  it('leaves the purse as it is', async () => {
+    const user = await open({ change: () => Object.assign(world.tables.library_entries.find((e) => e.name === 'Reed rope')!.data as object, { cost: { amount: 1, coin: 'heron' } }) });
+    const purses = () => structuredClone(world.tables.purses.map((p) => [p.id, p.coins]));
+    const before = purses();
+    expect(before.some(([, coins]) => Object.values(coins as Record<string, number>).some((n) => n > 0))).toBe(true);
+    await press(user, 'Add', 'Reed rope');
+    await press(user, 'More', 'Reed rope');
+    await waitFor(() => expect(named('Reed rope').reduce((sum, l) => sum + (l.qty as number), 0)).toBe(2));
+    await shut(user);
+    expect(purses()).toEqual(before);
+    expect(world.tables.events.filter((e) => /^purse\./.test(e.type as string))).toEqual([]);
+  });
+
   // Purpose: the quick taps rule. Twenty taps are twenty things, few changes, one line, and the thing once in the GM's
   // note with its count (#1843, by #1825's own reader).
   it('joins twenty quick taps into few changes and one name in the GM’s note', async () => {
