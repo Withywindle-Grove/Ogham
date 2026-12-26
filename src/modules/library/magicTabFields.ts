@@ -141,6 +141,13 @@ function usageAt(usage: unknown, level: number): PowerLimit | null {
   return whole(times) ? { per: text(usage.per), times } : null;
 }
 
+/** Whether a power has begun at `level`: false only where its `usage` goes by level and the first row is a later one. */
+export function powerStarted(usage: unknown, level: number): boolean {
+  if (!isRecord(usage) || whole(usage.times)) return true;
+  const levels = records(usage.byLevel).flatMap((row) => (whole(row.level) && whole(row.times) ? [row.level] : []));
+  return levels.length === 0 || levels.some((at) => at <= level);
+}
+
 /**
  * The limit of a power picked from a list, at the caster's level: the spell's own `usage`, else the class's
  * `known.usesPerDay`; null (no limit) with neither.

@@ -60,7 +60,8 @@ const perOf = (refill: string) => refill.trim().toLowerCase();
 /**
  * What Apply rest does (mp-5): each caster on ✓ gets the chosen spells ready and the casts cleared (afterRest); each
  * character on ✓ gets its once-a-rest uses back; with `newDay`, everyone's once-a-day uses come back too. A character
- * the prompt doesn't list (no magic, no once-a-rest power) still gets its day uses with `newDay`.
+ * the prompt doesn't list (no magic, no once-a-rest power) still gets its day uses with `newDay`. The powers of a class
+ * with no slots come back by the same two words.
  */
 export function restApply(characters: readonly RestCharacter[], marks: RestMarks, newDay: boolean): RestApplied {
   const rows = new Map(restRows(characters).map((r) => [r.characterId, r]));
@@ -77,7 +78,11 @@ export function restApply(characters: readonly RestCharacter[], marks: RestMarks
       const changes = c.play.chosen !== null || Object.keys(c.play.spellsCast).length > 0 || c.play.restedOnce === false || cutsToday;
       if (changes) spells.push({ characterId: c.id, ready: after.prepared, ...(after.chosen ? { chosen: after.chosen } : {}) });
     }
-    const names = c.powers.filter((p) => (perOf(p.refill) === 'rest' && on) || (perOf(p.refill) === 'day' && newDay)).map((p) => p.name);
+    const back = c.powers.filter((p) => (perOf(p.refill) === 'rest' && on) || (perOf(p.refill) === 'day' && newDay));
+    // A power picked from a list keeps its uses as casts (#1998), and the database clears a character's casts all at
+    // once: with one due, the others come back too.
+    if (!row?.caster && back.some((p) => p.castKey)) spells.push({ characterId: c.id, ready: c.play.prepared });
+    const names = back.filter((p) => !p.castKey).map((p) => p.name);
     if (names.length > 0) refills[c.id] = [...new Set(names)];
   }
   return { spells, refills };

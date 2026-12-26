@@ -85,6 +85,8 @@ export function firstSpellsOpen(play: Pick<CharacterPlay, 'restedOnce' | 'spells
 /** Whether a cast of `spell` at `level` (the way memorised) closes the first spells (fsr-8's toast sentence): open now, and not after it. */
 export function castClosesFirstSpells(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast' | 'prepared'>, spell: string, level: number, reversed = false): boolean {
   const key = castKey(level, spell, reversed);
+  // Not in the ready list: a glimmer or a power (#1998), which is never chosen.
+  if (!play.prepared.some((p) => entryKey(p) === key)) return false;
   return firstSpellsOpen(play) && !firstSpellsOpen({ ...play, spellsCast: { ...play.spellsCast, [key]: (play.spellsCast[key] ?? 0) + 1 } });
 }
 

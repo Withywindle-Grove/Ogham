@@ -130,8 +130,10 @@ export function nightPeople(characters: readonly RestCharacter[], rule: NightRul
 export function nightResults(characters: readonly RestCharacter[], sleptWell: ReadonlySet<string>, rule: NightRule | null): NightResult[] {
   const asked = nightPeople(characters, rule);
   const well = Object.fromEntries(characters.map((c) => [c.id, sleptWell.has(c.id) || !asked.includes(c.id)]));
-  const spells = restApply(characters, rule?.spellsAfterBad ? {} : well, true).spells;
-  const { refills } = restApply(characters, well, true);
+  const { spells: earned, refills } = restApply(characters, well, true);
+  // A caster's spells alone come back after a bad night too; a power's uses "a rest" do not (#1998).
+  const casters = new Set(rule?.spellsAfterBad ? restRows(characters).flatMap((row) => (row.caster ? [row.characterId] : [])) : []);
+  const spells = [...earned.filter((s) => !casters.has(s.characterId)), ...restApply(characters.filter((c) => casters.has(c.id)), {}, true).spells];
   return characters.flatMap(({ id }): NightResult[] => {
     const back = spells.find((s) => s.characterId === id);
     const uses = refills[id];

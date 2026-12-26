@@ -96,6 +96,14 @@
   margin-block-start: calc(var(--space-3) - var(--space-6));
 }
 
+/* A class with powers alone (104-A8): its one tile is as wide as one of four, not the whole row. On a phone, and for a
+   caster with Next rest under the row, the tile fills the row as it was built. */
+@media (min-width: 600px) {
+  .magic-tab:not(:has(> .magic-bento)) .raised-tile:nth-child(2):last-child {
+    max-inline-size: calc((100% - 3 * var(--space-3)) / 4);
+  }
+}
+
 /* The portrait in the caster's glow (mgt-5): the round picture is the tap. */
 .caster-portrait {
   --caster-glow: transparent;
