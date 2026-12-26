@@ -42,6 +42,9 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 | Action | GM | Owner player | Title holder | Other player |
 |---|---|---|---|---|
 | Change one of the rules set's own figures (the pack's scores, Max HP, the level) on an approved character (`sheet.requestChange`) | ✅ approves, or refuses with a reason; the GM's own edits apply at once | ✅ own: asks, and takes it back while it waits | — | — (only the GM and the character's player read the requests); details and the GM's own fields save at once |
+| Move skill points after approval (`character.movePoints`, #1826, ptb-26): the new set stays within each limit and does not raise the sum; the GM gets a note with Undo | — (the GM uses `character.edit`) | ✅ own approved character | — | — |
+| Add coin to a character's purse (`purse.add`, #1825, ptb-26): counts at once, with a note to the GM | ✅ any purse | ✅ own approved character | — | — |
+| Take back what a player added, or put the note away (#1825, #1843) | ✅ | — | — | — |
 | See a character's personal purse | ✅ | ✅ own | — | ❌ hidden |
 | Spend coin, or give it to another character or the stash (`purse.spend`, `purse.give`) | — (the GM takes it out or moves it) | ✅ own | — | — |
 | Take coin from the Party stash, or from a Down or dead character's purse (`purse.take`; the second part goes: Down or dead, below) | ✅ from any purse to a character's | ✅ from the stash, into their own purse; — from their own purse (spend or give) | — | ✅ into their own character's purse only |
@@ -170,7 +173,7 @@ No command exists for these yet.
 | Combat: end a turn (side initiative: End our turn; individual: End turn for a character) | ✅ any turn, and Next round as an override | ✅ any player for the party side; End turn for their own characters | — | ✅ (side initiative: any player for the party) |
 | Combat: Delay a character's turn (where the rules or the GM allow) | ✅ | ✅ own | — | — |
 | Combat: call We run for the party / resolve it (Got away / Caught) | ✅ / ✅ | ✅ / — | ✅ / — | ✅ / — (Undo from the toast or the log by whoever called it, or the GM) |
-| Mark a character dead (`character.die`, #1828, ptb-16; `public.character_dies`): an approved character that is not archived, with Undo; everyone reads the line | ✅ | — (not even their own) | — | — |
+| Mark a character dead (`character.die`, #1828, ptb-16; the GM's **Dies** on the Down ring's pop-up, #1841; `public.character_dies`): an approved character that is not archived, with Undo; everyone reads the line | ✅ | — (not even their own) | — | — |
 | Death panel: Dies, Not yet (fiat) | ✅ | — | — | — (only the GM marks a character dead: the row above) |
 | Death panel: Helped, and Healed or Stabilised where the setting defines them | ✅ | ✅ | — | ✅ any player (each tap logged; Undo) |
 | Add bonus HP… by hand (character's ⋯) | ✅ | ✅ own (a hireling: the employer) | — | — (logged; Undo; a trait's bonus HP is built: `character.grantBonusHp`) |
