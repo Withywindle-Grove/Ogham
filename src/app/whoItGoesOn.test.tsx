@@ -12,7 +12,8 @@
 //   6. A person who has the status already says so with its time left; a time that is the GM's is not said.
 //   7. A secret condition: no pop-up and no word of it, on a player's device and on the GM's, and the cast goes through.
 //   8. The spell's own pop-up, the pinned spell and the light ring ask the same way.
-//   9. A pinned Cast of a level the patron withholds says who withholds it, and spends nothing.
+//   9. A pinned Cast of a level the patron withholds says who withholds it, and spends nothing; the light ring lists no
+//      spell of such a level.
 //  10. The Log's Undo and the first cast's toast Undo each take back the cast with its statuses.
 //  11. A person who left the party since: the answer says so, the people are read again, and nothing is spent.
 //  12. An answer that was lost: a second tap sends the same request, so one casting is spent.
@@ -363,6 +364,15 @@ describe('a pinned spell of a withheld level (#2141)', () => {
     });
     expect(screen.queryByRole('list', { name: 'Who it goes on' })).toBeNull();
     expect([spent(), on()]).toEqual([{}, []]);
+  });
+
+  // Purpose: the light ring lists only what can be cast now, so a light spell of a withheld level is not on it.
+  it('leaves its light spell out of the light ring', async () => {
+    const user = await wenna(['ward-lamp'], { divine: true, tab: 'Player' });
+    await user.click(await screen.findByRole('button', { name: 'Light Ward lamp' }));
+    // The pinned spell keeps its own Cast on the page, so only the pop-up is read.
+    await waitFor(() => expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Cast Ward lamp' })).toBeNull());
+    expect(within(screen.getByRole('dialog')).getByText('Nothing else to light.')).toBeTruthy();
   });
 });
 
