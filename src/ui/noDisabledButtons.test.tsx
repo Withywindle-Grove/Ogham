@@ -27,6 +27,7 @@ describe('no disabled buttons anywhere', () => {
     '/src/app/MarchingOrderList.tsx', // 97-P4, 2026-12-21: the first row's up, the last row's down.
     '/src/app/PlayersVoteTile.tsx', // 97-P28, 2026-12-21: the caller's Nay and Abstain (playersVoteScene.test.tsx).
     '/src/ui/RaisedTile.tsx', // 99-P32, 99-P33, 2026-12-22: a Player tab's tile with nothing behind it yet (playerPageRight.test.tsx).
+    '/src/ui/PlaceTiles.tsx', // 100-P6, 2026-12-22: a full container among a thing's places (packPopUp.test.tsx).
   ];
 
   // Purpose (hard rule 10): `disabled` is on no control, and `aria-disabled` only where an approved frame draws the look.

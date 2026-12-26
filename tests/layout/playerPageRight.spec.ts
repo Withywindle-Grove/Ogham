@@ -74,7 +74,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const plain = await page.locator('.pinned-tile').first().evaluate((el) => getComputedStyle(el).backgroundColor);
         for (const name of ['Character', 'Domain', 'Rules']) {
           await group(page, name).click();
-          const small = page.locator('.page-groups__tiles');
+          const small = page.locator('.page-groups .open-tiles');
           await expect(small).toHaveCount(1);
           await expect(small).toBeInViewport({ ratio: 1 });
           if (phone) {
@@ -129,25 +129,15 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // Purpose 4: what each tile opens, and a sheet opened from inside one keeps its form and stands over it.
+      // Purpose 4: what each tile opens. (A pop-up opened from inside a book: playerPageDetails.spec.ts, its link.)
       test('the sheets the tiles open', async ({ page }) => {
         await openPage(page, 'p1=skills&pinned=1');
-        for (const [parent, name, dialog] of [['Character', 'Skills', 'Skills'], ['Character', 'Abilities', 'Abilities'], ['Character', 'Details', 'Details'], ['Domain', 'Purse', /coin$/], ['Rules', 'Notes', 'Notes'], ['Rules', 'Reference', 'Reference']] as const) {
+        for (const [parent, name, dialog] of [['Character', 'Skills', 'Skills'], ['Character', 'Abilities', 'Abilities'], ['Character', 'Details', 'Details'], ['Domain', 'Purse', 'Purse'], ['Rules', 'Notes', 'Notes'], ['Rules', 'Reference', 'Reference']] as const) {
           if ((await group(page, parent).getAttribute('aria-expanded')) === 'false') await group(page, parent).click();
           await group(page, name).click();
           await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
           await save(page, `player-right-sheet-${name.toLowerCase()}-${at}`);
           await clean(page);
-          if (name === 'Skills') {
-            await page.getByRole('dialog').getByRole('button', { name: /^Hark/ }).click();
-            const inner = page.getByRole('dialog', { name: 'Hark' });
-            await expect(inner).toBeInViewport({ ratio: 1 });
-            await save(page, `player-right-sheet-skill-${at}`);
-            await clean(page);
-            await page.keyboard.press('Escape');
-            await expect(inner).toHaveCount(0);
-            await expect(page.getByRole('dialog', { name: 'Skills' })).toBeVisible();
-          }
           await page.keyboard.press('Escape');
           await expect(page.getByRole('dialog')).toHaveCount(0);
         }

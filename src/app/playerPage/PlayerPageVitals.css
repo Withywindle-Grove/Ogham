@@ -182,7 +182,19 @@
   }
 
   .player-page__light .light-block__row {
+    flex-wrap: wrap;
     gap: var(--space-2);
+  }
+
+  /* Beside the ring there is room for a word of eight letters at this size. A name with a longer word, or one at larger
+     text, stands under the ring, so no word breaks while it fits the tile (#1849). */
+  .player-page__light .light-block__body {
+    flex: 1 1 min-content;
+  }
+
+  .player-page .player-page__light .light-block__name {
+    font-size: var(--text-14);
+    overflow-wrap: break-word;
   }
 }
 

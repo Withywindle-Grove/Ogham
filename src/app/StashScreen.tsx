@@ -12,7 +12,8 @@
 // under the row and the button stays a button. Offline, Take stays a button and a tap opens the blocked-action pop-up
 // saying why it waits (⚑ 7, re-ruled "A" 25 Nov: `BlockedSheet`, not PK7b's box on a phone); so does the Take sheet's
 // accent when the network drops while it is open (26 Nov).
-// Divide (MG-6, #1036; page 85, 85-E1): the foot's Divide opens "Divide the stash" (`DivideSheet`).
+// Divide (MG-6, #1036; page 85, 85-E1): the foot's Divide opens "Divide the stash" (`DivideSheet`),
+// or the next Pack tab's (#1882; 100-P20, `DivideStash`) behind the switch in the address, until #1887.
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
@@ -33,7 +34,9 @@ import { useOnline } from '../ui/creation.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { itemCount } from './packHelpers.ts';
 import { DivideSheet } from './DivideSheet.tsx';
+import { newPageOn } from './newPage.ts';
 import { PackDress } from './PackParts.tsx';
+import { DivideStash } from './packPage/DivideStash.tsx';
 import { factWords, putInWords, recentWhen, recentWords, thingCount, thingWords } from './stashWords.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -169,6 +172,7 @@ export function StashScreen({
   const [asking, setAsking] = useState<InventoryLine | null>(null);
   // "Divide the stash" open (MG-6, 85-E1).
   const [dividing, setDividing] = useState(false);
+  const Divide = newPageOn('pack') || newPageOn('divide') ? DivideStash : DivideSheet;
   const online = useOnline();
   const show = useToast();
   // Offline, Take's why opens under the button on a tablet, from the foot on a phone (⚑ 7, re-ruled "A" 25 Nov).
@@ -355,7 +359,7 @@ export function StashScreen({
         />
       )}
       {dividing && (
-        <DivideSheet
+        <Divide
           db={db}
           user={user}
           campaignId={campaign.id}

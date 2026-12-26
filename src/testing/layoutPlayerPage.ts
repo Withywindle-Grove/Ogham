@@ -4,6 +4,11 @@
 //   &away=long  the same, session 999, and the map's title very long;
 //   &away=nomap the same as 1, with no map shared;
 //   &away=level the same as 1, the place a dungeon level the group walks on: the players' copy of it was sent.
+// &points=1|messy (#1844; 99-P28): the class's skills take points, six of them, all spent; messy: long names, nothing on
+// most, points left, and scores of 0 and 999.
+// &parts=1|messy (#1845): every part of Edit has something in it: the kindred's looks, names and measures, a save, a
+// skill and a title typed over the setting's (#1846), a backstory; messy: long words in each, and figures of 0 and 999.
+// &switch=… (#1847): the player's other characters, layoutSwitches.ts.
 // Beside &notices=…, which starts the same expedition. Every name is invented (hard rule 2).
 //   &pinned=1    what stands at the right, pinned (#1837; 99-P4): two skills, an ability, a detail and a section of the
 //                rules on characters; and an ability with uses and a section kept for the GM, which never show there;
@@ -23,7 +28,7 @@ export const PAGE_GM_RULE = 'What the drowned remember';
 export function addPinned(world: FakeWorld, { actor, flag }: { actor: string; flag: PinnedFlag }): void {
   const pack = 'pack-p1-lantern';
   const panel = (id: string, title: string, more: Record<string, unknown> = {}) =>
-    world.tables.library_entries.push({ id: `entry-${pack}-${id}`, pack_id: pack, kind: 'gmReferencePanel', pack_entry_id: id, name: title, data: { id, title, rulesFor: 'character', entries: [{ text: 'Each winter counts for two, and the reeds do not forget a promise.', source: 'p. 31' }], ...more } });
+    world.tables.library_entries.push({ id: `entry-${pack}-${id}`, pack_id: pack, kind: 'gmReferencePanel', pack_entry_id: id, name: title, data: { id, title, rulesFor: 'character', chapter: 'Growing older', entries: [{ text: 'Each winter counts for two, and the reeds do not forget a promise.', source: 'p. 31' }], ...more } });
   panel('winters', PAGE_RULE);
   panel('long-winter', PAGE_LONG_RULE);
   panel('drowned', PAGE_GM_RULE, { gmOnly: true });
@@ -89,4 +94,41 @@ export async function addAway(world: FakeWorld, { gm, campaign, flag }: { gm: st
   if (!sent.ok) throw new Error(sent.message);
   const set = await runCommand(registry, world.db, asGm, setLevelView, { campaignId: campaign, gridId, group: 1, assetId: sent.value, asOf: 0 });
   if (!set.ok) throw new Error(set.message);
+}
+
+const POINT_SKILLS = { HK: 'Hark', MU: 'Move unheard', CM: 'Climb a mast', FH: 'Force a hatch', RW: 'Read the water', SM: 'Swim in mail' };
+const LONG_SKILLS = { ...POINT_SKILLS, MU: 'Moving unheard through the flooded crypts under the breakwater', RW: 'Watercraftmanshipreading' };
+
+/** What Edit's parts hold, for the P1-like character as one of the invented pack's stone kin (#1845). */
+export function addParts(world: FakeWorld, { character, fenPack, flag }: { character: string; fenPack: Record<string, Record<string, unknown>[]>; flag: '1' | 'messy' }): void {
+  const messy = flag === 'messy';
+  for (const data of fenPack.tables ?? []) world.tables.library_entries.push({ id: `entry-pack-p1-fen-table-${String(data.id)}`, pack_id: 'pack-p1-fen', kind: 'table', pack_entry_id: String(data.id), name: String(data.name), data });
+  const actor = world.tables.actors.find((a) => a.id === character)!;
+  const looks = messy
+    ? 'Webbed fingers, a lantern-burn from wrist to elbow, and the unwinkingheronslateeyesofthedrownedcairns of a grandmother nobody names'
+    : 'Webbed fingers';
+  Object.assign(actor, {
+    race_ref: 'stone-kin',
+    edited_fields: [...((actor.edited_fields as string[] | undefined) ?? []), 'saveMire', 'hark', 'title'],
+    ...(messy ? { hp_current: 0, hp_max: 999 } : {}),
+    backstory: messy ? 'Kept the beacon for nine winters, until the oil boats did not come up the channel. '.repeat(12) : 'Kept the beacon for nine winters, until the oil boats did not come.',
+    fields: {
+      ...(actor.fields as Record<string, unknown>),
+      saveMire: messy ? 999 : 9,
+      hark: messy ? 0 : 4,
+      title: messy ? 'Keeper of the Seven Drowned Cairns and Lampwrightofthelongsaltwickbreakwater' : 'Beacon Keeper',
+      ...(messy ? { attack: 0, languages: 'Reedish, Common, the counting-tongue of the eel markets, Heronspeech and a little Old Drowned' } : {}),
+      _details: { tables: { 'stone-kin-looks': looks }, age: messy ? '999' : '110', height: '52', averaged: ['height'], growth: ['Lichen along the knuckles'] },
+    },
+  });
+}
+
+/** Points for the P1-like character's class, at level 3 (invented): 6 in all, base 1-in-6, best 5-in-6. */
+export function addPoints(world: FakeWorld, { character, flag }: { character: string; flag: '1' | 'messy' }): void {
+  const messy = flag === 'messy';
+  const klass = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-fen-class-lantern-warden')!;
+  klass.data = { ...(klass.data as Record<string, unknown>), skills: { names: messy ? LONG_SKILLS : POINT_SKILLS, die: 'd6', points: { atStart: 4, perLevel: 1, base: 1, best: 5, name: 'Expertise' } } };
+  const actor = world.tables.actors.find((a) => a.id === character)!;
+  actor.expertise = messy ? { MU: 4 } : { HK: 1, MU: 1, CM: 3, RW: 1 };
+  if (messy) actor.fields = { ...(actor.fields as Record<string, unknown>), MUS: 0, NIM: 999 };
 }

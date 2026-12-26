@@ -427,6 +427,10 @@ export interface LoggedChange {
   /** The line's own id: the same line can be heard twice, on two channels. */
   id?: string;
   targetTable?: string;
+  /** The command that wrote it. */
+  type?: string;
+  /** Whether it is an Undo of another line. */
+  reverts?: boolean;
   requestId?: string;
   before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
@@ -447,6 +451,8 @@ export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChang
       onNew({
         id: typeof row?.id === 'string' ? row.id : undefined,
         targetTable: typeof row?.target_table === 'string' ? row.target_table : undefined,
+        type: typeof row?.type === 'string' ? row.type : undefined,
+        reverts: typeof row?.reverts_event_id === 'string',
         requestId: typeof row?.request_id === 'string' ? row.request_id : undefined,
         before: values('before'),
         after: values('after'),

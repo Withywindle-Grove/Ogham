@@ -14,6 +14,7 @@ import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
 import { type CampaignSetting, groupChoice } from '../modules/library/settingInPlay.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
+import { typedFigures, type TypedFigures } from '../modules/characters/typedFigures.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -141,6 +142,8 @@ export interface CharacterFigures {
   chanceRaceRef: string | null;
   /** What the setting fills in (empty without a class). */
   filled: Filled;
+  /** The saves, skills and title typed over it in Edit (#1846); none without a class, as `filled` has none. */
+  typed: TypedFigures;
   /** The fields' values, with what the setting knows filling the empty ones (M4b re-test, 2026-10-26). */
   values: Record<string, unknown>;
   /** What the race says beside a figure, by fill name ("saves.D" → "+3 to the roll vs poison"); fills.ts raceNotes. */
@@ -187,6 +190,12 @@ export interface CharacterFigures {
    * so the Race row is left out rather than guessed.
    */
   hideRace: boolean;
+}
+
+/** The title the sheet shows: the one typed in Edit (#1846), else the setting's; '' for none. */
+export function titleOf({ filled, typed }: Pick<CharacterFigures, 'filled' | 'typed'>): string {
+  const title = typed.title ?? filled.title;
+  return typeof title === 'string' || typeof title === 'number' ? String(title).trim() : '';
 }
 
 /** The campaign's choice for the "ac-style" ruleKey group (one choice per group, 07; its default when not chosen), or null. */
@@ -238,7 +247,7 @@ export function creationAcParts(setting: CampaignSetting, filled: Filled, abilit
 /** A character's figures, worked out the same way wherever they show. */
 export function characterFigures(
   setting: CampaignSetting | null,
-  character: { level: number; fields: unknown; creation: unknown; classRef: string | null; raceRef: string | null; /** actors.expertise (G-208): the class skills' figures under points. */ expertise?: unknown },
+  character: { level: number; fields: unknown; creation: unknown; classRef: string | null; raceRef: string | null; /** actors.expertise (G-208): the class skills' figures under points. */ expertise?: unknown; /** The fields typed by hand (mv-2). */ editedFields?: readonly string[] },
   fieldDefs: readonly FieldDefinition[],
 ): CharacterFigures {
   // An ability's names wherever they show: the GM's own field label wins, then the setting's (ruled 2026-10-29, B6).
@@ -292,6 +301,7 @@ export function characterFigures(
     race,
     chanceRaceRef: raceRefAsPlayed(character.raceRef, raceIds, klass),
     filled,
+    typed: fills ? typedFigures(fieldDefs, character.fields, character.editedFields ?? []) : {},
     values,
     notes,
     raceNotes: fills?.raceNotes ?? {},

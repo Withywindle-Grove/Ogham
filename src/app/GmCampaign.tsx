@@ -40,6 +40,8 @@ import { CharacterSheet } from './CharacterSheet.tsx';
 import { CompaniesEditor } from './CompaniesEditor.tsx';
 import { GmNotesList } from './GmNotes.tsx';
 import { PackScreen } from './PackScreen.tsx';
+import { WhosePack } from './packPage/WhosePack.tsx';
+import { newPageOn } from './newPage.ts';
 import { Portrait } from './Portrait.tsx';
 import { RemoveCharacter } from './RemoveCharacter.tsx';
 import { GiveCharacter } from './GiveCharacter.tsx';
@@ -93,6 +95,8 @@ import { SceneTime } from './SceneTime.tsx';
 import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
 import { GmTimers } from './gmTimers.tsx';
+import { GmAddedNotes } from './GmAddedNotes.tsx';
+import { GmSwitchNotes } from './GmSwitchNotes.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
@@ -474,7 +478,20 @@ export function GmCampaign({
         <section className="gm gm--sub">
           <TopRow back="Players" onBack={() => setStashOpen(false)} />
           {/* The GM's way to the Party stash (2026-10-23): see it, and add loot straight into it. */}
-          <PackScreen db={db} user={user} campaign={campaign} carrierId={null} onChanged={reload} />
+          {newPageOn('pack') ? (
+            <WhosePack
+              db={db}
+              user={user}
+              campaign={campaign}
+              onChanged={reload}
+              onPlayer={(id, name) => {
+                setStashOpen(false);
+                setViewing({ id, name, tab: 'player', from: 'Players' });
+              }}
+            />
+          ) : (
+            <PackScreen db={db} user={user} campaign={campaign} carrierId={null} onChanged={reload} />
+          )}
         </section>
             </BelowTopRowProvider>
     </GmMenu>
@@ -639,6 +656,10 @@ export function GmCampaign({
       <SceneHeaderProvider header={sceneHeader}>
       <GmNoticesProvider>
       <GmTimers db={db} user={user} campaignId={campaign.id} active={onScene && !viewing}>
+      {/* What a player added, whatever group the Scene shows (#1843). */}
+      <GmAddedNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} setting={setting} />
+      {/* A player who asks to play another character, whatever group the Scene shows (#1847). */}
+      <GmSwitchNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} />
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}

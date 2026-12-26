@@ -8,13 +8,12 @@ import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { noPlayRow, type CharacterPlay } from '../modules/characters/playState.ts';
 import type { RuleBlock } from '../modules/expedition/placeRules.ts';
-import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { Embers, type EmberKind } from '../ui/Embers.tsx';
-import { Icon } from '../ui/icons.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
 import { StackedButton } from '../ui/parts.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
+import { ThingPopUp } from '../ui/ThingPopUp.tsx';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
 import type { spellFacts } from './spellFacts.ts';
 
@@ -39,11 +38,10 @@ interface Fact {
 const countWords = ({ left, times }: CastingsLeft) => `${left} of ${times} left today`;
 
 /**
- * The shape both share (104-B1, 104-A8). The first row: the icon, the name, the embers right after it, then the star
- * and the ✕. Under it a line for each labelled fact, the pack's whole text, `children` (what only a spell has), the
- * source as the pack writes it, and the buttons at the foot, at the right. The count of the embers is in the spoken
- * name and not on the screen; `countInWords` (the Player tab, 99-P19) draws the embers on a line of their own with the
- * words, until question 6 of the spec is answered.
+ * What a spell and a power put in the one pop-up of a thing (`ThingPopUp`; 104-B1, 104-A8): the embers right after the
+ * name, a line for each labelled fact, the pack's whole text, `children` (what only a spell has) and the source as the
+ * pack writes it. The count of the embers is in the spoken name and not on the screen; `countInWords` (the Player tab,
+ * 99-P19) draws the embers on a line of their own with the words, until question 6 of the spec is answered.
  */
 function CastSheet({
   name,
@@ -52,6 +50,7 @@ function CastSheet({
   kind,
   castings,
   countInWords = false,
+  back = '',
   star,
   roll,
   facts,
@@ -68,6 +67,8 @@ function CastSheet({
   kind: EmberKind;
   castings: CastingsLeft | null;
   countInWords?: boolean;
+  /** When its uses come back, after the count in words ("back each day", 99-P20). */
+  back?: string;
   star?: ReactNode;
   /** What the player rolls at the table, first under the head (104-E9). */
   roll?: ReactNode;
@@ -80,40 +81,35 @@ function CastSheet({
   foot?: ReactNode;
   onClose: () => void;
 }) {
-  const count = castings && countWords(castings);
   const beside = castings && !countInWords;
+  const count = castings && countWords(castings);
   const marks = castings && <Embers left={castings.left} spent={castings.times - castings.left} kind={kind} {...(beside ? { said: `, ${count}` } : {})} />;
   return (
-    // In the book's type wherever it opens from: a spell reads the same from Spell lists as from its row (104-G4).
-    <BookTypeScope.Provider value>
-      <Dialog
-        label={name}
-        {...(beside && count ? { said: count } : {})}
-        bookHeading
-        titleIcon={
-          <span className={`cast-sheet__icon cast-sheet__icon--${look}`}>
-            <Icon name={icon} size={32} />
-          </span>
-        }
-        titleMark={beside ? marks : undefined}
-        headAction={star}
-        onClose={onClose}
-      >
-        {castings && countInWords && (
-          <p className="cast-sheet__count">
-            {marks} {count}
-          </p>
-        )}
-        {roll}
-        <Facts facts={facts} />
-        {blocks.length > 0 && <RuleText blocks={blocks} />}
-        {facts.length === 0 && blocks.length === 0 && !roll && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
-        {children}
-        {source && <p className="book-source">{source}</p>}
-        {moves}
-        {foot && <div className="dialog__actions cast-sheet__foot">{foot}</div>}
-      </Dialog>
-    </BookTypeScope.Provider>
+    <ThingPopUp
+      name={name}
+      icon={icon}
+      look={look}
+      mark={beside ? marks : undefined}
+      said={beside && count ? count : undefined}
+      star={star}
+      left={
+        castings && countInWords ? (
+          <>
+            {marks} {back ? `${castings.left} of ${castings.times} left, ${back}` : count}
+          </>
+        ) : null
+      }
+      rolls={roll}
+      source={source}
+      moves={moves}
+      foot={foot}
+      onClose={onClose}
+    >
+      <Facts facts={facts} />
+      {blocks.length > 0 && <RuleText blocks={blocks} />}
+      {facts.length === 0 && blocks.length === 0 && !roll && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
+      {children}
+    </ThingPopUp>
   );
 }
 
@@ -250,6 +246,7 @@ export function PowerSheet({
   roll,
   act,
   countInWords = false,
+  back = '',
   moves,
   onUse,
   onClose,
@@ -262,6 +259,8 @@ export function PowerSheet({
   act?: { icon: SetIconName; label: string };
   /** As a spell's (`SpellSheet`): the Player tab's pop-up. */
   countInWords?: boolean;
+  /** With `countInWords`: when its uses come back ("back each day", 99-P20). */
+  back?: string;
   /** Its moves among the pinned abilities (the Player tab). */
   moves?: ReactNode;
   onUse: () => void;
@@ -276,6 +275,7 @@ export function PowerSheet({
       kind="plain"
       castings={uses}
       countInWords={countInWords}
+      back={back}
       star={star}
       roll={roll}
       facts={power.facts}

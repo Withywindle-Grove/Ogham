@@ -19,21 +19,34 @@ export type MovePlace =
  * its slot lets it (a container always has one; the words are the row's, `wornText`: Worn for a worn slot, else In hand), Carried loose, each container. The
  * stash's own lines have none (no Move to there, as built).
  */
-export function moveToPlaces(
+export function moveToPlaces(line: InventoryLine, lines: readonly InventoryLine[], mode: EncumbranceMode, at: { carrier: NamedCarrier; rules?: EncumbranceRules }): MovePlace[] {
+  const places = placesInOrder(line, lines, mode, at);
+  return [...places.filter((p) => p.current), ...places.filter((p) => !p.current)];
+}
+
+/**
+ * The places on the new Pack tab's pop-up (#1875; pkb-3, pkb-33; 100-P5, P27): the same, but each keeps its own spot, so a
+ * tile never moves; a container that takes another kind of thing is left out; and a container may be put down loose.
+ */
+export function popUpPlaces(line: InventoryLine, lines: readonly InventoryLine[], mode: EncumbranceMode, at: { carrier: NamedCarrier; rules?: EncumbranceRules }): MovePlace[] {
+  return placesInOrder(line, lines, mode, { ...at, looseBag: true }).filter((p) => p.kind !== 'container' || p.why !== 'kind');
+}
+
+function placesInOrder(
   line: InventoryLine,
   lines: readonly InventoryLine[],
   mode: EncumbranceMode,
-  { carrier, rules }: { carrier: NamedCarrier; rules?: EncumbranceRules },
+  { carrier, rules, looseBag = false }: { carrier: NamedCarrier; rules?: EncumbranceRules; looseBag?: boolean },
 ): MovePlace[] {
   if (!carrier.actorId) return [];
   const container = isContainer(line);
   const slot = typeof line.details.slot === 'string' ? line.details.slot : '';
   const wears = (EQUIP_SLOTS as readonly string[]).includes(slot) || container || line.equipped;
   const loose = !line.equipped && line.containerLineId === null;
-  const places: MovePlace[] = [
+  return [
     ...(wears ? [{ kind: 'equip' as const, words: isWornSlot(slot) ? ('Worn' as const) : ('In hand' as const), current: line.equipped }] : []),
-    // A container is never put down loose (pt-18), but where it is now still shows.
-    ...(!container || loose ? [{ kind: 'loose' as const, current: loose }] : []),
+    // On today's sheet a container is never put down loose (pt-18), but where it is now still shows.
+    ...(!container || loose || looseBag ? [{ kind: 'loose' as const, current: loose }] : []),
     ...lines
       .filter((c) => isContainer(c) && c.id !== line.id && c.approval === 'approved' && (!container || c.id === line.containerLineId))
       .map((c) => {
@@ -41,8 +54,6 @@ export function moveToPlaces(
         return { kind: 'container' as const, line: c, why: current ? null : cannotTake(c, line, lines, mode, rules), current };
       }),
   ];
-  const here = places.filter((p) => p.current);
-  return [...here, ...places.filter((p) => !p.current)];
 }
 
 /**

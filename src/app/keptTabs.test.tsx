@@ -63,7 +63,7 @@ beforeEach(async () => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   Object.assign(mounts, { pack: 0, scene: 0, head: 0 });
   gm = world.addPerson('priya@lantern.example', 'Priya');
@@ -248,6 +248,8 @@ describe("a player's tabs stay drawn (SB-5)", () => {
 
   // Purpose 6.
   it('keeps the head band drawn on a landscape tablet: the head mounts once, the band hides on another tab', async () => {
+    // Today's page: the band goes with #1850 (99-P1 draws the portrait and the rings in the page).
+    window.history.replaceState(null, '', '/');
     windowOf(1180);
     const user = await openAsSam();
     const band = document.querySelector<HTMLElement>('.player__band')!;

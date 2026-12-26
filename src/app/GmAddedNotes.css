@@ -1,0 +1,16 @@
+/* Undo on the GM's note on what a player added (#1843; 99-G3, 99-H1): in line with the words, on a phone at the right
+   under them. Tokens only. */
+.added-note__undo {
+  align-self: center;
+  font-family: var(--font-book-text);
+}
+
+.notice-tile__below > .added-note__undo {
+  display: flex;
+  margin-inline-start: auto;
+}
+
+/* Three lines and more fill the line's least height: they keep a gap to the tile's edge (99-H1). */
+.notice-tile--gm:has(.added-note__undo) > .notice-tile__open {
+  padding-block: var(--space-2);
+}

@@ -58,23 +58,3 @@
     --tile-word: var(--text-20);
   }
 }
-
-/* An open group's tiles, on a phone clear of the tab bar when the page moves to show them. */
-.page-groups__tiles {
-  scroll-margin-block: var(--space-3);
-}
-
-/* The small tiles' icons, a step under their group's (99-P4). */
-.page-groups__tiles .raised-tile__icon {
-  --icon-size: var(--tap);
-}
-
-@media (max-width: 599px) {
-  .page-groups__tiles {
-    scroll-margin-block-end: calc(var(--tap) * 2);
-  }
-
-  .page-groups__tiles .raised-tile__icon {
-    --icon-size: var(--tile-icon-phone);
-  }
-}

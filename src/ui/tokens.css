@@ -161,6 +161,12 @@
   --group-gold: #b97f1c;
   --group-red: #6e2a1f;
   --group-blue: #2f5d7c;
+  /* A coin's icon in its metal's colour (#1880; page 100, 100-P14, 100-P15): the icon alone; a coin with no metal is muted.
+     Gold has its own token, so that a change of the light's glow leaves it. */
+  --coin-gold: #b97f1c;
+  --coin-silver: #8a8886;
+  --coin-copper: #a85a2c;
+  --coin-pale: #5b6b85;
   /* The star line over what is pinned (99-P4): its ink, and the light and dark edges that carve it into the page. */
   --star-line: color-mix(in srgb, var(--control) 48%, var(--page));
   --star-line-light: #ffffff;
@@ -252,6 +258,8 @@
   --popup-width-min: 440px;
   --popup-width-max: 720px;
   --popup-width-list: 800px; /* the GM's list of statuses (97-G77): its time row on one line */
+  --popup-width-purse: 760px; /* the Purse, up to three coins across (100-P14) */
+  --popup-width-purse-four: 900px; /* four coins across (100-P15) */
   /* The Open book (page 104, 104-G1 to G3; MGT13): its size, and where the fold between its two pages lies. */
   --open-book-width: 1000px;
   --open-book-height: 640px;
@@ -455,6 +463,10 @@
     --group-gold: #e6ba66;
     --group-red: #c9875a;
     --group-blue: #8db4d0;
+    --coin-gold: #e6ba66;
+    --coin-silver: #827d74;
+    --coin-copper: #d08a5c;
+    --coin-pale: #dfe5ef;
     --star-line-light: rgb(255 255 255 / 22%);
     --star-line-dark: rgb(0 0 0 / 90%);
     --moon: #dfe5ef;
@@ -572,6 +584,10 @@
   --group-gold: #e6ba66;
   --group-red: #c9875a;
   --group-blue: #8db4d0;
+  --coin-gold: #e6ba66;
+  --coin-silver: #827d74;
+  --coin-copper: #d08a5c;
+  --coin-pale: #dfe5ef;
   --star-line-light: rgb(255 255 255 / 22%);
   --star-line-dark: rgb(0 0 0 / 90%);
   --moon: #dfe5ef;

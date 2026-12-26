@@ -48,6 +48,7 @@ export function GiveSheet({
   of = 1,
   remember,
   people,
+  stashFirst = null,
   busy,
   onGive,
   onStash,
@@ -65,6 +66,11 @@ export function GiveSheet({
   /** The kind of thing, for who got the last one on this device: a line's is `keptKind`. */
   remember: string;
   people: readonly NamedCarrier[];
+  /**
+   * Variant "Stash first" (#1880; the Purse's Give, spec pack-tab PKT8): the Party Stash stands first among the rows, to
+   * choose as a person is, and Give gives to it. With it, `onStash` is null: the stash is offered once.
+   */
+  stashFirst?: NamedCarrier | null;
   busy: boolean;
   onGive: (qty: number, to: NamedCarrier) => void;
   /** Send to party stash; null where the thing is in it already. */
@@ -79,7 +85,7 @@ export function GiveSheet({
   const [typed, setTyped] = useState<string | null>(null);
   const qty = typed === null ? of : readTake(typed, of);
   const order = [...people].sort((a, b) => rankOf(a) - rankOf(b));
-  const [picked, setPicked] = useState<string | null>(() => rememberedPlace('give', remember, order.map((p) => p.actorId!)));
+  const [picked, setPicked] = useState<string | null>(() => rememberedPlace('give', remember, [...(stashFirst ? [stashFirst.locationId!] : []), ...order.map((p) => p.actorId!)]));
   const [otherName, setOtherName] = useState('');
   const blocked = useBlockedSheet();
   const initials = circleInitials(order.map((p) => ({ id: p.actorId!, name: p.name })));
@@ -104,9 +110,9 @@ export function GiveSheet({
       const name = otherName.trim();
       return name ? onSomeoneElse(count, name) : blocked.explain('Say who or what gets it.', '', button);
     }
-    const to = order.find((p) => p.actorId === picked);
+    const to = stashFirst && picked === stashFirst.locationId ? stashFirst : order.find((p) => p.actorId === picked);
     if (!to) return blocked.explain('Choose who gets it.', '', button);
-    rememberPlace('give', remember, to.actorId!);
+    rememberPlace('give', remember, picked!);
     onGive(count, to);
   });
 
@@ -122,11 +128,12 @@ export function GiveSheet({
   return (
     <Dialog label={title} largeTitle firstRow={of > 1 ? counted : undefined} onClose={onClose}>
       {words && <p className="hoard-sheet__words">{words}</p>}
-      {order.length === 0 && !onSomeoneElse ? (
+      {order.length === 0 && !stashFirst && !onSomeoneElse ? (
         // #1133 C-65 (Francis, 2026-12-19): the fact alone; Send to party stash says the rest.
         <p>No character can take it yet.</p>
       ) : (
         <PersonRows label="Who gets it">
+          {stashFirst && <PersonRow name={stashFirst.name} dashed mark={<Icon name="locked-chest" size={24} />} checked={picked === stashFirst.locationId} onPick={() => setPicked(stashFirst.locationId)} />}
           {order.map((p) => (
             <PersonRow
               key={p.actorId}

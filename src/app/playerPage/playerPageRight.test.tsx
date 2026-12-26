@@ -7,11 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
+import { LATER_ABILITY } from '../../testing/layoutP1Books.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER, type P1Head } from '../../testing/layoutP1Character.ts';
 import { addPinned, PAGE_GM_RULE, PAGE_RULE, type PinnedFlag } from '../../testing/layoutPlayerPage.ts';
 import { openTab } from '../../testing/playerTabs.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
+import { PinnableBook } from './PinnableBook.tsx';
 
 vi.mock('../services.ts', async () => {
   const { createAppRegistry } = await import('../commandRegistry.ts');
@@ -83,14 +85,13 @@ describe('what is pinned at the right (99-P4)', () => {
     expect(document.querySelector('.pinned-tiles')).toBeNull();
   });
 
-  // Purpose: a tap opens the thing itself: a skill's and an ability's own pop-up, a rule's page, and the Details sheet
-  // for a detail with no entry of its own.
+  // Purpose: a tap opens the book at the thing itself: a skill, an ability, a detail and a rule each at its page.
   it('opens each pinned thing', async () => {
     const user = await open({ head: 'skills', pinned: '1' });
-    for (const [name, dialog] of [['Climb, 35%', 'Climb'], ['Oath of light', 'Oath of light'], ['Languages, Reedish, Common', 'Details'], [PAGE_RULE, 'Reference']] as const) {
+    for (const [name, dialog, page] of [['Climb, 35%', 'Skills', 'Climb'], ['Oath of light', 'Abilities', 'Oath of light'], ['Languages, Reedish, Common', 'Details', 'Languages'], [PAGE_RULE, 'Reference', PAGE_RULE]] as const) {
       await user.click(await screen.findByRole('button', { name }));
       const sheet = await screen.findByRole('dialog', { name: dialog });
-      if (dialog === 'Reference') expect(within(sheet).getByRole('heading', { name: PAGE_RULE })).toBeTruthy();
+      expect(within(sheet).getByRole('heading', { name: page })).toBeTruthy();
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     }
@@ -113,28 +114,6 @@ describe('Character, Domain and Rules (99-P4 to P7)', () => {
     expect(tile('Character').getAttribute('aria-expanded')).toBe('false');
     await user.click(tile('Rules'));
     expect(small()).toEqual([]);
-  });
-
-  // Purpose: no part of today's page is lost: the skills, the abilities with their Use and the sheet's other rows, the
-  // details with their entries, each behind its tile until its own ticket.
-  it('opens today’s skills, abilities and details', async () => {
-    const user = await open();
-    await user.click(tile('Character'));
-    await user.click(tile('Skills'));
-    expect(within(await screen.findByRole('dialog', { name: 'Skills' })).getByRole('button', { name: /^Hark/ })).toBeTruthy();
-    await user.keyboard('{Escape}');
-    await user.click(tile('Abilities'));
-    const abilities = await screen.findByRole('dialog', { name: 'Abilities' });
-    expect(within(abilities).getByRole('button', { name: 'Use Steady flame' })).toBeTruthy();
-    await user.click(within(abilities).getByRole('button', { name: /^Notes/ }));
-    expect(await screen.findByRole('dialog', { name: 'Notes' })).toBeTruthy();
-    await user.keyboard('{Escape}');
-    await user.keyboard('{Escape}');
-    await user.click(tile('Details'));
-    const details = await screen.findByRole('dialog', { name: 'Details' });
-    expect(within(details).getByRole('region', { name: 'Languages' })).toBeTruthy();
-    await user.click(within(details).getByRole('button', { name: 'Class: Lantern Warden. Open' }));
-    expect(await screen.findByRole('dialog', { name: 'Lantern Warden' })).toBeTruthy();
   });
 
   // Purpose (hard rule 10; 99-P32, 99-P33): a tile with nothing behind it looks unavailable, is never `disabled`, and its
@@ -168,13 +147,13 @@ describe('Character, Domain and Rules (99-P4 to P7)', () => {
     await waitFor(() => expect(document.querySelector('.player-page')!.closest('[hidden]')).not.toBeNull());
   });
 
-  // Purpose: the Purse tile opens the Pack's own sheet on the coin as it is now, and Notes the player's own page.
+  // Purpose: the Purse tile opens the Purse (#1880) on the coin as it is now, and Notes the player's own page.
   it('opens the purse and the player’s notes', async () => {
     const user = await open();
     world.tables.purses.find((p) => p.actor_id === brannoch)!.coins = { gp: 999 };
     await user.click(tile('Domain'));
     await user.click(tile('Purse'));
-    expect((await screen.findByRole('dialog', { name: /coin/i })).textContent).toContain('999');
+    expect((await screen.findByRole('dialog', { name: 'Purse' })).textContent).toContain('999');
     await user.keyboard('{Escape}');
     await user.click(tile('Rules'));
     await user.click(tile('Notes'));
@@ -189,8 +168,9 @@ describe('Character, Domain and Rules (99-P4 to P7)', () => {
     world.tables.purses.find((p) => p.actor_id === brannoch)!.coins = { gp: 9 };
     await user.click(tile('Domain'));
     await user.click(tile('Purse'));
-    await user.click(await screen.findByRole('button', { name: 'Give to' }));
-    const list = await screen.findByRole('radiogroup', { name: 'Give to' });
+    await user.type((await screen.findAllByRole('textbox'))[0]!, '1');
+    await user.click(screen.getByRole('button', { name: 'Give' }));
+    const list = await screen.findByRole('radiogroup', { name: 'Who gets it' });
     expect(within(list).getByRole('radio', { name: 'Wren' })).toBeTruthy();
     expect(within(list).queryByRole('radio', { name: 'Osk' })).toBeNull();
   });
@@ -206,6 +186,148 @@ describe('Character, Domain and Rules (99-P4 to P7)', () => {
     }) as never);
     await user.click(tile('Purse'));
     expect((await screen.findByRole('alert')).textContent).toBe('Couldn’t load the purse. Check your connection and try again.');
+  });
+});
+
+describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
+  async function openBook(user: ReturnType<typeof userEvent.setup>, name: 'Skills' | 'Abilities') {
+    await user.click(tile('Character'));
+    await user.click(tile(name));
+    return within(await screen.findByRole('dialog', { name }));
+  }
+  type Book = Awaited<ReturnType<typeof openBook>>;
+  const names = (book: Book) => within(book.getByRole('navigation', { name: 'Contents' })).getAllByRole('button').filter((b) => b.classList.contains('open-book__entry'));
+  const chance = () => document.querySelector('.book-page__chance')?.textContent;
+
+  // Purpose: whatever die the book rolls, the page says a whole percent "or lower"; the book's own roll stays in its
+  // text; a chance that is not fixed keeps the pack's form, with no "or lower".
+  it('says every skill’s chance as a percent, and keeps the book’s own roll', async () => {
+    const user = await open({ head: 'skillbook' });
+    const book = await openBook(user, 'Skills');
+    const pages = [];
+    for (const entry of names(book)) {
+      await user.click(entry);
+      pages.push([entry.textContent, chance()]);
+    }
+    expect(Object.fromEntries(pages)).toEqual({
+      Hark: '17% or lower', // 6 or more on d6
+      Climb: '35% or lower', // 35 on d100
+      'Sound the water': '33% or lower', // 9 or more on d12
+      Forage: '33% or lower', // 2 or lower on d6
+      'Cut reed': '17% or lower',
+      'Read the tide': 'Your level in 20',
+    });
+    await user.click(book.getByRole('button', { name: 'Sound the water' }));
+    expect(document.querySelector('.open-book__page')!.textContent).toContain('Succeeds on a 9+, roll 1d12');
+  });
+
+  // Purpose: a skill's words written in blocks stand as the book sets them, labels, list and table; one the pack says
+  // nothing about says so.
+  it('sets a skill’s words out as the book does', async () => {
+    const user = await open({ head: 'skillbook' });
+    const book = await openBook(user, 'Skills');
+    await user.click(book.getByRole('button', { name: 'Climb' }));
+    expect(book.getByText('Each hundred feet')).toBeTruthy();
+    expect(book.getByText('A rope and a friend above add 10.').closest('ul')).toBeTruthy();
+    expect(book.getByRole('table')).toBeTruthy();
+    await user.click(book.getByRole('button', { name: 'Cut reed' }));
+    expect(document.querySelector('.open-book__page')!.textContent).toContain("Your setting doesn't describe what this skill does");
+  });
+
+  // Purpose: the star beside a name pins it to the page and takes it off again, and never turns the book's page.
+  it('pins a skill and an ability by the star beside the name', async () => {
+    const user = await open({ head: 'skillbook' });
+    let book = await openBook(user, 'Skills');
+    const before = chance();
+    await user.click(book.getByRole('button', { name: 'Pin Climb to top' }));
+    await book.findByRole('button', { name: 'Unpin Climb' });
+    expect(chance()).toBe(before);
+    await user.keyboard('{Escape}');
+    expect(await screen.findByRole('button', { name: 'Climb, 35%' })).toBeTruthy();
+    await user.click(tile('Abilities'));
+    book = within(await screen.findByRole('dialog', { name: 'Abilities' }));
+    await user.click(book.getByRole('button', { name: 'Pin Oath of light to top' }));
+    await book.findByRole('button', { name: 'Unpin Oath of light' });
+    expect(world.tables.character_play.find((p) => p.actor_id === brannoch)!.pins).toEqual(expect.arrayContaining([{ kind: 'skill', key: 'climb' }, { kind: 'trait', key: 'Oath of light' }]));
+  });
+
+  // Purpose: a class skill folded into another's row is found under that row, and one pinned before under its own code
+  // has a filled star there, whose tap takes that pin off.
+  it('shows a folded skill’s pin on the row that stands for it', async () => {
+    const user = await open({ head: 'fromclass' });
+    world.tables.character_play.find((p) => p.actor_id === brannoch)!.pins = [{ kind: 'skill', key: 'EAR' }];
+    cleanup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) })).catch(() => undefined);
+    await screen.findByRole('button', { name: /^Hark, \d+%$/ });
+    const book = await openBook(user, 'Skills');
+    expect(book.getByText('From your class')).toBeTruthy();
+    await user.click(book.getByRole('button', { name: 'Unpin Hark' }));
+    await waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === brannoch)!.pins).toEqual([]));
+  });
+
+  // Purpose: what is not gained yet stands last, by its level, and muted, and its page says the level it comes at; what is gained says
+  // no level. An ability's chance is a percent too, and its words stand as the book sets them.
+  it('shows a later ability muted, last, with its level on the page', async () => {
+    const user = await open({ head: 'skillbook' });
+    const book = await openBook(user, 'Abilities');
+    const all = names(book);
+    const muted = all.filter((b) => b.classList.contains('open-book__entry--quiet')).map((b) => b.textContent);
+    // The pack lists the one of level 9 before the one of level 5.
+    expect(muted).toEqual(['Ward of light', LATER_ABILITY]);
+    expect(all.slice(-2).map((b) => b.textContent)).toEqual(muted);
+    expect(book.queryByText(/^At level/)).toBeNull();
+    await user.click(book.getByRole('button', { name: LATER_ABILITY }));
+    expect(document.querySelector('.open-book__page')!.textContent).toContain('At level 9');
+    expect(chance()).toBe('33% or lower');
+    expect(book.getByText('Who comes')).toBeTruthy();
+    await user.click(book.getByRole('button', { name: 'Water sense' }));
+    expect(chance()).toBe('67% or lower');
+  });
+
+  // Purpose: a phone shows the names first, then one page with a way back to them.
+  it('shows the list, then the words, on a phone', async () => {
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    const user = await open({ head: 'skillbook' });
+    const book = await openBook(user, 'Skills');
+    expect(chance()).toBeUndefined();
+    await user.click(book.getByRole('button', { name: 'Climb' }));
+    expect(chance()).toBe('35% or lower');
+    expect(book.queryByRole('navigation', { name: 'Contents' })).toBeNull();
+    await user.click(book.getByRole('button', { name: 'Back to Skills' }));
+    expect(names(book).length).toBeGreaterThan(3);
+  });
+
+  // Purpose: bonus hit points are taken from the ability's page as from its pop-up; the book stays open under the ask.
+  it('takes bonus hit points from an ability’s page', async () => {
+    const user = await open({ head: 'bonushp' });
+    const book = await openBook(user, 'Abilities');
+    await user.click(book.getByRole('button', { name: 'Bark hide' }));
+    await user.click(book.getByRole('button', { name: 'Take bonus hit points' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
+    await user.click(ask.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Take bonus hit points' })).toBeNull());
+    expect(book.getByRole('heading', { name: 'Bark hide' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Bark hide' })).toBeNull();
+  });
+});
+
+describe('the edges of Skills and Abilities (#1838)', () => {
+  // Purpose: a character with no skills is told so, in a pop-up that says nothing else.
+  it('says when there is nothing to list', () => {
+    render(<PinnableBook label="Skills" pages={[]} at={null} star={() => null} onClose={() => undefined} />);
+    expect(screen.getByRole('dialog', { name: 'Skills' }).textContent).toContain('No skills.');
+  });
+
+  // Purpose: the GM's view is the player's own page, so a skill's page there has the points' words and no Move points,
+  // which stays the GM's on the full sheet.
+  it.each(['gm', 'sam'] as const)('shows the points and no Move points (%s)', async (as) => {
+    const user = await open({ head: 'fromclass', as });
+    await user.click(tile('Character'));
+    await user.click(tile('Skills'));
+    const book = within(await screen.findByRole('dialog', { name: 'Skills' }));
+    expect(book.getByText('Expertise')).toBeTruthy();
+    expect(book.queryByRole('button', { name: 'Move points' })).toBeNull();
   });
 });
 

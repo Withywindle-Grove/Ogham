@@ -1,0 +1,102 @@
+// The one pop-up of a thing (docs/specs/player-tab.md, PLT3; #1836; ptb-24, ptb-28; page 99, 99-P18 to P21, Q10, Q11;
+// page 100, 100-P26, Q26): one shape for a weapon, a spell, an ability and an item. In this order: the icon, the name,
+// the star and the ✕; what is left now, an item's own button at the right of that line; what the player rolls; the
+// book's words with the source line; the buttons at the foot, at the right. The words and the acts are the caller's:
+// `SpellSheet` and `PowerSheet` (src/app/SpellSheet.tsx) and `ItemPopUp` (src/app/ItemPopUp.tsx) fill it. On the Pack tab
+// (#1875; 100-P5, P8, P27) the places stand between the words and the buttons.
+import type { ReactNode } from 'react';
+import { BookTypeScope, Dialog } from './Dialog.tsx';
+import { Icon } from './icons.tsx';
+import type { SetIconName } from './iconSet.ts';
+import './ThingPopUp.css';
+
+export function ThingPopUp({
+  name,
+  icon,
+  look,
+  mark,
+  said,
+  star,
+  left,
+  act,
+  empty,
+  count,
+  rolls,
+  children,
+  source,
+  places,
+  moves,
+  condition,
+  foot,
+  onClose,
+}: {
+  name: string;
+  icon: SetIconName | 'gem' | 'cards';
+  /** The icon's colour: a spell's blue, a power's gold, a weapon in hand's ink, every other thing's quiet. */
+  look: 'spell' | 'power' | 'weapon' | 'item';
+  /** Marks right after the name (the Magic tab's embers), with `said`, their words in the spoken name. */
+  mark?: ReactNode;
+  said?: string | undefined;
+  star?: ReactNode;
+  /** What is left now: its marks and words, on the line under the name. */
+  left?: ReactNode;
+  /** An item's own button (Drink, Use a charge), at the right of that line (ptb-28). */
+  act?: ReactNode;
+  /** The Pack tab's (#1875): a bag's Empty, where `act` stands. */
+  empty?: ReactNode;
+  /** The Pack tab's (#1875): a stack's − and +, first on the same line. */
+  count?: ReactNode;
+  /** What the player sets and rolls at the table: a weapon's grip and its two rolls, an ability's roll. */
+  rolls?: ReactNode;
+  /** The book's words, whole. */
+  children?: ReactNode;
+  source?: ReactNode;
+  /** The Pack tab's (#1875): where the thing can go, as tiles (`PlaceTiles`), and the GM's rows over them. With them the foot is the whole width. */
+  places?: ReactNode;
+  /** A pinned one's place in the player's order. */
+  moves?: ReactNode;
+  /** The Pack tab's (#1875): Alter condition, first at the foot. No caller yet. */
+  condition?: ReactNode;
+  foot?: ReactNode;
+  onClose: () => void;
+}) {
+  const line = left || act || empty || count;
+  return (
+    // In the book's type wherever it opens from: a spell reads the same from Spell lists as from its row (104-G4).
+    <BookTypeScope.Provider value>
+      <Dialog
+        label={name}
+        {...(said ? { said } : {})}
+        bookHeading
+        titleIcon={
+          <span className={`thing-popup__icon thing-popup__icon--${look}`}>
+            <Icon name={icon} size={32} />
+          </span>
+        }
+        titleMark={mark}
+        headAction={star}
+        onClose={onClose}
+      >
+        {line && (
+          <div className="thing-popup__now">
+            {count}
+            {left && <div className="thing-popup__left">{left}</div>}
+            {act}
+            {empty}
+          </div>
+        )}
+        {rolls}
+        {children}
+        {source && <p className="book-source">{source}</p>}
+        {places}
+        {moves}
+        {(condition || foot) && (
+          <div className={places ? 'dialog__actions thing-popup__foot thing-popup__foot--whole' : 'dialog__actions thing-popup__foot'}>
+            {condition}
+            {foot}
+          </div>
+        )}
+      </Dialog>
+    </BookTypeScope.Provider>
+  );
+}

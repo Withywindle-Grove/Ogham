@@ -9,7 +9,7 @@
 //      (ft-1), as before the group, never at its left; Back carries its arrow and Next its chevron (#1133 C-29).
 //   4. With three notices, the second's Back and Next are one group across the foot (one height, one width), and Next
 //      pressed from the keyboard, which brings Back in, keeps the focus.
-// The notices open from the box on a phone and from the Menu bar's Notices on a tablet (mpd-3, #1168).
+// The notices open from the top row's Notices of the new Player tab (`&new=player`; page 99) at both widths.
 // Named pictures go to test-results/layout-screens for sitting C. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -46,8 +46,8 @@ function oneShape(m: Awaited<ReturnType<typeof group>>, words: string[], at: str
   expect(Math.abs(m.group.width - m.row.width), `the group fills its row (${at})`).toBeLessThanOrEqual(1);
 }
 
-/** Where the notices open: the box on a phone, the bar's Notices on a tablet and a PC (as player-c1.spec.ts). */
-const noticesOpener = (page: Page) => page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
+/** Where the notices open on the new Player tab: the top row's Notices, on a phone too (99-Q2). */
+const noticesOpener = (page: Page) => page.locator('.top-row').getByRole('button', { name: /^Notices/ });
 
 async function openCampaign(page: Page, url: string, name: RegExp) {
   await page.goto(url);
@@ -92,7 +92,7 @@ for (const size of SIZES) {
     });
 
     test("the notices sheet: a lone Next or Back stands at the foot's right", async ({ page }) => {
-      await openCampaign(page, '/layout.html?as=player&p1=finish', /The Storm Lantern Road/);
+      await openCampaign(page, '/layout.html?as=player&new=player&p1=finish', /The Storm Lantern Road/);
       await noticesOpener(page).click();
       const sheet = page.getByRole('dialog', { name: 'Notices' });
       const foot = sheet.locator('.notices__foot');
@@ -119,7 +119,7 @@ for (const size of SIZES) {
     });
 
     test("the notices sheet with three: Back and Next together are one group across the foot", async ({ page }) => {
-      await openCampaign(page, '/layout.html?as=player&p1=finish', /The Storm Lantern Road/);
+      await openCampaign(page, '/layout.html?as=player&new=player&p1=finish', /The Storm Lantern Road/);
       // The page has two notices; a third comes from the player's own Max HP change, sent to the GM through Edit on
       // Your characters (no state of the layout page has three).
       // Your characters is in the Menu: the top row's on a phone, the bar's on a tablet (as layout.spec.ts).
@@ -129,8 +129,7 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'More Max HP' }).click();
       await page.getByRole('button', { name: 'Send to the GM' }).click();
       await page.getByRole('button', { name: 'Back to Brannoch Fenward' }).click();
-      // The box reads "3 notices, open them"; the bar's Notices reads "Notices, 3 new".
-      await expect(noticesOpener(page)).toHaveAttribute('aria-label', size.width < 600 ? '3 notices, open them' : /^Notices, 3 /);
+      await expect(noticesOpener(page)).toHaveAttribute('aria-label', /^Notices, 3 /);
       // The send's toast goes first, so the picture shows the foot, not the toast over it.
       await expect(page.getByText('Sent to your GM.')).toBeHidden({ timeout: 20_000 });
       await noticesOpener(page).click();

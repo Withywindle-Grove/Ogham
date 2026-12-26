@@ -118,17 +118,7 @@ export function LoadSummary({
         // Two lines, left-aligned (Design, #479): whether treasure counts and why, with the GM's switch; then the treasure.
         <div className="pack__treasure-lines">
           {!treasureOnTop && (
-            <p className="pack__treasure-switch">
-              <span>
-                <strong className="pack__treasure">{load.carriesTreasure ? 'Carrying treasure' : 'Not carrying treasure'}</strong>
-                {treasure && <span className="auth__meta">{`, ${treasureWhy(load.treasureSuggested ?? load.carriesTreasure, treasure.gmSwitch)}`}</span>}
-              </span>
-              {treasure?.onSwitch && (
-                <button type="button" className="button-secondary button-secondary--small" onClick={treasure.onSwitch}>
-                  {load.carriesTreasure ? 'Switch off' : 'Switch on'}
-                </button>
-              )}
-            </p>
+            <TreasureSwitchLine load={load} treasure={treasure} />
           )}
           <p className="auth__meta">
             {figures}
@@ -180,13 +170,28 @@ export function LoadSummary({
   );
 }
 
+/** Whether treasure counts and why, with the GM's switch (Design, #479). */
+function TreasureSwitchLine({ load, treasure }: { load: Extract<CarriedLoad, { mode: 'armour' }>; treasure: TreasureControl | undefined }) {
+  return (
+    <p className="pack__treasure-switch">
+      <span>
+        <strong className="pack__treasure">{load.carriesTreasure ? 'Carrying treasure' : 'Not carrying treasure'}</strong>
+        {treasure && <span className="auth__meta">{`, ${treasureWhy(load.treasureSuggested ?? load.carriesTreasure, treasure.gmSwitch)}`}</span>}
+      </span>
+      {treasure?.onSwitch && (
+        <button type="button" className="button-secondary button-secondary--small" onClick={treasure.onSwitch}>
+          {load.carriesTreasure ? 'Switch off' : 'Switch on'}
+        </button>
+      )}
+    </p>
+  );
+}
+
 /**
- * The Player page's Load tile (99-P1; #1834): the level, where the next one starts, and the bar, in every way of counting;
- * the whole tile is one tap, `onOpen` (the Pack). The levels' own pop-up is the Pack's.
+ * What a Load tile says in every way of counting (the Player page's, the Pack page's): the level, one line with where the
+ * next one starts, and the bar.
  */
-export function LoadTile({ load, rules, onOpen }: { load: Exclude<CarriedLoad, { mode: 'none' }>; rules: EncumbranceRules; onOpen: () => void }) {
-  // The pack's word where it has one; the app's own is "Load" here, as drawn.
-  const heading = rules.heading && rules.heading !== BURDEN_HEADING ? rules.heading : 'Load';
+export function loadTileWords(load: Exclude<CarriedLoad, { mode: 'none' }>, rules: EncumbranceRules): { words: string; line: string; bar: ReturnType<typeof barBands> } {
   const bands = load.mode === 'slot' ? (load.bands ?? null) : null;
   const bar = load.mode === 'slot' ? null : barBands(load, rules);
   const speed = bands ? speedOf(load) : null;
@@ -199,6 +204,17 @@ export function LoadTile({ load, rules, onOpen }: { load: Exclude<CarriedLoad, {
         : load.mode === 'coin' && bar
           ? coinTileLine(load, bar, rules, false)
           : `${outOf(load.load, load.capacity)} ${load.mode === 'slot' ? 'slots' : 'coins’ weight'}`;
+  return { words, line, bar };
+}
+
+/**
+ * The Player page's Load tile (99-P1; #1834): the level, where the next one starts, and the bar, in every way of counting;
+ * the whole tile is one tap, `onOpen` (the Pack). The levels' own pop-up is the Pack's.
+ */
+export function LoadTile({ load, rules, onOpen }: { load: Exclude<CarriedLoad, { mode: 'none' }>; rules: EncumbranceRules; onOpen: () => void }) {
+  // The pack's word where it has one; the app's own is "Load" here, as drawn.
+  const heading = rules.heading && rules.heading !== BURDEN_HEADING ? rules.heading : 'Load';
+  const { words, line, bar } = loadTileWords(load, rules);
   return (
     <button type="button" className="page-tile load-tile" aria-label={`${heading}: ${[words, line].filter(Boolean).join(', ')}. Open the Pack`} onClick={onOpen}>
       <span className="page-tile__label">{heading}</span>
@@ -481,7 +497,7 @@ export function burdenParts(load: Exclude<CarriedLoad, { mode: 'none' }>, rules:
  * with the character's own row in bold (the first line says it too, so bold is never the only sign); what sets the
  * limit when something raises it; the source; each level said once, in the table, with no lines under it (fb-3). Three kinds of load: by coins' weight, by
  * slots (with bands, only the band that sets the speed, of-6), and
- * armour's movement table with the line on treasure. The GM's "Switch on / Switch off" stays on the bar.
+ * armour's movement table with the line on treasure. The GM's "Switch on / Switch off" stays on the bar, or here (`switchHere`).
  */
 export function BurdenSheet({
   load,
@@ -490,6 +506,7 @@ export function BurdenSheet({
   treasure,
   heading = rules?.heading ?? BURDEN_HEADING,
   onClose,
+  switchHere = false,
   preview = false,
 }: {
   load: CarriedLoad;
@@ -500,6 +517,8 @@ export function BurdenSheet({
   /** The burden's heading (fx2-15): the title and the tables' captions; the rules' own, else "Encumbrance". */
   heading?: string;
   onClose: () => void;
+  /** The GM's "Switch on / Switch off" stands here, for a tile that is one tap whole (the Pack page's, until #1885). */
+  switchHere?: boolean;
   /** The gallery's open card in place. */
   preview?: boolean;
 }) {
@@ -516,6 +535,7 @@ export function BurdenSheet({
         {tables.map((t, n) => (
           <BookTable key={`${n}:${t.title}`} title={t.title} head={t.head} rows={t.rows} marked={t.marked} markedSpoken=", yours" wordsColumn={0} titleStart />
         ))}
+        {switchHere && load.mode === 'armour' && treasure?.onSwitch && <TreasureSwitchLine load={load} treasure={treasure} />}
         {lines.map((l, i) => (
           <BookLine key={`${i}:${l.label}`} label={l.label}>
             {l.words}

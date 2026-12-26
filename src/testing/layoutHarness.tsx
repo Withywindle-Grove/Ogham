@@ -1187,6 +1187,12 @@ if (divideFlag) {
   else world.tables.purses.push({ id: 'purse-stash', campaign_id: campaign, actor_id: null, location_id: `location-stash-${campaign}`, coins, version: 1 });
   if (divideFlag === 'empty') world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.location_id !== `location-stash-${campaign}`);
 }
+// The new Divide (#1882; 100-P20), only with ?divided=… (layoutDivide.ts).
+const dividedFlag = new URLSearchParams(window.location.search).get('divided');
+if (dividedFlag) {
+  const { addDivided, isDividedFlag } = await import('./layoutDivide.ts');
+  if (isDividedFlag(dividedFlag)) addDivided(world, campaign, gm, wren, dividedFlag);
+}
 void ash;
 // A long Give list (#1535; page 96, 96-1B and 96-P1), only with ?give=crowd: six more people in Wren's party, as at the
 // table of 20 Dec, one with a 52-letter name, so the Give sheet's list scrolls under its foot; Hob a hireling and Mutt an
@@ -2576,13 +2582,42 @@ if (p1Page && p1Head) {
   const awayFlag = new URLSearchParams(window.location.search).get('away');
   const awayPage = awayFlag ? await import('./layoutPlayerPage.ts') : null;
   if (awayPage?.isAwayFlag(awayFlag)) await awayPage.addAway(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), flag: awayFlag });
-  // &left=ten|uses|long with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
+  // &points=1|messy (#1844; layoutPlayerPage.ts): skill points on the class, for Edit.
+  const pointsFlag = new URLSearchParams(window.location.search).get('points');
+  if (pointsFlag === '1' || pointsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addPoints(world, { character: p1Id, flag: pointsFlag });
+  // &parts=1|messy (#1845; layoutPlayerPage.ts): something in every part of Edit.
+  const partsFlag = new URLSearchParams(window.location.search).get('parts');
+  if (partsFlag === '1' || partsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addParts(world, { character: p1Id, fenPack, flag: partsFlag });
+  // &switch=1|waiting|dead|messy (#1847; layoutSwitches.ts): the player's other characters, for Your characters; with &away=1.
+  const ownSwitchFlag = new URLSearchParams(window.location.search).get('switch');
+  const ownSwitchPage = ownSwitchFlag ? await import('./layoutSwitches.ts') : null;
+  if (ownSwitchPage?.isOwnFlag(ownSwitchFlag)) await ownSwitchPage.addOwnCharacters(world, { gm, player: sam, character: p1Id, flag: ownSwitchFlag });
+  // &left=ten|uses|long|popup|popuplong|draw|drawlong|drawfail with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
   const leftFlag = new URLSearchParams(window.location.search).get('left');
   const leftPage = leftFlag ? await import('./layoutPlayerLeft.ts') : null;
   if (leftPage?.isLeftFlag(leftFlag)) leftPage.addLeft(world, p1Id, leftFlag);
+  // &packPage=1|long|slots|none|armour|marks|over (#1873, #1874; layoutPackPage.ts): what the character carries, for ?new=pack.
+  const packPageFlag = new URLSearchParams(window.location.search).get('packPage');
+  const packPage = packPageFlag ? await import('./layoutPackPage.ts') : null;
+  if (packPage?.isPackPageFlag(packPageFlag)) packPage.addPackPage(world, p1Id, packPageFlag);
+  // &packParty=1|long (#1879; layoutPackPage.ts): the people a thing can be given to.
+  const packParty = new URLSearchParams(window.location.search).get('packParty');
+  if (packParty) (await import('./layoutPackPage.ts')).addPackParty(world, p1Id, packParty);
   const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
   const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
   if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });
+  // &purse=1|four|one|plain|messy (#1880; layoutPurse.ts): the setting's coins, the purse, and who coin can go to.
+  const purseFlag = new URLSearchParams(window.location.search).get('purse');
+  const pursePage = purseFlag ? await import('./layoutPurse.ts') : null;
+  if (pursePage?.isPurseFlag(purseFlag)) pursePage.addPurse(world, { actor: p1Id, flag: purseFlag });
+  // &details=1|long with ?p1=details (#1839; layoutDetails.ts): the ?new=player page's Details book.
+  const detailsFlag = new URLSearchParams(window.location.search).get('details');
+  const detailsPage = detailsFlag ? await import('./layoutDetails.ts') : null;
+  if (detailsPage?.isDetailsFlag(detailsFlag)) detailsPage.addDetails(world, { actor: p1Id, flag: detailsFlag });
+  // &reference=1|long with ?p1=details (#1840; layoutReference.ts): the ?new=player page's Reference book.
+  const referenceFlag = new URLSearchParams(window.location.search).get('reference');
+  const referencePage = referenceFlag ? await import('./layoutReference.ts') : null;
+  if (referencePage?.isReferenceFlag(referenceFlag)) referencePage.addReference(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), flag: referenceFlag });
   // &trapped=1|two|bare (#1697; 97-P36; layoutTrapAlert.ts): a trap caught him; `two`, and his player's other character;
   // `bare`, with no damage and no effect.
   const trapped = new URLSearchParams(window.location.search).get('trapped');
@@ -4218,6 +4253,14 @@ if (hooksRumours) await (await import('./layoutHooksRumours.ts')).addHooksRumour
 // &timer=running|paused|last|up|refused (#1687; layoutTimer.ts).
 const timerFlag = new URLSearchParams(window.location.search).get('timer');
 if (timerFlag) (await import('./layoutTimer.ts')).addTimer(world, campaign, timerFlag);
+
+// &added=1|spent|points|long|many (#1843; layoutAddedNotes.ts).
+const addedFlag = new URLSearchParams(window.location.search).get('added');
+if (addedFlag) await (await import('./layoutAddedNotes.ts')).addAddedNotes(world, { campaign, gm, sam, wren, flag: addedFlag });
+
+// &asks=1|long (#1847; layoutSwitches.ts): a player asks to play another character, for the GM's Scene.
+const asksFlag = new URLSearchParams(window.location.search).get('asks');
+if (asksFlag) await (await import('./layoutSwitches.ts')).addAsks(world, { campaign, player: sam, flag: asksFlag });
 
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');

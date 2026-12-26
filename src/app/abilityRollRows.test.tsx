@@ -40,7 +40,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -224,6 +224,10 @@ describe('the Roll line in an ability’s pop-up (53-2; plf-9)', () => {
 });
 
 describe('the roll on the Player tab’s pinned rows and blocks (53-1; plf-8, pfb-2)', () => {
+  // Today's list, which goes with #1850: on the new page an ability's chance is a percent on its page in the book, with
+  // the book's roll in the text (ptb-3; playerPageRight.test.tsx, "shows a later ability muted").
+  beforeEach(() => window.history.replaceState(null, '', '/'));
+
   // Purpose R5: a pinned row with a roll shows the figure before its chevron, heard after the name.
   it('shows the figure on a pinned row, before the chevron', async () => {
     const { me } = rollWorld(['Water sense', 'Marsh sight', 'Bog footing']);

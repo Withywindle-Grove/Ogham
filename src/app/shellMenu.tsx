@@ -16,6 +16,8 @@ const AccountItems = createContext<ReactNode>(null);
 /** The Rules library row, kept apart from the account's other items: the drawer shows it in Elsewhere (F-037, #1296). */
 const LibraryItem = createContext<ReactNode>(null);
 const CampaignItems = createContext<CampaignMenu | null>(null);
+/** Messages' row, on a screen whose top row has no button for it (the new Player tab, #1844): the drawer's first of This campaign. */
+export const DrawerMessages = createContext<ReactNode>(null);
 const Person = createContext<string | null>(null);
 
 /**
@@ -160,6 +162,7 @@ export function ShellDrawer({
   const account = useContext(AccountItems);
   const library = useContext(LibraryItem);
   const campaign = useContext(CampaignItems);
+  const messages = useContext(DrawerMessages);
   const person = useContext(Person);
   const [footOpen, setFootOpen] = useState(false);
   const settings = campaign?.settings;
@@ -180,6 +183,12 @@ export function ShellDrawer({
     <>
       {campaign.characterRows}
       {campaign.characters}
+    </>
+  ) : null;
+  const fromCampaign = messages || campaign?.items ? (
+    <>
+      {messages}
+      {campaign?.items}
     </>
   ) : null;
   const gm = reference || campaign?.gm ? (
@@ -211,7 +220,7 @@ export function ShellDrawer({
         <DrawerGroup title="Sections" sections>
           {sectionRows}
         </DrawerGroup>
-        <DrawerGroup title="This campaign">{campaign?.items}</DrawerGroup>
+        <DrawerGroup title="This campaign">{fromCampaign}</DrawerGroup>
         <DrawerGroup title="Your characters">{characters}</DrawerGroup>
         <DrawerGroup title="As the GM">{gm}</DrawerGroup>
         <DrawerGroup title="Elsewhere">

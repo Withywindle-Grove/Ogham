@@ -35,7 +35,7 @@ import {
 } from '../modules/inventory/inventory.ts';
 import { leadWords } from '../modules/expedition/magicItemRows.ts';
 import { amountText, isContainer, isWornSlot, heldIn, rowWeight, showsAtHandByItself, stackable, withThe } from '../modules/inventory/packView.ts';
-import { moveToPlaces, placeHolds, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
+import { moveToPlaces, placeHolds, popUpPlaces, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
 import { toLoadLine } from '../modules/inventory/encumbrance.ts';
 import { withTheStart } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
@@ -54,12 +54,16 @@ import { countWords, shownName, sparkShown, typeHidden } from '../modules/invent
 import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
 import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { GiveSheet, OverLimitScope } from './GiveSheet.tsx';
+import { ItemDraw, useItemDraw } from './ItemDraw.tsx';
+import { ItemPopUp, type ItemPopUpPart, type PackPart } from './ItemPopUp.tsx';
+import type { PlaceRow } from './ItemRow.tsx';
+import { bagIcon } from './itemKindIcon.ts';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
 import { keptKind } from './lastPlace.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { PackDressScope } from './PackParts.tsx';
-import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
-import { Breakdown, FillBar, ListRow, PinStar, RowList, Spark, WarningSign } from '../ui/parts.tsx';
+import { BookTypeScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Breakdown, FillBar, ListRow, PinStar, RowList, Spark, Stepper, WarningSign } from '../ui/parts.tsx';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { RollCard } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -165,6 +169,10 @@ interface ItemSheetProps {
    * burning light's Refill and Use a charge; lsc-3, 91-R5).
    */
   atHand?: { top: ReactNode; describe: boolean; first?: ReactNode } | null;
+  /** The new Player tab's pop-up (#1836): with `atHand`, the one pop-up of a thing in place of the At hand pop-up. */
+  page?: ItemPopUpPart | null;
+  /** The new Pack tab's pop-up (#1875): with `page`, what the page knows of the thing in its place. */
+  place?: PlaceRow | null;
   /** The gallery's picture: the sheet drawn in the page, not over it. */
   preview?: boolean;
   /**
@@ -250,6 +258,8 @@ export function ItemSheet(props: ItemSheetProps) {
     onNote,
     preview = false,
     atHand = null,
+    page = null,
+    place = null,
     gmFacts = [],
     categorySingular = '',
     rulesSets = [],
@@ -260,6 +270,7 @@ export function ItemSheet(props: ItemSheetProps) {
   const dressed = useContext(PackDressScope);
   const blocked = useBlockedSheet();
   const online = useOnline();
+  const onPack = place !== null;
   const { figure, setFigure, recharging, setRecharging, alsoHomebrew, setAlsoHomebrew, moving, setMoving, warned, setWarned, rechargeBy, setRechargeBy } = state;
   // The GM's view as the player (pg32-3, pg32-4; M3g, M3g2): the sheet is the player's, with no GM tool and no hidden
   // figure, plus the GM's line. The eye rows tell or hide each fact (MG-5, 85-F2; once "Reveal"'s pop-up, k22-8), in the view
@@ -377,6 +388,8 @@ export function ItemSheet(props: ItemSheetProps) {
   // pp-10: the notes' link marks as the Link in text, each found in the link's pack, else the item's own.
   const links = useLinkDetails(db, campaign.id);
   const linksHome = entry?.packId ?? line.sourcePackId;
+  // Draw (#1886): in the one pop-up of a thing only.
+  const draw = useItemDraw({ db, line, entry, on: !!page && line.approval !== 'pending', gmHere });
   // "What you notice" (k22-7): on the player's sheet until the true name is told; an empty one shows no line (k22-3).
   const notice = unidentified && !gmHere && line.noticed?.trim() ? line.noticed.trim() : null;
   // For the GM: the entry's hidden fields this line doesn't show yet (outside the view, the "Hidden from players" group's
@@ -457,6 +470,11 @@ export function ItemSheet(props: ItemSheetProps) {
   const many = stackable(line) && line.qty > 1;
   /** What of this stack leaves, in a toast's words: "all 3 torches", "2 torches", or the thing's name. */
   const wordsOf = (qty: number) => (many ? `${qty === line.qty ? 'all ' : ''}${countWords(line, qty)}` : line.name);
+  /** Empty (pt-19): what is directly inside goes to Carried loose, with Undo. */
+  function emptyIt() {
+    const things = inside.length === 1 ? '1 thing' : `${inside.length} things`;
+    void leaving(emptyContainer.name, () => runCommand(registry, db, user, emptyContainer, { line: ref, to: 'carried' }), `Emptied ${withThe(shownName(line.name))}: ${things} to Carried loose`);
+  }
   /** Give to a person or the Party stash; past the receiver's limit it still goes, and the toast says so. */
   function giveTo(qty: number, to: NamedCarrier) {
     setMoving(null);
@@ -507,7 +525,8 @@ export function ItemSheet(props: ItemSheetProps) {
     // A toast with Undo only when the put-on changes something out of sight (page 92 part 2, 92-9): what it put away
     // (sc-4), and whether it stops casting (B25, the warning); its Undo is the log's Undo of the put-on, which brings
     // back what was put away. Worn or in hand alone is a result the row shows: no toast, the log keeps its Undo (92-7).
-    if (plan.putAway.length === 0 && !check.stopsCasting) return;
+    // On the Pack tab a tap on a place always has its Undo (#1875): the thing leaves the place it was in.
+    if (plan.putAway.length === 0 && !check.stopsCasting && !onPack) return;
     const said = plan.putAway.length > 0 ? plan.words : `${shownName(line.name)} ${isWornSlot(slot) ? 'worn' : 'in hand'}`;
     toast({ text: [said, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoLeaving(anyway ? equipAnyway.name : equipItem.name, on.row()) });
   }
@@ -550,10 +569,15 @@ export function ItemSheet(props: ItemSheetProps) {
     if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '', row) : void putOnOrOff();
     if (place.kind === 'loose') return onMove(line.qty, { kind: 'carried' }, 'put');
     const there = withTheStart(place.line.name);
+    if (place.why === 'full' && onPack) return blocked.explain(`${there} is full.`, 'Make room in it first.', row);
     if (place.why === 'full') return blocked.explain(`${there} is full`, 'Make room in it, or choose another place.', row);
     if (place.why === 'kind') return blocked.explain(`${there} can’t take ${shownName(line.name)}`, 'It holds only its own kind of thing.', row);
     return onMove(line.qty, { kind: 'container', containerId: place.line.id, name: place.line.name }, 'put');
   }
+  const closeMove = () => {
+    setMoving(null);
+    if (place) onClose();
+  };
   const moveSheet = moving === 'give' ? (
     <GiveSheet
       db={db}
@@ -566,9 +590,9 @@ export function ItemSheet(props: ItemSheetProps) {
       onGive={giveTo}
       onStash={stash && ((qty) => giveTo(qty, stash))}
       onSomeoneElse={giveOutside}
-      onClose={() => setMoving(null)}
+      onClose={closeMove}
     />
-  ) : moving && <MoveSheet action={moving} line={line} lines={lines} mode={mode} busy={busy} onClose={() => setMoving(null)} onConfirm={onMove} />;
+  ) : moving && <MoveSheet action={moving} line={line} lines={lines} mode={mode} busy={busy} onClose={closeMove} onConfirm={onMove} />;
 
   // The GM's view of a player's pack (#1456): a made thing opens the made-thing sheet, as from Notices (85-D2), so the GM
   // meets one way to judge it. Offline, Approve and Send back say why they wait (review of PR 1060, finding 7).
@@ -608,6 +632,245 @@ export function ItemSheet(props: ItemSheetProps) {
           }
           onClose={onClose}
         />
+      </>
+    );
+  }
+  const warnedCard = warned && (
+    <EquipWarningCard
+      itemName={line.name}
+      check={warned}
+      busy={busy}
+      onKeep={() => setWarned(null)}
+      onAnyway={() => void putOn(true, warned).then(() => setWarned(null))}
+      onOffer={(first) => void putOn(false, warned, first).then(() => setWarned(null))}
+    />
+  );
+  /** Put away: with no pin it leaves the page, so a toast has the Undo; pinned, its row shows it (page 92 part 2). */
+  const putAway = () => {
+    if (line.pinned) return void run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: false }), true);
+    return void leaving(equipItem.name, () => runCommand(registry, db, user, equipItem, { line: ref, equipped: false }), `Put away ${withThe(shownName(line.name))}`);
+  };
+  // What a charged thing and the GM do on both pop-ups, today's sheet and the Pack tab's (#1875).
+  // Starting charges, from the roll: the holder for visible ones, the GM for hidden ones.
+  const startingRoll = charged && dice !== null &&
+    ((!line.chargesHidden && line.chargesLeft === null && may && !((chargeRules.hidden || withheld) && !gmHere)) ||
+      (gmHere && (line.chargesHidden || chargeRules.hidden) && (secret?.total ?? null) === null && line.chargesLeft === null)) && (
+    <RollPrompt
+      label={capitalised(unit.many)}
+      expression={dice}
+      busy={busy}
+      onRolled={(value) => {
+        const hiddenOnes = line.chargesHidden || chargeRules.hidden || withheld;
+        void run(async () => {
+          const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: dice, result: value, purpose: 'charges', gmOnly: hiddenOnes });
+          if (!rolled.ok) return rolled;
+          return runCommand(registry, db, user, setCharges, { line: ref, value, hidden: hiddenOnes, roll: `${dice} → ${value}` });
+        });
+      }}
+    />
+  );
+  const rechargeButton = charged && gmHere && hasCount && (
+    // Recharge is a button that opens a prompt (ruled 2026-10-24); where the item can't be recharged,
+    // the GM still can, by fiat, from a quiet "Recharge (fiat)".
+    <div className="pack__actions">
+      {/* The count is told from its eye row, "Its charges" (MG-5; once Reveal's pop-up, k22-8). */}
+      <button
+        type="button"
+        className={charged.rechargeable ? 'button-secondary' : 'button-secondary button-secondary--small'}
+        aria-busy={busy}
+        onClick={() => {
+          // An unidentified line holds no dice of its own (#2047): the GM's come from the setting's entry.
+          if (rechargeBy === '') setRechargeBy(rechargeAmount(line.details) || (unidentified ? rechargeAmount(gmsCopy) : ''));
+          setRecharging(true);
+        }}
+      >
+        {charged.rechargeable ? 'Recharge' : 'Recharge (fiat)'}
+      </button>
+    </div>
+  );
+  const rechargeDialog = charged && recharging && (
+    <Dialog label={`Recharge ${line.name}`} onClose={() => setRecharging(false)}>
+      <div className="field">
+        <label className="label" htmlFor={`${id}-recharge`}>
+          Dice or a number
+        </label>
+        <input
+          id={`${id}-recharge`}
+          className="field__input field__input--short"
+          autoComplete="off"
+          value={rechargeBy}
+          onChange={(event) => setRechargeBy(event.target.value)}
+        />
+      </div>
+      {diceRange(rechargeBy) && (
+        <RollPrompt
+          label="Recharge"
+          expression={rechargeBy.trim()}
+          busy={busy}
+          onCancel={() => setRecharging(false)}
+          onRolled={(value) => {
+            const hiddenOnes = line.chargesHidden;
+            // The dice stay the GM's also where the holder sees the count (left from before #1995); `recharge` then
+            // gives the line the count without its words.
+            const rollHidden = hiddenOnes || rechargeWithheld(line);
+            const roll = `${rechargeBy.trim()} → ${value}`;
+            void run(async () => {
+              const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: rechargeBy.trim(), result: value, purpose: 'charges', gmOnly: rollHidden });
+              if (!rolled.ok) return rolled;
+              return runCommand(registry, db, user, recharge, { line: ref, amount: value, hidden: hiddenOnes, roll });
+            }, true).then((done) => {
+              if (done) {
+                setRechargeBy('');
+                setRecharging(false);
+              }
+            });
+          }}
+        />
+      )}
+      {!diceRange(rechargeBy) && (
+        <button type="button" className="button-secondary button-secondary--small" onClick={() => setRecharging(false)}>
+          Cancel
+        </button>
+      )}
+    </Dialog>
+  );
+  const hiddenGroup = hiddenLines.length > 0 && (
+    // Outside the view the group keeps its lines; its buttons are the eye rows now (MG-5; pick 13, k22-8).
+    <div className="pack__hidden" role="group" aria-label="Hidden from players">
+      <span className="label">Hidden from players</span>
+      <Lines lines={hiddenLines} kv />
+    </div>
+  );
+  const lookForm = editingLook && (
+    <WhatPlayersSee line={line} carrier={carrier} singular={categorySingular} db={db} user={user} campaign={campaign} run={run} busy={busy} onClose={() => setEditingLook(false)} />
+  );
+  const homebrewRow = oneOff && gm && (
+    <ListRow
+      title="Add to campaign homebrew"
+      onOpen={() =>
+        busy
+          ? undefined
+          : void run(
+              () =>
+                runCommand(registry, db, user, saveHomebrewEntry, {
+                  campaignId: campaign.id,
+                  campaignName: campaign.name,
+                  kind: 'item',
+                  data: homebrewItem(line),
+                }),
+              true,
+            )
+      }
+      chevron={false}
+    />
+  );
+  /** The Pack tab's parts of the one pop-up (#1875; 100-P5 to P8, P27). */
+  const packPart = (at: PlaceRow): PackPart => {
+    const each = at.total / line.qty;
+    const weighs = at.total === 0 ? '' : `, ${at.weightWord} ${Number.isInteger(each) ? `${each.toLocaleString('en')} each` : `${at.total.toLocaleString('en')} in all`}`;
+    const oneFewer = () => blocked.explain('One is the fewest.', 'To be rid of it, Drop it.', tappedButton());
+    const setCount = (qty: number) => (held ? undefined : void tapRun(() => runCommand(registry, db, user, setItemQty, { line: ref, qty })));
+    const counts = may && stackable(line);
+    const fill = at.holds;
+    const addRow = may && homebrewRow;
+    return {
+      count: counts && <Stepper label={title} value={line.qty} min={1} max={Number.MAX_SAFE_INTEGER} onChange={setCount} onLimit={oneFewer} />,
+      counted: isContainer(line) ? (
+        <span className={fill && fill.held > fill.of ? 'item-popup__holds item-popup__holds--over' : 'item-popup__holds'}>
+          <span>
+            holds <b>{(fill ? fill.held : inside.length).toLocaleString('en')}</b> {fill ? `of ${fill.of.toLocaleString('en')}` : inside.length === 1 ? 'thing' : 'things'}
+          </span>
+          {fill && (
+            <span className="item-popup__bar">
+              <FillBar value={fill.held} of={fill.of} />
+            </span>
+          )}
+        </span>
+      ) : (
+        counts && `left${weighs}`
+      ),
+      ownWeight: isContainer(line) && (mode === 'coin' || mode === 'slot') && weighsEmpty ? { label: capitalised(at.weightWord), value: `${weighsEmpty.toLocaleString('en')}, empty` } : null,
+      onEmpty: isContainer(line) && may ? (button) => (busy ? undefined : inside.length === 0 ? blocked.explain('Nothing is in it.', '', button) : emptyIt()) : null,
+      rows: (
+        <>
+          {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}
+          {gmLine && <GmLine>{gmLine}</GmLine>}
+          {startingRoll}
+          {rechargeButton}
+          {hiddenGroup}
+          {magicRow}
+          {(revealRow || addRow) && (
+            <RowList label="Item actions">
+              {revealRow}
+              {addRow}
+            </RowList>
+          )}
+        </>
+      ),
+      places: (may ? popUpPlaces(line, lines, mode, { carrier, rules }) : []).map((place) => ({
+        key: place.kind === 'container' ? place.line.id : place.kind,
+        icon: place.kind === 'container' ? bagIcon(place.line) : place.kind === 'loose' ? 'journey' : place.words === 'Worn' ? 'robe' : 'fist',
+        name: place.kind === 'loose' ? 'Loose' : placeWords(place),
+        current: place.current,
+        full: place.kind === 'container' && place.why === 'full',
+        onPick: (tile) => moveTo(place, tile),
+      })),
+    };
+  };
+  if (page && !waiting) {
+    // The one pop-up of a thing (#1836; 99-P18, P21, 100-P26). Give and Drop's how many rise from a phone's foot, as
+    // everywhere; the warning keeps its card.
+    const { weapon } = page;
+    if (draw?.step) {
+      const sourceOf = (from: unknown) => (packShortName ? sourceLine(from, packShortName, () => undefined, undefined, sourceTitles) : null);
+      return <ItemDraw db={db} lineId={line.id} name={title} draw={draw} sourceOf={sourceOf} onClose={onClose} />;
+    }
+    // On the Pack tab Give and Drop's how many take the pop-up's place, and their ✕ goes back to the page (PKT5).
+    if (place && moving) return moveSheet;
+    return (
+      <>
+        <ItemPopUp
+          part={page}
+          draw={draw?.button(title) ?? null}
+          pack={place && packPart(place)}
+          name={title}
+          star={star}
+          problem={problem}
+          words={
+            <>
+              {traits && <p className="pack__traits item-popup__line">{traits}</p>}
+              {[...lookLines, ...fields.paragraphs, ...lineNotes].map((note) => (
+                <p key={note} className="item-popup__line">
+                  <LinkedNote text={note} home={linksHome} links={links} />
+                </p>
+              ))}
+              {!(place && magicRow) && shownRows}
+              {notice && (
+                <p className="item-popup__line">
+                  <span className="pack__notice">What you notice.</span> {notice}
+                </p>
+              )}
+            </>
+          }
+          fields={{
+            // The kind's own lines go: a weapon's name and die are in its rolls, a thing's type in its icon.
+            lines: shownFields.lines.filter((l) => !(weapon ? ['Weapon', 'Damage'] : ['Gear', 'Treasure']).includes(l.label)),
+            qualities: shownFields.qualities,
+          }}
+          changed={patchLines}
+          source={source}
+          onPutAway={may && page.inHand ? () => (busy ? undefined : putAway()) : null}
+          onGive={may ? () => (busy ? undefined : setMoving('give')) : null}
+          onDrop={may ? () => (busy ? undefined : stackable(line) && line.qty > 1 ? setMoving('drop') : onMove(line.qty, null, 'drop')) : null}
+          onClose={onClose}
+        />
+        {moveSheet}
+        {blocked.sheet}
+        <SheetScope.Provider value={false}>
+          {warnedCard}
+          {place && rechargeDialog}
+          {place && lookForm}
+        </SheetScope.Provider>
       </>
     );
   }
@@ -780,103 +1043,15 @@ export function ItemSheet(props: ItemSheetProps) {
               {chargeCount && <ChargeCount shown={chargeMarks} said={chargeCount.value} />}
               {charged.rechargeable ? ', rechargeable' : ''}
             </p>
-            {/* Starting charges, from the roll: the holder for visible ones, the GM for hidden ones. */}
-            {dice !== null &&
-              ((!line.chargesHidden && line.chargesLeft === null && may && !((chargeRules.hidden || withheld) && !gmHere)) ||
-                (gmHere && (line.chargesHidden || chargeRules.hidden) && (secret?.total ?? null) === null && line.chargesLeft === null)) && (
-              <RollPrompt
-                label={capitalised(unit.many)}
-                expression={dice}
-                busy={busy}
-                onRolled={(value) => {
-                  const hiddenOnes = line.chargesHidden || chargeRules.hidden || withheld;
-                  void run(async () => {
-                    const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: dice, result: value, purpose: 'charges', gmOnly: hiddenOnes });
-                    if (!rolled.ok) return rolled;
-                    return runCommand(registry, db, user, setCharges, { line: ref, value, hidden: hiddenOnes, roll: `${dice} → ${value}` });
-                  });
-                }}
-              />
-            )}
-            {gmHere && hasCount && (
-              // Recharge is a button that opens a prompt (ruled 2026-10-24); where the item can't be recharged,
-              // the GM still can, by fiat, from a quiet "Recharge (fiat)".
-              <div className="pack__actions">
-                {/* The count is told from its eye row, "Its charges" (MG-5; once Reveal's pop-up, k22-8). */}
-                <button
-                  type="button"
-                  className={charged.rechargeable ? 'button-secondary' : 'button-secondary button-secondary--small'}
-                  aria-busy={busy}
-                  onClick={() => {
-                    // An unidentified line holds no dice of its own (#2047): the GM's come from the setting's entry.
-                    if (rechargeBy === '') setRechargeBy(rechargeAmount(line.details) || (unidentified ? rechargeAmount(gmsCopy) : ''));
-                    setRecharging(true);
-                  }}
-                >
-                  {charged.rechargeable ? 'Recharge' : 'Recharge (fiat)'}
-                </button>
-              </div>
-            )}
-            {recharging && (
-              <Dialog label={`Recharge ${line.name}`} onClose={() => setRecharging(false)}>
-                <div className="field">
-                  <label className="label" htmlFor={`${id}-recharge`}>
-                    Dice or a number
-                  </label>
-                  <input
-                    id={`${id}-recharge`}
-                    className="field__input field__input--short"
-                    autoComplete="off"
-                    value={rechargeBy}
-                    onChange={(event) => setRechargeBy(event.target.value)}
-                  />
-                </div>
-                {diceRange(rechargeBy) && (
-                  <RollPrompt
-                    label="Recharge"
-                    expression={rechargeBy.trim()}
-                    busy={busy}
-                    onCancel={() => setRecharging(false)}
-                    onRolled={(value) => {
-                      const hiddenOnes = line.chargesHidden;
-                      // The dice stay the GM's also where the holder sees the count (left from before #1995); `recharge` then
-                      // gives the line the count without its words.
-                      const rollHidden = hiddenOnes || rechargeWithheld(line);
-                      const roll = `${rechargeBy.trim()} → ${value}`;
-                      void run(async () => {
-                        const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: rechargeBy.trim(), result: value, purpose: 'charges', gmOnly: rollHidden });
-                        if (!rolled.ok) return rolled;
-                        return runCommand(registry, db, user, recharge, { line: ref, amount: value, hidden: hiddenOnes, roll });
-                      }, true).then((done) => {
-                        if (done) {
-                          setRechargeBy('');
-                          setRecharging(false);
-                        }
-                      });
-                    }}
-                  />
-                )}
-                {!diceRange(rechargeBy) && (
-                  <button type="button" className="button-secondary button-secondary--small" onClick={() => setRecharging(false)}>
-                    Cancel
-                  </button>
-                )}
-              </Dialog>
-            )}
+            {startingRoll}
+            {rechargeButton}
+            {rechargeDialog}
           </div>
         )}
-        {hiddenLines.length > 0 && (
-          // Outside the view the group keeps its lines; its buttons are the eye rows now (MG-5; pick 13, k22-8).
-          <div className="pack__hidden" role="group" aria-label="Hidden from players">
-            <span className="label">Hidden from players</span>
-            <Lines lines={hiddenLines} kv />
-          </div>
-        )}
+        {hiddenGroup}
         {magicRow}
         {revealRow && (!may || waiting) && <RowList label="Item actions">{revealRow}</RowList>}
-        {editingLook && (
-          <WhatPlayersSee line={line} carrier={carrier} singular={categorySingular} db={db} user={user} campaign={campaign} run={run} busy={busy} onClose={() => setEditingLook(false)} />
-        )}
+        {lookForm}
         {waiting && (
           // A player's one-off waits for the GM (ruled 2026-10-23): it counts for nothing until approved. The GM's own
           // sheet of it is the made-thing sheet (#1456), above.
@@ -923,26 +1098,7 @@ export function ItemSheet(props: ItemSheetProps) {
                   chevron={false}
                 />
               )}
-              {oneOff && gm && (
-                <ListRow
-                  title="Add to campaign homebrew"
-                  onOpen={() =>
-                    busy
-                      ? undefined
-                      : void run(
-                          () =>
-                            runCommand(registry, db, user, saveHomebrewEntry, {
-                              campaignId: campaign.id,
-                              campaignName: campaign.name,
-                              kind: 'item',
-                              data: homebrewItem(line),
-                            }),
-                          true,
-                        )
-                  }
-                  chevron={false}
-                />
-              )}
+              {homebrewRow}
             </RowList>
             {places.length > 0 && (
               // Move to (pt-8; 85-B1, 85-B2; ff-7, 94-7C, 94-P3): radio rows, the place it is in first and chosen, what
@@ -974,11 +1130,7 @@ export function ItemSheet(props: ItemSheetProps) {
                     type="button"
                     className="button-secondary button-secondary--small"
                     aria-busy={busy}
-                    onClick={() => {
-                      if (busy) return;
-                      const things = inside.length === 1 ? '1 thing' : `${inside.length} things`;
-                      void leaving(emptyContainer.name, () => runCommand(registry, db, user, emptyContainer, { line: ref, to: 'carried' }), `Emptied ${withThe(shownName(line.name))}: ${things} to Carried loose`);
-                    }}
+                    onClick={() => (busy ? undefined : emptyIt())}
                   >
                     <Icon name="jug" size={24} />
                     Empty
@@ -1007,16 +1159,7 @@ export function ItemSheet(props: ItemSheetProps) {
             </div>
             {moveSheet}
             {blocked.sheet}
-            {warned && (
-              <EquipWarningCard
-                itemName={line.name}
-                check={warned}
-                busy={busy}
-                onKeep={() => setWarned(null)}
-                onAnyway={() => void putOn(true, warned).then(() => setWarned(null))}
-                onOffer={(first) => void putOn(false, warned, first).then(() => setWarned(null))}
-              />
-            )}
+            {warnedCard}
           </>
         )}
         {source && <p className="auth__meta">{source}</p>}

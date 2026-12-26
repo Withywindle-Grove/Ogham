@@ -2,7 +2,7 @@
 // Invented coins only: crowns, herons, bits.
 import { describe, expect, it } from 'vitest';
 import { coinsOf } from '../characters/startingGear.ts';
-import { amountWords, coinLine, denominationsOf, priceText, type Denomination } from './coinWords.ts';
+import { amountWords, coinLine, denominationsOf, priceText, worthWords, type Denomination } from './coinWords.ts';
 
 const crowns: Denomination = { key: 'cr', label: 'crowns' };
 const herons: Denomination = { key: 'he', label: 'herons' };
@@ -163,17 +163,34 @@ describe('the setting’s coins as listed', () => {
       ],
     };
     expect(denominationsOf([lower, top])).toEqual([
-      { key: 'bi', label: 'bits' },
-      { key: 'cr', label: 'crowns' },
-      { key: 'he', label: 'herons' },
+      { key: 'bi', label: 'bits', valueInBase: 1 },
+      { key: 'cr', label: 'crowns', valueInBase: 100 },
+      { key: 'he', label: 'herons', valueInBase: 10 },
     ]);
+  });
+
+  // Purpose (#1880; 100-P14, P15): a coin's worth is told in the next coin down, whatever order the setting lists them in,
+  // in the singular where it has one; a cheaper coin that does not go into it whole is passed over, never a fraction.
+  it('says what a coin is worth in the next coin down', () => {
+    const worths = (currency: Record<string, unknown>[]) => {
+      const coins = denominationsOf([{ currency }]);
+      return coins.map((coin) => worthWords(coins, coin));
+    };
+    const crowns = { key: 'cr', label: 'crowns', valueInBase: 96 };
+    const herons = { key: 'he', label: 'herons', valueInBase: 8 };
+    const bits = { key: 'bi', label: 'bits', valueInBase: 1 };
+    expect(worths([bits, crowns, herons])).toEqual(['', '12 herons each', '8 bits each']);
+    expect(worths([crowns, { ...herons, valueInBase: 9 }, bits])).toEqual(['96 bits each', '9 bits each', '']);
+    expect(worths([{ ...crowns, valueInBase: 5 }, { ...herons, valueInBase: 2 }])).toEqual(['', '']);
+    expect(worths([crowns, { ...herons, valueInBase: 96 }])).toEqual(['', '']);
+    expect(worthWords(denominationsOf([{ currency: [bits] }]), { key: 'zz', label: 'zz' })).toBe('');
   });
 
   // Purpose: the setting's unitName and pluralName are read when it gives both, so one coin reads in the singular.
   it('reads a coin’s unitName and pluralName when both are given', () => {
     const rules = { currency: [{ key: 'cr', label: 'crowns', valueInBase: 10, unitName: 'crown', pluralName: 'crowns' }, { key: 'he', label: 'herons', valueInBase: 1, unitName: 'heron' }] };
     const coins = denominationsOf([rules]);
-    expect(coins).toEqual([{ key: 'cr', label: 'crowns', unitName: 'crown', pluralName: 'crowns' }, { key: 'he', label: 'herons' }]);
+    expect(coins).toEqual([{ key: 'cr', label: 'crowns', unitName: 'crown', pluralName: 'crowns', valueInBase: 10 }, { key: 'he', label: 'herons', valueInBase: 1 }]);
     expect(coinLine(coins, { cr: 1, he: 1 })).toBe('1 crown, 1 herons');
     expect(coinLine(coins, { cr: 30 })).toBe('30 crowns');
   });
@@ -188,25 +205,25 @@ describe('the setting’s coins as listed', () => {
         { key: 'bi', label: 'bits', valueInBase: 1 },
       ],
     };
-    expect(denominationsOf([rules])).toEqual([{ key: 'cr', label: 'crowns', metal: 'gold' }, { key: 'he', label: 'herons', metal: 'pale' }, { key: 'el', label: 'eels' }, { key: 'bi', label: 'bits' }]);
+    expect(denominationsOf([rules]).map((c) => [c.key, 'metal' in c, c.metal])).toEqual([['cr', true, 'gold'], ['he', true, 'pale'], ['el', false, undefined], ['bi', false, undefined]]);
   });
 
   // Purpose: a coin is valid only with a whole valueInBase, as coinsOf counts it, so the two agree.
   it('skips a coin whose valueInBase isn’t a whole number, as coinsOf does', () => {
     const rules = { currency: [{ key: 'cr', label: 'crowns', valueInBase: 10 }, { key: 'he', label: 'herons', valueInBase: 0.5 }, { key: 'bi', label: 'bits' }] };
-    expect(denominationsOf([rules])).toEqual([{ key: 'cr', label: 'crowns' }]);
+    expect(denominationsOf([rules])).toEqual([{ key: 'cr', label: 'crowns', valueInBase: 10 }]);
     expect(coinsOf([rules]).map((c) => c.key)).toEqual(['cr']);
     expect(denominationsOf([{ currency: [{ key: 'bi', label: 'bits' }] }])).toEqual([]);
   });
 
   // Purpose: a key the setting lists twice is read once, the first time it's listed.
   it('reads a key listed twice once', () => {
-    expect(denominationsOf([{ currency: [{ key: 'cr', label: 'crowns', valueInBase: 10 }, { key: 'cr', label: 'again', valueInBase: 10 }] }])).toEqual([{ key: 'cr', label: 'crowns' }]);
+    expect(denominationsOf([{ currency: [{ key: 'cr', label: 'crowns', valueInBase: 10 }, { key: 'cr', label: 'again', valueInBase: 10 }] }])).toEqual([{ key: 'cr', label: 'crowns', valueInBase: 10 }]);
   });
 
   // Purpose: a coin with no label is named by its key; an entry with no key is skipped; a set naming none gives none.
   it('names a coin by its key when it has no label, and invents nothing when no set names coins', () => {
-    expect(denominationsOf([{ currency: [{ key: 'he', valueInBase: 1 }, { label: 'nameless', valueInBase: 1 }, 'cr'] }])).toEqual([{ key: 'he', label: 'he' }]);
+    expect(denominationsOf([{ currency: [{ key: 'he', valueInBase: 1 }, { label: 'nameless', valueInBase: 1 }, 'cr'] }])).toEqual([{ key: 'he', label: 'he', valueInBase: 1 }]);
     expect(denominationsOf([{ time: {} }, { currency: [] }])).toEqual([]);
     expect(denominationsOf([])).toEqual([]);
   });

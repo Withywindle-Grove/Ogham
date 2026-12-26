@@ -10,11 +10,13 @@
 //      row's left and the button ends at its right (M2o), not both centred in the middle of the row.
 //   5. On the tablet, the foot's Abilities or Traits row opens its list as a pop-up to read, with no foot.
 // Each: nothing runs past the screen, no target under 44 px, no text under 14 px (layoutProblems).
+// 1 to 3 open the new Player tab (`&new=player`, page 99). 4 and 5 are of today's At hand list and today's lists of
+// traits, and go with them in #1850.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
 
-async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark', p1 = '1') {
+async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark', p1 = '1&new=player') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height });
   await page.goto(`/layout.html?as=player&p1=${p1}`);
@@ -127,7 +129,7 @@ for (const size of [
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`on a tablet, the foot's list row opens a pop-up to read, closed by its ✕ (${scheme})`, async ({ page }) => {
-    await openPlayer(page, 1180, 820, scheme);
+    await openPlayer(page, 1180, 820, scheme, '1');
     const row = page.locator('.player__right .list-row').filter({ hasText: /^(Abilities|Traits)/ }).first();
     await row.scrollIntoViewIfNeeded();
     const name = (await row.locator('.list-row__title').textContent())!.trim();

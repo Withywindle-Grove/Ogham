@@ -1296,8 +1296,8 @@ describe('invites', () => {
     expect(await screen.findByText('Reed is now your active character.')).toBeTruthy();
   });
 
-  // Purpose: on an expedition both places a player switches from (the toast's "Play as Reed" and a tap on a character in Your characters) say in plain words that the GM was asked, and the character they play stays (#1827).
-  it('on an expedition, "Play as <name>" and a tap in Your characters both say the request went to the GM, and nothing switches', async () => {
+  // Purpose: on an expedition both places a player switches from (a tap on a character in Your characters and the toast's "Play as Reed") say in the same words that the choice waits for the GM, and the character they play stays (#1827, #1847).
+  it('on an expedition, a tap in Your characters and "Play as <name>" both say it waits for the GM, and nothing switches', async () => {
     const { me, campaign } = fillWorld();
     Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { characterApproval: false } });
     const ash = world.addCharacter(campaign, 'Ash', { ownerId: me });
@@ -1320,13 +1320,17 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await toMyCharacters();
     await user.click(await screen.findByRole('button', { name: 'Open Moss' }));
-    expect(await screen.findByText('Request to play Moss sent to your GM.')).toBeTruthy();
+    // The pop-up shows the row that waits, over the list.
+    expect(await screen.findByRole('button', { name: 'Take back: Moss' })).toBeTruthy();
+    expect(screen.getByText('Waits for the GM')).toBeTruthy();
     expect([waiting(), playing()]).toEqual([[moss], ash]);
+    await user.click(within(screen.getByRole('dialog', { name: 'Your characters' })).getByRole('button', { name: 'Close' }));
+    expect(await screen.findByText('Waits for the GM, level 1')).toBeTruthy();
     // The list stays open, so the next character is one tap away.
     await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
     await user.click((await screen.findAllByRole('button', { name: 'Add to the party' }))[0]!);
     await user.click(await screen.findByRole('button', { name: 'Play as Reed' }));
-    expect(await screen.findByText('Request to play Reed sent to your GM.')).toBeTruthy();
+    expect(await screen.findByText('Reed waits for the GM.')).toBeTruthy();
     expect([waiting(), playing()]).toEqual([[reed], ash]);
   });
 
@@ -6539,14 +6543,14 @@ describe('the Pack tab (M4 step 4)', () => {
     Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!.settings as object, { oneOffApproval: true });
     const user = openApp();
     await openPack(user);
-    // Add item's "Not here? Make an item" opens the same make sheet, the search's words as its name (85-C1, 85-D1);
+    // Add item's "Not here? Make an item" opens Custom item, the search's words as its name (85-C1, 100-P23);
     // nothing waits, so the accent is Add, not Send to the GM.
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'Mossy idol');
     await user.click(screen.getByRole('button', { name: 'Not here? Make an item' }));
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Mossy idol');
-    await user.clear(screen.getByLabelText('Weight in coins'));
-    await user.type(screen.getByLabelText('Weight in coins'), '15');
+    await user.clear(screen.getByLabelText('Weight', { selector: 'input' }));
+    await user.type(screen.getByLabelText('Weight', { selector: 'input' }), '15');
     await user.click(await screen.findByRole('button', { name: 'Add' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'approved' }]));
     expect(await screen.findByText(/^15 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();

@@ -9,7 +9,7 @@ import { expeditionLine, loadScene, stepOfLine, type SceneState } from '../../mo
 import { campaignDay } from '../../modules/expedition/sceneReading.ts';
 import { dateWords, sessionStateOf } from '../../modules/expedition/sceneTop.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
-import { MenuItem, MenuItems, MoreSheet } from '../../ui/MoreMenu.tsx';
+import { MenuItem, MenuItems, MoreMenu, MoreSheet } from '../../ui/MoreMenu.tsx';
 import { TimeDiagram } from '../../ui/TimeDiagram.tsx';
 import { useLogVersion } from '../campaignLog.tsx';
 import { useReferenceMenuItem } from '../GmReference.tsx';
@@ -72,10 +72,10 @@ function useSceneRead(db: Db, campaignId: string, on: boolean): SceneState | nul
   return read;
 }
 
-export function PlayerPageHeader({ data: { db, campaignId, header, stored, setting, units, settings, inMore } }: { data: HeaderData }) {
+export function PlayerPageHeader({ data: { db, campaignId, header, stored, setting, units, settings, inMore }, own: ownMenu }: { data: HeaderData; own?: OwnMenu }) {
   const own = useSceneRead(db, campaignId, stored === undefined);
   const scene = stored === undefined ? own : stored;
-  const menu = <PageMenu inMore={inMore} />;
+  const menu = ownMenu ? <OwnPageMenu {...ownMenu} /> : <PageMenu inMore={inMore} />;
   const words = scene ? headerWords(scene, setting, units, settings) : { session: { session: null }, date: { day: '', date: null, season: null } };
   return (
     <SceneHeaderProvider header={header}>
@@ -89,7 +89,38 @@ export function PlayerPageHeader({ data: { db, campaignId, header, stored, setti
   );
 }
 
-/** ⋯ on this tab: today's rows (the campaign's, the device's, the account's), with Messages, which left the row. #1844 sorts them. */
+export type OwnMenu = { onEdit: () => void; onYourCharacters: () => void };
+
+/** ⋯ on a player's own tab (#1844; 99-P27, Q16): Edit and Your characters. Every other row is under ≡, Messages with them. */
+function OwnPageMenu({ onEdit, onYourCharacters }: OwnMenu) {
+  return (
+    <div className="own-page-menu book-faces">
+      <MoreMenu label="Character options">
+        <MenuItems>
+          <MenuItem icon="edit" onClick={onEdit}>
+            Edit
+          </MenuItem>
+          <MenuItem icon="players" onClick={onYourCharacters}>
+            Your characters
+          </MenuItem>
+        </MenuItems>
+      </MoreMenu>
+    </div>
+  );
+}
+
+/** Messages as a menu's row, for a screen whose row has no button for it. */
+export function MessagesItem() {
+  const messaging = useMessaging();
+  if (!messaging) return null;
+  return (
+    <MenuItem icon="messages" onClick={() => messaging.open()} {...(messaging.unread > 0 ? { sub: `${messaging.unread > 99 ? '99+' : messaging.unread} unread` } : {})}>
+      Messages
+    </MenuItem>
+  );
+}
+
+/** ⋯ in the GM's view: today's rows (the campaign's, the device's, the account's), with Messages, which left the row. */
 function PageMenu({ inMore }: Pick<HeaderData, 'inMore'>) {
   const messaging = useMessaging();
   const reference = useReferenceMenuItem();
@@ -103,11 +134,7 @@ function PageMenu({ inMore }: Pick<HeaderData, 'inMore'>) {
                 Notices
               </MenuItem>
             )}
-            {messaging && (
-              <MenuItem icon="messages" onClick={() => messaging.open()} {...(messaging.unread > 0 ? { sub: `${messaging.unread > 99 ? '99+' : messaging.unread} unread` } : {})}>
-                Messages
-              </MenuItem>
-            )}
+            <MessagesItem />
             {inMore && reference.item}
           </MenuItems>
         )}

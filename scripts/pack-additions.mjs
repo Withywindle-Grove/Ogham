@@ -460,8 +460,9 @@ function classNotes(file) {
         const keys = new Set([...(isObject(skills.names) ? Object.keys(skills.names) : []), ...(Array.isArray(skills.byLevel) ? skills.byLevel.filter(isObject).flatMap((r) => Object.keys(r).filter((k) => k !== 'level')) : [])]);
         const strays = Object.keys(said).filter((k) => !keys.has(k));
         if (strays.length > 0) notes.push(`${where}: skills.notes names ${list(strays.map((k) => `"${k}"`))}, not a skill in this class's skills.names or skills.byLevel; the sheet shows no words for it.`);
-        const wordless = Object.keys(said).filter((k) => typeof said[k] !== 'string');
-        if (wordless.length > 0) notes.push(`${where}: skills.notes ${list(wordless.map((k) => `"${k}"`))} should be words (what the skill does).`);
+        // Words in blocks, well formed or not, are pack-rule-text.mjs's to check (skillNoteFields).
+        const wordless = Object.keys(said).filter((k) => typeof said[k] !== 'string' && !(typeof said[k] === 'object' && said[k] !== null));
+        if (wordless.length > 0) notes.push(`${where}: skills.notes ${list(wordless.map((k) => `"${k}"`))} should be words or { "blocks": [ … ] } (what the skill does).`);
       } else if (typeof said !== 'string') {
         notes.push(`${where}: skills.notes should map a skill key to its words, like { "snare": "Catching small game." } (the class-wide line is skills.note).`);
       }

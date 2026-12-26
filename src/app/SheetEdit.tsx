@@ -10,30 +10,23 @@ import type { SheetCharacter } from '../core/characterSheet.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { editCharacter, type CharacterChanges } from '../modules/characters/commands.ts';
-import { abilityKeys, holdsAbility } from '../modules/characters/creation.ts';
-import { movementOf, speedEditMarks } from '../modules/characters/movement.ts';
-import { acShown, combatFields, everySkill, skillsOf, type WornGear } from '../modules/characters/play.ts';
-import { attackFigures } from '../modules/characters/sheetCombat.ts';
-import { targetFigure } from '../modules/characters/skillOdds.ts';
-import { fieldInputsFrom, readFieldInputs, shortLabel, type FieldDefinition, type FieldInputs } from '../modules/characters/fields.ts';
-import { detailLines, detailsOf, nameTablesOf, PHYSICAL, type CharacterDetails } from '../modules/characters/kindredTables.ts';
-import { HP_MAX_FIELD, requestSheetChange, type SheetChange } from '../modules/characters/sheetChanges.ts';
-import { traitListsOf, traitLookup } from '../modules/characters/traitLists.ts';
+import { fieldInputsFrom, readFieldInputs, type FieldDefinition, type FieldInputs } from '../modules/characters/fields.ts';
+import { nameTablesOf } from '../modules/characters/kindredTables.ts';
+import { HP_MAX_FIELD, type SheetChange } from '../modules/characters/sheetChanges.ts';
+import { traitListsOf } from '../modules/characters/traitLists.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList, ScoreRow, Stepper } from '../ui/parts.tsx';
 import { CampaignFields } from './CampaignFields.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { acStyleOf, attackStyleOption, characterFigures } from './fromSetting.ts';
+import { characterFigures } from './fromSetting.ts';
 import { kindredOfCharacter, NameRoll } from './KindredTables.tsx';
 import { registry } from './services.ts';
+import { detailRefusal, fieldChange, sheetDetailRows, wordsChange, type DetailReads, type DetailRow } from './sheetDetails.ts';
+import { HP_LIMIT, HP_MOST, SCORE_LIMIT, SCORE_MOST, scoresOf, sendSheetChanges } from './sheetScores.ts';
 
 const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** The highest score or Max HP a stepper goes to (the database takes 9999). */
-const SCORE_MOST = 99;
-const HP_MOST = 9999;
 
 /** "2 changes, 1 needs approval"; "1 change"; "No changes yet". */
 export function changesLine(changes: number, needApproval: number): string {
@@ -41,8 +34,6 @@ export function changesLine(changes: number, needApproval: number): string {
   const counted = `${changes} ${changes === 1 ? 'change' : 'changes'}`;
   return needApproval > 0 ? `${counted}, ${needApproval} ${needApproval === 1 ? 'needs' : 'need'} approval` : counted;
 }
-
-type DetailRow = { key: string; label: string; value: string; kind: 'name' | 'detail' | 'physical' | 'field' | 'backstory'; id: string };
 
 export function SheetEdit({
   db,
@@ -74,11 +65,11 @@ export function SheetEdit({
   /** The changes already waiting for the GM: a tile says "17 waiting". */
   waiting?: readonly SheetChange[];
   /** What the character wears, the AC set by hand and whether hidden bonuses count: the AC field's row shows the sheet's AC (#1046). */
-  worn?: readonly WornGear[] | null;
+  worn?: DetailReads['worn'];
   acOverride?: number | null;
   seesHidden?: boolean;
   /** The speed the load leaves (loadSpeed): the movement fields' rows show the sheet's Movement figures (#1050). */
-  speedLoad?: Parameters<typeof movementOf>[0]['load'];
+  speedLoad?: DetailReads['speedLoad'];
   /** A detail was saved (the sheet reads the character again). */
   onDetailSaved: () => void;
   /** Done: `message` for the foot's status line (null: nothing was saved or sent). */
@@ -87,14 +78,8 @@ export function SheetEdit({
   // A player's score or Max HP on an approved character goes to the GM (B6); the GM's, or a draft's, applies at once.
   const asks = !isGm(user, character.campaignId) && character.approval === 'approved';
   const figures = characterFigures(setting, character, fieldDefs);
-  const abilities = setting ? abilityKeys(setting.rulesSets) : [];
-  const abilityField = (key: string) => fieldDefs.find((f) => !f.hidden && holdsAbility(f.key, key));
-  const shownAbilities = abilities.filter((k) => abilityField(k));
   const saved = isPlainRecord(character.fields) ? character.fields : {};
-  const scoreNow = (k: string): number | null => {
-    const v = saved[abilityField(k)!.key];
-    return typeof v === 'number' ? v : null;
-  };
+  const { shown: shownAbilities, fieldOf: abilityField, now: scoreNow } = scoresOf(setting, fieldDefs, character.fields);
   const [scores, setScores] = useState<Record<string, number>>({});
   const [hpMax, setHpMax] = useState<number | null>(null);
   const [level, setLevel] = useState(character.level);
@@ -108,8 +93,6 @@ export function SheetEdit({
   const [sentAlready, setSentAlready] = useState<string[]>([]);
   const levels = LEVELS.includes(character.level) ? LEVELS : [...LEVELS, character.level].sort((a, b) => a - b);
   const played = kindredOfCharacter(setting, character.raceRef, character.classRef);
-  // A field fed by a trait list keeps the entry's id; its row says the entry's name.
-  const lookup = traitLookup(traitListsOf(setting?.all ?? []));
 
   // The fields that hold the pack's scores: once approved, only the GM writes them (the database checks too).
   const scoreKeys = shownAbilities.map((k) => abilityField(k)!.key);
@@ -121,112 +104,18 @@ export function SheetEdit({
   const levelChanged = canChangeLevel && level !== character.level;
   const count = detailsSaved + staged.length + (levelChanged ? 1 : 0);
 
-  // The attack field's figure, worked out as the sheet's Attack tile works it out (#1050): typed, else the class's.
-  const { ac: acField, attack: attackField } = combatFields(fieldDefs);
-  const typedAttack = attackField ? saved[attackField.key] : undefined;
-  const attackValue = setting
-    ? attackFigures({
-        filled: figures.filled,
-        direction: figures.acDirectionStated,
-        rulesSets: setting.rulesSets,
-        chosenStyle: acStyleOf(setting),
-        fieldLabel: attackField ? shortLabel(attackField.label) : null,
-        typed: typeof typedAttack === 'string' || typeof typedAttack === 'number' ? String(typedAttack) : null,
-        shortName: (k) => figures.abilityName(k).short,
-        klassName: figures.className,
-        level: character.level,
-        styleOption: attackStyleOption(setting),
-      }).value
-    : null;
-  // The Movement and Skills sections' figures, read as the sheet reads them (#1050).
-  const movementFields = fieldDefs.filter((f) => !f.hidden && /^movement(\.|$)/.test(f.fill?.trim() ?? ''));
-  const movement = setting
-    ? movementOf({
-        rulesSets: setting.rulesSets,
-        race: figures.race,
-        raceName: figures.raceName,
-        filled: figures.filled,
-        load: speedLoad,
-        fields: movementFields,
-        typed: saved,
-        edited: character.editedFields ?? [],
-      })
-    : null;
-  // A movement row is shown only on the field it was built from (movementOf: the first shown field of each fill); any
-  // other movement field (a second speed field, a hidden one) shows its own typed value.
-  const rowKey = (fill: string) => (fill === 'movement' || fill === 'movement.speed' ? 'movement.speed' : fill);
-  const movementShown = (fill: string, key: string) => {
-    const builtFrom = movementFields.find((g) => rowKey(g.fill?.trim() ?? '') === rowKey(fill));
-    const row = builtFrom?.key === key ? movement?.rows.find((r) => r.key === rowKey(fill)) : undefined;
-    return row && row.value !== '—' ? row.value : shownField(saved[key]);
-  };
-  const skills = setting ? skillsOf(figures.filled, figures.klass, figures.notes, setting.rulesSets, { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests }) : [];
-  const skillShown = (code: string) => {
-    // A class skill folded into another's row (Skill.hides) shows its own figure, not that row's.
-    const skill = everySkill(skills).find((s) => s.code === code);
-    return skill ? (targetFigure(skill.shown, skill.chance?.sides)?.words ?? skill.shown) : '';
-  };
-
   // Details (B5), last: the name, the kindred's details, the GM's fields that aren't scores, the backstory.
-  const details = detailsOf(character.fields);
-  const detailRows: DetailRow[] = [
-    { key: 'name', label: 'Name', value: character.name, kind: 'name', id: 'name' },
-    ...(played
-      ? detailLines(details, played.tables, played.physical, played.kindred.name, { keepAveraged: true }).map((l): DetailRow => {
-          const physical = PHYSICAL.some((p) => p.key === l.key);
-          return { key: `detail:${l.key}`, label: l.label, value: physical ? (details[l.key as 'age'] ?? '') : (details.tables[l.key] ?? l.value), kind: physical ? 'physical' : 'detail', id: l.key };
-        })
-      : []),
-    ...fieldDefs
-      .filter((f) => !shownAbilities.some((k) => abilityField(k)!.key === f.key) && (!f.hidden || isGm(user, character.campaignId)))
-      .map((f): DetailRow => {
-        const typed = (typeof saved[f.key] === 'string' ? lookup(f, saved[f.key] as string) : null) ?? shownField(saved[f.key]);
-        // A worked-out field's row shows the figure the sheet shows (#1046, #1050): the AC field (by key, label or fill,
-        // as the sheet finds it) as the AC tile: set by hand, else the field's value, else worked out from what is worn.
-        // The attack field as the Attack tile; a movement field as its Movement row (typed by hand only when marked,
-        // mv-2); a skill as its Skills row. Any other field: typed, else its filled figure (the sheet shows saves, the
-        // title and skills from the filled figure alone: a departure, #1057).
-        const fill = f.fill?.trim() ?? '';
-        const value =
-          fill === 'ac' || f.key === acField?.key
-            ? (acShown(shownField(figures.values[f.key]) || null, figures.ac(worn, seesHidden), acOverride) ?? '')
-            : /^movement(\.|$)/.test(fill)
-              ? movementShown(fill, f.key)
-              : typed ||
-                (f.key === attackField?.key
-                  ? (attackValue ?? '')
-                  : fill.startsWith('skills.')
-                    ? skillShown(fill.slice('skills.'.length))
-                    : shownField(figures.values[f.key]));
-        return { key: `field:${f.key}`, label: f.label, value, kind: 'field', id: f.key };
-      }),
-    { key: 'backstory', label: 'Backstory', value: character.backstory, kind: 'backstory', id: 'backstory' },
-  ];
+  const detailRows = sheetDetailRows({ character, fieldDefs, setting, worn, acOverride, seesHidden, speedLoad }, played, isGm(user, character.campaignId));
 
   /** Saves one detail at once (character.edit); its Undo is the log's. */
   async function saveDetail(row: DetailRow, next: string | boolean): Promise<boolean> {
     if (busy) return false;
-    // A speed typed here is marked as typed by hand (mv-2).
-    // Saved unchanged, a speed keeps its mark as it was (an unmarked one stays the rules' figure; review of PR 1052).
-    const unchanged = row.kind === 'field' && next === (fieldInputsFrom(fieldDefs, character.fields)[row.id] ?? '');
-    const marks = row.kind === 'field' && !unchanged ? speedEditMarks(fieldDefs.find((f) => f.key === row.id)?.fill, (character.editedFields ?? []).includes(row.id)) : {};
-    const changesFor = (value: string | boolean, mark?: boolean): CharacterChanges | string => {
-      if (row.kind === 'name') return typeof value === 'string' && value.trim() ? { name: value.trim() } : 'Give your character a name.';
-      if (row.kind === 'backstory') return { backstory: String(value).trim() };
-      if (row.kind === 'detail' || row.kind === 'physical') {
-        const now: CharacterDetails = { ...details, tables: { ...details.tables } };
-        if (row.kind === 'detail') now.tables[row.id] = String(value).trim();
-        else now[row.id as 'age'] = String(value).trim();
-        return { details: now };
-      }
-      // Only the field being saved (review on #567, B): a figure the GM changed meanwhile is never sent back.
-      return { field: { key: row.id, value, ...(mark === undefined ? {} : { mark }) } };
-    };
-    const changes = changesFor(next, marks.save);
-    if (typeof changes === 'string') {
-      setError(changes);
+    const refusal = detailRefusal(row, next);
+    if (refusal) {
+      setError(refusal);
       return false;
     }
+    const changes = row.kind === 'field' ? fieldChange(character, row, next) : wordsChange(character, [{ row, value: String(next) }]);
     setBusy(true);
     setError(null);
     const result = await runCommand(registry, db, user, editCharacter, { character, changes, scoreKeys }, { reason });
@@ -248,20 +137,15 @@ export function SheetEdit({
     setBusy(true);
     setError(null);
     if (asks) {
-      const sent: string[] = [];
-      for (const change of staged) {
-        const result = await runCommand(registry, db, user, requestSheetChange, { character, field: change.field, label: change.label, to: change.to });
-        if (!result.ok) {
-          setBusy(false);
-          // Never a silent close: what went before this one is with the GM, this one and the rest aren't.
-          setSentAlready(sent);
-          setScores((was) => Object.fromEntries(Object.entries(was).filter(([k]) => !sent.includes(abilityField(k)?.key ?? ''))));
-          if (sent.includes(HP_MAX_FIELD)) setHpMax(null);
-          return setError(sent.length > 0 ? `Sent to your GM: ${sent.map(labelOf).join(', ')}. Not sent: ${change.label} (${result.message})` : result.message);
-        }
-        sent.push(change.field);
-      }
+      const { sent, refused } = await sendSheetChanges(db, user, character, staged);
       setBusy(false);
+      if (refused) {
+        // Never a silent close: what went before this one is with the GM, this one and the rest aren't.
+        setSentAlready(sent);
+        setScores((was) => Object.fromEntries(Object.entries(was).filter(([k]) => !sent.includes(abilityField(k)?.key ?? ''))));
+        if (sent.includes(HP_MAX_FIELD)) setHpMax(null);
+        return setError(sent.length > 0 ? `Sent to your GM: ${sent.map(labelOf).join(', ')}. Not sent: ${refused.label} (${refused.message})` : refused.message);
+      }
       // The sheet says "Sent to your GM." in its own line: no toast (table 92-T, a confirmation).
       return onDone('Sent to your GM.');
     }
@@ -332,7 +216,7 @@ export function SheetEdit({
         <h2 className="sheet__label">Hit points</h2>
         <div className="sheet__kv">
           <span>Max HP</span>
-          <Stepper label="Max HP" value={hpMax ?? character.hpMax ?? 1} min={1} max={HP_MOST} onChange={(next) => !busy && setHpMax(next)} onLimit={(side) => setError(side === 'min' ? 'Max HP is at least 1.' : `Max HP goes up to ${HP_MOST}.`)} />
+          <Stepper label="Max HP" value={hpMax ?? character.hpMax ?? 1} min={1} max={HP_MOST} onChange={(next) => !busy && setHpMax(next)} onLimit={(side) => setError(HP_LIMIT[side])} />
         </div>
         {waitingFor(HP_MAX_FIELD) && <p className="auth__meta">{`${waitingFor(HP_MAX_FIELD)!.to} waiting for your GM`}</p>}
       </section>
@@ -404,7 +288,7 @@ export function SheetEdit({
             min={1}
             max={SCORE_MOST}
             onChange={(next) => !busy && setScores((was) => ({ ...was, [openKey]: next }))}
-            onLimit={(side) => setError(side === 'min' ? 'A score is at least 1.' : `A score goes up to ${SCORE_MOST}.`)}
+            onLimit={(side) => setError(SCORE_LIMIT[side])}
           />
           <p className="auth__meta">{asks ? `Was ${scoreNow(openKey) ?? '—'}. Your GM approves it before it counts.` : `Was ${scoreNow(openKey) ?? '—'}.`}</p>
           <div className="dialog__actions">
@@ -418,7 +302,7 @@ export function SheetEdit({
         <DetailSheet
           row={openDetail}
           field={openDetail.kind === 'field' ? fieldDefs.find((f) => f.key === openDetail.id) : undefined}
-          inputs={fieldInputsFrom(fieldDefs, character.fields)}
+          inputs={{ ...fieldInputsFrom(fieldDefs, character.fields), ...(openDetail.kind === 'field' ? { [openDetail.id]: openDetail.typed } : {}) }}
           traitLists={traitListsOf(setting?.all ?? [])}
           nameTables={played ? nameTablesOf(played.tables) : []}
           kindred={played?.kindred.name ?? ''}
@@ -435,13 +319,6 @@ export function SheetEdit({
       )}
     </div>
   );
-}
-
-/** A field's saved value as words on its row. */
-function shownField(value: unknown): string {
-  if (value === undefined || value === null) return '';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  return String(value);
 }
 
 /** A detail's text sheet: one field (the name with Roll for a name, a long text for the backstory, a GM's field as the form draws it), then Save. */

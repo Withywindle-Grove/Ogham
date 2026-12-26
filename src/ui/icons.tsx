@@ -94,6 +94,8 @@ export type IconName =
   | 'paw'
   | 'someone'
   | 'gem'
+  // Draw, on a thing with a deck or a table of its own (100-P30; #1886): two cards, one behind the other.
+  | 'cards'
   // The Encounter tile's sheet (#1678; frames 97-G12, 97-G45): a wand for Ad-hoc, a small house for what isn't built yet.
   | 'wand'
   // A trap by its kind (trp-1; frames 97-G70 to 97-G75, 97-P36; #1697): a pit with its stakes, the mark of a room trap and of
@@ -134,6 +136,13 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <circle cx="10" cy="8" r="3.5" />
       <path d="M3.5 20c.8-3.8 3.4-6 6.5-6s5.7 2.2 6.5 6M19 8v6M16 11h6" />
+    </>
+  ),
+  // Two cards, one behind the other.
+  cards: (
+    <>
+      <rect x="9.2" y="4" width="8.5" height="13" rx="1.3" transform="rotate(16 13 11)" />
+      <path d="M7.6 6.2l-3.2 1.2a1.3 1.3 0 0 0-.8 1.7l3.6 9.7a1.3 1.3 0 0 0 1.7.8l1.5-.6" />
     </>
   ),
   // A cut stone.

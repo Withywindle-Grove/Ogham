@@ -9,9 +9,12 @@
 //      type's block; the words; the value kept apart from `value`, so no total counts it (B2).
 //   5. Copy from fills the form from an item of the lists: its name, type, weight, value, words and the type's figure.
 //   6. A line's values fill the form again (MG-3's Edit), and give back what the form made.
+//   7. The custom item's Value (#1884) is a whole number of one coin: the one whose worth is 1, else the setting's first.
+//      A copied price is counted in that coin, and left out where it is no whole number of it, never rounded.
+//   8. Where the load goes by the armour worn, a made thing keeps its weight in coins: that load weighs treasure.
 import { describe, expect, it } from 'vitest';
 import type { Denomination } from './coinWords.ts';
-import { blankMake, categoryFor, checkMake, copyFrom, makeAsks, valuesOfLine, type MakeValues } from './makeItem.ts';
+import { blankMake, categoryFor, checkMake, copyFrom, madeEdits, makeAsks, valueCoinName, valueCoinOf, valuesOfLine, type MakeValues } from './makeItem.ts';
 
 const coins: Denomination[] = [
   { key: 'gp', label: 'gold' },
@@ -25,6 +28,50 @@ const categories = new Map([
 ]);
 const rules = { mode: 'coin' as const, denominations: coins, ascending: true, categories };
 const form = (over: Partial<MakeValues>): MakeValues => ({ ...blankMake('Bone whistle'), ...over });
+
+describe('the Value in one coin (#1884)', () => {
+  const crown: Denomination = { key: 'crown', label: 'crowns' };
+  const heron: Denomination = { key: 'heron', label: 'hn', unitName: 'heron', pluralName: 'herons' };
+  const worth = (crowns: number, herons: number) => [{ key: 'crown', valueInBase: crowns }, { key: 'heron', valueInBase: herons }];
+  const inHerons = { ...rules, denominations: [crown, heron], valueCoin: valueCoinOf([crown, heron], worth(20, 1)) };
+
+  it('is counted in the coin whose worth is 1, not the first; in the first when none is; in none when the setting names no coin', () => {
+    expect(valueCoinOf([crown, heron], worth(20, 1))?.coin).toBe(heron);
+    expect(valueCoinOf([crown, heron], worth(20, 5))?.coin).toBe(crown);
+    expect(valueCoinOf([], [])).toBeNull();
+    expect(valueCoinName(inHerons.valueCoin!)).toBe('herons');
+    expect(valueCoinName({ coin: crown, worth: new Map() })).toBe('crowns');
+  });
+
+  it('is kept as that many of the coin; nothing or 0 is no value; anything else is refused and names the coin', () => {
+    expect(checkMake(form({ value: ' 12 ' }), inHerons)).toMatchObject({ ok: true, item: { details: { madeValue: { heron: 12 } } } });
+    for (const none of ['', '0']) {
+      const made = checkMake(form({ value: none }), inHerons);
+      expect(made.ok && made.item.details).toEqual({});
+    }
+    for (const wrong of ['1.5', '-2', '2 herons']) expect(checkMake(form({ value: wrong }), inHerons)).toEqual({ ok: false, problem: 'Value must be a whole number of herons.' });
+  });
+
+  it('counts a copied price in that coin; one that is no whole number of it, or names an unknown coin, is left out', () => {
+    const priced = (value: unknown) => ({ name: 'Mill bell', data: { category: 'treasure', value } });
+    expect(copyFrom(priced({ crown: 1, heron: 3 }), inHerons).value).toBe('23');
+    expect(copyFrom(priced({ shell: 4 }), inHerons).value).toBe('');
+    expect(copyFrom(priced(undefined), inHerons).value).toBe('');
+    const inCrowns = { ...inHerons, valueCoin: valueCoinOf([crown, heron], worth(20, 5)) };
+    expect(copyFrom(priced({ heron: 8 }), inCrowns).value).toBe('2');
+    expect(copyFrom(priced({ heron: 3 }), inCrowns).value).toBe('');
+  });
+});
+
+describe('the load by armour worn', () => {
+  it('keeps the weight in coins, made or edited by the GM', () => {
+    const byArmour = { ...rules, mode: 'armour' as const };
+    const made = checkMake(form({ type: 'treasure', weight: '60' }), byArmour);
+    if (!made.ok) throw new Error('not made');
+    expect(made.item).toMatchObject({ weightCoin: 60, slots: null });
+    expect(madeEdits({ weightCoin: 5, slots: 2, details: {} }, made, byArmour)).toMatchObject({ weightCoin: 60, slots: 2 });
+  });
+});
 
 describe('makeAsks', () => {
   it('asks each type its own few fields', () => {

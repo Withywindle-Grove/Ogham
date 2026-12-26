@@ -190,6 +190,7 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
         ['the gold group’s icon (#1837) on the fill', c['group-gold']!, fill, 3],
         ['the red group’s icon (#1837) on the fill', c['group-red']!, fill, 3],
         ['the blue group’s icon (#1837) on the fill', c['group-blue']!, fill, 3],
+        ...['gold', 'silver', 'copper', 'pale'].map((metal): [string, string, string, number] => [`the ${metal} coin’s icon (#1880) on the fill`, c[`coin-${metal}`]!, fill, 3]),
         ['sun on the page', c['light-glow']!, c.page!, 3],
         ['moon on the page', c.moon!, c.page!, 3],
       ];

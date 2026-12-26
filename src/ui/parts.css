@@ -316,6 +316,17 @@
   white-space: nowrap;
 }
 
+/* The changed stepper (#1844; 99-P28): the figure before, small and struck through, then the new one in the accent. */
+.stepper__was {
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-text);
+}
+
+.stepper__now {
+  color: var(--accent);
+}
+
 /* The typed stepper (cw-11): − [number] +, the number a field that takes typing; 44 px controls, 8 px apart. */
 .typed-stepper {
   display: inline-flex;
@@ -360,6 +371,35 @@
 .typed-stepper__input::placeholder {
   color: var(--muted);
   font-size: var(--text-14);
+}
+
+/* The joined typed stepper (page 100, 100-P23): one edge round −, the number and +, which takes what the two leave. */
+.typed-stepper--joined {
+  gap: 0;
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius);
+}
+
+.typed-stepper--joined .typed-stepper__step {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.typed-stepper--joined .typed-stepper__step:active {
+  background: var(--tint);
+}
+
+.typed-stepper--joined .typed-stepper__input {
+  flex: 1;
+  inline-size: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-20);
+}
+
+.typed-stepper--joined .typed-stepper__input:not(.typed-stepper__input--average) {
+  font-weight: var(--weight-book-name);
 }
 
 /* The toggle (ds-1, ds-1a, ds-1b; frame B of december/05-03, Francis's pick in ds-1c, 2026-11-12): the name at the left, the track at
@@ -1672,6 +1712,27 @@
   font-weight: 700;
   white-space: nowrap;
   font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* A figure typed in Edit over the setting's, which stands under it quietly, a rule under each (99-P35). A title is
+   words, so it may wrap. */
+.breakdown__row:is(.breakdown__row--over, .breakdown__row--given) {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.breakdown__row--over dt {
+  flex: none;
+}
+
+.breakdown__row:is(.breakdown__row--over, .breakdown__row--given) dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+  white-space: normal;
+}
+
+.breakdown__row--given {
+  color: var(--muted);
 }
 
 /* The to-hit row by AC (descending AC), five ACs to a table: on a phone the two tables stack (AC 9–5 over 4–0), so
