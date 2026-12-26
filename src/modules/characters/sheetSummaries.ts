@@ -45,15 +45,3 @@ export function packLoadSummary(speed: { speed: number | null; why: string } | n
   const moving = speed === null ? '' : speed.speed === null ? over : `Speed ${speed.speed}`;
   return joinSummary([moving, items === 0 ? 'Nothing carried' : items === 1 ? '1 item' : `${items} items`]);
 }
-
-// The Player screen's foot rows (dec-13 C12): a hosted section's line names its rows.
-/** Most names a row's line carries; more than that ends "and N more" (the row opens them all). */
-export const SUMMARY_NAMES = 4;
-
-/** A row's one line: the names joined by commas ("Horns, Sure-footed"), the rest counted ("…, and 3 more"). */
-export function summaryLine(names: readonly string[]): string {
-  const kept = names.map((n) => n.trim()).filter(Boolean);
-  if (kept.length <= SUMMARY_NAMES) return kept.join(', ');
-  const more = kept.length - SUMMARY_NAMES;
-  return `${kept.slice(0, SUMMARY_NAMES).join(', ')}, and ${more} more`;
-}

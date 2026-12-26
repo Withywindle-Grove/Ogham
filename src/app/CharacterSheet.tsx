@@ -159,7 +159,6 @@ import { SheetScope } from "../ui/Dialog.tsx";
 import {
   ListRow,
   NameFrom,
-  PinnedMark,
   RowList,
   ScoreRow,
   StatRow,
@@ -193,7 +192,7 @@ import { ABILITY_ROLL_LINE, AbilityRollWords, rollRowValue } from "../ui/Ability
 import { usePhone } from "./useWide.ts";
 import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
-import { magicSummary, summaryLine } from "../modules/characters/sheetSummaries.ts";
+import { magicSummary } from "../modules/characters/sheetSummaries.ts";
 import { acStyleOf, attackStyleOption, titleOf } from "./fromSetting.ts";
 import { isTypedOverFill, withTyped } from "../modules/characters/typedFigures.ts";
 import { tappedButton, useRefusal } from "../ui/refusal.tsx";
@@ -278,14 +277,8 @@ export type LevelFigures = {
   /** The class's name as the sheet shows it; '' for none. */
   className: string;
   level: number;
-  /** "2,400 of 4,000 experience", or '' when none is recorded. */
-  experience: string;
   /** How far to the next level, 0 to 1; null for no bar (no experience, no next level). */
   fraction: number | null;
-  /** The character's company; null or '' for none. */
-  company: string | null;
-  /** Opens how the level is worked out (the sheet's own explain sheet). */
-  onOpen: () => void;
   /** The class form switch (eq-8), or null. */
   formSwitch: ReactNode;
 };
@@ -309,38 +302,25 @@ export type PageFigures = {
 };
 
 /**
- * The sheet's parts, handed by name to the Player screen, which places them in its own two columns (dec-13 C1, ps-2,
- * ps-2a: hosted, never rebuilt). Each is the block the full sheet shows, or nothing when the character has none.
+ * What the hosted sheet works out for the Player tab (dec-13 C1): figures, rows and pages as data, which the tab draws
+ * in its own tiles and pop-ups.
  */
 export type SheetParts = {
   /**
-   * The level's figures, handed over as data (dec-13 C3; the cloud review of #909): the Player screen draws them as its
-   * level block (player/PlayerLevel.tsx), so the shared sheet imports nothing from the Player screen.
+   * The level's figures, handed over as data (dec-13 C3; the cloud review of #909): the Player tab draws its level
+   * tile from them, so the shared sheet imports nothing from the Player tab.
    */
   level: LevelFigures;
-  saves: ReactNode;
-  scores: ReactNode;
-  /** Movement and the load with its bar. */
-  movement: ReactNode;
-  /** The same figures as data and bare tiles, for the new Player tab's own tiles (#1834). */
+  /** The figures as data and bare tiles, for the Player tab's own tiles (#1834). */
   figures: PageFigures;
-  languages: ReactNode;
-  skills: ReactNode;
   /**
-   * Details and backstory, as data (dec-13 C4): the Player screen draws them as the book's labelled lines that open in
-   * place. The full sheet's own "Details and backstory" block is unchanged.
-   */
-  details: SheetDetails;
-  /** The rest of the full sheet, in its order: Abilities, Traits, Patron, Magic, Notes. */
-  rest: ReactNode[];
-  /**
-   * Every row of the foot's Abilities and Traits (row P3 of plans/test-feedback-2026-11-19; euf-2): what can be pinned
-   * to the Player tab's list, each with the tap that opens its own pop-up (its entry, or how it's worked out).
+   * Every ability and trait (row P3 of plans/test-feedback-2026-11-19; euf-2): what can be pinned to the Player tab,
+   * each with the tap that opens its own pop-up (its entry, or how it's worked out).
    */
   pinnable: PinnableRow[];
   /** What the new Player tab's pinned tiles need (#1837): the skills as listed. */
   pinned: { skills: readonly Skill[] };
-  /** The new Player tab's Details (#1839), worked out when asked for: today's tab has its own lines (`details`). */
+  /** The new Player tab's Details (#1839), worked out when asked for. */
   detailPages: () => DetailPages<ReactNode>;
   /** The new Player tab's Skills and Abilities (#1838): each name with its page. */
   books: { skills: readonly BookPage[]; abilities: readonly BookPage[] };
@@ -377,7 +357,7 @@ type FootRow = {
 
 /**
  * The pins the Player tab hands its hosted sheet (row P3; page 28, approved 2026-11-20): the names pinned, which leave
- * the foot's rows' lines (pg28-3), and the Move up and Move down rows for a pinned one's own pop-up (pg28-7), given the
+ * the sheet's own lines (pg28-3), and the Move up and Move down rows for a pinned one's own pop-up (pg28-7), given the
  * names of every ability and trait the sheet has.
  */
 export type SheetPins = {
@@ -389,44 +369,6 @@ export type SheetPins = {
 
 /** Draws an ability's uses on its page in the Abilities book, its marks to tap (99-P36, 99-Q22; #2210). */
 export type UsesOnPage = (of: { name: string; left: number; spent: number }) => ReactNode;
-
-/** A Details line's entry (frame P3, pib-3): its name, the tap's words; the entry's own short line; what opens it. */
-export type DetailEntry = {
-  name: string;
-  line: string;
-  /** A background's rolled spell, said after its name (bq3-18). */
-  rolled?: string;
-  open: () => void;
-};
-
-/** One Details line: its label, its value, and its entry when the value is from a pack list that has one. */
-export type DetailRow = {
-  key: string;
-  label: string;
-  value: ReactNode;
-  /** The value's words, where `value` draws them as a tap (a pinned detail's tile, #1837). */
-  words?: string;
-  entry?: DetailEntry;
-};
-
-/**
- * Details' lines, in the sheet's order (the kindred's tables, then the layout's fields), and the backstory; then the
- * GM's hidden fields as their own group, drawn under their "Hidden fields" heading (empty for anyone but the GM: the
- * sheet reads them only with showHidden; the review of #910).
- */
-export type SheetDetails = {
-  /** The layout's own fields, in the sheet's order; a value from a pack list carries its entry (pib-3). */
-  rows: DetailRow[];
-  /** Who they are (frame P3, pib-3): the kindred, the class and the alignment, each with its entry where the pack has one. */
-  who?: DetailRow[];
-  /** The results of the kindred's Details tables (cs-1): Looks, Manner, Trinket. */
-  tables?: DetailRow[];
-  story: string;
-  hidden?: {
-    label: string;
-    rows: { key: string; label: string; value: ReactNode }[];
-  } | null;
-};
 
 /**
  * One notice the hosted sheet hands the Player tab's notices box (row C1): its bold line, the words under it, and its
@@ -440,9 +382,9 @@ export type SheetNotice = {
 };
 
 /**
- * What the Player screen gets from a hosted sheet: the parts (null while the sheet opens or fails) and the section with
- * the rest of the sheet's rows (or the loading line). The section has no "Full character sheet" heading and no Edit:
- * Edit is on each card of Your characters (tfr-4); the rows stay, on a phone too (tfr-5).
+ * What the Player screen gets from a hosted sheet: the parts (null while the sheet opens or fails) and `fullSheet`,
+ * the section that holds the loading line and the GM's Move points pop-up. It draws none of the sheet's rows: the full
+ * sheet has its own page, from the menu (#1850).
  */
 export type SheetHost = (view: {
   parts: SheetParts | null;
@@ -556,7 +498,7 @@ export interface StoredSheet {
   retry: () => void;
 }
 
-// The full character sheet, for its owner (from the Player screen, or beside it on a landscape tablet) or the GM
+// The full character sheet, for its owner (from the menu, on its own page) or the GM
 // (View sheet). Both can edit it;
 // once a character is approved only the GM changes its level. Sections from packs (abilities, saves, languages…)
 // come later; until then the GM's fields stand in.
@@ -583,7 +525,7 @@ export function CharacterSheet({
   stored?: StoredSheet | null;
   /** Only the GM's View sheet passes it (#450; frame 60-8): the switched-off pieces' Warning lines, over the sheet. */
   flag?: ReactNode;
-  /** On the Player tab (hosted): the pins, for the foot's rows and a pinned one's pop-up (row P3). */
+  /** On the Player tab (hosted): the pins, for a pinned ability's or trait's pop-up (row P3). */
   pins?: SheetPins;
   /** On the new Player tab (hosted): an ability's uses on its page in the Abilities book, to tap (99-P36). */
   usesOnPage?: UsesOnPage;
@@ -598,7 +540,7 @@ export function CharacterSheet({
   /** Changes when something outside the sheet (the HP buttons) saved new values. */
   refreshKey?: number;
   onSaved?: () => void;
-  /** Hosted by the Player screen (dec-13 C1): beside it, its parts placed by the screen. */
+  /** Hosted by the Player tab (dec-13 C1): the tab gets its parts as data and draws them. */
   host?: SheetHost;
   /**
    * Opened from Edit on a card of Your characters (tfr-4): the sheet opens on its form, and Save or Cancel hands back
@@ -979,7 +921,6 @@ export function CharacterSheet({
   const notes = sheetOf ? (
     <SheetNotes
       key="notes"
-      asRow={!!host}
       db={db}
       user={user}
       campaignId={sheetOf.campaignId}
@@ -1122,7 +1063,7 @@ export function CharacterSheet({
         </button>
       </>
     ) : null;
-  // The sheet's page (or, hosted, the section with the rest of its rows), around what it holds.
+  // The sheet's page (or, hosted, the section with the loading line and Move points), around what it holds.
   const page = (content: ReactNode) => (
     <section
       className={beside ? "sheet sheet--beside" : "sheet"}
@@ -1132,8 +1073,7 @@ export function CharacterSheet({
         // Creation's standard bar (A1): ← (a sub-screen), "Full sheet" centred, ⋯ as a sheet. Edit is the foot's (D).
         <TopRow back={backLabel} onBack={onBack} title="Full sheet" standard />
       ) : host ? null : (
-        // On the Player tab the rows stand without a heading and Edit is on Your characters' cards (tfr-4, tfr-5);
-        // the sheet beside Magic keeps its heading and Edit.
+        // With no way back, a pane beside another screen: its own heading and Edit.
         <div className="sheet__top">
           <h2 className="sheet__pane-title">Full character sheet</h2>
           {editButton}
@@ -1185,9 +1125,8 @@ export function CharacterSheet({
               onSaved={() => setVersion((v) => v + 1)}
             />
           )}
-          {!editing && (
+          {!editing && !host && (
             <WeaponSkillsLine
-              asRow={!!host}
               setting={setting}
               classRef={character.classRef}
               level={character.level}
@@ -1223,7 +1162,7 @@ export function CharacterSheet({
     </section>
   );
 
-  // Hosted by the Player screen (dec-13 C1): its parts by name, and this section with the rest.
+  // Hosted by the Player tab (dec-13 C1): its parts as data, and this section.
   if (host) {
     const forEdit = sheetOf && {
       character: sheetOf,
@@ -1246,7 +1185,7 @@ export function CharacterSheet({
         {tip}
         {viewing
           ? sheetView((parts) =>
-              host({ parts, fullSheet: page(parts.rest), notices: [...changeNotices, ...finishNotice], status: null, phase: "ready", editing: forEdit }),
+              host({ parts, fullSheet: page(null), notices: [...changeNotices, ...finishNotice], status: null, phase: "ready", editing: forEdit }),
             )
           : host({
               parts: null,
@@ -1322,7 +1261,7 @@ function SheetView({
   itemPowers?: readonly LimitedAbility[];
   /** The GM's Move points on a class skill's sheet (G-208, ex-6). */
   onMovePoints?: () => void;
-  /** Hosted by the Player screen (dec-13 C1): the parts go to it by name, and it places them; no columns here. */
+  /** Hosted by the Player tab (dec-13 C1): the parts go to it as data, and it draws them; no columns here. */
   hosted?: (parts: SheetParts) => ReactNode;
   /** The avatar, the tap for the portrait sheet (#566), at the head of the left column. */
   portrait?: ReactNode;
@@ -2058,19 +1997,11 @@ function SheetView({
     </div>
   );
 
-  // The level's figures for the Player screen, which draws them as frame P1 does (dec-13 C3, ps-8): the class beside the
-  // level, the experience and its bar, the company. The sheet's own page keeps its form below.
+  // The level's figures for the Player tab's level tile. The sheet's own page keeps its form below.
   const levelFigures: LevelFigures = {
     className: className ?? "",
     level: character.level,
-    experience: levelExperience(
-      character.xp ?? null,
-      character.level,
-      explaining.xpTable,
-    ),
     fraction: advancement.fraction,
-    company: companyName,
-    onOpen: () => setOpen("explain:level"),
     formSwitch,
   };
   const levelBlock = (
@@ -2176,9 +2107,7 @@ function SheetView({
     // rules set's `rolls.abilityCheck`; a setting with no such check shows the heading alone.
     <SheetSection key="scores" label="Scores" labelLine={scoresLine(rulesSets)}>
       {scoreTiles()}
-      {!hosted && (
-        <p className="auth__meta">Tap a score for everything it changes</p>
-      )}
+      <p className="auth__meta">Tap a score for everything it changes</p>
       {scoresRest}
     </SheetSection>
   );
@@ -2203,8 +2132,6 @@ function SheetView({
         load={load!}
         rules={setting!.encumbrance!}
         from={setting!.encumbranceFrom ?? []}
-        // The Player screen says the speed once, on the speed card (dec-13 C10): the load's "speed said once".
-        speedOnce={!!hosted && speeds.length > 0}
         // A tap on the burden opens its levels in a pop-up, on the Player tab and the full sheet (tfb-4, frame M2h).
         levelsPopUp
       />
@@ -2280,7 +2207,7 @@ function SheetView({
   );
   // The class's note on its skills under the heading: the full sheet's own page only. The Player screen has none
   // (ps-7, plan dec-13 row C5; plan test-feedback-2026-11-19 row A8): the skill's own sheet says it.
-  const skillsNote = hosted ? "" : classSkillsNote(figures.klass);
+  const skillsNote = classSkillsNote(figures.klass);
   // The Skills line with its die in the heading's own row (tfs-2; plan test-feedback-2026-11-19 row C13, page M1),
   // built from the rules set's `rolls.skill` as the Saves line is from `rolls.save`; a setting with no such roll shows
   // the heading alone.
@@ -2502,8 +2429,7 @@ function SheetView({
         onOpen={(key) => setEntry(pickedGroups.flatMap((g) => g.entries).find((e) => e.key === key) ?? null)}
       />
     ) : null;
-  // On the Player tab a pinned ability or trait is in the right column's list (row P3; pg28-3, ⚑ 26): it leaves its
-  // foot row's line, so each thing shows once; the row still opens every one, a pinned one with the Pinned mark.
+  // The abilities and traits pinned to the Player tab (row P3; pg28-3).
   const pinnedHere = new Set(hosted && pins ? pins.names : []);
   // Every ability and trait the foot's rows hold, and each trait picked from a list (its "Picked:" chip, its Details
   // line): an entry of one of them is pinnable (euf-2; fx2-1 item 8, the picked one lacked the star). The patron has
@@ -2521,17 +2447,12 @@ function SheetView({
     ...pickedRows,
   ];
   const pinnableNames = new Set(pinnableRows.map((r) => r.name));
-  const footLine = (rows: readonly { name: string }[]) => {
-    const left = rows.filter((r) => !pinnedHere.has(r.name));
-    return left.length > 0 ? summaryLine(left.map((r) => r.name)) : "All pinned: they are in the list above";
-  };
   const rowsOf = (rows: typeof abilityRows) => (
     <RowList dotted>
       {rows.map((r) => (
         <ListRow
           key={r.key}
           figure
-          {...(pinnedHere.has(r.name) ? { lead: <PinnedMark /> } : {})}
           title={
             r.uses ? (
               // Its uses as plain embers 8 px after the name (lsc-6 round 3; 91-F1, 91-F2), as on the Player tab (91-E1).
@@ -2544,39 +2465,22 @@ function SheetView({
             )
           }
           {...(r.roll ? rollRowValue(r.roll) : { value: r.figure || undefined })}
-          openLabel={pinnedHere.has(r.name) ? `${r.said}, pinned` : r.said}
+          openLabel={r.said}
           {...(r.onOpen ? { onOpen: r.onOpen } : {})}
         />
       ))}
     </RowList>
   );
-  // On the Player tab a row with uses is in both places: its own row above with Use (dec-13 C12, frame P1), and the
-  // foot's row with its embers, as frames 91-F1 and 91-F2 draw it (Francis, 18 Dec 2026, review of PR 1349; it ends
-  // fix 9 of 19 Nov 2026's "each thing shows once" for these rows).
-  const abilityFoot = abilityRows;
-  const traitsFoot = traitsRows;
-  const abilitiesBlock = abilityFoot.length > 0 && (
-    <SheetSection
-      key="abilities"
-      label="Abilities"
-      {...(hosted
-        ? { row: true, summary: footLine(abilityFoot) }
-        : {})}
-    >
-      {rowsOf(abilityFoot)}
+  const abilitiesBlock = abilityRows.length > 0 && (
+    <SheetSection key="abilities" label="Abilities">
+      {rowsOf(abilityRows)}
     </SheetSection>
   );
-  const traitsBlock = (traitsFoot.length > 0 || pickedChips) && (
-    <SheetSection
-      key="traits"
-      label="Traits"
-      {...(hosted
-        ? { row: true, summary: footLine([...traitsFoot, ...pickedGroups.flatMap((g) => g.entries)]) }
-        : {})}
-    >
-      {traitsFoot.length > 0 && rowsOf(traitsFoot)}
+  const traitsBlock = (traitsRows.length > 0 || pickedChips) && (
+    <SheetSection key="traits" label="Traits">
+      {traitsRows.length > 0 && rowsOf(traitsRows)}
       {pickedChips}
-      {!hosted && <p className="auth__meta">Tap a row for the full rule</p>}
+      <p className="auth__meta">Tap a row for the full rule</p>
     </SheetSection>
   );
   // The patron (December 1a; pt-7, the lead's "done properly"): its name opens its entry (the whole ladder); under it,
@@ -2634,38 +2538,19 @@ function SheetView({
     />
   ) : null;
   const patronBlock = patron ? (
-    hosted ? (
-      // Beside the Player screen (dec-13 C12): a row, the patron's name in its line; it opens the ladder, with the
-      // patron's own entry one row away (nothing the sheet showed is lost).
-      <SheetSection key="patron" label={patronWords.tile} row summary={patron.name}>
-        <RowList>
-          <ListRow
-            title={patron.name}
-            openLabel={`${patronWords.tile} ${patron.name}: open its entry`}
-            onOpen={openPatron}
-          />
-        </RowList>
-        {patronLadderBlock}
-      </SheetSection>
-    ) : (
-      <SheetSection
-        key="patron"
-        label={patronWords.tile}
-        labelAction={{
-          text: patron.name,
-          label: `${patronWords.tile} ${patron.name}: open its entry`,
-          onTap: openPatron,
-        }}
-      >
-        {patronLadderBlock}
-      </SheetSection>
-    )
-  ) : patronGone ? (
     <SheetSection
       key="patron"
       label={patronWords.tile}
-      {...(hosted ? { row: true, summary: patronGone } : {})}
+      labelAction={{
+        text: patron.name,
+        label: `${patronWords.tile} ${patron.name}: open its entry`,
+        onTap: openPatron,
+      }}
     >
+      {patronLadderBlock}
+    </SheetSection>
+  ) : patronGone ? (
+    <SheetSection key="patron" label={patronWords.tile}>
       <DetailsLedger
         rows={[{ key: "patron", label: patronWords.tile, value: patronGone }]}
         story=""
@@ -2679,12 +2564,7 @@ function SheetView({
       }))
     : [];
   const magicBlock = magic && (
-    <SheetSection
-      key="magic"
-      label="Magic"
-      summary={magicSummary(magicTabs)}
-      {...(hosted ? { row: true } : {})}
-    >
+    <SheetSection key="magic" label="Magic" summary={magicSummary(magicTabs)}>
       <MagicBlock magic={magic} onOpen={(row) => setEntry(spellEntry(row))} />
     </SheetSection>
   );
@@ -2853,68 +2733,10 @@ function SheetView({
     );
   };
 
-  // The Player tab's Details (frame P3, pib-3): a value from a pack list carries its entry (its name as the tap, then
-  // the entry's own short line); who they are (the kindred, the class, the alignment) are lines of their own. The full
-  // sheet's Details is as it was (psb-8).
-  const detailEntry = (found: ValueEntry, name = found.name): DetailEntry => ({
-    name,
-    line: typeof found.lead === "string" ? found.lead : "",
-    ...(found.rolled ? { rolled: found.rolled } : {}),
-    open: () => setEntry(found),
-  });
   // The Player tab's Details has no hit dice line (fx2-4, item 1; B9): a field that shows the filled hit dice is left
   // out, found by its `fill` alone, so a GM's own hit dice field typed by hand keeps its line. The full sheet's
   // "Details and backstory" keeps it.
   const fillsHitDice = (key: string) => fieldDefs.find((f) => f.key === key)?.fill?.split(".")[0] === "hitDice";
-  const playerDetailRows = detailFieldRows.filter((r) => !fillsHitDice(r.key)).map((r): DetailRow => {
-    const value = commas(r.value);
-    const field = fieldDefs.find((f) => f.key === r.key);
-    const entries =
-      value !== "—" && field && entryCtx && !explained[`figure:${r.key}`]
-        ? fieldEntries(entryCtx, field, values[field.key], fieldDefs)
-        : [];
-    const found = entries[0];
-    const name = pickedName(entries, value);
-    return found
-      ? { key: r.key, label: r.label, value: name, entry: detailEntry(found, name) }
-      : { key: r.key, label: r.label, value: cellValue(r.key, r.label, value), words: value };
-  });
-  const whoLine = (
-    key: string,
-    label: string,
-    name: string,
-    found: ValueEntry | null | undefined,
-  ): DetailRow[] =>
-    !name || name === "—"
-      ? []
-      : [
-          found
-            ? { key, label, value: found.name, entry: detailEntry(found) }
-            : { key, label, value: name },
-        ];
-  const whoRows: DetailRow[] = [
-    ...whoLine(
-      "who:kindred",
-      stepTitle(rulesSets, "race", STEP_TITLES.race),
-      race?.name ?? raceShown ?? "",
-      race,
-    ),
-    ...whoLine(
-      "who:class",
-      stepTitle(rulesSets, "class", STEP_TITLES.class),
-      klass?.name ?? className ?? "",
-      klass,
-    ),
-    ...(alignmentField
-      ? whoLine(
-          "who:alignment",
-          alignmentField.label,
-          alignmentValue,
-          alignmentEntry,
-        )
-      : []),
-  ];
-
   const pageCtx: EntryContext = entryCtx ?? { all: [], rulesSets, packName: () => "", scores, label: (k) => k, raceRef: null, classRef: null };
   const pagesOfDetails = (): DetailPages<ReactNode> => {
     const row = ({ key, label, value }: { key: string; label: string; value: string }) => {
@@ -3049,30 +2871,11 @@ function SheetView({
       };
     });
 
-  // Hosted (dec-13 C1): the same blocks, placed by the Player screen; the sheets they open stay here.
+  // Hosted (dec-13 C1): the figures and pages as data; the pop-ups they open stay here.
   const body = hosted ? (
     hosted({
       level: levelFigures,
-      saves: savesBlock,
-      scores: scoresBlock,
-      movement: movementBlock,
       figures: pageFigures,
-      languages: languagesBlock,
-      skills: skillsBlock,
-      details: {
-        rows: playerDetailRows,
-        who: whoRows,
-        tables: detailRows,
-        story: character.backstory ?? "",
-        hidden:
-          hiddenSection && hiddenSection.rows.length > 0
-            ? {
-                label: hiddenSection.name,
-                rows: ledgerRows(hiddenSection.rows),
-              }
-            : null,
-      },
-      rest: [abilitiesBlock, traitsBlock, patronBlock, magicBlock, notes],
       pinnable: pinnableRows,
       pinned: {
         skills,

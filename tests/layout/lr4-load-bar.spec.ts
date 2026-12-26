@@ -86,8 +86,7 @@ for (const scheme of SCHEMES) {
     }
 
     // Finding 7 of the review of PR 1053: the full sheet's own page (CharacterSheet) draws the load as the M1 load bar
-    // too (85-M): its blocks drawn, nothing sideways, and its own named picture for the side-by-side. The full sheet is its
-    // own page on a phone and an upright tablet: held sideways, the menu has no "Full character sheet" row.
+    // too (85-M): its blocks drawn, nothing sideways, and its own named picture for the side-by-side. On a phone alone.
     for (const size of SIZES.filter((s) => s.name === 'phone')) {
       test(`85-M: the full sheet's load takes the load bar (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });

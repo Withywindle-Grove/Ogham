@@ -17,7 +17,7 @@ import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
-/** The widths with a full sheet's page of its own: held sideways, a tablet's menu has no row for it. */
+/** An upright tablet and a phone; fullSheet.spec.ts opens the sheet at every size. */
 const SIZES = [
   { name: 'tablet upright', width: 820, height: 1180 },
   { name: 'phone', width: 375, height: 812 },

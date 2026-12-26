@@ -5,9 +5,11 @@
 //   column: the left column's name and tiles first, then the sections in the ruled order.
 //   On a tablet in portrait (820 px) the sheet has two columns, side by side: who and how hurt on the left, the
 //   sections on the right in the ruled order.
-// Written without being run in this session (no browser there); CI's layout job runs it.
+//   The menu's row opens the sheet at every size, a PC and a tablet held sideways included (#1850).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
 async function openFullCharacter(page: Page) {
   await page.goto('/layout.html?as=player&full=1');
@@ -70,6 +72,37 @@ test('on a tablet in portrait the sheet has two columns side by side, the left h
   expect(left.x).toBeGreaterThanOrEqual(0);
   expect(right.x + right.width).toBeLessThanOrEqual(820);
 });
+
+// Purpose (#1850): the way to the full sheet works at every size, light and dark: the menu's row "Full character sheet"
+// opens the sheet's own page, in two columns (one on a phone), nothing runs sideways, the layout and accessibility checks
+// find nothing, and Back returns to the Player tab.
+for (const size of [
+  { name: 'pc', width: 1440, height: 900 },
+  { name: 'tablet-sideways', width: 1180, height: 820 },
+  { name: 'tablet-sideways-small', width: 1024, height: 768 },
+  { name: 'tablet-upright', width: 820, height: 1180 },
+  { name: 'phone', width: 375, height: 812 },
+] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the menu opens the full sheet, and Back returns to the Player tab (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
+      await openFullCharacter(page);
+      await expect(page.locator('.player-page .vitals')).toBeVisible();
+      await openFullSheetFromMenu(page);
+      await expect(page.locator('.sheet__vitals')).toBeVisible();
+      await expect(page.locator('.player-page .vitals:visible')).toHaveCount(0);
+      await expect(page.locator('.sheet__columns--split > .sheet__column')).toHaveCount(size.width < 600 ? 0 : 2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/1850-full-sheet-${size.name}-${scheme}.png`, fullPage: true });
+      await page.locator('.top-row').getByRole('button', { name: 'Back' }).click();
+      await expect(page.locator('.player-page .vitals')).toBeVisible();
+      await expect(page.locator('.sheet__vitals')).toHaveCount(0);
+    });
+  }
+}
 
 /** Each row of tiles under `rows` (tiles sharing a top): each tile's height, its label's words and lines, and whether the label sits inside it. */
 async function tileRows(page: Page, rows: string) {

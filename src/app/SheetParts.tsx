@@ -9,7 +9,7 @@ import { changeWords, type SheetChange } from '../modules/characters/sheetChange
 import type { PatronLadder } from '../modules/characters/patrons.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
-import { ListRow, RowList, WarningSign } from '../ui/parts.tsx';
+import { WarningSign } from '../ui/parts.tsx';
 import { registry } from './services.ts';
 
 /** "today", "yesterday", else the day and month ("6 Nov"): when a note or a change was made. */
@@ -266,7 +266,7 @@ export function NotesSheet({ notes, onAdd, onClose, preview = false }: { notes: 
  * notes are the campaign's notes about this character (the existing notes data); the words once kept on the sheet
  * itself (its old Notes box) come first when there are any, so nothing written there is lost from view.
  */
-export function SheetNotes({ db, user, campaignId, characterId, sheetNotes, asRow = false }: { db: Db; user: CurrentUser; campaignId: string; characterId: string; sheetNotes: string; /** Beside the Player screen (dec-13 C12): a summary row with a chevron, "Notes" and its line, opening the same sheet. */ asRow?: boolean }) {
+export function SheetNotes({ db, user, campaignId, characterId, sheetNotes }: { db: Db; user: CurrentUser; campaignId: string; characterId: string; sheetNotes: string }) {
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [members, setMembers] = useState<{ names: Map<string, string>; gms: Set<string> }>({ names: new Map(), gms: new Set() });
   const [open, setOpen] = useState(false);
@@ -301,18 +301,12 @@ export function SheetNotes({ db, user, campaignId, characterId, sheetNotes, asRo
   }
   return (
     <section className="sheet__section sheet__block" aria-label="Notes">
-      {asRow ? (
-        <RowList>
-          <ListRow title="Notes" sub={notes === null ? 'Opening…' : notesLine(mine)} openLabel="Notes" onOpen={() => setOpen(true)} />
-        </RowList>
-      ) : (
       <div className="sheet__notes-row">
         <button type="button" className="button-secondary" onClick={() => setOpen(true)}>
           Notes
         </button>
         <span className="auth__meta">{notes === null ? 'Opening…' : notesLine(mine)}</span>
       </div>
-      )}
       {open && <NotesSheet notes={listed} onAdd={add} onClose={() => setOpen(false)} />}
       {tip}
     </section>

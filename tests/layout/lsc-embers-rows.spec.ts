@@ -9,12 +9,12 @@
 //   2. The item's pop-up shows its embers with the count's words after them, on one line; a hidden count has no embers.
 //   3. The messy data: one ember "×999" under a long name; one ember for a full count of 1; two embers and two rings.
 //   4. The full sheet's Abilities rows show a trait's uses as plain embers after the name, the figure without "1 use a
-//      day" (the full sheet's own page opens from the menu on a phone only).
+//      day".
 //   5. Nothing spills sideways, and the layout and accessibility checks find nothing.
 //   6. The Pack tab's rows draw an item's count as embers, the words heard (no frame; departure 2).
 // Each run saves the pictures beside 91-F3, 91-F4, 91-F5 and 91-FP
 // (`layout-screens/91-F3-embers-rows-<size>-<scheme>.png`, `91-F4-embers-popup-…`, `91-F5-embers-messy-…`,
-// `91-FP1-full-sheet-embers-375-<scheme>.png`).
+// `91-FP1-full-sheet-embers-<size>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
@@ -169,7 +169,6 @@ for (const size of SIZES) {
       });
 
       test(`4, 5. the full sheet's Abilities row shows a trait's uses as embers after its name (${size.name}, ${scheme})`, async ({ page }) => {
-        test.skip(size.name !== '375', 'the full sheet’s own page opens from the menu on a phone');
         await dark(page, scheme);
         await openPlayer(page, '1');
         await openFullSheetFromMenu(page);

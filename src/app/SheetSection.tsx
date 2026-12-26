@@ -6,10 +6,9 @@
 // `row` are a row with a chevron that opens the section in a Sheet. This device remembers which sections were left
 // open, by name, as the Pack tab remembers its folds (Design, 2026-11-05).
 import { useState, type ReactNode } from 'react';
-import { Dialog } from '../ui/Dialog.tsx';
 import { FoldedGroup } from '../ui/creation.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { InfoButton, ListRow, RowList } from '../ui/parts.tsx';
+import { InfoButton } from '../ui/parts.tsx';
 import { RuleHeading } from '../ui/RuleHeading.tsx';
 import type { RollLine } from '../modules/library/rolls.ts';
 import { usePhone } from './useWide.ts';
@@ -39,7 +38,6 @@ export function SheetSection({
   summary = '',
   fold = false,
   foldWide = false,
-  row = false,
   className,
   labelAction,
   labelLine = null,
@@ -56,8 +54,6 @@ export function SheetSection({
   fold?: boolean;
   /** Folds on every width (the sheet beside the Player screen: Skills, Traits, Magic; plan D). */
   foldWide?: boolean;
-  /** A row with a chevron that opens the section in a Sheet: the Player tab's rows, on a phone too (dec-13 C12; tfr-5). */
-  row?: boolean;
   /** More classes on the section (the Pack load's own). */
   className?: string;
   /**
@@ -90,7 +86,6 @@ export function SheetSection({
 }) {
   const phone = usePhone();
   const [open, setOpen] = useState(() => openOnDevice()[label] === true);
-  const [sheetOpen, setSheetOpen] = useState(false);
   const folds = foldWide || (fold && phone);
   const heading = (
     <h2 className="sheet__label">
@@ -106,20 +101,6 @@ export function SheetSection({
       )}
     </h2>
   );
-  if (row) {
-    return (
-      <section className={['sheet__section', 'sheet__block', className ?? ''].filter(Boolean).join(' ')} aria-label={label}>
-        <RowList>
-          <ListRow title={label} sub={summary || undefined} openLabel={summary ? `${label}, ${summary}` : label} onOpen={() => setSheetOpen(true)} />
-        </RowList>
-        {sheetOpen && (
-          <Dialog label={label} onClose={() => setSheetOpen(false)} reading>
-            {children}
-          </Dialog>
-        )}
-      </section>
-    );
-  }
   return (
     <section className={['sheet__section', 'sheet__block', folds && !open ? 'sheet__section--folded' : '', className ?? ''].filter(Boolean).join(' ')} aria-label={label}>
       {folds ? (
