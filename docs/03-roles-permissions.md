@@ -42,8 +42,8 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 | Action | GM | Owner player | Title holder | Other player |
 |---|---|---|---|---|
 | Change one of the rules set's own figures (the pack's scores, Max HP, the level) on an approved character (`sheet.requestChange`) | ✅ approves, or refuses with a reason; the GM's own edits apply at once | ✅ own: asks, and takes it back while it waits | — | — (only the GM and the character's player read the requests); details and the GM's own fields save at once |
-| Move skill points after approval (`character.movePoints`, #1826, ptb-26): the new set stays within each limit and does not raise the sum; the GM gets a note with Undo | — (the GM uses `character.edit`) | ✅ own approved character | — | — |
-| Add coin to a character's purse (`purse.add`, #1825, ptb-26): counts at once, with a note to the GM | ✅ any purse | ✅ own approved character | — | — |
+| Move skill points after approval (`character.movePoints`, #1826, ptb-26): the new set stays within each limit and does not raise the sum; the GM gets a note with Undo | — (the GM uses `character.edit`) | ✅ own approved character, not a dead one | — | — |
+| Add coin to a character's purse (`purse.add`, #1825, ptb-26): counts at once, with a note to the GM | ✅ any purse | ✅ own approved character, not a dead one | — | — |
 | Take back what a player added, or put the note away (#1825, #1843) | ✅ | — | — | — |
 | See a character's personal purse | ✅ | ✅ own | — | ❌ hidden |
 | Spend coin, or give it to another character or the stash (`purse.spend`, `purse.give`) | — (the GM takes it out or moves it) | ✅ own | — | — |
