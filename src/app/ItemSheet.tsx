@@ -60,6 +60,7 @@ import { bagIcon } from './itemKindIcon.ts';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
 import { keptKind } from './lastPlace.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
+import { useHandsFull } from './useHandsFull.tsx';
 import { PackDressScope } from './PackParts.tsx';
 import { BookTypeScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Breakdown, FillBar, ListRow, PinStar, RowList, Spark, Stepper, WarningSign } from '../ui/parts.tsx';
@@ -268,6 +269,7 @@ export function ItemSheet(props: ItemSheetProps) {
   const inBook = useContext(BookTypeScope);
   const dressed = useContext(PackDressScope);
   const blocked = useBlockedSheet();
+  const hands = useHandsFull();
   const online = useOnline();
   const onPack = place !== null;
   const { figure, setFigure, recharging, setRecharging, alsoHomebrew, setAlsoHomebrew, moving, setMoving, warned, setWarned, rechargeBy, setRechargeBy } = state;
@@ -490,7 +492,7 @@ export function ItemSheet(props: ItemSheetProps) {
     setMoving(null);
     if (action === 'drop') return void leaving('inventory.remove', () => runCommand(registry, db, user, removeItem, { line: ref, qty, of: line.qty }), `Dropped ${words}`);
     if (!place) return;
-    if (place.kind === 'equip') return void putOnOrOff();
+    if (place.kind === 'equip') return void putOnOrOff(tappedButton());
     // Ruling 1's sentences on a refusal, once the answer is in (P7b ⚑ 4); each move with Undo in its toast (LR-7).
     if (place.kind === 'carried') return void leaving(moveItem.name, () => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }).then(inRefusalWords), `Moved ${words} to Carried loose`);
     return void leaving(
@@ -503,11 +505,13 @@ export function ItemSheet(props: ItemSheetProps) {
    * Puts it on with At hand's Wield's hands rule (sc-3, fx3-11): the command works out from the lines what it puts away,
    * in the same request (LR-12, `equipPlan`). With something put away, the toast names it (sc-4) and its Undo is the
    * log's Undo of the put-on, which brings it back; with nothing, as before (the stops-casting toast only). `first`: what
-   * the warning's offer takes off first.
+   * the warning's offer takes off first. With both hands full it asks from `button` which one goes (#1876), and nothing
+   * changes until `replace` says so.
    */
-  async function putOn(anyway: boolean, check: EquipCheck, first: readonly InventoryLine[] = []) {
-    const beside = { lines, first: first.map((f) => f.id) };
-    const plan = equipPlan(line, lines, beside.first);
+  async function putOn(anyway: boolean, check: EquipCheck, button: Element | null, first: readonly InventoryLine[] = [], replace: string | null = null): Promise<void> {
+    const beside = { lines, first: first.map((f) => f.id), replace };
+    const plan = equipPlan(line, lines, beside.first, replace);
+    if (plan.ask.length > 0) return hands.ask(plan.ask, button, (id) => void putOn(anyway, check, button, first, id));
     const on = keepingRow(() =>
       anyway ? runCommand(registry, db, user, equipAnyway, { line: ref, ...beside }) : runCommand(registry, db, user, equipItem, { line: ref, equipped: true, ...beside }),
     );
@@ -518,6 +522,7 @@ export function ItemSheet(props: ItemSheetProps) {
       }
       return on.write();
     }, true);
+    setWarned(null);
     if (!done) return;
     // A toast with Undo only when the put-on changes something out of sight (page 92 part 2, 92-9): what it put away
     // (sc-4), and whether it stops casting (B25, the warning); its Undo is the log's Undo of the put-on, which brings
@@ -527,11 +532,11 @@ export function ItemSheet(props: ItemSheetProps) {
     const said = plan.putAway.length > 0 ? plan.words : `${shownName(line.name)} ${isWornSlot(slot) ? 'worn' : 'in hand'}`;
     toast({ text: [said, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoLeaving(anyway ? equipAnyway.name : equipItem.name, on.row()) });
   }
-  async function putOnOrOff() {
+  async function putOnOrOff(button: Element | null) {
     if (line.equipped || !carrier.actorId) return run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: !line.equipped }), true);
     const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, line, lines);
     for (const hookId of check.skipped) void runCommand(registry, db, user, noteRuleSkipped, { campaignId: campaign.id, hookId });
-    if (check.blocked.length === 0 && check.warnings.length === 0) return putOn(false, check);
+    if (check.blocked.length === 0 && check.warnings.length === 0) return putOn(false, check, button);
     setWarned(check);
   }
   /**
@@ -563,7 +568,7 @@ export function ItemSheet(props: ItemSheetProps) {
    */
   function moveTo(place: MovePlace, row: Element) {
     if (busy || place.current) return;
-    if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '', row) : void putOnOrOff();
+    if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '', row) : void putOnOrOff(row);
     if (place.kind === 'loose') return onMove(line.qty, { kind: 'carried' }, 'put');
     const there = withTheStart(place.line.name);
     if (place.why === 'full' && onPack) return blocked.explain(`${there} is full.`, 'Make room in it first.', row);
@@ -638,8 +643,8 @@ export function ItemSheet(props: ItemSheetProps) {
       check={warned}
       busy={busy}
       onKeep={() => setWarned(null)}
-      onAnyway={() => void putOn(true, warned).then(() => setWarned(null))}
-      onOffer={(first) => void putOn(false, warned, first).then(() => setWarned(null))}
+      onAnyway={() => void putOn(true, warned, tappedButton())}
+      onOffer={(first) => void putOn(false, warned, tappedButton(), first)}
     />
   );
   /** Put away: with no pin it leaves the page, so a toast has the Undo; pinned, its row shows it (page 92 part 2). */
@@ -858,6 +863,7 @@ export function ItemSheet(props: ItemSheetProps) {
         />
         {moveSheet}
         {blocked.sheet}
+        {hands.question}
         <SheetScope.Provider value={false}>
           {warnedCard}
           {place && rechargeDialog}
@@ -1151,6 +1157,7 @@ export function ItemSheet(props: ItemSheetProps) {
             </div>
             {moveSheet}
             {blocked.sheet}
+            {hands.question}
             {warnedCard}
           </>
         )}

@@ -15,9 +15,11 @@ import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import { equipItem, noteRuleSkipped, setWeaponMode, useItem } from '../modules/inventory/inventory.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
+import { useHandsFull } from './useHandsFull.tsx';
 import { carriedModes, drawnLines, emptyWords, hasModeButton, modeLine, modeVerb, MODE_BUTTON_WORDS, type InflictedCondition, type ModeState, type WeaponMode, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import type { AttackRoll } from '../modules/characters/play.ts';
-import { checkEquip } from './EquipWarning.tsx';
+import { checkEquip, type EquipCheck } from './EquipWarning.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { AtHandFacts, AttackSheet, AttackView, LightPopupRows, ModeSheet, SpentSheet, type AtHandFact, type LightRefill } from './AtHandSheets.tsx';
 import { atHandAction, countWords, isContainer, isWeapon, markerOf, packRowLine, rowWeight, shownName, stackable, typeHidden, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
@@ -331,6 +333,7 @@ export function ItemRow({
   const stack = stackedButtons;
   const toast = useToast();
   const blocked = useBlockedSheet();
+  const hands = useHandsFull();
   // The player's own Pack on the campaign store (perf P7b): Use and Wield are sent while another tap waits (review S3).
   const atOnce = useContext(AtOnce);
   const held = busy && !atOnce;
@@ -376,6 +379,7 @@ export function ItemRow({
    */
   async function wieldIt(close = false) {
     if (held) return;
+    const button = tappedButton();
     const cantWield = () => blocked.explain(`Can't wield ${withThe(line.name)}`, blockedEquip ?? offReason ?? '');
     // An item that is off keeps its own pop-up and line.
     if (offReason) return cantWield();
@@ -391,17 +395,25 @@ export function ItemRow({
       if (!open) onToggle();
       return;
     }
-    // Two weapons in hand while they fit two hands (fx3-11); otherwise the others are put away in the same change: the
-    // command works that out from the lines (LR-12, `equipPlan`), and the toast names each one put away (sc-4).
+    return inHandNow(check, button, close);
+  }
+  /**
+   * In hand, with what it replaces put away in the same change: the command works that out from the lines (LR-12,
+   * `equipPlan`), and the toast names each one put away (sc-4). With both hands full it asks from `button` which one goes
+   * (#1876), and nothing changes until `replace` says so.
+   */
+  async function inHandNow(check: EquipCheck, button: Element | null, close: boolean, replace: string | null = null): Promise<void> {
+    const plan = equipPlan(line, lines, [], replace);
+    if (plan.ask.length > 0) return hands.ask(plan.ask, button, (id) => void inHandNow(check, button, close, id));
     // Sent at once behind a waiting tap too: the put-away's versions are taken at send time, as the wielded line's are
     // (#1064; RunMeta.seenVersions).
-    const equipped = keepingRow(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true, lines }));
+    const equipped = keepingRow(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true, lines, replace }));
     const done = await tapRun(equipped.write, close);
     if (!done) return;
     // In hand is a result the row shows (page 92 part 2, 92-7: no toast, the log keeps its Undo); what it put away leaves
     // the weapon's block, and stopping casting is a change elsewhere (the warning), so those keep the toast (92-9).
-    if (equipPlan(line, lines).putAway.length === 0 && !check.stopsCasting) return;
-    toast({ text: [equipPlan(line, lines).words, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoNewest(equipItem.name, equipped.row()) });
+    if (plan.putAway.length === 0 && !check.stopsCasting) return;
+    toast({ text: [plan.words, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoNewest(equipItem.name, equipped.row()) });
   }
   // The Player tab's At hand (tfh-1 to tfh-5, page M2): a row's name opens the short At hand pop-up, not the item's
   // sheet with its details; a weapon's name and its Attack open the same one. The Pack tab keeps the item's sheet and
@@ -709,6 +721,7 @@ export function ItemRow({
           onOpen={onToggle}
         />
         {blocked.sheet}
+        {hands.question}
         {itemSheet}
       </li>
     );
@@ -734,6 +747,7 @@ export function ItemRow({
           <HandRow icon={itemKindIcon(line, { rules, typeHidden: typeHidden(line, gmHere) })} name={face} warning={problem ? 'Not allowed' : null} line={words || wornText(line)} act={own} onOpen={onToggle} />
         )}
         {blocked.sheet}
+        {hands.question}
         {itemSheet}
       </li>
     );
@@ -762,6 +776,7 @@ export function ItemRow({
         </div>
       )}
       {blocked.sheet}
+      {hands.question}
       {sheet === 'attack' && (
         <AttackSheet
           name={line.name}

@@ -26,6 +26,8 @@ import { ItemEntry } from './ItemEntry.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import { bundleOf, copyOf, forSale } from './itemCopy.ts';
 import type { ShopBuy, ShopMode } from './shopMode.ts';
+import { useHandsFull } from './useHandsFull.tsx';
+import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { tappedButton } from '../ui/onScreen.ts';
 
 /** Two taps this close (ms) are one buy. */
@@ -63,6 +65,7 @@ export function AddItem({
 }) {
   const searchId = useId();
   const blocked = useBlockedSheet();
+  const hands = useHandsFull();
   // pp-10: an opened item's notes open what their links name.
   const links = useLinkDetails(db, campaign.id);
   const [query, setQuery] = useState('');
@@ -154,6 +157,7 @@ export function AddItem({
     const short = shop.short(picked, qty);
     if (short) return blocked.explain(short, '', (event.nativeEvent as SubmitEvent).submitter ?? null);
     const what: ShopBuy = { entry: picked, qty, place, baseArmourId: bases ? baseArmour : null };
+    const button = tappedButton();
     if (place !== 'equipped' || !carrier.actorId) return buy(what);
     let check = checkNow?.(picked);
     if (!check) {
@@ -163,7 +167,14 @@ export function AddItem({
       if (openCard.current !== picked) return;
     }
     if (check.blocked.length > 0 || check.warnings.length > 0) return setWarned({ check, buy: what });
-    buy(what);
+    putOn(what, button);
+  }
+  /** Buys it into the hands or on; with both hands full it asks from `button` which thing goes first (#1876). */
+  function putOn(what: ShopBuy, button: Element | null, takeOff: InventoryLine[] = []) {
+    const copy = copyOf(what.entry);
+    const { ask } = equipPlan({ id: 'new', name: copy.name, category: copy.category, details: what.entry.data, equipped: false }, lines, takeOff.map((l) => l.id));
+    if (ask.length > 0) return hands.ask(ask, button, (replace) => buy({ ...what, replace }, takeOff));
+    buy(what, takeOff);
   }
 
   /** The shop's Add on a single item: bought at once, carried (how many is asked only for a stackable one). */
@@ -296,6 +307,7 @@ export function AddItem({
             </button>
             <span>{qty}</span>
             {blocked.sheet}
+            {hands.question}
             <button type="button" className="button-quiet" aria-label="One more" onClick={() => setQty(qty + 1)}>
               +
             </button>
@@ -321,8 +333,8 @@ export function AddItem({
               check={warned.check}
               busy={checking}
               onKeep={() => setWarned(null)}
-              onAnyway={() => buy(warned.buy)}
-              onOffer={(first) => buy(warned.buy, first)}
+              onAnyway={() => putOn(warned.buy, tappedButton())}
+              onOffer={(first) => putOn(warned.buy, tappedButton(), first)}
             />
           )}
           <p className="add-item__cost">{shop.cost(picked, qty)}</p>

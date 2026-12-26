@@ -127,6 +127,8 @@ const FOCUS_CALLS: Record<string, number> = {
   // A door's pop-up (#1793): the card itself as it opens, never a field: an Enter still held from the map's door would
   // else tap its first button.
   '/src/ui/DoorPopUp.tsx': 1,
+  // The question from the button (#1876): its card as it opens, and Tab's wraps round its buttons; it holds no field.
+  '/src/ui/ButtonAsk.tsx': 2,
   // A door tapped on the GM's map (#1793): that door's button, so that its pop-up gives the focus back there.
   '/src/ui/GmDungeonMap.tsx': 1,
 };

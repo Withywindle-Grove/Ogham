@@ -498,13 +498,13 @@ export function StartingGear({
     };
   }
   /** The shop's buy: carried, into a bag, or on, after what is in its way comes off (an offer from an equip warning). */
-  function shopBuy({ entry, qty, place, baseArmourId }: ShopBuy, takeOff: InventoryLine[]) {
+  function shopBuy({ entry, qty, place, baseArmourId, replace }: ShopBuy, takeOff: InventoryLine[]) {
     const copy = copyOf(entry);
     const price = (priced(entry) ?? 0) * qty;
     // Into the hands by the two-hands rule (#1016; sc-3): past two hands it goes in carried, then on as the item sheet's
     // In hand does, so what that puts away comes back with the put-on's Undo.
     const first = takeOff.map((l) => l.id);
-    const plan = equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false }, mine, first);
+    const plan = equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false }, mine, first, replace);
     const putsAway = place === 'equipped' && plan.putAway.length > 0;
     const line = crypto.randomUUID();
     // A bundle adds its units ("Torches (6)" → 6 torches).
@@ -518,7 +518,7 @@ export function StartingGear({
       steps: [
         ...first.map((id) => ({ kind: 'off' as const, id: crypto.randomUUID(), line: id })),
         { kind: 'add', id: line, ref: refOf(entry), qty: units, place: bag ? 'bag' : place === 'equipped' && !putsAway ? 'on' : 'carried' },
-        ...(putsAway ? [{ kind: 'hold' as const, id: crypto.randomUUID(), line, first }] : []),
+        ...(putsAway ? [{ kind: 'hold' as const, id: crypto.randomUUID(), line, first, ...(replace ? { replace } : {}) }] : []),
       ],
     };
     buy(shopPurchase(entry.name, qty, price, { id: line, qty: units }, units), group, show(price), putsAway && plan.words ? [plan.words] : []);

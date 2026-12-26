@@ -35,7 +35,7 @@ import { possessive, shownPlaceName, withThe } from '../../core/nameWords.ts';
 import type { LogSentence } from '../../core/events.ts';
 import type { FactId } from './hiddenFacts.ts';
 import { readThingMarks, type ThingMark } from './thingConditions.ts';
-import { equipPlan } from './wieldHands.ts';
+import { equipPlan, HANDS_FULL } from './wieldHands.ts';
 
 /** Where items are carried: a character, or the Party stash (a location). */
 export interface CarrierRef {
@@ -546,11 +546,13 @@ export const setItemQty = defineCommand({
 
 /**
  * What a put-on is given beside its line (LR-12, #1083): the carrier's `lines` as the screen shows them, and `first`, the
- * ids the equip warning's offer took off before it. The command works out from them what goes out of hand.
+ * ids the equip warning's offer took off before it. The command works out from them what goes out of hand. `replace`: the
+ * id the player picked where both hands are full (#1876); without it such a put-on is refused.
  */
 interface EquipBeside {
   lines?: readonly InventoryLine[];
   first?: readonly string[];
+  replace?: string | null;
 }
 
 /**
@@ -558,10 +560,16 @@ interface EquipBeside {
  * copy shows: none for a take-off, or when the screen gave no lines or its lines miss the line itself.
  */
 function putAwayOf(input: { line: LineRef; equipped?: boolean } & EquipBeside): { id: string; version: number }[] {
-  const own = input.equipped === false ? undefined : input.lines?.find((l) => l.id === input.line.id);
-  if (!own || !input.lines) return [];
-  return equipPlan(own, input.lines, input.first).putAway.map((l) => ({ id: l.id, version: l.version }));
+  return planOf(input)?.putAway.map((l) => ({ id: l.id, version: l.version })) ?? [];
 }
+
+function planOf(input: { line: LineRef; equipped?: boolean } & EquipBeside) {
+  const own = input.equipped === false ? undefined : input.lines?.find((l) => l.id === input.line.id);
+  return own && input.lines ? equipPlan(own, input.lines, input.first, input.replace) : null;
+}
+
+/** Whether a put-on still waits for the player to say what it replaces (#1876): it changes nothing. */
+const unanswered = (input: Parameters<typeof planOf>[0]) => (planOf(input)?.ask.length ?? 0) > 0;
 
 /**
  * Worn or in hand, or not. Put on with the carrier's `lines`, it works out its own plan (LR-12, `equipPlan`): the lines
@@ -582,12 +590,14 @@ export const equipItem = defineCommand({
 
 /** A put-on or take-off shown at once, its put-aways with it (#1064, #1078). */
 function equipTap(kind: string, input: { line: LineRef; equipped: boolean } & EquipBeside) {
+  if (unanswered(input)) return null;
   const putAway = putAwayOf(input).map((other) => other.id);
   return lineTap<EquipChange>(input.line, kind, { lineId: input.line.id, equipped: input.equipped, ...(putAway.length > 0 ? { putAway } : {}) }, putAway.map(lineKey));
 }
 
 /** The write of `inventory.equip` and `inventory.equipAnyway`: the line, then what it puts away, in one request. */
 async function writeEquip(db: Db, given: { line: LineRef; equipped: boolean } & EquipBeside, meta?: RunMeta): Promise<CommandResult<boolean>> {
+  if (unanswered(given)) return failed(`${HANDS_FULL.title} ${HANDS_FULL.question}`);
   const input = atSend(given, meta);
   const requestId = requestIdOf(meta);
   const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestId);

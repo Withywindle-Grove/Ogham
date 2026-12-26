@@ -8,10 +8,11 @@
 //   &packPage=armour the same by armour worn and treasure carried
 //   &packPage=marks  what a row can say: two kinds of arrow and the bow that fires one, a thing that waits for the GM, a
 //                    thing with a condition, an unknown wand, a tiny thing, a bag with no limit, a mule that is not carried
+//   &packPage=held   100-P1's with long names and a held shield too: more in hand than two hands hold (#1876)
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const PACK_PAGE_FLAGS = ['1', 'full', 'long', 'slots', 'none', 'armour', 'marks'] as const;
+export const PACK_PAGE_FLAGS = ['1', 'full', 'long', 'slots', 'none', 'armour', 'marks', 'held'] as const;
 export type PackPageFlag = (typeof PACK_PAGE_FLAGS)[number];
 export const isPackPageFlag = (flag: string | null): flag is PackPageFlag => PACK_PAGE_FLAGS.some((f) => f === flag);
 
@@ -31,6 +32,7 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
   const lantern = world.tables.inventory_lines.find((l) => l.id === 'line-p1-lantern')!;
   const long = flag === 'long';
   const marks = flag === 'marks';
+  const held = flag === 'held';
   world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.actor_id !== character);
   const line = (id: string, name: string, weight: number | null, more: Record<string, unknown> = {}, bagId: string | null = null) =>
     world.tables.inventory_lines.push({
@@ -43,9 +45,10 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
 
   line('coat', long ? LONG_COAT : 'Quilted coat', long ? 400 : 100, worn);
   if (long) line('spear', 'Long-hafted reed spear of the outer marsh', 60, { ...spear, pinned: true, item_data: { slot: 'hand', hands: 2, weapon: { damage: '1d8' } } });
-  else line('spear', 'Reed spear', 28, { ...spear, item_data: { slot: 'hand', weapon: { damage: '1d6' } } });
+  else line('spear', held ? 'Long-hafted reed spear of the outer marsh' : 'Reed spear', 28, { ...spear, item_data: { slot: 'hand', weapon: { damage: '1d6' } } });
   // The lit lantern keeps its line, so the light that burns is this one.
-  if (!long) world.tables.inventory_lines.push({ ...lantern, name: 'Storm lantern', weight_coin: 20, slots: 1, equipped: true, pinned: false, container_line_id: null, item_data: { lightTypeId: 'storm-lantern', slot: 'hand' } });
+  if (!long) world.tables.inventory_lines.push({ ...lantern, name: held ? 'Storm lantern of the seven drowned cairns' : 'Storm lantern', weight_coin: 20, slots: 1, equipped: true, pinned: false, container_line_id: null, item_data: { lightTypeId: 'storm-lantern', slot: 'hand' } });
+  if (held) line('shield', 'Reed shield', 50, { category: 'armour', equipped: true, item_data: { slot: 'shield' } });
 
   line('knife', 'Eel knife', 8, { ...FROM_PACK, category: 'weapon', pinned: true, item_data: { slot: 'hand', source: 'p. 41', weapon: { damage: '1d4', qualities: ['Melee'] } } });
   line('pearls', 'River pearls', null, { ...herons, qty: 6, stack: 20 });

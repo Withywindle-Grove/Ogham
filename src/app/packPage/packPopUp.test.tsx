@@ -119,6 +119,58 @@ describe('where a thing can go (100-P5, P6)', () => {
     await waitFor(() => expect(lineOf('spear').equipped).toBe(true));
   });
 
+  // Purpose (100-P7; pkb-5, pkb-7): with a spear and a lit lantern in hand, In hand asks which one goes. The ✕, Escape and
+  // a tap outside close the question alone and change nothing.
+  it('asks which one goes when both hands are full, and changes nothing until it is answered', async () => {
+    const user = await openPage();
+    const dialog = await openThing(user, 'Eel knife');
+    const inHand = () => ['spear', 'knife'].map((id) => lineOf(id).equipped);
+    const ask = async () => {
+      await user.click(tile(dialog, 'In hand'));
+      return screen.findByRole('dialog', { name: 'Both hands full. Which do you replace?' });
+    };
+    const gone = () => waitFor(() => expect(screen.getAllByRole('dialog')).toEqual([dialog]));
+    const question = await ask();
+    expect(texts(question, '.button-ask__answer')).toEqual(['Reed spear', 'Storm lantern']);
+    await user.click(within(question).getByRole('button', { name: 'Close' }));
+    await gone();
+    await ask();
+    await user.keyboard('{Escape}');
+    await gone();
+    expect(document.activeElement).toBe(tile(dialog, 'In hand'));
+    await user.click((await ask()).parentElement!);
+    await gone();
+    expect(inHand()).toEqual([true, false]);
+  });
+
+  // Purpose (100-P7): a tap on one puts the knife in hand and that one loose, in one change; one Undo puts both back.
+  it('replaces the one picked, with one Undo', async () => {
+    const user = await openPage();
+    const lantern = world.tables.inventory_lines.find((l) => l.name === 'Storm lantern')!;
+    const state = () => [lineOf('spear'), lineOf('knife'), lantern].map((l) => world.tables.inventory_lines.find((now) => now.id === l.id)!.equipped);
+    await user.click(tile(await openThing(user, 'Eel knife'), 'In hand'));
+    await user.click(await screen.findByRole('button', { name: 'Storm lantern' }));
+    await closed();
+    expect(await screen.findByText('Eel knife in hand; Storm lantern put away')).toBeTruthy();
+    expect(state()).toEqual([true, true, false]);
+    expect(lantern.container_line_id).toBeNull();
+    await undo(user);
+    await waitFor(() => expect(state()).toEqual([true, false, true]));
+  });
+
+  // Purpose (the spec's table): a thing for both hands asks nothing and puts all that is in hand loose; a thing that
+  // fills both hands goes by itself.
+  it('puts all in hand loose for a thing that needs both hands, and that thing for the next', async () => {
+    const user = await openPage({ flag: 'marks' });
+    const inHand = () => world.tables.inventory_lines.filter((l) => l.equipped && (l.item_data as { slot?: string }).slot === 'hand').map((l) => l.name);
+    await user.click(tile(await openThing(user, 'Heron bow'), 'In hand'));
+    await closed();
+    await waitFor(() => expect(inHand()).toEqual(['Heron bow']));
+    await user.click(tile(await openThing(user, 'Eel knife'), 'In hand'));
+    await closed();
+    await waitFor(() => expect(inHand()).toEqual(['Eel knife']));
+  });
+
   // Purpose: the place it is in now does nothing but close or stay; nothing moves and nothing is logged.
   it('moves nothing when the place it is in is tapped', async () => {
     const user = await openPage();

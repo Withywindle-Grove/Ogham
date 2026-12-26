@@ -27,4 +27,6 @@ export interface ShopBuy {
   /** 'carried', 'equipped' or a container's line. */
   place: string;
   baseArmourId: string | null;
+  /** The thing in hand it replaces, picked where both hands are full (#1876). */
+  replace?: string;
 }

@@ -230,9 +230,10 @@ describe('Gear (cr-14)', () => {
   });
 
   // Purpose (#1016; sc-3, sc-4): the count screen's In hand follows the two-hands rule: a third weapon bought into the
-  // hands puts the others away, the toast says so, and each way back (the toast's Undo, Undo last, the log's Undo of
-  // the put-on) brings back what was in hand. A second weapon that fits puts nothing away.
-  it.each(['the toast’s Undo', 'Undo last', 'the log’s Undo'] as const)('a third weapon bought In hand puts the others away, and %s brings them back', async (door) => {
+  // hands asks which of the two goes before anything is bought (#1876), only that one is put away, the toast says so, and
+  // each way back (the toast's Undo, Undo last, the log's Undo of the put-on) brings back what was in hand. A second
+  // weapon that fits puts nothing away.
+  it.each(['the toast’s Undo', 'Undo last', 'the log’s Undo'] as const)('a third weapon bought In hand replaces the one picked, and %s brings it back', async (door) => {
     const { campaign, me } = fenWorld();
     for (const [id, name] of [['bog-dart', 'Bog dart'], ['eel-dart', 'Eel dart']] as const)
       world.tables.library_entries.push({ id: `entry-item-${id}`, pack_id: 'pack-fen', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'weapon', slot: 'hand', stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } } });
@@ -244,18 +245,22 @@ describe('Gear (cr-14)', () => {
     const inHand = () => world.tables.inventory_lines.filter((l) => l.actor_id === tam().id && l.equipped && (l.item_data as { slot?: string }).slot === 'hand').map((l) => l.name);
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
     await user.type(screen.getByLabelText('Search items'), 'dart');
-    const buyInHand = async (name: string, left: string) => {
+    const buyInHand = async (name: string) => {
       await user.click(await screen.findByRole('button', { name: `Buy ${name}, 1 gp` }));
       await user.click(await screen.findByRole('radio', { name: 'In hand' }));
       await user.click(screen.getByRole('button', { name: 'Buy 1' }));
-      await waitFor(() => expect(shopLeft()).toBe(left));
     };
-    await buyInHand('Bog dart', '77 gp to spend');
+    await buyInHand('Bog dart');
+    await waitFor(() => expect(shopLeft()).toBe('77 gp to spend'));
     await waitFor(() => expect(inHand()).toEqual(['Reed spear', 'Bog dart']));
     expect(screen.queryByText(/put away/)).toBeNull();
-    await buyInHand('Eel dart', '76 gp to spend');
-    await waitFor(() => expect(inHand()).toEqual(['Eel dart']));
-    const said = await screen.findByText('Bought Eel dart for 1 gp. Eel dart in hand; Reed spear and Bog dart put away');
+    await buyInHand('Eel dart');
+    const question = await screen.findByRole('dialog', { name: 'Both hands full. Which do you replace?' });
+    expect(shopLeft()).toBe('77 gp to spend');
+    await user.click(within(question).getByRole('button', { name: 'Reed spear' }));
+    await waitFor(() => expect(shopLeft()).toBe('76 gp to spend'));
+    await waitFor(() => expect(inHand()).toEqual(['Bog dart', 'Eel dart']));
+    const said = await screen.findByText('Bought Eel dart for 1 gp. Eel dart in hand; Reed spear put away');
     if (door === 'the toast’s Undo') await user.click(within(said.closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
     else if (door === 'Undo last') {
       await user.click(screen.getByRole('button', { name: 'Done shopping' }));
