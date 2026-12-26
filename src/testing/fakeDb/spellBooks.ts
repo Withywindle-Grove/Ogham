@@ -8,6 +8,7 @@
 // mirrors: private.hold_spell_book from 20261228000010_mgt2_996_spell_books.sql
 // mirrors: private.spell_book_name from 20261228000010_mgt2_996_spell_books.sql
 // mirrors: private.spell_book_rules from 20261228000010_mgt2_996_spell_books.sql
+// mirrors: public.take_spell_from_book from 20261230000110_mgt_2182_closed_patches_and_tables.sql
 type Row = Record<string, unknown>;
 type Tag = { type: string; level: string; requestId: string } | null;
 type Answer = { data: unknown; error: { message: string; code?: string } | null };
@@ -180,9 +181,10 @@ export function spellBooksIn(host: BooksHost) {
       listWithBookInHand(hero, [...listed, spell], book, tag);
       return given(book);
     }),
-    take_spell_from_book: onBook((book, hero, { spell }, tag) => {
-      if (spell === null || spell === undefined) return raised('Which spell?');
-      if (!listOf(book.spells).includes(String(spell)) || host.repeated(tag, book.id) || host.repeated(tag, hero.id)) return given(book);
+    take_spell_from_book: onBook((book, hero, args, tag) => {
+      const spell = String(args.spell ?? '').trim();
+      if (!spell) return raised('Which spell?');
+      if (!listOf(book.spells).includes(spell) || host.repeated(tag, book.id) || host.repeated(tag, hero.id)) return given(book);
       if (inAnother(book, spell)) return changeBook(book, { spells: listOf(book.spells).filter((s) => s !== spell) }, tag);
       changeList(hero, listOf(hero.spell_book).filter((s) => s !== spell), tag);
       return given(book);
