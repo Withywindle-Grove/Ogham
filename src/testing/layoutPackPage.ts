@@ -21,6 +21,19 @@ export const LONG_COAT = 'Quilted coat of the marsh wardens, patched at both elb
 const bag = (capacityCoin: number, capacitySlots: number) => ({ container: { capacityCoin, capacitySlots } });
 const fires = (id: string, name: string) => ({ id, name, draws: { itemId: id } });
 
+/**
+ * The people the Give sheet offers on the new Pack tab (#1879; 100-P12), only with `&packParty=1|long`: the frame's five
+ * friends, a hireling and an animal, in the character's campaign; `long` names one of them at length.
+ */
+export function addPackParty(world: FakeWorld, character: string, flag: string): void {
+  const campaign = String(world.tables.actors.find((a) => a.id === character)!.campaign_id);
+  const long = flag === 'long' ? 'Marisol Thistlewick-Fenhallow of the Lower Saltmarsh' : 'Corwin';
+  for (const [name, kind] of [['Ash', 'pc'], ['Wren', 'pc'], [long, 'pc'], ['Dell', 'pc'], ['Fen', 'pc'], ['Tam', 'hireling'], ['Mutt', 'animal']] as const) {
+    const id = world.addCharacter(campaign, name, {});
+    Object.assign(world.tables.actors.find((a) => a.id === id)!, { kind });
+  }
+}
+
 export function addPackPage(world: FakeWorld, character: string, flag: PackPageFlag): void {
   const actor = world.tables.actors.find((a) => a.id === character)!;
   const lantern = world.tables.inventory_lines.find((l) => l.id === 'line-p1-lantern')!;

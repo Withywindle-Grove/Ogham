@@ -11,7 +11,7 @@ import { giveFind, goneUnits, liveSends, loadClockChanges, NOT_NAMED_WORDS, rowK
 import { hoardRows, magicPieceOf, namedThings, rowTreasure, thingPieceHoard, type Hoard } from '../modules/expedition/hoard.ts';
 import { destroyTreasure, giveOutside, leftOf, loadDestroyed, taken, type DestroyedUnits, type Take } from '../modules/expedition/hoardUnits.ts';
 import { loadRevealed } from '../modules/expedition/itemTruth.ts';
-import { magicOnSheet } from '../modules/expedition/magicOnSheet.ts';
+import { magicOnSheet, sameRows } from '../modules/expedition/magicOnSheet.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
 import { canGive, giveTitle, stacksLeft, stackWords, stackWorth, takeOf, theStack, treasureGone, type GivableStack, type ThingStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
@@ -311,6 +311,8 @@ export function useHoards({
   const line = item ? magicLine(item) : null;
   const { rows: magicRows, words: itemWords } = (line && magicOnSheet(line)) ?? { rows: null, words: '' };
   const itemEyes = useMagicEyes({ db, user, campaignId: campaign.id, at: magicRows && item && placeId ? { placeId, itemKey: rowKey(item.row) } : null, explain: blocked.explain });
+  // An eye is drawn only where the database reads these very rows (#2090).
+  const sameItem = !!magicRows && !!itemEyes.eyes && sameRows(magicRows, itemEyes.eyes.rows);
   const giving = open?.give ? stacks.filter(canGive).find((s) => s.id === open.give) : undefined;
   const sending = open?.send ? went.sends.find((s) => s.eventId === open.send) : undefined;
   const givable = stacks.filter(canGive);
@@ -346,7 +348,7 @@ export function useHoards({
             home={itemEntry?.packId ?? null}
             fields={itemRead ?? null}
             worth={stackWorth(item, setting?.coins ?? [])}
-            magic={magicRows && { name: magicRows.rows[0]!.text, face: magicRows.face, rows: magicRows.rows, eyes: itemEyes.eyes, retry: itemEyes.failed ? itemEyes.retry : null }}
+            magic={magicRows && { name: magicRows.rows[0]!.text, face: magicRows.face, rows: magicRows.rows, eyes: sameItem ? itemEyes.eyes : null, retry: itemEyes.failed || (itemEyes.eyes && !sameItem) ? itemEyes.retry : null }}
             onGive={(button) => openGive(item, button)}
             onDestroy={item.kind === 'thing' ? () => void destroy(item) : null}
             onClose={back}

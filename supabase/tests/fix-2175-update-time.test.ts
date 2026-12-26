@@ -60,8 +60,9 @@ function readsOfLines(name: Name, reads = OF_THE_TABLE, first = ''): number {
   try {
     runSql(
       sqlTarget(),
-      `do $$ declare before bigint := ${reads}; begin
+      `do $$ declare before bigint; begin
         ${first}
+        before := ${reads};
         update public.library_entries set data = '{"category": "gear", "notes": "wet"}' where id = '${entries[name]}';
         raise exception 'READS % ', ${reads} - before; end $$`,
     );
@@ -88,6 +89,8 @@ describe('#2175: a change of an entry goes to the item lines only for charges', 
           select '${world.campaignId}', '${world.wrenId}', '${entries.plain}', 'x', 'x', 1, 'found' from generate_series(1, 1000);
         analyze public.inventory_lines;
         analyze public.campaigns;`;
+    // The change of an entry with no charges is the zero: the thousand lines themselves count for nothing.
+    expect(readsOfLines('plain', reads, many)).toBe(0);
     expect(readsOfLines('shown', reads, many)).toBeGreaterThan(0);
   });
 

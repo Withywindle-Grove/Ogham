@@ -93,7 +93,8 @@ export type RaisedTileLook = 'quiet' | 'glowing' | 'accent';
 /**
  * One tile. `word` is what it shows, never ending in "…"; `name` is its spoken name where the word is not enough, and
  * holds the word ("Caller: No caller"). `open` is for a tile that shows its own small tiles under the row: whether they
- * show now (the ink ring, on any look). `tone` is the quiet icon's colour. `wide` spans two columns. `unavailable` looks
+ * show now (the ink ring, on any look). `selected` is for a tile of a strip to choose from (100-P23's six types): whether it
+ * is the chosen one, in the Selected wash and edge. `tone` is the quiet icon's colour. `wide` spans two columns. `unavailable` looks
  * grey and sunken (#1837; page 99, 99-P32, 99-P33): it stays a button, and its tap must say why (`useBlockedSheet`).
  * `line` is one quiet line under the word (100-P1: the smaller coins). `beside` is the icon at the word's left, as low as a
  * button (100-Q1: Add item on a phone).
@@ -104,6 +105,7 @@ export function RaisedTile({
   word,
   name,
   open,
+  selected,
   tone = 'muted',
   wide = false,
   line,
@@ -117,6 +119,7 @@ export function RaisedTile({
   word: ReactNode;
   name?: string;
   open?: boolean;
+  selected?: boolean;
   /** `group-…`: the Player tab's three groups (99-P4). */
   tone?: 'muted' | 'info' | 'accent' | 'gold' | 'brown' | 'group-gold' | 'group-red' | 'group-blue';
   wide?: boolean;
@@ -129,7 +132,7 @@ export function RaisedTile({
 }) {
   const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', tone === 'accent' && 'raised-tile--accent-icon', tone !== 'muted' && tone !== 'info' && tone !== 'accent' && `raised-tile--${tone}-icon`, unavailable && 'raised-tile--unavailable', open && 'raised-tile--open', wide && 'raised-tile--wide', beside && 'raised-tile--beside', className];
   return (
-    <button type="button" className={classes.filter(Boolean).join(' ')} aria-label={name} aria-expanded={open} aria-disabled={unavailable || undefined} onClick={onClick}>
+    <button type="button" className={classes.filter(Boolean).join(' ')} aria-label={name} aria-expanded={open} aria-pressed={selected} aria-disabled={unavailable || undefined} onClick={onClick}>
       <span className="raised-tile__icon" aria-hidden="true">
         {icon}
       </span>

@@ -3,7 +3,7 @@
 // Invented coins, names and things only (hard rule 2).
 import { describe, expect, it } from 'vitest';
 import type { Denomination } from './coinWords.ts';
-import { coinShares, DIVIDE_OFFLINE_WHY, divideToast, eachWords, givenThings, leftWords, NOTHING_TO_DIVIDE, sharersOf } from './stashDivision.ts';
+import { coinShares, DIVIDE_OFFLINE_WHY, divideToast, eachGets, eachWords, givenThings, leftWords, NOTHING_TO_DIVIDE, sharersOf, whatStays } from './stashDivision.ts';
 
 const GOLD: Denomination = { key: 'gold', label: 'gold' };
 const SILVER: Denomination = { key: 'silver', label: 'silver' };
@@ -44,6 +44,28 @@ describe('coinShares', () => {
   it('keeps 999,999,999 whole', () => {
     // Purpose: the largest a purse holds divides as whole numbers (hard rule 8).
     expect(coinShares({ gold: 999_999_999 }, COINS, 4)).toEqual([{ key: 'gold', name: 'Gold', inStash: 999_999_999, each: 249_999_999, left: 3 }]);
+  });
+});
+
+describe('the line at the top of the next Pack tab’s Divide (100-P20)', () => {
+  const heron: Denomination = { key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons' };
+  const bit: Denomination = { key: 'bit', label: 'bits', unitName: 'bit', pluralName: 'bits' };
+  const words = (coins: Record<string, number>, sharers: number) => {
+    const shares = coinShares(coins, [heron, bit], sharers);
+    return [eachGets(shares, [heron, bit]), whatStays(shares, [heron, bit])];
+  };
+
+  it.each([
+    [{ heron: 40, bit: 12 }, 6, ['6 herons, 2 bits', '4 herons stay.']],
+    [{ heron: 40, bit: 12 }, 2, ['20 herons, 6 bits', null]],
+    [{ heron: 999, bit: 1204 }, 8, ['124 herons, 150 bits', '7 herons and 4 bits stay.']],
+    [{ heron: 1 }, 2, [null, '1 heron stays.']],
+    [{ heron: 1, bit: 1 }, 2, [null, '1 heron and 1 bit stay.']],
+    [{ heron: 5 }, 0, [null, '5 herons stay.']],
+    [{}, 4, [null, null]],
+  ])('%o among %i', (coins, sharers, said) => {
+    // Purpose: each share and what stays, one coin that stays said as one, and nothing said of what is not there.
+    expect(words(coins as Record<string, number>, sharers)).toEqual(said);
   });
 });
 

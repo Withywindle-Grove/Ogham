@@ -1187,6 +1187,12 @@ if (divideFlag) {
   else world.tables.purses.push({ id: 'purse-stash', campaign_id: campaign, actor_id: null, location_id: `location-stash-${campaign}`, coins, version: 1 });
   if (divideFlag === 'empty') world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.location_id !== `location-stash-${campaign}`);
 }
+// The new Divide (#1882; 100-P20), only with ?divided=… (layoutDivide.ts).
+const dividedFlag = new URLSearchParams(window.location.search).get('divided');
+if (dividedFlag) {
+  const { addDivided, isDividedFlag } = await import('./layoutDivide.ts');
+  if (isDividedFlag(dividedFlag)) addDivided(world, campaign, gm, wren, dividedFlag);
+}
 void ash;
 // A long Give list (#1535; page 96, 96-1B and 96-P1), only with ?give=crowd: six more people in Wren's party, as at the
 // table of 20 Dec, one with a 52-letter name, so the Give sheet's list scrolls under its foot; Hob a hireling and Mutt an
@@ -2586,7 +2592,7 @@ if (p1Page && p1Head) {
   const ownSwitchFlag = new URLSearchParams(window.location.search).get('switch');
   const ownSwitchPage = ownSwitchFlag ? await import('./layoutSwitches.ts') : null;
   if (ownSwitchPage?.isOwnFlag(ownSwitchFlag)) await ownSwitchPage.addOwnCharacters(world, { gm, player: sam, character: p1Id, flag: ownSwitchFlag });
-  // &left=ten|uses|long|popup|popuplong with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
+  // &left=ten|uses|long|popup|popuplong|draw|drawlong|drawfail with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
   const leftFlag = new URLSearchParams(window.location.search).get('left');
   const leftPage = leftFlag ? await import('./layoutPlayerLeft.ts') : null;
   if (leftPage?.isLeftFlag(leftFlag)) leftPage.addLeft(world, p1Id, leftFlag);
@@ -2594,6 +2600,9 @@ if (p1Page && p1Head) {
   const packPageFlag = new URLSearchParams(window.location.search).get('packPage');
   const packPage = packPageFlag ? await import('./layoutPackPage.ts') : null;
   if (packPage?.isPackPageFlag(packPageFlag)) packPage.addPackPage(world, p1Id, packPageFlag);
+  // &packParty=1|long (#1879; layoutPackPage.ts): the people a thing can be given to.
+  const packParty = new URLSearchParams(window.location.search).get('packParty');
+  if (packParty) (await import('./layoutPackPage.ts')).addPackParty(world, p1Id, packParty);
   const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
   const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
   if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });
@@ -4897,6 +4906,12 @@ function harnessDb(db: typeof world.db): typeof world.db {
       if (mode === 'refuse') return Promise.resolve({ data: { refused: true }, error: null });
       return rpc(name, args);
     };
+  }
+  // `&eyes=unread` (#2191): the eyes of a magic item at a place are not read.
+  if (params.get('eyes') === 'unread') {
+    const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+    (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+      name === 'magic_item_rows' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args);
   }
   if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);

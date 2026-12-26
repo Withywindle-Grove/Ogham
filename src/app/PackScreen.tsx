@@ -331,7 +331,7 @@ function PackTab({
   // A thing's sheet opened from its container's sheet (LR-7b, #1263; 85-B2): the container's sheet stays under it, and
   // closing the thing's comes back to it. Holds only while `open` is that thing, so any other change of `open` ends it.
   const [openFrom, setOpenFrom] = useTabState<{ container: string; thing: string } | null>(null);
-  // Add item's sheet (85-C1), and whether it opened on the make sheet from Make an item (85-A1, 85-D1).
+  // Add item's sheet (85-C1), and whether it opened on Custom item from Make an item (85-A1, 100-P23).
   const [adding, setAdding] = useTabState<NamedCarrier | null>(null);
   const [making, setMaking] = useTabState(false);
   const openAdding = (carrier: NamedCarrier, make = false) => {
@@ -1408,7 +1408,7 @@ function PackTab({
         </Dialog>
       )}
 
-      {/* The foot (85-A1): Make an item (the make sheet, 85-D1, MG-2), then Add item, the accent. */}
+      {/* The foot (85-A1): Make an item (Custom item, 100-P23), then Add item, the accent. */}
       <PackFoot onAdd={mayChangeCarrier(user, main) ? () => openAdding(main) : null} onMake={mayChangeCarrier(user, main) ? () => openAdding(main, true) : null} />
       </div>
       {addItem}

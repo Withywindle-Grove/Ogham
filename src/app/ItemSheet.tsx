@@ -54,6 +54,7 @@ import { countWords, shownName, sparkShown, typeHidden } from '../modules/invent
 import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
 import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { GiveSheet, OverLimitScope } from './GiveSheet.tsx';
+import { ItemDraw, useItemDraw } from './ItemDraw.tsx';
 import { ItemPopUp, type ItemPopUpPart } from './ItemPopUp.tsx';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
 import { keptKind } from './lastPlace.ts';
@@ -381,6 +382,8 @@ export function ItemSheet(props: ItemSheetProps) {
   // pp-10: the notes' link marks as the Link in text, each found in the link's pack, else the item's own.
   const links = useLinkDetails(db, campaign.id);
   const linksHome = entry?.packId ?? line.sourcePackId;
+  // Draw (#1886): in the one pop-up of a thing only.
+  const draw = useItemDraw({ db, line, entry, on: !!page && line.approval !== 'pending', gmHere });
   // "What you notice" (k22-7): on the player's sheet until the true name is told; an empty one shows no line (k22-3).
   const notice = unidentified && !gmHere && line.noticed?.trim() ? line.noticed.trim() : null;
   // For the GM: the entry's hidden fields this line doesn't show yet (outside the view, the "Hidden from players" group's
@@ -634,10 +637,15 @@ export function ItemSheet(props: ItemSheetProps) {
     // The one pop-up of a thing (#1836; 99-P18, P21, 100-P26). Give and Drop's how many rise from a phone's foot, as
     // everywhere; the warning keeps its card.
     const { weapon } = page;
+    if (draw?.step) {
+      const sourceOf = (from: unknown) => (packShortName ? sourceLine(from, packShortName, () => undefined, undefined, sourceTitles) : null);
+      return <ItemDraw db={db} lineId={line.id} name={shownName(line.name)} draw={draw} sourceOf={sourceOf} onClose={onClose} />;
+    }
     return (
       <>
         <ItemPopUp
           part={page}
+          draw={draw?.button(shownName(line.name)) ?? null}
           name={shownName(line.name)}
           star={star}
           problem={problem}

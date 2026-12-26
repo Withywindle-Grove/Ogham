@@ -19,6 +19,7 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import type { TreasureToGive } from './EncounterPanel.tsx';
 import { foesOnCard, foesXpAskOf, type FoesXpAsk } from './foesXpAsk.ts';
 import { PackScreen } from './PackScreen.tsx';
+import { EYES_UNREAD } from './PlaceBook.tsx';
 import { ResolveEncounter, type ResolveEncounterProps } from './ResolveEncounter.tsx';
 import { NOT_REOPENED, REOPEN_UNREAD } from './useEncounterTreasure.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -218,6 +219,19 @@ describe('the two tabs (97-G20, 97-G21)', () => {
     calls.again({ treasure: { ...treasureOf([comb]), destroyed: true }, added: 70 });
     calls.again({ treasure: treasureOf([]), added: 70 });
     expect(calls.onEnd).toHaveBeenCalledWith({ said: true });
+  });
+
+  // Purpose (#2191): the last thing given, taken back and given again ends the encounter by itself, as the first time did:
+  // the end asked for before may have been refused, or never asked because of the Undo.
+  it('ends again when the last treasure is taken back and given again', () => {
+    const calls = open({ treasure: treasureOf([comb]), added: 70 });
+    calls.again({ treasure: treasureOf([]), added: 70 });
+    expect(calls.onEnd).toHaveBeenCalledTimes(1);
+    calls.again({ treasure: treasureOf([comb]), added: 70 });
+    expect(calls.onEnd).toHaveBeenCalledTimes(1);
+    calls.again({ treasure: treasureOf([]), added: 70 });
+    expect(calls.onEnd).toHaveBeenCalledTimes(2);
+    expect(calls.onEnd).toHaveBeenLastCalledWith({ said: true });
   });
 
   // Purpose: treasure not yet read never counts as nothing left, so an Add before the read does not end the encounter.
@@ -479,6 +493,20 @@ describe("Resolve encounter on the GM's Scene", () => {
     expect(screen.queryByRole('dialog', { name: 'Resolve encounter' })).toBeNull();
   });
 
+  // Purpose (#1879, #1870): the encounter's treasure is offered to no dead character.
+  it('offers the encounter’s treasure to no dead character', async () => {
+    const { user, resolve } = await answered([{ text: 'A shell comb' }]);
+    const osk = world.addCharacter(String(world.tables.waiting_encounters[0]!.campaign_id), 'Osk', {});
+    Object.assign(world.tables.actors.find((a) => a.id === osk)!, { status: 'dead' });
+    await resolve();
+    await user.click(await dialog().findByRole('button', { name: 'Add 70 XP' }));
+    await waitFor(() => expect(tab()).toBe('Treasure'));
+    await user.click(await dialog().findByRole('button', { name: 'Give a shell comb' }));
+    const give = within(await screen.findByRole('dialog', { name: 'Give a shell comb' }));
+    expect(give.getByRole('radio', { name: 'Wren' })).toBeTruthy();
+    expect(give.queryByRole('radio', { name: 'Osk' })).toBeNull();
+  });
+
   // Purpose (final review of the Scene, N8): the last thing given ends the encounter, and only a waiting encounter shows its
   // treasure, so the give's Undo brings both back: the comb is offered in Resolve again, whoever it went to, and the
   // XP that went in stays in.
@@ -547,8 +575,9 @@ describe("Resolve encounter on the GM's Scene", () => {
   });
 
   // Purpose (final review of the Scene, the joined look's nit 2): a tap on Next turn while the encounter comes back does not
-  // cost the players the row: it is shown to them again once that save is done, and the turn is moved as well.
-  it('shows players the row again when another save runs as the encounter comes back', async () => {
+  // cost the players the row: it is shown to them again once that save is done, and the turn is moved as well. The same
+  // while the give's own Undo is still on its way, before the encounter's (#2191).
+  it.each(['the give', 'the encounter’s end'])('shows players the row again when another save runs as the Undo of %s is on its way', async (which) => {
     const { campaign, user, encounter, resolve } = await answered([{ text: 'A shell comb' }]);
     const shown = () => world.tables.check_reveals.filter((r) => !r.taken_back).map((r) => r.words);
     const told = await world.db.rpc('show_check_words' as never, { campaign, result: encounter.check_result_id, words: 'Grey shapes in the reeds' } as never);
@@ -559,7 +588,7 @@ describe("Resolve encounter on the GM's Scene", () => {
     await user.click(await dialog().findByRole('button', { name: 'Send to party stash' }));
     await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' }));
     await waitFor(() => expect(shown()).toEqual([]));
-    // The Undo that brings the encounter back is held on its way, so the tap on Next turn is saving when it lands.
+    // That Undo is held on its way, so the tap on Next turn is saving when it lands.
     const endId = world.tables.events.find((e) => e.type === 'encounter.start')!.id;
     const real = world.db.rpc.bind(world.db);
     let land = () => undefined as void;
@@ -567,7 +596,7 @@ describe("Resolve encounter on the GM's Scene", () => {
     let onItsWay = false;
     const rpc = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => {
       const call = real(name as never, args);
-      if (name !== 'undo_request_said' || (args as { event_id: string }).event_id !== endId) return call;
+      if (which === 'the give' ? name !== 'undo_find' : name !== 'undo_request_said' || (args as { event_id: string }).event_id !== endId) return call;
       onItsWay = true;
       const send = call.then.bind(call);
       call.then = ((onDone: never, onFail: never) => held.then(() => send(onDone, onFail))) as never;
@@ -685,22 +714,19 @@ describe("Resolve encounter on the GM's Scene", () => {
   });
 
   // Purpose (#2090, its second review; hard rule 5): the database reads other words at that row than the sheet has (here a
-  // pack changed since; or a table two packs have): the rows stand with no eye, for a tap would show the other words.
-  it('gives no eyes when the database reads another item at that row', async () => {
+  // pack changed since; or a table two packs have), or no magic item: the rows stand with no eye, for a tap would show the
+  // other words, and the sheet says that the eyes can't be read (#2191).
+  it.each(['another item', 'no magic item'])('gives no eyes, and says so, when the database reads %s at that row', async (what) => {
     const item = (text: string) => ({ text: 'A shell comb', magicItem: { name: 'Comb of the Tides', properties: [{ id: 'calm', lead: 'Calm', text }] } });
     const { user, resolve } = await answered([item('It calms one wave.')]);
     await resolve();
     const table = world.tables.library_entries.find((e) => e.id === 'entry-shallows')!;
     const { rows, ...rest } = table.data as { rows: Record<string, unknown>[] };
-    table.data = { ...rest, rows: [{ ...rows[0], treasure: [item('It drowns its holder.')] }] };
-    const asked = vi.spyOn(world.db, 'rpc');
+    table.data = { ...rest, rows: [{ ...rows[0], treasure: [what === 'another item' ? item('It drowns its holder.') : { text: 'A shell comb' }] }] };
     await user.click(dialog().getByRole('button', { name: 'Treasure' }));
     await user.click(await dialog().findByRole('button', { name: /^(?!Give).*shell comb/i }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Comb of the Tides' }));
-    const rowsRead = () => asked.mock.calls.findIndex(([name]) => (name as string) === 'magic_item_rows');
-    await waitFor(() => expect(rowsRead()).toBeGreaterThanOrEqual(0));
-    await asked.mock.results[rowsRead()]!.value;
-    await new Promise((done) => setTimeout(done, 50));
+    expect(await sheet.findByText(EYES_UNREAD)).toBeTruthy();
     expect(sheet.getByText('It calms one wave.', { exact: false })).toBeTruthy();
     expect(sheet.queryAllByRole('switch')).toEqual([]);
   });

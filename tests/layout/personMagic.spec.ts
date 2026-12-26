@@ -5,6 +5,7 @@
 //     more in one column, then Give, the one accent, and no Destroy;
 //   * with two properties shown, the spark stands before its name;
 //   * a long name and twelve properties: the ✕ and Give stay in view, and the last eye is reached by scrolling;
+//   * at a place read ahead the same rows with no eyes, and eyes that can't be read say so with Try again (#2191);
 //   * nothing scrolls sideways, no tap target is under 44 px, no text under 14 px, and axe finds no serious problem.
 // Pictures: test-results/layout-screens/97-G29-person-carries-… and 97-G31-person-magic-…, to stand beside the frames.
 import { expect, type Page } from '@playwright/test';
@@ -13,8 +14,8 @@ import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.
 
 const LONG_NAME = 'Bartholomew Underhill of the Nine Drowned Tides and the Long Sedge Causeway';
 
-async function openPerson(page: Page, words: '1' | 'long', magic: '1' | 'messy', name: string) {
-  await page.goto(`/layout.html?as=gm&session=running&placePage=spot&map=added&party=six&caller=1&check=none&coin=1&bookRows=${words}&heldMagic=${magic}`);
+async function openPerson(page: Page, words: '1' | 'long', magic: '1' | 'messy', name: string, more = '') {
+  await page.goto(`/layout.html?as=gm&session=running&placePage=spot&map=added&party=six&caller=1&check=none&coin=1&bookRows=${words}&heldMagic=${magic}${more}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   if (words === 'long') await page.getByRole('button', { name: /^Under the seaward half/ }).click();
   await page.getByRole('button', { name: `Open ${name}`, exact: true }).click();
@@ -55,6 +56,41 @@ for (const [width, height] of [[1180, 820], [1440, 900], [375, 812]] as const) {
         expect(new Set(eyes.map((e) => e.x)).size).toBe(1);
         expect(Math.min(...eyes.map((e) => e.least))).toBeGreaterThanOrEqual(43.5);
         await drawn(page, `97-G31-person-magic-${width}-${scheme}`);
+      });
+
+      // Purpose (#2191): with the party at the breakwater, the jetty is read ahead: the same sheet, its rows with no eyes.
+      test('at a place read ahead, its rows with no eyes', async ({ page }) => {
+        await page.goto('/layout.html?as=gm&placePage=spot&session=running&kinds=p2p&areas=1&map=added&party=six&caller=1&check=none&bookRows=1&heldMagic=1');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        const readAhead = async (name: string) => {
+          await page.getByRole('navigation', { name: 'Where it sits' }).getByRole('button', { name: 'The Drowned Harbour' }).click();
+          await page.getByRole('dialog', { name: 'The Drowned Harbour: Locations' }).getByRole('button', { name }).click();
+        };
+        await readAhead('3 The breakwater');
+        await page.getByRole('button', { name: 'Relocate party' }).click();
+        await expect(page.getByRole('button', { name: 'Relocate party' })).toHaveCount(0);
+        await readAhead('1 The jetty');
+        await expect(page.getByRole('button', { name: 'Back to the Scene' })).toBeVisible();
+        await page.getByRole('button', { name: 'Open Odo Marsh', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Odo Marsh' }).getByRole('button', { name: /^Green glass dagger/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Tideglass dagger' });
+        await expect(sheet.getByText('Until shown, players see')).toBeVisible();
+        await expect(sheet.getByRole('switch')).toHaveCount(0);
+        await page.evaluate(() => document.fonts.ready);
+        await drawn(page, `2191-person-magic-read-ahead-${width}-${scheme}`);
+        await sheet.getByRole('button', { name: 'Give', exact: true }).click();
+        await expect(page.getByText("The party isn't here", { exact: false }).first()).toBeVisible();
+      });
+
+      // Purpose (#2191): eyes that can't be told say so in one row with Try again, and the item's own rows stay.
+      test('its eyes unread, a row says so with Try again', async ({ page }) => {
+        const person = await openPerson(page, '1', '1', 'Odo Marsh', '&eyes=unread');
+        await person.getByRole('button', { name: /^Green glass dagger/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Tideglass dagger' });
+        await expect(sheet.getByText('Couldn’t read what the players were shown.')).toBeVisible();
+        await expect(sheet.getByRole('button', { name: 'Try again' })).toBeVisible();
+        await expect(sheet.getByRole('switch')).toHaveCount(0);
+        await drawn(page, `2191-person-magic-unread-${width}-${scheme}`);
       });
 
       // Purpose: a long name and twelve properties push neither the ✕ nor Give off the screen.
