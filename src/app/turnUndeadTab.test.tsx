@@ -240,12 +240,12 @@ describe('Turn the undead on the Magic tab (RC-9; 84-B1)', () => {
   });
 });
 
-describe('Turn the undead pinned At hand (RC-9; 84-I1)', () => {
-  // Purpose: the pinned block's face is as it was, and its name and its Turn open the same pop-up, whose count is in
+describe('Turn the undead pinned to the Player tab (RC-9; 84-I1; PLT3)', () => {
+  // Purpose: the pinned row shows the targets, and its name and its Turn open the same pop-up, whose count is in
   // words on the Player tab (question 6 of the spec); Turn there spends one use, with no roll and no toast.
   it('shows its targets, and its name and Turn open the same pop-up', async () => {
     const user = await aldo({ pins: [{ kind: 'trait', key: SEND }], tab: 'Player' });
-    const block = within(await screen.findByRole('list', { name: 'Pinned turning' }));
+    const block = within(await screen.findByRole('list', { name: 'Pinned abilities' }));
     expect(block.getByText(/1 HD: S, 2 HD: 5\+, 3 HD: 9\+, 4 HD: 13\+ on/)).toBeTruthy();
     await user.click(block.getByText(SEND));
     expect(kindsIn(await popUp())).toHaveLength(5);
@@ -260,9 +260,10 @@ describe('Turn the undead pinned At hand (RC-9; 84-I1)', () => {
     noToast();
   });
 
-  it('is not At hand while unpinned', async () => {
+  it('is not on the Player tab while unpinned', async () => {
     await aldo({ tab: 'Player' });
-    await screen.findByRole('region', { name: 'Abilities and traits' });
-    expect(screen.queryByRole('list', { name: 'Pinned turning' })).toBeNull();
+    await screen.findByRole('region', { name: 'Pinned' });
+    expect(screen.queryByRole('list', { name: 'Pinned abilities' })).toBeNull();
+    expect(screen.queryByRole('button', { name: `Turn ${SEND}` })).toBeNull();
   });
 });

@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 // The phone's navigation outside creation (final drafts A11, slice E; mockup creation/17), against the stand-in
 // database with invented names:
-//   on a phone a player's campaign screen has ≡ and the character's name (the campaign's on Scene) where the back
-//   link was, no ⋯ (the drawer holds its items), and a tab bar of
+//   on a phone a player's campaign screen has ≡ where the back link was, the character's own ⋯ on Player, and a tab bar of
 //   Player, Scene, Pack and Log (the current one marked); Log opens the log full screen, so the top row leaves its Log out;
 //   Scene's badge counts the GM's unread messages, in its name for screen readers;
 //   ≡ opens the drawer: focus moves into it, Escape closes it and focus comes back to ≡;
@@ -105,10 +104,11 @@ function gmWrites(t: ReturnType<typeof table>, count: number) {
 }
 
 describe("a player's phone", () => {
-  // Purpose: at 375 px the player's top row has ≡ and the character's name, no back link, no Log and no ⋯; the tab bar
-  // has Player, Scene, Pack and Log, with Player current; Log opens the log full screen and closing it comes back to
-  // the tab, focus on Log; on Scene the bar has Notices beside ≡ and no name (#1689; 97-Q4).
-  it("has ≡ with the character's name, no ⋯, and four tabs with Log among them", async () => {
+  // Purpose: at 375 px the Player tab's top row has ≡ and the character's own ⋯ (99-Q2), no name (it is on the level
+  // tile), no back link and no Log; the tab bar has Player, Scene, Pack and Log, with Player current; Log opens the log
+  // full screen and closing it comes back to the tab, focus on Log; on Scene the bar has Notices beside ≡ and no name
+  // (#1689; 97-Q4).
+  it("has ≡ and the character's ⋯, the name on the level tile, and four tabs with Log among them", async () => {
     windowOf(375);
     const t = table();
     const user = await openAs(t.sam);
@@ -116,10 +116,11 @@ describe("a player's phone", () => {
     expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack', 'Log']);
     expect(within(nav).getByRole('button', { name: 'Player' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
-    expect(screen.getByText('Oswin Adderbald', { selector: '.top-row__title' })).toBeTruthy();
+    expect(document.querySelector('.top-row__title')?.textContent ?? '').toBe('');
+    expect((await screen.findByRole('region', { name: 'Level' })).textContent).toContain('Oswin Adderbald');
     expect(document.querySelector('.top-row__back')).toBeNull();
-    // The drawer holds the campaign's items and the person's; this screen has no options of its own, so no ⋯.
-    expect(screen.queryByRole('button', { name: 'Character options' })).toBeNull();
+    // The drawer holds the campaign's items and the person's; ⋯ the character's own (99-Q16).
+    expect(screen.getByRole('button', { name: 'Character options' })).toBeTruthy();
     // Log is a tab here, so the top row leaves its own Log out.
     expect(within(document.querySelector('.top-row') as HTMLElement).queryByRole('button', { name: 'Log' })).toBeNull();
 
@@ -310,8 +311,8 @@ describe("the GM's phone", () => {
 });
 
 describe('a tablet', () => {
-  // Purpose: at 820 px the player has the Menu bar (mpd-1): ≡ and Notices, no tab row, no back link, no Log or ⋯ in the
-  // top row; ≡'s drawer holds the three sections and Log. The GM has the Menu bar too: no tab row; the drawer's Players
+  // Purpose: at 820 px the player has the Menu bar (mpd-1): ≡ and Notices, no tab row, no back link and no Log in the
+  // top row, whose ⋯ is the character's own (99-P27); ≡'s drawer holds the three sections and Log. The GM has the Menu bar too: no tab row; the drawer's Players
   // keeps its count in words (mpd-2) and the bar's Notices says the count in its name (mpd-3).
   it('gives the player the Menu bar, its drawer holding the three sections and Log', async () => {
     windowOf(820);
@@ -324,7 +325,7 @@ describe('a tablet', () => {
     expect(within(bar).getByRole('button', { name: /^Notices/ })).toBeTruthy();
     expect(document.querySelector('.top-row__back')).toBeNull();
     expect(within(bar).queryByRole('button', { name: 'Log' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Character options' })).toBeNull();
+    expect(within(bar).getAllByRole('button', { name: 'Character options' })).toHaveLength(1);
     const sections = await openSections(player);
     expect(sections.getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack', 'Log']);
     cleanup();

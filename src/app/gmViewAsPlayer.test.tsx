@@ -29,6 +29,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Character.ts';
+import { addLeft } from '../testing/layoutPlayerLeft.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { BookPopUpScope } from '../ui/Dialog.tsx';
 import { Root } from './App.tsx';
@@ -102,7 +103,7 @@ async function inGmView(): Promise<User> {
 async function toHit(): Promise<string> {
   const block = await screen.findByRole('region', { name: 'Weapon in hand' });
   const hit = await waitFor(() => {
-    const line = [...block.querySelectorAll('.weapon-in-hand__roll')].map((li) => li.textContent ?? '')[0];
+    const line = [...block.querySelectorAll('.weapon-tile__roll')].map((roll) => (roll.textContent ?? '').trim())[0];
     expect(line).toMatch(/to hit$/);
     return line!;
   });
@@ -223,34 +224,38 @@ describe('the player’s numbers in the GM’s view (C15c; pg32-3)', () => {
   // Purpose: the GM moves, unpins and pins in the view as Sam does on his screen (pg32-9), with no toast; each is logged
   // as the GM's, and the log's Undo gives an unpin and a pin back.
   it('lets the GM move, unpin and pin in the view, each logged as his, with no toast; unpin and pin undone by the log’s Undo', async () => {
-    await setUp('pins');
+    // Two abilities with uses, at the left in this order.
+    await setUp('four', () => {
+      addLeft(world, brannoch, 'ten');
+      world.tables.character_play.find((p) => p.actor_id === brannoch)!.pins = [{ kind: 'trait', key: 'Steady flame' }, { kind: 'trait', key: 'Heron thoughts' }];
+    });
     const gmUser = { id: gm, roles: { [campaignId()]: 'gm' } } as const;
     const user = await inGmView();
     const pins = () => world.tables.character_play.find((p) => p.actor_id === brannoch)!.pins;
-    const list = await screen.findByRole('region', { name: 'Abilities and traits' });
-    const entryOf = async (name: RegExp, title: string) => {
-      await user.click(await within(list).findByRole('button', { name }));
-      return screen.findByRole('dialog', { name: title });
+    const popUpOf = async (name: string) => {
+      const list = await screen.findByRole('list', { name: 'Pinned abilities' });
+      await user.click(within(list).getByRole('button', { name: new RegExp(`^${name}`) }));
+      return screen.findByRole('dialog', { name: new RegExp(`^${name}`) });
     };
-    // Move: Steady flame up, above Oath of light.
+    // Move: Heron thoughts up, above Steady flame.
     let before = world.tables.events.length;
-    await user.click(within(await entryOf(/^Steady flame, pinned/, 'Steady flame')).getByRole('button', { name: 'Move Steady flame up in At hand' }));
-    await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Steady flame' }, { kind: 'trait', key: 'Oath of light' }]));
+    await user.click(within(await popUpOf('Heron thoughts')).getByRole('button', { name: 'Move Heron thoughts up in At hand' }));
+    await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Heron thoughts' }, { kind: 'trait', key: 'Steady flame' }]));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
-    // Unpin from the entry's star, then the log's Undo.
-    await user.click(within(screen.getByRole('dialog', { name: 'Steady flame' })).getByRole('button', { name: 'Close' }));
+    // Unpin from the pop-up's star, then the log's Undo.
+    await user.click(within(screen.getByRole('dialog', { name: /^Heron thoughts/ })).getByRole('button', { name: 'Close' }));
     before = world.tables.events.length;
-    await user.click(within(await entryOf(/^Oath of light, pinned/, 'Oath of light')).getByRole('button', { name: 'Unpin' }));
-    await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Steady flame' }]));
+    await user.click(within(await popUpOf('Steady flame')).getByRole('button', { name: 'Unpin' }));
+    await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Heron thoughts' }]));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect((await undoNewestFromLog(world, gmUser, campaignId(), 'character.pin')).ok).toBe(true);
     await waitFor(() => expect(pins()).toHaveLength(2));
     // Unpinned again, then pinned from the same star, then Undo.
-    await user.click(await within(screen.getByRole('dialog', { name: 'Oath of light' })).findByRole('button', { name: 'Unpin' }));
+    await user.click(await within(screen.getByRole('dialog', { name: /^Steady flame/ })).findByRole('button', { name: 'Unpin' }));
     await waitFor(() => expect(pins()).toHaveLength(1));
     before = world.tables.events.length;
-    await user.click(await within(screen.getByRole('dialog', { name: 'Oath of light' })).findByRole('button', { name: 'Pin to top' }));
+    await user.click(await within(screen.getByRole('dialog', { name: /^Steady flame/ })).findByRole('button', { name: 'Pin to top' }));
     await waitFor(() => expect(pins()).toHaveLength(2));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -260,19 +265,14 @@ describe('the player’s numbers in the GM’s view (C15c; pg32-3)', () => {
 });
 
 describe('a hidden charge count in the view (C15c)', () => {
-  // Purpose: with a wand whose charges are hidden from Sam pinned to At hand, no part of the view's Player tab that is
-  // this batch's shows its count. At hand's own row is C15e's (ItemRow.tsx), fixed when #34 lands, so it is left out.
-  it('shows the hidden count nowhere outside At hand', async () => {
-    await setUp('modes', () => Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-p1-wand')!, { charges_hidden: true, charges_left: 7 }));
+  // Purpose: with a pinned wand whose charges are hidden from Sam, no part of the view's Player tab shows its count.
+  it('shows the hidden count nowhere on the Player tab', async () => {
+    await setUp('modes', () => Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-p1-wand')!, { charges_hidden: true, charges_left: 7, pinned: true }));
     await inGmView();
-    await screen.findByRole('region', { name: 'At hand' });
-    await new Promise((r) => setTimeout(r, 30));
+    const wand = String(world.tables.inventory_lines.find((l) => l.id === 'line-p1-wand')!.name);
+    await within(await screen.findByRole('region', { name: 'Pinned' })).findByRole('button', { name: new RegExp(`^${wand}`) });
     const main = document.querySelector('.player') as HTMLElement;
-    const outside = [...main.querySelectorAll('section, [role="region"]')]
-      .filter((el) => el.getAttribute('aria-label') !== 'At hand' && !el.closest('[aria-label="At hand"]') && !el.querySelector('[aria-label="At hand"]'))
-      .map((el) => el.textContent ?? '')
-      .join(' ');
-    expect(outside).not.toMatch(/\b7 (left|charges)/);
+    expect(main.textContent).not.toMatch(/\b7 (left|charges)/);
   });
 });
 
@@ -352,9 +352,9 @@ describe('the player-only actions in the GM’s view (C15d; pg32-6)', () => {
 });
 
 describe('the view’s bar on a phone (M3j; pg32-match)', () => {
-  // Purpose: on a phone the view's top row carries only ⋯ at the right; ✉ and Reference are its first rows, and each
-  // opens what its icon opened. On a tablet the bar keeps them (M3c).
-  it('carries only ⋯ at the right, with Messages and Reference first inside it', async () => {
+  // Purpose: on a phone the view's top row carries only ⋯ at the right; Notices, ✉ and Reference are its first rows, and
+  // each opens what its icon opened. On a tablet the bar keeps them (M3c).
+  it('carries only ⋯ at the right, with Notices, Messages and Reference first inside it', async () => {
     const wide = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 });
     window.matchMedia = ((query: string) => {
@@ -370,7 +370,7 @@ describe('the view’s bar on a phone (M3j; pg32-match)', () => {
       expect(within(end).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Character options']);
       await user.click(within(end).getByRole('button', { name: 'Character options' }));
       const more = await screen.findByRole('dialog', { name: 'More' });
-      expect(within(more).getAllByRole('button').map((b) => b.textContent).slice(1, 3)).toEqual(['Messages', 'Reference']);
+      expect(within(more).getAllByRole('button').map((b) => b.textContent).slice(1, 4)).toEqual(['Notices', 'Messages', 'Reference']);
       await user.click(within(more).getByRole('button', { name: 'Reference' }));
       expect(await screen.findByRole('dialog', { name: 'Reference' })).toBeTruthy();
     } finally {

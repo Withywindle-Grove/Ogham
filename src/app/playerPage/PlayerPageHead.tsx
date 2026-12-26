@@ -6,7 +6,7 @@ import { isDown } from '../../modules/characters/hp.ts';
 import { PlayerHead } from '../player/PlayerHead.tsx';
 import { DownRule, type DownRuleData } from './DownRule.tsx';
 
-export type HeadData = Omit<ComponentProps<typeof PlayerHead>, 'line' | 'fixed' | 'notices' | 'strip' | 'onDown'>;
+export type HeadData = Omit<ComponentProps<typeof PlayerHead>, 'beside' | 'onDown'>;
 
 /** `beside`: on a phone, the map tile (or null) at the portrait's side, and the rings under both; undefined, the rings stand beside it. */
 export function PlayerPageHead({ data, down, beside }: { data: HeadData; down: DownRuleData; beside: ReactNode | undefined }) {
@@ -17,7 +17,7 @@ export function PlayerPageHead({ data, down, beside }: { data: HeadData; down: D
   if (ruleOpen && !isNowDown) setRuleOpen(false);
   return (
     <>
-      <PlayerHead {...data} line="" fixed={false} notices={beside} onDown={() => setRuleOpen(true)} />
+      <PlayerHead {...data} beside={beside} onDown={() => setRuleOpen(true)} />
       {ruleOpen && isNowDown && downAt !== null && <DownRule db={db} user={user} character={character} downAt={downAt} data={down} onClose={() => setRuleOpen(false)} />}
     </>
   );

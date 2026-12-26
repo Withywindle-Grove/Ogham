@@ -237,8 +237,10 @@ describe("the Player screen's skills (sr-2)", () => {
     render(<Root db={world.db} />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    const skills = await screen.findByRole('region', { name: 'Skills' });
-    const names = within(skills).getAllByRole('button').map((b) => b.querySelector('.list-row__title')?.textContent);
+    await user.click(await screen.findByRole('button', { name: 'Character' }));
+    await user.click(await screen.findByRole('button', { name: 'Skills' }));
+    const contents = within(await screen.findByRole('dialog', { name: 'Skills' })).getByRole('navigation', { name: 'Contents' });
+    const names = [...contents.querySelectorAll('.open-book__entry')].map((b) => b.textContent);
     expect(names.slice(0, 2)).toEqual(['Hark', 'Slip through reeds']);
     expect(names).not.toContain('hark');
   });
