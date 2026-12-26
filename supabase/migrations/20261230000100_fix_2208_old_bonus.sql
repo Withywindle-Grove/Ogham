@@ -13,7 +13,7 @@
 --     move_split_figures, on public.library_entries.
 --   The log's copies of those lines change with them, so the log reads as the line does, and the Undo of an older change
 --     finds the line as its log line left it and never brings the old figure back.
---   This is quiet, as #1995 and #2047 were: it writes no log line, since one would hold both figures, and moves no version. Five
+--   This is quiet, as #1995 and #2047 were: it writes no log line, since one would hold both figures, and moves no version. Six
 --     triggers of public.inventory_lines are made again to let it pass; their functions stay as they are.
 --   Does the same once, for the lines and log lines there now. Both reach a retired campaign, whose players still read it.
 --   Adds private.split_figures, which only the database reads: each changed row's `weapon` and `armour` blocks as they were.
@@ -81,14 +81,16 @@ grant execute on function private.split_moves(jsonb) to authenticated, service_r
 
 -- An item's copy with those figures moved. A block with a `magicBonus` of its own says its bonus apart: it stays.
 create function private.moved_figures(data jsonb, moves jsonb) returns jsonb
-language plpgsql immutable set search_path = '' as $$
+language plpgsql immutable strict set search_path = '' as $$
 declare
   move jsonb;
   moved jsonb := data;
 begin
   for move in select * from jsonb_array_elements(moves) loop
     if jsonb_typeof(data -> (move ->> 'block')) = 'object' and not (data -> (move ->> 'block') ? 'magicBonus')
-      and private.figure_with(data -> (move ->> 'block') -> (move ->> 'key'), 0) = move -> 'from' then
+      -- The plain comparison first: it is the usual answer, and the cheap one. The other reads "1D6 + 1" as "1d6+1".
+      and (data -> (move ->> 'block') -> (move ->> 'key') = move -> 'from'
+        or private.figure_with(data -> (move ->> 'block') -> (move ->> 'key'), 0) = move -> 'from') then
       moved := jsonb_set(moved, array[move ->> 'block', move ->> 'key'], move -> 'to');
     end if;
   end loop;
@@ -385,7 +387,9 @@ revoke execute on function private.figure_blocks(jsonb) from public, anon, authe
 
 -- Made again as they were, but for the condition, which only private.move_line_figures meets: its change writes no log line
 -- and moves no version, rewrites none of the line's other words, reaches a retired campaign (its players still read it),
--- and may come with an Update by the pack's owner in a campaign another person runs.
+-- and may come with an Update by the pack's owner in a campaign another person runs. settle_load_tier is for the time alone:
+-- it works out a whole load for each changed line, no figure of a weapon or armour weighs anything, and an Update that
+-- moved many lines ran past the 8 seconds a person has.
 drop trigger log_change on public.inventory_lines;
 create trigger log_change after insert or update or delete on public.inventory_lines
   for each row when (nullif(current_setting('grimoire.moving_figures', true), '') is null) execute function private.log_change();
@@ -401,6 +405,9 @@ create trigger refuse_when_retired before insert or update or delete on public.i
 drop trigger words_for_players on public.inventory_lines;
 create trigger words_for_players before insert or update on public.inventory_lines
   for each row when (nullif(current_setting('grimoire.moving_figures', true), '') is null) execute function private.line_words_for_players();
+drop trigger settle_load_tier on public.inventory_lines;
+create constraint trigger settle_load_tier after insert or update or delete on public.inventory_lines deferrable initially deferred
+  for each row when (nullif(current_setting('grimoire.moving_figures', true), '') is null) execute function private.settle_load_tier();
 
 -- `changes`: [{ "pack", "entry", "whole", "moves" }], each an item and its figures' moves (`whole`, the entry with its split
 -- bonus, is left out when the moves go back). They reach the copies of the item whose bonus is kept from their player: on its
@@ -424,21 +431,25 @@ begin
     where e.target_table = 'inventory_lines' and (e.before is null or e.after is null)
       and (everywhere or e.campaign_id in (select cp.campaign_id from public.campaign_packs cp join items x on x.pack = cp.pack_id))
   ), held as materialized (
-    select e.id, e.seq, e.target_id, e.campaign_id, e.before, e.after, c.moves, c.whole
+    -- `offset 0`: each side is worked out once, here.
+    select e.id, e.seq, e.target_id, e.campaign_id, e.before, e.after, m.before_became, m.after_became, c.whole
     from copies c join public.events e on e.target_id = c.id and e.target_table = 'inventory_lines'
-    where (e.before ? 'item_data' or e.after ? 'item_data') and (private.moved_figures(e.before -> 'item_data', c.moves) is distinct from e.before -> 'item_data'
-        or private.moved_figures(e.after -> 'item_data', c.moves) is distinct from e.after -> 'item_data')
+    cross join lateral (select private.moved_figures(e.before -> 'item_data', c.moves) as before_became,
+      private.moved_figures(e.after -> 'item_data', c.moves) as after_became offset 0) m
+    where (e.before ? 'item_data' or e.after ? 'item_data')
+      and (m.before_became is distinct from e.before -> 'item_data' or m.after_became is distinct from e.after -> 'item_data')
   ), state_at as materialized (
+    -- A side that holds a whole row says both itself, so its history is not read.
     select h.*,
-      coalesce(
+      case when coalesce(h.before ? 'identified', true) and coalesce(h.after ? 'identified', true) then null else coalesce(
         (select p.after ->> 'identified' from public.events p where p.campaign_id = h.campaign_id
           and p.target_table = 'inventory_lines' and p.target_id = h.target_id and p.seq < h.seq and p.after ? 'identified'
           order by p.seq desc limit 1),
         (select n.before ->> 'identified' from public.events n where n.campaign_id = h.campaign_id
           and n.target_table = 'inventory_lines' and n.target_id = h.target_id and n.seq > h.seq and n.before ? 'identified'
           order by n.seq limit 1),
-        (select l.identified::text from public.inventory_lines l where l.id = h.target_id)) as identified,
-      coalesce(
+        (select l.identified::text from public.inventory_lines l where l.id = h.target_id)) end as identified,
+      case when coalesce(h.before ? 'revealed_fields', true) and coalesce(h.after ? 'revealed_fields', true) then null else coalesce(
         (select p.after -> 'revealed_fields' from public.events p where p.campaign_id = h.campaign_id
           and p.target_table = 'inventory_lines' and p.target_id = h.target_id and p.seq < h.seq and p.after ? 'revealed_fields'
           order by p.seq desc limit 1),
@@ -446,17 +457,17 @@ begin
           and n.target_table = 'inventory_lines' and n.target_id = h.target_id and n.seq > h.seq and n.before ? 'revealed_fields'
           order by n.seq limit 1),
         (select to_jsonb(l.revealed_fields) from public.inventory_lines l where l.id = h.target_id),
-        '[]'::jsonb) as told
+        '[]'::jsonb) end as told
     from held h
   ), sides as materialized (
-    select s.id, s.campaign_id, v.side, v.data as was, private.moved_figures(v.data, s.moves) as became
+    select s.id, s.campaign_id, v.side, v.data as was, v.became
     from state_at s
     cross join lateral (values
-      ('before', s.before -> 'item_data', coalesce(s.before ->> 'identified', s.identified), coalesce(s.before -> 'revealed_fields', s.told)),
-      ('after', s.after -> 'item_data', coalesce(s.after ->> 'identified', s.identified), coalesce(s.after -> 'revealed_fields', s.told))
-    ) v(side, data, identified, told)
-    where v.identified is not null and private.bonus_untold(v.identified = 'true', v.told, v.data, s.whole)
-      and private.moved_figures(v.data, s.moves) is distinct from v.data
+      ('before', s.before -> 'item_data', s.before_became, coalesce(s.before ->> 'identified', s.identified), coalesce(s.before -> 'revealed_fields', s.told)),
+      ('after', s.after -> 'item_data', s.after_became, coalesce(s.after ->> 'identified', s.identified), coalesce(s.after -> 'revealed_fields', s.told))
+    ) v(side, data, became, identified, told)
+    where v.became is distinct from v.data and v.identified is not null
+      and private.bonus_untold(v.identified = 'true', v.told, v.data, s.whole)
   ), kept as (
     insert into private.split_figures as k (row_id, side, campaign_id, was, became)
     select s.id, s.side, s.campaign_id, private.figure_blocks(s.was), private.figure_blocks(s.became) from sides s

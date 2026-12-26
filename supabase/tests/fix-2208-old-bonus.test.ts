@@ -16,6 +16,8 @@
 //   An Update by the pack's owner reaches a campaign that another person runs, and a retired one.
 //   An ordinary write still meets each trigger made again: it is logged, takes the item's details, is refused with an old
 //     version or in a retired campaign, and drops a link mark; no member can let a change past them.
+//   The Update works out no carrier's load for a line it moves (one for each line stopped a large Update), and an ordinary
+//     write still does.
 //   A tell of the bonus on an old copy gives what the same tell gives on a new one, for each kind of item and once for the
 //     cursed shield, and its Undo puts the copy back with the plain figure; a figure that is not the exact sum stays beside the bonus.
 //   The clean-up of what is there now (the migration's block replayed): lines and log lines get the plain figure, a retired
@@ -339,12 +341,42 @@ describe('#2208: an unidentified item’s copy from before its setting split the
         sqlTarget(),
         `select string_agg(pg_get_triggerdef(oid), E'\\n' order by tgname) as defs from pg_trigger where tgrelid = 'public.inventory_lines'::regclass and pg_get_triggerdef(oid) like '%moving_figures%'`,
       );
+      expect(triggers).toContain('CREATE CONSTRAINT TRIGGER settle_load_tier AFTER INSERT OR DELETE OR UPDATE ON public.inventory_lines DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN');
       for (const [name, when] of [['check_copy_version', 'BEFORE INSERT OR UPDATE'], ['copy_item_details', 'BEFORE INSERT OR UPDATE'], ['log_change', 'AFTER INSERT OR DELETE OR UPDATE'], ['refuse_when_retired', 'BEFORE INSERT OR DELETE OR UPDATE'], ['words_for_players', 'BEFORE INSERT OR UPDATE']]) {
         expect(triggers).toContain(`CREATE TRIGGER ${name} ${when} ON public.inventory_lines FOR EACH ROW WHEN`);
       }
     } finally {
       await world.admin.from('campaigns').delete().eq('id', dry.campaign);
     }
+  }, 120_000);
+
+  it('works out no load for the lines it moves, and an ordinary write still does', async () => {
+    // Counted, not timed: a load reads its row of `carrier_loads`. Each change is taken back with its block.
+    const line = await add('shield');
+    const reads = `(select coalesce(sum(seq_scan + coalesce(idx_scan, 0)), 0) from pg_stat_xact_user_tables where schemaname = 'public' and relname = 'carrier_loads')`;
+    const loadsOf = (change: string) => {
+      try {
+        runSql(
+          sqlTarget(),
+          `do $$ declare before bigint; begin
+            before := ${reads};
+            ${change};
+            set constraints all immediate;
+            raise exception 'READS % MOVED %.', ${reads} - before, (select item_data -> 'armour' ->> 'acBonus' from public.inventory_lines where id = '${line.id}');
+          end $$`,
+        );
+      } catch (error) {
+        const found = /READS (\d+) MOVED (\d+)/.exec(String(error));
+        if (found) return { reads: Number(found[1]), figure: Number(found[2]) };
+        throw error;
+      }
+      throw new Error('The block ended without its count.');
+    };
+    const split = JSON.stringify(itemOf('shield', true)).replaceAll("'", "''");
+    expect(loadsOf(`update public.library_entries set data = '${split}'::jsonb where id = '${entries.get('shield')!}'`)).toEqual({ reads: 0, figure: 1 });
+    const ordinary = loadsOf(`update public.inventory_lines set qty = 2 where id = '${line.id}'`);
+    expect(ordinary.reads).toBeGreaterThan(0);
+    expect(ordinary.figure).toBe(2);
   }, 120_000);
 
   it('a told bonus counts once on an old copy, and its Undo puts the copy back with the plain figure', async () => {
