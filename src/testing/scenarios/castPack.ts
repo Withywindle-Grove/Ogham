@@ -14,6 +14,10 @@ const CONDITIONS = [
   { id: 'frighted', name: 'Frighted' },
   { id: 'rook-claimed', name: 'Rook-claimed', appearsAs: 'Uneasy', notes: 'The rooks know the way', gmOnly: ['name', 'notes'] },
   { id: 'rusted', name: 'Rusted', appliesTo: 'item' },
+  // Each has an old id that a patch names; "dew-cold" is still another condition's own, so that patch is not on "Dew-chilled".
+  { id: 'bog-held', name: 'Bog-held', replaces: [' mire-held '] },
+  { id: 'dew-cold', name: 'Dew-cold' },
+  { id: 'dew-chilled', name: 'Dew-chilled', replaces: ['dew-cold'] },
 ];
 export const conditionFor = (grows: CastAgainCase['grows']) => ({ stacks: 'fen-bold', levels: 'mud-slowed', neither: 'reed-warded' })[grows];
 /** The spell that casts one case of CAST_AGAIN_CASES. */
@@ -21,6 +25,7 @@ export const spellFor = (c: Pick<CastAgainCase, 'cumulative' | 'grows'>) => `aga
 
 const FRIENDS = { text: 'up to eight friends', mayIncludeCaster: true };
 const spell = (id: string, name: string, fields: object) => ({ id, name, level: 1, targets: FRIENDS, duration: { value: 2, unit: 'turn' }, ...fields });
+const LATE = { per: 'day', byLevel: [{ level: 3, times: 1 }] };
 
 const SPELLS = [
   ...(['stacks', 'levels', 'neither'] as const).flatMap((grows) =>
@@ -40,6 +45,12 @@ const SPELLS = [
   spell('crow-step', 'Crow step', { conditionId: 'reed-warded' }),
   spell('heron-step', 'Heron step', { usage: { per: 'day', byLevel: [{ level: 1, times: 1 }, { level: 3, times: 3 }] } }),
   spell('eel-grip', 'Eel grip', { level: 2 }),
+  // Powers whose own first level is 3; an option starts "Early tide" at level 1, and gives "Odd tide" its levels.
+  spell('late-tide', 'Late tide', { usage: LATE }),
+  spell('early-tide', 'Early tide', { usage: LATE, byOption: { 'bold-rule=on': { usage: { per: 'day', byLevel: [{ level: 1, times: 1 }] } } } }),
+  spell('odd-tide', 'Odd tide', { byOption: { 'bold-rule=on': { usage: LATE } } }),
+  spell('bog-grip', 'Bog grip', { conditionId: 'bog-held' }),
+  spell('dew-breath', 'Dew breath', { conditionId: 'dew-chilled' }),
 ];
 
 const PACK = {
@@ -53,8 +64,10 @@ const PACK = {
     // Players are not sent these two: each names a spell that no pack has.
     { id: 'spark-patch', name: 'Bold spark', byOption: 'bold-rule=on', match: { kind: 'spell', ids: ['plain-spark', 'lost-to-the-fen'] }, change: { conditionId: 'fen-bold' } },
     { id: 'ward-patch', name: 'Held ward', byOption: 'bold-rule=on', match: { kind: 'spell', ids: ['fen-ward', 'lost-to-the-fen'] }, change: { concentration: true } },
+    { id: 'bog-patch', name: 'Quiet bog', byOption: 'bold-rule=on', match: { kind: 'condition', ids: ['mire-held'] }, change: { gmOnly: ['notes'] } },
+    { id: 'dew-patch', name: 'Quiet dew', byOption: 'bold-rule=on', match: { kind: 'condition', ids: ['dew-cold'] }, change: { gmOnly: ['notes'] } },
   ],
-  spellLists: [{ id: 'mere-powers', name: 'Powers of the mere', levels: [{ level: 1, spells: ['crow-step', 'heron-step'] }, { level: 2, spells: ['eel-grip'] }] }],
+  spellLists: [{ id: 'mere-powers', name: 'Powers of the mere', levels: [{ level: 1, spells: ['crow-step', 'heron-step', 'late-tide', 'early-tide', 'odd-tide'] }, { level: 2, spells: ['eel-grip'] }] }],
   classes: [{ id: 'mere-walker', name: 'Mere walker', spellcasting: { known: { listId: 'mere-powers', listLevel: 1, usesPerDay: 2, memorise: 'all', byLevel: [{ level: 1, count: 2 }] } } }],
 };
 

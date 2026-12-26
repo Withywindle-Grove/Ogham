@@ -26,15 +26,22 @@ function plainWithin(value: unknown): unknown {
 }
 const plainRecord = (value: Record<string, unknown>) => Object.fromEntries(Object.entries(value).map(([key, inner]) => [unmarked(key), plainWithin(inner)]));
 
+/** The kept part of the section with its marks as words, and the notes, with one more where it had a mark. */
+function stored(kept: Record<string, unknown>, notes: string[]) {
+  const downtime = plainRecord(kept);
+  if (JSON.stringify(downtime) !== JSON.stringify(kept)) notes.push('downtime: its link marks were kept as plain words, because every player can read this section.');
+  return { downtime, notes };
+}
+
 /** The section as kept (absent when the file has none, or one that isn't a section), and what was off, one line each. */
 export function readDowntime(value: unknown): { downtime?: Record<string, unknown>; notes: string[] } {
   if (value === undefined) return { notes: [] };
   if (!isRecord(value)) return { notes: ['downtime: should be a section like { "activities": [ … ] }; it was left out.'] };
   const notes: string[] = [];
-  if (value.activities === undefined) return { downtime: plainRecord(value), notes };
+  if (value.activities === undefined) return stored(value, notes);
   if (!Array.isArray(value.activities)) {
     notes.push('downtime: activities should be a list; it was left out.');
-    return { downtime: plainRecord(Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'activities'))), notes };
+    return stored(Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'activities')), notes);
   }
   const activities = value.activities.filter((activity, i) => {
     if (!keepsSecrets(activity)) return true;
@@ -42,5 +49,5 @@ export function readDowntime(value: unknown): { downtime?: Record<string, unknow
     notes.push(`downtime: activity ${id} keeps something from players (gmOnly, or secret steps), which the app can't hide yet; it was left out.`);
     return false;
   });
-  return { downtime: plainRecord({ ...value, activities }), notes };
+  return stored({ ...value, activities }, notes);
 }

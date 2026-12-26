@@ -8,9 +8,10 @@
 // mirrors: private.for_class_keys from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.spell_says from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.caster_keys from 20261228000020_mgt3_1002_cast_statuses.sql
-// mirrors: private.power_of from 20261228000020_mgt3_1002_cast_statuses.sql
-// mirrors: private.cast_statuses from 20261228000020_mgt3_1002_cast_statuses.sql
+// mirrors: private.power_of from 20261230000110_mgt_2182_closed_patches_and_tables.sql
+// mirrors: private.cast_statuses from 20261230000110_mgt_2182_closed_patches_and_tables.sql
 import { patchHeads, patchIds } from '../../modules/library/packFile.ts';
+import { powerStarted } from '../../modules/library/magicTabFields.ts';
 import { playerFacingIn } from './library.ts';
 
 type Row = Record<string, unknown>;
@@ -134,7 +135,10 @@ export function castStatusesIn(host: CastHost) {
         ...entryForms(campaign, 'spellList', id, ['levels']).flatMap((f) => listOf(f.value)).filter(isObject).filter((r) => listOf(r.spells).includes(spell)).map((r) => String(r.level)),
       ]);
       if (listed.length > 0 && !listed.includes(String(level))) return none;
-      const usage = entryForms(campaign, 'spell', spell, ['usage']).map((f) => forClassKeys(f.value, keys)).filter(isObject).filter((u) => 'per' in u);
+      const usages = entryForms(campaign, 'spell', spell, ['usage']).map((f) => ({ plain: f.plain, value: forClassKeys(f.value, keys) }));
+      // Before the first level of its own usage it is no power yet; a form that has begun, or no plain one, lets it through.
+      if (usages.some((u) => u.plain) && !usages.some((u) => powerStarted(u.value, at))) continue;
+      const usage = usages.map((u) => u.value).filter(isObject).filter((u) => 'per' in u);
       const own = highest(usage.map((u) => wholeOf(u.times) ?? wholeOf(rowAt(u.byLevel, at, (r) => wholeOf(r.times) !== null)?.times)));
       const perDay = own ?? highest(entryForms(campaign, 'class', held.classRef, ['spellcasting', 'known', 'usesPerDay']).map((f) => wholeOf(f.value)));
       return { isPower: true, perDay: perDay === null ? null : Math.min(perDay, 999) };
@@ -170,7 +174,9 @@ export function castStatusesIn(host: CastHost) {
       if (targets.some((t) => t !== actor.id && !inParty(t))) return { refusal: "Someone you chose isn't in your party now. Choose again." };
       const found = entryInPlay(campaign, 'condition', condition, true);
       const given = [['conditionId'], ['reversed', 'conditionId']].flatMap((path) => entryForms(campaign, 'spell', spell, path)).map((f) => forClassKeys(f.value, keys));
-      const secret = listOf(found?.gmOnly).length > 0 || patchesOn(campaign, 'condition', condition).some(({ patch }) => patchHeads(patch.change).includes('gmOnly'));
+      // Its old ids too, each where no entry has that id now.
+      const ids = [condition, ...listOf(found?.replaces).map((id) => words(id)).filter((id): id is string => id !== null && !entryInPlay(campaign, 'condition', id))];
+      const secret = listOf(found?.gmOnly).length > 0 || ids.some((id) => patchesOn(campaign, 'condition', id).some(({ patch }) => patchHeads(patch.change).includes('gmOnly')));
       if (!found || !words(found.name) || found.appliesTo === 'item' || !given.some((g) => String(g).trim() === condition) || secret) return { refusal: "That spell doesn't put that status on anyone." };
       const said = spellForms(campaign, spell, keys, 'targets').map((f) => (isObject(f.value) ? f.value.text : f.value));
       if (targets.some((t) => t !== actor.id) && said.length > 0 && said.every((t) => String(t).trim().toLowerCase() === 'self')) return { refusal: 'That spell is on the caster alone.' };

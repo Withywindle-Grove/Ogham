@@ -194,6 +194,17 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: 'a status that a patch hides under its old id is refused as a secret one; an old id that another condition still has hides that one alone',
+    mirrors,
+    async run(ctx) {
+      const { wren, ash } = await party(ctx);
+      await ready(ctx, wren, ['bog-grip', 'dew-breath']);
+      expect(await whyNot(ctx, wren, 'bog-grip', on([ash.id], 'bog-held')), ctx.side).toBe(REFUSED);
+      await cast(ctx, wren, 'dew-breath', on([ash.id], 'dew-chilled'));
+      expect(await names(ctx, ash), ctx.side).toEqual(['Dew-chilled']);
+    },
+  },
+  {
     says: "the reversed way's own status goes on by the reversed way, and by neither way one that no way gives",
     mirrors,
     async run(ctx) {
@@ -249,6 +260,24 @@ export const scenarios: Scenario[] = [
       await ctx.as('gm', setSpells, { character: refOf(wren), spellsCast: {} });
       await cast(ctx, wren, 'crow-step');
       expect(await spent(ctx, wren), ctx.side).toEqual({ '1:crow-step': 1 });
+    },
+  },
+  {
+    says: 'a power is cast from the first level of its own limit and not before; where an option may give that level, the device decides',
+    mirrors,
+    async run(ctx) {
+      const { campaignId } = await party(ctx);
+      const book = ['late-tide', 'early-tide', 'odd-tide'];
+      const heroAt = (level: number) =>
+        ctx.build.character({ id: campaignId, name: '' }, { owner: 'playerA', name: `Tansy of level ${level}`, level, classes: [{ classRef: 'mere-walker', level, xp: 0 }], spell_book: book });
+      const early = await heroAt(2);
+      expect(await whyNot(ctx, early, 'late-tide'), ctx.side).toBe("That spell isn't ready.");
+      await cast(ctx, early, 'early-tide');
+      await cast(ctx, early, 'odd-tide');
+      expect(await spent(ctx, early), ctx.side).toEqual({ '1:early-tide': 1, '1:odd-tide': 1 });
+      const grown = await heroAt(3);
+      await cast(ctx, grown, 'late-tide');
+      expect(await whyNot(ctx, grown, 'late-tide'), ctx.side).toBe('Every casting of that spell is spent.');
     },
   },
   {

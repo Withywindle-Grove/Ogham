@@ -6,11 +6,18 @@
 --                         and one whose own options may change it are one answer: no roll and no limit are known here, so
 --                         neither Copied nor Failed is refused for them. A patch on a table is always the GM's: it no
 --                         longer changes the answer.
+--   private.cast_statuses          the refusal for a condition that a patch hides also sees a patch that names the
+--                                  condition's old id (its `replaces`).
+--   private.power_of               a power is none before the first level of its own `usage`.
+--   public.take_spell_from_book    trims the spell's id, as put_spell_in_book does.
 -- One rule for every reader, the GM too, as before. private.cast_statuses still asks about every patch that hides a
 -- condition, on purpose: it refuses such a condition in the words for one that the spell doesn't give.
 -- builds on: private.entry_forms from 20261228000020_mgt3_1002_cast_statuses.sql
 -- builds on: private.entry_now from 20261228000030_mgt2_2140_copy_spell.sql
 -- builds on: private.copy_rules from 20261228000030_mgt2_2140_copy_spell.sql
+-- builds on: private.cast_statuses from 20261228000020_mgt3_1002_cast_statuses.sql
+-- builds on: private.power_of from 20261228000020_mgt3_1002_cast_statuses.sql
+-- builds on: public.take_spell_from_book from 20261228000010_mgt2_996_spell_books.sql
 -- Same names, arguments, answers' shape and grants. Drops, renames and deletes nothing; writes no row.
 -- Tests: supabase/tests/mgt3-1002-cast-statuses.test.ts, supabase/tests/mgt2-2140-copy-spell.test.ts,
 -- supabase/tests/hidden-canary.test.ts (secrets 69 to 71).
@@ -295,6 +302,281 @@ begin
 end;
 $$;
 
+-- 3. The small findings --------------------------------------------------------------------------------------------------
+
+-- Whether a spell of the book is a power, and its uses a day: as before, and not before its first level.
+create or replace function private.power_of(caster uuid, spell text, spell_level integer, out is_power boolean, out per_day integer)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  hero public.actors;
+  held jsonb;
+  known jsonb;
+  row_memorise jsonb;
+  at_level integer;
+  level_word text := spell_level::text;
+  lists text[];
+  listed_at text[];
+  usages jsonb;
+begin
+  is_power := false;
+  select * into hero from public.actors a where a.id = caster;
+  if hero.id is null or spell_level < 1 or jsonb_typeof(hero.spell_book) is distinct from 'array' or not (hero.spell_book ? spell) then
+    return;
+  end if;
+  for held in select c.value from jsonb_array_elements(case when jsonb_typeof(hero.classes) = 'array' then hero.classes else '[]'::jsonb end) c loop
+    at_level := coalesce(private.whole_of(held -> 'level'), hero.level);
+    for known in
+      select f.value from private.entry_forms(hero.campaign_id, 'class', held ->> 'classRef', array['spellcasting', 'known']) f
+      where jsonb_typeof(f.value) = 'object' and f.value ->> 'listLevel' = level_word
+    loop
+      -- The highest row at or under the level that says how its picks are ready; a number is a count to prepare.
+      select r.value -> 'memorise' into row_memorise
+      from jsonb_array_elements(case when jsonb_typeof(known -> 'byLevel') = 'array' then known -> 'byLevel' else '[]'::jsonb end) r
+      where private.whole_of(r.value -> 'level') <= at_level and (r.value ->> 'memorise' = 'all' or private.whole_of(r.value -> 'memorise') is not null)
+      order by private.whole_of(r.value -> 'level') desc limit 1;
+      if private.whole_of(coalesce(row_memorise, known -> 'memorise')) is null then
+        is_power := true;
+      end if;
+    end loop;
+    if not is_power then
+      continue;
+    end if;
+    lists := array(
+      select f.value #>> '{}' from private.entry_forms(hero.campaign_id, 'class', held ->> 'classRef', array['spellcasting', 'known', 'listId']) f
+      union select k.key from unnest(private.caster_keys(caster)) k(key));
+    listed_at := array(
+      select f.value #>> '{}' from unnest(lists) l(id)
+        cross join lateral private.entry_forms(hero.campaign_id, 'spell', spell, array['lists', l.id]) f
+      union
+      select r.value ->> 'level' from unnest(lists) l(id)
+        cross join lateral private.entry_forms(hero.campaign_id, 'spellList', l.id, array['levels']) f
+        cross join lateral jsonb_array_elements(case when jsonb_typeof(f.value) = 'array' then f.value else '[]'::jsonb end) r
+      where r.value -> 'spells' ? spell);
+    if cardinality(listed_at) > 0 and not (level_word = any (listed_at)) then
+      is_power := false;
+      return;
+    end if;
+    -- Before the first level of its own `usage` it is no power yet, as the app's powerStarted says. A form without such a
+    -- level lets it through, and so does a `usage` that only an option or a patch gives: which one is on is not known here.
+    select jsonb_agg(jsonb_build_object('plain', f.plain, 'value', private.for_class_keys(f.value, private.caster_keys(caster)))) into usages
+    from private.entry_forms(hero.campaign_id, 'spell', spell, array['usage']) f;
+    if usages @> '[{"plain": true}]'::jsonb and not exists (
+      select 1 from jsonb_array_elements(usages) u
+      cross join lateral (
+        select min(private.whole_of(r.value -> 'level')) as first_level
+        from jsonb_array_elements(case when jsonb_typeof(u.value #> '{value,byLevel}') = 'array' then u.value #> '{value,byLevel}' else '[]'::jsonb end) r
+        where private.whole_of(r.value -> 'times') is not null
+      ) l
+      where private.whole_of(u.value #> '{value,times}') is not null or l.first_level is null or l.first_level <= at_level
+    ) then
+      is_power := false;
+      continue;
+    end if;
+    select max(coalesce(private.whole_of(u.value -> 'times'), (
+      select private.whole_of(r.value -> 'times')
+      from jsonb_array_elements(case when jsonb_typeof(u.value -> 'byLevel') = 'array' then u.value -> 'byLevel' else '[]'::jsonb end) r
+      where private.whole_of(r.value -> 'level') <= at_level and private.whole_of(r.value -> 'times') is not null
+      order by private.whole_of(r.value -> 'level') desc limit 1)))
+    into per_day
+    from (
+      select f.value -> 'value' as value from jsonb_array_elements(usages) f
+    ) u where jsonb_typeof(u.value) = 'object' and u.value ? 'per';
+    if per_day is null then
+      select max(private.whole_of(f.value)) into per_day
+      from private.entry_forms(hero.campaign_id, 'class', held ->> 'classRef', array['spellcasting', 'known', 'usesPerDay']) f;
+    end if;
+    per_day := least(per_day, 999);
+    return;
+  end loop;
+end;
+$$;
+
+-- Writes what a cast puts on people, and what it ends. Called by public.cast_spell alone, after its own checks and with
+-- the people locked. `ring`: the caster's new ring for a concentration spell, else null.
+create or replace function private.cast_statuses(
+  campaign uuid, caster uuid, spell text, keys text[], targets uuid[], condition text, ring_name text, length jsonb, cumulative boolean
+) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  now_at bigint := private.clock_now(campaign);
+  seconds bigint := (length ->> 'seconds')::bigint;
+  length_unit text := length ->> 'unit';
+  figures jsonb := nullif(length -> 'figures', 'null'::jsonb);
+  rests boolean := coalesce((length ->> 'untilRest')::boolean, false);
+  whole jsonb;
+  kept_levels jsonb;
+  adds boolean;
+  hides boolean := false;
+  ring uuid := case when ring_name is not null then gen_random_uuid() end;
+  rings uuid[] := case when ring_name is not null then private.rings_of(caster) else '{}'::uuid[] end;
+  my_group integer;
+  who uuid;
+  found public.character_statuses;
+  new_id uuid;
+begin
+  if cardinality(targets) > 0 then
+    -- The caster's party: approved, in play, and in the caster's group when the party is split. An animal is in no group
+    -- of its own, so it goes with either. One answer for everyone else, so that it tells nothing of them.
+    select coalesce(max(m.group_number), 1) into my_group from public.party_group_members m where m.actor_id = caster;
+    if exists (
+      select 1 from unnest(targets) t(id)
+      where t.id is distinct from caster and not exists (
+        select 1 from public.actors a left join public.party_group_members m on m.actor_id = a.id
+        where a.id = t.id and a.campaign_id = campaign and a.approval = 'approved' and a.status = 'active'
+          and (a.kind = 'animal' or (a.kind in ('pc', 'hireling') and coalesce(m.group_number, 1) = my_group))
+      )
+    ) then
+      raise exception 'Someone you chose isn''t in your party now. Choose again.';
+    end if;
+    whole := private.entry_of_ref(campaign, 'condition', condition, true);
+    -- A condition the spell does not give, one the setting lacks, one for things and a secret one: refused in the same
+    -- words, so that the answer never tells that a secret one is there.
+    if whole is null or coalesce(trim(whole ->> 'name'), '') = '' or whole ->> 'appliesTo' = 'item'
+      or not exists (
+        select 1 from (
+          select f.value from private.entry_forms(campaign, 'spell', spell, array['conditionId']) f
+          union all select f.value from private.entry_forms(campaign, 'spell', spell, array['reversed', 'conditionId']) f
+        ) c where private.stock_trim(private.for_class_keys(c.value, keys) #>> '{}') = condition)
+      or private.secret_condition('condition', whole)
+      or exists (
+        select 1 from public.campaign_packs cp join public.library_entries p on p.pack_id = cp.pack_id and p.kind = 'patch'
+        where cp.campaign_id = cast_statuses.campaign and p.data -> 'match' ->> 'kind' = 'condition'
+          and (cardinality(private.patch_ids(p.data)) = 0 or condition = any (private.patch_ids(p.data)) or exists (
+            -- An old id of the condition (its `replaces`), where no entry has that id now (as patches.ts reads one).
+            select 1 from unnest(private.patch_ids(p.data)) old(id)
+            where old.id = any (private.replaces_of(whole))
+              and private.entry_of_ref(cast_statuses.campaign, 'condition', old.id) is null))
+          and 'gmOnly' = any (private.patch_heads(p.data)))
+    then
+      raise exception 'That spell doesn''t put that status on anyone.';
+    end if;
+    -- A spell on the caster alone, in every form the pack gives it.
+    if exists (select 1 from unnest(targets) t(id) where t.id is distinct from caster) and (
+      select coalesce(bool_and(lower(private.stock_trim(case when jsonb_typeof(t.value) = 'object' then t.value ->> 'text' else t.value #>> '{}' end)) = 'self'), false)
+      from (
+        select private.for_class_keys(f.value, keys) as value from private.entry_forms(campaign, 'spell', spell, array['targets']) f
+        union all select private.for_class_keys(f.value, keys) from private.entry_forms(campaign, 'spell', spell, array['reversed', 'targets']) f
+      ) t
+    ) then
+      raise exception 'That spell is on the caster alone.';
+    end if;
+    -- The condition's own words, never the device's. Its levels as public.add_status keeps them.
+    if jsonb_typeof(whole -> 'levels') = 'array' then
+      select jsonb_agg(jsonb_build_object('id', coalesce(nullif(trim(l.value ->> 'id'), ''), trim(l.value ->> 'name')), 'name', left(trim(l.value ->> 'name'), 80)) order by l.ordinality)
+        into kept_levels
+      from jsonb_array_elements(whole -> 'levels') with ordinality l
+      where coalesce(trim(l.value ->> 'name'), '') <> '' and l.ordinality <= 20;
+    end if;
+    -- renewOrAdd (spellEffect.ts): `cumulative`, else the condition's own stacking. src/testing/castAgainCases.ts holds
+    -- the cases that test both.
+    adds := coalesce(cumulative, whole -> 'stacks' = 'true'::jsonb or kept_levels is not null, false);
+    -- A condition whose time left is kept from its wearer: the time goes in the GM's table, and no word of a rest.
+    hides := coalesce(whole -> 'durationHidden' = 'true'::jsonb, false);
+  end if;
+
+  foreach who in array private.cast_people(caster, targets, ring is not null) loop
+    for found in
+      select s.* from public.character_statuses s
+      where s.actor_id = who and s.concentration_id = any (rings) and s.ended_at is null and not s.undone
+      order by s.id for update
+    loop
+      insert into private.cast_openings (status_id) values (found.id);
+      update public.character_statuses s set ended_at = now_at, end_reason = 'removed', ended_for = ring where s.id = found.id;
+      delete from private.cast_openings o where o.status_id = found.id;
+    end loop;
+    if who = caster and ring is not null then
+      insert into private.cast_openings (status_id) values (ring);
+      insert into public.character_statuses (
+        id, campaign_id, actor_id, name, source, started_at, ends_at, total_seconds, unit, length_figures, until_rest, caster_id, concentration_id
+      ) values (
+        ring, campaign, caster, ring_name, 'typed', now_at, now_at + seconds, seconds, length_unit, figures, rests, caster, ring
+      );
+      delete from private.cast_openings o where o.status_id = ring;
+    end if;
+    continue when not (who = any (targets));
+
+    select s.* into found from public.character_statuses s
+    where s.actor_id = who and s.condition_id = condition and s.ended_at is null and not s.undone
+    order by s.created_at, s.id limit 1 for update;
+    if found.id is not null and adds then
+      insert into private.cast_openings (status_id) values (found.id);
+      if found.stacking and found.stacks < 99 then
+        update public.character_statuses s set stacks = s.stacks + 1 where s.id = found.id;
+      elsif found.levels is not null and coalesce(found.level, 0) < jsonb_array_length(found.levels) - 1 then
+        update public.character_statuses s set level = coalesce(s.level, 0) + 1 where s.id = found.id;
+      end if;
+      delete from private.cast_openings o where o.status_id = found.id;
+      continue;
+    end if;
+    new_id := gen_random_uuid();
+    if found.id is not null then
+      insert into private.cast_openings (status_id) values (found.id);
+      if not found.secret and not (hides and seconds is not null) then
+        update public.character_statuses s
+        set started_at = now_at, ends_at = now_at + seconds, total_seconds = seconds, unit = length_unit, length_figures = figures,
+          until_rest = rests and not hides, caster_id = caster, concentration_id = ring
+        where s.id = found.id;
+        delete from private.cast_openings o where o.status_id = found.id;
+        continue;
+      end if;
+      -- A time that the GM keeps is not written over: a player's Undo could not put it back. The status ends, and the
+      -- same one goes on anew.
+      update public.character_statuses s set ended_at = now_at, end_reason = 'removed', ended_for = new_id where s.id = found.id;
+      delete from private.cast_openings o where o.status_id = found.id;
+    end if;
+    insert into private.cast_openings (status_id) values (new_id);
+    insert into public.character_statuses (
+      id, campaign_id, actor_id, name, condition_id, icon, stacking, levels, level, source, note,
+      started_at, ends_at, total_seconds, unit, secret, until_rest, caster_id, length_figures, concentration_id
+    ) values (
+      new_id, campaign, who, left(trim(whole ->> 'name'), 80), condition, left(nullif(trim(whole ->> 'icon'), ''), 40),
+      coalesce(whole -> 'stacks' = 'true'::jsonb, false), kept_levels, case when kept_levels is not null then 0 end, 'condition',
+      left(coalesce(nullif(trim(whole ->> 'notes'), ''), nullif(trim(whole ->> 'note'), '')), 2000), now_at,
+      case when not hides then now_at + seconds end, case when not hides then seconds end,
+      case when not hides then length_unit end, hides and seconds is not null, rests and not hides, caster,
+      case when not hides then figures end, ring
+    );
+    delete from private.cast_openings o where o.status_id = new_id;
+    if hides and seconds is not null then
+      insert into public.status_secrets (id, campaign_id, ends_at, total_seconds, unit, length_figures)
+      values (new_id, campaign, now_at + seconds, seconds, length_unit, figures);
+    end if;
+  end loop;
+end;
+$$;
+
+-- spellBook.takeSpell: a spell out of one book. In another book too: it stays on the old list; else it leaves the list,
+-- and the book follows.
+create or replace function public.take_spell_from_book(book uuid, spell text) returns public.spell_books
+language plpgsql security definer set search_path = '' as $$
+declare
+  held public.spell_books := private.hold_spell_book(take_spell_from_book.book);
+  id_said text := private.stock_trim(take_spell_from_book.spell);
+begin
+  if id_said = '' then
+    raise exception 'Which spell?';
+  end if;
+  if not held.spells ? id_said or private.repeated_request('spell_books', held.id)
+    or private.repeated_request('actors', held.actor_id) then
+    return held;
+  end if;
+  if exists (
+    select 1 from public.spell_books b
+    where b.actor_id = held.actor_id and b.id <> held.id and not b.undone and b.spells ? id_said
+  ) then
+    update public.spell_books b set spells = b.spells - id_said where b.id = held.id;
+  else
+    update public.actors a set spell_book = a.spell_book - id_said where a.id = held.actor_id;
+  end if;
+  select b.* into held from public.spell_books b where b.id = held.id;
+  return held;
+end;
+$$;
+
 revoke execute on function private.entry_forms(uuid, text, text, text[]) from public, anon, authenticated;
 revoke execute on function private.entry_now(uuid, text, text, text[], jsonb) from public, anon, authenticated;
 revoke execute on function private.copy_rules(public.actors) from public, anon, authenticated;
+revoke execute on function private.power_of(uuid, text, integer) from public, anon, authenticated;
+revoke execute on function private.cast_statuses(uuid, uuid, text, text[], uuid[], text, text, jsonb, boolean) from public, anon, authenticated;
+revoke execute on function public.take_spell_from_book(uuid, text) from public, anon;
+grant execute on function public.take_spell_from_book(uuid, text) to authenticated, service_role;
