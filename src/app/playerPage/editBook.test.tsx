@@ -388,19 +388,21 @@ describe('Edit, the parts saved at once (#1845)', () => {
     expect(Object.hasOwn(fields(), 'saveMire')).toBe(false);
   });
 
-  // Purpose: a skill's figure reads as the sheet writes it, before and after a step, and the number is what is kept.
-  it('steps a skill in the sheet’s own words', async () => {
+  // Purpose: a skill's figure reads as a percent, as the rest of the tab says it (99-P4), before and after a step, and
+  // the pack's own number is what is kept.
+  it('steps a skill as a percent, and keeps the pack’s number', async () => {
     await setUp();
     const user = await asSam();
     const edit = await openEdit(user);
     await user.click(edit.getByRole('button', { name: 'Figures' }));
     const before = figure('Hark')!;
-    expect(before).toMatch(/^\d\+ on d6$/);
+    const percentAt = (target: number) => `${Math.round(((7 - target) * 100) / 6)}%`;
+    const from = [2, 3, 4, 5, 6].find((target) => percentAt(target) === before)!;
+    expect(from).toBeDefined();
     await user.click(edit.getByRole('button', { name: 'Less Hark' }));
-    const after = Number(before[0]) - 1;
-    expect(figure('Hark')).toBe(`was ${before} ${after}+ on d6`);
+    expect(figure('Hark')).toBe(`was ${before} ${percentAt(from - 1)}`);
     await done(user);
-    expect(fields().hark).toBe(after);
+    expect(fields().hark).toBe(from - 1);
   });
 
   // Purpose: an armour class set by hand hides what this field holds, so the box says what the sheet shows.

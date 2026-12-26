@@ -179,7 +179,7 @@ function useLeftPowers({ db, user, spells, abilities, moves }: Props & { moves: 
             source: (ofBook && abilities.source(ofBook, power.page ?? '')) || '',
           }}
           uses={{ left: power.uses - spentOf(power), times: power.uses }}
-          star={<EntryPinStar db={db} user={user} character={character} name={power.name} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} />}
+          star={<EntryPinStar db={db} user={user} character={character} name={power.name} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} plain />}
           {...(power.roll
             ? {
                 roll: (

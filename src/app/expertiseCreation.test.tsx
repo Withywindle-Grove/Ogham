@@ -276,7 +276,7 @@ describe('To finish after a level (ex-5, X5)', () => {
     });
     await user.click(within(step).getByRole('button', { name: 'Done' }));
     await screen.findByText('Expertise: Work locks 3-in-6.');
-    expect(moth.notes).toBe('Fond of eels.');
+    // The look-up comes at the tap (`undoLatest`), so the other character's change lands then.
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(row.expertise).toEqual({ SW: 1, SS: 1, WL: 1 }));
     expect(moth.notes).toBe('Fond of eels.');

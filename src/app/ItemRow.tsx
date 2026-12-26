@@ -28,7 +28,7 @@ import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { RowList, Spark } from '../ui/parts.tsx';
-import { Embers } from '../ui/Embers.tsx';
+import { Embers, embersAsCounts } from '../ui/Embers.tsx';
 import { ItemSheet, useItemSheetState } from './ItemSheet.tsx';
 import type { ItemPopUpPart } from './ItemPopUp.tsx';
 import { usePlayerView } from './playerView.ts';
@@ -400,7 +400,9 @@ export function ItemRow({
       ...(placeRow ? { look: icon === 'crystal-wand' ? ('spell' as const) : asWeapon ? ('weapon' as const) : ('item' as const) } : {}),
       left: said && (
         <>
-          {chargeMarks && <Embers left={chargeMarks.left} spent={chargeMarks.spent} kind="plain" />} {said}
+          {chargeMarks && <Embers left={chargeMarks.left} spent={chargeMarks.spent} kind="plain" />}
+          {/* Past five the marks end in a figure ("×999"), which must not run into the words' own (PR 2201's review). */}
+          {chargeMarks && embersAsCounts(chargeMarks.left + chargeMarks.spent) && <span aria-hidden="true">,</span>} {said}
         </>
       ),
       act: placeRow?.stash ? null : own,

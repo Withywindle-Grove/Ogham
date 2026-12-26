@@ -2,7 +2,7 @@
 // scenario is the leak: a player is never told that there was a note, nor what the GM did with it. The rest: what makes
 // a note and what doesn't, its ✕ and Undo, and the note's own Undo, which takes back what is left. Every name is invented.
 import { expect } from 'vitest';
-import { reviewCharacter } from '../../modules/characters/commands.ts';
+import { deleteCharacter, reviewCharacter, type Approval, type CharacterRef } from '../../modules/characters/commands.ts';
 import { loadAddedNotes, putAddedAway, takeBackAdded, type AddedNote } from '../../modules/inventory/addedNotes.ts';
 import { addItem, approveItem, moveItem, type CarrierRef, type HowGot, type InventoryLine } from '../../modules/inventory/inventory.ts';
 import { addCoin, giveCoin, spendCoin, type PurseRef } from '../../modules/inventory/purse.ts';
@@ -13,6 +13,8 @@ import type { CampaignHandle, CharacterHandle } from './sceneBuilder.ts';
 import { logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261229000060_plt10_1825_players_add_coin_and_items.sql';
+/** The fix round of the tab's review (PR 2201): what is made on a character not approved yet. */
+const FIXES = 'supabase/migrations/20261230000120_ptb_2201_review_fixes.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/plt10-1825-added-notes.test.ts' });
 
 interface Camp {
@@ -59,6 +61,14 @@ const holds = async (ctx: ScenarioContext, c: CharacterHandle) => (await ctx.sto
 const herons = async (ctx: ScenarioContext, c: CharacterHandle) => ((await ctx.stored('purses', { actor_id: c.id }))[0]?.coins as Record<string, number> | undefined)?.heron ?? 0;
 const undoLine = async (ctx: ScenarioContext, m: Camp, who: Who, table: string, id: string, type: string) => ctx.undo(who, { campaignId: m.campaign.id, eventId: await newestLine(ctx, { campaignId: m.campaign.id, table, id }, type) });
 const moved = (line: InventoryLine, from: CarrierRef, to: CarrierRef, qty: number) => ({ line: { id: line.id, carrier: from }, to, qty, of: line.qty });
+/** Moss, another character of Player A's, that waits for the GM. */
+const newcomer = (ctx: ScenarioContext, m: Camp) => ctx.build.character(m.campaign, { owner: 'playerA', name: 'Moss of the Eel Weir', approval: 'pending' });
+const refOf = (c: CharacterHandle, approval: Approval): CharacterRef => ({ id: c.id, campaignId: c.campaignId, ownerType: 'user', ownerUserId: c.ownerId, approval, archived: false });
+const approve = (ctx: ScenarioContext, c: CharacterHandle) => ctx.as('gm', reviewCharacter, { character: refOf(c, 'pending'), decision: 'approved' });
+const stashOf = async (ctx: ScenarioContext, m: Camp): Promise<CarrierRef> => {
+  const [stash] = await ctx.stored('locations', { campaign_id: m.campaign.id, kind: 'stash' });
+  return { campaignId: m.campaign.id, actorId: null, locationId: String(stash!.id), ownerUserId: null, archived: false };
+};
 
 export const scenarios: Scenario[] = [
   {
@@ -192,11 +202,61 @@ export const scenarios: Scenario[] = [
       await add(ctx, 'gm', on(m.wren), 'Horn lantern');
       await coin(ctx, 'gm', m.ash, 9);
       await ctx.as('playerB', giveCoin, { from: purse(m.ash), to: purse(m.wren), coins: { heron: 3 } });
-      const moss = await ctx.build.character(m.campaign, { owner: 'playerA', name: 'Moss of the Eel Weir', approval: 'pending' });
+      const moss = await newcomer(ctx, m);
       expect((await add(ctx, 'playerA', on(moss), 'Carved whistle')).approval).toBe('approved');
-      await ctx.as('gm', reviewCharacter, { character: { id: moss.id, campaignId: m.campaign.id, ownerType: 'user', ownerUserId: moss.ownerId, approval: 'pending', archived: false }, decision: 'approved' });
+      await approve(ctx, moss);
       expect(await notes(ctx, m), `(${ctx.side})`).toEqual([]);
       expect(await holds(ctx, m.wren)).toContainEqual(['Reed arrow', 4]);
+    },
+  },
+  {
+    // Purpose: a one-off made on a character the GM has not approved counts at once when its player moves it into play, so
+    // the GM reads it then, where it landed: whole on another character or in the stash, or only the part that moved. A
+    // move undone, and a move by the GM, leave no note. A thing of the setting's is not named (see the ruling).
+    says: 'a one-off made on a character not approved yet is in the note once its player moves it into play',
+    mirrors: { rule: `private.player_adds in ${FIXES}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const m = await atCamp(ctx);
+      const moss = await newcomer(ctx, m);
+      const whistle = await add(ctx, 'playerA', on(moss), 'Carved whistle');
+      const candles = await add(ctx, 'playerA', on(moss), 'Tallow candle', { qty: 5 });
+      const lamp = await add(ctx, 'gm', on(moss), 'Moth lamp');
+      const idol = await add(ctx, 'playerA', on(moss), 'Mossy idol');
+      expect(await notes(ctx, m), `still with the newcomer (${ctx.side})`).toEqual([]);
+
+      const stash = await stashOf(ctx, m);
+      await ctx.as('playerA', moveItem, moved(whistle, on(moss), on(m.wren), 1));
+      await ctx.as('playerA', moveItem, moved(candles, on(moss), stash, 2));
+      await ctx.as('playerA', moveItem, moved(lamp, on(moss), on(m.wren), 1));
+      await ctx.as('gm', moveItem, moved(idol, on(moss), on(m.wren), 1));
+      const [mine] = await notes(ctx, m);
+      expect(mine!.things.map((t) => [t.what, t.qty, t.actorId, t.locationId]), `(${ctx.side})`).toEqual([['Carved whistle', 1, m.wren.id, null], ['Tallow candle', 2, null, stash.locationId]]);
+
+      await undoLine(ctx, m, 'playerA', 'inventory_lines', whistle.id, 'inventory.move');
+      expect(said(await notes(ctx, m)), `the move undone (${ctx.side})`).toEqual([[['item', 'Tallow candle', 2]]]);
+      // What stays on the newcomer comes in with the approval; what left before it stays in the note.
+      await approve(ctx, moss);
+      expect(said(await notes(ctx, m)), `approved since (${ctx.side})`).toEqual([[['item', 'Tallow candle', 2]]]);
+      await ctx.as('playerA', moveItem, moved(whistle, on(moss), on(m.wren), 1));
+      expect(said(await notes(ctx, m)), `moved after the approval (${ctx.side})`).toEqual([[['item', 'Tallow candle', 2]]]);
+    },
+  },
+  {
+    // Purpose: the ✕ and the note's Undo are right for such a thing. A note put away between the add and the move does not
+    // hide it; the Undo takes it from where it landed, also once the character it was made on is deleted.
+    says: "a one-off moved into play is in a new note after ✕, and the note's Undo takes it back from where it landed",
+    mirrors: { rule: `private.player_adds in ${FIXES}; public.take_back_added in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const m = await atCamp(ctx);
+      const moss = await newcomer(ctx, m);
+      const candles = await add(ctx, 'playerA', on(moss), 'Tallow candle', { qty: 5 });
+      await coin(ctx, 'playerA', m.wren, 3);
+      await ctx.as('gm', putAddedAway, await at(ctx, m));
+      await ctx.as('playerA', moveItem, moved(candles, on(moss), on(m.wren), 2));
+      await ctx.as('playerA', deleteCharacter, { character: refOf(moss, 'pending') });
+      expect(said(await notes(ctx, m)), `(${ctx.side})`).toEqual([[['item', 'Tallow candle', 2]]]);
+      expect(await ctx.as('gm', takeBackAdded, await at(ctx, m)), `(${ctx.side})`).toEqual([{ kind: 'item', what: 'Tallow candle', added: 2, back: 2 }]);
+      expect([await holds(ctx, m.wren), await notes(ctx, m), await herons(ctx, m.wren)], `(${ctx.side})`).toEqual([[], [], 3]);
     },
   },
   {

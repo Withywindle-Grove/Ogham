@@ -4,7 +4,7 @@
 // database's functions (supabase/migrations/…_dec_6b_purse_commands.sql), which check who is asking, keep every
 // purse at zero or more, and log each change (Undo puts it back while nothing has changed since).
 //   purse.add     the GM gives coin to a character's purse or the stash; a player adds coin to their own approved
-//                 character's (PLT10, #1825), and the GM gets a note (addedNotes.ts)
+//                 character's while it lives (PLT10, #1825), and the GM gets a note (addedNotes.ts)
 //   purse.remove  the GM takes coin from either, out of play
 //   purse.spend   a player spends from their own character's purse (it leaves play; a few words on what for)
 //   purse.give    a player gives from their own character's purse to another character or to the stash; the GM from

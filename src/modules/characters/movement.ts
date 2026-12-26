@@ -11,6 +11,9 @@ import { possessive } from '../../core/nameWords.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** A breakdown line's figures from 1,000 up with their comma, as the tile writes them (99-Q2). */
+export const withCommas = (line: string): string => line.replace(/(?<![\d.,])\d{4,}(?!\d)/g, (figure) => figure.replace(/\B(?=(\d{3})+$)/g, ','));
+
 /** One movement figure: its fill name ("movement.exploration"), the pack's word for it, its value and its breakdown. */
 export interface MovementRow {
   key: string;
@@ -146,7 +149,8 @@ export function movementOf(input: {
   const more = [...figures.keys()].filter((mode) => !used.has(mode)).map((mode) => modeRow(mode, plainName(mode)));
   // Speed's breakdown lists the folded figures (sr-1: "Running 120 · Swimming 20 · …", one tap away).
   if (more.length > 0) rows[0] = { ...rows[0]!, lines: [...rows[0]!.lines, ...more.map((m) => `${m.label}: ${m.value}.`)] };
-  return { speed: figureSpeed, unit: handSpeed === null && typeof input.load?.speed === 'number' ? (input.load.unit ?? '') : '', rows, more };
+  const said = (row: MovementRow) => ({ ...row, lines: row.lines.map(withCommas) });
+  return { speed: figureSpeed, unit: handSpeed === null && typeof input.load?.speed === 'number' ? (input.load.unit ?? '') : '', rows: rows.map(said), more: more.map(said) };
 }
 
 /** Whether a field holds a movement figure: its fill is `movement` or `movement.<mode>` (the Movement section's own). */

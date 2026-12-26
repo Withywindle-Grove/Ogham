@@ -539,7 +539,7 @@ export function ItemSheet(props: ItemSheetProps) {
     void run(() => runCommand(registry, db, user, pinItem, { line: ref, pinned: !line.pinned }), true);
   }
   // The star in the head (plan C; tfh-4): on every thing that a character carries, a weapon in hand too.
-  const star = !!carrier.actorId && may && !waiting ? <PinStar pinned={line.pinned} onToggle={togglePin} /> : undefined;
+  const star = !!carrier.actorId && may && !waiting ? <PinStar pinned={line.pinned} onToggle={togglePin} plain /> : undefined;
   const source = packShortName ? sourceLine(line.details.source, packShortName, () => undefined, undefined, sourceTitles) : null;
   /**
    * A tap on a Move to place (pt-8): the place it is in does nothing; one that cannot take it says why in the pop-up from

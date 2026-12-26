@@ -387,7 +387,7 @@ export function ExpertisePopUp({
     // The pop-up closes, so the points leave the view: the toast with Undo stays (92-9).
     onClose();
     onSaved();
-    void pointsToast(toast, { db, user, campaignId: character.campaignId, command: 'character.edit', target: saved.target, text: doneWords(setup, expertise, next), onUndone: onSaved });
+    pointsToast(toast, { db, user, campaignId: character.campaignId, command: 'character.edit', target: saved.target, text: doneWords(setup, expertise, next), onUndone: onSaved });
     return true;
   }
   const afterApproval = who.approved && !who.gm;

@@ -3,7 +3,8 @@
 // what the database refuses past the app, and what the log's line keeps. Invented names and coins.
 //   Purpose:
 //   1. A player adds coin only to the purse of their own approved character in play: not the stash, a hireling's, a
-//      waiting character's, an archived one's or another player's.
+//      waiting character's, an archived one's or another player's. A dead one's refuses too, and says why (#1870) to its
+//      player and the GM alone: who may not add coin there learns nothing of the character.
 //   2. The same take-back sent again, or two sent at once, takes the coin once and answers the same.
 //   3. Two devices that put the same note away make one mark.
 //   4. Nobody writes the marks table past its functions, the GM included; a mark is never changed.
@@ -58,6 +59,13 @@ describe('what a player adds, on the database', () => {
     ];
     for (const actor of others) expect((await add(world.playerA, actor, { heron: 1 })).error?.code, String(actor)).toBe('42501');
     expect((await add(world.outsider, mine, { heron: 1 })).error?.code).toBe('42501');
+  });
+
+  it('refuses coin to a dead character: its player and the GM hear why, anyone else hears only that they may not', async () => {
+    const fern = await character({ status: 'dead' });
+    for (const person of [world.playerA, world.gm]) expect((await add(person, fern, { heron: 1 })).error?.message).toBe("Fern is dead and can't carry anything.");
+    for (const person of [world.playerB, world.outsider]) expect((await add(person, fern, { heron: 1 })).error).toMatchObject({ code: '42501', message: "You don't have permission to do that." });
+    expect(await herons(fern)).toBe(0);
   });
 
   it('takes back once: the same request again, and two at once, answer without a second change', async () => {

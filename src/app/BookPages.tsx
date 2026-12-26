@@ -4,7 +4,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { ABILITY_ROLL_LINE, AbilityRollWords } from '../ui/AbilityRoll.tsx';
-import { BookBody, type EntrySection } from '../ui/creation.tsx';
+import { BookBody, WholeOdds, type EntrySection } from '../ui/creation.tsx';
 import { skillLines, type SkillRoll } from '../modules/characters/explain.ts';
 import type { ValueEntry } from '../modules/characters/listEntries.ts';
 import type { Skill } from '../modules/characters/play.ts';
@@ -64,7 +64,7 @@ export function SkillPage({
   source: string | null;
 }) {
   // The percentage above is itself the roll of a skill on d100; one with no chance says its odds where it has them.
-  const how = roll ? <SkillRollLine roll={roll} /> : skill.chance ? null : skill.odds;
+  const how = roll ? <SkillRollLine roll={roll} /> : skill.chance || !skill.odds ? null : <WholeOdds text={skill.odds} />;
   // Its top line stands above as the percentage; what follows it says whether the GM rolls.
   const [, ...who] = skillLines(skill, roll);
   const headings: EntrySection[] = [

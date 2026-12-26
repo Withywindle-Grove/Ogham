@@ -28,7 +28,7 @@ const LATEST = "That's changed since. Here's the latest.";
 const names = { WL: 'Wick lore', SB: 'Soft boots', RC: 'Reed climbing' };
 const POINTS = { atStart: 3, perLevel: 1, base: 1, best: 3, name: 'Knack' };
 
-/** Five classes: points by the class's own option, by a patch, downward, none, and by an option the database can't be sure of. */
+/** Five classes: points by the class's own option, by a patch, downward, none, and by an option that needs another one. */
 function knackPack() {
   const read = readPackJson(JSON.stringify({
     format: 'tabletop-pack', formatVersion: 2,
@@ -46,6 +46,17 @@ function knackPack() {
       { id: 'odd-one', name: 'Odd one', skills: { die: 'd6', rollMode: 'x-in-6', names }, byOption: { 'odd-knacks=on': { skills: { points: POINTS } } } },
     ],
     patches: [{ id: 'ferrier-knacks', name: 'Ferrier knacks', byOption: 'knacks=on', match: { kind: 'class', ids: ['ferrier'] }, change: { 'skills.points': POINTS } }],
+  }));
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+
+/** A second pack with an option of the same id as the first's, off where that one is on. */
+function otherKnacks() {
+  const read = readPackJson(JSON.stringify({
+    format: 'tabletop-pack', formatVersion: 2,
+    meta: { id: 'wick-notes', name: 'Wick notes', version: '1.0.0', kind: 'setting' },
+    options: [{ id: 'odd-knacks', name: 'Odd knacks', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] }],
   }));
   if (!read.ok) throw new Error(read.message);
   return read.pack;
@@ -147,12 +158,24 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    // Purpose: where the database can't tell whether an option is on, a move is not refused for that doubt, and still makes
-    // no point.
+    // Purpose: an option that needs another one is read as the app reads it, so its class has the points it gives.
+    says: 'a class whose points hang on an option that needs another one has those points, and no more',
+    mirrors: mirrors('private.points_problem (private.entry_now, private.choice_key_on)'),
+    async run(ctx) {
+      const d = await desk(ctx, 'odd-one', { WL: 2 });
+      expect(await d.why({ WL: 2, SB: 2 }), `a fourth point (${ctx.side})`).toBe(TOO_MANY);
+      expect(await d.why({ WL: 2, SB: 1 }), `a third point (${ctx.side})`).toBeNull();
+    },
+  },
+  {
+    // Purpose: where the database can't tell whether an option is on (two attached packs have one of its id, and disagree),
+    // a move is not refused for that doubt, and still makes no point.
     says: "a class whose points hang on an option the database can't be sure of moves points, and gains none",
     mirrors: mirrors('private.points_problem (private.entry_now, sure)'),
     async run(ctx) {
       const d = await desk(ctx, 'odd-one', { WL: 2 });
+      const packId = await ctx.as('gm', importPack, { pack: otherKnacks() });
+      await ctx.as('gm', attachPack, { campaignId: d.campaignId, packId });
       expect(await d.why({ WL: 1, SB: 1 }), `(${ctx.side})`).toBeNull();
       expect(await d.why({ WL: 2, SB: 1 }), `a third point (${ctx.side})`).toBe(TOO_MANY);
     },

@@ -144,7 +144,7 @@ const asRecord = (value: unknown): Record<string, unknown> => (typeof value === 
 /** A character's saved values for the fields left off a form (`off`), to send back unchanged so they stay saved (of-9, cs-3). */
 const keptValues = (fields: unknown, off: ReadonlySet<string> | undefined): Record<string, FieldValue> =>
   off && off.size > 0 ? (Object.fromEntries(Object.entries(asRecord(fields)).filter(([key, value]) => off.has(key) && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'))) as Record<string, FieldValue>) : {};
-const refOf = (c: MyCharacter): CharacterRef => ({ id: c.id, campaignId: c.campaignId, ownerType: c.ownerType, ownerUserId: c.ownerUserId, approval: c.approval, archived: c.archived });
+const refOf = (c: MyCharacter): CharacterRef => ({ id: c.id, campaignId: c.campaignId, ownerType: c.ownerType, ownerUserId: c.ownerUserId, approval: c.approval, archived: c.archived, ...(c.dead ? { dead: true } : {}) });
 /** What a race or class change clears (cf-7), said in the toast with Undo. */
 const CLEARED_WORDS = 'the spells, gear, languages, weapon skills and traits after it are cleared';
 /** A class change also clears the hit points (ruled B, amended 2026-11-02: the hit die is the class's). */

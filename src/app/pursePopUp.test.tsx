@@ -226,6 +226,16 @@ describe('what can’t be done (the built words)', () => {
     expect(coinsOf(brannoch)).toEqual({ heron: 999 });
   });
 
+  // Purpose 3 (#1870, #1880): the player of a dead character who taps Gain reads why, not that they may not.
+  it('Gain for a dead character says that the character is dead', async () => {
+    const user = await open('one');
+    world.tables.actors.find((a) => a.id === brannoch)!.status = 'dead';
+    await user.type(box('herons'), '5');
+    await press(user, 'Gain');
+    expect((await screen.findByRole('alert')).textContent).toBe("Brannoch Fenward is dead and can't carry anything.");
+    expect(coinsOf(brannoch)).toEqual({ heron: 999 });
+  });
+
   // Purpose 3: coin that another device spent meanwhile: Give's refusal brings the boxes back with the words.
   it('Give refused by the database comes back to the boxes', async () => {
     const user = await open();
