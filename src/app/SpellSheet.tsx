@@ -58,6 +58,7 @@ function CastSheet({
   opening = [],
   facts,
   blocks,
+  results = [],
   source,
   children,
   foot,
@@ -76,6 +77,8 @@ function CastSheet({
   opening?: readonly RuleBlock[] | undefined;
   facts: readonly Fact[];
   blocks: readonly RuleBlock[];
+  /** What its roll gives, a line each, under its words (104-E3); no special case, so with no pointer. */
+  results?: readonly RuleBlock[] | undefined;
   source: string;
   children?: ReactNode;
   foot?: ReactNode;
@@ -106,9 +109,10 @@ function CastSheet({
           </p>
         )}
         {roll}
-        {opening.length > 0 && <RuleText blocks={opening} />}
+        {opening.length > 0 && <RuleText marked blocks={opening} />}
         <Facts facts={facts} />
-        {blocks.length > 0 && <RuleText blocks={blocks} />}
+        {blocks.length > 0 && <RuleText marked blocks={blocks} />}
+        {results.length > 0 && <RuleText blocks={results} />}
         {opening.length === 0 && facts.length === 0 && blocks.length === 0 && !roll && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
         {children}
         {source && <p className="book-source">{source}</p>}
@@ -196,7 +200,7 @@ export function SpellSheet({
       kind={cast?.kind ?? null}
       castings={cast?.castings ?? null}
       countInWords={countInWords}
-      star={<EntryPinStar db={db} user={user} character={character} name={choice.name} kind="spell" pinKey={spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} />}
+      star={<EntryPinStar db={db} user={user} character={character} name={choice.name} kind="spell" pinKey={spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} plain />}
       facts={first.facts}
       blocks={first.blocks}
       source={described.source}
@@ -207,7 +211,7 @@ export function SpellSheet({
         <>
           <h3 className="book-subhead">{secondShown.heading}</h3>
           <Facts facts={secondShown.facts} />
-          {secondShown.blocks.length > 0 && <RuleText blocks={secondShown.blocks} />}
+          {secondShown.blocks.length > 0 && <RuleText marked blocks={secondShown.blocks} />}
         </>
       )}
       {facts.castingNeeds && (
@@ -234,6 +238,8 @@ export interface PowerEntry {
   opening?: readonly RuleBlock[];
   facts: readonly Fact[];
   blocks: readonly RuleBlock[];
+  /** What its roll gives, a line each, after its words. */
+  results?: readonly RuleBlock[];
   source: string;
 }
 
@@ -280,6 +286,7 @@ export function PowerSheet({
       opening={power.opening}
       facts={power.facts}
       blocks={power.blocks}
+      results={power.results}
       source={power.source}
       onClose={onClose}
       foot={(uses || act) && <StackedButton icon={icon} label={label} variant="primary" aria-label={`${label} ${power.name}`} onClick={onUse} />}

@@ -7,7 +7,7 @@
 //   1. A spell's first row is its icon, its name and its embers right after the name; the count is not written; Cast is
 //      the one accent, at the right of the foot.
 //   2. A spell with two ways shows the reversed form's own words, says what casting needs, and has two buttons, the
-//      spell's own at the right.
+//      spell's own at the right. A special case in its words ("Breaking free.") has the book's red pointer.
 //   3. Two long names wrap inside their buttons, never past the pop-up's edge.
 //   4. From the spell list in Spellcasting the same spell is only to read: no embers and no Cast.
 //   5. A power has the same pop-up with Use; with none left Use says why; with no limit it has no embers and no Use.
@@ -124,6 +124,15 @@ for (const size of SIZES) {
         await expect(sheet.locator('.cast-sheet__fact')).toHaveText([/^Duration 2 rounds$/, /^Range 70 ft$/, /^Save spells$/, /^Range 30 ft$/, /^To cast Speak the words aloud/]);
         await expect(sheet.getByRole('heading', { name: 'Reversed: Mire release' })).toBeVisible();
         await expect(sheet.getByText('The mud lets go of one creature it holds.')).toBeVisible();
+        const [pointer, red] = await sheet.locator('.rule-text__p').filter({ hasText: 'Breaking free.' }).evaluate((el) => {
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--book-label)';
+          el.append(probe);
+          const label = getComputedStyle(probe).color;
+          probe.remove();
+          return [getComputedStyle(el, '::before').backgroundColor, label];
+        });
+        expect(pointer, 'the special case has the book’s red pointer').toBe(red);
         await expect(sheet.getByText('Fen rules p. 12', { exact: true })).toBeVisible();
         await expect(inFoot(sheet)).toHaveText(['Mire release', 'Mire grip']);
         await footAtRight(sheet);

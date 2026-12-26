@@ -12,6 +12,8 @@
 //      that downtime is not in the app yet.
 //   8. A book of 40 spells scrolls under the ✕, which stays in view.
 //   9. With no book at hand, and with the only book full, the roll says why it can't copy, in the screen.
+//   10. In the GM's view the list shows that it still reads what the character carries, and says so when it can't, with
+//      Try again.
 //   Each: 44 px targets, nothing past the screen, and the layout and accessibility checks find nothing.
 // Named pictures go to test-results/layout-screens (999-*), beside the approved frames.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -216,6 +218,41 @@ for (const { width, height } of SIZES.filter((s) => s.width === 1180 || s.width 
       await expect(page.getByText('Mossy ledger is full')).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: `test-results/layout-screens/999-book-full-${width}-light.png`, animations: 'disabled' });
     });
+
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`9. Copied, with every book full (${width}, ${scheme})`, async ({ page }) => {
+        const full = await openRoll(page, scheme, '1&bookRule=roll&copy=1', 'Word of the heron');
+        await full.getByRole('button', { name: 'Copied' }).click();
+        const tip = page.getByRole('status').filter({ hasText: 'No room in your spell books' });
+        await expect(tip).toContainText('Each one is full at level 1.');
+        await expect(tip).toBeInViewport({ ratio: 1 });
+        await waitForSettled(page, 'why it can’t copy');
+        await sound(page, full);
+        await page.screenshot({ path: `test-results/layout-screens/999-no-room-${width}-${scheme}.png`, animations: 'disabled' });
+      });
+
+      for (const [flag, name] of [['linesSlow', 'reading'], ['lines', 'unread']] as const) {
+        test(`10. the GM's view, what the character carries: ${name} (${width}, ${scheme})`, async ({ page }) => {
+          if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
+          await page.goto(`/layout.html?as=gm&magic=1&embers=arcane&magicTab=1&books=2&bookRule=roll&copy=1&unread=${flag}`);
+          await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+          await openTab(page, 'Players');
+          await page.getByRole('button', { name: /^Open Wren.*magic$/ }).click();
+          await page.getByRole('button', { name: /^Grimoire/ }).click();
+          await page.getByRole('dialog', { name: 'Spell books' }).getByRole('button', { name: 'Copy a spell' }).click();
+          const list = listOf(page);
+          const said = name === 'unread' ? list.getByText('Couldn’t read what you carry.') : list.getByRole('status', { name: 'Loading what you carry' });
+          await expect(said).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+          if (name === 'unread') await waitForSettled(page, 'the list that can’t be read');
+          await expect(list.getByRole('button', { name: 'Try again' })).toHaveCount(name === 'unread' ? 1 : 0);
+          const [words, close] = [await boxOf(said), await boxOf(list.getByRole('button', { name: 'Close' }))];
+          expect(words.y >= close.y + close.height || words.x + words.width <= close.x, 'clear of the ✕').toBe(true);
+          await sound(page, list);
+          await page.screenshot({ path: `test-results/layout-screens/999-${name}-${width}-${scheme}.png`, animations: 'disabled' });
+        });
+      }
+    }
 
     test(`8. a book of 40 spells (${width})`, async ({ page }) => {
       const list = await openList(page, 'light', '2&copy=many');

@@ -1,5 +1,6 @@
 // The Player tab's pinned spells At hand, one block each (Player sitting piece 2; frame M4g), read from the Magic tab's
 // rows (magicView.ts's `magicTabLevels`). Moved out of magicView.ts by MP-2 (#990) to keep each file at 400 lines (cs-10).
+import { heldBack, type Withheld } from './magicTabView.ts';
 import { magicTabLevels, type TabCantrips } from './magicView.ts';
 import { livePins, type CharacterPlay, type Pin } from './playState.ts';
 
@@ -21,6 +22,8 @@ export type PinnedSpellBlock =
       castLevel: number | null;
       /** The level the patron withholds, when Cast has only withheld ones to spend (#1005). */
       withheld?: number;
+      /** Cast has a casting to spend, but the patron's standing is not known: it says so, and spends nothing. */
+      unread?: true;
       /** The casting Cast spends is memorised the reversed way (MP-2): the cast passes it on. */
       castReversed?: true;
       usesPerDay?: number; atWill?: true; // a glimmer's uses a day, passed on with its cast (MG3, SB-5); none: atWill, no count (M6)
@@ -31,7 +34,7 @@ export type PinnedSpellBlock =
  * live while the spell is ready today or `inBook` says the caster has it; a pin whose spell has left the book is
  * ignored, and stays stored. A spell ready at two levels is one block counting both; read as on the Magic tab (MG3).
  */
-export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, inBook: (spell: string) => boolean, cantrips: TabCantrips | null = null, withheld: ReadonlySet<number> = new Set()): PinnedSpellBlock[] {
+export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, inBook: (spell: string) => boolean, cantrips: TabCantrips | null = null, withheld: Withheld = new Set()): PinnedSpellBlock[] {
   const levels = magicTabLevels(play, [], undefined, cantrips), ready = levels.flatMap((l) => l.rows);
   const live = livePins(pins, { spell: (key) => inBook(key) || ready.some((r) => r.spell === key), trait: () => false });
   return live.map(({ key }): PinnedSpellBlock => {
@@ -41,8 +44,9 @@ export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay
     const times = rows.reduce((n, r) => n + r.times, 0);
     const left = rows.reduce((n, r) => n + r.left, 0);
     // The Magic tab's rows: a withheld one casts nothing, and says so before "none left".
-    const castRow = rows.find((r) => r.offersCast && !withheld.has(r.level));
-    const kept = castRow ? undefined : rows.find((r) => withheld.has(r.level))?.level;
-    return { spell: key, ready: true, level: first.level, times, left, castLevel: castRow?.level ?? null, ...(kept !== undefined ? { withheld: kept } : {}), ...(castRow?.reversed ? { castReversed: true as const } : {}), ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}), ...(levels.some((l) => l.group === 'always' && l.rows.some((r) => r.spell === key && r.usesPerDay === undefined)) ? { atWill: true as const } : {}) };
+    const castRow = rows.find((r) => r.offersCast && !heldBack(r, withheld));
+    const kept = castRow ? undefined : rows.find((r) => heldBack(r, withheld) === 'withheld')?.level;
+    const unread = !castRow && rows.some((r) => r.offersCast && heldBack(r, withheld) === 'unread');
+    return { spell: key, ready: true, level: first.level, times, left, castLevel: castRow?.level ?? null, ...(kept !== undefined ? { withheld: kept } : {}), ...(unread ? { unread } : {}), ...(castRow?.reversed ? { castReversed: true as const } : {}), ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}), ...(levels.some((l) => l.group === 'always' && l.rows.some((r) => r.spell === key && r.usesPerDay === undefined)) ? { atWill: true as const } : {}) };
   });
 }

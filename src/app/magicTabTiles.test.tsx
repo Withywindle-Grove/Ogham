@@ -241,6 +241,27 @@ describe('the prepared spells (104-A1, A3, A5, B3)', () => {
     expect(list().getByRole('button', { name: 'Cast Glimmer' }).getAttribute('aria-disabled')).toBeNull();
   });
 
+  // Purpose (review of PR 2182, nit 5): while the patron's standing could not be read, the row stays as it is and Cast
+  // says why and spends nothing, on the tab and on the pinned spell; that tap reads it again, so the next one casts.
+  it('a standing that could not be read: Cast says so, reads again, and then casts', async () => {
+    world.failTable('patron_standings', 'Failed to fetch');
+    const user = await caster('divine');
+    const cast = () => list().getByRole('button', { name: 'Cast Glimmer' });
+    expect(cast().getAttribute('aria-disabled')).toBeNull();
+    await waitFor(async () => {
+      await user.click(cast());
+      expect(await said('Couldn’t read your patron’s favour.')).toBe('Couldn’t read your patron’s favour.Check your connection and try again.');
+    });
+    expect(castsStored()).toEqual({});
+    world.failTable('patron_standings', null);
+    await user.click(document.body);
+    await user.click(cast());
+    await waitFor(async () => {
+      await user.click(cast());
+      expect(castsStored()).toEqual({ '1:glimmer': 1 });
+    });
+  });
+
   it('nothing ready says so, in the words for this caster', async () => {
     await caster('arcane', { prepared: [] });
     expect(list().getByText('Nothing ready')).toBeTruthy();

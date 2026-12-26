@@ -733,7 +733,8 @@ if (magicFlag === '1' || magicFlag === 'empty') {
                 { p: 'The same spell may be held twice. It then fills two places.' },
                 { lead: 'When', text: 'After a night’s rest with no alarm' },
                 { lead: 'Needs', text: 'The spell book, and light to read by' },
-                { list: ['A lost book. The spells that are held stay until they are cast. No new ones are read.', 'A two-way spell. The witch chooses its turn when they read it.'] },
+                { lead: 'A lost book.', text: 'The spells that are held stay until they are cast. No new ones are read.' },
+                { lead: 'A two-way spell.', text: 'The witch chooses its turn when they read it.' },
                 { h: 'Praying for spells' },
                 { p: 'A Warden prays at first light, with a lit lamp and wet hands. The prayer takes one turn for each circle of prayers the Warden holds.' },
                 { lead: 'Needs', text: 'A flame and open water' },
@@ -748,6 +749,7 @@ if (magicFlag === '1' || magicFlag === 'empty') {
                 { p: 'The second spell waits until the first one is over.' },
                 { h: 'Spell books' },
                 { p: 'A book holds as many spells as its pages allow.' },
+                { list: ['A wet page is a lost spell.', 'A dry one may be read again.'] },
                 ...(messy
                   ? [
                       { h: 'Lanterns, wards and the turning of the restless dead who walk below the drowned abbey at the year’s end' },
@@ -4246,6 +4248,10 @@ if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchPara
 }
 
 if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') world.failTable('place_row_shows', 'Failed to fetch');
+
+// &unread=party|lines|linesSlow|standing (review of PR 2182; layoutUnread.ts).
+const unreadFlag = new URLSearchParams(window.location.search).get('unread');
+if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag);
 
 // &stillShown=1|many (#2083; layoutStillShown.ts).
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');

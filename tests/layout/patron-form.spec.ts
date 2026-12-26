@@ -98,6 +98,12 @@ for (const size of SIZES) {
         }
         const [book, close] = [(await form.getByRole('button', { name: /rule$/ }).boundingBox())!, (await form.getByRole('button', { name: 'Close' }).boundingBox())!];
         expect(book.x + book.width, 'the open book stands left of the ✕').toBeLessThanOrEqual(close.x + 0.5);
+        const last = form.getByRole('button', { name: 'Reduced spellcasting: Level 2 spells withheld' });
+        const under = await last.evaluate((el) => {
+          const box = el.closest('.gm-patron__box')!;
+          return box.getBoundingClientRect().bottom - parseFloat(getComputedStyle(box).paddingBlockEnd) - el.getBoundingClientRect().bottom;
+        });
+        expect(Math.abs(under), 'no empty band under the Penalty box’s last row').toBeLessThanOrEqual(1);
         await sound(page, form);
         await picture(page, size.width < 700 ? 'Q24' : 'F7');
       });

@@ -38,9 +38,10 @@ export interface MagicTabViewRow extends MagicTabRow {
   reverse: { name: string; at: ReverseAt } | null;
   /**
    * Why the row is grey: `withheld`, its level is one the patron's disfavour cuts to none; `spent`, no casting is left.
-   * Withheld comes first: a night's rest would not bring that spell back.
+   * Withheld comes first: a night's rest would not bring that spell back. `unread`: a casting is left, but the patron's
+   * standing is not known, so it may be withheld: the row keeps its look, and Cast says why.
    */
-  blocked: 'withheld' | 'spent' | null;
+  blocked: 'withheld' | 'spent' | 'unread' | null;
 }
 
 /** What turns the rest's tile red (mgt-33, mgt-45): a displeased patron, or a book that is lost or destroyed. */
@@ -85,7 +86,7 @@ export interface MagicTabViewInput {
   /** The character's creation record and the setting's patrons (`patronOf` reads them). */
   creation: unknown;
   patrons: readonly PatronEntry[];
-  /** The patron's standing: null or left out while it is not read, or unreadable. */
+  /** The patron's standing: null or left out while it is not read, or unreadable; no spell of the patron's is cast then. */
   standing?: Pick<PatronStanding, 'favoured' | 'spellsADay'> | null | undefined;
   /** A spell's pack data by id, or null when its pack is gone. */
   spellData: (spell: string) => Record<string, unknown> | null;
@@ -162,9 +163,23 @@ export function reversedForm(data: Record<string, unknown>, classKeys: readonly 
   };
 }
 
-/** The spell levels that the patron's disfavour cuts to none; the pinned spells read it too (#1005). */
-export const withheldLevels = (standing: MagicTabViewInput['standing']): ReadonlySet<number> =>
-  new Set(standing && !standing.favoured ? standing.spellsADay.filter((c) => c.count === 0).map((c) => c.level) : []);
+/** The spell levels that a caster's patron withholds; `unread` while the standing is not known. */
+export type Withheld = ReadonlySet<number> | 'unread';
+
+/** The spell levels that the patron's disfavour cuts to none: with no patron none, with its standing not known `unread`. */
+export const withheldLevels = (patron: Patron | null, standing: MagicTabViewInput['standing']): Withheld =>
+  !patron ? new Set() : !standing ? 'unread' : new Set(standing.favoured ? [] : standing.spellsADay.filter((c) => c.count === 0).map((c) => c.level));
+
+/** The patron whose standing decides what is cast: a divine caster's own. Null: nothing is withheld, and nothing read. */
+export const servedPatronOf = (klass: MagicTabViewInput['klass'], creation: unknown, patrons: readonly PatronEntry[]): Patron | null =>
+  castingKindOf(klass) === 'divine' ? patronOf(creation, patrons) : null;
+
+/**
+ * Whether the patron holds a row back: the one rule for the Magic tab, the pinned spells and the light ring. A power is
+ * not the patron's to withhold.
+ */
+export const heldBack = (row: Pick<MagicTabRow, 'level' | 'power'>, withheld: Withheld): 'withheld' | 'unread' | null =>
+  row.power ? null : withheld === 'unread' ? 'unread' : withheld.has(row.level) ? 'withheld' : null;
 
 /**
  * The whole page as data (MGT6): the casting kind, the tiles by character (the table in the rulings, mgt-42 to mgt-50)
@@ -176,17 +191,19 @@ export function magicTabView(input: MagicTabViewInput): MagicTabView {
   const slots = slotsOf(input.filled);
   const caster = isRecord(input.klass?.spellcasting) && slots.some((n) => n > 0);
   const standing = input.standing ?? null;
-  const withheld = withheldLevels(standing);
+  const served = servedPatronOf(input.klass, input.creation, input.patrons);
+  const withheld = withheldLevels(served, standing);
 
   const rows = magicTabLevels(input.play, slots, input.packSpells, input.cantrips).flatMap((l) =>
     l.rows.map((r): MagicTabViewRow => {
       const always = l.group === 'always';
+      const held = heldBack(r, withheld);
       return {
         ...r,
         always,
         embers: always && r.usesPerDay === undefined ? null : { left: r.left, spent: r.cast },
         reverse: r.power ? null : spellReverse(input.spellData(r.spell), input.classKeys, reverseAt),
-        blocked: !r.power && withheld.has(r.level) ? 'withheld' : r.offersCast ? null : 'spent',
+        blocked: held === 'withheld' ? held : r.offersCast ? held : 'spent',
       };
     }),
   );
@@ -195,7 +212,7 @@ export function magicTabView(input: MagicTabViewInput): MagicTabView {
   const own = caster || rows.some((r) => !r.power);
   // The activities of a class of powers, or of its own kind of magic, stand in Arcana; a divine one's in Divinity.
   const powers = rows.some((r) => r.power);
-  const patron = own && kind === 'divine' ? patronOf(input.creation, input.patrons) : null;
+  const patron = own ? served : null;
   const button = restSheetOf(input.klass);
   const states = booksOf(input.spellBook).map((book) => book.state);
   const book = kind !== 'arcane' ? null : states.includes('lost') ? 'lost' : states.includes('destroyed') ? 'destroyed' : null;

@@ -9,7 +9,8 @@
 //      In a row the star, the words, the embers and Cast stand in that order, none over another; the star and Cast are
 //      44 px targets, and every Cast is one size and in one column.
 //   3. A lost book, a displeased patron and a circle turn their tiles red, both of them, and only them.
-//   4. A grey row's Cast looks unavailable, and its pop-up says why, for none left and for a withheld level.
+//   4. A grey row's Cast looks unavailable, and its pop-up says why, for none left and for a withheld level. While the
+//      patron's standing can't be read the row is as ever, and its Cast says so.
 //   5. Long names, a word that cannot break, 999 castings, 30 spells, one spell and none stay inside the screen, with
 //      larger text too.
 //   6. Next rest, for a class with no casting kind, stands under the row.
@@ -172,6 +173,19 @@ for (const width of [1180, 375] as const) {
           await page.screenshot({ path: `test-results/layout-screens/2141-${name}-${width}-${scheme}.png`, animations: 'disabled' });
         });
       }
+
+      test(`4. a Cast while the patron's standing can't be read (${width}, ${scheme})`, async ({ page }) => {
+        await openMagic(page, scheme, 'embers=divine&magicPage=frame&unread=standing');
+        const cast = page.getByRole('button', { name: 'Cast Heron sight' });
+        await expect(cast).not.toHaveAttribute('aria-disabled', 'true');
+        await cast.click();
+        const why = page.locator('.button-tip');
+        for (const words of ['Couldn’t read your patron’s favour.', 'Check your connection and try again.']) await expect(why).toContainText(words);
+        await expect(why).toBeInViewport({ ratio: 1 });
+        await waitForSettled(page, 'the pop-up from Cast');
+        await sound(page);
+        await page.screenshot({ path: `test-results/layout-screens/2141-unread-${width}-${scheme}.png`, animations: 'disabled' });
+      });
 
       for (const spells of ['many', 'one', 'none'] as const) {
         test(`5. ${spells}: the list keeps its shape (${width}, ${scheme})`, async ({ page }) => {

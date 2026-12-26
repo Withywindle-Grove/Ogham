@@ -2674,6 +2674,16 @@ details[open] > summary > .disclosure::before {
   background: var(--selected);
 }
 
+/* Plain (page 104): a spell's and a power's star, in its row and its pop-up. */
+.pin-star--plain {
+  color: var(--muted);
+}
+
+.pin-star--plain[aria-pressed='true'] {
+  background: none;
+  color: var(--accent);
+}
+
 /* Pin moves (pg28-7; fx2-1 item 4, page 72, frame 72-B1): a pinned one's pop-up ends with one row over a hair rule,
    "Order in At hand" at its left and the up and down icon buttons at its right, 44 px squares 8 px apart. */
 .pin-moves {

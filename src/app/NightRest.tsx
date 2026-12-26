@@ -59,6 +59,7 @@ export async function loadRestCharacters(
   ids: readonly string[],
 ): Promise<Rester[] | null> {
   const actors = await loadRestActors(db, ids);
+  const spells = setting?.all.filter((e) => e.kind === "spell") ?? [];
   return (
     actors?.map((a) => {
       const figures = characterFigures(
@@ -90,7 +91,7 @@ export async function loadRestCharacters(
           limits: {
             cut: standingCut(a.standing),
             ...(casting?.type === "book"
-              ? { lost: lostBooksOf(a.spellBooks).lost }
+              ? { lost: lostBooksOf(a.spellBooks, spells).lost }
               : {}),
           },
           // The class's and kindred's powers, then the carried items' (RC-10, #988): their uses come back alike.

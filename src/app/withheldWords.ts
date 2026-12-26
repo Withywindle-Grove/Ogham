@@ -1,5 +1,6 @@
 // What a level that the patron withholds says (#2141, 104-A4), on the Magic tab and on the Player tab's pinned Cast
 // (#1005), so the two give one answer.
+import type { PatronStanding } from '../modules/characters/patronStanding.ts';
 import type { Patron } from '../modules/characters/patrons.ts';
 import { patronWordsOf } from '../modules/library/magicTabFields.ts';
 
@@ -16,3 +17,9 @@ export const withheldCastWords = (setting: Words, patron: Patron | null, level: 
   `Level ${level} spells are withheld.`,
   `They are ${withheldBy(setting, patron)} until you atone.`,
 ];
+
+/** Why no spell of the patron's is cast while its standing is not known: still being read (undefined), or not readable (null). */
+export const unreadCastWords = (setting: Words, patron: Patron | null, standing: PatronStanding | null | undefined): [title: string, why: string] =>
+  standing === undefined
+    ? [`Still reading your ${patronWordsOf(setting, patron).said}’s favour.`, 'Try again in a moment.']
+    : [`Couldn’t read your ${patronWordsOf(setting, patron).said}’s favour.`, 'Check your connection and try again.'];

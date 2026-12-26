@@ -11,7 +11,7 @@ import { reverseAtOf, spellReverse } from './magicTabView.ts';
 import { prepareView, type PrepareLevel, type PrepareStep } from './magicView.ts';
 import type { PatronStanding } from './patronStanding.ts';
 import type { CharacterPlay } from './playState.ts';
-import type { CantripGroup } from './firstSpells.ts';
+import { spellIdNow, type CantripGroup } from './firstSpells.ts';
 import { booksOf, spellsAtHand, spellsKnown } from './spellBook.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -112,14 +112,16 @@ export interface SpellSheetInput {
 /**
  * A book caster's lost books. `every`: all of them are lost or destroyed (false with no book). `lost`: whether a spell is out
  * of reach with them: it stands in no book at hand, or `every` is true. A spell that no book holds is not lost while a
- * book is at hand: the GM took it out.
+ * book is at hand: the GM took it out. A spell is known by the id it has now in the setting's `spells`, so one that was
+ * renamed after it was written in a book is the same spell (#365).
  */
-export function lostBooksOf(books: unknown): { every: boolean; lost: (spell: string) => boolean } {
-  const atHand = new Set(spellsAtHand(books));
-  const gone = new Set(spellsKnown(books).filter((spell) => !atHand.has(spell)));
+export function lostBooksOf(books: unknown, spells: Parameters<typeof spellIdNow>[0]): { every: boolean; lost: (spell: string) => boolean } {
+  const now = (spell: string) => spellIdNow(spells, spell);
+  const atHand = new Set(spellsAtHand(books).map(now));
+  const gone = new Set(spellsKnown(books).map(now).filter((spell) => !atHand.has(spell)));
   const all = booksOf(books);
   const every = all.length > 0 && all.every((book) => book.state !== null);
-  return { every, lost: (spell) => every || gone.has(spell) };
+  return { every, lost: (spell) => every || gone.has(now(spell)) };
 }
 
 /**

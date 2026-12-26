@@ -41,7 +41,7 @@ export function PowerSheetScene({ scene }: { scene: string }) {
         <PowerSheet
           power={power}
           uses={uses}
-          star={<PinStar pinned={pinned} onToggle={() => setPinned(!pinned)} />}
+          star={<PinStar pinned={pinned} onToggle={() => setPinned(!pinned)} plain />}
           onUse={() => blocked.explain(`Can't use ${power.name}`, 'None left today. It comes back after a night’s rest.', tappedButton())}
           onClose={() => undefined}
         />

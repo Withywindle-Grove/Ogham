@@ -5,7 +5,8 @@
 //      and not pressed; the long name wraps beside them, never under or over them.
 //   2. A tap pins the spell: the star is filled and pressed and glows once (class reveal-glow); no toast says so.
 //   3. Nothing spills sideways, and the page's layout and accessibility checks find nothing, pinned or not.
-import { expect, type Page } from '@playwright/test';
+//   4. Pinned, the star in the sheet's head is the accent red with no ground, as the row's is (104-B1).
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -28,7 +29,7 @@ async function openLongSpell(page: Page, scheme: 'light' | 'dark') {
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(scheme, () => {
-    test(`1-3. the Pin star beside ✕ on a spell's sheet, and a tap pins it (375 px, ${scheme})`, async ({ page }) => {
+    test(`1-4. the Pin star beside ✕ on a spell's sheet, and a tap pins it (375 px, ${scheme})`, async ({ page }) => {
       const sheet = await openLongSpell(page, scheme);
       const star = sheet.getByRole('button', { name: 'Pin to top' });
       const close = sheet.getByRole('button', { name: 'Close' });
@@ -50,6 +51,18 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(unpin).toHaveAttribute('aria-pressed', 'true');
       // No toast any more (#1337): the star glows once, then stays pressed.
       await expect(unpin).toHaveClass(/reveal-glow/);
+      // Purpose 4: compared with the row's star behind it, by the colours the browser computes.
+      const look = (star: Locator) =>
+        star.evaluate((el) => {
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--accent)';
+          el.append(probe);
+          const red = getComputedStyle(probe).color;
+          probe.remove();
+          return { red: getComputedStyle(el).color === red, ground: getComputedStyle(el).backgroundColor };
+        });
+      await expect.poll(() => look(unpin), 'a red star with no ground').toEqual({ red: true, ground: 'rgba(0, 0, 0, 0)' });
+      await expect.poll(() => look(page.locator('.prepared-spell > .pin-star[aria-pressed="true"]').first()), 'as the row’s').toEqual({ red: true, ground: 'rgba(0, 0, 0, 0)' });
       await expect(page.getByText(/^The long lantern.* pinned to the top$/)).toHaveCount(0);
       await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
