@@ -142,10 +142,13 @@ function factLines(facts: ReturnType<typeof factsOf>): Line[] {
   return facts.flatMap((f) => (f.id === 'magic' || f.id === 'charges' ? [] : f.id === 'cursed' ? [{ label: 'Cursed', value: 'Yes' }] : [{ label: f.label, value: f.detail || undefined }]));
 }
 
-/** What the facts already told read as, one plain line under the name (pick 11): "Magic.", "Magic, cursed.", "Cursed.". */
-export function toldTraits(line: Pick<InventoryLine, 'revealedFields' | 'details'>): string | null {
+/**
+ * What the facts already told read as, one plain line under the name (pick 11): "Magic.", "Magic, cursed.", "Cursed.".
+ * `magic`: known to be magic, told or not (a thing never hidden, or one with a row shown).
+ */
+export function toldTraits(line: Pick<InventoryLine, 'revealedFields' | 'details'>, magic = false): string | null {
   const told = line.revealedFields ?? [];
-  const traits = [told.includes('magic') ? 'magic' : '', told.includes('cursed') && line.details.cursed === true ? 'cursed' : ''].filter(Boolean).join(', ');
+  const traits = [magic || told.includes('magic') ? 'magic' : '', told.includes('cursed') && line.details.cursed === true ? 'cursed' : ''].filter(Boolean).join(', ');
   return traits ? `${traits.charAt(0).toUpperCase()}${traits.slice(1)}.` : null;
 }
 
@@ -835,6 +838,8 @@ export function ItemSheet(props: ItemSheetProps) {
         counts && `left${weighs}`
       ),
       ownWeight: isContainer(line) && (mode === 'coin' || mode === 'slot') && weighsEmpty ? { label: capitalised(at.weightWord), value: `${weighsEmpty.toLocaleString('en')}, empty` } : null,
+      // Cost, or Value for treasure and a made thing, as the old sheet said it. An unknown thing's copy holds none (pp-3).
+      price: shownFields.figures.find((f) => f.label !== 'Weight') ?? null,
       onEmpty: isContainer(line) && may ? (button) => (busy ? undefined : inside.length === 0 ? blocked.explain('Nothing is in it.', '', button) : emptyIt()) : null,
       rows: (
         <>
@@ -866,6 +871,8 @@ export function ItemSheet(props: ItemSheetProps) {
     };
   };
   if (page && !waiting) {
+    // "Magic" stands beside the spark (MG-4 ⚑ 2), by the player's rule: the GM's spark on an untold thing says no word.
+    const magicSaid = toldTraits(line, sparkShown(line, false));
     // The one pop-up of a thing (#1836; 99-P18, P21, 100-P26). Give and Drop's how many rise from a phone's foot, as
     // everywhere; the warning keeps its card.
     const { weapon } = page;
@@ -885,11 +892,12 @@ export function ItemSheet(props: ItemSheetProps) {
           draw={draw?.button(title) ?? null}
           pack={place && packPart(place)}
           name={title}
+          spark={spark}
           star={star}
           problem={problem}
           words={
             <>
-              {traits && <p className="pack__traits item-popup__line">{traits}</p>}
+              {magicSaid && <p className="pack__traits item-popup__line">{magicSaid}</p>}
               {[...lookLines, ...fields.paragraphs, ...lineNotes].map((note) => (
                 <p key={note} className="item-popup__line">
                   <LinkedNote text={note} home={linksHome} links={links} />

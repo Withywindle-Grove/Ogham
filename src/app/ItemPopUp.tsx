@@ -1,7 +1,8 @@
 // What a weapon and an item put in the one pop-up of a thing (docs/specs/player-tab.md, PLT3; #1836; ptb-24, ptb-27,
 // ptb-28; page 99, 99-P18, P21, Q10, Q11; page 100, 100-P26, Q26), opened from the new Player tab's left: what is left
 // now with the thing's own button; a weapon's grip, its rolls with their parts, its range and qualities; the book's
-// words. No weight, value or slot (tfh-1). On the Pack tab (#1875) `pack` adds the places, a stack's − and +, and Empty. `ItemRow` says what the thing can do and `ItemSheet` holds its commands.
+// words. No weight, value or slot (tfh-1). On the Pack tab (#1875) `pack` adds the places, a stack's − and +, Empty, and
+// the thing's value or cost (#2224). `ItemRow` says what the thing can do and `ItemSheet` holds its commands.
 import { Fragment, type ReactNode } from 'react';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { rangeWords, type InflictedCondition, type WeaponRange } from '../modules/inventory/weaponModes.ts';
@@ -57,6 +58,8 @@ export interface PackPart {
   counted: ReactNode;
   /** A bag's own weight ("20, empty"), with the word heard for a weight. */
   ownWeight: { label: string; value: string } | null;
+  /** What it is worth ("Value 40 herons") or costs, as its reader may know it; null for none (B2; #2224). */
+  price: { label: string; value?: string | undefined } | null;
   /** A bag's Empty; null for a thing that holds nothing, or where the reader may not. */
   onEmpty: ((button: Element) => void) | null;
   /** The GM's own rows and what a starting count is rolled with, between the words and the places. */
@@ -72,6 +75,7 @@ export function ItemPopUp({
   part,
   draw = null,
   name,
+  spark,
   star,
   problem,
   words,
@@ -91,6 +95,8 @@ export function ItemPopUp({
   /** On the Pack tab only: the Player tab's pop-up has none of it. */
   pack?: PackPart | null;
   name: string;
+  /** The Spark before the name, for a reader who knows it is magic. */
+  spark?: ReactNode;
   star?: ReactNode;
   /** Worn or held against the rules: the reason. */
   problem: string | null;
@@ -119,6 +125,7 @@ export function ItemPopUp({
       name={name}
       icon={draw && !part.inHand ? 'cards' : part.icon}
       look={draw && look === 'item' ? 'spell' : look}
+      spark={spark}
       star={star}
       count={pack?.count}
       left={
@@ -185,6 +192,7 @@ export function ItemPopUp({
         </Labelled>
       ))}
       {pack?.ownWeight && <Labelled label={pack.ownWeight.label}>{pack.ownWeight.value}</Labelled>}
+      {pack?.price && <Labelled label={pack.price.label}>{pack.price.value}</Labelled>}
       {weapon?.range && <Labelled label="Range">{rangeWords(weapon.range)}</Labelled>}
       {named.length > 0 && <Labelled label="Qualities">{named.join(', ')}</Labelled>}
       {explained.length > 0 && (
