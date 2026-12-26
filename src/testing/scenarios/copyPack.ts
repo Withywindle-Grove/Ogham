@@ -116,6 +116,18 @@ const ADD_ON = {
   ],
 };
 
+/** A supplement of the setting: a class that follows the setting's rule for spell books, and an optional rule of its own in a part. */
+const SUPPLEMENT = {
+  format: 'tabletop-pack',
+  formatVersion: 2,
+  meta: { id: 'marsh-almanac', name: 'Marsh almanac', version: '1.0.0', requires: ['heronmere-scribes'] },
+  parts: [{ id: 'small-charms', name: 'Small charms', kind: 'rules' }],
+  options: [{ id: 'charms', name: 'Small charms', part: 'small-charms', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] }],
+  classes: [scribe('almanac', {}, { byOption: { 'heronmere-scribes:fen-books=on': { spellcasting: { scrollCopy: { onFailure: 'never' } } } } })],
+  // One more spell a day of level 1, and a change of a list, which the database does not read.
+  patches: [{ id: 'charmed', name: 'Charmed', byOption: 'charms=on', match: { kind: 'class', ids: ['keeps'] }, change: { progression: [{ level: 1, spellSlots: [3, 1] }], 'spellcasting.charms': { append: ['spark'] } } }],
+};
+
 const readOf = (json: object): ReadPack => {
   const read = readPackJson(JSON.stringify(json));
   if (!read.ok) throw new Error(read.message);
@@ -126,3 +138,5 @@ export const copyPack = (rule: BookRule, more: CopyPackParts = {}): ReadPack => 
 
 /** An add-on that gives "Book learning" two more choices, written before that option was renamed. */
 export const copyAddOn = (): ReadPack => readOf(ADD_ON);
+
+export const copySupplement = (): ReadPack => readOf(SUPPLEMENT);
