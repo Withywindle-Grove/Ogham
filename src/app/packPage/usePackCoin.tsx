@@ -5,7 +5,7 @@ import type { Db } from '../../core/supabase.ts';
 import { loadPurse, type Coins } from '../../modules/inventory/purse.ts';
 import { useTabShowings } from '../../ui/tabShown.ts';
 import { useLogVersion } from '../campaignLog.tsx';
-import type { StoredPack } from '../PackScreen.tsx';
+import type { StoredPack } from '../storedPack.ts';
 
 export interface PackCoin {
   coins: Coins | null;

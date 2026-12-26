@@ -148,7 +148,7 @@ import {
   columnWords,
   modifierEffects,
 } from "../modules/characters/creationSteps.ts";
-import { movementOf } from "../modules/characters/movement.ts";
+import { movementOf, withCommas } from "../modules/characters/movement.ts";
 import {
   loadSpeed,
   speedOf,
@@ -1507,10 +1507,10 @@ function SheetView({
           ? speeds
               .slice(1)
               .filter((r) => r.key !== "movement.combat")
-              .map((r) => `${r.label}: ${r.value}.`)
+              .map((r) => withCommas(`${r.label}: ${r.value}.`))
           : []),
         ...(row === movement.rows[0]
-          ? movement.more.flatMap((m) => [`${m.label}: ${m.value}`])
+          ? movement.more.flatMap((m) => [withCommas(`${m.label}: ${m.value}`)])
           : []),
       ],
     };
@@ -2184,7 +2184,7 @@ function SheetView({
   if (speedNow)
     explained[MOVEMENT_NOW] = {
       title: "Movement",
-      lines: [...speedNow.lines, ...speeds.filter((r) => r !== speedNow).map((r) => `${r.label}: ${r.value}.`)],
+      lines: [...speedNow.lines, ...speeds.filter((r) => r !== speedNow).map((r) => withCommas(`${r.label}: ${r.value}.`))],
     };
   const generalSaveRule = saveGeneralRule(rulesSets);
   const pageFigures: PageFigures = {
@@ -2957,7 +2957,7 @@ function SheetView({
           onClose={() => setEntry(null)}
           asSheet
           // On the Player tab an ability's or a trait's entry carries the Pin star beside ✕ (row P4; page 26's fix 1),
-          // and a pinned one's ends with the moves, "Order in At hand" (pg28-7; fx2-1 item 4, frame 72-B1).
+          // and a pinned one's ends with the moves, "Order" (pg28-7; fx2-1 item 4, frame 72-B1).
           {...(pins && pinnableNames.has(entry.name) ? { headAction: pins.star(entry.name) } : {})}
           {...(pins && pinnedHere.has(entry.name)
             ? { extra: pins.moves(entry.name, [...pinnableNames]) }

@@ -2,6 +2,7 @@
 // The Pin star on an ability's entry (euf-2; review of #1337, Important 1). Invented names only. The star in the books,
 // its glow and its limit: playerPage/playerPageRight.test.tsx and tests/layout/playerSkillsAbilities.spec.ts. Purpose:
 //   A first pin makes the play row, which the log cannot undo, so it keeps its toast with Undo.
+//   The star that the sheet gives an entry's pop-up is the plain one (99-P20).
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
@@ -13,6 +14,7 @@ import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { undoNewestFromLog } from '../../testing/logUndo.ts';
 import { ToastHost } from '../../ui/ToastHost.tsx';
 import { EntryPinStar } from './PlayerTraits.tsx';
+import { sheetPinsOf } from './sheetPins.tsx';
 
 vi.mock('../services.ts', async () => {
   const { createAppRegistry } = await import('../commandRegistry.ts');
@@ -49,6 +51,17 @@ function Stars() {
   return play && ['Steady flame', 'Fen sight'].map((name) => <EntryPinStar key={name} named db={world.db} user={user} character={wren} name={name} pins={play.pins} noRow={noRow} onChanged={() => setVersion((v) => v + 1)} />);
 }
 const storedOrder = async () => (await loadCharacterPlay(world.db, wren.id))!.pins.map((p) => p.key);
+
+// Purpose: the star that the sheet's entry pop-ups are given is the plain one, as a spell's pop-up has (99-P20).
+it('gives an entry’s pop-up the plain star', async () => {
+  world.tables.character_play.push({ actor_id: wren.id, campaign_id: campaign, pins: [{ kind: 'trait', key: 'Fen sight' }], uses_spent: {} });
+  const play = (await loadCharacterPlay(world.db, wren.id))!;
+  const pins = sheetPinsOf({ db: world.db, user, character: wren, play, withUses: [], onChanged: () => undefined, onRefused: () => undefined });
+  render(<ToastHost>{pins.star('Fen sight')}</ToastHost>);
+  const star = screen.getByRole('button', { name: 'Unpin' });
+  expect(star.getAttribute('aria-pressed')).toBe('true');
+  expect(star.classList.contains('pin-star--plain')).toBe(true);
+});
 
 // Purpose: a first pin makes the play row, so its toast with Undo stays and that Undo unpins it; a pin once the row is
 // there has no toast (review of #1337, Important 1).

@@ -16,7 +16,7 @@ export function TypeStrip({ types, type, onType }: { types: readonly TypeTile[];
   return (
     <div className={tiles.length > 8 ? 'type-strip type-strip--many' : 'type-strip'} role="group" aria-label="Type">
       {tiles.map((t) => (
-        <button key={t.id ?? ''} type="button" className="type-strip__tile" aria-pressed={t.id === type} onClick={() => onType(t.id)}>
+        <button key={t.id === null ? 'all' : `type:${t.id}`} type="button" className="type-strip__tile" aria-pressed={t.id === type} onClick={() => onType(t.id)}>
           <Icon name={t.icon} size={26} />
           <span>{t.name}</span>
         </button>

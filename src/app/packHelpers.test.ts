@@ -1,4 +1,4 @@
-// The Pack's small word helpers, moved out of PackScreen.tsx (M5 step 3): what a row says about charges, and the
+// The Pack's small word helpers (M5 step 3): what a row says about charges, and the
 // tier words at the top of the Pack.
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';

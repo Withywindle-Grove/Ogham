@@ -218,7 +218,6 @@ describe('links in an item’s notes (pp-10)', () => {
     (world.tables.inventory_lines[0]!.item_data as Record<string, unknown>).notes = notes;
     const user = await openPack();
     const rows = await screen.findAllByRole('button', { name: /^Reed lantern/ });
-    expect(rows[rows.length - 1]!.textContent).toContain('Scratched with a pale word and a lost one.');
     expect(document.body.textContent).not.toContain('[[');
     await user.click(rows[rows.length - 1]!);
     const sheet = within(await screen.findByRole('dialog', { name: 'Reed lantern' }));

@@ -73,7 +73,7 @@ function slowness(load: CarriedLoad, rules: EncumbranceRules): number {
   return load.over ? tiers.length : tiers.findIndex((t) => t.label === load.tier?.label);
 }
 
-/** "Wren is now Laden", for six seconds after the level changes, to the character's own player (as today's page). */
+/** "Wren is now Laden", for six seconds after the level changes, to the character's own player. */
 function useLevelNote({ name, load, rules, on }: { name: string; load: CarriedLoad; rules: EncumbranceRules; on: boolean }) {
   const shown = useTabShown();
   const lastRef = useTabRef<{ level: string; slow: number } | null>(null);
@@ -172,7 +172,7 @@ export function PackTopRow({
     coin.readAgain();
     onChanged?.();
   };
-  /** A toast's Undo of the add, on the row it answered (#711), as today's page. */
+  /** A toast's Undo of the add, on the row it answered (#711). */
   const undoAdd = async (on: Parameters<typeof undoAnswered>[1]) => {
     const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaign.id, 'inventory.add', row), on));
     left.readAgain();
@@ -299,7 +299,7 @@ export function PackTopRow({
             onChanged?.();
             stopMaking();
             onAdded();
-            // What was added, and Undo (K7; B25), as today's page.
+            // What was added, and Undo (K7; B25).
             if (added && made) {
               show(
                 purchaseToast({

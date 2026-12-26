@@ -35,7 +35,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
-import { whereOf, whoseAndWhere } from './RevealPopup.tsx';
+import { whereOf } from './RevealPopup.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -155,8 +155,6 @@ afterEach(() => {
 
 type User = ReturnType<typeof userEvent.setup>;
 const ring = () => world.tables.inventory_lines.find((l) => l.id === 'line-ring')!;
-/** A character's pack as a carrier, by name. */
-const holderOf = (name: string) => ({ campaignId: 'c', actorId: 'a', locationId: null, ownerUserId: 'u', archived: false, name });
 /** The log's Undo (the door LogView uses) on the newest log line of one type: `undoChange` on that line's id. */
 async function logUndoOfType(type: string) {
   const line = [...world.tables.events].reverse().find((e) => e.type === type && !e.reverts_event_id)!;
@@ -310,20 +308,6 @@ describe('MG-5: the GM’s eye rows (85-F2), where the Reveal pop-up was', () =>
     expect(actions.getByText(RING.description)).toBeTruthy();
     expect(actions.getByText('+1 to saves')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
-  });
-
-  // Purpose (85-F2, "Wenna Rook, worn."; review of PR 1060, finding 6): under the name, over the eye rows, the sheet
-  // says whose it is and where: Wren's, carried loose; once worn, worn; in the Party Stash, the stash.
-  it('says whose it is and where above the eye rows', async () => {
-    // The old page's line: this test goes with that page (#1887).
-    window.history.replaceState(null, '', '/');
-    const user = await openInView();
-    await openRing(user);
-    expect(screen.getByText('Wren, carried.')).toBeTruthy();
-    expect(whoseAndWhere(holderOf('Wenna Rook'), { equipped: true, details: { slot: 'ring' } }, null)).toBe('Wenna Rook, worn.');
-    expect(whoseAndWhere(holderOf('Wren'), { equipped: true, details: { slot: 'hand' } }, null)).toBe('Wren, in hand.');
-    expect(whoseAndWhere(holderOf('Wren'), { equipped: false, details: {} }, 'Backpack')).toBe('Wren, in the Backpack.');
-    expect(whoseAndWhere({ ...holderOf('Party Stash'), actorId: null, locationId: 'stash' }, { equipped: false, details: {} }, null)).toBe('In the Party Stash.');
   });
 
   // Purpose (85-F2, pick 6, 92-6, 92-7): a tap on a shut eye tells that fact at once, with no toast: its eye and the

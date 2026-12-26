@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The Player tab's page (#1833; docs/specs/player-tab.md, PLT2), as a player and the GM use it. Its layout at each width is tests/layout/playerPage.spec.ts's. Invented names only (hard rule 2).
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -13,7 +13,6 @@ import { addPlayersNotices } from '../../testing/layoutPlayersNotices.ts';
 import { openTab } from '../../testing/playerTabs.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
-import { newPageOn } from '../newPage.ts';
 import { headerWords } from './PlayerPageHeader.tsx';
 
 vi.mock('../services.ts', async () => {
@@ -86,15 +85,12 @@ async function asGm() {
 const page = () => document.querySelector('.player-page');
 
 describe('the Player tab (#1833)', () => {
-  // Purpose: the page opens with nothing in the address (#1850), and the Pack tab's switch is its own.
+  // Purpose: the page opens with nothing in the address (#1850).
   it('opens with no switch in the address', async () => {
     window.history.replaceState(null, '', '/');
-    expect(newPageOn('pack')).toBe(false);
     await setUp();
     await asSam();
     expect(page()).not.toBeNull();
-    window.history.replaceState(null, '', '/?new=pack');
-    expect(newPageOn('pack')).toBe(true);
   });
 
   // Purpose: the header says the session, the turn and the day, and no part of today's page is lost: the vitals, the
@@ -151,6 +147,20 @@ describe('the Player tab (#1833)', () => {
     await user.click(tile);
     await waitFor(() => expect(page()!.closest('[hidden]')).not.toBeNull());
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Purpose: when the picture can't load, the tile says so with Try again, and names no list of locations: this page has none
+  // (the Scene's tile keeps that line: ui/mapParts.test.tsx).
+  it.each(['1', 'level'] as const)('says the map’s picture couldn’t load, with no word of a list (%s)', async (away) => {
+    await setUp({ away });
+    const user = await asSam();
+    const tile = await screen.findByRole('region', { name: 'The map' });
+    await waitFor(() => expect(tile.querySelector('img')).not.toBeNull());
+    fireEvent.error(tile.querySelector('img')!);
+    expect(within(tile).getByRole('alert').textContent).toContain('The map’s picture couldn’t load.');
+    expect(tile.textContent).not.toContain('list');
+    await user.click(within(tile).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(tile.querySelector('img')).not.toBeNull());
   });
 
   // Purpose: with no map shared, or no expedition, no tile stands for one.

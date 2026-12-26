@@ -304,6 +304,16 @@ describe('what Add item lists (#1883)', () => {
     expect(rows().map((r) => words(r.querySelector('.thing-row__name')))).toEqual(['Reed rope']);
   });
 
+  // Purpose: a thing with no type stands under Other, and that tile and All are two tiles to React (no shared key).
+  it('keeps All and the tile of things with no type apart', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const user = await open({ change: () => listed('odd-cup', 'Odd cup', { category: undefined }) });
+    const types = within((await sheet()).getByRole('group', { name: 'Type' }));
+    await user.click(types.getByRole('button', { name: 'Other' }));
+    expect(rows().map((r) => words(r.querySelector('.thing-row__name')))).toEqual(['Odd cup']);
+    expect(errors.mock.calls.filter(([said]) => String(said).includes('same key'))).toEqual([]);
+  });
+
   // Purpose: a tap on a row opens the thing to read, its words, weight and cost, and adds nothing.
   it('opens a thing to read from its row', async () => {
     const user = await open();

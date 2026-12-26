@@ -8,11 +8,16 @@
 //   4. Long names, 999 and 0, and larger text keep inside the screen.
 //   5. A pop-up opened from it keeps its own form: on a phone the warning is a card, with its sides clear of the screen's
 //      edges, and the one Give sheet rises from the foot as it does everywhere.
+//   6. A pinned item's star is the accent red with no ground; unpinned, it is a muted outline.
+//   7. What a rule or the GM says of a thing is in it (`p1=unlit&left=notes|noteslong`): a weapon the class may not use
+//      says so with the warning sign, what it inflicts, and each roll's own note under that roll; a thing not identified
+//      says what the character notices, and nothing of what it is.
 //   Each: 44 px targets, no sideways scroll, nothing cut, axe clean. Pictures go to test-results/layout-screens (1836-*).
 // The spell's and the ability's (99-P19, P20) are playerPageLeft.spec.ts's and spell-sheet.spec.ts's.
 import { expect, type Locator, type Page } from '@playwright/test';
+import { FORK_RULE, NOTED, NOTICED } from '../../src/testing/layoutPlayerLeft.ts';
 import { test } from '../fails.ts';
-import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems, PINNED_STAR, pinStarLook, waitForSettled } from './checks.ts';
 
 const SIZES = [
   { width: 1440, height: 900 },
@@ -22,10 +27,11 @@ const SIZES = [
   { width: 375, height: 812 },
 ] as const;
 
-async function openPage(page: Page, left: 'popup' | 'popuplong') {
-  await page.goto(`/layout.html?as=player&new=player&p1=spells&left=${left}`);
+async function openPage(page: Page, left: 'popup' | 'popuplong' | 'notes' | 'noteslong') {
+  const noted = left === 'notes' || left === 'noteslong';
+  await page.goto(`/layout.html?as=player&new=player&p1=${noted ? 'unlit' : 'spells'}&left=${left}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.locator('.player-page .hand-row').filter({ hasText: 'Bog spikes' })).toBeVisible();
+  await expect(page.locator('.player-page .hand-row').filter({ hasText: noted ? NOTED[left].ring : 'Bog spikes' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -129,6 +135,39 @@ for (const scheme of ['light', 'dark'] as const) {
         await oneLine(rod);
         await shot(page, 'rod');
         await sound(page, rod);
+      });
+
+      // Purpose 7: short, then with long names and long words.
+      for (const left of ['notes', 'noteslong'] as const) {
+        test(`what a rule or the GM says of a thing (${left})`, async ({ page }) => {
+          await openPage(page, left);
+          const fork = await openThing(page, NOTED[left].fork);
+          const warning = fork.getByRole('note').filter({ hasText: `can't use ${NOTED[left].fork}. ${FORK_RULE}` });
+          await expect(warning).toBeVisible();
+          await expect(warning.locator('svg')).toBeVisible();
+          await expect(fork.locator('.item-popup__line').filter({ hasText: /^Inflicts/ })).toHaveText('Inflicts Reed-cut. A shallow cut that stings in the wet.');
+          const rolls = fork.locator('.item-popup__roll');
+          await expect(rolls).toHaveCount(2);
+          await expect(rolls.nth(0).locator('.item-popup__note')).toHaveText(/^\+3 vs /);
+          await expect(rolls.nth(1).locator('.item-popup__note')).toHaveText(/^damage \+4 vs /);
+          await shot(page, `${left}-weapon`);
+          await sound(page, fork);
+          await close(page);
+          const ring = await openThing(page, NOTED[left].ring);
+          await expect(ring.locator('.item-popup__line').filter({ hasText: 'What you notice.' })).toContainText(NOTICED);
+          await shot(page, `${left}-unidentified`);
+          await sound(page, ring);
+        });
+      }
+
+      // Purpose 6: the star in the head of a pinned draught (99-P21, Q11), and of a spear in hand that is not pinned (99-P18, Q10).
+      test('an item’s pin star: the accent with no ground when pinned, else a muted outline', async ({ page }) => {
+        await openPage(page, 'popup');
+        const draught = await openThing(page, 'Moss draught');
+        await expect.poll(() => pinStarLook(draught.getByRole('button', { name: 'Unpin' }))).toEqual(PINNED_STAR);
+        await close(page);
+        const spear = await openThing(page, 'Reed spear');
+        await expect.poll(() => pinStarLook(spear.getByRole('button', { name: 'Pin to top' }))).toMatchObject({ accent: false, muted: true });
       });
 
       // Purpose 3: a draught (99-P21, Q11, as 100-P26 and Q26 redraw its button) and a wand.

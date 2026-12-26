@@ -23,8 +23,7 @@ vi.mock('./services.ts', async () => {
   return { db: null, missingSettings: [], registry: createAppRegistry() };
 });
 
-// Each tab's own part counts its mounts: the Pack's list (also At hand's, on the Player tab), the Scene's time band and
-// the Player tab's head.
+// Each tab's own part counts its mounts: the Pack's page, the Scene's time band and the Player tab's head.
 const mounts = vi.hoisted(() => ({ pack: 0, scene: 0, head: 0 }));
 function counted<P extends object>(Part: (props: P) => unknown, key: keyof typeof mounts) {
   return async () => {
@@ -37,9 +36,9 @@ function counted<P extends object>(Part: (props: P) => unknown, key: keyof typeo
     };
   };
 }
-vi.mock('./PackScreen.tsx', async (original) => {
-  const real = await original<typeof import('./PackScreen.tsx')>();
-  return { ...real, PackScreen: await counted(real.PackScreen, 'pack')() };
+vi.mock('./packPage/PackPage.tsx', async (original) => {
+  const real = await original<typeof import('./packPage/PackPage.tsx')>();
+  return { ...real, PackPage: await counted(real.PackPage, 'pack')() };
 });
 vi.mock('./SceneTime.tsx', async (original) => {
   const real = await original<typeof import('./SceneTime.tsx')>();
@@ -154,6 +153,7 @@ describe("a player's tabs stay drawn (SB-5)", () => {
     const drawn = { ...mounts };
     expect(drawn.head).toBe(1);
     expect(drawn.scene).toBe(1);
+    expect(drawn.pack).toBe(1);
     for (const name of [/^Pack\b/, /^Scene\b/, /^Player\b/, /^Pack\b/, /^Player\b/]) {
       await openTab(user, name);
       await settle();

@@ -1,23 +1,15 @@
-// The Pack tab's view model (spec pack-tab-lists-and-rules, The readers; seam A; LR-1, #1022). Purposes, in plain words:
-//   The groups come in their order: At hand (pinned with an action), Worn and in hand, Carried loose, each container as
-//   its own box, the quiver, Tiny things; a pinned thing leaves its own group, a container is its box and not a row.
-//   A container with nothing in it still has its box.
-//   Sorting by name goes A to Z and turned round Z to A; by weight heaviest first and turned round lightest first; the
-//   groups keep their order either way. A stack sorts by its whole weight; "small" (no weight of its own) sorts as 0.
-//   A folded box says how many things are in it and the first names, in the order it shows them.
+// What the Pack page's readers share (spec pack-tab-lists-and-rules, The readers; seam A; LR-1, #1022). Purposes, in
+// plain words:
 //   The quiver says how many it holds of its most and which kinds it takes (G-280); with two kinds in it, the one the
 //   bow fires is in use and the other says which mode would fire it.
 //   A carrier limited by count or kind says why it cannot take a thing: the wrong kind, or full.
-//   The heaviest three weigh a container with all in it as one thing (B4), ties by name; nothing weightless is listed.
-//   The tiles: the load, its turn and round figures, what waits for the GM, the stash's count, the foot's count.
-//   An untold magic thing kept apart is grouped with no category for a player (one last group); the GM's own view keeps it.
 //   A band's movement splits into a turn figure and a round figure: a prime mark reads as feet; no round figure, none.
 // Invented names, rules and numbers only (hard rule 2); every weight a whole number (hard rule 8).
 import { describe, expect, it } from 'vitest';
 import { combineEncumbrance } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
 import { packPlaces } from './packPlaces.ts';
-import { carrierLimit, cannotTake, packTabView, turnAndRound, type PackSort, type PackTabGroup, type PackTabInput } from './packTabView.ts';
+import { carrierLimit, cannotTake, turnAndRound } from './packTabView.ts';
 
 let next = 0;
 const line = (name: string, extra: Partial<InventoryLine> = {}): InventoryLine => ({
@@ -70,14 +62,6 @@ const rules = combineEncumbrance([
     separateCategories: ['mount'],
   },
 ]);
-const charges = { hidden: false, dice: {}, rechargeable: null };
-const byName: PackSort = { by: 'name', reversed: false };
-
-function input(lines: InventoryLine[], extra: Partial<PackTabInput> = {}): PackTabInput {
-  return { lines, carrierId: 'actor-wenna', mode: 'coin', rules, charges, tinyCategories: new Set(['trinket']), treasureSwitch: null, sort: byName, purse: null, scores: null, ...extra };
-}
-const names = (group: PackTabGroup | undefined) => group?.rows.map((r) => r.line.name);
-const kinds = (groups: readonly PackTabGroup[]) => groups.map((g) => g.kind);
 
 // The fen pack: worn, in hand, loose, a backpack, a belt pouch inside it, a quiver of two kinds, tiny things.
 function fenPack() {
@@ -106,52 +90,6 @@ function fenPack() {
   return { coat, cloak, knife, flask, lantern, ladle, backpack, rations, rope, pouch, chalk, rushlights, quiver, reed, silver, bow, needle, twine };
 }
 const all = (p: ReturnType<typeof fenPack>) => Object.values(p);
-
-describe('the Pack tab view model: the groups', () => {
-  it('gives the groups in their order, a pinned thing in At hand only, each container as its own box and the quiver after', () => {
-    const p = fenPack();
-    const view = packTabView(input(all(p)));
-    expect(kinds(view.groups)).toEqual(['atHand', 'worn', 'loose', 'box', 'box', 'quiver', 'tiny']);
-    expect(names(view.groups[0])).toEqual(['Eel knife', 'Flask of oil']);
-    expect(names(view.groups[1])).toEqual(['Fen cloak', 'Quilted coat']);
-    expect(names(view.groups[2])).toEqual(['Copper ladle', 'Storm lantern', 'Yew bow']);
-    const [backpack, pouch] = view.groups.filter((g) => g.kind === 'box');
-    expect(backpack?.kind === 'box' && backpack.container.name).toBe('Backpack');
-    expect(names(backpack)).toEqual(['Coil of rope', 'Dry rations']);
-    expect(pouch?.kind === 'box' && pouch.container.name).toBe('Belt pouch');
-    expect(names(view.groups.find((g) => g.kind === 'tiny'))).toEqual(['Needle', 'Twine']);
-  });
-
-  it('gives a container with nothing in it its box, with its room', () => {
-    const sack = line('Sack', { weightCoin: 1, details: { container: { capacityCoin: 200 } } });
-    const box = packTabView(input([sack])).groups.find((g) => g.kind === 'box');
-    expect(box?.kind === 'box' && { rows: box.rows.length, room: box.room, count: box.fold.count }).toEqual({ rows: 0, room: { held: 0, of: 200 }, count: 0 });
-  });
-
-  it('leaves a pinned thing with no action in its own group, and a thing waiting for the GM out of every group', () => {
-    const ladle = line('Copper ladle', { weightCoin: 5, pinned: true });
-    const whistle = line('Bone whistle', { approval: 'pending' });
-    const view = packTabView(input([ladle, whistle]));
-    expect(kinds(view.groups)).toEqual(['loose']);
-    expect(names(view.groups[0])).toEqual(['Copper ladle']);
-  });
-
-  it('gives a box its room, its whole weight and its fold summary in the order it shows', () => {
-    const p = fenPack();
-    const backpack = packTabView(input(all(p))).groups.find((g) => g.kind === 'box');
-    expect(backpack?.kind === 'box' && backpack.room).toEqual({ held: 15 + 25 + 1, of: 400 });
-    // Backpack 20 + rations 15 + rope 25 + pouch 1 + chalk 1 + rushlights 4 (twine is weightless).
-    expect(backpack?.kind === 'box' && backpack.weight).toBe(66);
-    expect(backpack?.kind === 'box' && { count: backpack.fold.count, first: backpack.fold.first.map((l) => l.name) }).toEqual({ count: 2, first: ['Coil of rope', 'Dry rations'] });
-  });
-
-  it('names at most three in a fold summary', () => {
-    const bag = line('Backpack', { weightCoin: 20, details: { container: { capacityCoin: 400 } } });
-    const inside = ['Awl', 'Bell', 'Candle', 'Dice'].map((n) => line(n, { weightCoin: 1, containerLineId: bag.id }));
-    const box = packTabView(input([bag, ...inside])).groups.find((g) => g.kind === 'box');
-    expect(box?.kind === 'box' && { count: box.fold.count, first: box.fold.first.map((l) => l.name) }).toEqual({ count: 4, first: ['Awl', 'Bell', 'Candle'] });
-  });
-});
 
 /** The quiver's box on the new Pack page. */
 const quiverIn = (lines: InventoryLine[]) => packPlaces({ lines, carrierId: 'actor-wenna', mode: 'coin', rules }).bags.find((b) => b.container.name === 'Quiver')!;
@@ -217,148 +155,6 @@ describe('the Pack’s places: the quiver (G-280)', () => {
   it('does not count a thing already in the carrier against it', () => {
     const p = fenPack();
     expect(cannotTake(p.quiver, p.reed, all(p), 'coin')).toBeNull();
-  });
-});
-
-describe('the Pack tab view model: sorting', () => {
-  const sorted = (sort: PackSort) => {
-    const p = fenPack();
-    const view = packTabView(input(all(p), { sort }));
-    return { kinds: kinds(view.groups), loose: names(view.groups[2]), worn: names(view.groups[1]), backpack: names(view.groups[3]) };
-  };
-
-  it('sorts by name A to Z, and turned round Z to A, the groups keeping their order', () => {
-    expect(sorted({ by: 'name', reversed: false }).loose).toEqual(['Copper ladle', 'Storm lantern', 'Yew bow']);
-    const back = sorted({ by: 'name', reversed: true });
-    expect(back.loose).toEqual(['Yew bow', 'Storm lantern', 'Copper ladle']);
-    expect(back.kinds).toEqual(['atHand', 'worn', 'loose', 'box', 'box', 'quiver', 'tiny']);
-  });
-
-  it('sorts by weight heaviest first, and turned round lightest first, "small" as 0', () => {
-    const heavy = sorted({ by: 'weight', reversed: false });
-    expect(heavy.loose).toEqual(['Storm lantern', 'Copper ladle', 'Yew bow']);
-    expect(heavy.worn).toEqual(['Quilted coat', 'Fen cloak']);
-    const light = sorted({ by: 'weight', reversed: true });
-    expect(light.worn).toEqual(['Fen cloak', 'Quilted coat']);
-    expect(light.kinds).toEqual(['atHand', 'worn', 'loose', 'box', 'box', 'quiver', 'tiny']);
-  });
-
-  it('sorts a stack by its whole weight', () => {
-    // Rations: 3 × 5 = 15, under the rope's 25; one ration alone would be 5.
-    expect(sorted({ by: 'weight', reversed: false }).backpack).toEqual(['Coil of rope', 'Dry rations']);
-    const lots = line('Dry rations', { weightCoin: 5, qty: 6, stack: 7 });
-    const rope = line('Coil of rope', { weightCoin: 25 });
-    expect(names(packTabView(input([lots, rope], { sort: { by: 'weight', reversed: false } })).groups[0])).toEqual(['Dry rations', 'Coil of rope']);
-  });
-
-  it('gives each row its weight in the mode, "small" as 0', () => {
-    const p = fenPack();
-    const worn = packTabView(input(all(p))).groups[1];
-    expect(worn?.rows.map((r) => [r.line.name, r.weight])).toEqual([
-      ['Fen cloak', 0],
-      ['Quilted coat', 100],
-    ]);
-  });
-});
-
-describe('the Pack tab view model: the tiles', () => {
-  it('lists the heaviest three, a container with all in it as one thing, ties by name', () => {
-    const p = fenPack();
-    const heaviest = packTabView(input(all(p))).tiles.heaviest.map((r) => [r.line.name, r.weight]);
-    expect(heaviest).toEqual([
-      ['Quilted coat', 100],
-      ['Backpack', 66],
-      ['Storm lantern', 30],
-    ]);
-    const a = line('Anchor', { weightCoin: 40 });
-    const b = line('Bell', { weightCoin: 40 });
-    const c = line('Cauldron', { weightCoin: 40 });
-    const d = line('Drum', { weightCoin: 40 });
-    expect(packTabView(input([d, c, b, a])).tiles.heaviest.map((r) => r.line.name)).toEqual(['Anchor', 'Bell', 'Cauldron']);
-  });
-
-  it('leaves weightless things out of the heaviest, and things kept apart', () => {
-    const mule = line('Grey mule', { category: 'mount', weightCoin: 900 });
-    const needle = line('Needle', { category: 'trinket' });
-    const knife = line('Eel knife', { weightCoin: 10 });
-    expect(packTabView(input([mule, needle, knife])).tiles.heaviest.map((r) => r.line.name)).toEqual(['Eel knife']);
-  });
-
-  it('gives the load, its turn and round figures, what waits, the stash count and the foot count', () => {
-    const p = fenPack();
-    const whistle = line('Bone whistle', { approval: 'pending' });
-    const flute = line('Reed flute', { approval: 'pending' });
-    const stashed = [line('Silver ewer', { actorId: null, locationId: 'stash' }), line('Old map', { actorId: null, locationId: 'stash' })];
-    const view = packTabView(input([...all(p), flute, whistle], { stashLines: stashed }));
-    // Coat 100 + knife 10 + flask 10 + lantern 30 + ladle 5 + backpack 66 + quiver 2 + arrows 22 + bow 3 + small gear 7.
-    expect(view.tiles.load.mode === 'coin' && view.tiles.load.load).toBe(255);
-    // 255 is past Unhurried's 250: Laden, "90 ft", with no round figure.
-    expect(view.tiles.move).toEqual({ turn: 90, round: null, unit: 'ft' });
-    expect(view.tiles.waiting).toEqual({ count: 2, first: whistle });
-    expect(view.tiles.stash).toEqual({ things: 2 });
-    // Every thing carried, a stack counting each: 18 + 4 arrows, 3 rations, 4 rushlights, 14 single things.
-    expect(view.count).toBe(18 + 4 + 3 + 4 + 14);
-  });
-
-  // Purpose (FB-11, #1399): the load tile counts the carrier's own coin, one weight a coin; the Party stash's coin is
-  // nobody's load, so a stash full of things changes nothing.
-  it('the load counts the carrier’s own coin, one weight a coin, and nothing from the stash', () => {
-    const stashed = [line('Silver ewer', { actorId: null, locationId: 'stash', weightCoin: 50 })];
-    const view = packTabView(input([line('Storm lantern', { weightCoin: 30 })], { purse: { heron: 200, bit: 40 }, stashLines: stashed }));
-    expect(view.tiles.load).toMatchObject({ load: 270, coins: 240, tier: { label: 'Laden' } });
-  });
-
-  it('gives the turn and round figures of the band the load is in', () => {
-    const view = packTabView(input([line('Storm lantern', { weightCoin: 30 })]));
-    expect(view.tiles.move).toEqual({ turn: 120, round: 40, unit: 'ft' });
-    expect(packTabView(input([line('Storm lantern', { weightCoin: 30 })], { mode: 'none' })).tiles.move).toBeNull();
-  });
-
-  it('gives no stash tile without the stash, and nothing waiting as none', () => {
-    const view = packTabView(input([line('Storm lantern', { weightCoin: 30 })]));
-    expect(view.tiles.stash).toBeNull();
-    expect(view.tiles.waiting).toEqual({ count: 0, first: null });
-  });
-});
-
-describe('the Pack tab view model: things kept apart whose type is hidden', () => {
-  // Purpose: an untold magic thing kept apart (here by its vehicle block, the setting naming no category to keep apart)
-  // is never grouped under its category's name for a player, so "Magic misc" never heads it (delta review of PR 1060,
-  // finding 1; hard rule 5); the GM's own view keeps the category, and a plain or told thing keeps its group.
-  const noApart = combineEncumbrance([{ mode: 'coin', coin: { maxLoadCoin: 1000, tiers: [], overMax: 'Rooted', miscGearCoin: 0, miscGearCategories: [] } }]);
-  const barge = () => line('Reed barge', { category: 'magic-misc', identified: false, details: { vehicle: {} } });
-  const cart = () => line('Peat cart', { category: 'vehicle', details: { vehicle: {} } });
-  const skiff = () => line('Gull skiff', { category: 'magic-misc', revealedFields: ['magic'], details: { vehicle: {} } });
-  const others = (groups: readonly PackTabGroup[]) => groups.flatMap((g) => (g.kind === 'other' ? [[g.category, names(g)]] : []));
-
-  // Purpose (second delta review of PR 1060, finding 3; Francis's ruling (b), 20 Dec): the database sends a hidden magic
-  // thing's face category ("misc" for "magic-misc"); a player's Pack still puts it in the last group with no category,
-  // never under "Misc", and a plain kept-apart thing beside it keeps its own group.
-  it('puts a hidden thing carrying its face’s category in the last group with no category, for a player', () => {
-    const face = line('Reed barge', { category: 'misc', identified: false, details: { vehicle: {} } });
-    const view = packTabView(input([face, cart()], { rules: noApart }));
-    expect(others(view.groups)).toEqual([
-      ['vehicle', ['Peat cart']],
-      ['', ['Reed barge']],
-    ]);
-  });
-
-  it('puts an untold magic thing kept apart in one group with no category, last, for a player', () => {
-    const view = packTabView(input([barge(), cart(), skiff()], { rules: noApart }));
-    expect(others(view.groups)).toEqual([
-      ['magic-misc', ['Gull skiff']],
-      ['vehicle', ['Peat cart']],
-      ['', ['Reed barge']],
-    ]);
-  });
-
-  it('keeps the category for a player when nothing kept apart is hidden', () => {
-    expect(others(packTabView(input([cart()], { rules: noApart })).groups)).toEqual([['vehicle', ['Peat cart']]]);
-  });
-
-  it('keeps the untold thing under its category in the GM’s own view', () => {
-    const view = packTabView(input([barge(), skiff()], { rules: noApart, gm: true }));
-    expect(others(view.groups)).toEqual([['magic-misc', ['Gull skiff', 'Reed barge']]]);
   });
 });
 

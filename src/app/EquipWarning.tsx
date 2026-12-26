@@ -3,7 +3,7 @@
 // pop-up), then the setting's equip hooks; any warnings pop up with "Do it anyway" (logged as an override), the
 // hook's one-tap offer (swap, or stow what's in the way), and "Keep things as they are".
 import { useEffect, useMemo, useState } from 'react';
-import { loadCharacterSheet, type SheetCharacter } from '../core/characterSheet.ts';
+import { loadCharacterSheet } from '../core/characterSheet.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Value } from '../modules/library/expression.ts';
 import { blockWords, castingStatus, castingStoppedBy, equipBlocksApart, equipWarnings, type CastingStop, type EquipBlock, type EquipWarning } from '../modules/inventory/equipWarnings.ts';
@@ -15,6 +15,7 @@ import { baseArmourChoices, wornForAc, type WornGear } from '../modules/characte
 import { effectsOnThing, thingConditionsOf } from '../modules/inventory/thingConditions.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { lineInPlay } from './lineInPlay.ts';
+import type { EquipSheet } from './storedPack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { scoresOf } from './fromSetting.ts';
 import { raceDataAsPlayed } from '../modules/characters/creation.ts';
@@ -75,12 +76,6 @@ export function weaponRulesIn(setting: Pick<CampaignSetting, 'rulesSets'>): Valu
   return rules.length > 0 ? rules : null;
 }
 
-/**
- * What the equip checks read of a character's sheet: the sheet (`loadCharacterSheet`), or a character of a player's own
- * screen (`MyCharacter`, from the campaign store's host, perf P3f), which carries the same six from the same row.
- */
-export type EquipSheet = Pick<SheetCharacter, 'name' | 'level' | 'fields' | 'creation' | 'classRef' | 'raceRef'>;
-
 /** Reads what equip checks need for one character; null when the setting or the sheet can't be read. */
 export async function loadEquipContext(db: Db, userId: string, campaignId: string, actorId: string, storedPlay?: CharacterPlay, storedSheet?: EquipSheet | null): Promise<EquipContext | null> {
   // `storedPlay`, `storedSheet`: the play row (perf P3b) and the sheet (the Player tab's, perf P4; on a player's other
@@ -109,23 +104,6 @@ export async function loadEquipContext(db: Db, userId: string, campaignId: strin
     formId: play?.formId ?? null,
   };
   return { hooks: setting.all.filter((e) => e.kind === 'hook').map((e) => e.data), character, item: (id) => entry('item', id), weaponRules: weaponRulesIn(setting) };
-}
-
-/** What equip checks need for one character, once read; null until then, and with no character. */
-export function useEquipContext(db: Db, userId: string, campaignId: string, actorId: string | null): EquipContext | null {
-  const [read, setRead] = useState<EquipContext | null>(null);
-  useEffect(() => {
-    if (!actorId) return;
-    let live = true;
-    loadEquipContext(db, userId, campaignId, actorId).then(
-      (context) => live && setRead(context),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [db, userId, campaignId, actorId]);
-  return read;
 }
 
 /** The equip checks for putting a line on, given what else the character has. */

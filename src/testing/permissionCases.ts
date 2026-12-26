@@ -233,6 +233,8 @@ export interface CaseWorld {
   ash: CharacterRef; // Player B's approved character
   freshCompany(): Promise<string>;
   freshCharacter(owner: 'playerA' | 'playerB', approval: Approval, archived?: boolean): Promise<CharacterRef>;
+  /** A new approved character of Player A's that is dead. */
+  freshDead(): Promise<CharacterRef>;
   freshInvite(): Promise<{ id: string; code: string }>;
   /** A new, unused text field in the campaign. */
   freshField(): Promise<{ id: string; campaignId: string; key: string }>;
@@ -490,9 +492,10 @@ export interface CaseWorld {
   /**
    * A purse holding exactly this coin (December step 6b): Wren's, Ash's, the Party stash's, or (`fallen`) a new approved
    * character of Player B's who is dead (its purse stays shut to the other players: #1871), (`archived`) a new
-   * archived character of Player A's, whose purse only the GM changes, or (`pip`) a new hireling of Player A's.
+   * archived character of Player A's, whose purse only the GM changes, (`pip`) a new hireling of Player A's, or
+   * (`draft`) a new draft of Player A's.
    */
-  freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived' | 'pip', coins: Coins): Promise<PurseRef>;
+  freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived' | 'pip' | 'draft',coins: Coins): Promise<PurseRef>;
   /** The GM's open note on Player A, who just added coin to Wren's purse (#1825). */
   freshAddedNote(): Promise<Pick<AddedNote, 'playerUserId' | 'through'> & { campaignId: string }>;
 }
@@ -689,7 +692,8 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can't use a player's move of skill points: the GM edits the character", 'gm', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), seen: {}, points: {} }), false),
   rule("an outsider can't move a character's skill points", 'outsider', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), seen: {}, points: {} }), false),
   rule("a player can't use the move of skill points on a draft", 'playerA', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'draft'), seen: {}, points: {} }), false),
-  rule("a player can't move the skill points of an archived character", 'playerA', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved', true), seen: {}, points: {} }), false),
+  rule("a player can't move the skill points of a dead character", 'playerA', movePoints, async (w) => ({ character: await w.freshDead(), seen: {}, points: {} }), false),
+  rule("a player can't move the skill points of an archived character",'playerA', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved', true), seen: {}, points: {} }), false),
 
   rule('the GM can approve a pending character', 'gm', reviewCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'pending'), decision: 'approved' as const }), true),
   rule('the GM can send a pending character back with a note', 'gm', reviewCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'pending'), decision: 'rejected' as const, note: 'Try a river-town name.' }), true),
@@ -729,6 +733,7 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't mark another player's character dead", 'playerB', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved') }), false),
   rule("an outsider can't mark a character dead", 'outsider', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved') }), false),
   rule("not even the GM can mark a draft dead", 'gm', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'draft') }), false),
+  rule("a player can't mark their own dead character dead again", 'playerA', characterDies, async (w) => ({ character: await w.freshDead() }), false),
   rule("not even the GM can mark an archived character dead", 'gm', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved', true) }), false),
   rule('the GM can add a character field', 'gm', createField, (w) => ({ campaignId: w.campaignId, label: 'Calling', type: 'text' as const }), true),
   rule("a player can't add a character field", 'playerA', createField, (w) => ({ campaignId: w.campaignId, label: 'Sneaky', type: 'text' as const }), false),
@@ -832,6 +837,10 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't add coin to the Party stash", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('stash', {}), coins: { heron: 40 } }), false),
   rule("a player can't add coin to their hireling's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('pip', {}), coins: { heron: 40 } }), false),
   rule("a player can't add coin to their archived character's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('archived', {}), coins: { heron: 40 } }), false),
+  // Coin for a dead character from its own player, or the GM, passes the access rules and is refused with the reason (#1870):
+  // the scenario "nothing goes to a dead character" holds it, on the stand-in and the database. Nobody else gets that far.
+  rule("a player can't add coin to another player's dead character's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('fallen', {}), coins: { heron: 40 } }), false),
+  rule("a player can't add coin to their draft's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('draft', {}), coins: { heron: 40 } }), false),
   rule("an outsider can't add coin to anyone's purse", 'outsider', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), false),
   rule('the GM can put away the note on what a player added', 'gm', putAddedAway, (w) => w.freshAddedNote(), true),
   rule("a player can't put away the note on what they added", 'playerA', putAddedAway, (w) => w.freshAddedNote(), false),

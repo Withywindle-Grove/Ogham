@@ -1,5 +1,5 @@
 // What the Party Stash holds for its pop-up on the new Pack tab, on the layout page and in its tests (#1881; page 100,
-// 100-P16 to P19): `?new=pack&p1=1&packPage=1&packStash=…`
+// 100-P16 to P19): `?p1=1&packPage=1&packStash=…`
 //   &packStash=1      100-P16's stash: coin, four loose things (two of them stacks) and a chest with two things in it
 //   &packStash=long   long names, 999 of a thing, coin of 999 and more, a chest past its limit, an unknown wand,
 //                     a dented ewer

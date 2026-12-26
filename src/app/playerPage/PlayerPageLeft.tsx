@@ -17,7 +17,7 @@ import type { OpenCampaign } from '../Campaigns.tsx';
 import { CarrierItems, type WeaponBreakdown, type WeaponLine, type WeaponRolls } from '../CarrierItems.tsx';
 import { OverLimitScope } from '../GiveSheet.tsx';
 import { LightInAtHand, litLineOf, type CharacterLightView } from '../LightSection.tsx';
-import type { StoredPack } from '../PackScreen.tsx';
+import type { StoredPack } from '../storedPack.ts';
 import { LightSpellSheet, type PinnedSpellsInput } from '../player/PinnedSpells.tsx';
 import { LeftPins, type AbilitiesInput } from './LeftPins.tsx';
 import { useLeftPack } from './useLeftPack.tsx';
@@ -65,7 +65,6 @@ export function PlayerPageLeft({ data, light: lightPlace }: { data: LeftData; li
     pack &&
     mine && (
       <CarrierItems
-        pageRow
         {...how}
         lines={shown}
         carrier={mine}
@@ -79,8 +78,6 @@ export function PlayerPageLeft({ data, light: lightPlace }: { data: LeftData; li
         open={open}
         setOpen={setOpen}
         busy={busy}
-        gearOpen
-        setGearOpen={() => undefined}
         run={(write, close) => run(write, close).then((done) => {
           if (done && close) setOpen(null);
           return done;
@@ -93,10 +90,7 @@ export function PlayerPageLeft({ data, light: lightPlace }: { data: LeftData; li
         hidden={pack.hidden}
         packs={pack.setting.packs}
         setting={pack.setting}
-        flat
         atHand
-        stackedButtons
-        playerAtHand
         light={light}
         weaponLine={weaponLine}
         weaponBreakdown={weaponBreakdown}

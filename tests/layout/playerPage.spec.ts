@@ -8,6 +8,11 @@
 //   3. Long names, 0 and 999, larger text, and the GM's view keep inside the screen: no sideways scroll, targets of 44
 //      px, nothing cut, axe clean. Each is saved as a picture.
 //   4. The vitals, scores, saves and load (#1834): their shares of the width, one Movement, the load at the foot.
+//   5. On a PC the Player tab, its header with it, is as wide as 99-W1 draws it: 1,376 px at 1440, and no wider on a
+//      wider screen. The Scene, Pack and Magic tabs keep their 1,176 px, before and after the Player tab is shown.
+//      The header has that width from its first draw: its menu button stands still while the page loads.
+//   6. The page starts 12 px under its header, as close as its own things stand to each other.
+//   7. A load counted in slots (`&load=slots|bands|over`) says its level or its speed and its slots, with no bar.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
@@ -60,6 +65,54 @@ const SAVES = { saves: ".page-figures[aria-label='Saves']" };
 const RIGHT = { groups: '.page-groups' };
 const LEVEL = { level: '.player-page__level' };
 
+// Purpose 5: the Player tab's width on a PC, and every other tab's.
+for (const width of [1440, 1920]) {
+  test(`the Player tab is 1,376 px wide, the other tabs 1,176 (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openPage(page, 'p1=spells&away=1');
+    const main = async () => Math.round((await page.locator('.shell__main').boundingBox())!.width);
+    for (const tab of ['Scene', 'Pack', 'Magic']) {
+      await openTab(page, tab);
+      await expect(page.locator('.player-page')).toBeHidden();
+      expect(await main(), tab).toBe(1176);
+      await openTab(page, 'Player');
+      await expect(page.locator('.player-page')).toBeVisible();
+      expect(await main(), `Player after ${tab}`).toBe(1376);
+    }
+    const [shown, header] = [(await page.locator('.player-page').boundingBox())!, (await page.locator('.top-row').first().boundingBox())!];
+    for (const box of [shown, header]) {
+      expect(Math.round(box.width)).toBe(1376);
+      expect(Math.round(box.x)).toBe((width - 1376) / 2);
+    }
+    await clean(page);
+  });
+
+  // Purpose 5: the header's menu button stands in one place from its first draw until the page is loaded, for a player
+  // who opens the campaign and for a GM who opens the player's page, so a quick tap finds it.
+  for (const as of ['player', 'gm'] as const) {
+    test(`the menu button stands still while the Player tab loads (${width} px, ${as})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      // Its place after every change the app draws, not only the ones a frame paints: a load here takes few frames.
+      // The GM's own bar, on the list the GM comes from, is another screen's.
+      await page.addInitScript((place) => {
+        const places: string[] = [];
+        Object.assign(window, { menuPlaces: places });
+        new MutationObserver(() => {
+          const menu = document.querySelector(place);
+          if (!menu) return;
+          const { x, y } = menu.getBoundingClientRect();
+          const loaded = document.querySelector('.player .player__opened:not([hidden])') !== null;
+          places.push(`${loaded ? 'loaded' : 'loading'} ${Math.round(x)},${Math.round(y)}`);
+        }).observe(document, { subtree: true, childList: true, attributes: true });
+      }, as === 'gm' ? '.player .top-row__menu' : '.top-row__menu');
+      await openPage(page, 'p1=spells&away=1', as);
+      const places = [...new Set(await page.evaluate(() => (window as unknown as { menuPlaces: string[] }).menuPlaces))];
+      expect(places.filter((p) => p.startsWith('loading')), 'seen before the page is loaded').not.toEqual([]);
+      expect(new Set(places.map((p) => p.split(' ')[1])).size, places.join('; ')).toBe(1);
+    });
+  }
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   for (const size of SIZES) {
     const at = `${size.width}-${scheme}`;
@@ -88,6 +141,9 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(Math.abs(portrait!.y - map!.y)).toBeLessThanOrEqual(1);
         if (phone) expect(ring!.y).toBeGreaterThan(portrait!.y + 84);
         else expect(Math.abs(ring!.y - portrait!.y)).toBeLessThanOrEqual(1);
+        // Purpose 6: the page's own gap under the header (99-P1).
+        const [header, head] = [(await page.locator('.top-row--menu-bar, .top-row').first().boundingBox())!, (await page.locator('.player-page').boundingBox())!];
+        expect(Math.round(head.y - header.y - header.height)).toBe(12);
         // The document's order of the taps is the shown order, column by column.
         const down = await page.locator(wide ? '.player-page__columns > .player-page__column' : '.player-page > .player-page__column').evaluateAll((columns) =>
           columns.map((column) => {
@@ -191,6 +247,20 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
+      // Purpose 7: slots with levels, slots in two bands, and more slots than fit; each its own test, as the device keeps
+      // the rules it read.
+      for (const [load, words] of [['slots', /Nimble.*6 of 16 slots/], ['bands', /Speed 120.*Equipped 3 of 9, Stowed 3 of 16/], ['over', /Rooted to the spot.*6 of 2 slots/]] as const) {
+        test(`a load counted in slots (${load})`, async ({ page }) => {
+          await openPage(page, `p1=1&load=${load}`);
+          const tile = page.locator('.player-page .load-tile');
+          await expect(tile).toHaveText(words);
+          await expect(tile.locator('.load-bar')).toHaveCount(0);
+          await expect(page.locator('.load-tile__level--over')).toHaveCount(load === 'over' ? 1 : 0);
+          await save(page, `player-page-load-${load}-${at}`);
+          await clean(page);
+        });
+      }
+
       // Purpose 3: the GM's view: the band, the way back, the + at the rings' end.
       test('the GM’s view', async ({ page }) => {
         await openPage(page, 'p1=1&away=1', 'gm');
@@ -219,6 +289,16 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: /^Notices, \d+ new$/ }).click();
         await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/player-page-banner-${at}.png` });
+        await clean(page);
+      });
+
+      // Purpose 3: a notice that can only be put away on the Scene stands in the same list, under "More notices".
+      test('the banner’s list with "More notices"', async ({ page }) => {
+        await openPage(page, 'p1=finish&notices=many');
+        await page.getByRole('button', { name: /^Notices, \d+ new$/ }).click();
+        const list = page.getByRole('dialog', { name: 'Notifications' });
+        await expect(list.getByText('More notices')).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/player-page-banner-more-${at}.png` });
         await clean(page);
       });
     });

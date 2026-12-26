@@ -2737,14 +2737,6 @@ details[open] > summary > .disclosure::before {
   inline-size: 100%;
 }
 
-/* Pinned mark (plan C; dec-13 C8): the small filled star alone at the start of a pinned thing's line. */
-.pinned-mark {
-  display: inline-flex;
-  vertical-align: middle;
-  margin-inline-end: var(--space-1);
-  color: var(--ink);
-}
-
 /* Spark (MG-4; 85-A1, 85-F1b): the blue crystal before a magic item's name, in the info colour (light and dark). */
 .spark {
   display: inline-flex;
@@ -2758,7 +2750,8 @@ details[open] > summary > .disclosure::before {
   background: var(--selected);
 }
 
-/* Plain (page 104): a spell's and a power's star, in its row and its pop-up. */
+/* Plain (page 104; 99-P20, 99-P21, 99-Q11): a spell's and a power's star, in its row and its pop-up, and an item's and
+   an ability's in its pop-up. */
 .pin-star--plain {
   color: var(--muted);
 }
@@ -2769,7 +2762,7 @@ details[open] > summary > .disclosure::before {
 }
 
 /* Pin moves (pg28-7; fx2-1 item 4, page 72, frame 72-B1): a pinned one's pop-up ends with one row over a hair rule,
-   "Order in At hand" at its left and the up and down icon buttons at its right, 44 px squares 8 px apart. */
+   "Order" at its left and the up and down icon buttons at its right, 44 px squares 8 px apart. */
 .pin-moves {
   display: flex;
   align-items: center;

@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
-// The Party Stash's way back says where it goes (FX3-4, #814; fx3-8; mockup december/77, frame 77-F1). Invented names
-// only (hard rule 2). Purposes:
-//   On a tablet the Party Stash's way back is the worded back link "‹ Wren of the Lantern Wardens’ pack" (the Pack
-//   tab's own back-link part, not a bare arrow), its spoken name is whole ("Back to … pack"), and a tap returns to the
-//   pack, where the arrow went.
-//   On a phone the same worded link stands at the top left in ≡'s place, and a tap returns to the pack.
+// The way back from the GM's Party Stash (FX3-4, #814; fx3-8; mockup december/77, frame 77-F1). Invented names only (hard
+// rule 2). Purpose:
 //   The GM's Party Stash (no character) keeps its way back, "‹ Players", in the same back-link part.
 import { cleanup, render, screen } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
@@ -20,24 +16,12 @@ vi.mock('./services.ts', async () => {
 });
 
 const NAME = 'Wren of the Lantern Wardens';
-const PACK = 'Wren of the Lantern Wardens’ pack';
 
 let world: FakeWorld;
 let campaign = '';
 let gm = '';
 let sam = '';
 let wren = '';
-
-/** A window this many pixels wide: matchMedia answers min-width and max-width queries for it. */
-function windowOf(width: number) {
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
-  window.matchMedia = ((query: string) => {
-    const min = /min-width:\s*(\d+)px/.exec(query);
-    const max = /max-width:\s*(\d+)px/.exec(query);
-    const matches = (!min || width >= Number(min[1])) && (!max || width <= Number(max[1])) && Boolean(min || max);
-    return { matches, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false };
-  }) as typeof window.matchMedia;
-}
 
 beforeEach(() => {
   world = createFakeDb();
@@ -88,48 +72,11 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  // Back to the pretend browser without matchMedia (narrow, not a phone).
-  delete (window as { matchMedia?: unknown }).matchMedia;
 });
 
-/** Sam opens Wren's Pack, then the Party Stash's own screen from its row. */
-async function openStash() {
-  world.signInAs(sam);
-  const user = userEvent.setup();
-  render(<Root db={world.db} />);
-  await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await openTab(user, /^Pack/);
-  await screen.findByRole('region', { name: PACK });
-  await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
-  await screen.findByRole('region', { name: 'Party Stash' });
-  return user;
-}
-
 describe('the Party Stash’s way back (FX3-4, fx3-8, 77-F1)', () => {
-  it('on a tablet reads “‹ <name>’s pack”, is spoken whole, and goes back to the pack', async () => {
-    const user = await openStash();
-    const back = screen.getByRole('button', { name: `Back to ${PACK}` });
-    expect(back.textContent).toBe(`‹ ${PACK}`);
-    expect(back.className).toContain('top-row__back');
-    await user.click(back);
-    expect(await screen.findByRole('region', { name: PACK })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Party Stash' })).toBeNull();
-  });
-
-  it('on a phone stands in ≡’s place, worded the same, and goes back to the pack', async () => {
-    windowOf(375);
-    const user = await openStash();
-    const back = screen.getByRole('button', { name: `Back to ${PACK}` });
-    expect(back.textContent).toBe(`‹ ${PACK}`);
-    expect(back.closest('.top-row__lead')!.querySelector('.drawer-start, [aria-haspopup]')).toBeNull();
-    await user.click(back);
-    expect(await screen.findByRole('region', { name: PACK })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Party Stash' })).toBeNull();
-  });
-
-  // The new page (#1887): the stash is a pop-up with its own ✕, and the page under it keeps the GM's way back.
+  // The stash is a pop-up with its own ✕ (#1887), and the page under it keeps the GM's way back.
   it('the GM’s Party Stash keeps “‹ Players” in the same back-link part', async () => {
-    window.history.replaceState(null, '', '/?new=pack');
     world.signInAs(gm);
     const user = userEvent.setup();
     render(<Root db={world.db} />);

@@ -204,58 +204,6 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The Tiny things section (SC-5-2): folded as it starts, after Carried and before Other; its fold head with the
-    // summary under it (LR-6, 85-A1; was a fold row), saying they don't count where true (pl-1).
-    name: 'pack-tiny',
-    open: async (page) => {
-      await openPack(page, '&tiny=1');
-      const tiny = page.getByRole('region', { name: 'Tiny things' });
-      await expect(tiny.locator('.pack-box__summary')).toHaveText(/^3 items: /);
-      await expect(tiny.locator('.pack-box__meta')).toHaveText("They don't count");
-      await expect(tiny.getByRole('button', { name: 'Tiny things' })).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.getByRole('button', { name: /^Eel hooks/ })).toHaveCount(0);
-    },
-  },
-  {
-    // Opened: its things as ordinary rows (a long name, 999 hooks, the needle that sits in the Sack).
-    name: 'pack-tiny-open',
-    open: async (page) => {
-      await openPack(page, '&tiny=1');
-      await page.getByRole('region', { name: 'Tiny things' }).getByRole('button', { name: 'Tiny things' }).click();
-      await expect(page.getByRole('button', { name: /^Lucky pebble from the drowned causeway/ })).toBeVisible();
-      await expect(page.getByRole('button', { name: /^Fishbone needle/ })).toBeVisible();
-    },
-  },
-  {
-    name: 'pack-item',
-    open: async (page) => {
-      await openPack(page);
-      await page.getByRole('button', { name: /^Quilted coat/ }).click();
-      // The coat's sheet (85-B1): it has no Item actions of its own, so the sheet itself is what is waited for.
-      await expect(page.getByRole('region', { name: 'Quilted coat' })).toBeVisible();
-    },
-  },
-  {
-    name: 'pack-add',
-    open: async (page) => {
-      await openPack(page);
-      await page.getByRole('button', { name: 'Add item' }).click();
-      await page.getByLabel('Search items').fill('eel');
-      await page.getByRole('button', { name: 'Choose Eel trap' }).click();
-      await expect(page.getByRole('button', { name: 'Add 1 Eel trap' })).toBeVisible();
-    },
-  },
-  {
-    name: 'gm-stash',
-    open: async (page) => {
-      await page.goto('/layout.html?as=gm');
-      await campaignRow(page).click();
-      await gmPlayers(page);
-      await page.getByRole('button', { name: 'Inventory' }).click();
-      await expect(page.getByRole('button', { name: /Silver ewer/ })).toBeVisible();
-    },
-  },
-  {
     // The GM's Scene with a session and an expedition under way, after a turn (M5 step 5).
     name: 'gm-scene',
     open: async (page) => {
@@ -2005,45 +1953,8 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
   });
 }
 
-// The landscape rule for list-and-detail screens (ruled 2026-10-24): the list on the left, about a third (06, landscape rule);
-// the right side never empty; item details as a centred card.
 test.describe('landscape tablet (1180×820): the Pack', () => {
   test.use({ viewport: { width: 1180, height: 820 } });
-
-  // Since the players' screens took the standard (plan m5b-players-screens-standard A4) an item opens as a Sheet: on a
-  // tablet beside what was tapped, whole on screen.
-  test("the player's Pack keeps the load on the right, and an item opens as a sheet, whole on screen", async ({ page }) => {
-    await page.goto('/layout.html?as=player');
-    await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-    await openTab(page, 'Pack');
-    // The load is in the right column, past the items' list (no tab column takes room any more, mpd-1, #1168: the
-    // columns are 2 to 3 of the whole width, so the right one starts short of half).
-    const summary = (await page.locator('.player__aside .pack__summary').boundingBox())!;
-    const coat = (await page.getByRole('button', { name: /^Quilted coat/ }).boundingBox())!;
-    expect(summary.x).toBeGreaterThan(coat.x + coat.width);
-    await page.getByRole('button', { name: /^Quilted coat/ }).click();
-    const dialog = page.getByRole('dialog', { name: 'Quilted coat' });
-    await expect(dialog).toHaveClass(/dialog--sheet/);
-    const card = (await dialog.boundingBox())!;
-    expect(card.x).toBeGreaterThanOrEqual(0);
-    expect(card.x + card.width).toBeLessThanOrEqual(1180);
-    expect(card.y + card.height).toBeLessThanOrEqual(820);
-  });
-
-  // The same rule with the menu folded (the default since mn-1; review of #848): measured against the rule itself
-  // (docs/06, the landscape rule), not the half-screen line: the load starts right of the list column, and the list
-  // column is about a third (06, landscape rule): within 3 px of it, since the folded rail grew by 12 px (plan dec-14
-  // row 1, frame 38-1: 44 px tabs and the handle 8 px clear) and the list gives up 2/5 of that.
-  test("the player's Pack with no menu column keeps the list about a third (06, landscape rule) and the load to its right", async ({ page }) => {
-    await page.goto('/layout.html?as=player');
-    await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
-    await openTab(page, 'Pack');
-    const summary = (await page.locator('.player__aside .pack__summary').boundingBox())!;
-    const list = (await page.locator('.player__pane').boundingBox())!;
-    expect(list.width).toBeGreaterThanOrEqual(1180 / 3 - 3);
-    expect(summary.x).toBeGreaterThanOrEqual(list.x + list.width);
-  });
 
   test("the GM's Inventory lists whose pack in a row at the top (the Party Stash first) and shows that pack under it", async ({ page }) => {
     await page.goto('/layout.html?as=gm&new=pack');

@@ -1,5 +1,5 @@
-// The new Pack tab (docs/specs/pack-tab.md, PKT4; #1873; page 100, 100-P1, P3, P4, U1, W1, Q1, Q3, Q4, Q28, approved
-// 2026-12-22), behind the switch in the address (newPage.ts) until #1887: what is worn, in hand and loose at the left, one
+// The Pack tab (docs/specs/pack-tab.md, PKT4; #1873; page 100, 100-P1, P3, P4, U1, W1, Q1, Q3, Q4, Q28, approved
+// 2026-12-22): what is worn, in hand and loose at the left, one
 // box for each bag at the right. The columns never balance; a phone has one. A tap on a row or on a bag's head opens the
 // one pop-up of a thing (#1875; ItemRow, ItemSheet, ItemPopUp), and the star pins. The top row over the places is
 // PackTopRow.tsx (#1874).
@@ -26,8 +26,7 @@ import type { PlaceRow } from '../ItemRow.tsx';
 import { litLineOf, type CharacterLightView } from '../LightSection.tsx';
 import type { Run } from '../packHelpers.ts';
 import { PackDress } from '../PackParts.tsx';
-import type { StoredPack } from '../PackScreen.tsx';
-import { OTHER_THINGS } from '../PackTabList.tsx';
+import type { StoredPack } from '../storedPack.ts';
 import { useLeftPack } from '../playerPage/useLeftPack.tsx';
 import { usePlayerView } from '../playerView.ts';
 import { registry } from '../services.ts';
@@ -68,6 +67,9 @@ export interface PackPageProps {
   weaponRolls?: WeaponRolls;
 }
 
+
+/** The heading for things not carried whose type is hidden from who looks (delta review of PR 1060, finding 1). */
+const OTHER_THINGS = 'Other things';
 export function PackPage(props: PackPageProps) {
   // On the store a spend shows at once (perf P7b), as on today's tab.
   const { db, campaign } = props;
@@ -203,8 +205,6 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, stashOpe
       open={alone && sheetOnly !== open ? null : open}
       setOpen={openThing}
       busy={busy}
-      gearOpen
-      setGearOpen={() => undefined}
       run={change}
       db={db}
       items={setting.items}
@@ -214,10 +214,8 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, stashOpe
       hidden={pack.hidden}
       packs={setting.packs}
       setting={setting}
-      flat
       // For the pop-up (#1875): a weapon's rolls, a thing's own act, the light that burns.
       atHand
-      playerAtHand
       light={light}
       weaponLine={weaponLine}
       weaponRolls={weaponRolls}

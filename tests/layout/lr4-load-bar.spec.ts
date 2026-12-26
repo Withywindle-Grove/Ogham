@@ -1,17 +1,16 @@
 // LR-4 (#1025): the load bar everywhere (M1, pt-43) and the Player tab's Load tile (page 85, frames 85-M and 85-N,
 // approved 2026-12-10). Purposes, in plain words:
-//   1. On the new Player tab (page 99, 99-P1 and Q1; its Pack is the new one, `?new=pack`) the Load tile shows the M1 load bar: one block a
+//   1. On the new Player tab (page 99, 99-P1 and Q1) the Load tile shows the M1 load bar: one block a
 //      level, the load the dark fill, and over it the level and "260 of 1,200, Laden at 450", at 1180 and 375 px, light
 //      and dark, the whole tile a 44 px tap that opens the Pack (ptb-25), and nothing sideways.
 //   2. With a 45-letter name, and with 999 things over the most, the tile still fits a 375 px phone; over the most the
 //      bar is full in the warning colour and the words say it.
-//   3. On the Pack tab the load bar names each level under its block, the one the load is in bold (85-A1's tile), and
-//      every block is visible in both modes.
+//   3. The full sheet's Movement draws the same bar on a phone, every block visible in both modes. (The Pack's Load
+//      pop-up is loadSheet.spec.ts's.)
 // Each run saves a picture of the frame it builds into layout-screens, for the pull request's side-by-side.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openTab } from './playerTabs.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
 const SIZES = [
@@ -24,15 +23,6 @@ async function openPlayer(page: Page, flag: string) {
   await page.goto(`/layout.html?as=player&new=pack&p1=${flag}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.locator('.player-page .load-tile')).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-}
-
-async function openPack(page: Page) {
-  await page.goto('/layout.html?as=player&stash=1');
-  await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await openTab(page, 'Pack');
-  // The Pack tab's own load, its Load tile (LR-6; the Player tab stays mounted, hidden, with its own).
-  await expect(page.locator('.pack-tiles__load:visible .load-bar').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -71,18 +61,6 @@ for (const scheme of SCHEMES) {
         await expect(page.locator('.pack-load:visible .load-bar')).toBeVisible();
       });
 
-      test(`85-M: the Pack tab's load bar names its levels (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
-        await page.setViewportSize({ width: size.width, height: size.height });
-        await openPack(page);
-        const load = page.locator('.pack-tiles__load:visible').first();
-        await blocksDrawn(page, '.pack-tiles__load:visible');
-        const names = load.locator('.load-bar__name');
-        expect(await names.count()).toBe(await load.locator('.load-bar__block').count());
-        await expect(load.locator('.load-bar__name--on')).toHaveCount(1);
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await noSidewaysScroll(page)).toBe(true);
-        await load.screenshot({ path: `test-results/layout-screens/85-M-pack-load-bar-${size.name}-${scheme}.png` });
-      });
     }
 
     // Finding 7 of the review of PR 1053: the full sheet's own page (CharacterSheet) draws the load as the M1 load bar

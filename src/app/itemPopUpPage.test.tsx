@@ -92,6 +92,35 @@ describe('a weapon in the one pop-up (99-P18)', () => {
     expect(dialog.textContent).not.toMatch(/Weight|Value|Cost|Slot|Put in|Hide from/);
   });
 
+  // Purpose: a weapon that the setting's rules give no die and no bonus has no roll; its pop-up says why, and draws none.
+  it('says so when the rules give a weapon no figures', async () => {
+    const user = await open({
+      change: () => {
+        // A one-off of the table's own: no entry of a pack stands behind it to give it a die.
+        Object.assign(lineOf('line-p1-spear')!, { source_pack_id: null, source_entry_id: null, item_data: { slot: 'hand', description: 'Light, long and good for eels.' } });
+      },
+    });
+    const dialog = await openThing(user, 'Reed spear');
+    expect(within(dialog).getByText('This weapon has no figures in the setting rules.')).toBeTruthy();
+    expect(figures(dialog)).toEqual([]);
+    expect(foot(dialog)).toEqual(['Put away', 'Give', 'Drop']);
+  });
+
+  // Purpose: a bow's range stands on one line: where it starts, how far each band reaches, its unit indoors and outdoors,
+  // and each band that changes the roll to hit; a band that changes nothing adds no words.
+  it('says a bow’s range and what each band does to the roll', async () => {
+    const user = await open({
+      change: () => {
+        const bow = lineOf('line-left-bow')!;
+        const data = bow.item_data as { weapon: Record<string, unknown> };
+        const range = { unit: 'feet', wildernessUnit: 'yards', from: 5, bands: [{ name: 'Short', upTo: 160, toHit: 1 }, { name: 'Medium', upTo: 320, toHit: 0 }, { name: 'Long', upTo: 480, toHit: -1 }] };
+        bow.item_data = { ...data, weapon: { ...data.weapon, range } };
+      },
+    });
+    const dialog = await openThing(user, 'Heron bow');
+    expect(dialog.textContent).toContain('Range 5 to 160, 320 or 480 feet (yards outdoors). Short +1 to hit, Long −1 to hit');
+  });
+
   // Purpose: a tap on the other grip changes the die here and on the page, and the pop-up stays open.
   it('changes the grip, and the damage with it', async () => {
     const user = await open();

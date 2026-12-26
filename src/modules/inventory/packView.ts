@@ -217,14 +217,6 @@ export function wornText(line: InventoryLine): string {
 export const stackable = (line: InventoryLine) => line.stack > 1 || line.qty > 1;
 
 /**
- * At hand fills itself (ruled 2026-10-23): what's in hand, and anything worn or held that has charges; worn
- * armour stays on the Pack tab. The player can hide one of those ("Hide from At hand").
- */
-export function showsAtHandByItself(line: InventoryLine, charges: ChargeRules): boolean {
-  return line.equipped && (wornText(line) === 'In hand' || chargesOf(line, charges) !== null);
-}
-
-/**
  * An item's name as rows and sheets show it: the first letter a capital, the rest as stored ("torch" shows "Torch").
  * Display only: the stored name, its key and the log keep what they have. A line can be stored in lower case when the
  * database names a bundle's single pieces by the pack's `unitName` ("torch"; 07 bundle, M4), or by an older build.
@@ -270,14 +262,6 @@ export function heldIn(container: InventoryLine, lines: readonly InventoryLine[]
   return { held, of: capacity };
 }
 
-/**
- * What At hand shows, in pack order: what fills itself (unless hidden) and what's pinned, each once, and only what has
- * an action (Francis, 2026-11-07, on #552): a thing with nothing to do stays in its own group.
- */
-export function atHandLines(lines: InventoryLine[], charges: ChargeRules): InventoryLine[] {
-  return lines.filter((l) => (l.pinned || (!l.atHandHidden && showsAtHandByItself(l, charges))) && atHandAction(l, charges) !== null);
-}
-
 // Use one up's words live in core (the log reads them too): the verb by the item's kind, and its past tense.
 export { oneUpVerb, USED_WORDS, type UseVerb } from '../../core/useWords.ts';
 
@@ -290,7 +274,7 @@ export const isWeapon = (line: Pick<InventoryLine, 'category' | 'details'>) =>
  * What an At hand row's button does (Francis, 2026-11-07, on #552), in this order: Use a charge (a charged item), Light
  * or Put out (a light), use one up (Fire, Drink, Eat, Use), then for a weapon with nothing to count Wield while it isn't
  * in hand and Attack once it is (ah-2, ruling m5b-at-hand-actions-2026-11-08: one button, the state deciding which;
- * until M6 Attack opens the Attack sheet, ah-1); null when the item has no action, and then it isn't At hand.
+ * until M6 Attack opens the weapon's pop-up); null when the item has no action, and then it isn't At hand.
  */
 export function atHandAction(line: InventoryLine, charges: ChargeRules, rechargeDefault = false): 'charge' | 'light' | UseVerb | 'Wield' | 'Attack' | null {
   if (chargesOf(line, charges, rechargeDefault) !== null) return 'charge';
@@ -300,24 +284,6 @@ export function atHandAction(line: InventoryLine, charges: ChargeRules, recharge
   if (!isWeapon(line)) return null;
   // Worn counts as ready (a blade on the worn slot): Wield would have nothing to do.
   return line.equipped ? 'Attack' : 'Wield';
-}
-
-/**
- * Whether At hand's light row carries Use (Player sitting piece 9, frame 47-3; pss-17, C2): the light is lit and its
- * line is At hand itself (`atHand`, as `atHandLines` gives it) with Use a charge as its action. Then that line's own row
- * is not drawn, so the lantern shows once. Not lit or burnt out, the line keeps its own row with Use, as built.
- */
-export function lightCarriesUse(line: InventoryLine | null, lit: boolean, atHand: readonly InventoryLine[], charges: ChargeRules, rechargeDefault = false): boolean {
-  return !!line && lit && atHand.some((l) => l.id === line.id) && atHandAction(line, charges, rechargeDefault) === 'charge';
-}
-
-/**
- * Whether an At hand line is drawn as a weapon block on the Player screen (frame P5b): a weapon with Attack that is in
- * hand, every one of them, with no cap (pib-2). A weapon worn ready (horns on the worn slot) keeps Attack but stays an
- * At hand row, and a weapon not equipped is a row with Wield (pib-1).
- */
-export function inWeaponBlock(line: InventoryLine, charges: ChargeRules, rechargeDefault = false): boolean {
-  return wornText(line) === 'In hand' && atHandAction(line, charges, rechargeDefault) === 'Attack';
 }
 
 /**

@@ -2,7 +2,7 @@
 // step's shop. The step's tally at the top (Gold to spend, the load, Undo last), the items for sale grouped by category,
 // collapsed (a search opens the matches in every category), each row's price and an Add that buys at once (how many is
 // asked only for a stackable item), what a row can't afford answered in words, and Done shopping. A bundle adds its
-// units. The Pack tab's Add item is `PackAddItem` (LR-8, 85-C1), which never pays.
+// units. The Pack tab's Add item is `packPage/PackAdd.tsx`, which never pays.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';

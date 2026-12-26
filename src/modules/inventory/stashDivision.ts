@@ -59,13 +59,7 @@ export function eachWords(shares: readonly CoinShare[], denominations: readonly 
   return parts.length > 0 ? `${listWords(parts)} each` : null;
 }
 
-/** "2 silver left over stays in the stash"; null when it all goes. */
-export function leftWords(shares: readonly CoinShare[], denominations: readonly Denomination[]): string | null {
-  const parts = shares.filter((s) => s.left > 0).map((s) => amount(denominations, s.key, s.left));
-  return parts.length > 0 ? `${listWords(parts)} left over stays in the stash` : null;
-}
-
-/** What each gets on the next Pack tab's Divide (100-P20): "6 herons, 2 bits"; null when no coin goes round. */
+/** What each gets on Divide (100-P20): "6 herons, 2 bits"; null when no coin goes round. */
 export function eachGets(shares: readonly CoinShare[], denominations: readonly Denomination[]): string | null {
   const parts = shares.filter((s) => s.each > 0).map((s) => amount(denominations, s.key, s.each));
   return parts.length > 0 ? parts.join(', ') : null;

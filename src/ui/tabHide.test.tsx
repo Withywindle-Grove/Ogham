@@ -131,7 +131,7 @@ describe('a tab that hides', () => {
 
   // Purpose 5.
   it('starts the load tier it last saw again when its tab shows, so a change made elsewhere shows no "is now"', () => {
-    // The Pack's pattern (PackScreen.tsx): a tier read while its tab is hidden is held, and shows on return.
+    // The old Pack page's pattern: a tier read while its tab is hidden is held, and shows on return.
     function Tier({ tier }: { tier: string }) {
       const shownTier = useHeldWhileHidden(tier);
       const lastTierRef = useTabRef<string | null>(null);
@@ -163,7 +163,7 @@ describe('a tab that hides', () => {
 
   // Purpose 6.
   it('reads the load tier again when its tab shows unchanged, so the next real change shows "is now"', () => {
-    // The Pack's pattern again (PackScreen.tsx): the remembered tier is in the effect's deps, as the lint asks.
+    // The same pattern again: the remembered tier is in the effect's deps, as the lint asks.
     function Tier({ tier }: { tier: string }) {
       const shownTier = useHeldWhileHidden(tier);
       const lastTierRef = useTabRef<string | null>(null);

@@ -1,6 +1,6 @@
 // The full sheet's Movement section (sr-1, bq-5), on invented rules.
 import { describe, expect, it } from 'vitest';
-import { movementOf } from './movement.ts';
+import { movementOf, withCommas } from './movement.ts';
 import { ruleFills, showFilled, wholeDown } from '../library/fills.ts';
 import { carriedLoad, combineEncumbrance, loadSpeed, speedOf } from '../inventory/encumbrance.ts';
 
@@ -95,6 +95,16 @@ describe('Movement (sr-1)', () => {
     const hand = sheet({ mv: '35' }, ['mv']);
     expect(hand.rows[0]!.value).toBe('35');
     expect(hand.rows[0]!.lines[0]).toBe('35 is written on the sheet.');
+  });
+
+  it('a figure from 1,000 up has its comma in the breakdown, and the row’s own value stays plain', () => {
+    // Purpose: the pop-up writes 9,999 as the tile does, while the code that reads a row's value still gets the number.
+    const rules = [{ movement: { default: 9999, exploration: { formula: 'speed * 3' } } }];
+    const m = movementOf({ rulesSets: rules, race: null, raceName: null, filled: {}, load: { speed: 9999, why: 'a load of 12500 coins', unit: '' }, fields: [] });
+    expect(m.rows[0]!.value).toBe('9999');
+    expect(m.rows[0]!.lines.join(' ')).toContain('Speed 9,999: from a load of 12,500 coins.');
+    expect(m.rows[1]!.lines.join(' ')).toContain('= 29,997');
+    expect(withCommas('999 of 1000, 1.23456 and 1,000')).toBe('999 of 1,000, 1.23456 and 1,000');
   });
 
   it('a setting that gives its speed only in words shows them; a hand-written value wins and says so', () => {

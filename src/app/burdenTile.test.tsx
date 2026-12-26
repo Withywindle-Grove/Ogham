@@ -5,10 +5,8 @@
 //      Pack (ptb-25), whose Load pop-up names each level (100-P24).
 //   2. With the setting's own names (Fleet, Laden, Weighed down, Staggering) the tile and the pop-up take them.
 //   3. Messy: 999 coins past the level of 800 reads "Overloaded".
-//   4. The Pack tab and the full sheet read the same words, and the full sheet has the heading beside Movement (B19). The
-//      Pack tab's pop-up is titled "Encumbrance" and says which pack the levels' names came from.
+//   4. The full sheet has the heading beside Movement (B19), and the tile's same name.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -85,17 +83,6 @@ describe('the burden tile (FX2-5)', () => {
   it('reads 999 past the level of 800 as Overloaded', async () => {
     await playerTab('burden999');
     expect(loadTile().getAttribute('aria-label')).toMatch(/^Load: Overloaded, 999 of 1,600/);
-  });
-
-  // Purpose 4, the Pack tab.
-  it('reads the same words on the Pack tab', async () => {
-    const { user } = await playerTab('burdennames');
-    await openTab(user, 'Pack');
-    // The Pack's Load and movement tile (LR-6, 85-A1) reads the same level and figures; its pop-up keeps the heading.
-    const tile = await screen.findByRole('button', { name: /^Load and movement: Burdened, (.+, )?412 of 800 coins’ weight(, .+)?\. Open the levels$/ });
-    await user.click(tile);
-    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
-    expect(within(dialog).getByText('Level names').closest('p')!.textContent).toBe('Level names from your Reed Marches homebrew pack.');
   });
 
   // Purpose 4, the full sheet (B19).

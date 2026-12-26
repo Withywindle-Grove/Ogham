@@ -372,21 +372,6 @@ describe("the Pack in the GM's view (C15e; M3g, M3g2)", () => {
     await screen.findByRole('button', { name: /^Reed wand/ });
     expect(screen.queryByRole('dialog', { name: 'Charges of Reed wand' })).toBeNull();
   });
-
-  it("in armour mode the view's Pack has no treasure switch; the GM's own pack keeps it", async () => {
-    // The old page's switch: this test goes with that page (#1887).
-    window.history.replaceState(null, '', '/');
-    Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: 'armour' } } });
-    const rules = world.tables.library_entries.find((e) => e.id === 'entry-fen-rules')!;
-    rules.data = { ...(rules.data as object), encumbrance: { mode: 'armour', armour: { maxLoadCoin: 500, movement: [{ armour: 'none', withoutTreasure: '100 ft', withTreasure: '70 ft' }] } } };
-    const user = await openWrensPack();
-    await screen.findByText(/carrying treasure/i);
-    expect(screen.queryByRole('button', { name: /^Switch (on|off)$/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: '‹ Players' }));
-    await user.click(await screen.findByRole('button', { name: 'Inventory' }));
-    await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
-    expect(await screen.findByRole('button', { name: /^Switch (on|off)$/ })).toBeTruthy();
-  });
 });
 
 describe('the charges pop-up keeps its own sentence (fxl-2, ⚑ 7 B)', () => {

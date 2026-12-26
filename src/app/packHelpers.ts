@@ -1,28 +1,11 @@
-// Small helpers shared by the Pack's parts (PackScreen, LoadSummary, CarrierItems, ItemRow, ItemSheet, ChargesDialog).
+// Small helpers shared by the Pack's parts (PackPage, LoadSummary, CarrierItems, ItemRow, ItemSheet, ChargesDialog).
 import { capitalised, chargeUnitOf, countOf, fullCountOf, type ChargeUnit } from '../core/chargeUnit.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import type { ApproveEdits, InventoryLine } from '../modules/inventory/inventory.ts';
 import type { TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
-import { countWords, shownName, stackable } from '../modules/inventory/packView.ts';
 
 /** "1 item" or "N items" (counts read as words, never after a middle dot; plan m5b-players-screens-standard A2). */
 export const itemCount = (n: number) => (n === 1 ? '1 item' : `${n.toLocaleString('en')} items`);
-
-/** Up to this many things, a fold row's summary names them; past it, "…" follows the third. */
-const NAMED_IN_SUMMARY = 3;
-
-/**
- * A fold row's one-line summary (plan C; mockup players/01): the count, a colon, then the first things named, a stack
- * with its count ("9 items: Dry rations ×3, Rope, Torch ×6…"), A–Z as the groups sort (ruled 2026-10-24).
- */
-export function foldSummary(lines: readonly InventoryLine[]): string {
-  if (lines.length === 0) return 'Nothing';
-  const named = [...lines]
-    .sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' }))
-    .slice(0, NAMED_IN_SUMMARY)
-    .map((l) => (stackable(l) && l.qty > 1 ? countWords(l, l.qty) : shownName(l.name)));
-  return `${itemCount(lines.length)}: ${named.join(', ')}${lines.length > NAMED_IN_SUMMARY ? '…' : ''}`;
-}
 
 /**
  * Runs a write, then reloads the pack; `close` closes the item and goes back to the top of the Pack. A write refused

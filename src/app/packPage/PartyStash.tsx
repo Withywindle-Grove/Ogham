@@ -24,7 +24,7 @@ import type { OpenCampaign } from '../Campaigns.tsx';
 import { CarrierItems } from '../CarrierItems.tsx';
 import { itemKindIcon } from '../itemKindIcon.ts';
 import type { Run } from '../packHelpers.ts';
-import type { StoredPack } from '../PackScreen.tsx';
+import type { StoredPack } from '../storedPack.ts';
 import type { useLeftPack } from '../playerPage/useLeftPack.tsx';
 import { usePlayerView } from '../playerView.ts';
 import { thingRulesOf } from '../thingRules.ts';
@@ -227,8 +227,6 @@ export function PartyStash({
             open={shown.id}
             setOpen={toList}
             busy={left.busy}
-            gearOpen
-            setGearOpen={() => undefined}
             run={change}
             db={db}
             items={setting.items}
@@ -238,7 +236,6 @@ export function PartyStash({
             hidden={pack.hidden}
             packs={setting.packs}
             setting={setting}
-            flat
           />
         </div>
         {blocked.sheet}

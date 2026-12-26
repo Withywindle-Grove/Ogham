@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Db } from '../../core/supabase.ts';
 import { loadStashCoin, type Coins } from '../../modules/inventory/purse.ts';
 import { useLogVersion } from '../campaignLog.tsx';
-import type { StoredPack } from '../PackScreen.tsx';
+import type { StoredPack } from '../storedPack.ts';
 
 /** `coins`: null until it is read, and where it can't be (`failed`). */
 export function useStashCoin({ db, campaignId, locationId, stored }: { db: Db; campaignId: string; locationId: string; stored: StoredPack | null | undefined }): { coins: Coins | null; failed: boolean; readAgain: () => void } {

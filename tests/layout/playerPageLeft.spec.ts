@@ -6,9 +6,13 @@
 //      no sideways scroll, targets of 44 px, nothing cut, axe clean. Each is saved as a picture.
 //   3. With nothing in hand and nothing pinned, no gap is left for them.
 //   4. A row held lifts, and a dashed box shows where it lands; a thing's pop-up has Move up and Move down.
+//   5. In an ability's pop-up the star of a pinned one is the accent red with no ground, as a spell's (99-P20).
+//   6. A worn thing the class may not use says "Not allowed" with the warning sign on a line of its own, a weapon in hand
+//      in its line; with no light burning, a pinned light's button is Light, and its tap lights it.
 import { expect, type Page } from '@playwright/test';
+import { NOTED } from '../../src/testing/layoutPlayerLeft.ts';
 import { test } from '../fails.ts';
-import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems, PINNED_STAR, pinStarLook } from './checks.ts';
 
 const SIZES = [
   { width: 1440, height: 900 },
@@ -112,6 +116,33 @@ for (const scheme of ['light', 'dark'] as const) {
         const under = (await rects(page, size.width >= 1024 ? '.player-page__level' : '.page-movement'))[0]!;
         expect(gaps([above, under])).toEqual([12]);
         await clean(page);
+      });
+
+      // Purpose 6: short, then with long names.
+      for (const left of ['notes', 'noteslong'] as const) {
+        test(`"Not allowed" on a row, and a light to light (${left})`, async ({ page }) => {
+          await openPage(page, `p1=unlit&left=${left}`);
+          const row = (name: string) => page.locator('.player-page .hand-row').filter({ hasText: name });
+          const warning = row(NOTED[left].coat).locator('.hand-row__line').first();
+          await expect(warning).toHaveText(/^Not allowed\s*$/);
+          await expect(warning.locator('svg')).toBeVisible();
+          await expect(page.locator('.player-page .weapon-tile').filter({ hasText: NOTED[left].fork })).toContainText('Not allowed');
+          await save(page, `player-left-${left}-${at}`);
+          await clean(page);
+          await row(NOTED[left].lantern).getByRole('button', { name: `Light ${NOTED[left].lantern}` }).click();
+          // The light's tile names the kind of light, whole again: the one put out had 4 turns left.
+          await expect(page.locator('.player-page .player-tiles__light')).toContainText('6 turns left');
+          await expect(page.getByRole('button', { name: `Light ${NOTED[left].lantern}` })).toHaveCount(0);
+          await clean(page);
+        });
+      }
+
+      // Purpose 5: the star in an ability's head.
+      test('an ability’s pin star is the accent with no ground', async ({ page }) => {
+        await openPage(page, 'p1=spells&left=ten');
+        await page.locator('.player-page .hand-row__open').filter({ hasText: 'Steady flame' }).click();
+        const sheet = page.getByRole('dialog', { name: /Steady flame/ });
+        await expect.poll(() => pinStarLook(sheet.getByRole('button', { name: 'Unpin' }))).toEqual(PINNED_STAR);
       });
 
       // Purpose 4: hold to move, and the pop-up's Move up and Move down.

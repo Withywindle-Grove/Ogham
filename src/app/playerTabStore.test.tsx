@@ -38,7 +38,8 @@ import { forgetFileLinks } from '../core/files.ts';
 import { loadMyCharacters } from '../core/myCharacters.ts';
 import { loadCharacterPlay } from '../modules/characters/playState.ts';
 import { loadInventory } from '../modules/inventory/inventory.ts';
-import { useCastingStatus, type CastingNow, type EquipSheet } from './EquipWarning.tsx';
+import { useCastingStatus, type CastingNow } from './EquipWarning.tsx';
+import type { EquipSheet } from './storedPack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { QUELL } from '../testing/layoutP1Ability.ts';
 import { addP1Character, P1_CAMPAIGN, type P1Head } from '../testing/layoutP1Character.ts';
@@ -80,7 +81,7 @@ async function withBrannoch(head?: P1Head) {
 }
 
 /** The Player tab's own files and the hooks they read through: a read sent from one of them is on its own path. */
-const TAB_FILES = ['/CharacterSheet.tsx', '/PackScreen.tsx', '/useCarriedLoad.ts', '/EquipWarning.tsx', '/useLeftPack.tsx', '/PlayerPageLeft.tsx', '/LeftPins.tsx', '/PlayerPageRight.tsx', '/PlayerPageHeader.tsx', '/PlayerSheetParts.tsx'];
+const TAB_FILES = ['/CharacterSheet.tsx', '/PackPage.tsx', '/useCarriedLoad.ts', '/EquipWarning.tsx', '/useLeftPack.tsx', '/PlayerPageLeft.tsx', '/LeftPins.tsx', '/PlayerPageRight.tsx', '/PlayerPageHeader.tsx', '/PlayerSheetParts.tsx'];
 /** The tables those parts read that the store now holds (the setting rules, the campaign's settings and the log stay outside, pa-9). */
 const STORE_TABLES = ['actors', 'character_alignments', 'field_definitions', 'companies', 'sheet_changes', 'inventory_lines', 'locations', 'character_play'];
 

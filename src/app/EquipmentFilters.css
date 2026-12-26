@@ -1,5 +1,5 @@
 /* Equipment lists' type (ff-8; F-074; page 94, 94-8B and 94-P4, approved 2026-12-18; FB-8, #1374). The type group's
-   margin under it, and the packs button, are in PackScreen.css with Add item's (`.equipment-filters__types`). */
+   margin under it, and the packs button, are in PackScreen.css (`.equipment-filters__types`). */
 
 /* 94-8B: the chips wrap, 8 px apart, every type in view; a long name wraps inside its chip, which takes the row. The
    chip keeps the app's square chit (R3-6: no pill-shaped chips anywhere). */

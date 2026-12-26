@@ -39,9 +39,7 @@ import { canShare, copyText, shareLink } from './clipboard.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
 import { CompaniesEditor } from './CompaniesEditor.tsx';
 import { GmNotesList } from './GmNotes.tsx';
-import { PackScreen } from './PackScreen.tsx';
 import { WhosePack } from './packPage/WhosePack.tsx';
-import { newPageOn } from './newPage.ts';
 import { Portrait } from './Portrait.tsx';
 import { RemoveCharacter } from './RemoveCharacter.tsx';
 import { GiveCharacter } from './GiveCharacter.tsx';
@@ -478,20 +476,16 @@ export function GmCampaign({
         <section className="gm gm--sub">
           <TopRow back="Players" onBack={() => setStashOpen(false)} />
           {/* The GM's way to the Party stash (2026-10-23): see it, and add loot straight into it. */}
-          {newPageOn('pack') ? (
-            <WhosePack
-              db={db}
-              user={user}
-              campaign={campaign}
-              onChanged={reload}
-              onPlayer={(id, name) => {
-                setStashOpen(false);
-                setViewing({ id, name, tab: 'player', from: 'Players' });
-              }}
-            />
-          ) : (
-            <PackScreen db={db} user={user} campaign={campaign} carrierId={null} onChanged={reload} />
-          )}
+          <WhosePack
+            db={db}
+            user={user}
+            campaign={campaign}
+            onChanged={reload}
+            onPlayer={(id, name) => {
+              setStashOpen(false);
+              setViewing({ id, name, tab: 'player', from: 'Players' });
+            }}
+          />
         </section>
             </BelowTopRowProvider>
     </GmMenu>
@@ -1070,7 +1064,8 @@ function CharacterView({
           />
         ) : (
           // Loading and couldn't load (M3k): the top row and the band at once, then still bars, or the warning.
-          <section className="player">
+          // On the Player tab it has that tab's width already (PlayerPage.css), so the bar stands still as the sheet comes.
+          <section className={startTab === 'player' ? 'player player__tab--page' : 'player'}>
             {bar ? (
               // A tablet and a PC: the view's Menu bar as the sheet will draw it, "‹ Players" beside ≡ (PR 1182 review,
               // nit); its Sections come with the sheet.

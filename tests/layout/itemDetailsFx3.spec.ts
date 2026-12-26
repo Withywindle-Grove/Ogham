@@ -58,6 +58,7 @@ for (const size of SIZES) {
       // "Magic." is said once, before its words (#2224).
       test('a long name stays inside the sheet, and "Magic." is said once', async ({ page }) => {
         const sheet = await openSheet(page, scheme, BELL);
+        // Known to be magic, so its first line says so beside the spark (MG-4).
         expect(await rowsOf(sheet)).toEqual(['Magic.', 'A green bronze bell no bigger than a thumb, worn on a cord.']);
         await expect(sheet.locator('.thing-popup__icon')).toBeVisible();
         await expect(sheet).not.toContainText('magic-misc');
