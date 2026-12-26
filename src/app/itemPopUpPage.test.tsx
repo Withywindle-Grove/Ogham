@@ -106,6 +106,21 @@ describe('a weapon in the one pop-up (99-P18)', () => {
     expect(foot(dialog)).toEqual(['Put away', 'Give', 'Drop']);
   });
 
+  // Purpose: a bow's range stands on one line: where it starts, how far each band reaches, its unit indoors and outdoors,
+  // and each band that changes the roll to hit; a band that changes nothing adds no words.
+  it('says a bow’s range and what each band does to the roll', async () => {
+    const user = await open({
+      change: () => {
+        const bow = lineOf('line-left-bow')!;
+        const data = bow.item_data as { weapon: Record<string, unknown> };
+        const range = { unit: 'feet', wildernessUnit: 'yards', from: 5, bands: [{ name: 'Short', upTo: 160, toHit: 1 }, { name: 'Medium', upTo: 320, toHit: 0 }, { name: 'Long', upTo: 480, toHit: -1 }] };
+        bow.item_data = { ...data, weapon: { ...data.weapon, range } };
+      },
+    });
+    const dialog = await openThing(user, 'Heron bow');
+    expect(dialog.textContent).toContain('Range 5 to 160, 320 or 480 feet (yards outdoors). Short +1 to hit, Long −1 to hit');
+  });
+
   // Purpose: a tap on the other grip changes the die here and on the page, and the pop-up stays open.
   it('changes the grip, and the damage with it', async () => {
     const user = await open();

@@ -1,8 +1,7 @@
-// One carrier's items in the Pack (docs/06 "Pack groups"): grouped by where they're carried, A–Z in each group. Each
-// group's heading carries its count ("Worn and in hand", "4 items"); the groups that fold (Gear, Tiny things) are fold
-// rows with a one-line summary (plan m5b-players-screens-standard C), N19's rule saying how they start.
+// One carrier's things as the page's rows (the Pack tab, the Party Stash, the Player tab's left): each line's item as the
+// campaign's choices make it now, a weapon's figures, and what the rules say of what is worn, then its row (ItemRow.tsx).
+// The page groups them.
 import { useEffect, useState, type ReactNode } from 'react';
-import { useTabState } from '../ui/tabShown.ts';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -10,23 +9,21 @@ import type { CharacterPlay } from '../modules/characters/playState.ts';
 import type { ChargeRules, HiddenCharges } from '../modules/inventory/charges.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { mayChangeCarrier, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
-import { atHandAction, groupPack, packGroupsWithTiny, withThe } from '../modules/inventory/packView.ts';
+import { atHandAction, withThe } from '../modules/inventory/packView.ts';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { categoryWord } from '../modules/library/categoryWord.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { lineInPlay, offReasonOf } from './lineInPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { asItem, equippedProblems, loadEquipContext, type EquipContext, type EquipSheet } from './EquipWarning.tsx';
+import { asItem, equippedProblems, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
+import type { EquipSheet } from './storedPack.ts';
 import { allowedByRule, castingStoppedBy, classAllowsWeapon, equipBlocks } from '../modules/inventory/equipWarnings.ts';
 import { ItemRow, type PlaceRow } from './ItemRow.tsx';
 import { usePlayerView } from './playerView.ts';
 import { rollFace } from './WeaponInHand.tsx';
 import { lightActsOf, lightFactsOf } from './AtHandSheets.tsx';
-import { useFoldOpen } from './packOpen.ts';
-import { foldSummary, itemCount, type Run } from './packHelpers.ts';
-import { tinyCountsNothing } from '../modules/inventory/packView.ts';
-import { FoldedGroup } from '../ui/creation.tsx';
+import type { Run } from './packHelpers.ts';
 import { lightState } from '../modules/expedition/lightPlay.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import { attackRange, attackRules, hasModeButton, inflictedBy, modeState, weaponModesOf, withMode, type ModeState } from '../modules/inventory/weaponModes.ts';
@@ -130,21 +127,6 @@ export function modeFigureParts(state: ModeState | null): ModeFigureParts | unde
   return { attack: mode.toHit !== null ? { label: mode.name, value: mode.toHit } : null, damageSource: mode.damage ? mode.name : null };
 }
 
-/** A group's explanation, one tap away behind an ⓘ (ruled 2026-10-24: no explanations on screen). */
-export function GroupNote({ title, note }: { title: string; note: string }) {
-  // Back to its start when its tab hides, as when a tab change unmounted it (useTabState; the review of PR 906).
-  const [shown, setShown] = useTabState(false);
-  return (
-    <>
-      {' '}
-      <button type="button" className="pack__info" aria-expanded={shown} aria-label={`About ${title}`} onClick={() => setShown(!shown)}>
-        ⓘ
-      </button>
-      {shown && <span className="auth__meta pack__info-text"> {note}</span>}
-    </>
-  );
-}
-
 /** A group's lines with the new ones first, newest first (K20b; FD3: "new rows first under Carried"), then the rest as they were. */
 export function newFirst<T extends { id: string }>(lines: readonly T[], newLines: readonly string[]): T[] {
   if (newLines.length === 0) return [...lines];
@@ -166,8 +148,6 @@ export function CarrierItems({
   open,
   setOpen,
   busy,
-  gearOpen,
-  setGearOpen,
   run,
   items,
   charges,
@@ -175,28 +155,17 @@ export function CarrierItems({
   onNote,
   hidden,
   packs,
-  flat = false,
   atHand = false,
-  stackedButtons = false,
-  playerAtHand = false,
   inHand = false,
-  pageRow = false,
   placeRow,
   sheetOnly = null,
   sheetAlone = false,
   light = null,
-  categoryName = (id: string) => id,
   weaponLine,
   weaponBreakdown,
   weaponRolls,
   setting = null,
-  tinyCategories,
-  rowNote,
-  rowEnd,
   rowStart,
-  rowTag,
-  rowInside,
-  tinyRows = false,
   newLines = [],
   equip,
 }: {
@@ -210,25 +179,10 @@ export function CarrierItems({
    * wherever it lies, and stands first in its group in this order; the rest keep the list's own order.
    */
   newLines?: readonly string[];
-  /**
-   * The tiny item categories (`CampaignSetting.tinyCategories`): given, the tiny things leave their groups for a folded
-   * "Tiny things" section before Other (SC-5-2), as on the sheet's Pack load. Left out (At hand, the stash, waiting): no split.
-   */
-  tinyCategories?: ReadonlySet<string>;
-  /** A line of its own under each row's line (the stash's screen: who put it in and when, K11). */
-  rowNote?: (line: InventoryLine) => string | null;
-  /** What ends each row in place of its chevron (the stash's Take, K12). */
-  rowEnd?: (line: InventoryLine) => ReactNode;
   /** The new Pack tab's rows (#1873): what the page knows of each thing in its place (ItemRow's `placeRow`). */
   placeRow?: (line: InventoryLine) => PlaceRow;
-  /** With `flat`: the rows are Tiny things' (the Pack tab's fold, LR-6), so they show no weight. */
-  tinyRows?: boolean;
   /** What starts each row (the Pack tab's pin star, LR-6). */
   rowStart?: (line: InventoryLine) => ReactNode;
-  /** A tag after each row's name (the quiver's "In use ✓", LR-6). */
-  rowTag?: (line: InventoryLine) => ReactNode;
-  /** A container's sheet: its things as the Pack tab's rows (LR-7b, #1263), given the container and what is in it. */
-  rowInside?: (container: InventoryLine, inside: InventoryLine[]) => ReactNode;
   /** At hand (M5 gate C3): a weapon's attack bonus and damage from its item data, or null; with a weapon mode's parts (ah-1). */
   weaponLine?: WeaponLine;
   /** At hand (sq-4): that figure's parts, for the breakdown a tap on the weapon's row opens. */
@@ -240,18 +194,10 @@ export function CarrierItems({
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
-  /** One plain list, without groups (At hand, waiting items). */
-  flat?: boolean;
-  /** At hand (the Player screen, and the Pack's At hand group): each row carries its action (plan C). */
+  /** The rows' things can be used from here (ItemRow's `atHand`): the Pack tab and the Player tab's left, not the stash. */
   atHand?: boolean;
-  /** The Player screen's At hand (dec-13 C6): its rows' buttons are stacked buttons with their icons. */
-  stackedButtons?: boolean;
-  /** The Player screen's At hand as frame P1 draws it (ItemRow's `playerAtHand`: die glyphs, the star before the name). */
-  playerAtHand?: boolean;
-  /** With `atHand`: each line is drawn as the weapon in hand's block (dec-13 C14, frame P1), not a row. */
+  /** Each line is the weapon in hand, drawn as its tile. */
   inHand?: boolean;
-  /** The new Player tab's left (#1835): each line in ItemRow's `pageRow` shape. */
-  pageRow?: boolean;
   /**
    * At hand on the Player screen (dec-13 C9): the line, among `lines`, drawn as its sheet only, with no row: the burning
    * light's, whose rows stand for it and whose name opens this sheet (frame P1).
@@ -264,8 +210,6 @@ export function CarrierItems({
   sheetAlone?: boolean;
   /** The character's light (the Player screen's), for a light's Light or Put out on its At hand row (Design on #552). */
   light?: CharacterLightView | null;
-  /** An item category's friendly name (the "Other" section's groups). */
-  categoryName?: (id: string) => string;
   rechargeDefault: boolean;
   /** A quiet line at the top of the Pack ("Nothing happens…"). */
   onNote: (text: string) => void;
@@ -285,26 +229,9 @@ export function CarrierItems({
   open: string | null;
   setOpen: (id: string | null) => void;
   busy: boolean;
-  gearOpen: boolean;
-  setGearOpen: (open: boolean) => void;
   run: Run;
 }) {
-  // The Party stash has no groups but its containers (ruled 2026-10-28, N18).
-  // Grouped from everything the carrier holds, then only `lines` kept: a container pinned to the Pack's At hand group
-  // leaves its own group, but what's inside it still reads "In the <container>" (Design on #552).
-  const shown = new Set(lines.map((l) => l.id));
-  const groups = flat
-    ? [{ key: tinyRows ? 'tiny' : 'pins', title: '', lines }]
-    : (tinyCategories && carrier.locationId === null
-        ? packGroupsWithTiny(allLines, mode, rules, tinyCategories, categoryName)
-        : groupPack(allLines, mode, rules, categoryName, { stash: carrier.locationId !== null })
-      )
-        .map((g) => ({ ...g, lines: newFirst(g.lines.filter((l) => shown.has(l.id)), newLines) }))
-        .filter((g) => g.lines.length > 0);
   const isNew = new Set(newLines);
-  // The Tiny things section starts collapsed, then stays as it was left on this device (like the other folds).
-  const [tinySaved, setTinyOpen] = useFoldOpen('tiny');
-  const tinyOpen = tinySaved ?? false;
   // A weapon's hidden magic: the GM's, but not in his view as the player, which shows the player's figure (pg32-3, M3e).
   const inView = usePlayerView() !== null;
   // What's worn or held against the rules already (ruled 2026-10-25): marked on its row.
@@ -352,185 +279,126 @@ export function CarrierItems({
   };
   /** A category's singular name (⚑ 4; fxl-5): the one shared rule, `categoryWord`, over the campaign's rules sets. */
   const singularOf = (category: string) => categoryWord(category, setting?.rulesSets ?? []);
-  const firstOther = groups.findIndex((g) => 'other' in g && g.other);
-  // Empty (words batch 1, ruled 2026-10-26): the pack invites the first item (Add item sits above); the stash says what it's for.
-  if (groups.length === 0)
-    // The state only (#1133 B, X5): Add item and Give say the rest.
-    return <p className="auth__meta">{carrier.locationId ? 'Nothing in the Party Stash yet.' : 'Nothing carried yet.'}</p>;
+  if (lines.length === 0) return null;
   return (
-    <>
-      {groups.map((group, index) => {
-        const tiny = group.key === 'tiny';
-        const closed = (group.collapsible && !gearOpen) || (tiny && !tinyOpen);
+    <ul className="pack__rows">
+      {lines.map((raw) => {
+        // The line's item as the campaign's patches make it (of-13, bq3-17): the copy on the line is never
+        // changed; the row, the sheet and the weapon line read the patched details, and a line a choice
+        // removes says "Off · <choice>" and can't be put on or used.
+        const now = lineInPlay(setting, raw);
+        const line = now.details === raw.details ? raw : { ...raw, details: now.details };
+        const entry = entryByRef(items.filter((e) => e.packId === line.sourcePackId), 'item', line.sourceEntryId) ?? null;
+        const offReason = offReasonOf(line.name, now.off);
+        // A weapon's modes (ah-3, G-211): the one in use feeds the figure, its parts and the rules that bear; its
+        // stack is looked for in everything the character carries.
+        // Its base rides along (pp-6, #561), so the rule die reads the category through it, as the class's list does.
+        const baseId = (line.details as Record<string, unknown>).baseId;
+        // Found as the equip check finds it (asItem's lookup): through a rename, else none.
+        const base = entryByRef(setting?.all, 'item', baseId)?.data ?? null;
+        const item = { ...(entry?.data ?? {}), ...line.details, category: line.category, ...(base ? { base } : {}) };
+        const found = atHand ? weaponModesOf(item) : null;
+        // A grip splits the lines by kind (#1174) only on a row that carries its button (two grips, Attack or
+        // Wield, as ItemRow draws it): a stack of darts (Use) or a lone grip keeps every line, as before.
+        const action = atHand ? atHandAction(line, charges, rechargeDefault) : null;
+        const modes = found?.button === 'grip' && !(hasModeButton(found) && (action === 'Attack' || action === 'Wield')) ? null : found;
+        // The chosen mode is the line's own (Design on #569: shared and logged).
+        const state = modes ? modeState(modes, line.modeId ?? null, allLines, carrier.actorId) : null;
+        const inMode = withMode(item, state?.engaged ? state.mode : null);
+        // The weapon's magic and, where the setting adds it, the drawn ammunition's (mw-1, mw-3); hidden from the
+        // player while unidentified or cursed, the GM seeing it marked.
+        const stack = state?.engaged ? state.stack : null;
+        const stackEntry = stack ? (entryByRef(items.filter((e) => e.packId === stack.sourcePackId), 'item', stack.sourceEntryId) ?? null) : null;
+        const magic = atHand
+          ? weaponMagic(
+              { name: line.name, data: item, category: line.category, told: line.revealedFields ?? [] },
+              setting?.rulesSets ?? [],
+              isGm(user, campaign.id) && !inView,
+              stack ? drawnAmmunition(setting, stack, stackEntry) : null,
+            )
+          : undefined;
+        // The class verdict the equip check reaches (the form in play, the weapon rules), for the weapon skill.
+        const classOk = equipContext ? classAllowsWeapon(equipContext.character, asItem(line, equipContext), equipContext.weaponRules ?? null) : undefined;
+        const marked = effectsOnThing(line.conditions, thingConditions);
+        const parts = lineFigureParts(state, magic, line.sourceEntryId ?? null, classOk, marked);
+        const weapon = weaponLine?.(inMode, now.damageDelta ?? 0, parts) ?? null;
+        const weaponRows = weapon ? (weaponBreakdown?.(inMode, now.damageDelta ?? 0, parts) ?? []) : [];
+        const rolls = weapon && atHand ? (weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, parts) ?? []) : [];
+        const range = atHand && weapon !== null ? attackRange(item, state?.engaged ? state.mode : null) : null;
+        const bearing = atHand ? attackRules(inMode, state?.engaged ? state.mode : null, [ruleNotes.get(line.id), problems.get(line.id)]) : [];
+        // What an item puts on someone is off its line until all of it is told (#2047): the GM's own sheet reads the
+        // entry's (or what a line whose entry is gone keeps), for the weapon and its stack alike; the GM's view as the player, only what the line holds.
+        const wasHidden = line.identified === false || (line.revealedFields ?? []).includes('name');
+        const gms = isGm(user, campaign.id) && !inView;
+        const weaponShown = inView && wasHidden ? { applies: line.details.applies } : gms ? { ...hidden.get(line.id)?.kept, ...item } : item;
+        const stackShown = stack && gms ? { details: { ...hidden.get(stack.id)?.kept, ...stackEntry?.data, ...stack.details } } : stack;
+        const inflicts = atHand && weapon !== null ? inflictedBy(weaponShown, stackShown, conditions) : [];
+        // The hidden figures read what was told (K22e): a told bonus is the player's, so no longer the GM's line.
+        const gmMagic = gmInView ? weaponMagic({ name: line.name, data: item, category: line.category, told: line.revealedFields ?? [] }, setting?.rulesSets ?? [], true, stack ? drawnAmmunition(setting, stack, stackEntry) : null) : null;
+        // What the player's own copies already show is no secret (audit fix 6): the weapon's line, the drawn stack's.
+        const seen = [{ name: line.name, details: line.details }, ...(stack ? [{ name: stack.name, details: lineInPlay(setting, stack).details }] : [])];
+        const gmFacts = gmMagic
+          ? hiddenFigures(gmMagic, () => weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, lineFigureParts(state, gmMagic, line.sourceEntryId ?? null, classOk, marked)) ?? [], seen)
+          : [];
         return (
-          <section key={group.key} className="pack__group" aria-label={group.title || undefined}>
-            {/* Things that aren't carried (animals, vehicles, boats): their own section, outside the load. */}
-            {index === firstOther && (
-              // The heading, then its quiet words beside it, set apart by space and type (no middle dot, plan A2).
-              <div className="pack__group-head pack__other">
-                <h2 className="pack__group-title">Other</h2>
-                <span className="auth__meta">not carried</span>
-              </div>
-            )}
-            {flat || !group.title || tiny || group.collapsible ? null : (
-              <div className="pack__group-head">
-                <h2 className="pack__group-title">
-                  {group.title}
-                  {group.note && <GroupNote title={group.title} note={group.note} />}
-                </h2>
-                <span className="auth__meta">{itemCount(group.lines.length)}</span>
-              </div>
-            )}
-            {(tiny || group.collapsible) && !flat ? (
-              // A fold row (plan C, the + at the right edge): Gear by N19's rule, Tiny things folded at first (SC-5-2);
-              // the device remembers how each was left. Its summary names the first things.
-              <FoldedGroup
-                label={group.title}
-                note={foldSummary(group.lines)}
-                detail={tiny ? (tinyCountsNothing(group.lines, mode) ? "They don't count" : undefined) : 'Not counted for speed'}
-                open={!closed}
-                onToggle={(next) => (next === !closed ? undefined : tiny ? setTinyOpen(next) : setGearOpen(next))}
-              >
-                {!closed && rows(group, tiny)}
-              </FoldedGroup>
-            ) : (
-              rows(group, tiny)
-            )}
-          </section>
+        <ItemRow
+          key={line.id}
+          db={db}
+          user={user}
+          campaign={campaign}
+          line={line}
+          carrier={carrier}
+          lines={allLines}
+          mode={mode}
+          rules={rules}
+          others={others}
+          may={may}
+          open={open === line.id}
+          onToggle={() => setOpen(open === line.id ? null : line.id)}
+          atHand={atHand}
+          inHand={inHand}
+          placeRow={placeRow?.(line) ?? null}
+          sheetOnly={line.id === sheetOnly}
+          sheetAlone={line.id === sheetOnly && sheetAlone}
+          lightAction={atHand ? lightFor(line) : null}
+          // The Player tab's At hand pop-up shows a burning light's time and refills (tfh-3; page M2, M2n).
+          lightFacts={atHand ? lightFactsOf(light, line.id) : []}
+          // The light's own pop-up's Refill and Use a charge, first (lsc-3; page 91, 91-R5).
+          lightActs={atHand ? lightActsOf(light, line.id) : null}
+          busy={busy}
+          run={run}
+          entry={entry}
+          packShortName={packs.find((p) => p.packId === line.sourcePackId)?.shortName ?? null}
+          sourceTitles={packs.find((p) => p.packId === line.sourcePackId)?.sourceTitles ?? {}}
+          chargeRules={charges}
+          rechargeDefault={rechargeDefault}
+          onNote={onNote}
+          secret={hidden.get(line.id) ?? null}
+          gmFacts={gmFacts}
+          categorySingular={singularOf(line.category)}
+          rulesSets={setting?.rulesSets ?? []}
+          problem={problems.get(line.id) ?? null}
+          castingNote={castingNotes.get(line.id) ?? null}
+          blockedEquip={offReason ?? (equipContext ? (equipBlocks(equipContext.character, asItem(line, equipContext), equipContext.weaponRules ?? null)[0] ?? null) : null)}
+          ruleNote={ruleNotes.get(line.id) ?? null}
+          weapon={weapon && now.lines.length > 0 ? [weapon, ...now.lines].join(', ') : weapon}
+          off={now.off}
+          offReason={offReason}
+          patchLines={now.lines}
+          weaponRows={weaponRows}
+          weaponRolls={rolls}
+          weaponNotes={weapon !== null && magic ? magicNoteLines(magic) : []}
+          attackRange={range}
+          attackRules={bearing}
+          inflicts={inflicts}
+          modeView={state}
+          // A rule's every-weapon die (of-8) with this line's patch deltas: the die the Attack sheet rolls.
+          ruleDamage={ruleDamage(setting?.rulesSets ?? [], now.damageDelta ?? 0, item)}
+          isNew={isNew.has(line.id)}
+          start={rowStart?.(line) ?? null}
+        />
         );
       })}
-    </>
+    </ul>
   );
-
-  function rows(group: (typeof groups)[number], tiny: boolean) {
-    return (
-              <ul className="pack__rows">
-                {group.lines.map((raw) => {
-                  // The line's item as the campaign's patches make it (of-13, bq3-17): the copy on the line is never
-                  // changed; the row, the sheet and the weapon line read the patched details, and a line a choice
-                  // removes says "Off · <choice>" and can't be put on or used.
-                  const now = lineInPlay(setting, raw);
-                  const line = now.details === raw.details ? raw : { ...raw, details: now.details };
-                  const entry = entryByRef(items.filter((e) => e.packId === line.sourcePackId), 'item', line.sourceEntryId) ?? null;
-                  const offReason = offReasonOf(line.name, now.off);
-                  // A weapon's modes (ah-3, G-211): the one in use feeds the figure, its parts and the rules that bear; its
-                  // stack is looked for in everything the character carries.
-                  // Its base rides along (pp-6, #561), so the rule die reads the category through it, as the class's list does.
-                  const baseId = (line.details as Record<string, unknown>).baseId;
-                  // Found as the equip check finds it (asItem's lookup): through a rename, else none.
-                  const base = entryByRef(setting?.all, 'item', baseId)?.data ?? null;
-                  const item = { ...(entry?.data ?? {}), ...line.details, category: line.category, ...(base ? { base } : {}) };
-                  const found = atHand ? weaponModesOf(item) : null;
-                  // A grip splits the lines by kind (#1174) only on a row that carries its button (two grips, Attack or
-                  // Wield, as ItemRow draws it): a stack of darts (Use) or a lone grip keeps every line, as before.
-                  const action = atHand ? atHandAction(line, charges, rechargeDefault) : null;
-                  const modes = found?.button === 'grip' && !(hasModeButton(found) && (action === 'Attack' || action === 'Wield')) ? null : found;
-                  // The chosen mode is the line's own (Design on #569: shared and logged).
-                  const state = modes ? modeState(modes, line.modeId ?? null, allLines, carrier.actorId) : null;
-                  const inMode = withMode(item, state?.engaged ? state.mode : null);
-                  // The weapon's magic and, where the setting adds it, the drawn ammunition's (mw-1, mw-3); hidden from the
-                  // player while unidentified or cursed, the GM seeing it marked.
-                  const stack = state?.engaged ? state.stack : null;
-                  const stackEntry = stack ? (entryByRef(items.filter((e) => e.packId === stack.sourcePackId), 'item', stack.sourceEntryId) ?? null) : null;
-                  const magic = atHand
-                    ? weaponMagic(
-                        { name: line.name, data: item, category: line.category, told: line.revealedFields ?? [] },
-                        setting?.rulesSets ?? [],
-                        isGm(user, campaign.id) && !inView,
-                        stack ? drawnAmmunition(setting, stack, stackEntry) : null,
-                      )
-                    : undefined;
-                  // The class verdict the equip check reaches (the form in play, the weapon rules), for the weapon skill.
-                  const classOk = equipContext ? classAllowsWeapon(equipContext.character, asItem(line, equipContext), equipContext.weaponRules ?? null) : undefined;
-                  const marked = effectsOnThing(line.conditions, thingConditions);
-                  const parts = lineFigureParts(state, magic, line.sourceEntryId ?? null, classOk, marked);
-                  const weapon = weaponLine?.(inMode, now.damageDelta ?? 0, parts) ?? null;
-                  const weaponRows = weapon ? (weaponBreakdown?.(inMode, now.damageDelta ?? 0, parts) ?? []) : [];
-                  const rolls = weapon && atHand ? (weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, parts) ?? []) : [];
-                  const range = atHand && weapon !== null ? attackRange(item, state?.engaged ? state.mode : null) : null;
-                  const bearing = atHand ? attackRules(inMode, state?.engaged ? state.mode : null, [ruleNotes.get(line.id), problems.get(line.id)]) : [];
-                  // What an item puts on someone is off its line until all of it is told (#2047): the GM's own sheet reads the
-                  // entry's (or what a line whose entry is gone keeps), for the weapon and its stack alike; the GM's view as the player, only what the line holds.
-                  const wasHidden = line.identified === false || (line.revealedFields ?? []).includes('name');
-                  const gms = isGm(user, campaign.id) && !inView;
-                  const weaponShown = inView && wasHidden ? { applies: line.details.applies } : gms ? { ...hidden.get(line.id)?.kept, ...item } : item;
-                  const stackShown = stack && gms ? { details: { ...hidden.get(stack.id)?.kept, ...stackEntry?.data, ...stack.details } } : stack;
-                  const inflicts = atHand && weapon !== null ? inflictedBy(weaponShown, stackShown, conditions) : [];
-                  // The hidden figures read what was told (K22e): a told bonus is the player's, so no longer the GM's line.
-                  const gmMagic = gmInView ? weaponMagic({ name: line.name, data: item, category: line.category, told: line.revealedFields ?? [] }, setting?.rulesSets ?? [], true, stack ? drawnAmmunition(setting, stack, stackEntry) : null) : null;
-                  // What the player's own copies already show is no secret (audit fix 6): the weapon's line, the drawn stack's.
-                  const seen = [{ name: line.name, details: line.details }, ...(stack ? [{ name: stack.name, details: lineInPlay(setting, stack).details }] : [])];
-                  const gmFacts = gmMagic
-                    ? hiddenFigures(gmMagic, () => weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, lineFigureParts(state, gmMagic, line.sourceEntryId ?? null, classOk, marked)) ?? [], seen)
-                    : [];
-                  return (
-                  <ItemRow
-                    key={line.id}
-                    db={db}
-                    user={user}
-                    campaign={campaign}
-                    line={line}
-                    carrier={carrier}
-                    lines={allLines}
-                    mode={mode}
-                    rules={rules}
-                    others={others}
-                    may={may}
-                    open={open === line.id}
-                    onToggle={() => setOpen(open === line.id ? null : line.id)}
-                    atHand={atHand}
-                    stackedButtons={stackedButtons}
-                    playerAtHand={playerAtHand}
-                    inHand={inHand}
-                    pageRow={pageRow}
-                    placeRow={placeRow?.(line) ?? null}
-                    sheetOnly={line.id === sheetOnly}
-                    sheetAlone={line.id === sheetOnly && sheetAlone}
-                    lightAction={atHand ? lightFor(line) : null}
-                    // The Player tab's At hand pop-up shows a burning light's time and refills (tfh-3; page M2, M2n).
-                    lightFacts={atHand && playerAtHand ? lightFactsOf(light, line.id) : []}
-                    // The light's own pop-up's Refill and Use a charge, first (lsc-3; page 91, 91-R5).
-                    lightActs={atHand && playerAtHand ? lightActsOf(light, line.id) : null}
-                    busy={busy}
-                    run={run}
-                    entry={entry}
-                    packShortName={packs.find((p) => p.packId === line.sourcePackId)?.shortName ?? null}
-                    sourceTitles={packs.find((p) => p.packId === line.sourcePackId)?.sourceTitles ?? {}}
-                    chargeRules={charges}
-                    rechargeDefault={rechargeDefault}
-                    onNote={onNote}
-                    secret={hidden.get(line.id) ?? null}
-                    gmFacts={gmFacts}
-                    categorySingular={singularOf(line.category)}
-                    rulesSets={setting?.rulesSets ?? []}
-                    problem={problems.get(line.id) ?? null}
-                    castingNote={castingNotes.get(line.id) ?? null}
-                    blockedEquip={offReason ?? (equipContext ? (equipBlocks(equipContext.character, asItem(line, equipContext), equipContext.weaponRules ?? null)[0] ?? null) : null)}
-                    ruleNote={ruleNotes.get(line.id) ?? null}
-                    weapon={weapon && now.lines.length > 0 ? [weapon, ...now.lines].join(', ') : weapon}
-                    off={now.off}
-                    offReason={offReason}
-                    patchLines={now.lines}
-                    weaponRows={weaponRows}
-                    weaponRolls={rolls}
-                    weaponNotes={weapon !== null && magic ? magicNoteLines(magic) : []}
-                    attackRange={range}
-                    attackRules={bearing}
-                    inflicts={inflicts}
-                    modeView={state}
-                    // A rule's every-weapon die (of-8) with this line's patch deltas: the die the Attack sheet rolls.
-                    ruleDamage={ruleDamage(setting?.rulesSets ?? [], now.damageDelta ?? 0, item)}
-                    tiny={tiny}
-                    isNew={isNew.has(line.id)}
-                    note={rowNote?.(line) ?? null}
-                    end={rowEnd?.(line) ?? null}
-                    start={rowStart?.(line) ?? null}
-                    tag={rowTag?.(line) ?? null}
-                    insideRows={rowInside ? (inside) => rowInside(line, inside) : undefined}
-                  />
-                  );
-                })}
-              </ul>
-    );
-  }
 }

@@ -123,21 +123,6 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // An item's sheet from the Pack (Add item's and the Pack's entry for a thing): Qualities and its lines.
-    id: 'item-sheet',
-    heads: 1,
-    pairs: 3,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&fx2item=1', size, scheme);
-      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-      await openTab(page, 'Pack');
-      await page.getByRole('button', { name: /^Reed sling/ }).first().click();
-      const sheet = page.getByRole('region', { name: 'Reed sling' });
-      await settle(page, sheet);
-      return sheet;
-    },
-  },
-  {
     // Creation's Class step and a class's entry opened from its row (review of PR 713, nit 3): the step's group
     // titles in the book's look, and the entry's sub-headings and lines.
     id: 'creation-class',
@@ -171,22 +156,6 @@ const SCREENS: Screen[] = [
       const entry = page.getByRole('dialog', { name: /^The long lantern/ });
       await settle(page, entry);
       return entry;
-    },
-  },
-  {
-    // Add item, one thing chosen (review of PR 713, nit 3; the sheet rebuilt by LR-8, 85-C1): its table and foot.
-    id: 'add-item',
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&coin=1', size, scheme);
-      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-      await openTab(page, 'Pack');
-      await page.getByRole('button', { name: 'Add item' }).first().click();
-      const sheet = page.getByRole('dialog', { name: 'Add item' });
-      await sheet.getByLabel('Search items').fill('storm');
-      await sheet.getByRole('button', { name: 'Choose Storm lantern' }).click();
-      await expect(sheet.getByRole('button', { name: 'Add 1 Storm lantern' })).toBeVisible();
-      await settle(page, sheet);
-      return sheet;
     },
   },
   {

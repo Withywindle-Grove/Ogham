@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
-// An item's pop-up from the Player tab, beside the Pack tab's sheet of the same item (rows C2 and C3 of
-// docs/plans/test-feedback-2026-11-19.md; tfh-1 to tfh-6; page 99, 99-P18 to P21). Against the shared P1-like character
+// An item's pop-up from the Player tab (row C2 of docs/plans/test-feedback-2026-11-19.md; tfh-1 to tfh-6; page 99,
+// 99-P18 to P21). Against the shared P1-like character
 // (Brannoch: the reed spear in hand, the eel knife pinned, the storm lantern lit). What the pop-up shows and does is
 // itemPopUpPage.test.tsx's. Invented names only. Purposes:
 //   A weapon in hand shows the Pin star (tfh-4); a tap pins it, logged; pinned while in hand, it stays on the page when it
 //   is put away (tfh-4's second half; nit 3).
 //   A lit lantern's pop-up says what it does now (its light left), with the star, and no pack facts.
-//   On the Pack tab an item's sheet is unchanged: its details, its Attack row, Drop set apart.
 //   A thing waiting for the GM keeps its full sheet on the Player tab, out of the Pack's dress.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import { openTab } from '../../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -93,31 +91,6 @@ describe('an item’s pop-up from the Player tab (C2: tfh-1 to tfh-5)', () => {
     expect(dialog.textContent).toMatch(/Lit, \d+ turns? left/);
     expect(within(dialog).getByRole('button', { name: 'Pin to top' })).toBeTruthy();
     expect(dialog.textContent).not.toMatch(PACK_FACTS);
-  });
-
-  it('leaves the Pack tab’s item sheet as it was', async () => {
-    const { user } = await brannoch();
-    await openTab(user, 'Pack');
-    await screen.findByRole('heading', { name: /’s pack$/ });
-    // The pinned knife in the Pack tab's At hand, and the spear in "Worn and in hand": each opens the item's sheet with
-    // its details and Drop set apart, not the Player tab's pop-up.
-    const atHand = within(await screen.findByRole('region', { name: 'At hand' }));
-    await user.click(atHand.getByRole('button', { name: /^Eel knife/ }));
-    const knife = await screen.findByRole('dialog', { name: 'Eel knife' });
-    expect(knife.querySelector('.at-hand-popup, .thing-popup__foot')).toBeNull();
-    // The sheet's facts line (85-B1, since the review of PR 1053) holds its Weight; the Player tab's pop-up has none.
-    expect(knife.querySelector('.pack__facts')?.textContent).toMatch(/^Weight /);
-    // Its Drop in the leaving fill (LR-7, #1028; 85-B1).
-    expect(within(within(knife).getByRole('group', { name: 'Out of the pack' })).getByRole('button', { name: 'Drop' })).toBeTruthy();
-    await user.click(within(knife).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Eel knife' })).toBeNull());
-    await user.click(within(screen.getByRole('region', { name: 'Worn and in hand' })).getByRole('button', { name: /^Reed spear/ }));
-    const spear = await screen.findByRole('dialog', { name: 'Reed spear' });
-    expect(spear.querySelector('.at-hand-popup, .thing-popup__foot')).toBeNull();
-    // Hide from At hand left the Pack tab's sheet (F-071).
-    expect(within(spear).queryByRole('button', { name: 'Hide from At hand' })).toBeNull();
-    // In hand on the Pack tab it still has no star (06, Item sheet): only the Player tab's pop-up gives it one.
-    expect(within(spear).queryByRole('button', { name: /^(Pin to top|Unpin)$/ })).toBeNull();
   });
 
   // Purpose (K29's review, finding 1): the Pack tab's dress stops at the Pack tab. On the Player tab the full sheet of a

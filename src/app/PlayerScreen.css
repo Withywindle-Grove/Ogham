@@ -35,24 +35,6 @@
   grid-column: 1 / -1;
 }
 
-.player__aside {
-  min-width: 0;
-  padding-left: var(--space-6);
-  border-left: 1px solid var(--rule);
-}
-
-/* The Pack tab's two columns (85-A1; ruling 15 of sitting C on PR 1053): the list a little wider than the tiles (1.15
-   to 1), with no rule between them; the columns' gap alone sets them apart. The tab's own view only (its tiles), not the
-   Party stash, which draws into the same column. */
-.player--pack:has(> .player__aside .pack-tiles) {
-  grid-template-columns: minmax(320px, 23fr) minmax(0, 20fr);
-}
-
-.player--pack > .player__aside:has(.pack-tiles) {
-  padding-left: 0;
-  border-left: none;
-}
-
 /* The room the Player tab's hosted parts measure themselves against, as they did inside the sheet. */
 .player__pane--play {
   container: sheet / inline-size;
@@ -404,7 +386,6 @@
   display: contents;
 }
 
-.player__tab[hidden],
-.player__aside[hidden] {
+.player__tab[hidden] {
   display: none;
 }

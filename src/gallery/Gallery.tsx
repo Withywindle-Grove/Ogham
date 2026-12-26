@@ -86,8 +86,6 @@ import { MagicLooksSpecimens } from './MagicLooksSpecimens.tsx';
 import { MagicRulesSpecimens } from './MagicRulesSpecimens.tsx';
 import { PrepareSpecimens } from './PrepareSpecimens.tsx';
 import { PackLoadSpecimens } from './PackLoadSpecimens.tsx';
-import { PackStandardSpecimens } from './PackStandardSpecimens.tsx';
-import { AtHandSpecimens } from './AtHandSpecimens.tsx';
 import { SameNameSpecimens } from './SameNameSpecimens.tsx';
 import { WildernessSpecimens } from './WildernessSpecimens.tsx';
 import { PlacesSpecimens } from './PlacesSpecimens.tsx';
@@ -861,11 +859,6 @@ export function Gallery() {
         <PlayersStandardSpecimens Specimen={Specimen} />
       </Section>
 
-      {/* Last, so the sections above keep their place (plan m5b-players-screens-standard C). */}
-      <Section id="pack-standard" title="The Pack on creation's standard">
-        <PackStandardSpecimens Specimen={Specimen} />
-      </Section>
-
       {/* Last, so the sections above keep their approved pictures (the full sheet on the standard, D); no pictures yet. */}
       <Section id="full-sheet-standard" title="The full sheet: score tiles, fold rows, the Level row, the foot">
         <FullSheetSpecimens Specimen={Specimen} />
@@ -879,11 +872,6 @@ export function Gallery() {
       {/* Last, so the sections above keep their approved pictures (the GM's tabs with something to act on); no pictures yet. */}
       <Section id="gm-attention" title="The GM's tabs: something to act on (lit, unlit, reduced motion)">
         <GmAttentionSpecimens Specimen={Specimen} />
-      </Section>
-
-      {/* Last, so the sections above keep their approved pictures (ruling m5b-at-hand-actions-2026-11-08); no pictures yet. */}
-      <Section id="at-hand-actions" title="At hand: Wield, Attack, weapon modes">
-        <AtHandSpecimens Specimen={Specimen} />
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (m5b-long-tables, 2026-11-09); no pictures yet. */}

@@ -240,13 +240,4 @@ describe('the new Pack tab (#1873)', () => {
     await open({ as: 'gm', change: () => world.failTable('inventory_lines', 'Failed to fetch') });
     expect(await screen.findByText('Couldn’t open the pack. Check your connection and try again.')).toBeTruthy();
     expect(document.querySelector('.pack-page')).toBeNull();
-  });
-
-  // Purpose: without the switch, today's page opens.
-  it('stands beside today’s page until the switch goes', async () => {
-    window.history.replaceState(null, '', '/');
-    await open();
-    expect(await screen.findByRole('button', { name: /^Add item/ })).toBeTruthy();
-    expect(document.querySelector('.pack-page')).toBeNull();
-  });
-});
+  });});

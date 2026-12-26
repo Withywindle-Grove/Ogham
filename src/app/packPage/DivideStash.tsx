@@ -1,8 +1,8 @@
-// Divide on the new Pack tab (docs/specs/pack-tab.md, PKT9; #1882; page 100, 100-P20, Q20, approved 2026-12-22): the line at
+// Divide on the Pack tab (docs/specs/pack-tab.md, PKT9; #1882; page 100, 100-P20, Q20, approved 2026-12-22): the line at
 // the top says what each gets of the coin and what stays; each thing is a row with one circle for each character who
 // shares. A tap marks who gets it, a second tap takes the mark away, and with no mark it stays. Everyone in play shares,
 // the Down too, the dead not (pkb-14). Divide does it all in one change (`stash.divide`) with one Undo. The sums and words
-// are `stashDivision.ts`'s. It takes the place of `DivideSheet` with #1887.
+// are `stashDivision.ts`'s.
 import { useEffect, useMemo, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';

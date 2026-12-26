@@ -6,7 +6,7 @@
 // Picture and the drawer keep their own forms; under 700 px a sheet still comes up from the bottom. jsdom draws no
 // layout and reads no media query, so these tests only say which form the part gives a pop-up; where it opens and
 // how wide it is, at each screen width, are proven in a real browser (tests/layout/popupsWide.spec.ts,
-// player-popups-centred.spec.ts, wide-book-popups.spec.ts, stashTake.spec.ts). The one guard here on the 700 px line
+// player-popups-centred.spec.ts, wide-book-popups.spec.ts). The one guard here on the 700 px line
 // is the test that reads Dialog.css.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';

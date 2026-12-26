@@ -164,7 +164,6 @@ describe('the block keeps what the campaign changed (C14 review)', () => {
         onToggle={() => undefined}
         atHand
         inHand
-        pageRow
         busy={false}
         run={async () => false}
         entry={null}

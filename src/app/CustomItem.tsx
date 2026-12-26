@@ -68,7 +68,7 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
   /** The first name: the search's words, from "Make “eel hook”". */
   name?: string;
   onClose: () => void;
-  /** As Add item's (`PackAddItem`): `made`, a player's own add, for its toast. */
+  /** As the Pack tab's Add item's (`packPage/PackAdd.tsx`): `made`, a player's own add, for its toast. */
   onAdded: (bought: boolean, added?: InventoryLine, made?: { qty: number; cost: string; joined: boolean; on: ChangeTarget | null; stopped?: { short: string; undo: () => void } }) => void;
 }) {
   const id = useId();

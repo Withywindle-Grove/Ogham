@@ -56,7 +56,8 @@ for (const size of SIZES) {
       // Purpose: 67-7 C, a long name stays inside the pop-up; an icon says the type, and the raw category shows nowhere.
       test('a long name stays inside the sheet', async ({ page }) => {
         const sheet = await openSheet(page, scheme, BELL);
-        expect(await rowsOf(sheet)).toEqual(['A green bronze bell no bigger than a thumb, worn on a cord.']);
+        // Known to be magic, so its first line says so beside the spark (MG-4).
+        expect(await rowsOf(sheet)).toEqual(['Magic.', 'A green bronze bell no bigger than a thumb, worn on a cord.']);
         await expect(sheet.locator('.thing-popup__icon')).toBeVisible();
         await expect(sheet).not.toContainText('magic-misc');
         expect(await layoutProblems(page)).toEqual([]);

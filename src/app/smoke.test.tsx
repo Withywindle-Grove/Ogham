@@ -13,10 +13,8 @@ import { Root } from './App.tsx';
 import { forgetFileLinks } from '../core/files.ts';
 import { rememberInviteFromAddress } from './pendingInvite.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
-import { Icon } from '../ui/icons.tsx';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
-import { addItem, moveItem } from '../modules/inventory/inventory.ts';
 
 // The pretend browser can't draw pictures, so shrinking a photo hands back a small stand-in file.
 const shrink = vi.hoisted(() => ({ fail: null as string | null }));
@@ -5420,27 +5418,6 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(give.getByRole('button', { name: 'Give' }));
   }
 
-  /** Move to on the item's sheet (pt-8; LR-7, #1028; ff-7 radio rows): one tap on the place moves it at once. */
-  async function moveTo(user: ReturnType<typeof openApp>, item: string, where: RegExp) {
-    const sheet = within(await screen.findByRole('dialog', { name: item }));
-    await user.click(within(sheet.getByRole('radiogroup', { name: 'Move to' })).getByRole('radio', { name: where }));
-  }
-
-  /** A fold row on the Pack (plan m5b-players-screens-standard C): Gear, Tiny things, the Party Stash. */
-  const fold = (label: string) => screen.getByText(label, { selector: '.creation-fold__label' }).closest('details')!;
-  const foldNote = (label: string) => fold(label).querySelector('.creation-fold__note')!.textContent;
-  async function toggleFold(user: ReturnType<typeof openApp>, label: string) {
-    const was = fold(label).open;
-    await user.click(fold(label).querySelector('summary')!);
-    await waitFor(() => expect(fold(label).open).toBe(!was));
-  }
-
-  /** The Pack's "Party Stash" row opens the stash's own screen (K11, pk-4). */
-  async function openStash(user: ReturnType<typeof openApp>) {
-    await user.click(screen.getByRole('button', { name: /^Party Stash/ }));
-    return within(await screen.findByRole('region', { name: 'Party Stash' }));
-  }
-
   async function openPack(user: ReturnType<typeof openApp>) {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Pack');
@@ -5554,26 +5531,6 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }));
   });
 
-  // The places an added thing can go (spec pack-tab-lists-and-rules, The readers): At hand, Carried loose, Worn only for
-  // a worn slot, the containers; a weapon goes into the hand from its sheet once added, not from Add item.
-  it('Add item offers a weapon At hand and Carried loose, not In hand', async () => {
-    const { wren, line } = warningWorld();
-    line(wren, 'Reed shield', { equipped: true, item_data: { slot: 'shield' } });
-    world.tables.library_entries.push({ id: 'entry-greatsword', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'greatsword', name: 'Greatsword', data: { id: 'greatsword', name: 'Greatsword', category: 'weapon', slot: 'hand', hands: 2, forSale: true } });
-    const user = openApp();
-    await openPack(user);
-    await user.click(screen.getByRole('button', { name: 'Add item' }));
-    await user.type(await screen.findByLabelText('Search items'), 'greatsword');
-    await user.click(screen.getByRole('button', { name: 'Choose Greatsword' }));
-    await user.click(screen.getByRole('button', { name: 'Carried loose ▾' }));
-    const places = within(await screen.findByRole('dialog', { name: 'Where it goes' }));
-    expect(places.getAllByRole('button', { pressed: false }).concat(places.getAllByRole('button', { pressed: true })).map((b) => b.textContent).sort()).toEqual(['At hand', 'Carried loose']);
-    await user.click(places.getByRole('button', { name: 'At hand' }));
-    await user.click(screen.getByRole('button', { name: 'Add 1 Greatsword' }));
-    // At hand is carried loose and pinned (pt-21).
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Greatsword')).toMatchObject({ equipped: false, pinned: true, container_line_id: null }));
-  });
-
   it('a two-handed weapon with a shield offers to stow the shield; "Keep things as they are" changes nothing', async () => {
     const { wren, line } = warningWorld();
     line(wren, 'Reed shield', { equipped: true, item_data: { slot: 'shield' } });
@@ -5595,54 +5552,6 @@ describe('the Pack tab (M4 step 4)', () => {
     );
   });
 
-  // Ruled 2026-10-29 (armour.baseArmour: { choose }): Add item asks once which base; the choice is kept on the line.
-  it('adding magic armour asks once which base armour; the choice is kept on its line', async () => {
-    packWorld('coin');
-    const entry = (id: string, name: string, data: Record<string, unknown>) =>
-      world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'armour', slot: 'armour', ...data } });
-    entry('reed-coat', 'Reed coat', { armour: { base: 13 }, value: { gp: 5 } });
-    entry('bark-vest', 'Bark vest', { armour: { base: 12 }, value: { gp: 5 } });
-    entry('glimmer-mail', 'Glimmer mail', { armour: { magicBonus: 1, baseArmour: { choose: ['reed-coat', 'bark-vest'] } }, forSale: true, value: { gp: 900 } });
-    const user = openApp();
-    await openPack(user);
-    await user.click(screen.getByRole('button', { name: 'Add item' }));
-    await user.type(await screen.findByLabelText('Search items'), 'glimmer');
-    await user.click(screen.getByRole('button', { name: 'Choose Glimmer mail' }));
-    const bases = within(screen.getByRole('radiogroup', { name: 'Base armour' }));
-    expect(bases.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Reed coat', 'Bark vest']);
-    await user.click(bases.getByRole('radio', { name: 'Bark vest' }));
-    // Armour starts on Worn (B5); Carried loose is chosen from the foot's place button.
-    await user.click(screen.getByRole('button', { name: 'Worn ▾' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Where it goes' })).getByRole('button', { name: 'Carried loose' }));
-    await user.click(screen.getByRole('button', { name: 'Add 1 Glimmer mail' }));
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Glimmer mail')?.base_armour_id).toBe('bark-vest'));
-  });
-
-  it('adds an item from the setting rules: search, choose, add, found and never paid; the load and the log follow', async () => {
-    packWorld('coin');
-    const user = openApp();
-    await openPack(user);
-    expect(screen.getByRole('button', { name: /^Load and movement: Unhurried,/ })).toBeTruthy();
-    expect(screen.getByText(/^0 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();
-    expect(screen.getByText('Nothing carried yet.')).toBeTruthy();
-
-    await user.click(screen.getByRole('button', { name: 'Add item' }));
-    await user.type(await screen.findByLabelText('Search items'), 'rope');
-    await user.click(screen.getByRole('button', { name: 'Choose Coil of rope' }));
-    // No paying here (pt-21): no Bought, no cost box.
-    expect(screen.queryByRole('button', { name: 'Bought' })).toBeNull();
-    expect(screen.queryByLabelText('Cost')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Add 1 Coil of rope' }));
-
-    // Back on the Pack, the toast says what was added, with no cost.
-    expect(await screen.findByText('Wren added Coil of rope.')).toBeTruthy();
-    const carried = within(await screen.findByRole('region', { name: 'Carried loose' }));
-    expect(carried.getByRole('button', { name: /Coil of rope.*50 coins/ })).toBeTruthy();
-    expect(screen.getByText(/^50 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();
-    expect(world.tables.inventory_lines).toMatchObject([{ name: 'Coil of rope', weight_coin: 50, how_got: 'found', cost: '', library_entry_id: 'entry-rope', source_entry_id: 'rope' }]);
-    expect(world.tables.events.filter((e) => e.type === 'inventory.add')).toHaveLength(1);
-  });
-
   it('crossing into a slower tier shows a banner at the top of the pack, in the warning colour', async () => {
     const { wren, line } = packWorld('coin');
     line(wren, 'Iron chest', { weight_coin: 290 });
@@ -5652,25 +5561,6 @@ describe('the Pack tab (M4 step 4)', () => {
     const banner = await screen.findByText('Wren is now Loaded');
     expect(banner.className).toBe('pack__banner pack__banner--warn');
     expect(document.querySelector('.pack-load__level')?.textContent).toBe('Loaded');
-  });
-
-  it('Drop on a stack asks how many, from the whole stack; the item closes after and the toast offers Undo (B23, B24)', async () => {
-    const { wren, line } = packWorld('coin');
-    line(wren, 'Torch', { stack: 20, qty: 6, item_data: { unitName: 'torch', pluralName: 'torches' } });
-    const user = openApp();
-    await openPack(user);
-    await user.click(screen.getByRole('button', { name: /^Torch/ }));
-    await user.click(screen.getByRole('button', { name: 'Drop' }));
-    const drop = within(await screen.findByRole('dialog', { name: 'Drop Torch' }));
-    expect(drop.getByText('all 6 torches')).toBeTruthy();
-    await user.click(drop.getByRole('button', { name: 'Less how many' }));
-    await user.click(drop.getByRole('button', { name: 'Less how many' }));
-    await user.click(drop.getAllByRole('button', { name: 'Drop 4' })[0]!);
-    await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ qty: 2 }));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Torch' })).toBeNull());
-    expect(await screen.findByText('Dropped 4 torches')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ qty: 6 }));
   });
 
   it('a dropped item is gone, and Undo from the log brings it back where it was (ruled 2026-10-25)', async () => {
@@ -5701,26 +5591,6 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ location_id: `location-stash-${campaign}` }));
   });
 
-  it('Move to puts an item in a container at once, with Undo; the Sack itself goes only to In hand, never the stash (pt-18, F-070)', async () => {
-    const { wren, line } = packWorld('coin');
-    line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
-    line(wren, 'Chalk');
-    const user = openApp();
-    await openPack(user);
-    // The Sack moves with all in it, never into another container; with no slot it is held (the row's words, wornText).
-    // Its sheet opens from the › at its box's head (LR-6, 85-A1).
-    await user.click(screen.getByRole('button', { name: 'Open Sack' }));
-    const sack = within(await screen.findByRole('radiogroup', { name: 'Move the Sack and all in it to' }));
-    expect(sack.getAllByRole('radio').map((b) => b.getAttribute('aria-label'))).toEqual(['Carried loose', 'In hand']);
-    await user.click(screen.getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: /^Chalk/ }));
-    await moveTo(user, 'Chalk', /^Sack/);
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Chalk')).toMatchObject({ container_line_id: 'line-sack' }));
-    expect(await screen.findByText('Moved Chalk to the Sack')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Chalk')).toMatchObject({ container_line_id: null }));
-  });
-
   // Purpose (P7b ⚑4, Francis: A): a move into a container or back to carried that the database refuses (here, the line
   // changed since the screen read it) says ruling 1's sentence once the answer is in, and the line stays where it was.
   it.each([
@@ -5740,62 +5610,6 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-chalk')).toMatchObject({ container_line_id: inside });
   });
 
-  it("a container's explanation is one tap away, behind an ⓘ", async () => {
-    const { wren, line } = packWorld('coin');
-    line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
-    line(wren, 'Chalk', { container_line_id: 'line-sack' });
-    const user = openApp();
-    await openPack(user);
-    const info = screen.getByRole('button', { name: 'About Sack' });
-    expect(screen.queryByText(/holds things|adds capacity/)).toBeNull();
-    await user.click(info);
-    expect(screen.getByText(/holds things|adds capacity/)).toBeTruthy();
-  });
-
-  // Purpose (pt-19; LR-7, #1028): Empty puts everything inside into Carried loose at once, in one logged change, with no
-  // question.
-  it('Empty a container: everything inside goes to Carried loose at once, in one logged change, no question', async () => {
-    const { wren, line } = packWorld('coin');
-    line(wren, 'Sack', { id: 'line-sack', item_data: { container: { capacityCoin: 200 } } });
-    line(wren, 'Chalk', { container_line_id: 'line-sack' });
-    line(wren, 'Twine', { container_line_id: 'line-sack' });
-    const user = openApp();
-    await openPack(user);
-    await user.click(screen.getByRole('button', { name: 'Open Sack' }));
-    await user.click(screen.getByRole('button', { name: 'Empty' }));
-    expect(screen.queryByRole('dialog', { name: /^Empty/ })).toBeNull();
-    await waitFor(() =>
-      expect(world.tables.inventory_lines.filter((l) => ['Chalk', 'Twine'].includes(String(l.name)))).toMatchObject([
-        { actor_id: wren, container_line_id: null },
-        { actor_id: wren, container_line_id: null },
-      ]),
-    );
-    expect(world.tables.events.filter((e) => e.type === 'inventory.empty')).toHaveLength(2);
-    expect(await screen.findByText('Emptied the Sack: 2 things to Carried loose')).toBeTruthy();
-  });
-
-  // Purpose (FX3-15, #849): Undo on "Emptied …" puts back what that Empty moved, both things, in the container: it looks
-  // on the row the Empty answered, not one the screen picked.
-  it('Undo after Empty puts everything back in the container', async () => {
-    const { wren, line } = packWorld('coin');
-    line(wren, 'Satchel', { id: 'line-satchel', item_data: { container: { capacityCoin: 100 } } });
-    line(wren, 'Pebble', { container_line_id: 'line-satchel' });
-    line(wren, 'Flint', { container_line_id: 'line-satchel' });
-    const user = openApp();
-    await openPack(user);
-    await user.click(screen.getByRole('button', { name: 'Open Satchel' }));
-    await user.click(screen.getByRole('button', { name: 'Empty' }));
-    expect(await screen.findByText('Emptied the Satchel: 2 things to Carried loose')).toBeTruthy();
-    await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.container_line_id === 'line-satchel')).toHaveLength(0));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() =>
-      expect(world.tables.inventory_lines.filter((l) => ['Pebble', 'Flint'].includes(String(l.name))).map((l) => [l.name, l.container_line_id])).toEqual([
-        ['Pebble', 'line-satchel'],
-        ['Flint', 'line-satchel'],
-      ]),
-    );
-  });
-
   // Purpose: a container whose name starts with "The" is not called "the The …" in Empty's toast (withThe, #50, #143).
   it('Empty on "The Old Satchel" says "Emptied The Old Satchel"', async () => {
     const { wren, line } = packWorld('coin');
@@ -5806,15 +5620,6 @@ describe('the Pack tab (M4 step 4)', () => {
     const satchel = await openThing(user, 'The Old Satchel');
     await user.click(satchel.getByRole('button', { name: 'Empty The Old Satchel' }));
     expect(await screen.findByText('Emptied The Old Satchel: 1 thing to Carried loose')).toBeTruthy();
-  });
-
-  it('animals and vehicles sit in "Other", outside the load', async () => {
-    const { wren, line } = packWorld('coin');
-    line(wren, 'Mule', { category: 'animal', weight_coin: 900, item_data: { animal: { capacityCoin: 3000 } } });
-    const user = openApp();
-    await openPack(user);
-    expect(screen.getByRole('heading', { name: /Other/ })).toBeTruthy();
-    expect(screen.getByText(/^0 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();
   });
 
   it('giving part of a stack to someone in the party: the toast has Undo, which merges the part back (ruled 2026-10-26)', async () => {
@@ -5881,29 +5686,6 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Torch')).toMatchObject({ qty: 8, version: 3 }));
   });
 
-  it('Give opens one sheet: the other characters, and the Party Stash as its own button; the toast says who got it', async () => {
-    const { wren, ash, campaign, line } = packWorld('coin');
-    line(wren, 'Lucky pebble');
-    line(wren, 'Reed flute');
-    line(wren, 'Bone whistle');
-    const user = openApp();
-    await openPack(user);
-    await user.click(screen.getByRole('button', { name: /^Lucky pebble/ }));
-    await giveTo(user, 'Lucky pebble', 'Party Stash');
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Lucky pebble')).toMatchObject({ location_id: `location-stash-${campaign}` }));
-    expect(await screen.findByText('Gave Lucky pebble to Party Stash')).toBeTruthy();
-
-    await user.click(await screen.findByRole('button', { name: /^Reed flute/ }));
-    await giveTo(user, 'Reed flute', 'Ash');
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Reed flute')).toMatchObject({ actor_id: ash }));
-    expect(world.tables.events.filter((e) => e.type === 'inventory.move')).toHaveLength(2);
-    // B19: the next time, the list starts on the last person who got that kind of item.
-    await user.click(await screen.findByRole('button', { name: /^Bone whistle/ }));
-    await user.click(screen.getByRole('button', { name: 'Give to' }));
-    const next = within(await screen.findByRole('dialog', { name: 'Give the Bone whistle' }));
-    expect(next.getByRole('radio', { name: /^Ash/ }).getAttribute('aria-checked')).toBe('true');
-  });
-
   // Purpose (#1672): someone past their limit can still be given to: the thing goes, and the toast says so with the sign.
   it('Give past the receiver’s limit still gives, and warns in the toast', async () => {
     const { wren, ash, line } = packWorld('coin');
@@ -5934,19 +5716,6 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(world.tables.events.find((e) => e.type === 'inventory.giveAway' && e.after === null)?.before).toMatchObject({ given_to: 'Old Marsh' });
   });
 
-  it("items in the Party Stash have no Wear, Hold or Move to (nothing there is worn or held)", async () => {
-    const { line } = packWorld('coin');
-    line(null, 'Silver ewer');
-    const user = openApp();
-    await openPack(user);
-    await openStash(user);
-    await user.click(screen.getByRole('button', { name: /^Silver ewer/ }));
-    // No Move to there (LR-7, #1028): nothing in the stash is worn, held or put in a character's container.
-    expect(screen.queryByRole('radiogroup', { name: /^Move/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^(Worn|In hand)$/ })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Give to' })).toBeTruthy();
-  });
-
   it('slot mode: the hand-worked check reads 8 slots, Laden', async () => {
     const { wren, line } = packWorld('slot');
     line(wren, 'Iron pot', { slots: 2 });
@@ -5965,152 +5734,6 @@ describe('the Pack tab (M4 step 4)', () => {
     const levels = within(load.getByRole('list', { name: 'Levels' })).getAllByRole('listitem').map((l) => l.textContent);
     expect(levels).toHaveLength(3);
     expect(levels[2]).toMatch(/^Straining.*14/);
-  });
-
-  // Purpose (tfb-4, row C7): on the Pack tab a tap on the burden opens its levels in a pop-up, every level listed and
-  // the character's own in bold, and nothing opens under the bar, so the page doesn't move; closing returns focus.
-  it('slot mode: a tap on the burden opens its levels in a pop-up, not in place', async () => {
-    const { wren, line } = packWorld('slot');
-    line(wren, 'Iron pot', { slots: 2 });
-    line(wren, 'Bedroll', { slots: 6 });
-    const user = openApp();
-    await openPack(user);
-    const tier = screen.getByRole('button', { name: /^Encumbrance: Laden,/ });
-    await user.click(tier);
-    const burden = screen.getByRole('dialog', { name: 'Encumbrance' });
-    expect(within(burden).getByText('Laden: 8 of 14 slots.')).toBeTruthy();
-    const rows = within(within(burden).getByRole('region', { name: 'Encumbrance by slots' })).getAllByRole('row').slice(1);
-    expect(rows.map((r) => r.textContent)).toEqual(['Light6 slots', 'Laden, yours10 slots', 'Straining14 slots']);
-    // Each level is said once, in the table: no effect line under it, and the limit, already in the first line and the
-    // table, is not said again (fb-3; approved from the built screen with this fix, 2026-11-21).
-    expect(burden.querySelectorAll('.book-line')).toHaveLength(0);
-    expect(within(burden).getByText('From your setting: Fen Rules')).toBeTruthy();
-    expect(document.querySelector('.pack__explain')).toBeNull();
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Encumbrance' })).toBeNull();
-    expect(document.activeElement).toBe(tier);
-  });
-
-  it('armour mode: treasure is counted; ordinary gear sits in a Gear group that starts open, then stays as left on this device', async () => {
-    const { wren, line } = packWorld('armour');
-    line(wren, 'Pearls', { category: 'gem', qty: 3 });
-    line(wren, 'Rope');
-    let user = openApp();
-    await openPack(user);
-    expect(screen.getByRole('button', { name: /^Encumbrance: Move 70 ft,/ })).toBeTruthy();
-    // The weight at the right of the name's line, heard after the name, then the row's line (pir-1).
-    expect(screen.getByRole('button', { name: /Pearls.*3 coins’ weight, counted.*Treasure/ })).toBeTruthy();
-    // Open the first time on a device (ruled 2026-10-26).
-    expect(screen.getByRole('button', { name: /^Rope/ })).toBeTruthy();
-    expect(fold('Gear').open).toBe(true);
-    expect(foldNote('Gear')).toBe('1 item: Rope');
-    expect(fold('Gear').querySelector('.creation-fold__detail')!.textContent).toBe('Not counted for speed');
-    await toggleFold(user, 'Gear');
-    expect(screen.queryByRole('button', { name: /^Rope/ })).toBeNull();
-    // This device remembers it closed.
-    cleanup();
-    user = openApp();
-    await openPack(user);
-    expect(screen.queryByRole('button', { name: /^Rope/ })).toBeNull();
-  });
-
-  it('with something At hand, Gear starts collapsed; the device still remembers once it is opened (N19)', async () => {
-    const { wren, line } = packWorld('armour');
-    line(wren, 'Rope');
-    line(wren, 'Reed spear', { equipped: true, category: 'weapon' });
-    let user = openApp();
-    await openPack(user);
-    expect(screen.getByRole('button', { name: /^Reed spear/ })).toBeTruthy();
-    expect(fold('Gear').open).toBe(false);
-    expect(screen.queryByRole('button', { name: /^Rope/ })).toBeNull();
-    await toggleFold(user, 'Gear');
-    expect(await screen.findByRole('button', { name: /^Rope/ })).toBeTruthy();
-    cleanup();
-    user = openApp();
-    await openPack(user);
-    expect(screen.getByRole('button', { name: /^Rope/ })).toBeTruthy();
-  });
-
-  // Purpose: the stash is no longer a fold at the Pack's foot but a row that opens its own screen (pk-4, PK1): the row
-  // says what is in it; the screen's bar names the stash; its lists have only "Loose" and its containers (N18, PK4).
-  it('the Party Stash is a row on the Pack that opens its own screen, with only Loose and its containers (pk-4, N18); anyone can take from it', async () => {
-    const { wren, line } = packWorld('armour');
-    line(null, 'Reed chest', { item_data: { container: { capacityCoin: 500 } } });
-    line(null, 'Silver ewer', { weight_coin: 30 });
-    line(null, 'Coil of twine', { container_line_id: 'line-reed-chest' });
-    const user = openApp();
-    await openPack(user);
-    expect(screen.queryByText('Party Stash', { selector: '.creation-fold__label' })).toBeNull();
-    // The Party Stash's tile (LR-6, 85-A1; it was a row): its count beside its Stash button.
-    expect(screen.getByRole('button', { name: /^Party Stash/ }).closest('.tile')!.textContent).toContain('3 things');
-    const stash = await openStash(user);
-    expect(document.querySelector('.top-row__title')!.textContent).toBe('Party Stash');
-    // No Worn, Carried, Gear or Other in the stash; its loose things under "Loose", its container its own group.
-    expect(stash.queryByRole('button', { name: /^Gear/ })).toBeNull();
-    expect(stash.queryByRole('heading', { name: /Carried|Worn|Other/ })).toBeNull();
-    expect(stash.getByRole('heading', { name: 'Loose' })).toBeTruthy();
-    expect(stash.getByRole('heading', { name: 'In the Reed chest' })).toBeTruthy();
-    // The first fact counts what is in it; the foot counts it and offers Put in (no accent: nothing is the one next step).
-    expect(stash.getByText('In it.').parentElement!.textContent).toBe('In it. 3 things.');
-    expect(stash.getByText('3 items')).toBeTruthy();
-    expect(stash.getByRole('button', { name: 'Put in' }).className).not.toContain('button-primary');
-    expect(stash.queryAllByRole('button').filter((b) => b.className.includes('button-primary'))).toEqual([]);
-    await user.click(screen.getByRole('button', { name: /^Silver ewer/ }));
-    await giveTo(user, 'Silver ewer', 'Wren');
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ actor_id: wren, location_id: null }));
-  });
-
-  // Purpose: the stash's screen reads who put each thing in and when, from the log (pk-4, K14): the row's line, the
-  // last thing in, and a recent line; the player's own recent line keeps Undo, and Undo puts the thing back in the pack.
-  it('the stash says who put a thing in and when, on its row, as the last in and in Recently; your own line keeps Undo (pk-4, PK4, PK9b)', async () => {
-    const { wren, campaign, line } = packWorld('coin');
-    line(wren, 'Silver ewer');
-    const user = openApp();
-    await openPack(user);
-    await user.click(screen.getByRole('button', { name: /^Silver ewer/ }));
-    await giveTo(user, 'Silver ewer', 'Party Stash');
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ location_id: `location-stash-${campaign}` }));
-    const stash = await openStash(user);
-    expect((await stash.findByText('Last in.')).parentElement!.textContent).toBe('Last in. Silver ewer. Wren, today.');
-    expect(stash.getByText('Wren put it in, today.')).toBeTruthy();
-    // Beside the lists: the taker's room (Wren's own load), and Recently with the player's own line and its Undo.
-    expect(stash.getByRole('heading', { name: 'Wren’s room' })).toBeTruthy();
-    const recent = within(stash.getByRole('region', { name: 'Recently' }));
-    expect(recent.getByText('Wren put in Silver ewer.')).toBeTruthy();
-    // One character only: no "You are taking for".
-    expect(stash.queryByRole('group', { name: 'You are taking for' })).toBeNull();
-    await user.click(recent.getByRole('button', { name: 'Undo: Wren put in Silver ewer.' }));
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ actor_id: wren, location_id: null }));
-    expect(await screen.findByText('Nothing in the Party Stash yet.')).toBeTruthy();
-  });
-
-  // Purpose: another player's recent line has no Undo, and a player with two characters chooses whom they take for;
-  // the room follows the choice (PK9b).
-  it('another player’s recent line has no Undo; with two characters "You are taking for" chooses whose room shows (PK9b)', async () => {
-    const { sam, ash, jo, campaign, line } = packWorld('coin');
-    const sedge = world.addCharacter(campaign, 'Old Sedge', { ownerId: sam });
-    world.addMember(campaign, sam, 'player', sedge);
-    line(ash, 'Reed basket');
-    // Ash's player puts the basket in the stash.
-    world.signInAs(jo);
-    const jos = { id: jo, roles: { [campaign]: 'player' as const } };
-    const carrierOf = (actorId: string | null) => ({ campaignId: campaign, actorId, locationId: actorId ? null : `location-stash-${campaign}`, ownerUserId: actorId ? jo : null, archived: false });
-    expect((await moveItem.run(world.db, jos, { line: { id: 'line-reed-basket', carrier: carrierOf(ash) }, to: carrierOf(null), qty: 1, of: 1 })).ok).toBe(true);
-    world.signInAs(sam);
-    const user = openApp();
-    // Two characters in the campaign: open Wren's.
-    const rows = await screen.findAllByRole('button', { name: /The Ash Barrows/ });
-    await user.click(rows.find((b) => b.textContent?.includes('Wren')) ?? rows[0]!);
-    await openTab(user, 'Pack');
-    expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
-    const stash = await openStash(user);
-    const recent = within(await stash.findByRole('region', { name: 'Recently' }));
-    expect(recent.getByText('Ash put in Reed basket.')).toBeTruthy();
-    expect(recent.queryByRole('button', { name: /^Undo/ })).toBeNull();
-    const takers = within(stash.getByRole('group', { name: 'You are taking for' }));
-    expect(takers.getByRole('button', { name: 'Wren' }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(takers.getByRole('button', { name: 'Old Sedge' }));
-    expect(stash.getByRole('heading', { name: 'Old Sedge’s room' })).toBeTruthy();
   });
 
   // Purpose: when the pack can't be read again while the stash's screen is open (a reload that fails), the screen goes
@@ -6161,55 +5784,6 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(screen.queryByRole('dialog', { name: 'Party Stash' })).toBeNull();
   });
 
-  // Purpose: a single thing in the stash is taken on the tap of its Take, loose into the taker's pack (pk-2, pk-3); the
-  // toast says it in the log line's words with the taker's load, and its Undo puts the thing back in the stash (PK4b).
-  it('Take on a single thing: at once, loose to the taker, the toast naming the load, and Undo (K12, PK4b)', async () => {
-    const { wren, campaign, line } = packWorld('coin');
-    line(wren, 'Coil of twine', { weight_coin: 100 });
-    line(null, 'Silver ewer', { weight_coin: 30 });
-    const user = openApp();
-    await openPack(user);
-    const stash = await openStash(user);
-    // Every row ends in Take, a secondary button: nothing on the stash's screen is the accent.
-    const take = stash.getByRole('button', { name: 'Take Silver ewer' });
-    expect(take.className).not.toContain('button-primary');
-    await user.click(take);
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ actor_id: wren, location_id: null, container_line_id: null }));
-    expect(await screen.findByText('Wren took Silver ewer. Load 130 of 1,000 coins’ weight.')).toBeTruthy();
-    expect(world.tables.events.filter((e) => e.type === 'inventory.move' && e.target_id === 'line-silver-ewer')).toHaveLength(1);
-    expect(await screen.findByText('Nothing in the Party Stash yet.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ actor_id: null, location_id: `location-stash-${campaign}` }));
-    expect(await screen.findByRole('button', { name: 'Take Silver ewer' })).toBeTruthy();
-  });
-
-  // Purpose: a stack's Take asks how many on the sheet "Take" (what the stash has, a box, one accent naming the amount);
-  // too many is refused in words under the row and nothing moves; a count it can take moves that many (pk-3, PK4b).
-  it('Take on a stack asks how many: refuses more than the stash has, then takes the count typed (K12, PK4b)', async () => {
-    const { wren, line } = packWorld('coin');
-    line(null, 'Torches', { qty: 6, stack: 10, weight_coin: 10, item_data: { unitName: 'torch', pluralName: 'torches' } });
-    const user = openApp();
-    await openPack(user);
-    const stash = await openStash(user);
-    await user.click(stash.getByRole('button', { name: 'Take Torches' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Take' }));
-    expect(sheet.getByText('The stash has 6.')).toBeTruthy();
-    const box = sheet.getByLabelText('Torches');
-    await user.type(box, '7');
-    await user.click(sheet.getByRole('button', { name: 'Take' }));
-    expect(sheet.getByRole('alert').textContent).toBe('The stash has 6.');
-    expect(world.tables.inventory_lines.filter((l) => l.actor_id === wren)).toEqual([]);
-    await user.clear(box);
-    await user.type(box, '2');
-    const go = sheet.getByRole('button', { name: 'Take 2 torches' });
-    expect(go.className).toContain('button-primary');
-    await user.click(go);
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.actor_id === wren)).toMatchObject({ qty: 2, location_id: null, container_line_id: null }));
-    expect(world.tables.inventory_lines.find((l) => l.id === 'line-torches')).toMatchObject({ qty: 4 });
-    expect(await screen.findByText('Wren took 2 torches. Load 20 of 1,000 coins’ weight.')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Take' })).toBeNull();
-  });
-
   // Purpose: a taker put over the limit is told in the toast, with the warning sign, and the take is not stopped (⚑ 18).
   it('Take past the limit warns in the toast and still takes (K12, PK4b)', async () => {
     const { wren, line } = packWorld('coin');
@@ -6225,124 +5799,6 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(toast.querySelector('.toast__warning')!.textContent).toBe('Over the limit: 1,100 of 1,000.');
     expect(toast.querySelector('.warning-sign')).toBeTruthy();
     expect(within(toast as HTMLElement).getByRole('button', { name: 'Undo' })).toBeTruthy();
-  });
-
-  // Purpose: offline, a tap on Take opens the blocked-action pop-up (BlockedSheet) saying why it waits, not a toast; the
-  // button stays a button and nothing moves (⚑ 7, re-ruled "A" 25 Nov).
-  it('offline, a tap on Take opens the blocked-action pop-up, not a toast; nothing moves (K12, ⚑ 7 A)', async () => {
-    const { campaign, line } = packWorld('coin');
-    line(null, 'Silver ewer', { weight_coin: 30 });
-    const user = openApp();
-    await openPack(user);
-    const stash = await openStash(user);
-    await stash.findByRole('button', { name: 'Take Silver ewer' });
-    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    try {
-      window.dispatchEvent(new Event('offline'));
-      await stash.findByText('As it was when you were last online.');
-      const take = stash.getByRole('button', { name: 'Take Silver ewer' });
-      await user.click(take);
-      const why = within(await screen.findByRole('dialog', { name: 'You’re offline' }));
-      expect(why.getByText('Taking from the stash needs the party’s latest, so it waits until you’re back.')).toBeTruthy();
-      expect(document.querySelector('.toast')).toBeNull();
-      expect(take.hasAttribute('disabled')).toBe(false);
-      expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ location_id: `location-stash-${campaign}` });
-      expect(screen.queryByRole('dialog', { name: 'Take' })).toBeNull();
-    } finally {
-      offline.mockRestore();
-    }
-  });
-
-  // Purpose: a Put in shows no Undo in Recently; a take does, a small stacked button with the turned-back arrow above
-  // the word, and the take's toast has the same (review of #66, finding 1; ⚑ 4 and ⚑ 6, ruled 24 Nov).
-  it('a Put in shows no Undo in Recently; a take does, with the turned-back arrow, as does its toast (K11, K12)', async () => {
-    const { sam, wren, campaign, line } = packWorld('coin');
-    line(null, 'Silver ewer', { weight_coin: 30 });
-    const stashCarrier = { campaignId: campaign, actorId: null, locationId: `location-stash-${campaign}`, ownerUserId: null, archived: false };
-    const sams = { id: sam, roles: { [campaign]: 'player' as const } };
-    const item = { libraryEntryId: null, name: 'Reed basket', category: 'gear', weightCoin: 5, slots: null, stack: 1 };
-    expect((await addItem.run(world.db, sams, { carrier: stashCarrier, item, qty: 1, howGot: 'found' })).ok).toBe(true);
-    const user = openApp();
-    await openPack(user);
-    const stash = await openStash(user);
-    await user.click(stash.getByRole('button', { name: 'Take Silver ewer' }));
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ actor_id: wren }));
-    const toast = await waitFor(() => document.querySelector<HTMLElement>('.toast')!);
-    const toastUndo = within(toast).getByRole('button', { name: 'Undo' });
-    // la-6: the toast's Undo is the one small Undo button on every toast (one shape for Undo, la-4), not the stacked one.
-    expect(toastUndo.className).toContain('button-secondary--small');
-    const recent = within(await stash.findByRole('region', { name: 'Recently' }));
-    await recent.findByText('Wren took Silver ewer.');
-    expect(recent.getByText('Wren put in Reed basket.')).toBeTruthy();
-    expect(recent.queryByRole('button', { name: 'Undo: Wren put in Reed basket.' })).toBeNull();
-    const undo = recent.getByRole('button', { name: 'Undo: Wren took Silver ewer.' });
-    expect(undo.className).toContain('stacked-button');
-    expect(undo.className).toContain('button-secondary');
-    expect(undo.textContent).toBe('Undo');
-    expect(undo.querySelector('svg')).toBeTruthy();
-    await user.click(undo);
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Silver ewer')).toMatchObject({ actor_id: null, location_id: `location-stash-${campaign}` }));
-  });
-
-  // Purpose: offline (the network dropped while the sheet was open), the Take sheet's accent stays a button and a tap
-  // opens the same blocked-action pop-up as a row's Take, not a toast; the sheet stays open under it and nothing is
-  // written (review of #66, nit 3; Home Two's audit, finding 1, picked by Francis 2026-11-26).
-  it('offline, the Take sheet’s accent opens the blocked-action pop-up, not a toast; nothing moves (K12, ⚑ 7 A)', async () => {
-    const { wren, line } = packWorld('coin');
-    line(null, 'Torches', { qty: 6, stack: 10, weight_coin: 10, item_data: { unitName: 'torch', pluralName: 'torches' } });
-    const user = openApp();
-    await openPack(user);
-    const stash = await openStash(user);
-    await user.click(stash.getByRole('button', { name: 'Take Torches' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Take' }));
-    await user.type(sheet.getByLabelText('Torches'), '2');
-    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    try {
-      window.dispatchEvent(new Event('offline'));
-      await user.click(sheet.getByRole('button', { name: 'Take 2 torches' }));
-      const why = within(await screen.findByRole('dialog', { name: 'You’re offline' }));
-      expect(why.getByText('Taking from the stash needs the party’s latest, so it waits until you’re back.')).toBeTruthy();
-      expect(document.querySelector('.toast')).toBeNull();
-      expect(screen.getByRole('dialog', { name: 'Take' })).toBeTruthy();
-      expect(world.tables.inventory_lines.filter((l) => l.actor_id === wren)).toEqual([]);
-      expect(world.tables.inventory_lines.find((l) => l.id === 'line-torches')).toMatchObject({ qty: 6 });
-    } finally {
-      offline.mockRestore();
-    }
-  });
-
-  // Purpose: the Take sheet names the thing as everywhere else, its first letter a capital (`shownName`), whatever
-  // case the line was saved in (review of #66, nit 5).
-  it('the Take sheet names the thing as the rows do, a capital first (K12)', async () => {
-    const { line } = packWorld('coin');
-    line(null, 'reed arrows', { qty: 3, stack: 20 });
-    const user = openApp();
-    await openPack(user);
-    const stash = await openStash(user);
-    await user.click(stash.getByRole('button', { name: 'Take reed arrows' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Take' }));
-    expect(sheet.getByLabelText('Reed arrows')).toBeTruthy();
-    expect(sheet.queryByText('reed arrows')).toBeNull();
-  });
-
-  // Purpose: an empty stash says so in one sentence and keeps Put in; offline, the stash says it is shown as last read,
-  // once, and the Pack's row says "as last seen" (PK7b).
-  it('an empty stash says so and keeps Put in; offline it says it is as it was when last online (PK7b)', async () => {
-    packWorld('coin');
-    const user = openApp();
-    await openPack(user);
-    const offline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    try {
-      window.dispatchEvent(new Event('offline'));
-      expect(await screen.findByText('0 things, as last seen')).toBeTruthy();
-      const stash = await openStash(user);
-      expect(stash.getByText('Nothing in the Party Stash yet.')).toBeTruthy();
-      expect(stash.getByRole('button', { name: 'Put in' })).toBeTruthy();
-      expect(stash.getByText('As it was when you were last online.')).toBeTruthy();
-      expect(stash.queryByText('In it.')).toBeNull();
-    } finally {
-      offline.mockRestore();
-    }
   });
 
   it('the Players count (the one allowed counter): plain words for the GM only, counting items and characters, none at zero', async () => {
@@ -6541,59 +5997,6 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(world.tables.inventory_lines[0]).toMatchObject({ name: 'Bone whistle', approval: 'pending' });
   });
 
-  // Purpose (#1825): also in a campaign that still stores the old "One-off items need approval" as on.
-  it("a player's one-off counts at once", async () => {
-    const { campaign } = packWorld('coin');
-    Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!.settings as object, { oneOffApproval: true });
-    const user = openApp();
-    await openPack(user);
-    // Add item's "Not here? Make an item" opens Custom item, the search's words as its name (85-C1, 100-P23);
-    // nothing waits, so the accent is Add, not Send to the GM.
-    await user.click(screen.getByRole('button', { name: 'Add item' }));
-    await user.type(await screen.findByLabelText('Search items'), 'Mossy idol');
-    await user.click(screen.getByRole('button', { name: 'Not here? Make an item' }));
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Mossy idol');
-    await user.clear(screen.getByLabelText('Weight', { selector: 'input' }));
-    await user.type(screen.getByLabelText('Weight', { selector: 'input' }), '15');
-    await user.click(await screen.findByRole('button', { name: 'Add' }));
-    await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'approved' }]));
-    expect(await screen.findByText(/^15 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();
-  });
-
-  it('players see only items for sale; a bundle adds its units, found; the GM sees everything and gives, with a note', async () => {
-    const { gm } = packWorld('coin');
-    world.tables.library_entries.push(
-      { id: 'entry-glow-wand', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'glow-wand', name: 'Glow wand', data: { id: 'glow-wand', name: 'Glow wand', category: 'magic-wand' } },
-      { id: 'entry-reed-torches', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'reed-torches', name: 'Reed torches (6)', data: { id: 'reed-torches', name: 'Reed torches (6)', category: 'light', weightCoin: 30, bundle: 6, unitName: 'Reed torch', value: { cp: 6 } } },
-    );
-    const user = openApp();
-    await openPack(user);
-    await user.click(screen.getByRole('button', { name: 'Add item' }));
-    // The magic wand isn't for sale, so a player's table leaves it out.
-    expect(await screen.findByRole('button', { name: 'Choose Coil of rope' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Choose Glow wand' })).toBeNull();
-    await user.type(screen.getByLabelText('Search items'), 'torch');
-    await user.click(screen.getByRole('button', { name: 'Choose Reed torches (6)' }));
-    // #1133 C-31 (Francis, 2026-12-19): the accent Add carries the plus at the left of its words.
-    const plusIcon = render(<Icon name="plus" size={20} />).container.querySelector('svg')!.innerHTML;
-    expect(screen.getByRole('button', { name: 'Add 1 Reed torches (6)' }).firstElementChild!.innerHTML).toBe(plusIcon);
-    await user.click(screen.getByRole('button', { name: 'Add 1 Reed torches (6)' }));
-    await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Reed torch', qty: 6, per_units: 6, how_got: 'found', cost: '' }]));
-
-    cleanup();
-    world.signInAs(gm);
-    const gmUser = openApp();
-    await gmUser.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await gmPlayers(gmUser);
-    await gmUser.click(await screen.findByRole('button', { name: "Open Wren’s pack" }));
-    await gmUser.click(await screen.findByRole('button', { name: 'Add item' }));
-    await gmUser.type(screen.getByLabelText('Search items'), 'glow');
-    await gmUser.click(screen.getByRole('button', { name: 'Choose Glow wand' }));
-    await gmUser.type(screen.getByLabelText('Note (optional)'), 'From the drowned shrine');
-    await gmUser.click(screen.getByRole('button', { name: 'Add 1 Glow wand' }));
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Glow wand')).toMatchObject({ how_got: 'given', notes: 'From the drowned shrine' }));
-  });
-
   it("the GM opens a character's pack from the console and reveals a hidden field; the holder then sees it", async () => {
     const { gm, wren, line, campaign } = packWorld('coin');
     world.tables.library_entries.push({
@@ -6659,28 +6062,6 @@ describe('the Pack tab (M4 step 4)', () => {
     await useOne();
     expect(await screen.findByText('Glow wand has no charges left.')).toBeTruthy();
     expect(world.tables.inventory_lines[0]).toMatchObject({ charges_left: 0 });
-  });
-
-  it("handing out a charged item from the GM's own pack pops up the charges prompt for the GM", async () => {
-    const { gm } = packWorld('coin');
-    wandRules(false);
-    world.tables.library_entries.push({ id: 'entry-reed-wand', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'reed-wand', name: 'Reed wand', data: { id: 'reed-wand', name: 'Reed wand', category: 'wand', weightCoin: 1 } });
-    world.signInAs(gm);
-    const user = openApp();
-    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await gmPlayers(user);
-    // The GM's own pack (Whose pack), not the view, which has no charges prompt (pg32-4, C15e).
-    await user.click(await screen.findByRole('button', { name: 'Inventory' }));
-    await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
-    await user.click(await screen.findByRole('button', { name: 'Add item' }));
-    await user.type(await screen.findByLabelText('Search items'), 'reed');
-    await user.click(screen.getByRole('button', { name: 'Choose Reed wand' }));
-    await user.click(screen.getByRole('button', { name: 'Add 1 Reed wand' }));
-    const prompt = within(await screen.findByRole('dialog', { name: 'Charges of Reed wand' }));
-    await user.type(prompt.getByLabelText('Charges (2d10): enter the roll'), '9');
-    await user.click(prompt.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Reed wand')).toMatchObject({ charges_left: 9 }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Charges of Reed wand' })).toBeNull());
   });
 
   it('the GM sets "Charged items can be recharged" for the campaign; the other settings stay', async () => {

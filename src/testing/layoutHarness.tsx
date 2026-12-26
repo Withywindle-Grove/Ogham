@@ -2596,7 +2596,7 @@ if (p1Page && p1Head) {
   const leftFlag = new URLSearchParams(window.location.search).get('left');
   const leftPage = leftFlag ? await import('./layoutPlayerLeft.ts') : null;
   if (leftPage?.isLeftFlag(leftFlag)) leftPage.addLeft(world, p1Id, leftFlag);
-  // &packPage=1|long|slots|none|armour|marks|over|limit|limitlong|bare|conditions|held (#1873, #1874, #1876, #1877, #1885; layoutPackPage.ts): what the character carries, for ?new=pack.
+  // &packPage=1|long|slots|none|armour|marks|over|limit|limitlong|bare|conditions|held (#1873, #1874, #1876, #1877, #1885; layoutPackPage.ts): what the character carries.
   const packPageFlag = new URLSearchParams(window.location.search).get('packPage');
   const packPage = packPageFlag ? await import('./layoutPackPage.ts') : null;
   if (packPage?.isPackPageFlag(packPageFlag)) packPage.addPackPage(world, p1Id, packPageFlag);

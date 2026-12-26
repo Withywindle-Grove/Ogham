@@ -1,5 +1,5 @@
 // What the character carries for the new Pack tab, on the layout page and in its tests (#1873; page 100), in place of the
-// P1-like character's own things (`?new=pack&p1=1&packPage=…`):
+// P1-like character's own things (`?p1=1&packPage=…`):
 //   &packPage=1      100-P1's pack: three things worn and in hand, three loose, a backpack, a pouch and an empty sack
 //   &packPage=full   100-P6's: the same, with a belt pouch that has no room left
 //   &packPage=long  100-P3's: long names, 999 of a thing, a backpack past its limit, a quiver that counts; and in the rules

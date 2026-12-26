@@ -1,91 +1,19 @@
 // dec-14 player audit, batch F (docs/plans/dec-14-player-audit-fixes.md).
-// Row 6 (frame 38-6 of december page 38, approved 2026-11-24; ruled "3 every size pack included") on the test
-// character with two-button rows (`layout.html?as=player&p1=modes`: Quiver and Wield on the bow, Grip and Wield on the
-// long-named axe; Wield alone on the knife, Use alone on the wand). Purposes:
-//   6c. In the Pack tab's At hand rows on a phone, a two-button row's words take the row's full width and its two
-//       buttons sit under them, at the row's right, 8 px apart, 8 px or more under the words; a one-button row keeps
-//       its button beside the name, on the name's line.
-//   6e. No sideways scroll at 375 px; light and dark.
-//   (6a, 6b and 6d were of the Player tab's own At hand list, gone with #1850.)
+// (Row 6 was of the At hand lists, gone from the Player tab with #1850 and from the Pack tab with #1887.)
 // Row 7a (page 39, frames 39-4 to 39-6, approved 2026-11-24, A2) on the plain test character (`?p1=1`). Purposes:
 //   7a-1. The armour class tile's line names the score in full, the setting's own long name, then its figure
 //         ("Nimbleness +1"), never "AC", "from" or the short name; on a tablet, a phone, and a phone at Larger text.
 //   7a-2. The line is never cut: it wraps if it must (no ellipsis, nothing hidden), and nothing in it is under 14 px.
 //   (A score that adds nothing leaves no line: no test character has one, so explain.test.ts covers it.)
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const PHONE = { width: 375, height: 812 };
 const TABLET = { width: 1180, height: 820 };
 const SCHEMES = ['light', 'dark'] as const;
 
-/** A row's words, its buttons and the row itself, measured. */
-async function rowFacts(row: Locator) {
-  return row.evaluate((el) => {
-    const box = (e: Element) => e.getBoundingClientRect();
-    const main = el.querySelector('.pack__row-main')!;
-    const name = el.querySelector('.pack__name')!;
-    // The Pack tab's pin star at a row's start (LR-6) is not one of the row's buttons; the words start after it.
-    const pin = el.querySelector(':scope > .pack__pin');
-    const buttons = [...el.children].filter((c) => c !== main && c !== pin && c.matches('button')).map(box);
-    return { row: box(el), main: box(main), name: box(name), buttons, start: pin ? box(pin).right : box(el).left };
-  });
-}
-
-const rowOf = (scope: Locator, name: string) => scope.locator('.pack__row').filter({ has: scope.page().locator('.pack__name', { hasText: name }) }).first();
-
 const noSpill = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
-
-/** 6c, two buttons: the words the full width, the two buttons under them at the right, 8 px apart. */
-async function expectButtonsUnder(row: Locator) {
-  const f = await rowFacts(row);
-  expect(f.buttons.length).toBe(2);
-  // The words take the row's whole width (after the pin star, where the Pack tab draws one).
-  expect(Math.abs(f.main.right - f.row.right)).toBeLessThanOrEqual(1);
-  expect(f.main.left - f.start).toBeLessThanOrEqual(16);
-  const [first, second] = f.buttons as [DOMRect, DOMRect];
-  for (const b of [first, second]) expect(b.top).toBeGreaterThanOrEqual(f.main.bottom - 0.5);
-  expect(first.top - f.name.bottom).toBeGreaterThanOrEqual(8 - 0.5);
-  expect(Math.abs(first.top - second.top)).toBeLessThanOrEqual(1);
-  expect(Math.round(second.left - first.right)).toBe(8);
-  expect(Math.abs(second.right - f.row.right)).toBeLessThanOrEqual(1);
-}
-
-/** 6c, one button: beside the words, on the name's line. */
-async function expectButtonsBeside(row: Locator, count: number) {
-  const f = await rowFacts(row);
-  expect(f.buttons.length).toBe(count);
-  for (const b of f.buttons) {
-    expect(b.left).toBeGreaterThanOrEqual(f.main.right - 0.5);
-    expect(b.top).toBeLessThan(f.name.bottom);
-  }
-}
-
-for (const scheme of SCHEMES) {
-  test.describe(`row 6: two buttons on a row (${scheme})`, () => {
-    test.use({ colorScheme: scheme });
-
-    test(`6c. on a phone, the Pack tab's At hand rows put two buttons under the words; one button stays beside (${scheme})`, async ({ page }) => {
-      await page.setViewportSize(PHONE);
-      await page.goto('/layout.html?as=player&p1=modes');
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await expect(page.locator('.player-page .hand-row').first()).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      await openTab(page, 'Pack');
-      // The shown tab's (the Player tab stays drawn, hidden: SB-5).
-      const pack = page.locator('.player__tab:not([hidden]) .pack');
-      await expect(pack.getByRole('button', { name: 'Quiver of Heron bow' })).toBeVisible();
-      await expectButtonsUnder(rowOf(pack, 'Heron bow'));
-      await expectButtonsUnder(rowOf(pack, 'Hand axe of the Seven Cairns'));
-      await expectButtonsBeside(rowOf(pack, 'Eel knife'), 1);
-      await expectButtonsBeside(rowOf(pack, 'Heron wand'), 1);
-      expect(await noSpill(page)).toBe(true);
-      expect(await layoutProblems(page)).toEqual([]);
-    });
-  });
-}
 
 const AC_SIZES = [
   { name: 'tablet', size: TABLET, larger: false },

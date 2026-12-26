@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { rememberOpen, startsOpen, wasOpen } from './packOpen.ts';
+import { rememberOpen, wasOpen } from './packOpen.ts';
 
 afterEach(() => {
   localStorage.clear();
@@ -8,15 +8,6 @@ afterEach(() => {
 });
 
 describe("the Pack's folding groups (ruled 2026-10-28, N19)", () => {
-  it('with something At hand every folding group starts collapsed; with nothing At hand only Gear starts open', () => {
-    expect(startsOpen('gear', true)).toBe(false);
-    expect(startsOpen('stash', true)).toBe(false);
-    expect(startsOpen('waiting', true)).toBe(false);
-    expect(startsOpen('gear', false)).toBe(true);
-    expect(startsOpen('stash', false)).toBe(false);
-    expect(startsOpen('waiting', false)).toBe(false);
-  });
-
   it('say nothing until toggled on this device, then remember how each was left', () => {
     expect(wasOpen('gear')).toBeUndefined();
     rememberOpen('gear', true);

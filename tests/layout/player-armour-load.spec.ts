@@ -4,7 +4,7 @@
 //   The speed is said once: "60 paces" on the Movement tile; the Load tile says "Carrying treasure", once, with
 //   "Treasure 120 of 1,600" under it, and no speed.
 //   The Load tile is a 44 px tap that opens the Pack tab (ptb-25, which ended the burden's levels here; the Pack tab
-//   keeps them, player-c7.spec.ts).
+//   keeps them, loadSheet.spec.ts).
 //   No text under 14 px, no sideways scroll, no serious accessibility problem, at 375 px and on a tablet, light and dark.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -54,7 +54,7 @@ for (const scheme of SCHEMES) {
       await page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
       await openPlayer(page);
       await loadTile(page).click();
-      await expect(page.getByRole('group', { name: 'Pack at a glance' })).toBeVisible();
+      await expect(page.locator('.pack-load')).toHaveAccessibleName('Load: Carrying treasure, Treasure 120 of 1,600');
     });
   });
 }

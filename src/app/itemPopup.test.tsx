@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // The item's pop-up (FX2-8, #749; fx2-6, fx2-7; frames 72-B4, B5, B5b, B5c): the Pack's pop-up (ItemSheet) and the
 // item's entry (ItemEntry: Add item, the stock table, the weapon skills step) draw the same fields from the one reader,
-// a kind each; the rows (Give to, Put in, Drop) are as built; an unidentified line tells no more than its face.
+// a kind each; an unidentified line tells no more than its face.
 // Invented content only.
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -64,11 +64,12 @@ const line = (name: string, category: string, details: Record<string, unknown>, 
     ...more,
   }) as InventoryLine;
 
-function Sheet({ item, lines = [], popUp = false }: { item: InventoryLine; lines?: InventoryLine[]; popUp?: boolean }) {
+function Sheet({ item }: { item: InventoryLine }) {
   const state = useItemSheetState(item);
   return (
     <ItemSheet
-      {...(popUp ? { page: item.category === 'weapon' ? { ...plainPart, weapon: plainWeapon } : plainPart, place: plainPlace } : {})}
+      page={item.category === 'weapon' ? { ...plainPart, weapon: plainWeapon } : plainPart}
+      place={plainPlace}
       onClose={() => undefined}
       state={state}
       db={null as unknown as Db}
@@ -76,7 +77,7 @@ function Sheet({ item, lines = [], popUp = false }: { item: InventoryLine; lines
       campaign={CAMPAIGN}
       line={item}
       carrier={WREN}
-      lines={[item, ...lines]}
+      lines={[item]}
       mode="coin"
       rules={RULES}
       others={[]}
@@ -90,7 +91,6 @@ function Sheet({ item, lines = [], popUp = false }: { item: InventoryLine; lines
       packShortName={null}
       problem={null}
       blockedEquip={null}
-      onNote={() => undefined}
       rulesSets={RULES_SETS}
     />
   );
@@ -114,7 +114,7 @@ describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
     ['Storm lantern', LANTERN, ['Burns 4 turns a refill of oil', 'Cost 10 herons'], ['Gear Light', 'Burns 4 turns a refill of oil', 'Cost 10 herons', 'Weight 30 coins']],
     ['Silver heron brooch', BROOCH, ['Value 40 herons'], ['Treasure Jewellery', 'Value 40 herons', 'Weight 1 coin']],
   ])('%s reads its kind’s lines in both', (name, data, inPopUp, expected) => {
-    const { unmount } = render(<Sheet popUp item={line(name, String(data.category), data)} />);
+    const { unmount } = render(<Sheet item={line(name, String(data.category), data)} />);
     const sheet = screen.getByRole('dialog', { name });
     expect(popUpLines(sheet)).toEqual(inPopUp);
     for (const raw of ['Category', 'Slot', 'Blurb', 'Weapon tags', 'Weight (coins)']) expect(sheet.textContent).not.toContain(raw);
@@ -123,50 +123,13 @@ describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
     expect(fieldLines(screen.getByRole('dialog', { name }))).toEqual(expected);
   });
 
-  // Purpose: the ammunition's line, with the count of the stack the weapon draws, sits above Cost and Weight (finding 24).
-  it('says the ammunition and its count above Cost and Weight', () => {
-    const sling = line('Reed sling', 'weapon', { ...SLING, weapon: { ...SLING.weapon, modes: { button: 'pouch', list: [{ id: 'stone', name: 'Stones', draws: { itemId: 'sling-stone' } }] } } });
-    const stones = line('Sling stones', 'ammunition', { pluralName: 'sling stones' }, { qty: 12, stack: 20, sourceEntryId: 'sling-stone' });
-    render(<Sheet item={sling} lines={[stones]} />);
-    const lines = fieldLines(screen.getByRole('region', { name: 'Reed sling' }));
-    expect(lines.slice(-3)).toEqual(['Ammunition 12 sling stones', 'Cost 3 herons', 'Weight 15 coins']);
-  });
-
-  // Purpose: the item's actions are 85-B1's (LR-7, #1028): Move to, with the basket among its places, then Give to and
-  // Drop in the leaving fill, Drop last.
-  it('has Move to with the basket, then Give to and Drop, Drop last', () => {
-    const bag = line('Reed basket', 'gear', { container: { capacityCoin: 100 } });
-    render(<Sheet item={line('Storm lantern', 'light', LANTERN)} lines={[bag]} />);
-    const rows = within(screen.getByRole('region', { name: 'Storm lantern' }))
-      .getAllByRole('button')
-      .map((b) => b.textContent ?? '');
-    expect(within(screen.getByRole('radiogroup', { name: 'Move to' })).getByRole('radio', { name: 'Reed basket' })).toBeTruthy();
-    expect(rows.some((r) => r === 'Give to')).toBe(true);
-    expect(rows.at(-1)).toMatch(/^Drop/);
-  });
-
   // Purpose: an unidentified line tells only its face: its look and what the copy holds, no bonus, no value.
   it('tells an unidentified line nothing its face does not hold', () => {
     const face = line('Old bronze sword', 'weapon', { category: 'weapon', looks: 'Green with age.', weapon: { damage: '1d8', magicBonus: 1 } }, { identified: false });
-    render(<Sheet popUp item={face} />);
+    render(<Sheet item={face} />);
     const sheet = screen.getByRole('dialog', { name: 'Old bronze sword' });
     // No line of its own: a weapon's die is in the pop-up's rolls, which the row gives.
     expect(popUpLines(sheet)).toEqual([]);
     expect(sheet.textContent).toContain('Green with age.');
     expect(sheet.textContent).not.toMatch(/Bonus|\+1|Value|Cost/);
-  });
-
-  // Purpose (review of PR 1060, finding 1; its delta review's nit on ItemSheet's field line; second delta finding 3 and
-  // Francis's ruling (b), 20 Dec): outside the Pack tab, a player's sheet of an untold magic ring, carrying its face's
-  // category ("ring") as the database sends it, has no "Gear" line with the category's word; once "magic" is told, the
-  // line carries the true category and the sheet has it.
-  it('leaves the category’s Gear line off an untold magic thing for its player, and shows it once magic is told', () => {
-    const ring = line('Plain silver ring', 'ring', { category: 'ring', slot: 'ring', weightCoin: 1 }, { identified: false });
-    const { unmount } = render(<Sheet item={ring} />);
-    expect(fieldLines(screen.getByRole('region', { name: 'Plain silver ring' }))).toEqual(['Weight 1 coin']);
-    unmount();
-    const told = line('Plain silver ring', 'magic-ring', { category: 'magic-ring', slot: 'ring', weightCoin: 1 }, { identified: false });
-    render(<Sheet item={{ ...told, revealedFields: ['magic'] }} />);
-    expect(fieldLines(screen.getByRole('region', { name: 'Plain silver ring' }))[0]).toBe('Gear Ring');
-  });
-});
+  });});

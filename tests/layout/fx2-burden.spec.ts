@@ -5,9 +5,9 @@
 // opens the levels. Purposes, each a plain sentence:
 //   1. The Load tile says the level by the homebrew pack's name, 44 px or more; a tap anywhere on it (its bar too)
 //      opens the Pack.
-//   2. 72-A2: from the Pack's load, the pop-up is titled "Encumbrance", names the levels with the homebrew pack's names,
-//      and its "Level names" line says which pack gave them; it fits the screen.
-//   3. 72-A2b: the setting's own word, "Load", titles the pop-up, with no "Level names" line.
+//   2. From the Pack's load, the Load pop-up (100-P24) names each level with the homebrew pack's names; it fits the
+//      screen.
+//   3. With the setting's own names, the pop-up's levels take them.
 //   4. P1's messy data: 999 coins past the level of 800 reads "Overloaded", and nothing runs past the screen.
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -36,47 +36,45 @@ async function openPlayer(page: Page, head: string, size: (typeof SIZES)[number]
   return tile;
 }
 
-/** The levels: a tap on the tile's bar, not its words, opens the Pack; the Pack's load opens them. */
+/** The Load pop-up's levels: a tap on the tile's bar, not its words, opens the Pack; the Pack's load opens the pop-up. */
 async function openLevels(page: Page, tile: Locator, level: string) {
   // In the middle of the screen, clear of a phone's tabs at the foot.
   await tile.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const bar = (await tile.locator('.load-bar').boundingBox())!;
   await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height / 2);
-  await expect(page.getByRole('region', { name: 'Brannoch Fenward’s pack' })).toBeVisible();
-  await page.getByRole('button', { name: new RegExp(`^Load and movement: ${level}, .*Open the levels$`) }).click();
+  await expect(page.getByRole('heading', { name: 'Brannoch Fenward’s pack' })).toBeVisible();
+  await page.getByRole('button', { name: new RegExp(`^Load: ${level}, 412 of 800`) }).and(page.locator('.pack-load')).click();
+  const dialog = page.getByRole('dialog', { name: 'Load', exact: true });
+  await expect(dialog).toBeVisible();
+  return { dialog, names: dialog.getByRole('list', { name: 'Levels' }).locator('.load-level__name') };
 }
 
 for (const size of SIZES) {
   const frame = size.name === 'phone' ? '72-P1' : '72-A1';
   for (const scheme of SCHEMES) {
     // Purposes 1, 2.
-    test(`${frame}, 72-A2: the Load tile opens the Pack, and its load the levels another pack named (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`${frame}: the Load tile opens the Pack, and its load the levels another pack named (${size.name}, ${scheme})`, async ({ page }) => {
       const tile = await openPlayer(page, 'burdennames', size, scheme);
       await expect(tile).toHaveAccessibleName('Load: Burdened, 412 of 800, Overloaded at 600. Open the Pack');
       expect((await tile.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await tile.screenshot({ path: `test-results/layout-screens/${frame}-burden-tile-${size.name}-${scheme}.png` });
-      await openLevels(page, tile, 'Burdened');
-      const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole('region', { name: 'Encumbrance by weight' })).toBeVisible();
-      await expect(dialog.getByText('from your Reed Marches homebrew pack.')).toBeVisible();
+      const { names } = await openLevels(page, tile, 'Burdened');
+      await expect(names).toHaveText(['Unburdened', 'Light load', 'Burdened', 'Overloaded']);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
-      await page.screenshot({ path: `test-results/layout-screens/72-A2-burden-pop-${size.name}-${scheme}.png` });
+      await page.screenshot({ path: `test-results/layout-screens/burden-pop-${size.name}-${scheme}.png` });
     });
 
     // Purpose 3.
-    test(`72-A2b: the setting's own word and names, no Level names line (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`the setting's own names on the tile and in the Load pop-up (${size.name}, ${scheme})`, async ({ page }) => {
       const tile = await openPlayer(page, 'burdenown', size, scheme);
       await expect(tile).toHaveAccessibleName('Load: Weighed down, 412 of 800, Staggering at 600. Open the Pack');
-      await openLevels(page, tile, 'Weighed down');
-      const dialog = page.getByRole('dialog', { name: 'Load' });
-      await expect(dialog.getByRole('region', { name: 'Load by weight' })).toBeVisible();
-      await expect(dialog.getByText('Level names')).toHaveCount(0);
+      const { names } = await openLevels(page, tile, 'Weighed down');
+      await expect(names).toHaveText(['Fleet', 'Laden', 'Weighed down', 'Staggering']);
       expect(await layoutProblems(page)).toEqual([]);
-      await page.screenshot({ path: `test-results/layout-screens/72-A2b-burden-own-${size.name}-${scheme}.png` });
+      await page.screenshot({ path: `test-results/layout-screens/burden-own-${size.name}-${scheme}.png` });
     });
 
     // Purpose 4.

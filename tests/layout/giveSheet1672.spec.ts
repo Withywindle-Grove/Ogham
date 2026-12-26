@@ -1,5 +1,5 @@
 // The one Give sheet and Treasure here (#1672; page 97, frames 97-G27, 97-G28 and 97-G30, approved 2026-12-21 and 22), on
-// the layout page's wreck and the player's Pack with a crowd (`give=crowd`: seven more to give to, one with a 52-letter
+// the layout page's wreck with a crowd (the sheet from the Pack is packGive.spec.ts's;`give=crowd`: seven more to give to, one with a 52-letter
 // name, a hireling and an animal; src/testing/layoutHarness.tsx), in a real browser at 1180 × 820, 1024 × 768, upright
 // 820 × 1180, 1440 × 900 and 375 × 812, light and dark. Purposes, in plain words:
 //   97-G27. Each person a row with a circle, two columns from a tablet up and one on a phone; a dashed circle for the
@@ -17,7 +17,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'tablet held sideways', width: 1180, height: 820 },
@@ -241,23 +240,6 @@ for (const size of SIZES) {
         await line.scrollIntoViewIfNeeded();
         expect((await line.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await drawn(page, '97-G28-sent', size.width, scheme);
-      });
-
-      // Purpose: the same sheet from a player's Pack (it replaces page 96's foot there), with the crowd.
-      test('97-G27 on the Pack', async ({ page }) => {
-        await page.emulateMedia({ colorScheme: scheme });
-        await page.goto('/layout.html?as=player&give=crowd');
-        await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-        await openTab(page, 'Pack');
-        await page.getByRole('button', { name: /^Reed arrows/ }).click();
-        await page.getByRole('button', { name: 'Give to' }).click();
-        const sheet = page.getByRole('dialog', { name: 'Give Reed arrows ×18' });
-        await page.evaluate(() => document.fonts.ready);
-        await settled(page);
-        await expect(sheet.getByRole('textbox', { name: 'How many' })).toHaveValue('18');
-        await expectFoot(page, sheet, ['Send to party stash', 'Give'], phone);
-        await drawn(page, '97-G27-pack', size.width, scheme);
-      });
-    });
+      });    });
   }
 }

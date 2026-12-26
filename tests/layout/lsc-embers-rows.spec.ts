@@ -11,7 +11,6 @@
 //   4. The full sheet's Abilities rows show a trait's uses as plain embers after the name, the figure without "1 use a
 //      day".
 //   5. Nothing spills sideways, and the layout and accessibility checks find nothing.
-//   6. The Pack tab's rows draw an item's count as embers, the words heard (no frame; departure 2).
 // Each run saves the pictures beside 91-F3, 91-F4, 91-F5 and 91-FP
 // (`layout-screens/91-F3-embers-rows-<size>-<scheme>.png`, `91-F4-embers-popup-…`, `91-F5-embers-messy-…`,
 // `91-FP1-full-sheet-embers-<size>-<scheme>.png`).
@@ -19,7 +18,6 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
-import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: '1180', width: 1180, height: 820 },
@@ -152,20 +150,6 @@ for (const size of SIZES) {
         expect(await marks(await openLeft(page, pinned, LONG))).toEqual(['ember×999']);
         await clean(page, size.width);
         await page.screenshot({ path: `test-results/layout-screens/91-F5-embers-messy-popup-${size.name}-${scheme}.png` });
-      });
-
-      // No frame draws the Pack tab's rows (departure 2 of docs/09-new/lsc-1351-embers-rows.md): pictured for sitting C.
-      test(`6, 5. the Pack tab's rows draw the counts as embers (${size.name}, ${scheme})`, async ({ page }) => {
-        await dark(page, scheme);
-        await openPlayer(page, 'units');
-        await openTab(page, 'Pack');
-        const rum = page.getByRole('button', { name: /^Rum bottle.*2 of 3 portions/ }).and(page.locator(':visible')).first();
-        await expect(rum).toBeVisible();
-        expect(await marks(rum)).toEqual(['ember', 'ember', 'ring']);
-        expect(await seen(rum)).not.toMatch(/portion|of 3/);
-        await clean(page, size.width);
-        await rum.scrollIntoViewIfNeeded();
-        await page.screenshot({ path: `test-results/layout-screens/91-F3-pack-embers-${size.name}-${scheme}.png` });
       });
 
       test(`4, 5. the full sheet's Abilities row shows a trait's uses as embers after its name (${size.name}, ${scheme})`, async ({ page }) => {

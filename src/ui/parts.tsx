@@ -597,37 +597,6 @@ export function TickConfirm({
 }
 
 /**
- * **Pinned mark, before the name** (frame P1 of december/14: "★ Shortbow", "★ Horn charge"): on the Player screen's At
- * hand the star leads the pinned thing's name. A screen reader hears the name first, then "pinned", so the row is still
- * found by its name.
- */
-export function PinnedName({ children }: { children: ReactNode }) {
-  return (
-    <>
-      <span className="pinned-mark" aria-hidden="true">
-        <Icon name="star-filled" size={14} />
-      </span>
-      {children}
-      <span className="visually-hidden">, pinned</span>
-    </>
-  );
-}
-
-/**
- * **Pinned mark** (plan C; dec-13 C8): the small filled star alone at the start of a pinned thing's line, an item's,
- * a trait's or a spell's; a screen reader hears "pinned". On the Player screen's At hand it leads the name instead
- * (`PinnedName`).
- */
-export function PinnedMark() {
-  return (
-    <span className="pinned-mark">
-      <Icon name="star-filled" size={14} />
-      <span className="visually-hidden">pinned, </span>
-    </span>
-  );
-}
-
-/**
  * **Spark** (MG-4 #1034; pt-25; page 85, frames 85-A1 and 85-F1b, approved 2026-12-10): the blue crystal before a magic
  * item's name, on its row and its sheet, where `markerOf` says its viewer knows it is magic. Hidden from a screen
  * reader: the row's line says "Magic" in words.

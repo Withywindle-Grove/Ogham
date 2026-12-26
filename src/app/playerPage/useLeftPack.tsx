@@ -1,6 +1,6 @@
-// The character's things for the new Player tab's left (#1835) and the new Pack tab (#1873): the reads the Pack makes, and
+// The character's things for the Player tab's left (#1835) and the Pack tab (#1873): the reads the Pack makes, and
 // the one way to write there. On the campaign store the lines come with its answers and only the rules and settings are read here; off
-// it (the GM's view) all of it is. `PackScreen` holds the same reads for today's page, which goes with #1850 and #1887.
+// it (the GM's view) all of it is.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -19,7 +19,7 @@ import { useTabShowings } from '../../ui/tabShown.ts';
 import { useLogVersion } from '../campaignLog.tsx';
 import { loadCampaignSetting, useRulesEpoch } from '../campaignSetting.ts';
 import type { Run } from '../packHelpers.ts';
-import type { StoredPack } from '../PackScreen.tsx';
+import type { StoredPack } from '../storedPack.ts';
 import { usePlayerView } from '../playerView.ts';
 
 async function readRules(db: Db, userId: string, campaignId: string) {

@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
-// The Pack tab's folded Tiny things section (SC-5-2, ruled 2026-11-05; 05 "Equipped, stowed and tiny", 06 Pack
-// summary): the sheet's `loadGroups` split, its words (pl-1), folded at first and remembered on this device.
-// Invented rules and names only (hard rule 2).
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+// The tiny things of a pack (SC-5-2, ruled 2026-11-05; 05 "Equipped, stowed and tiny"): the sheet's `loadGroups` split
+// and a tiny row's amount; and a stored name's capital on the Pack page. Invented rules and names only (hard rule 2).
+import { cleanup, render, screen } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -81,7 +80,7 @@ describe('a tiny row’s amount (Design, 2026-11-05)', () => {
   });
 });
 
-describe('the Pack tab’s Tiny things section', () => {
+describe('a thing’s name on the Pack page', () => {
   let world: FakeWorld;
   beforeEach(() => {
     world = createFakeDb();
@@ -162,64 +161,11 @@ describe('the Pack tab’s Tiny things section', () => {
     return user;
   }
 
-  /** The Tiny things fold (LR-6, 85-A1: "Tiny things" folded to one line; its name the fold's button). */
-  const tinyFold = () => screen.getByRole('region', { name: 'Tiny things' });
-  const tinyToggle = () => within(tinyFold()).getByRole('button', { name: 'Tiny things' });
-  const tinyOpen = () => tinyToggle().getAttribute('aria-expanded') === 'true';
-
-  it('folds the tiny things away under "Tiny things", "2 items: …. They don\'t count" when they take no slot, and opens in place', async () => {
-    tinyWorld([
-      { name: 'Eel trap' },
-      { name: 'Button', extra: { category: 'trinket', slots: 0 } },
-      { name: 'Eel hooks', extra: { slots: 0, qty: 999, stack: 999, item_data: { unencumbering: true } } },
-    ]);
-    const user = await openPack();
-    const fold = tinyFold();
-    expect(fold.querySelector('.pack-box__summary')!.textContent).toBe('2 items: Button, Eel hooks ×999');
-    // "They don't count" beside the fold's name, never run into the list (Design on #552).
-    expect(fold.querySelector('.pack-box__meta')!.textContent).toBe("They don't count");
-    expect(tinyOpen()).toBe(false);
-    expect(screen.getByRole('button', { name: /^Eel trap/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Button/ })).toBeNull();
-    await user.click(tinyToggle());
-    await waitFor(() => expect(tinyOpen()).toBe(true));
-    expect(await screen.findByRole('button', { name: /^Button/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Eel hooks/ })).toBeTruthy();
-    // Weightless, the rows show no weight, never "0 slots".
-    expect(screen.queryByText(/0 slots/)).toBeNull();
-  });
-
-  it('says only the count and names when a tiny thing takes a slot (pl-2: "don\'t count" only where true)', async () => {
-    tinyWorld([{ name: 'Button', extra: { category: 'trinket', slots: 1 } }]);
-    await openPack();
-    expect(tinyFold().querySelector('.pack-box__summary')!.textContent).toBe('1 item: Button');
-    expect(tinyFold().querySelector('.pack-box__meta')).toBeNull();
-  });
-
-  it('remembers on this device how the section was left', async () => {
-    tinyWorld([{ name: 'Button', extra: { category: 'trinket', slots: 0 } }]);
-    const user = await openPack();
-    await user.click(tinyToggle());
-    await waitFor(() => expect(tinyOpen()).toBe(true));
-    cleanup();
-    await openPack();
-    expect(tinyOpen()).toBe(true);
-    expect(screen.getByRole('button', { name: /^Button/ })).toBeTruthy();
-  });
-
   it('a line stored with a lower-case name shows with a capital first letter, and its stored name is unchanged', async () => {
     // Purpose: the display guard (R3, the Pack test): "torch ×3" in the database reads "Torch ×3" on the Pack's row.
-    window.history.replaceState(null, '', '/?new=pack');
     tinyWorld([{ name: 'bog candle', extra: { qty: 3, stack: 6 } }]);
     await openPack();
     const row = screen.getByRole('button', { name: /^Bog candle/ });
     expect(row.querySelector('.thing-row__name')!.textContent).toBe('Bog candle ×3');
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-bog-candle')!.name).toBe('bog candle');
-  });
-
-  it('shows no Tiny things section when nothing is tiny', async () => {
-    tinyWorld([{ name: 'Eel trap' }]);
-    await openPack();
-    expect(screen.queryByText('Tiny things')).toBeNull();
-  });
-});
+  });});

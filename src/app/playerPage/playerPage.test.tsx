@@ -13,7 +13,6 @@ import { addPlayersNotices } from '../../testing/layoutPlayersNotices.ts';
 import { openTab } from '../../testing/playerTabs.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
-import { newPageOn } from '../newPage.ts';
 import { headerWords } from './PlayerPageHeader.tsx';
 
 vi.mock('../services.ts', async () => {
@@ -86,15 +85,12 @@ async function asGm() {
 const page = () => document.querySelector('.player-page');
 
 describe('the Player tab (#1833)', () => {
-  // Purpose: the page opens with nothing in the address (#1850), and the Pack tab's switch is its own.
+  // Purpose: the page opens with nothing in the address (#1850).
   it('opens with no switch in the address', async () => {
     window.history.replaceState(null, '', '/');
-    expect(newPageOn('pack')).toBe(false);
     await setUp();
     await asSam();
     expect(page()).not.toBeNull();
-    window.history.replaceState(null, '', '/?new=pack');
-    expect(newPageOn('pack')).toBe(true);
   });
 
   // Purpose: the header says the session, the turn and the day, and no part of today's page is lost: the vitals, the

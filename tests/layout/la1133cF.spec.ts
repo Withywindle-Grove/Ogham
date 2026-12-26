@@ -389,19 +389,5 @@ for (const size of SIZES) {
       await page.screenshot({ path: shot('notices', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
-    });
-
-    // C-32: the Pack's foot: Add item with the plus.
-    test("the Pack's foot: Add item with the plus", async ({ page }) => {
-      await openPlayer(page);
-      await openTab(page, 'Pack');
-      await iconFirst(page.getByRole('button', { name: 'Add item' }));
-      // The foot in the middle of the screen, so the phone's picture shows it too.
-      await page.locator('.pack__foot').evaluate((e) => e.scrollIntoView({ block: 'center' }));
-      await settled(page, 'pack');
-      await page.screenshot({ path: shot('pack-foot', size.width) });
-      expect(await layoutProblems(page)).toEqual([]);
-      expect(await accessibilityProblems(page)).toEqual([]);
-    });
-  });
+    });  });
 }

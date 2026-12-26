@@ -148,8 +148,7 @@
   margin: 0;
   padding-left: var(--space-5);
 }
-.pack__group,
-.pack__stash {
+.pack__group {
   border-top: var(--divider);
   padding-top: var(--gap);
 }
@@ -198,60 +197,9 @@
   gap: var(--gap);
 }
 
-/* Variant: two buttons under the words (dec-14 row 6, frame 38-6; ruled "3 every size pack included"): on a phone a
-   row with two buttons or more gives its words the full width and sets the buttons under them, at the right, at every
-   text size, on the Player tab's At hand and the Pack tab alike. A tablet keeps them beside the words. */
-@media (max-width: 599px) {
-  .pack__row--two-buttons {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    padding-bottom: var(--gap);
-  }
-
-  .pack__row--two-buttons > .pack__row-main {
-    flex-basis: 100%;
-  }
-
-  /* With the Pack tab's pin star at its start (LR-6), the words take the rest of the first line beside it. */
-  .pack__row--two-buttons:has(> .pack__pin) > .pack__row-main {
-    flex-basis: calc(100% - var(--tap) - var(--gap));
-  }
-}
-
-.pack__row-main {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: var(--space-1) var(--gap);
-  min-height: var(--tap);
-  padding: var(--gap) 0;
-  border: none;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--press-flash);
-}
-
-.pack__row-main:active {
-  background: var(--tint);
-}
-
 .pack__name {
   font-family: var(--font-heading);
   font-size: var(--text-item);
-}
-
-.pack__qty {
-  font-family: var(--font-body);
-  font-size: var(--text-body);
-  color: var(--muted);
-}
-
-.pack__sub {
-  grid-column: 1;
 }
 
 .pack__amount {
@@ -261,12 +209,6 @@
   font-size: var(--text-meta);
 }
 
-.pack__stepper {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.pack__stepper .button-quiet,
 .pack__count .button-quiet {
   min-width: var(--tap);
   font-size: var(--text-item);
@@ -308,12 +250,6 @@
   width: 100%;
 }
 
-/* Add item in the foot (plan C): its own width, not the phone's full-width primary. */
-.pack__add {
-  flex: 0 1 auto;
-  width: auto;
-}
-
 .add-item__picked {
   outline: var(--line-selected) solid var(--selected-edge);
   outline-offset: calc(0px - var(--line-selected));
@@ -328,7 +264,6 @@
 }
 
 /* − and + are controls, not links. */
-.pack__stepper .button-quiet,
 .pack__count .button-quiet {
   text-decoration: none;
 }
@@ -341,18 +276,6 @@
   padding: var(--pad);
   border: 1px dashed var(--rule);
   border-radius: var(--radius);
-}
-
-.pack__use {
-  white-space: nowrap;
-  text-decoration: none;
-}
-
-/* A row's own action as the stacked button (dec-13 C6; sb-2: every one one size): with the icon at the left of the word
-   (#1130) the words' widths show, so each takes two and a half taps, room for the longest word ("Put out", "Quiver"),
-   and the column of them stays even. At hand's own rows only (`.pack__item`, the weapon in hand's block too). */
-.pack__item .pack__use.stacked-button {
-  min-inline-size: calc(var(--tap) * 2.5);
 }
 
 .pack__charges {
@@ -502,12 +425,6 @@
   cursor: pointer;
 }
 
-.pack__info-text {
-  font-family: var(--font-body);
-  text-transform: none;
-  letter-spacing: normal;
-}
-
 /* Carrying treasure or not: the same place and size, in the ink colour and bold. */
 .pack__treasure {
   color: var(--ink);
@@ -537,92 +454,12 @@
   margin: 0;
 }
 
-/* A quiet line where the screen lands after Add (the purse note, until M7). */
-.pack__note {
-  margin: 0 0 var(--gap);
-  color: var(--muted);
-}
-
-/* The "Other" section (animals, vehicles, boats): set apart from what's carried. */
-.pack__other {
-  margin-top: var(--pad);
-  padding-top: var(--gap);
-  border-top: var(--divider);
-}
-
 /* Landscape tablet (ruled 2026-10-24): a list about a third (06, landscape rule) on the left, never an empty right side. */
-.pack__summary,
 .pack__list {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
   min-width: 0;
-}
-
-.pack--wide .pack__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-.pack--wide .pack__row-main {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-/* One pack: the list on the left, the load on the right. */
-.pack--two {
-  display: grid;
-  grid-template-columns: minmax(33%, 1fr) minmax(0, 1fr);
-  grid-template-areas: 'title title' 'list summary';
-  align-items: start;
-  gap: var(--gap) var(--space-6);
-}
-
-.pack--two > .pack__title {
-  grid-area: title;
-}
-
-.pack--two > .pack__summary {
-  grid-area: summary;
-}
-
-.pack--two > .pack__list {
-  grid-area: list;
-}
-
-/* The GM's Inventory: whose pack on the left, that pack on the right. */
-.pack--inventory {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
-  grid-template-areas: 'whose title' 'whose summary' 'whose list';
-  align-items: start;
-  gap: var(--gap) var(--space-6);
-}
-
-.pack--inventory > .pack__whose {
-  grid-area: whose;
-  flex-direction: column;
-  align-items: stretch;
-  position: sticky;
-  top: calc(var(--top-row-h, 0px) + var(--pad));
-}
-
-.pack--inventory > .pack__whose > button {
-  align-self: stretch;
-  text-align: left;
-}
-
-.pack--inventory > .pack__title {
-  grid-area: title;
-}
-
-.pack--inventory > .pack__summary {
-  grid-area: summary;
-}
-
-.pack--inventory > .pack__list {
-  grid-area: list;
 }
 
 /* Something worn or held against the rules (ruled 2026-10-25): the reason, marked in the warning colour and "!". */
@@ -633,112 +470,12 @@
 
 /* Plan m5b-players-screens-standard C: the Pack on creation's standard. */
 
-/* A row's chevron (it opens the item's sheet), at the right of its two lines. */
-.pack__chevron {
-  grid-column: 2;
-  grid-row: 1 / span 3;
-  align-self: center;
-  display: inline-flex;
-  color: var(--muted);
-}
-
-.pack__not-allowed {
-  display: block;
-}
-
 /* A group's heading and its count beside it ("Worn and in hand", "4 items"): space and type set them apart, no dot. */
 .pack__group-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
-}
-
-/* The items waiting for the GM: a card with the warning sign that opens their list. */
-.pack__waiting {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  inline-size: 100%;
-  min-block-size: var(--tap);
-  margin-block-start: var(--gap);
-  padding: var(--space-2) var(--space-3);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  color: var(--ink);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.pack__waiting-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.pack__waiting .pack__chevron {
-  grid-column: auto;
-  grid-row: auto;
-}
-
-/* The coin line (K9; pu-1; mockup pack/07 PC1, PC2, PC10): under the load, between the double rules the groups use;
-   the amounts bold, wrapping as far as they need, the chevron kept at the right. No line under it. */
-.pack__coin {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  inline-size: 100%;
-  min-block-size: calc(var(--tap) + var(--space-2));
-  padding: var(--space-1) 0;
-  border: none;
-  /* Only the rule above: the first group under it draws its own double rule (one rule between them, as PC1 draws). */
-  border-block-start: var(--divider);
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.pack__coin-words {
-  flex: 1;
-  min-inline-size: 0;
-  font-weight: var(--weight-book-name);
-  overflow-wrap: anywhere;
-}
-
-.pack__coin .pack__chevron {
-  grid-column: auto;
-  grid-row: auto;
-  flex: none;
-  justify-content: center;
-  inline-size: var(--tap);
-}
-
-/* The foot: Make an item, then Add item, the screen's one accent button, at the right (the Party stash: its count, then Put in). */
-.pack__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-block-start: var(--pad);
-  padding-block-start: var(--gap);
-  border-block-start: var(--divider);
-}
-
-/* The item's sheet: How many among its list rows; the star in the head (the ✕'s look; washed when pinned). */
-.pack__count-row {
-  border-block-end: var(--line-hair) solid var(--rule);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-block-size: var(--tap);
 }
 
 /* The At hand weapon sheets (ruling m5b-at-hand-actions-2026-11-08; AtHandSheets.tsx): the Attack sheet, the mode
@@ -755,72 +492,10 @@
 
 /* Labelled lines 8 px apart, as every book reader's (cef-10, finding 2): the column's 12 px gap less 4 px between two
    lines one under the other ("Light" and "Refills"; "Qualities" and each "Inflicts"). */
-.at-hand-sheet > .book-line + :is(.book-line, .at-hand-sheet__inflicts),
-.at-hand-sheet > .at-hand-sheet__inflicts + .at-hand-sheet__inflicts {
+.at-hand-sheet > .book-line + :is(.book-line, .at-hand-sheet__inflicts) {
   margin-block-start: calc(var(--space-2) - var(--space-3));
 }
 
-.at-hand-sheet__wide {
-  width: 100%;
-}
-
-.at-hand-sheet__inflicts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-/* The Attack sheet's range (as-2): its heading, then one quiet card per band (name, reach, effect), side by side,
-   wrapping when a pack gives more than fit. */
-.at-hand-sheet__heading {
-  margin: 0 0 var(--space-2);
-  font-family: var(--font-body);
-  font-size: var(--text-14);
-  font-weight: 400;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.at-hand-sheet__range {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.at-hand-sheet__band {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--space-2);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius-card);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.at-hand-sheet__band-name {
-  font-size: var(--text-14);
-  color: var(--muted);
-}
-
-/* The Player tab's At hand pop-up (tfh-1, tfh-3; page M2, frames M2l to M2n): its quick rows are the List row's icon
-   column (Give to's open hand, Drop's dropped sword), their words
-   plain as frame PK8 draws them, not the Reminders' bold names. The pop-up's own sheet, with no panel behind it (M2l). */
-.at-hand-popup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-}
-
-.at-hand-popup p {
-  margin: 0;
-}
-
-.at-hand-popup .list-row--icon .list-row__title,
 .pack__sheet .list-row--icon .list-row__title {
   font-weight: 400;
 }
@@ -851,138 +526,6 @@
   justify-self: start;
 }
 
-/* The Pack's "Party stash" row (K11; mockup pack/08 PK1, PK6): a leading icon, the name over what is in it, the
-   chevron; under the coin line, with the rule above it as the coin line has. */
-.pack__stash-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  inline-size: 100%;
-  min-block-size: calc(var(--tap) + var(--space-2));
-  padding: var(--space-1) 0;
-  border: none;
-  border-block-start: var(--divider);
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.pack__stash-icon {
-  display: inline-flex;
-  flex: none;
-  color: var(--muted);
-}
-
-.pack__stash-words {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.pack__stash-name {
-  font-weight: var(--weight-book-name);
-}
-
-.pack__stash-row .pack__chevron {
-  grid-column: auto;
-  grid-row: auto;
-  flex: none;
-  justify-content: center;
-  inline-size: var(--tap);
-}
-
-/* The party stash's own screen (K11; PK4, PK7b, PK9b): the three facts as labelled lines, the label in the book's
-   label colour; the taker's room and the recent lines beside the lists on a tablet, under them on a phone. */
-.stash__facts {
-  margin-block-end: var(--space-2);
-}
-
-.stash__fact {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.stash__fact-label {
-  color: var(--book-label);
-}
-
-.stash__offline {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0 0 var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border: var(--line-hair) solid var(--warning);
-  border-radius: var(--radius);
-  font-weight: var(--weight-bold);
-}
-
-.stash__empty {
-  margin-block: var(--space-3);
-}
-
-.stash__beside {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  margin-block-start: var(--space-4);
-}
-
-/* "Wren's room", "Recently" (PK4): the book's sub-heading, its weight and colour (K29). */
-.stash__head {
-  margin: 0 0 var(--space-2);
-  color: var(--book-subhead);
-  font-size: var(--text-20);
-  font-weight: var(--weight-book-name);
-  line-height: var(--line-heading);
-}
-
-.stash__takers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.stash__recent-lines {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.stash__recent-line {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-block: var(--space-1);
-  border-block-end: var(--line-hair) dotted var(--rule);
-}
-
-.stash__recent-words {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.stash__undo {
-  flex: none;
-  min-block-size: var(--tap);
-  min-inline-size: var(--tap);
-}
-
-/* The foot's Divide and Put in (MG-6): one button group at the right of the count, as 85-A1's foot draws its pair; it
-   takes the whole row only when the count and the pair don't fit beside each other. */
-.pack__foot > .stash__foot-actions {
-  flex: 0 1 auto;
-  inline-size: auto;
-}
-
 
 /* The Pack tab's dress (K29; frames PK1 to PK13 of pack/08, approved 2026-11-14): `PackDress` wraps the tab in the
    book's type, and this class scopes the tab's own sizes and gaps to the frames, so At hand on the Player tab (P1)
@@ -1009,48 +552,15 @@
   min-block-size: var(--space-6);
 }
 
-/* A row (PK1): 52 px at least, 4 px above and below; the name in the book's bold at 20 px, a stack's count beside it
-   at 14 px, plain. */
-.pack-dress .pack__row-main {
-  align-content: center;
-  min-height: calc(var(--tap) + var(--space-2));
-  padding: var(--space-1) 0;
-}
-
-/* A row with no line under its name (PK1's "Bog sling"): the name centred in its row. The chevron keeps to the name's
-   line, so the two empty lines it spans on a longer row add no space under the name. */
-.pack-dress .pack__row-main:not(:has(.pack__sub)) {
-  align-items: center;
-}
-
-.pack-dress .pack__row-main:not(:has(.pack__sub)) .pack__chevron {
-  grid-row: 1;
-}
-
 .pack-dress .pack__name {
   font-weight: var(--weight-book-name);
   line-height: var(--line-heading);
-}
-
-.pack-dress .pack__qty {
-  font-size: var(--text-14);
-  font-weight: var(--weight-book-text);
 }
 
 /* The load's state (PK1): upright, in the book's bold. Its size stays the app's 20 (the frame draws 22: ⚑ 20). */
 .pack-dress .pack__tier {
   font-style: normal;
   font-weight: var(--weight-book-name);
-}
-
-/* The card of things waiting for the GM (PK1): on the surface colour. */
-.pack-dress .pack__waiting {
-  background: var(--surface);
-}
-
-/* The foot (PK1): 12 px under its double rule. */
-.pack-dress .pack__foot {
-  padding-block-start: var(--space-3);
 }
 
 /* A thing's sheet and Add item (PK8, PK10b): their rows and fields on the pop-up's own ground, as the frames draw them,
@@ -1081,123 +591,6 @@
   white-space: nowrap;
 }
 
-/* The Pack's item rows (pir-1, pir-2; page 76, frames 76-B1, 76-B2, 76-P1, 76-P2): the weight at the right of the name's
-   line, before the chevron, 16 px in the quiet colour, figures lined up, never wrapping; it is no target of its own. The
-   quiet line runs under the name and the weight, cut at one line with "…" (on screen only: the words stay whole for a
-   screen reader and in the item's pop-up). A long name wraps (a phone) or is cut (`.pack--wide`) beside the weight. */
-.pack__row-main.pack__row-main--weighed {
-  grid-template-columns: minmax(0, 1fr) auto auto;
-}
-
-.pack__weight {
-  grid-column: 2;
-  grid-row: 1;
-  color: var(--muted);
-  font-size: var(--text-16);
-  font-variant-numeric: lining-nums tabular-nums;
-  white-space: nowrap;
-  text-align: end;
-}
-
-.pack__row-main--weighed .pack__sub {
-  grid-column: 1 / span 2;
-}
-
-/* The chevron keeps to the name's line, beside the weight, as the frames draw it (centred on a name that wraps). */
-.pack__row-main--weighed .pack__chevron {
-  grid-column: 3;
-  grid-row: 1;
-}
-
-.pack__sub--line {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The Pack tab rebuilt (LR-6, #1027; page 85, 85-A1, 85-A2, 85-P1). */
-
-/* The column heads (F-021): Name at the left, Weight at the right over the rows' weights; the chosen one in the accent
-   with its arrow; a rule under them. Each head is a 44 px target. */
-.pack-sort {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-inline-start: var(--tap);
-  border-bottom: var(--line-hair) solid var(--ink);
-}
-
-.pack-sort__button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--tap);
-  padding: 0 var(--space-2);
-  border: none;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--text-14);
-  font-weight: var(--weight-bold);
-  cursor: pointer;
-}
-
-.pack-sort__button--on {
-  color: var(--accent);
-}
-
-/* The list's faces and rules (85-A1, 85-A2; review of PR 1053, finding 4): the names in the heading face (EB Garamond
-   600), the lines, stack counts and weights in the body face (Atkinson Hyperlegible), not the book's type the rest of
-   the tab wears (K29); one hair rule under each group's head, no double rule above it, and none again where the rows
-   come in their own group. The wrapper adds no box. */
-.pack-tab-list {
-  display: contents;
-}
-
-.pack-tab-list :is(.pack__name, .pack-box__name) {
-  font-family: var(--font-folio-heading);
-  font-weight: var(--weight-folio-heading);
-}
-
-.pack-tab-list .pack-box--tiny .pack-box__name {
-  font-family: var(--font-book-descriptor);
-  font-weight: var(--weight-book-descriptor);
-}
-
-.pack-tab-list :is(.pack__sub, .pack__qty, .pack__weight, .pack-box__summary, .pack-box__room .auth__meta, .pack__group-head > .auth__meta, .pack__in-use) {
-  font-family: var(--font-folio-body);
-}
-
-.pack-tab-list .pack__group {
-  border-top: none;
-}
-
-.pack-tab-list .pack__group .pack__group {
-  padding-top: 0;
-}
-
-.pack-tab-list .pack__group-head {
-  border-bottom: var(--line-hair) solid var(--rule);
-}
-
-/* A long name wraps beside its weight at every width (story 67), not cut as `.pack--wide` cuts the Player tab's rows. */
-.pack-tab-list .pack__row-main .pack__name {
-  overflow: visible;
-  text-overflow: clip;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-/* The quiver's › at the head's right end, after its words (85-A1). */
-.pack__group--quiver > .pack__group-head > .pack-box__open {
-  margin-inline-start: auto;
-}
-
-.pack-sort__button.pack-sort__head--weight {
-  padding-inline-end: var(--space-6);
-}
-
 /* The pin star at the start of every row (pt-6): muted when not pinned, the accent when pinned. */
 .pack__pin {
   color: var(--muted);
@@ -1208,253 +601,12 @@
   color: var(--accent);
 }
 
-/* The quiver's kind in use (pt-29): a small edged tag after the name, not a target. */
-.pack__in-use {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-inline-start: var(--space-2);
-  padding: 0 var(--space-2);
-  border: var(--line-hair) solid var(--accent);
-  border-radius: var(--radius-pill);
-  color: var(--accent);
-  font-family: var(--font-body);
-  font-size: var(--text-14);
-  font-weight: var(--weight-bold);
-  white-space: nowrap;
-}
-
-.pack__fire {
-  flex: none;
-  min-height: var(--tap);
-}
-
-/* A container's box (pt-13): a tinted card, its head the fold with its name, "Holds 63 of 400" over the fill bar,
-   and › to its sheet; its things inside, indented, or the one line when folded. */
-.pack-box {
-  padding: 0 var(--space-2) var(--space-2);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.pack-box--tiny {
-  background: none;
-  padding: 0;
-}
-
-.pack-box__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: calc(var(--tap) + var(--space-2));
-}
-
-.pack-box__fold {
-  display: inline-flex;
-  inline-size: 100%;
-  font: inherit;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: var(--tap);
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--ink);
-  text-align: start;
-  cursor: pointer;
-}
-
-/* The fold's mark, filled (85-A1): ▼ open, ▶ folded, in the body face at 14 px. */
-.pack-box__mark {
-  display: inline-flex;
-  flex: none;
-  justify-content: center;
-  min-inline-size: var(--space-4);
-  color: var(--ink);
-  font-family: var(--font-folio-body);
-  font-size: var(--text-14);
-}
-
-.pack-box__name {
-  flex: 1 1 auto;
-  margin: 0;
-  min-width: 0;
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-20);
-  overflow-wrap: anywhere;
-}
-
-.pack-box--tiny .pack-box__name {
-  font-family: var(--font-book-descriptor);
-  font-weight: var(--weight-book-descriptor);
-  font-size: var(--text-14);
-  letter-spacing: var(--tracking-label);
-  color: var(--muted);
-}
-
-.pack-box__room {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-1);
-  min-inline-size: calc(var(--space-8) * 2);
-}
-
-.pack-box__room .auth__meta {
-  white-space: nowrap;
-}
-
-.pack-box__open {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--tap);
-  min-height: var(--tap);
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.pack-box__summary {
-  margin: 0;
-  padding-inline-start: calc(var(--space-4) + var(--space-2));
-}
-
-.pack-box .pack__rows {
-  padding-inline-start: var(--space-2);
-}
-
-/* The tiles (la-9; 85-A1): each value in the heading type at 24 px. */
-.pack-tiles .tile__figure {
-  font-size: var(--text-24);
-}
-
-.pack-tiles__load-button,
-.pack-tiles__waiting-button {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-1);
-  inline-size: 100%;
-  block-size: 100%;
-  padding: var(--space-3);
-  border: none;
-  border-radius: var(--radius-card);
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.pack-tiles__label {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.pack-tiles__load-top {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.pack-tiles__band--over {
-  color: var(--warning);
-}
-
-.pack-tiles__heavy {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pack-tiles__heavy-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-  inline-size: 100%;
-  min-height: var(--tap);
-  padding: 0;
-  border: none;
-  border-bottom: var(--line-hair) solid var(--rule);
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-weight: var(--weight-bold);
-  text-align: start;
-  cursor: pointer;
-}
-
-.pack-tiles__heavy-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.pack-tiles__heavy-weight {
-  flex: none;
-  font-variant-numeric: lining-nums tabular-nums;
-}
-
-.pack-tiles__with-button {
-  position: relative;
-}
-
-.pack-tiles__button {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
-}
-
-/* The phone (85-P1): load across, purse and stash side by side; the heaviest are left to the tablet's column. */
-@media (max-width: 599px) {
-  .tile-grid.pack-tiles > .pack-tiles__heaviest {
-    display: none;
-  }
-
-  /* A box's "Holds … of …" and its bar take their own line under the name, so a two-word name keeps one line. */
-  .pack-box__head {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-
-  .pack-box__room {
-    order: 3;
-    flex-basis: 100%;
-    padding-inline-start: calc(var(--space-4) + var(--space-2));
-    padding-block-end: var(--space-2);
-  }
-}
-
-/* Add item on the Pack tab (85-C1, 85-P2; LR-8): the search with "All packs ▾" at its right end (pt-44), the type
-   group, then the book table. On a phone the table's rows stack (BookTable's stacked variant): the name with its pack
-   and "You have N" under it, the weight and the + at the right; the Cost, Pack and You have columns go. */
-/* The search row stays in view under the pop-up's sticky head while a long list scrolls inside it (ruling 12 of sitting C
-   on PR 1053; 85-C1): it sticks where the head ends (the head stands `--pad` above the card's top, Dialog.css, and its
-   height is measured into `--add-item-head`, stuckUnderHead.ts), on the card's colour, over the list. Add item's own row
-   only (`--stuck`): Equipment lists keeps its row at rest. */
+/* Equipment lists' search row and type group (85-G2). */
 .add-item__search-row {
   display: flex;
   gap: var(--space-2);
   align-items: flex-end;
   margin-block-end: var(--space-3);
-}
-
-.add-item__search-row--stuck {
-  position: sticky;
-  top: calc(var(--add-item-head, 0px) - var(--dialog-pad));
-  z-index: 1;
-  padding-block: var(--space-1);
-  background: var(--dialog-ground);
 }
 
 .add-item__query {
@@ -1469,106 +621,6 @@
 
 .equipment-filters__types {
   margin-block-end: var(--space-3);
-}
-
-.add-item__item {
-  display: flex;
-  flex-direction: column;
-  overflow-wrap: anywhere;
-}
-
-.add-item__phone {
-  display: none;
-}
-
-.add-item__choose {
-  min-inline-size: var(--tap);
-}
-
-/* The foot (85-C1): the place button and "Not here? Make an item" at the left, the accent at the right. */
-.add-item__foot > .add-item__make {
-  margin-inline-end: auto;
-}
-
-/* 85-C1: the table's title bar centred, in the body face, bold, as written ("3 found for “lantern”"), not the book's
-   small capitals. */
-.book-table.add-item__table caption {
-  font-family: var(--font-folio-body);
-  font-weight: var(--weight-bold);
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-/* On a phone (85-P2; review of PR 1053, finding 12): the accent reads "Add 1" (the name is still spoken), and the foot
-   is one row, the place at the left and Add 1 at the right; "Not here? Make an item" stands on its own line above
-   them, at the left, as a small button (85-P2 leaves it out; kept so a phone can still make an item). */
-@media (max-width: 699px) {
-  .add-item__add-name {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .dialog__actions.add-item__foot,
-  .dialog__actions.add-item__foot.dialog__actions--stacked {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    justify-content: stretch;
-    justify-items: start;
-  }
-
-  .add-item__foot > .add-item__make {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    margin-inline-end: 0;
-  }
-
-  .add-item__foot > .button-primary {
-    justify-self: end;
-  }
-}
-
-@container (max-width: 34em) {
-  .add-item__table thead {
-    display: none;
-  }
-
-  .add-item__table tr {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .add-item__table :is(th, td):first-child {
-    grid-column: auto;
-  }
-
-  .add-item__table .add-item__wide,
-  .add-item__table .add-item__words {
-    display: none;
-  }
-
-  .add-item__table .add-item__phone {
-    display: block;
-  }
-}
-
-/* The foot's buttons stand together at the right, Make an item then Add item (85-A1): only the first takes the free
-   space before it (#1133 B, K5: the count that stood at the left is gone). */
-/* Make an item and Add item stand the same height (F-040): each stretches to the taller of the two. */
-.pack__foot > :is(.pack__make, .pack__add) {
-  align-self: stretch;
-}
-
-.pack__foot > :is(.pack__make, .pack__add):first-child {
-  margin-inline-start: auto;
-}
-
-/* Equipment rules and Equipment lists (85-A1, 85-P1; LR-9): one button group across the tiles' column. */
-.pack-tiles__gear {
-  grid-column: 1 / -1;
-  align-self: center;
 }
 
 /* The packs sheet's ticks (85-G3): a ticked pack's box filled with the accent, its ✓ in the accent's ink; an unticked

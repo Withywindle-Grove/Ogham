@@ -60,7 +60,7 @@ export function packPlaces({
   // A thing that waits for the GM (from before #1825) counts for nothing yet: a row in Carried loose, with no weight.
   const waiting = lines.filter((l) => l.actorId === carrierId && l.approval === 'pending').map((line) => ({ line, weight: 0 }));
   const gear = rowsOf(inGroup('gear'));
-  const others = otherGroups(groups, (l) => typeHidden(l, gm), rowsOf).flatMap((g) => (g.kind === 'other' ? [place('other', g.rows, g.category)] : []));
+  const others = otherGroups(groups, (l) => typeHidden(l, gm), rowsOf).map((g) => place('other', g.rows, g.category));
 
   const weapons = firingWeapons(own);
   return {

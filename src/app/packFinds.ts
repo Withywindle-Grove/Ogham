@@ -1,18 +1,16 @@
 // What is new on a character's Pack (K20b of docs/plans/dec-6-the-whole-pack-tab.md; page 45, approved 2026-11-26), read
 // for the Pack tab and shared with K18c, K18d and K19b, which need the same entries; and the scroll hold's anchor row.
-// Moved out of PackScreen.tsx (local review of #158, finding 4), unchanged but for the read's two halves (finding 3).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
 import { findsSince, loadFindsRead, markFindsSeen, type FindEntry, type FindsRead } from '../modules/characters/findsSeen.ts';
-import { readClock } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { coinLine, denominationsOf } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { secondsAt, whenWords } from '../modules/inventory/stashHistory.ts';
+import { whenAt, whenWords } from '../modules/inventory/stashHistory.ts';
 import type { PlayersShared } from '../modules/expedition/sceneForPlayers.ts';
 import { useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -63,12 +61,8 @@ export function packFindsOf({ read, clock, settings }: PackFindsRead, lines: rea
   const seqAt = new Map(read.events.map((e) => [e.createdAt, e.seq] as const));
   const units = campaignUnits(settings, rulesSets);
   const when = (at: string) => {
-    const today = new Date(at).toDateString() === new Date().toDateString();
     const seq = seqAt.get(at);
-    const seconds = clock === null || seq === undefined ? null : secondsAt({ seq }, read.clocks, clock);
-    if (clock === null || seconds === null) return whenWords({ day: null, date: at, today });
-    const day = readClock(seconds, units).day;
-    return whenWords({ day, date: at, today: day === readClock(clock, units).day });
+    return whenWords(whenAt({ seq: seq ?? 0, createdAt: at }, read.clocks, { clock: clock === null || seq === undefined ? null : { seconds: clock, units }, now: new Date().toISOString() }));
   };
   return { character: read.character, entries, when };
 }

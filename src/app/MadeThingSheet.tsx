@@ -30,7 +30,7 @@ export async function loadMadeRules(db: Db, userId: string, campaignId: string):
   return { mode: encumbranceModeOf(settings), denominations: denominationsOf(setting.rulesSets), ascending: acDirection(setting.rulesSets, acStyleOf(setting)) === 'ascending', categories: setting.itemCategories };
 }
 
-/** Offline, a made thing's Approve and Send back wait, as Send (`PackAddItem`) and Divide do (MG-3; spec 10b, Offline). */
+/** Offline, a made thing's Approve and Send back wait, as Send (Add item) and Divide do (MG-3; spec 10b, Offline). */
 export const MADE_OFFLINE_TITLE = 'You’re offline';
 export const APPROVE_OFFLINE_WHY = 'Approving it waits until you’re back.';
 export const SEND_BACK_OFFLINE_WHY = 'Sending it back waits until you’re back.';

@@ -2,9 +2,9 @@
 // of the app, 11 Dec 2026: "general rule, move button icons to the left of the text"; the button group's shape, frame
 // 79-4 G2, approved 2026-12-09). In a real browser, at 1180 and 375 px, in light and dark. Purposes, in plain words:
 //   * every stacked button on these screens draws its icon at the left of its word, the icon level with the word, the
-//     word on one line (unless its row's own rule lets it wrap, as the purse's accent), the button still a
-//     44 px tap and 88 px wide at least, nothing cut, nothing scrolling sideways: the gallery's stacked buttons, a
-//     sheet's foot and the At hand rows' actions; the shop's Buy on creation's Gear step (the players' place card has
+//     word on one line (unless its row's own rule lets it wrap), the button still a
+//     44 px tap and 88 px wide at least, nothing cut, nothing scrolling sideways: the gallery's stacked buttons and a
+//     sheet's foot; the shop's Buy on creation's Gear step (the players' place card has
 //     no button of its own since #1688); the new Player tab's pinned rows (Wield, Use) and a thing's pop-up there (a
 //     bow's Wield, Give, Drop; a wand's Use a charge; page 99, 99-P2, P18, P21); a burnt-out light's tile holds no
 //     stacked button since the light tile (lsc-4), only its ring, inside the tile;
@@ -15,8 +15,8 @@
 //     and its name only);
 //   * (I2, the lit light's Use at 88 px on its tile, went with the tile's Use, lsc-4);
 //   * the screens with stacked buttons in a fixed-width place carry the icon left, nothing cut, nothing sideways: the
-//     GM's encounter panel (Reroll and Resolve encounter, before and after a reveal), Make camp's sheet, the picture pop-up's foot, the
-//     reminder card's answers, and the purse's accent that wraps (I3; Treasure here's foot is in giveSheet1672.spec.ts);
+//     GM's encounter panel (Reroll and Resolve encounter, before and after a reveal), Make camp's sheet, the picture pop-up's foot and
+//     the reminder card's answers (I3; Treasure here's foot is in giveSheet1672.spec.ts);
 //   * Start downtime · Not yet, as the list, are each the row's width (nit 1).
 // The second review of #1130 (fix round 2) adds, in plain words:
 //   * widened from a phone to a tablet, Start downtime · Not yet stand side by side again (nit 4);
@@ -26,7 +26,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { departStart, openDepart, timeOption } from './depart.ts';
 import { stepTile } from './gmTiles.ts';
-import { expectTab, openTab } from './playerTabs.ts';
+import { expectTab } from './playerTabs.ts';
 import { layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -141,11 +141,10 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.goto(`/gallery.html?theme=${scheme}`);
         await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
-        const sections = { 'gallery-stacked': '#stacked-button', 'gallery-sheet-foot': '#sheet-foot', 'gallery-at-hand': '#at-hand-actions' } as const;
+        const sections = { 'gallery-stacked': '#stacked-button', 'gallery-sheet-foot': '#sheet-foot' } as const;
         for (const [screen, id] of Object.entries(sections)) await page.locator(id).screenshot({ path: shotPath(screen, size.width, scheme) });
         await expectIconLeft(page.locator('#stacked-button'), 5);
         await expectIconLeft(page.locator('#sheet-foot'), 6);
-        await expectIconLeft(page.locator('#at-hand-actions'), 4);
         await noSideways(page);
       });
 
@@ -349,29 +348,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await due.screenshot({ path: shotPath('reminder-answers', size.width, scheme) });
         await expectIconLeft(due, 2);
         await noSideways(page);
-      });
-
-      // Purpose (I3): the purse's accent naming two long coins wraps inside its button, its icon still at the left.
-      test('the purse’s accent that wraps', async ({ page }) => {
-        await page.goto('/layout.html?as=player&stash=1&coin=messy');
-        await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-        await openTab(page, 'Pack');
-        await page.getByRole('button', { name: /^Party Stash/ }).click();
-        await page.getByRole('region', { name: 'Party Stash' }).getByRole('button', { name: /^Coin: / }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Take' }).click();
-        const sheet = page.getByRole('dialog');
-        await sheet.getByRole('textbox', { name: 'Moon-silver crowns of the Old Causeway' }).fill('1');
-        await sheet.getByRole('textbox', { name: 'Heron marks' }).fill('999');
-        const go = sheet.locator('.purse-sheet__go');
-        await expect(go).toBeVisible();
-        await settle(page);
-        await page.screenshot({ path: shotPath('purse-accent', size.width, scheme) });
-        await expectIconLeft(sheet.locator('.purse-sheet__go').locator('xpath=..'), 1);
-        const [card, box] = [(await sheet.boundingBox())!, (await go.boundingBox())!];
-        expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
-        await noSideways(page);
-      });
-    });
+      });    });
   }
 }
 

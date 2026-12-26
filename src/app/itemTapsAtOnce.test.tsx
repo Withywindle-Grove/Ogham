@@ -80,7 +80,6 @@ function Sheet() {
       packShortName={null}
       problem={null}
       blockedEquip={null}
-      onNote={() => undefined}
     />
   );
 }
@@ -101,7 +100,6 @@ function Row() {
       open={false}
       onToggle={() => undefined}
       atHand
-      pageRow
       busy
       run={async (write) => (await write()).ok}
       entry={null}
