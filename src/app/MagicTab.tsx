@@ -4,14 +4,16 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { chooseSpells, firstSpellsOpen } from '../modules/characters/magicState.ts';
-import { castingKindOf, magicTabView, type MagicTabViewRow } from '../modules/characters/magicTabView.ts';
+import { castingKindOf, castingWordOf, magicTabView, type MagicTabViewRow } from '../modules/characters/magicTabView.ts';
 import { magicChapter } from '../modules/characters/magicChapter.ts';
 import { castKey } from '../modules/characters/magicState.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import { patronOf, type Patron } from '../modules/characters/patrons.ts';
 import { prepareView } from '../modules/characters/magicView.ts';
 import { noPlayRow, slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
-import { divinePowersOf, listedActivities } from '../modules/characters/magicLists.ts';
+import { divinePowersOf, listedActivities, usesWords } from '../modules/characters/magicLists.ts';
+import { powersGroupOf } from '../modules/characters/powers.ts';
+import { powerIconOf } from '../modules/library/magicTabFields.ts';
 import { turnsAt } from '../modules/characters/turning.ts';
 import { BookType } from '../ui/creation.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
@@ -35,7 +37,7 @@ import { prepareSource, slotsToFill } from './PrepareScreen.tsx';
 import { SpellBookSheet } from './SpellBookSheet.tsx';
 import { SpellcastingBook } from './SpellcastingBook.tsx';
 import { chooseAtOnce, nothingChosen } from './chooseWords.ts';
-import { SpellSheet } from './SpellSheet.tsx';
+import { PowerSheet, SpellSheet } from './SpellSheet.tsx';
 import { turningFor } from './turnUndead.tsx';
 import { useCast } from './useCast.tsx';
 
@@ -46,6 +48,8 @@ export { castToastText, useCast } from './useCast.tsx';
 import { registry } from './services.ts';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
 import { spellFacts } from './spellFacts.ts';
+
+const lowerStart = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 
 type Figures = ReturnType<typeof characterFigures>;
 
@@ -61,21 +65,26 @@ export const readyAtOnceLine = (empty: number) => (empty === 0 ? 'Ready at once'
 /** Why Cast can't cast a spell with no casting left, the title and the line under it (MGT6; 104-B3). */
 const NONE_LEFT = ['None left today.', 'It comes back after a night’s rest.'] as const;
 
+/** Why Use can't use a power with none left: a day's or a rest's use as a spell's, any other in the pack's word. */
+const noUsesLeft = (per: string | null) => (!per || ['day', 'rest'].includes(per.toLowerCase()) ? NONE_LEFT : (['None left.', `It comes back each ${per}.`] as const));
+
 /**
- * Whether a character gets the Magic tab (dec-8 B; mp-20): a caster with spell slots, anything ready, or (loop 9a,
- * spec magic-tab-read-and-cast, stories 35 and 36) a class that turns at the character's `level` (`turnsAt`). Other
- * kinds of magic (a kindred's glamours, a shrine's blessing) are left out (docs/plans/dec-8-magic-first-cut.md).
+ * Whether a character gets the Magic tab (dec-8 B; mp-20): a caster with spell slots, anything ready, (loop 9a,
+ * spec magic-tab-read-and-cast, stories 35 and 36) a class that turns at the character's `level` (`turnsAt`), or a class
+ * with powers and no slots from its first power (#1998, mgt-66). A caster of minor spells only (pp-13) and other kinds
+ * of magic (a kindred's glamours, a shrine's blessing) are left out. `choices`: the campaign's options.
  */
-export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick<CharacterPlay, 'prepared'> | null, level: number): boolean {
+export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick<CharacterPlay, 'prepared'> | null, level: number, choices: Readonly<Record<string, string>> = {}): boolean {
   const caster = !!figures.klass?.spellcasting && slotsOf(figures.filled).some((n) => n > 0);
-  return caster || (play?.prepared.length ?? 0) > 0 || turnsAt(figures.klass, level);
+  return caster || (play?.prepared.length ?? 0) > 0 || turnsAt(figures.klass, level) || powersGroupOf(figures.klass, level, choices) !== null;
 }
 
 /**
  * The Magic tab (specs/magic-tab.md, MGT6, #2141; page 104, frames 104-A1 to A7, B3 and Q1 to Q5, approved 2026-12-24):
  * the portrait and one row of tiles (`MagicTiles`), then every prepared spell in one list (`PreparedSpells`), by level
  * and then in the order prepared. Cast acts at once, with no toast (mgt-21; Undo is the Log's); a spell with two ways
- * opens its pop-up to ask which. A grey row's Cast says why. The GM's view of a player's tab is this same page.
+ * opens its pop-up to ask which. A grey row's Cast says why. A class with powers and no slots (#1998; 104-A8, Q17) has
+ * its powers there, with Use. The GM's view of a player's tab is this same page.
  */
 export function MagicTab({
   db,
@@ -133,6 +142,8 @@ export function MagicTab({
   // The patron's standing: read only for a character with one.
   const patrons = setting.all.filter((e) => e.kind === 'patron');
   const [standing, setStanding] = useServesStanding(db, character.id, castingKindOf(figures.klass) === 'divine' && patronOf(character.creation, patrons) !== null);
+  // What Arcana or Divinity lists of the packs' downtime: by the class, or by its own word for its magic.
+  const activities = listedActivities(setting, { classIds: idsOfRef(setting.all, 'class', character.classRef), castingType: castingWordOf(figures.klass) }, denominationsOf(setting.rulesSets));
   const { kind, tiles, rows } = magicTabView({
     klass: figures.klass,
     filled: figures.filled,
@@ -146,6 +157,7 @@ export function MagicTab({
     spellData: (spell) => entryByRef(spells, 'spell', spell)?.data ?? null,
     classKeys,
     turns: turning !== null,
+    activities: activities.length > 0,
   });
   const choiceOf = (row: MagicTabViewRow) => facts.choiceOf(row.spell, row.level, row.inPack);
   // A spell memorised its reversed way is a row of its own (MP-2), keyed apart from its normal way's (`castKey`).
@@ -166,15 +178,19 @@ export function MagicTab({
 
   const blocked = useBlockedSheet();
   const castSpellNow = useCast({ db, user, character, play, onChanged, facts, lightUnits, explain: blocked.explain });
+  // Use of a power asks nobody and puts on no status: the spec does not rule it (#1998).
+  const powerNow = useCast({ db, user, character, play, onChanged, facts: { lightOf: facts.lightOf, effectOf: () => null }, lightUnits, explain: blocked.explain });
   const patron = tiles.find((t) => t.kind === 'patron')?.patron ?? null;
   /** A blocked Cast answers from the tapped button (hard rule 10); in the spell's pop-up it names the spell first. */
   function sayWhy(row: MagicTabViewRow, named: boolean) {
-    const [title, why] = row.blocked === 'withheld' ? withheldCastWords(setting, patron, row.level) : NONE_LEFT;
-    if (named) blocked.explain(`Can't cast ${choiceOf(row).name}`, `${title} ${why}`, tappedButton());
+    const [title, why] = row.blocked === 'withheld' ? withheldCastWords(setting, patron, row.level) : row.power ? noUsesLeft(row.power.per) : NONE_LEFT;
+    if (named) blocked.explain(`Can't ${row.power ? 'use' : 'cast'} ${choiceOf(row).name}`, `${title} ${why}`, tappedButton());
     else blocked.explain(title, why, tappedButton());
   }
   function cast(row: MagicTabViewRow, reversed = false) {
     setOpen(null);
+    // The database reads a power's limit from the pack; it takes one from the device at level 0 alone (#1002).
+    if (row.power) return void powerNow(row.spell, row.level, choiceOf(row).name, row.level === 0 ? (row.usesPerDay ?? null) : null);
     // The reversed way is cast under its own name (RC-7); the casting spent is the spell's own. A spell memorised its
     // reversed way (MP-3, story 11) is cast that way, never asked again.
     const way = reversed || row.reversed ? facts.reversedOf(choiceOf(row)) : null;
@@ -191,6 +207,10 @@ export function MagicTab({
   };
   const listed = (row: MagicTabViewRow): PreparedSpell => {
     const choice = choiceOf(row);
+    if (row.power) {
+      const uses = row.power.per === null ? 'at will' : lowerStart(usesWords({ count: row.times, per: row.power.per }));
+      return { key: keyOf(row), name: choice.name, line: [facts.powerLine(row.level), uses, facts.lineOf(choice)].filter(Boolean).join(', '), embers: row.embers, blocked: row.blocked !== null, power: powerIconOf(choice.entry?.data ?? {}) };
+    }
     // The way memorised (MP-3, story 10), or the other way of a spell whose way is chosen at the cast (104-A2).
     const way = row.reversed ? `⇄ memorised as ${facts.reversedOf(choice)?.name || `${choice.name}, reversed`}` : row.reverse?.at === 'cast' && row.reverse.name ? `⇄ or ${row.reverse.name}` : '';
     // Commas for the drawn middle dots (06, words rule 11).
@@ -246,7 +266,22 @@ export function MagicTab({
             )}
           </section>
         </div>
-        {shown && (
+        {shown?.power && (
+          // The power opened (104-A8, 2).
+          <PowerSheet
+            power={{
+              name: choiceOf(shown).name,
+              icon: powerIconOf(choiceOf(shown).entry?.data ?? {}),
+              facts: facts.linesOf(choiceOf(shown)).map((f) => (f.label === 'Duration' ? { ...f, label: 'Lasts' } : f)),
+              ...facts.describe(choiceOf(shown)),
+            }}
+            uses={shown.embers ? { left: shown.left, times: shown.times } : null}
+            star={<EntryPinStar db={db} user={user} character={character} name={choiceOf(shown).name} kind="spell" pinKey={shown.spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} />}
+            onUse={() => (shown.blocked ? sayWhy(shown, true) : cast(shown))}
+            onClose={() => setOpen(null)}
+          />
+        )}
+        {shown && !shown.power && (
           // The spell opened (104-B1): its embers beside the name (none at will), Cast at its foot.
           <SpellSheet
             db={db}
@@ -292,12 +327,8 @@ export function MagicTab({
           kind={sheet.kind}
           turning={sheet.kind === 'divinity' ? turning : null}
           powers={sheet.kind === 'divinity' ? divinePowersOf(figures.klass, character.level, turning?.name ?? null) : []}
-          activities={
-            // An arcane caster's are in Arcana, though they turn too and so have Divinity.
-            sheet.kind === 'divinity' && kind === 'arcane'
-              ? []
-              : listedActivities(setting, { classIds: idsOfRef(setting.all, 'class', character.classRef), castingType: kind ?? '' }, denominationsOf(setting.rulesSets))
-          }
+          // An arcane caster's are in Arcana, though they turn too and so have Divinity.
+          activities={sheet.kind === 'divinity' && kind === 'arcane' ? [] : activities}
           onClose={() => setSheet(null)}
         />
       )}

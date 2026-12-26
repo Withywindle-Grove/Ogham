@@ -275,3 +275,58 @@ describe("A night's rest with a lost spell book (#2204)", () => {
     ]);
   });
 });
+
+// The powers of a class with no spell slots (#1998; 104-A8). Sedge, a Marsh keeper, has used one power: Call the eels
+// (twice a day), Reed breath (once a rest) or Tide call (once a week).
+describe("A night's rest and the powers of a class with no slots (#1998)", () => {
+  const power = (id: string, name: string, usage: object) => entryOf('spell', { id, name, usage });
+  const setting = settingOfEntries([
+    entryOf('class', { id: 'marsh-keeper', name: 'Marsh keeper', spellcasting: { listId: 'moss-knacks', known: { listLevel: 1, memorise: 'all', byLevel: [{ level: 1, count: 3 }] } }, progression: [{ level: 1 }] }),
+    entryOf('spellList', { id: 'moss-knacks', name: 'Moss knacks', levels: [{ level: 1, spells: ['call-the-eels', 'reed-breath', 'tide-call'] }] }),
+    power('call-the-eels', 'Call the eels', { times: 2, per: 'day' }),
+    power('reed-breath', 'Reed breath', { times: 1, per: 'rest' }),
+    power('tide-call', 'Tide call', { times: 1, per: 'week' }),
+  ]);
+  function world(cast: Record<string, number>) {
+    const w = createFakeDb();
+    const gm = w.addPerson('priya@lantern.example', 'Priya');
+    const campaign = w.addCampaign('The Ash Barrows', gm);
+    const sedge = w.addCharacter(campaign, 'Sedge', { approval: 'approved' });
+    Object.assign(w.tables.actors.find((a) => a.id === sedge)!, { level: 1, classes: [{ classRef: 'marsh-keeper', level: 1, xp: 0 }], spell_book: ['call-the-eels', 'reed-breath', 'tide-call'] });
+    w.tables.character_play.push({ actor_id: sedge, campaign_id: campaign, prepared: [], uses_spent: {}, chosen: null, spells_cast: cast, rested_once: true });
+    w.signInAs(gm);
+    const user: CurrentUser = { id: gm, roles: { [campaign]: 'gm' } };
+    return { w, user, sedge };
+  }
+
+  // Purpose: Apply rest gives a used power back as its pack says: "a day" to all at the new day, "a rest" only to one who
+  // rested, "a week" not at all.
+  it.each([
+    ['1:call-the-eels', true, {}],
+    ['1:call-the-eels', false, {}],
+    ['1:reed-breath', true, {}],
+    ['1:reed-breath', false, { '1:reed-breath': 1 }],
+    ['1:tide-call', true, { '1:tide-call': 1 }],
+  ] as const)('Apply rest: %s, rested %s', async (key, rested, left) => {
+    const { w, user, sedge } = world({ [key]: 1 });
+    const registry = createAppRegistry();
+    await applyNightRest({
+      resters: (await loadRestCharacters(w.db, setting, [sedge]))!,
+      marks: { [sedge]: rested },
+      act: async (command, input) => {
+        const done = await runCommand(registry, w.db, user, command, input);
+        return done.ok ? done.value : null;
+      },
+      fullRest: async () => true,
+    });
+    expect((await loadCharacterPlay(w.db, sedge))?.spellsCast).toEqual(left);
+  });
+
+  // Purpose (a known limit, not a ruling): the database clears a character's casts all at once, so one power that is due
+  // brings the others back too, a weekly one with a daily one.
+  it('one that is due brings back the others', async () => {
+    const { w, sedge } = world({ '1:call-the-eels': 1, '1:tide-call': 1 });
+    const people = (await loadRestCharacters(w.db, setting, [sedge]))!.map((r) => r.rest);
+    expect(nightResults(people, new Set([sedge]), null)).toEqual([{ characterId: sedge, well: true, spells: { ready: [] } }]);
+  });
+});

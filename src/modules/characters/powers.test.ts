@@ -1,0 +1,79 @@
+// A class with powers and no spell slots (powers.ts; specs/magic-tab.md, MGT6, #1998; mgt-66). Invented names only (hard
+// rule 2): the Marsh keeper picks from the Moss knacks; the Reed charmer has minor spells only.
+import { describe, expect, it } from 'vitest';
+import { isMinorCaster, isPowersClass } from '../library/minorCaster.ts';
+import { powersGroupOf, powersOf, spentPowers, type PowersFrom } from './powers.ts';
+
+const known = { listLevel: 1, memorise: 'all', byLevel: [{ level: 2, count: 2 }, { level: 5, count: 3 }] };
+const klass = (casting: Record<string, unknown> = {}, progression: Record<string, unknown>[] = [{ level: 1, spellSlots: [] }]) => ({ id: 'marsh-keeper', spellcasting: { listId: 'moss-knacks', known, ...casting }, progression });
+
+const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) => ({ kind, packId: 'fen', packEntryId: id, name, data: { id, name, ...data } });
+const ALL = [
+  entry('spellList', 'moss-knacks', 'Moss knacks', { levels: [{ level: 1, spells: ['call-the-eels', 'read-the-mud', 'reed-breath', 'tide-call', 'heron-stance'] }, { level: 2, spells: ['deep-root'] }] }),
+  entry('spell', 'call-the-eels', 'Call the eels', { usage: { times: 2, per: 'day' } }),
+  entry('spell', 'read-the-mud', 'Read the mud', {}),
+  entry('spell', 'reed-breath', 'Reed breath', { usage: { times: 1, per: 'rest' } }),
+  entry('spell', 'tide-call', 'Tide call', { usage: { times: 1, per: 'week' } }),
+  entry('spell', 'heron-stance', 'Heron stance', { usage: { per: 'day', byLevel: [{ level: 3, times: 1 }, { level: 6, times: 3 }] } }),
+  entry('spell', 'deep-root', 'Deep root', {}),
+];
+const from = (level = 2, over: Partial<PowersFrom> = {}): PowersFrom => ({ klass: klass(), classRef: 'marsh-keeper', level, choices: {}, all: ALL, ...over });
+
+describe('a class with powers and no slots', () => {
+  // Purpose (pp-13 beside mgt-66): a list of the class's own makes the picks powers; with only `known.listId` they are
+  // minor spells, and with slots at any level the class is a caster. Never two of the three.
+  it('told from a caster of minor spells only, and from a caster with slots', () => {
+    const charmer = { spellcasting: { known: { ...known, listId: 'reed-charms' } } };
+    const caster = klass({}, [{ level: 1, spellSlots: [] }, { level: 4, spellSlots: [1] }]);
+    const none = klass({ known: undefined });
+    expect([klass(), charmer, caster, none, null].map((k) => [isPowersClass(k), isMinorCaster(k)])).toEqual([[true, false], [false, true], [false, false], [false, false], [false, false]]);
+    expect(powersGroupOf(charmer, 9, {})).toBeNull();
+    expect(powersGroupOf(caster, 9, {})).toBeNull();
+    expect(powersGroupOf(null, 9, {})).toBeNull();
+  });
+
+  // Purpose: the powers are there from the level of the first pick, or from the class's own `fromLevel` where that is later.
+  it('from the level of its first power', () => {
+    expect([1, 2, 5].map((level) => powersGroupOf(klass(), level, {})?.size ?? null)).toEqual([null, 2, 3]);
+    expect([2, 3].map((level) => powersGroupOf(klass({ fromLevel: 3 }), level, {})?.size ?? null)).toEqual([null, 2]);
+  });
+
+  // Purpose: picks that are prepared each day (`memorise` a number) are ready spells, not powers.
+  it('not where the picks are prepared each day', () => {
+    expect(powersGroupOf(klass({ known: { ...known, memorise: 2 } }), 2, {})).toBeNull();
+  });
+});
+
+describe('the powers a character holds', () => {
+  // Purpose: only picks of the class's list at its level show, each with the power's own limit, else the class's uses a
+  // day; with neither a power has no limit.
+  it('its picks from the list, each with its limit', () => {
+    const daily = powersOf(from(2, { klass: klass({ known: { ...known, usesPerDay: 3 } }) }), ['call-the-eels', 'read-the-mud'])!;
+    expect([...daily.limits!.values()]).toEqual([{ times: 2, per: 'day' }, { times: 3, per: 'day' }]);
+    const held = powersOf(from(), ['call-the-eels', 'read-the-mud', 'reed-breath', 'deep-root', 'gone'])!;
+    expect(held.book).toEqual(['call-the-eels', 'read-the-mud', 'reed-breath']);
+    expect([...held.limits!]).toEqual([['call-the-eels', { times: 2, per: 'day' }], ['read-the-mud', null], ['reed-breath', { times: 1, per: 'rest' }]]);
+    expect(powersOf(from(1), ['call-the-eels'])).toBeNull();
+  });
+
+  // Purpose: a power whose first use is at a later level does not show before it, and then has its level's uses.
+  it('not a power of a later level', () => {
+    const uses = (level: number) => powersOf(from(level), ['heron-stance'])!.limits!.get('heron-stance')?.times ?? null;
+    expect(powersOf(from(2), ['heron-stance'])!.book).toEqual([]);
+    expect([uses(3), uses(5), uses(6)]).toEqual([1, 1, 3]);
+  });
+});
+
+describe('the powers a rest gives back', () => {
+  // Purpose: each used power with a limit is named with its cast's key and the pack's own word for when it returns; one
+  // with no limit, a cast at another level and a class that has no powers give nothing.
+  it('the used ones, by the pack’s own word', () => {
+    const cast = { '1:call-the-eels': 2, '1:read-the-mud': 4, '1:reed-breath': 1, '1:tide-call': 1, '2:deep-root': 1 };
+    expect(spentPowers(from(), cast)).toEqual([
+      { name: 'Call the eels', uses: 2, refill: 'day', castKey: '1:call-the-eels' },
+      { name: 'Reed breath', uses: 1, refill: 'rest', castKey: '1:reed-breath' },
+      { name: 'Tide call', uses: 1, refill: 'week', castKey: '1:tide-call' },
+    ]);
+    expect(spentPowers(from(2, { klass: null }), cast)).toEqual([]);
+  });
+});

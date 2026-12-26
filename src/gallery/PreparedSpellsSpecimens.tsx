@@ -36,6 +36,14 @@ const MESSY = [
   spell('Reedreedreedreedreedreedreedreedreedreed', 'Level 2, withheld by the Lantern Saint, ⇄ or Mire release, 0 turns, 999 paces', 1, 0, true),
 ];
 
+const power = (name: string, line: string, icon: NonNullable<PreparedSpell['power']>, left: number, spent: number): PreparedSpell => ({ ...spell(name, line, left, spent), power: icon });
+const POWERS = [
+  power('Call the eels', 'Moss knack, once a day, 1 turn, 60 paces', 'eel', 1, 0),
+  { ...power('Read the mud', 'Moss knack, at will, tracks up to a day old', 'footprint', 0, 0), embers: null, blocked: false },
+  power('Still as a heron', 'Moss knack, twice a day, until you move', 'heron', 1, 1),
+  power('Reed breath', 'Moss knack, once a day, 1 hour, yourself', 'lungs', 0, 1),
+];
+
 const Row = ({ kind, tiles }: { kind: CastingKind; tiles: Tile[] }) => (
   <MagicTiles db={NO_DB} character={WREN} kind={kind} tiles={tiles} words={NO_WORDS} onPlayer={nothing} onRest={nothing} onBooks={nothing} onPatron={nothing} onArcana={nothing} onDivinity={nothing} onSpellcasting={nothing} />
 );
@@ -60,6 +68,9 @@ export function PreparedSpellsSpecimens({ Specimen }: { Specimen: SpecimenPart }
       </Specimen>
       <Specimen name="The prepared spells, messy data: at will with no ember, 999 castings, long names, one withheld">
         <List kind="divine" spells={MESSY} />
+      </Specimen>
+      <Specimen name="Powers of a class with no spell slots (104-A8): Use, one with no limit, one with none left">
+        <List kind="plain" spells={POWERS} />
       </Specimen>
     </BookType>
   );
