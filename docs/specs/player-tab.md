@@ -34,9 +34,9 @@ A player who casts spells must scroll to find them, because the six scores take 
 | PLT2 | The page | The Scene's header, two columns, the vitals, one Movement figure, the sizes, the GM's view. | 99-P1, P3, G1, U1, W1, Q1, Q2, Q19, H3 |
 | PLT3 | The left | The weapon in hand, the pinned rows, one pop-up for a row. | 99-P1, P2, P18 to P21, Q10, Q11 |
 | PLT4 | The right | The star line, the pinned half tiles, the three parent tiles, the grey tiles. | 99-P1, P4 to P7, P32, P33, Q3, Q4 |
-| PLT5 | Skills and Abilities | One list sheet with the whole text. | 99-P8 to P11, Q5, Q6 |
+| PLT5 | Skills and Abilities | One list sheet with the whole text. | 99-P8 to P11, Q5, Q6, P36, Q22 |
 | PLT6 | Pack format | A mark for rules on characters, and the whole printed entry of a patron and of a trait-list entry. | none: data and logic only |
-| PLT7 | Details and Reference | The open book, one reader for both. | 99-P12 to P17, U2, W2, Q7 to Q9 |
+| PLT7 | Details and Reference | The open book, one reader for both. | 99-P12 to P17, P37, P38, U2, W2, Q7 to Q9, Q23 to Q25 |
 | PLT8 | Down | A tap on the ring opens the rule. The GM has Dies there. | 99-P23, P24, G2, Q13 |
 | PLT9 | The level tile | The name, the experience, blue, gold. | 99-P1, P25, P26, P34, Q14, Q15, Q20 |
 | PLT10 | Coin and items a player adds | They count at once. The GM gets a note with Undo. | 99-G3, H1 |
@@ -224,7 +224,11 @@ A player who casts spells must scroll to find them, because the six scores take 
 ### PLT7: Details and Reference
 - **One reader.** Both show the same entry from one source, set out as in the book: headings, labels, lists, tables, the source line.
 - **Details:** the categories alone at the left, only those this character has, in the pack's words: race, class, patron, outlook, languages, trade, background. Below a thin line the player's own words. A thing for which the pack has no `spread` shows the text the pack has. The app never writes text of its own.
-- **Weapon skills** in Details (99-P37, P38, Q23 to Q25; ptb-30): a row after Languages, with its star. A line for each weapon picked: specialised and its bonus, "No penalty", or "Not your class's weapon" and the penalty; then "Any other weapon" and the penalty; below a thin line the pack's rule and its source. Choices left read "1 more to choose"; with none picked the page opens with "3 to choose". The labels and figures here are the app's, the rule the pack's. No row when the setting or the class has no such rule, or it is off. No page name over the text.
+- **Weapon skills** in Details (99-P37, P38, Q23 to Q25; ptb-30): a row after Languages, in the pack's word for the step, with its star. The labels are the app's (the one exception to the line above); the figures are the pack's, through the attack's own functions; the rule is the pack's text.
+  - A line for each weapon picked: "Specialised" and its bonus, "No penalty", or "Not your class’s weapon" and the penalty. Both: "Specialised, +2 to hit, +1 damage; not your class’s weapon, −3 to hit". Then "Any other weapon" and the penalty, or "Any weapon" when none is picked. A pack with no penalty has no "No penalty" and no such last line.
+  - Choices left open the page, where 99-P38 has them: "3 to choose" with none picked, "1 more to choose" after that.
+  - Below a thin line, the pack's rule and its source. No page name over the text.
+  - No row when the setting or the class has no such rule, or it is off.
 - **Reference:** the chapters, one open at a time; its sections; a supplement's below a thin line, under its name; one section at the right. Subsections are headings inside the text. A star pins a section.
 - **What a player gets.** Every marked section of the setting and of the supplements in the campaign, optional rules too. A section of a rule that is switched off has the built mark that says so. A piece the pack keeps for the GM is never sent. ptb-26 opens a supplement's rules on characters by changing the pack, not the app's rule.
 - The level table marks the character's own level in Details and for their own class in Reference (99-P13, P15).
