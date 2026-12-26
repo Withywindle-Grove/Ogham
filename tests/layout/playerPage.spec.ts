@@ -11,6 +11,7 @@
 //   5. On a PC the Player tab, its header with it, is as wide as 99-W1 draws it: 1,376 px at 1440, and no wider on a
 //      wider screen. The Scene, Pack and Magic tabs keep their 1,176 px, before and after the Player tab is shown.
 //   6. The page starts 12 px under its header, as close as its own things stand to each other.
+//   7. A load counted in slots (`&load=slots|bands|over`) says its level or its speed and its slots, with no bar.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
@@ -220,6 +221,20 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
+      // Purpose 7: slots with levels, slots in two bands, and more slots than fit; each its own test, as the device keeps
+      // the rules it read.
+      for (const [load, words] of [['slots', /Nimble.*6 of 16 slots/], ['bands', /Speed 120.*Equipped 3 of 9, Stowed 3 of 16/], ['over', /Rooted to the spot.*6 of 2 slots/]] as const) {
+        test(`a load counted in slots (${load})`, async ({ page }) => {
+          await openPage(page, `p1=1&load=${load}`);
+          const tile = page.locator('.player-page .load-tile');
+          await expect(tile).toHaveText(words);
+          await expect(tile.locator('.load-bar')).toHaveCount(0);
+          await expect(page.locator('.load-tile__level--over')).toHaveCount(load === 'over' ? 1 : 0);
+          await save(page, `player-page-load-${load}-${at}`);
+          await clean(page);
+        });
+      }
+
       // Purpose 3: the GM's view: the band, the way back, the + at the rings' end.
       test('the GM’s view', async ({ page }) => {
         await openPage(page, 'p1=1&away=1', 'gm');
@@ -248,6 +263,16 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: /^Notices, \d+ new$/ }).click();
         await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/player-page-banner-${at}.png` });
+        await clean(page);
+      });
+
+      // Purpose 3: a notice that can only be put away on the Scene stands in the same list, under "More notices".
+      test('the banner’s list with "More notices"', async ({ page }) => {
+        await openPage(page, 'p1=finish&notices=many');
+        await page.getByRole('button', { name: /^Notices, \d+ new$/ }).click();
+        const list = page.getByRole('dialog', { name: 'Notifications' });
+        await expect(list.getByText('More notices')).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/player-page-banner-more-${at}.png` });
         await clean(page);
       });
     });
