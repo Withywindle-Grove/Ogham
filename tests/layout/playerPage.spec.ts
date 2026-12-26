@@ -10,6 +10,7 @@
 //   4. The vitals, scores, saves and load (#1834): their shares of the width, one Movement, the load at the foot.
 //   5. On a PC the Player tab, its header with it, is as wide as 99-W1 draws it: 1,376 px at 1440, and no wider on a
 //      wider screen. The Scene, Pack and Magic tabs keep their 1,176 px, before and after the Player tab is shown.
+//      The header has that width from its first draw: its menu button stands still while the page loads.
 //   6. The page starts 12 px under its header, as close as its own things stand to each other.
 //   7. A load counted in slots (`&load=slots|bands|over`) says its level or its speed and its slots, with no bar.
 import { expect, type Page } from '@playwright/test';
@@ -85,6 +86,31 @@ for (const width of [1440, 1920]) {
     }
     await clean(page);
   });
+
+  // Purpose 5: the header's menu button stands in one place from its first draw until the page is loaded, for a player
+  // who opens the campaign and for a GM who opens the player's page, so a quick tap finds it.
+  for (const as of ['player', 'gm'] as const) {
+    test(`the menu button stands still while the Player tab loads (${width} px, ${as})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      // Its place after every change the app draws, not only the ones a frame paints: a load here takes few frames.
+      // The GM's own bar, on the list the GM comes from, is another screen's.
+      await page.addInitScript((place) => {
+        const places: string[] = [];
+        Object.assign(window, { menuPlaces: places });
+        new MutationObserver(() => {
+          const menu = document.querySelector(place);
+          if (!menu) return;
+          const { x, y } = menu.getBoundingClientRect();
+          const loaded = document.querySelector('.player .player__opened:not([hidden])') !== null;
+          places.push(`${loaded ? 'loaded' : 'loading'} ${Math.round(x)},${Math.round(y)}`);
+        }).observe(document, { subtree: true, childList: true, attributes: true });
+      }, as === 'gm' ? '.player .top-row__menu' : '.top-row__menu');
+      await openPage(page, 'p1=spells&away=1', as);
+      const places = [...new Set(await page.evaluate(() => (window as unknown as { menuPlaces: string[] }).menuPlaces))];
+      expect(places.filter((p) => p.startsWith('loading')), 'seen before the page is loaded').not.toEqual([]);
+      expect(new Set(places.map((p) => p.split(' ')[1])).size, places.join('; ')).toBe(1);
+    });
+  }
 }
 
 for (const scheme of ['light', 'dark'] as const) {
