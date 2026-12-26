@@ -10,7 +10,7 @@
 //   accessibility checks find nothing.
 //   Edit, with the quill, is on the cards of Your characters, not on the Player tab (tfr-4; page M1's second frame,
 //   approved 2026-11-19): the stacked button, 44 by 88 px at least, at the card's right, inside the card, at 1180 and
-//   375 px, reached from the new page. (From player-c6.spec.ts, whose own copy goes with today's page, #1850.)
+//   375 px, reached from the Player tab.
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { ICON_SET, type SetIconName } from '../../src/ui/iconSet.ts';

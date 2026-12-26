@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { openMenuItem } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -91,8 +92,7 @@ async function openSheet(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
-  await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
+  await openMenuItem(user, 'Full character sheet');
   // The Combat block is gone (plan m5b-sheet-revised A1); the sheet is open once its Level row is there.
   await screen.findByRole('region', { name: 'Level' });
   return user;

@@ -78,22 +78,6 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // The Details lines on today's Player tab (labelled lines). They go with #1850: the Details book has them now.
-    id: 'player-details',
-    labels: 3,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=details', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await expect(page.locator('.player-level')).toBeVisible();
-      const details = page.getByRole('region', { name: 'Details' });
-      const fold = details.getByRole('button', { name: 'Details' });
-      await fold.scrollIntoViewIfNeeded();
-      await fold.click();
-      await settle(page, details);
-      return details;
-    },
-  },
-  {
     // The Region sheet on its Knowledge tab (#1693, slice C): the place's facts, then its sections, all open.
     id: 'knowledge',
     open: async (page, size, scheme) => {
@@ -203,22 +187,6 @@ const SCREENS: Screen[] = [
       await expect(sheet.getByRole('button', { name: 'Add 1 Storm lantern' })).toBeVisible();
       await settle(page, sheet);
       return sheet;
-    },
-  },
-  {
-    // At hand's pop-up for a burning light on today's Player tab (frame M2n; review of PR 713, Important 2): "Light" and
-    // "Refills", 8 px apart. It goes with #1850: the new page's pop-up (99-P21, 100-P26) has no labelled lines.
-    id: 'at-hand-light',
-    pairs: 1,
-    labels: 2,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=1', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      // The light's own tile, beside the level (79-11, la-5).
-      await page.locator('.player-tiles__light').getByRole('button', { name: 'Storm lantern', exact: true }).click();
-      const pop = page.getByRole('dialog').last();
-      await settle(page, pop);
-      return pop;
     },
   },
   {

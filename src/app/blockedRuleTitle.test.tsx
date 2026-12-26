@@ -2,12 +2,12 @@
 // When a class can't use a thing, the pop-up says the rule once (tfw-4; plan test-feedback-2026-11-19, B5): its title is
 // the rule itself ("Lantern Warden can't use Marsh bow"), with the pack's own note under it when the rule has one, and
 // no "Can't wield" or "Can't use" title. Invented rules and names only (hard rule 2). Purposes:
-//   A blocked Wield on the Player screen's At hand opens a pop-up titled by the rule, with no line under it when the
+//   A blocked Wield on the Player tab's pinned row opens a pop-up titled by the rule, with no line under it when the
 //   rule has no note.
 //   A blocked Wield whose rule carries a note shows the note under the title, and nothing else.
 //   A blocked Wear on the item's sheet titles its pop-up by the rule, the note under it, OK the way on.
 //   A blocked Wield by a rules set's weapon rule leaves the rule's verdict out: the title, and the class's note if any.
-//   The pop-up of an item that is off (not a class's rule) keeps its own title and line, through Wield on At hand.
+//   The pop-up of an item that is off (not a class's rule) keeps its own title and line, through Wield on its pinned row.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -70,8 +70,8 @@ async function wieldTheBow() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  const atHand = within(await screen.findByRole('region', { name: 'At hand' }));
-  await user.click(await atHand.findByRole('button', { name: 'Wield Marsh bow' }));
+  const pinned = within(await screen.findByRole('region', { name: 'Pinned' }));
+  await user.click(await pinned.findByRole('button', { name: 'Wield Marsh bow' }));
   return screen.findByRole('dialog', { name: "Lantern Warden can't use Marsh bow" });
 }
 
@@ -109,15 +109,15 @@ describe("a class that can't use a thing: the pop-up says the rule once (tfw-4, 
     expect(world.tables.inventory_lines[0]).toMatchObject({ equipped: false });
   });
 
-  it('an item that is off keeps its own pop-up through Wield on At hand: "Can\'t wield the …" and why', async () => {
+  it('an item that is off keeps its own pop-up through Wield on its pinned row:"Can\'t wield the …" and why', async () => {
     const powder = { id: 'fen-powder', kind: 'option', name: 'Powder age', default: 'none', choices: [{ id: 'none', name: 'No guns' }, { id: 'wheel', name: 'Wheel guns' }] };
     const bowEntry = { id: 'marsh-bow', kind: 'item', name: 'Marsh bow', category: 'weapon', slot: 'hand', weaponTags: ['Missile'], weapon: { damage: '1d6' }, option: 'fen-powder=wheel' };
     wardenWorld({ mode: 'any' }, { more: [powder, bowEntry] });
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    const atHand = within(await screen.findByRole('region', { name: 'At hand' }));
-    await user.click(await atHand.findByRole('button', { name: 'Wield Marsh bow' }));
+    const pinned = within(await screen.findByRole('region', { name: 'Pinned' }));
+    await user.click(await pinned.findByRole('button', { name: 'Wield Marsh bow' }));
     const popup = await screen.findByRole('dialog', { name: "Can't wield the Marsh bow" });
     expect(popup.querySelector('.blocked-sheet__why')?.textContent).toBe("Marsh bow is off under Wheel guns: it can't be worn, held or used.");
   });
@@ -158,8 +158,8 @@ describe('a name that starts with "The" keeps its own (withThe, #50)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    const atHand = within(await screen.findByRole('region', { name: 'At hand' }));
-    await user.click(await atHand.findByRole('button', { name: 'Wield The Marsh bow' }));
+    const pinned = within(await screen.findByRole('region', { name: 'Pinned' }));
+    await user.click(await pinned.findByRole('button', { name: 'Wield The Marsh bow' }));
     const popup = await screen.findByRole('dialog', { name: /wield/ });
     expect(popup.getAttribute('aria-label') ?? popup.querySelector('h2')?.textContent).toBe("Can't wield The Marsh bow");
   });
@@ -171,9 +171,9 @@ describe('a name that starts with "The" keeps its own (withThe, #50)', () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    await within(atHand).findByRole('button', { name: 'Wield Marsh bow' });
-    await within(atHand).findByText(/Reed-tube rule/);
-    expect(atHand.textContent).toContain('By The Reed-tube rule');
+    const pinned = await screen.findByRole('region', { name: 'Pinned' });
+    await within(pinned).findByRole('button', { name: 'Wield Marsh bow' });
+    await within(pinned).findByText(/Reed-tube rule/);
+    expect(pinned.textContent).toContain('By The Reed-tube rule');
   });
 });

@@ -288,16 +288,6 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
     hidden: async () => undefined,
   },
   {
-    name: 'a fold opened before the hide: Details (kept open on this device, so a fresh draw opens it too)',
-    before: async (user) => {
-      const fold = screen.getByRole('button', { name: 'Details' });
-      await user.click(fold);
-      await settle();
-      expect(fold.getAttribute('aria-expanded')).toBe('true');
-    },
-    hidden: async () => undefined,
-  },
-  {
     name: 'the tablet turns from upright to landscape',
     hidden: () => turnTo(LANDSCAPE),
     // Failed before #1187: the hidden Player tab kept its upright slots, and letting them go on its return took the

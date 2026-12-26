@@ -1,21 +1,18 @@
 // @vitest-environment jsdom
 // Row C1 of plans/test-feedback-2026-11-19.md (tfn-1, tfn-2; mockup page M1, frames M1a to M1e, approved 2026-11-19
-// with fixes): the Player tab's notices box and its sheet. Invented names only. Purposes:
-//   The box gives its count in words ("No notices", "1 notice", "3 notices", "99+ notices"), never a badge.
+// with fixes): the Player tab's notices and their sheet, which the bar's banner opens. Invented names only. Purposes:
+//   The count is in words ("No notices", "1 notice", "3 notices", "99+ notices"), never a badge.
 //   What asks for an act comes first; the rest keep their order.
 //   "No light" with something to light carries its one-tap light as the sheet's accent; with nothing, its words alone.
 //   The sheet shows one notice at a time: "1 of 3" over it, Next and Back at its foot; one notice has neither; the last
 //   has no Next and the first no Back; a notice with no button of its own has only the ✕. Back and Next together are
 //   one button group (la-4; #1121), Back with its arrow; a tap on Next that brings Back in leaves the focus on Next.
-//   The box with nothing is quiet (no glow) and still opens, on "Nothing new."; with something it glows (and its words
-//   say how many, so the glow is never the only sign).
-//   With its open state held above it, the box drawn afresh (a turned tablet moves its place) keeps its sheet open.
-//   When the last notice is dealt with, the sheet closes by itself and the box goes quiet.
-//   On the new Player tab (#1833; 99-Q2) the banner stands for the box, on a phone too: a change waiting for the GM is
-//   behind it, not in the columns; Take back takes it out.
+//   With its open state held above, the sheet drawn afresh (a turned tablet moves its place) stays open.
+//   When the last notice is dealt with, the sheet closes by itself.
+//   The banner holds a change waiting for the GM, on a phone too (#1833; 99-Q2), not the columns; Take back takes it out.
 //   Hidden data stays hidden: another player's waiting change is never counted or shown behind this player's banner.
 //   "Opening…" and the offline line stay on the tab and are never in the banner or its sheet.
-//   The To finish card's steps, read once for the card and the box (`finishSteps`): none, a put-off step, never a patron.
+//   The To finish card's steps, read once for the card and the notices (`finishSteps`): none, a put-off step, never a patron.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -31,7 +28,7 @@ import { forgetCampaignSetting } from '../campaignSetting.ts';
 import { finishSteps } from '../FinishCreation.tsx';
 import { LEVEL_NOTICE_KEY, NoticesSheet, type Notice } from './NoticesSheet.tsx';
 import { lightQuickWords } from '../../modules/expedition/darkness.ts';
-import { noLightNotice, NoticeStrip, noticesBoxOf, noticesWords, orderNotices, PlayerNotices, quickNotices, type NoticesHeld } from './PlayerNotices.tsx';
+import { noLightNotice, noticesWords, orderNotices, PlayerNotices, type NoticesHeld } from './PlayerNotices.tsx';
 
 const offline = vi.hoisted(() => ({ asOf: null as string | null }));
 vi.mock('../campaignSetting.ts', async () => {
@@ -71,7 +68,7 @@ afterEach(() => {
 const fenPack = JSON.parse(fixture) as Record<string, Record<string, unknown>[]>;
 const note = (key: string, more: Partial<Notice> = {}): Notice => ({ key, title: `Notice ${key}`, ...more });
 
-describe("the notices box's words and order", () => {
+describe("the notices' words and order", () => {
   it('says the count in words, past 99 as "99+ notices"', () => {
     expect([0, 1, 3, 99, 100, 999].map(noticesWords)).toEqual(['No notices', '1 notice', '3 notices', '99 notices', '99+ notices', '99+ notices']);
   });
@@ -90,36 +87,9 @@ describe("the notices box's words and order", () => {
   });
 });
 
-// FX2-4 (#745; fx2-9, B4, B14; page 72, frames 72-A1, A3, A3b, P1, approved 2026-12-07). Seam 1, the box's choice.
-describe("the notices box's choice (fx2-9)", () => {
-  const torch = { words: 'Light a torch', heard: 'Light a torch, 3 left', run: () => undefined };
-
-  it('with no notice, says "No notices", and is heard saying there is nothing new', () => {
-    expect(noticesBoxOf([])).toEqual({ kind: 'none', words: 'No notices', heard: 'No notices, nothing new' });
-  });
-
-  it('with one notice that has an action, says the notice and its action, "No light, Light a torch", and is heard with the count', () => {
-    const box = noticesBoxOf([note('no-light', { title: 'No light', quick: torch })]);
-    expect(box).toMatchObject({ kind: 'do', words: 'No light', action: 'Light a torch', heard: 'No light. Light a torch, 3 left' });
-    expect(box.kind === 'do' && box.run).toBe(torch.run);
-  });
-
-  it("with one notice that has no action, says the notice's own words, and a tap opens the sheet (B4)", () => {
-    expect(noticesBoxOf([note('weather', { title: 'Weather: no season set yet.' })])).toEqual({
-      kind: 'say',
-      words: 'Weather: no season set yet.',
-      heard: 'Weather: no season set yet., open it',
-    });
-    // A notice drawn with a picture in its title says its plain words, where it gives them; else the count, as built.
-    expect(noticesBoxOf([note('w', { title: <b>Weather due</b>, said: 'Weather due: roll d6' })])).toMatchObject({ kind: 'say', words: 'Weather due: roll d6' });
-    expect(noticesBoxOf([note('w', { title: <b>Weather due</b> })])).toMatchObject({ kind: 'say', words: '1 notice' });
-  });
-
-  it('with two or more, says the count, and a tap opens the sheet, even when one of them has an action', () => {
-    expect(noticesBoxOf([note('a', { quick: torch }), note('b')])).toEqual({ kind: 'count', words: '2 notices', heard: '2 notices, open them' });
-  });
-
-  it('"No light" with something to light carries the one-tap light the box does; with nothing to light, none', () => {
+// FX2-4 (#745; fx2-9; page 72, approved 2026-12-07).
+describe('the one-tap light of "No light" (fx2-9)', () => {
+  it('"No light" with something to light carries its one-tap light; with nothing to light, none', () => {
     const lightIt = vi.fn();
     const lit = noLightNotice({ option: { id: 'torch' } as never, words: 'Light a torch (3 left)', quick: { words: 'Light a torch', heard: 'Light a torch, 3 left' }, lightIt });
     expect(lit.quick).toMatchObject({ words: 'Light a torch', heard: 'Light a torch, 3 left' });
@@ -128,36 +98,10 @@ describe("the notices box's choice (fx2-9)", () => {
     expect(noLightNotice({ option: null, words: null, lightIt }).quick).toBeUndefined();
   });
 
-  it("the light's words for the box: its name with its article, and the count heard", () => {
+  it("the light's words: its name with its article, and the count heard", () => {
     const option = { line: { name: 'Pine torch', qty: 3 }, type: { name: 'Torch' } } as never;
     expect(lightQuickWords(option)).toEqual({ words: 'Light a torch', heard: 'Light a torch, 3 left' });
     expect(lightQuickWords(null)).toBeNull();
-  });
-});
-
-describe('the box does what it says (fx2-9, B4, B14)', () => {
-  const user: CurrentUser = { id: 'person-1', roles: {} };
-
-  it('with one notice that has an action: one tap runs it, and no sheet opens', async () => {
-    const tap = userEvent.setup();
-    const run = vi.fn();
-    render(<PlayerNotices db={world.db} user={user} notices={[note('no-light', { title: 'No light', sign: 'warning', act: true, quick: { words: 'Light a torch', heard: 'Light a torch, 3 left', run } })]} sheetNotices={[]} characterId="actor-1" campaignId="campaign-1" />);
-    const box = screen.getByRole('button', { name: 'No light. Light a torch, 3 left' });
-    expect(box.textContent).toBe('No light, Light a torch');
-    expect(box.className).toMatch(/notices-box--lit/);
-    expect(box.getAttribute('aria-haspopup')).toBeNull();
-    await tap.click(box);
-    expect(run).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('dialog', { name: 'Notices' })).toBeNull();
-  });
-
-  it("with one notice that has no action: the box says its words, and a tap opens the sheet on it (B4)", async () => {
-    const tap = userEvent.setup();
-    render(<PlayerNotices db={world.db} user={user} notices={[note('a', { title: 'Weather: no season set yet.' })]} sheetNotices={[]} characterId="actor-1" campaignId="campaign-1" />);
-    const box = screen.getByRole('button', { name: 'Weather: no season set yet., open it' });
-    expect(box.textContent).toBe('Weather: no season set yet.');
-    await tap.click(box);
-    expect(within(screen.getByRole('dialog', { name: 'Notices' })).getByText('Weather: no season set yet.')).toBeTruthy();
   });
 });
 
@@ -214,41 +158,24 @@ describe('the notices sheet, one at a time', () => {
   });
 });
 
-describe('the box', () => {
+/** The notices' sheet, closed: its open state is the screen's. */
+const closed: NoticesHeld = { open: false, setOpen: () => undefined, roll: null, setRoll: () => undefined };
+
+describe('the sheet held above', () => {
   const user: CurrentUser = { id: 'person-1', roles: {} };
 
-  it('with nothing: quiet, "No notices", and a tap opens "Nothing new."', async () => {
-    const tap = userEvent.setup();
-    render(<PlayerNotices db={world.db} user={user} notices={[]} sheetNotices={[]} characterId="actor-1" campaignId="campaign-1" />);
-    const box = screen.getByRole('button', { name: 'No notices, nothing new' });
-    expect(box.textContent).toBe('No notices');
-    expect(box.className).not.toMatch(/notices-box--lit/);
-    await tap.click(box);
-    expect(within(screen.getByRole('dialog', { name: 'Notices' })).getByText('Nothing new.')).toBeTruthy();
-  });
-
-  it('drawn afresh with its open state held above (a turned tablet), keeps its sheet open', async () => {
-    const tap = userEvent.setup();
+  it('drawn afresh with its open state held above (a turned tablet), keeps its sheet open', () => {
     let turn: () => void = () => undefined;
     function Holder() {
-      const [open, setOpen] = useState(false);
+      const [open, setOpen] = useState(true);
       const [turned, setTurned] = useState(false);
       turn = () => setTurned(true);
-      const held: NoticesHeld = { open, setOpen, roll: null, setRoll: () => undefined };
-      return <PlayerNotices key={turned ? 'upright' : 'sideways'} db={world.db} user={user} notices={[note('a')]} sheetNotices={[]} characterId="actor-1" campaignId="campaign-1" held={held} />;
+      return <PlayerNotices key={turned ? 'upright' : 'sideways'} db={world.db} user={user} notices={[note('a')]} sheetNotices={[]} characterId="actor-1" campaignId="campaign-1" held={{ ...closed, open, setOpen }} />;
     }
     render(<Holder />);
-    await tap.click(screen.getByRole('button', { name: 'Notice a, open it' }));
     expect(screen.getByRole('dialog', { name: 'Notices' })).toBeTruthy();
     act(() => turn());
     expect(within(screen.getByRole('dialog', { name: 'Notices' })).getByText('Notice a')).toBeTruthy();
-  });
-
-  it('with something: it glows, and its words say how many', () => {
-    render(<PlayerNotices db={world.db} user={user} notices={[note('a')]} sheetNotices={[note('b'), note('c')]} characterId="actor-1" campaignId="campaign-1" />);
-    const box = screen.getByRole('button', { name: '3 notices, open them' });
-    expect(box.textContent).toBe('3 notices');
-    expect(box.className).toMatch(/notices-box--lit/);
   });
 });
 
@@ -293,21 +220,6 @@ function windowOf(width: number) {
   }) as typeof window.matchMedia;
 }
 
-describe('the head’s strip (mpd-8)', () => {
-  // Purpose: a notice with a one-tap action is a strip of its words and the action's, heard whole, and one tap runs it;
-  // only such notices make strips.
-  it('says the notice and its action, is heard with what is left, and runs the action on a tap', async () => {
-    const run = vi.fn();
-    const notice = note('no-light', { title: 'No light', sign: 'warning', quick: { words: 'Light a torch', heard: 'Light a torch, 3 left', run } });
-    render(<NoticeStrip notice={notice as Parameters<typeof NoticeStrip>[0]['notice']} />);
-    const strip = screen.getByRole('button', { name: 'No light. Light a torch, 3 left' });
-    expect(strip.textContent).toBe('No light, Light a torch');
-    await userEvent.setup().click(strip);
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(quickNotices([notice, note('weather')]).map((n) => n.key)).toEqual(['no-light']);
-  });
-});
-
 describe('the Menu bar’s Notices on a tablet (mpd-3)', () => {
   // Purpose: on a tablet there is no box; the bar's Notices counts the notices in words and opens the same sheet.
   it('counts a change waiting for the GM, opens the sheet, and counts nothing once it is taken back', async () => {
@@ -327,7 +239,7 @@ describe('the Menu bar’s Notices on a tablet (mpd-3)', () => {
     const onCount = vi.fn();
     const user: CurrentUser = { id: 'person-1', roles: {} };
     const { unmount } = render(
-      <PlayerNotices db={world.db} user={user} notices={[note('a')]} sheetNotices={[note('b')]} characterId="actor-1" campaignId="campaign-1" bar={{ strip: null, onCount }} />,
+      <PlayerNotices db={world.db} user={user} notices={[note('a')]} sheetNotices={[note('b')]} characterId="actor-1" campaignId="campaign-1" held={closed} onCount={onCount} />,
     );
     expect(onCount).toHaveBeenLastCalledWith(2, 2);
     unmount();
@@ -340,13 +252,12 @@ describe('the Menu bar’s Notices on a tablet (mpd-3)', () => {
   it('counts the notices besides the level’s apart, for the Scene', () => {
     const onCount = vi.fn();
     render(
-      <PlayerNotices db={world.db} user={{ id: 'person-1', roles: {} }} notices={[note('a'), note(LEVEL_NOTICE_KEY)]} sheetNotices={[note('b')]} characterId="actor-1" campaignId="campaign-1" bar={{ strip: null, onCount }} />,
+      <PlayerNotices db={world.db} user={{ id: 'person-1', roles: {} }} notices={[note('a'), note(LEVEL_NOTICE_KEY)]} sheetNotices={[note('b')]} characterId="actor-1" campaignId="campaign-1" held={closed} onCount={onCount} />,
     );
     expect(onCount).toHaveBeenLastCalledWith(3, 2);
   });
 });
 
-// The new Player tab has the banner on a phone too (99-Q2), in place of the phone's box.
 describe('the banner on the Player tab, on a phone', () => {
   beforeEach(() => windowOf(375));
   afterEach(() => {

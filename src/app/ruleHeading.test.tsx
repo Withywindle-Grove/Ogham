@@ -281,17 +281,6 @@ describe('the save notes (l5b-6)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
   }
 
-  // Today's page, here and in the last test: its Saves line and ⓘ go with #1850. The new page has the book icon
-  // (99-P1; playerPageVitals.test.tsx, "the book at Scores and at Saves").
-  it("on the Player tab: the ⓘ opens the general rule once; a save's sheet opens with its own line and not the rule", async () => {
-    window.history.replaceState(null, '', '/');
-    const { sam } = saveWorld(WITH_RULE);
-    const user = await openPlayerTab(sam);
-    await checkTheRule(user);
-    await checkMireSheet(user, false);
-    expect(rollWordsOutsideRollRows(document.body)).toEqual([]);
-  });
-
   it("on the full sheet's own page: the same ⓘ, the same pop-up, the same sheet", async () => {
     const { sam } = saveWorld(WITH_RULE);
     const user = await openPlayerTab(sam);
@@ -316,23 +305,6 @@ describe('the save notes (l5b-6)', () => {
     const user = await openPlayerTab(sam);
     expect(screen.queryByRole('button', { name: 'About saves' })).toBeNull();
     await checkMireSheet(user, true);
-  });
-
-  it('with a roll line and no general rule: no ⓘ (ruling 10), so no modifier line is ever shown as the rule', async () => {
-    window.history.replaceState(null, '', '/');
-    // The fixture's rules set carries save modifiers, so the sheet's lines are not empty.
-    expect((fenPack.rulesSets![0]!.saveModifiers as unknown[]).length).toBeGreaterThan(0);
-    const { sam } = saveWorld({ rolls: OVER, saveCategories: [{ key: 'mire', name: 'Mire' }] });
-    const user = await openPlayerTab(sam);
-    const saves = screen.getByRole('region', { name: 'Saves' });
-    expect(within(saves).getByText(ROLL)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'About saves' })).toBeNull();
-    expect(saves.querySelector('.rule-heading__line')).toBeNull();
-    // A save the pack gives no line has none: the sheet starts with its roll line.
-    await user.click(within(saves).getByRole('button', { name: /Mire/ }));
-    const sheet = screen.getByRole('dialog', { name: 'Mire' });
-    expect(sheet.querySelector('.breakdown-sheet__lead')).toBeNull();
-    expect(sheet.querySelector('.breakdown-sheet')!.firstElementChild?.classList.contains('roll-row')).toBe(true);
   });
 });
 

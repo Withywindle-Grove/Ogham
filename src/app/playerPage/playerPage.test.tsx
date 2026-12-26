@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-// The new Player tab's page behind the switch in the address (#1833; docs/specs/player-tab.md, PLT2), as a player and the
-// GM use it. Its layout at each width is tests/layout/playerPage.spec.ts's. Invented names only (hard rule 2).
+// The Player tab's page (#1833; docs/specs/player-tab.md, PLT2), as a player and the GM use it. Its layout at each width is tests/layout/playerPage.spec.ts's. Invented names only (hard rule 2).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -86,17 +85,16 @@ async function asGm() {
 
 const page = () => document.querySelector('.player-page');
 
-describe('the new Player tab behind its switch (#1833)', () => {
-  // Purpose: only the address opens the new page, and each tab's switch is its own.
-  it('opens by the switch in the address, and today’s page without it', async () => {
+describe('the Player tab (#1833)', () => {
+  // Purpose: the page opens with nothing in the address (#1850), and the Pack tab's switch is its own.
+  it('opens with no switch in the address', async () => {
+    window.history.replaceState(null, '', '/');
+    expect(newPageOn('pack')).toBe(false);
     await setUp();
     await asSam();
     expect(page()).not.toBeNull();
-    cleanup();
     window.history.replaceState(null, '', '/?new=pack');
-    expect([newPageOn('player'), newPageOn('pack')]).toEqual([false, true]);
-    await asSam();
-    expect(page()).toBeNull();
+    expect(newPageOn('pack')).toBe(true);
   });
 
   // Purpose: the header says the session, the turn and the day, and no part of today's page is lost: the vitals, the

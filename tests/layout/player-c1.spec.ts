@@ -1,18 +1,14 @@
 // Row C1 of plans/test-feedback-2026-11-19.md (tfn-1, tfn-2; mockup page M1, frames M1a to M1f, approved 2026-11-19
-// with fixes): the Player tab's notices box and its sheet, in a real browser. On a tablet and a PC the box is gone since
-// the Menu bar (mpd-3, #1168): the bar's Notices counts the notices and opens the same sheet. On the new page
-// (`new=player`; page 99, 99-Q2, approved 2026-12-22) the box is gone on a phone too: every test but 3 and 6 opens the
-// new page. 3 and 6 are of today's box on a phone, which goes with #1850. Purposes, each a test below:
+// with fixes): the Player tab's notices and their sheet, in a real browser. The box is gone at every width (mpd-3, #1168;
+// page 99, 99-Q2, approved 2026-12-22): the bar's Notices counts the notices and opens the same sheet. Purposes, each a
+// test below (3 and 6 were of the box on a phone, gone with #1850):
 //   1. Tablet: with "No light" standing (The Weary Causeway, nothing to light), the bar's Notices does not count it
 //      (it moved to the player's "!", notices-for-the-gm, 92-11), the "!" holds it, the head has no box and no strip.
 //   2. Tablet: with nothing, Notices has no badge and is named "Notices"; a tap opens "Nothing new." (never a dead
 //      button); under the head the two columns start level (99-P1).
-//   3. Phone: the box with nothing is quiet and with something lit, and the two stay apart with the hue taken away: the
-//      lit box's edge is heavier and its words bold (never the glow alone).
 //   4. "No light" is in the Urgent pop-up behind the "!" (92-11, 92-P4), the pop-up on screen, inside 375 px.
 //   5. The weather roll can be entered from the Urgent pop-up (a roll the GM asks for now, 92-11): the box for the dice
 //      and Enter roll, the item then gone.
-//   6. "Opening…" and the offline line are not in the box (the screen's own lines stay where they are).
 //   7. A change waiting for the GM and a long level title (p1=bare): the header and the head stay inside the screen;
 //      Notices counts the change; the change is in the sheet. (A long name and nine statuses: player-c2.spec.ts's messy test.)
 //   8. Two notices (p1=finish): "1 of 2", Next and Back; "To finish"'s step opens as a Sheet, its own form on the
@@ -34,21 +30,12 @@ const SCHEMES = ['light', 'dark'] as const;
 /** Where the notices open: the header's Notices, at every width (99-Q2; mpd-3). */
 const opener = (page: Page) => page.locator('.top-row .notices-button').first();
 
-/** The new page (page 99). */
+/** The Player tab (page 99). */
 async function open(page: Page, url: string, campaign: RegExp) {
-  await page.goto(`${url}&new=player`);
+  await page.goto(url);
   await page.getByRole('button', { name: campaign }).click();
   await expect(opener(page)).toBeVisible();
   await expect(page.locator('.player-page')).toBeVisible();
-  await expect(page.getByText('Opening…')).toHaveCount(0);
-  await page.evaluate(() => document.fonts.ready);
-}
-
-/** Today's page on a phone, with its notices box: it goes with #1850. */
-async function openToday(page: Page, url: string, campaign: RegExp) {
-  await page.goto(url);
-  await page.getByRole('button', { name: campaign }).click();
-  await expect(page.locator('.notices-box')).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -102,24 +89,6 @@ for (const scheme of SCHEMES) {
       await notices.click();
       await expect(page.getByRole('dialog', { name: 'Notices' }).getByText('Nothing new.')).toBeVisible();
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
-    });
-
-    test(`phone: lit and quiet stay apart with the hue taken away: a heavier edge and bold words (${scheme})`, async ({ page }) => {
-      await page.setViewportSize({ width: SIZES[0].width, height: SIZES[0].height });
-      const look = async () =>
-        page.locator('.notices-box').evaluate((el) => {
-          const s = getComputedStyle(el);
-          const patch = getComputedStyle(el.querySelector('.notices-box__patch')!);
-          return { edge: parseFloat(s.borderTopWidth), weight: Number(s.fontWeight), glow: patch.boxShadow !== 'none' };
-        });
-      await openToday(page, '/layout.html?as=player&p1=1', /The Storm Lantern Road/);
-      const quiet = await look();
-      await openToday(page, '/layout.html?as=player&p1=bare', /The Storm Lantern Road/);
-      const lit = await look();
-      expect(quiet.glow).toBe(false);
-      expect(lit.glow).toBe(true);
-      expect(lit.edge).toBeGreaterThan(quiet.edge);
-      expect(lit.weight).toBeGreaterThan(quiet.weight);
     });
 
     for (const size of SIZES) {
@@ -201,16 +170,6 @@ for (const scheme of SCHEMES) {
         await page.screenshot({ path: `test-results/c1/finish-step-${size.name}-${scheme}.png` });
       });
     }
-
-    test(`"Opening…" and the offline line are never in the box (${scheme})`, async ({ page }) => {
-      await page.setViewportSize({ width: SIZES[0].width, height: SIZES[0].height });
-      await openToday(page, '/layout.html?as=player&p1=messy', /The Storm Lantern Road/);
-      await page.locator('.notices-box').click();
-      const sheet = page.getByRole('dialog', { name: 'Notices' });
-      await expect(sheet).toBeVisible();
-      await expect(sheet.getByText('Opening…')).toHaveCount(0);
-      await expect(sheet.getByText(/offline/)).toHaveCount(0);
-    });
   });
 }
 

@@ -7,7 +7,7 @@
 //   the light's own pop-up, opened from its name (91-R5; tests/layout/lsc-light-popup-rows.spec.ts draws them).
 //   On the new page (`new=player`; 99-P1, Q2, approved 2026-12-22) the ring is 76 px, the name at least 8 px from it. Pictures: 1325-light-use-<width>-<scheme>.
 //   A long name with 999 turns, refills and charges: nothing overlaps, the name inside the tile.
-//   At Larger text the same holds. No sideways scroll anywhere.
+//   At Larger text the same holds; on a phone the name may then stand under the ring, 8 px from it (#1849). No sideways scroll anywhere.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -32,8 +32,11 @@ async function openPlayer(page: Page, head: string, larger = false) {
 
 const boxOf = async (target: Locator) => (await target.boundingBox())!;
 
-/** The tile with a charged light: once, the ring and the name only, nothing past the tile's edges, no sideways scroll. */
-async function tileWithCharges(page: Page, atHand: Locator, light: Locator, name: string) {
+/**
+ * The tile with a charged light: once, the ring and the name only, nothing past the tile's edges, no sideways scroll.
+ * With `mayStandUnder`, the name may stand 8 px under the ring where a word has no room beside it (#1849).
+ */
+async function tileWithCharges(page: Page, atHand: Locator, light: Locator, name: string, mayStandUnder = false) {
   await expect(atHand.getByText(name, { exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: `Use a charge of ${name}` })).toHaveCount(0);
   await expect(light.getByRole('button', { name: /Refill/ })).toHaveCount(0);
@@ -43,7 +46,9 @@ async function tileWithCharges(page: Page, atHand: Locator, light: Locator, name
   const title = await boxOf(light.getByRole('button', { name, exact: true }));
   expect(Math.round(ring.width)).toBe(76);
   expect(Math.round(ring.height)).toBe(76);
-  expect(title.x - (ring.x + ring.width)).toBeGreaterThanOrEqual(7.5);
+  const beside = title.x - (ring.x + ring.width);
+  const under = title.y - (ring.y + ring.height);
+  expect(mayStandUnder ? Math.max(beside, under) : beside).toBeGreaterThanOrEqual(7.5);
   const tile = await boxOf(atHand);
   expect(title.x + title.width).toBeLessThanOrEqual(tile.x + tile.width + 0.5);
   expect(title.y + title.height).toBeLessThanOrEqual(tile.y + tile.height + 0.5);
@@ -72,9 +77,9 @@ for (const size of SIZES) {
         await tileWithCharges(page, atHand, light, LONG);
       });
 
-      test('at Larger text the same holds', async ({ page }) => {
+      test(`at Larger text the same holds${size.width < 600 ? ', the name beside the ring or under it' : ''}`, async ({ page }) => {
         const { atHand, light } = await openPlayer(page, 'lituselong', true);
-        await tileWithCharges(page, atHand, light, LONG);
+        await tileWithCharges(page, atHand, light, LONG, size.width < 600);
       });
     });
   }

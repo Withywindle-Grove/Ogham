@@ -1,15 +1,8 @@
 // dec-13 C2 (docs/plans/dec-13-the-player-screen.md; ps-3, ps-5; frames P1 and P2 of december/14, approved ps-9
-// 2026-11-14): the Player screen's head, on the shared P1-like character (`layout.html?as=player&p1=1`,
-// src/testing/layoutP1Character.ts), its messy form (`p1=messy`: a long name, no portrait, nine statuses)
-// and two statuses (`p1=two`). Tests 3 to 7 open the new page (`new=player`; page 99, 99-P1 and P3, approved
-// 2026-12-22), where the head is the 84 px portrait and rings; 1 and 2 are of today's head, which goes with #1850.
-// Purposes, each a test below:
-//   1. On a tablet the Menu bar reads the name, "the" kindred and the title (mpd-1, #1168); the head is the 96 px
-//      portrait (page M1, row C1) with the four rings at its right, 8 px apart or more, with no names and no
-//      duration words (SB25, gms-1), inside the head; and the two columns start level under the band (79-11, la-5).
-//   2. On a phone the bar keeps the name and the head's first line gives "the" kindred and the title, beside the 96 px
-//      portrait, with the notices box on its own row under the head (79-11) and the rings on their own row under the
-//      portrait: all four, three to a line, inside 375 px (97-Q40).
+// 2026-11-14): the Player screen's head, on the shared P1-like character (`layout.html?as=player&p1=…`,
+// src/testing/layoutP1Character.ts) in its messy form (`p1=messy`: a long name, no portrait, nine statuses)
+// and with two statuses (`p1=two`). The head is the 84 px portrait and rings (page 99, 99-P1 and P3, approved
+// 2026-12-22). Purposes, each a test below (1 and 2 were of the old 96 px head, gone with #1850):
 //   3. Nine statuses: four in view, on a tablet and on a phone, then "+5", which opens every status;
 //      a long name never pushes the page sideways; no portrait shows the initial.
 //   4. One or two statuses: the rings alone too; the name and the time are each ring's spoken name (gms-1).
@@ -29,18 +22,8 @@ const SIZES = [
 ] as const;
 const SCHEMES = ['light', 'dark'] as const;
 
-/** Today's page: it goes with #1850, and tests 1 and 2 with it. */
-async function openToday(page: Page) {
-  await page.goto('/layout.html?as=player&p1=1');
-  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.locator('.player-head')).toBeVisible();
-  await expect(page.locator('.player-head .status-ring').first()).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-}
-
-/** The new page (page 99). */
 async function openPlayer(page: Page, p1: 'messy' | 'two' | 'noline' | 'classless') {
-  await page.goto(`/layout.html?as=player&new=player&p1=${p1}`);
+  await page.goto(`/layout.html?as=player&p1=${p1}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.locator(`${HEAD} .status-ring`).first()).toBeVisible();
   await expect(page.locator('.player-page .score-row').first()).toBeVisible();
@@ -50,75 +33,10 @@ async function openPlayer(page: Page, p1: 'messy' | 'two' | 'noline' | 'classles
 const HEAD = '.player-page__top';
 
 const boxOf = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
-const barTitle = (page: Page) => page.locator('.top-row__title').first();
 
 for (const scheme of SCHEMES) {
   test.describe(`the head (${scheme})`, () => {
     test.use({ colorScheme: scheme });
-
-    test(`tablet: the bar reads name, kindred, title; the portrait and four rings in one row; the aligned top (${scheme})`, async ({ page }) => {
-      await page.setViewportSize({ width: SIZES[0].width, height: SIZES[0].height });
-      await openToday(page);
-      await expect(page.getByRole('heading', { level: 1, name: 'Brannoch Fenward' })).toBeAttached();
-      // The Menu bar's middle (mpd-1, #1168): "Brannoch Fenward, the Bog folk, Warden".
-      await expect(barTitle(page)).toHaveText(/^Brannoch Fenward, the [^,]+(, .+)?$/);
-      // No line in the head: the bar has the words.
-      await expect(page.locator('.player-head__line')).toHaveCount(0);
-
-      const head = await boxOf(page, '.player-head');
-      expect(Math.round(head.height)).toBeGreaterThanOrEqual(96);
-      const portrait = await boxOf(page, '.player-head .portrait');
-      expect(Math.round(portrait.width)).toBe(96);
-      expect(Math.round(portrait.height)).toBe(96);
-
-      const rings = page.locator('.player-head .status-ring');
-      await expect(rings).toHaveCount(4);
-      await expect(page.locator('.player-head .status-ring-more')).toHaveCount(0);
-      const boxes = await rings.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
-      for (const [i, b] of boxes.entries()) {
-        // At the portrait's right, inside the head's height, one after another.
-        expect(b.left).toBeGreaterThanOrEqual(portrait.x + portrait.width);
-        expect(b.top).toBeGreaterThanOrEqual(head.y - 0.5);
-        expect(b.bottom).toBeLessThanOrEqual(head.y + head.height + 0.5);
-        if (i > 0) expect(b.left).toBeGreaterThanOrEqual(boxes[i - 1]!.right + 7.5);
-      }
-      // The rings alone: no names, no duration words (gms-1).
-      await expect(page.locator('.player-head').locator('.status-ring__name, .status-ring__words')).toHaveCount(0);
-
-      // The columns start level under the band (79-11, la-5): the hit points tile and the right column's first tile,
-      // Scores (la-11).
-      const hp = await boxOf(page, '.vitals__hp');
-      const first = await boxOf(page, '.player__right .sheet__section');
-      expect(Math.abs(first.y - hp.y)).toBeLessThanOrEqual(1);
-
-      expect(await layoutProblems(page)).toEqual([]);
-      expect(await accessibilityProblems(page, '.player-head')).toEqual([]);
-    });
-
-    test(`phone: the bar keeps the name, the head's line gives the kindred and title, the box under the hit points, the rings on their own row (${scheme})`, async ({ page }) => {
-      await page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
-      await openToday(page);
-      await expect(barTitle(page)).toHaveText('Brannoch Fenward');
-      const line = page.locator('.player-head__line');
-      await expect(line).toHaveText(/^the [^,]+(, .+)?$/);
-      const portrait = await boxOf(page, '.player-head .portrait');
-      expect(Math.round(portrait.width)).toBe(96);
-      const lineBox = (await line.boundingBox())!;
-      expect(lineBox.x).toBeGreaterThanOrEqual(portrait.x + portrait.width);
-      // On a phone the notices box stands on its own row under the head (79-11, la-5), not in the head.
-      await expect(page.locator('.player-head .notices-box')).toHaveCount(0);
-      const box = await boxOf(page, '.player__notices--phone .notices-box');
-      expect(box.x + box.width).toBeLessThanOrEqual(375);
-      // The rings on their own row, under the portrait.
-      const rings = page.locator('.player-head .status-ring');
-      await expect(rings).toHaveCount(4);
-      for (const b of await rings.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))) {
-        expect(b.top).toBeGreaterThanOrEqual(portrait.y + portrait.height - 0.5);
-        expect(b.right).toBeLessThanOrEqual(375);
-      }
-      expect(await layoutProblems(page)).toEqual([]);
-      expect(await accessibilityProblems(page, '.player-head')).toEqual([]);
-    });
 
     test(`no roll for scores: the bare Scores heading stands alone and the columns start level under the head (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: SIZES[0].width, height: SIZES[0].height });

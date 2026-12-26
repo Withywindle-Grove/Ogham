@@ -1,4 +1,4 @@
-// The Move and Drop sheets' stacked foot (Give has page 97's sheet since #1672, giveSheet1672.spec.ts) (#1535; page 96, frames 96-1B and 96-P1 of
+// The Drop sheet's stacked foot (Give has page 97's sheet since #1672, giveSheet1672.spec.ts) (#1535; page 96, frames 96-1B and 96-P1 of
 // docs/design/mockups/december/96-give-foot-sitting-a.html, approved 2026-12-21; docs/06 §1), on the layout page's
 // player with `give=crowd` (src/testing/layoutHarness.tsx). In a
 // real browser on a tablet held sideways (1180 × 820), a smaller tablet (1024 × 768) and a phone (375 × 812), light
@@ -7,7 +7,7 @@
 //   96-1B, 96-P1. One foot at the sheet's end: Not now above the main button, both the foot's full width and one height
 //        (56 px or more), 8 px apart; no button at the top; in view, inside the sheet and the screen (the fault of game
 //        feedback 5 and 14: the main button scrolled away).
-//   Drop on a stack (Pack tab): the main button "Drop 18". Move (an At hand thing's Put in, Player tab): "Put in Sack".
+//   Drop on a stack (Pack tab): the main button "Drop 18".
 // Each: nothing scrolls sideways, no tap target under 44 px and no text under 14 px; axe finds no serious problem in
 // each sheet as it opens.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -102,25 +102,6 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await shot(page, `drop-${size.frame}`, size.width, scheme);
-    });
-
-    // Purpose: Move (the same part, from an At hand thing's "Put in" on the Player tab) takes the same foot, its main
-    // button naming the container, "Put in Sack".
-    test(`Move: the same stacked foot (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
-      await page.setViewportSize({ width: size.width, height: size.height });
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto('/layout.html?as=player&give=crowd');
-      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-      await page.getByRole('button', { name: 'Rushlights ×4' }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Put in' }).click();
-      const sheet = page.getByRole('dialog', { name: 'Move Rushlights' });
-      await expect(sheet).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      await settled(page);
-      expectStacked(await footOf(sheet), 'Put in Sack');
-      expect(await layoutProblems(page)).toEqual([]);
-      expect(await accessibilityProblems(page)).toEqual([]);
-      await shot(page, `move-${size.frame}`, size.width, scheme);
     });
   }
 }

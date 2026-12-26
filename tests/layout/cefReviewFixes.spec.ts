@@ -1,7 +1,6 @@
 // The review of the creation entry format loop (PR 713, 2026-12-09), its Important findings, in a real browser at
 // 1180 × 820 and 375 × 812, light and dark. Purposes, in plain words:
-//   1. At hand's pop-up for a burning light (page M2, frame M2n): its labelled lines ("Light", "Refills") sit 8 px
-//      apart, as every book reader's (spec docs/specs/creation-entry-format.md, "Labelled lines. 8 px apart").
+//   (1 was of At hand's light pop-up, gone with #1850: the item's pop-up has no labelled lines, 99-P21.)
 //   2. A status's pop-up on the Player tab (frame M2k): "Source" and "Set by" sit 8 px apart. The harness has no status
 //      with a log line, so the check draws a second copy of the sheet's own Source line under it.
 //   3. The GM's stock table: a thing's name is in the book's brick (`--book-label`), as frame TW8 draws it (Francis,
@@ -15,11 +14,10 @@ const SIZES = [
   { name: 'phone', width: 375, height: 812 },
 ] as const;
 
-/** `more`: "&new=player" opens the new Player tab (page 99). */
-async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark', more = '') {
+async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark') {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.setViewportSize({ width, height });
-  await page.goto(`/layout.html?as=player&p1=1${more}`);
+  await page.goto('/layout.html?as=player&p1=1');
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -38,19 +36,9 @@ async function gaps(scope: Locator) {
 
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
-    // Purpose 1. It goes with #1850: the new page's pop-up (99-P21, 100-P26) has no labelled lines.
-    test(`At hand's light pop-up: its labelled lines 8 px apart (${size.name}, ${scheme})`, async ({ page }) => {
-      await openPlayer(page, size.width, size.height, scheme);
-      // The light's own tile, beside the level (79-11, la-5).
-      await page.locator('.player-tiles__light').getByRole('button', { name: 'Storm lantern', exact: true }).click();
-      const pop = page.getByRole('dialog').last();
-      await expect(pop.locator('.at-hand-sheet .book-line')).toHaveCount(2);
-      expect(await gaps(pop.locator('.at-hand-sheet'))).toEqual([8]);
-    });
-
     // Purpose 2.
     test(`a status's pop-up: Source and Set by 8 px apart (${size.name}, ${scheme})`, async ({ page }) => {
-      await openPlayer(page, size.width, size.height, scheme, '&new=player');
+      await openPlayer(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Chilled, .*Details$/ }).first().click();
       const sheet = page.getByRole('dialog', { name: 'Chilled' }).locator('.status-sheet');
       await expect(sheet.locator('.book-line')).toHaveCount(1);
@@ -90,19 +78,24 @@ for (const size of SIZES) {
 }
 
 // Purpose (review of PR 713, nit 7; frame 70's `.pop .sh`): in a pop-up, a book sub-heading has 12 px above it and
-// 4 px under it, after a labelled line or after a list, as the frame draws, not 20 and 12. It reads today's Details: the
-// new page's class page (99-P12) has no sub-heading here, so #1850 must open another pop-up for this rule.
+// 4 px under it, after a labelled line or after a list, as the frame draws, not 20 and 12. It reads a class's entry at
+// creation: the Details book's class page (99-P12) has no sub-heading.
 for (const size of SIZES) {
   test(`a class's entry pop-up: 12 px over each sub-heading and 4 px under it (${size.name})`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
-    await page.goto('/layout.html?as=player&p1=details');
-    await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-    await expect(page.locator('.player-level')).toBeVisible();
-    const fold = page.getByRole('region', { name: 'Details' }).getByRole('button', { name: 'Details' });
-    await fold.scrollIntoViewIfNeeded();
-    await fold.click();
-    await page.getByRole('button', { name: 'Class: Lantern Warden. Open' }).click();
-    const entry = page.getByRole('dialog').last();
+    await page.goto('/layout.html?as=new&creation=full');
+    await page.getByRole('button', { name: /The Fen Census/ }).click();
+    await page.getByRole('button', { name: 'Create your character' }).click();
+    await page.getByRole('button', { name: /^Guided/ }).click();
+    await page.getByRole('checkbox', { name: 'Pick Kindred, then calling' }).click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByLabel('Wit', { exact: true }).fill('10');
+    await page.getByLabel('Lore', { exact: true }).fill('13');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Pick Stone kin' }).click();
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Class');
+    await page.getByRole('button', { name: 'Lantern Warden', exact: true }).click();
+    const entry = page.locator('.entry-panel, .dialog').last();
     await expect(entry.locator('.book-subhead')).toHaveCount(2);
     await page.evaluate(() => document.fonts.ready);
     const spaces = await entry.locator('.book-subhead').evaluateAll((heads) =>

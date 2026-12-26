@@ -5,6 +5,8 @@ import { expect, type Page } from '@playwright/test';
 
 export async function openFullSheetFromMenu(page: Page): Promise<void> {
   await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
+  const row = page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true });
+  await expect(row, 'the menu holds the row to the full sheet').toBeVisible();
+  await row.click();
   await expect(page.locator('.top-row__title', { hasText: /^Full sheet$/ })).toBeVisible();
 }

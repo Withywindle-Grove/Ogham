@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 // Two weapons in hand from the item sheet (sitting C of the fixes loop 3: sc-3, sc-4; ruling fx3-11, #822), beside
-// twoWeapons.test.tsx and twoWeaponsUndo.test.tsx (At hand's Wield). On the shared P1 character (Brannoch, the reed spear
-// in hand, the eel knife pinned to At hand), against the stand-in database. Invented names only (hard rule 2).
+// twoWeapons.test.tsx and twoWeaponsUndo.test.tsx (a pinned row's Wield). On the shared P1 character (Brannoch, the reed
+// spear in hand, the eel knife pinned to the Player tab), against the stand-in database. Invented names only (hard rule 2).
 // What it checks, in plain words:
 //   (The sheet's Hold is Move to's "In hand" since LR-7, #1028; a radio row since ff-7.)
-//   1. The item sheet's Hold on a two-handed knife puts the spear away, as At hand's Wield does; the toast names the
+//   1. The item sheet's Hold on a two-handed knife puts the spear away, as a pinned row's Wield does; the toast names the
 //      spear ("Eel knife in hand; Reed spear put away"), and its Undo brings back what was in hand.
 //   2. The log's Undo of that Hold leaves the same state as the toast's, and the log's line names the spear too.
 //   3. Hold on a one-handed knife beside the spear keeps both in hand, and no toast speaks of a put-away.
 //   4. The equip warning's "anyway" and its offer follow the same rule: either way the spear is put away, the offer's
 //      shield comes off as before, and "anyway" leaves the shield held.
-//   5. At hand's Wield's toast names the weapon it put away (sc-4).
+//   5. The toast of Wield on a pinned row names the weapon it put away (sc-4).
 //   6. What the warning's offer takes off counts for no hands: a weapon that fits beside the new one stays (#1021, #1098).
 //   7. The toast's Undo after the offer brings back what the hands rule put away; what the offer took off is a change of
 //      its own in the log and stays off (#1021, item 3).
@@ -78,7 +78,7 @@ async function opened() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-  expect(await screen.findByRole('region', { name: 'At hand' })).toBeTruthy();
+  expect(await screen.findByRole('region', { name: 'Pinned' })).toBeTruthy();
   await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
   await settle();
   return user;
@@ -189,10 +189,10 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
   });
 
   // Purpose 5.
-  it('At hand’s Wield names the weapon it put away', async () => {
+  it('Wield on a pinned row names the weapon it put away', async () => {
     knifeHands(2);
     const user = await opened();
-    await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Wield Eel knife' }));
+    await user.click(within(screen.getByRole('region', { name: 'Pinned' })).getByRole('button', { name: 'Wield Eel knife' }));
     expect(await screen.findByText('Eel knife in hand; Reed spear put away')).toBeTruthy();
   });
 });

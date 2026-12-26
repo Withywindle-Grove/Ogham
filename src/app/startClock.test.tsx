@@ -449,8 +449,8 @@ describe('darkness on the player\'s screen (DG7)', () => {
     expect(await within(pop).findByText('Your rushlight goes out this turn')).toBeTruthy();
   });
 
-  // Purpose (review ⚑ 6): the GM's view of a player has no "!", so "No light" stays in the Player tab's Notices box there.
-  it('in the GM’s view of a player with no light, "No light" is in the Notices box, and there is no "!"', async () => {
+  // Purpose (review ⚑ 6): the GM's view of a player has no "!", so "No light" stays among the Player tab's Notices there.
+  it('in the GM’s view of a player with no light, "No light" is in Notices, and there is no "!"', async () => {
     const t = table();
     await delving(t);
     await screen.findByRole('button', { name: 'Urgent, 1 waiting' });
@@ -462,8 +462,9 @@ describe('darkness on the player\'s screen (DG7)', () => {
     await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'View Wren’s sheet' }));
     await waitFor(() => expect(screen.getByRole('note').getAttribute('aria-label')).toMatch(/^Sam’s view of /));
-    expect(await screen.findByRole('button', { name: /^No light/ }, { timeout: 3000 })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Urgent/ })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: /^Notices, \d/ }, { timeout: 3000 }));
+    expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByText('No light')).toBeTruthy();
   });
 
   // A character with dark sight gets the same reminder, behind the "!", and no grey layer either.

@@ -49,8 +49,9 @@ afterEach(() => {
   delete (window as { matchMedia?: unknown }).matchMedia;
 });
 
-async function open({ head = 'four', pinned, as = 'sam' }: { head?: P1Head; pinned?: PinnedFlag; as?: 'sam' | 'gm' } = {}) {
+async function open({ head = 'four', pinned, as = 'sam', change }: { head?: P1Head; pinned?: PinnedFlag; as?: 'sam' | 'gm'; change?: () => void } = {}) {
   brannoch = await addP1Character(world, { gm, sam, fenPack, head });
+  change?.();
   if (pinned) addPinned(world, { actor: brannoch, flag: pinned });
   world.signInAs(as === 'gm' ? gm : sam);
   const user = userEvent.setup();
@@ -268,6 +269,29 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
     expect(book.getByText('Who comes')).toBeTruthy();
     await user.click(book.getByRole('button', { name: 'Water sense' }));
     expect(chance()).toBe('67% or lower');
+  });
+
+  // Purpose: a class's and a kindred's ability with the same name each have their own place in the book, and each opens
+  // its own words.
+  it('gives two same-named abilities their own rows, each opening its own words', async () => {
+    const warned = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const user = await open({
+      change: () => {
+        const kindred = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-folk')!;
+        kindred.data = { ...(kindred.data as Record<string, unknown>), abilities: [{ name: 'Steady flame', note: 'The kindred’s flame.' }] };
+      },
+    });
+    const book = await openBook(user, 'Abilities');
+    const same = () => names(book).filter((b) => b.textContent!.startsWith('Steady flame'));
+    expect(same()).toHaveLength(2);
+    expect(warned.mock.calls.some((c) => /same key/.test(String(c[0])))).toBe(false);
+    const words: string[] = [];
+    for (const n of [0, 1]) {
+      await user.click(same()[n]!);
+      words.push(document.querySelector('.open-book__page')!.textContent!);
+    }
+    expect(words.filter((w) => w.includes('The kindred’s flame.'))).toHaveLength(1);
+    expect(words.filter((w) => w.includes('Relights a dying light once a day.'))).toHaveLength(1);
   });
 
   // Purpose: a phone shows the names first, then one page with a way back to them.

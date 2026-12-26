@@ -10,7 +10,7 @@
 //      ("Casts Unmake fear") stands in the pop-up that the row opens.
 //   3. Nothing spills sideways, and the layout and accessibility checks find nothing.
 //   4. The full sheet's Magic section draws its spells a day as embers in the caster's colour, gold for a divine one
-//      (lsc-6; Francis, 2026-12-17), and no trait chip keeps a pip.
+//      (lsc-6; Francis, 2026-12-17), and its Abilities draw their uses as plain embers.
 // Each run saves the pictures beside 91-E1 and 91-E2 (`layout-screens/91-E1-embers-plain-<size>-<scheme>.png`,
 // `layout-screens/91-E2-embers-plain-item-<size>-<scheme>.png`) and the full sheet's
 // (`layout-screens/91-E-full-sheet-embers-plain-<size>-<scheme>.png`; no frame draws it).
@@ -100,7 +100,7 @@ for (const size of SIZES) {
 
       // The full sheet's own page opens from the menu on a phone only (a landscape tablet has no such row); one code
       // draws it on both.
-      test(`4, 3. the full sheet's spells a day take the caster's colour, and no chip keeps a pip (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`4, 3. the full sheet's spells a day take the caster's colour, and its Abilities draw plain embers (${size.name}, ${scheme})`, async ({ page }) => {
         test.skip(size.name !== '375', 'the full sheet’s own page opens from the menu on a phone');
         await dark(page, scheme);
         await page.goto('/layout.html?as=player&new=player&magic=1&embers=divine&magicTab=1&turning=1&itemPower=1');
@@ -112,10 +112,12 @@ for (const size of SIZES) {
         // Wren is a divine caster: gold embers, never the plain green (Francis, 2026-12-17).
         await expect(levels.locator('.embers--divine .embers__ember').first()).toBeVisible();
         await expect(levels.locator('.embers--plain')).toHaveCount(0);
-        await expect(levels.locator('.use-pips')).toHaveCount(0);
+        await expect(levels.locator('.use-dots')).toHaveCount(0);
         const gold = await page.evaluate(() => getComputedStyle(document.querySelector('.magic__levels .embers__ember')!, '::after').backgroundColor);
         expect(gold).toBe(DIVINE[scheme]);
-        await expect(page.locator('.chip--trait .use-pips')).toHaveCount(0);
+        const traits = page.getByRole('region', { name: 'Abilities', exact: true });
+        await expect(traits.getByRole('button', { name: /^Send back the restless, 2 uses a day/ })).toBeVisible();
+        await expect(traits.locator('.embers--plain').first()).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

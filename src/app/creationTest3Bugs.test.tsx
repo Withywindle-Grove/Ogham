@@ -19,6 +19,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { layoutHelp } from '../modules/characters/traitLists.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { openMenuItem } from '../testing/playerTabs.ts';
 import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -189,8 +190,7 @@ describe('a sheet layout field’s atCreation: false (ct3-3, ruled B 2026-11-03)
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { level: 1, fields: { affiliation: 'Heron watch' }, class_ref: 'lantern-warden', race_ref: 'bog-folk' });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
-    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
+    await openMenuItem(user, 'Full character sheet');
     expect(await screen.findByText('Affiliation')).toBeTruthy();
     expect(screen.getByText('Heron watch')).toBeTruthy();
   });

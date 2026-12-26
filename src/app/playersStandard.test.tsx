@@ -4,15 +4,11 @@
 //   The Player screen draws no " · ", "›" or "▲": its header, vitals, Traits, Skills, Saves, every sheet they open and
 //   every toast (the At hand rows are the Pack's, slice C, and its own scan covers them). The watcher
 //   (src/testing/markScan.ts) is shared, so C and D add their screens to the same check.
-//   From #1848 on the new Player tab (page 99). A test that calls `todaysPage` is of a part that goes with #1850, and says
-//   why and which newer test holds the rule.
+//   On the Player tab of page 99 (#1848).
 //   The top bar has no name (the level tile has it, ptb-27); ≡ opens the drawer with the app's menu; the full sheet's bar
 //   reads "Full sheet" with ← named for where it goes back to.
 //   Every tappable figure (AC, attack, a save) opens the breakdown sheet: the figure, its parts, the source. A skill has
 //   its page in the Skills book, with the pack's words on it.
-//   On today's page, a trait's Use marks one at once (the embers show it); the first, which makes the play row, keeps its toast with Undo
-//   (the log has none for it; nfg-review-fixes-3); with none left it stays tappable and says why
-//   in the pop-up from Use; the trait's sheet keeps the dots that give a use back.
 //   The Statuses row (plan m5b-creation-retest-3 F): each status a ring in its tone with its arc and words, no end
 //   dashed, none no row; the ring's sheet gives the count, what it does, source, who set it and the log line.
 //   Pins reach traits (dec-13 C8, pin-2; ptb-2, ptb-23): the Abilities book has a star beside each name; pinned, a trait
@@ -30,15 +26,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../scripts/fixtures/m5b-creation.fixture.json?raw";
 import { forgetFileLinks } from "../core/files.ts";
-import type { CurrentUser } from "../core/commands.ts";
-import { CharacterSheet } from "./CharacterSheet.tsx";
-import { PlayerDetails } from "./player/PlayerDetails.tsx";
 import { createFakeDb, type FakeWorld } from "../testing/fakeDb.ts";
 import { Root } from "./App.tsx";
 import { forgetCampaignSetting } from "./campaignSetting.ts";
 import { watchMarks } from "../testing/markScan.ts";
 import { openFullSheetFromMenu } from "../testing/openFullSheet.ts";
-import { closeTip, tipSays } from "../testing/buttonTip.ts";
 
 vi.mock("./services.ts", async () => {
   const { createAppRegistry } = await import("./commandRegistry.ts");
@@ -225,12 +217,6 @@ const closeTop = async (user: User) => {
   );
 };
 
-/**
- * Today's page, for a test of a part that goes with #1850. Each such test names the ruling that ended its part and the
- * newer test of the same rule.
- */
-const todaysPage = () => window.history.replaceState(null, "", "/");
-
 /** Opens one of the new page's small tiles, its parent tile opened first unless it is open already. */
 async function openTile(user: User, group: "Character" | "Rules", name: string) {
   const parent = await screen.findByRole("button", { name: group });
@@ -412,77 +398,6 @@ describe("the Player screen on the standard (A, B)", () => {
     expect(words).not.toContain("·");
   });
 
-  // Purpose: on today's page each skill is a row with a chevron and its die's glyph just before its odds, as frame P1
-  // draws (dec-13 C13, ch-1). It goes with #1850: a skill reads as a percent with no die (ptb-3, ptb-4;
-  // playerPage/playerPageRight.test.tsx, "says every skill’s chance as a percent, and keeps the book’s own roll").
-  it("on today's page, each skill is a row with a chevron and the die's glyph beside its odds", async () => {
-    todaysPage();
-    fenWorld();
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await openPlayer(user);
-    const rows = within(
-      await screen.findByRole("region", { name: "Skills" }),
-    ).getAllByRole("button");
-    expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) {
-      expect(row.querySelector(".list-row__chevron")).not.toBeNull();
-      const value = row.querySelector(".list-row__value")!;
-      expect(value.firstElementChild?.getAttribute("data-die")).toBe("6");
-    }
-  });
-
-  // Purpose: on today's page, Use marks a use at once (the embers show it), and this first one, which makes the play row,
-  // keeps its toast with Undo; with none left it stays tappable and says why in the pop-up from Use; the sheet's dots give
-  // one back. It goes with #1850: the new page's Use is a pinned row's (ptb-23; playerPage/playerPageLeft.test.tsx, "casts,
-  // uses an ability…" and "says when an ability’s uses come back when none is left"), a pin always makes the play row
-  // first, and nothing there gives a use back (#1848's status, ⚑ 1).
-  it("on today's page, Use marks a use at once, the first with its toast and Undo; with none left it says why in the pop-up from Use; the sheet’s dots give one back", async () => {
-    todaysPage();
-    const { wren } = fenWorld();
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await openPlayer(user);
-    const traits = within(screen.getAllByRole("region", { name: "Abilities and traits" })[0]!);
-    // lsc-6: the uses are embers beside the name; their words are heard in the row's name.
-    expect(traits.getByRole("button", { name: "Steady flame, 1 of 1 left, back each day" })).toBeTruthy();
-    await user.click(traits.getByRole("button", { name: "Use Steady flame" }));
-    await waitFor(() =>
-      expect(
-        world.tables.character_play.find((p) => p.actor_id === wren)
-          ?.uses_spent,
-      ).toMatchObject({ "Steady flame": 1 }),
-    );
-    expect(
-      await traits.findByRole("button", { name: "Steady flame, None of 1 left, back each day" }),
-    ).toBeTruthy();
-    // The first Use makes the play row, so the log offers no Undo: the toast keeps it.
-    expect(await screen.findByText("Used Steady flame, 0 of 1 left")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
-    // None left: still tappable, and the pop-up from Use says why (never a disabled button).
-    const use = traits.getByRole("button", { name: "Use Steady flame" });
-    expect(use.hasAttribute("disabled")).toBe(false);
-    await user.click(use);
-    expect(await tipSays("No uses of Steady flame left.")).toBeTruthy();
-    expect(screen.getByText("They come back each day.").closest('[role="status"]')).toBeTruthy();
-    await closeTip(user);
-    // The sheet keeps the dots: a spent one gives the use back.
-    await user.click(traits.getByRole("button", { name: /^Steady flame/ }));
-    const sheet = within(
-      await screen.findByRole("dialog", { name: "Steady flame" }),
-    );
-    await user.click(
-      sheet.getByRole("button", { name: "Give back a use of Steady flame" }),
-    );
-    await waitFor(() =>
-      expect(
-        (
-          world.tables.character_play.find((p) => p.actor_id === wren)
-            ?.uses_spent as Record<string, number>
-        )["Steady flame"] ?? 0,
-      ).toBe(0),
-    );
-  });
 });
 
 describe("a skill's page shows the pack's words on the skill (R3-13, G-210)", () => {
@@ -754,46 +669,6 @@ describe("the head (dec-13 C2: ps-3, ps-5; frames P1, P2)", () => {
   }
   const ringsIn = (row: HTMLElement) => row.querySelectorAll(".status-ring").length;
 
-  it("on a phone the bar keeps the name and the head's line reads \"the\" kindred and the title", async () => {
-    // Purpose: in one column the name stays in the bar and the rest of the head's words sit beside the portrait. Today's
-    // page: on the new one the level tile has the name (ptb-27; the first two tests of "the bar" above).
-    todaysPage();
-    fenWorld();
-    render(<Root db={world.db} />);
-    await openPlayer(userEvent.setup());
-    expect(document.querySelector(".top-row__title")?.textContent).toBe("Wren");
-    expect(document.querySelector(".player-head__line")?.textContent).toMatch(/^the Bog folk(, .+)?$/);
-    expect(document.querySelector(".player-head .portrait--head")).not.toBeNull();
-  });
-
-  it("on a phone the head can carry the name before \"the\" kindred and the title, as upright on a tablet (#169, frame 47-1)", async () => {
-    // Purpose: on a phone the head holds the name as the first of its words (drawn only while the bar's name is cut,
-    // PlayerScreen.css), then a space and the line, with no comma after the name (pss-13); one heading carries it.
-    // Today's page: the new one's head is the portrait and the rings alone (page 99; ptb-27).
-    todaysPage();
-    fenWorld();
-    render(<Root db={world.db} />);
-    await openPlayer(userEvent.setup());
-    const words = document.querySelector(".player-head .player-head__words");
-    expect(words).not.toBeNull();
-    expect(words!.querySelector("h1.player-head__name")?.textContent).toBe("Wren");
-    expect(words!.textContent).toMatch(/^Wren the Bog folk(, .+)?$/);
-    expect(screen.getAllByRole("heading", { level: 1, name: "Wren" })).toHaveLength(1);
-  });
-
-  it("on a tablet in two columns the bar reads the name, \"the\" kindred and the title, and the head has no line", async () => {
-    // Purpose: the Menu bar's title (mpd-1, frame 89-D1), "Brannoch Fenward, the Bog folk, Warden"; the head is the
-    // portrait and the rings alone. Today's page: the new one's bar has the Scene's header in the title's place (page 99;
-    // playerPage/playerPage.test.tsx, "has the Scene’s header and every part of today’s page").
-    todaysPage();
-    windowOf(1366);
-    fenWorld();
-    render(<Root db={world.db} />);
-    await openPlayer(userEvent.setup());
-    expect(document.querySelector(".top-row__title")?.textContent).toMatch(/^Wren, the Bog folk(, .+)?$/);
-    expect(document.querySelector(".player-head__line")).toBeNull();
-  });
-
   it("on a phone with six statuses, four rings and \"+2\", which opens every status; a ring there opens its own", async () => {
     // Purpose: a phone shows as many as a tablet (ps-5; 97-H61), and the rest are one tap away.
     const t = fenWorld();
@@ -885,78 +760,6 @@ describe("the drawer’s nit (Design on #549)", () => {
 });
 
 describe("the two columns (dec-13 C1: ps-2, ps-2a, ps-4)", () => {
-  /** Whether a comes before b in the page. */
-  const before = (a: Element, b: Element) =>
-    (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-  const region = (name: string) => screen.getAllByRole("region", { name })[0]!;
-
-  it("on a landscape tablet the left holds the vitals, the level block and Details; the right the scores, saves, Traits, Skills and the full sheet, in that order", async () => {
-    // Purpose: the tablet's order is ps-2's, the left for what the player does now and the right for reference. Today's
-    // page: the new one's order is page 99's (tests/layout/playerPage.spec.ts, "the parts stand in page 99’s order").
-    todaysPage();
-    windowOf(1024);
-    fenWorld();
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await openPlayer(user);
-    const left = document.querySelector(".player__pane--play")!;
-    const right = document.querySelector(".player__right")!;
-    await waitFor(() =>
-      expect(right.querySelector('[aria-label="Scores"]')).not.toBeNull(),
-    );
-    for (const name of ["Vitals", "Level", "Details"])
-      expect(left.contains(region(name))).toBe(true);
-    for (const name of [
-      "Scores",
-      "Saves",
-      "Abilities and traits",
-      "Skills",
-    ])
-      expect(right.contains(region(name))).toBe(true);
-    // Then the sheet's rows, with no heading (tfr-4, tfr-5): Notes last.
-    const notes = await screen.findByRole("button", { name: "Notes" });
-    expect(right.contains(notes)).toBe(true);
-    expect(before(region("Vitals"), region("Level"))).toBe(true);
-    expect(before(region("Level"), region("Details"))).toBe(true);
-    expect(before(region("Scores"), region("Saves"))).toBe(true);
-    expect(before(region("Saves"), region("Abilities and traits"))).toBe(true);
-    expect(before(region("Abilities and traits"), region("Skills"))).toBe(true);
-    expect(before(region("Skills"), notes)).toBe(true);
-    // Each part once: no second Saves or Skills on the screen.
-    expect(screen.getAllByRole("region", { name: "Saves" })).toHaveLength(1);
-    expect(screen.getAllByRole("region", { name: "Skills" })).toHaveLength(1);
-  });
-
-  it("on a phone the saves sit directly under hit points and armour class, then the left, then the right, and the sheet's rows last", async () => {
-    // Purpose: ps-2a's order in one column, the saves straight after the vitals. Today's page, as the test above.
-    todaysPage();
-    fenWorld();
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await openPlayer(user);
-    const saves = await screen.findByRole("region", { name: "Saves" });
-    expect(region("Vitals").nextElementSibling?.contains(saves)).toBe(true);
-    // The sheet's rows where the one row "Full character sheet" was (tfr-5): Notes last.
-    const sheetRow = await screen.findByRole("button", { name: "Notes" });
-    expect(
-      screen.queryByRole("button", { name: /^Full character sheet/ }),
-    ).toBeNull();
-    const order = [
-      saves,
-      region("Level"),
-      region("Details"),
-      region("Scores"),
-      region("Abilities and traits"),
-      region("Skills"),
-      sheetRow,
-    ];
-    for (let n = 1; n < order.length; n += 1)
-      expect(before(order[n - 1]!, order[n]!)).toBe(true);
-    expect(
-      screen.queryByRole("region", { name: "Full character sheet" }),
-    ).toBeNull();
-  });
-
   it("no hint line explains what the screen shows, on a tablet or a phone; the full sheet page keeps its own", async () => {
     // Purpose: mc-46: no "Tap a figure…", "Tap a score…" or "Tap a row…" line on the Player screen (frames P1, P2).
     const hints = [
@@ -1071,54 +874,6 @@ describe('pins reach traits (dec-13 C8, pin-2; on the new page, ptb-2, ptb-23)',
 });
 
 describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
-  it("shows the sheet’s details as the book’s labelled lines, and literacy under Languages, not in Details", async () => {
-    // Purpose: Details is the pack's and the player's own words, read once from the sheet; the literacy the character
-    // has (the pack's word, "Reads") is the line under Languages, and Literacy leaves Details. Today's page: Details is a
-    // book on the new one (ptb-3; playerPage/playerPageDetails.test.tsx, "lists what the character has, and reads one at
-    // the right"; the line on reading: detailPages.test.ts, "says each language, then how many more to choose").
-    todaysPage();
-    const { wren } = fenWorld();
-    const actor = world.tables.actors.find((a) => a.id === wren)!;
-    Object.assign(actor, {
-      fields: {
-        ...(actor.fields as Record<string, unknown>),
-        motto: "Ask the water first.",
-        affiliation: "The Lantern Wardens",
-        literacy: "Reads",
-      },
-      backstory:
-        "Wren cut reeds on the Ash Barrows until the lanterns went out.",
-    });
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await openPlayer(user);
-    const details = await screen.findByRole("region", { name: "Details" });
-    // Folded at first, however few lines (tfr-1, C5): its heading row opens it.
-    const fold = within(details).getByRole("button", { name: "Details" });
-    expect(fold.getAttribute("aria-expanded")).toBe("false");
-    expect(details.querySelector(".book-line")).toBeNull();
-    await user.click(fold);
-    await waitFor(() =>
-      expect(details.querySelector(".book-line")).not.toBeNull(),
-    );
-    const labels = [
-      ...details.querySelectorAll(".book-line > .book-label"),
-    ].map((l) => l.textContent);
-    expect(labels).toEqual([
-      "Motto",
-      "Affiliation",
-      "Kindred",
-      "Class",
-      "Backstory",
-    ]);
-    expect(within(details).getByText(/Ask the water first\./)).toBeTruthy();
-    expect(
-      within(details).getByText(/until the lanterns went out/),
-    ).toBeTruthy();
-    const languages = screen.getAllByRole("region", { name: "Languages" })[0]!;
-    expect(within(languages).getByText("Reads.")).toBeTruthy();
-  });
-
   /** Wren with P3's lines: a motto, the alignment, a Background from the kindred's list and a backstory. */
   function p3World() {
     const { wren, campaign } = fenWorld();
@@ -1158,64 +913,6 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
     await openPlayer(user);
     return openTile(user, "Character", "Details");
   }
-
-  /** Opens Details on today's Player tab, its lines drawn. */
-  async function openDetails(user: User) {
-    todaysPage();
-    render(<Root db={world.db} />);
-    await openPlayer(user);
-    const details = await screen.findByRole("region", { name: "Details" });
-    await user.click(within(details).getByRole("button", { name: "Details" }));
-    await waitFor(() =>
-      expect(details.querySelector(".book-line")).not.toBeNull(),
-    );
-    return details;
-  }
-
-  it("adds Kindred, Class and the alignment as P3 draws them, each name a tap to its entry, after the player's words (pib-3)", async () => {
-    // Purpose: the sheet hands Details who the character is, in the pack's words (its word for kindred, its alignment
-    // field's label), each name opening its entry and followed by the entry's own short line; the backstory is
-    // labelled. Invented pack: "Bog folk", "Lantern Warden", "Lantern". Today's page: each is a page of the Details book on
-    // the new one (ptb-3; playerPage/playerPageDetails.test.tsx, "lists what the character has, and reads one at the right").
-    p3World();
-    const user = userEvent.setup();
-    const details = await openDetails(user);
-    const lines =[...details.querySelectorAll(".book-line")].map(
-      (l) => l.textContent,
-    );
-    expect(lines).toEqual([
-      "Motto Ask the water first.",
-      "Kindred Bog folk. Short, damp and hard to drown.",
-      "Class Lantern Warden. Keeps the light alive and the dark at bay.",
-      "Leaning Lantern. Keeps the lights lit for everyone.",
-      "Background Eel catcher. Knows the channels and their moods.",
-      "Backstory Wren cut reeds on the Ash Barrows.",
-    ]);
-    await opensSheet(
-      user,
-      within(details).getByRole("button", { name: "Kindred: Bog folk. Open" }),
-      "Bog folk",
-    );
-  });
-
-  it("on today's page, draws each line with an entry as one button, the whole row (fx2-4)", async () => {
-    // Purpose: on the Player tab's Details the kindred's, class's, alignment's and background's lines are each one
-    // button, the whole row, named "Class: Lantern Warden. Open" (page 72, 72-A1). It goes with #1850: the new page's
-    // Details is a book, with no lines (ptb-3; playerPage/playerPageDetails.test.tsx). Invented pack.
-    p3World();
-    const user = userEvent.setup();
-    const details = await openDetails(user);
-    for (const name of ["Kindred: Bog folk", "Class: Lantern Warden", "Leaning: Lantern", "Background: Eel catcher"]) {
-      const tap = within(details).getByRole("button", { name: `${name}. Open` });
-      expect(tap.classList.contains("tap-value")).toBe(false);
-      expect(tap.classList.contains("book-line")).toBe(true);
-    }
-    await opensSheet(
-      user,
-      within(details).getByRole("button", { name: "Class: Lantern Warden. Open" }),
-      "Lantern Warden",
-    );
-  });
 
   it("keeps the boxed values on the full sheet (fx2-4)", async () => {
     // Purpose: the names of entries on the full sheet wear the boxed value. Invented pack.
@@ -1308,39 +1005,6 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
     );
   });
 
-  it("is open again when the Player tab is opened again after Details was left open (euf-1, P1)", async () => {
-    // Purpose: the Player screen hands Details its character, so the fold left open is remembered on this device for
-    // that character, and the tab opened again shows it open. Today's page: the new one has no fold, Details is a book
-    // that a tap opens (ptb-3, ptb-26).
-    todaysPage();
-    const { wren } = fenWorld();
-    const actor = world.tables.actors.find((a) => a.id === wren)!;
-    actor.fields = {
-      ...(actor.fields as Record<string, unknown>),
-      motto: "Ask the water first.",
-    };
-    const user = userEvent.setup();
-    const first = render(<Root db={world.db} />);
-    await openPlayer(user);
-    const details = await screen.findByRole("region", { name: "Details" });
-    await user.click(within(details).getByRole("button", { name: "Details" }));
-    await waitFor(() =>
-      expect(within(details).getByText(/Ask the water first\./)).toBeTruthy(),
-    );
-    first.unmount();
-    render(<Root db={world.db} />);
-    await openPlayer(user);
-    const again = await screen.findByRole("region", { name: "Details" });
-    expect(
-      within(again)
-        .getByRole("button", { name: "Details" })
-        .getAttribute("aria-expanded"),
-    ).toBe("true");
-    await waitFor(() =>
-      expect(within(again).getByText(/Ask the water first\./)).toBeTruthy(),
-    );
-  });
-
   /** A hidden field (only the GM sees it) on the campaign, with words written on Wren. */
   const hiddenOath = (campaign: string, wren: string) => {
     world.tables.field_definitions.push({
@@ -1382,78 +1046,6 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
     expect(bookPage().textContent).toContain("Ask the water first.");
     for (const words of ["Old oath", "Sworn to the drowned bell.", "Hidden fields"])
       expect(document.body.textContent).not.toContain(words);
-  });
-
-  it('shows the GM their hidden fields under "Hidden fields", not among the lines', async () => {
-    // Purpose (the review of #910): the hosted sheet hands the GM's hidden fields over as their own labelled group, so
-    // Details draws them as the sheet drew them before C4, not appended to its lines with no heading. (The GM reaches
-    // a hosted sheet by no screen today; the sheet is rendered hosted directly, as the Player screen hosts it.) It is of
-    // today's Details part, so it goes with #1850 (detailPages.test.ts, "keeps the GM’s hidden fields apart").
-    const { gm, campaign, wren } = fenWorld();
-    hiddenOath(campaign, wren!);
-    world.signInAs(gm);
-    const asGm: CurrentUser = { id: gm, roles: { [campaign]: "gm" } };
-    render(
-      <CharacterSheet
-        db={world.db}
-        user={asGm}
-        characterId={wren!}
-        host={({ parts }) => <PlayerDetails part={parts?.details} />}
-      />,
-    );
-    // Details starts folded (tfr-1): the hidden fields show under their heading once the sheet has opened; then the
-    // player's lines are opened, so the check below compares against lines that are really there.
-    const heading = await screen.findByRole(
-      "heading",
-      { name: "Hidden fields" },
-      { timeout: 4000 },
-    );
-    const details = screen.getByRole("region", { name: "Details" });
-    expect(details.contains(heading)).toBe(true);
-    await userEvent
-      .setup()
-      .click(within(details).getByRole("button", { name: "Details" }));
-    await waitFor(() =>
-      expect(details.querySelector(".book-line")).not.toBeNull(),
-    );
-    const oath = within(details).getByText("Sworn to the drowned bell.");
-    expect(
-      [...details.querySelectorAll(".book-line > .book-label")].map(
-        (l) => l.textContent,
-      ),
-    ).not.toContain("Old oath");
-    expect(
-      heading.compareDocumentPosition(oath) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-});
-
-describe('the sheet’s rows on the Player tab (dec-13 C12, frame P1; tfr-4, tfr-5)', () => {
-  const foot = () => document.querySelector('.player__right .sheet--beside') as HTMLElement;
-
-  it('on a tablet the rows are summary rows with a chevron, each opening what the sheet showed; Notes opens the notes', async () => {
-    // Purpose: P1 draws the rows as short rows, not today's whole sections; nothing is lost, each opens. No heading (tfr-4).
-    // It goes with #1850: the new page has the three tiles in the rows' place (ptb-26; playerPage/playerPageRight.test.tsx,
-    // "Character, Domain and Rules").
-    todaysPage();
-    windowOf(1024);
-    fenWorld();
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await openPlayer(user);
-    await waitFor(() => expect(within(foot()).getByRole('button', { name: 'Notes' })).toBeTruthy());
-    const rows = within(foot()).getAllByRole('button').filter((b) => b.querySelector('.list-row__chevron'));
-    expect(rows.length).toBeGreaterThanOrEqual(1);
-    for (const row of rows) expect(row.querySelector('.list-row__chevron')).not.toBeNull();
-    // The Abilities and Traits rows by name, each with its chevron (the review of #914).
-    for (const name of [/^Abilities/, /^Traits/]) {
-      const row = within(foot()).getByRole('button', { name });
-      expect(row.querySelector('.list-row__chevron')).not.toBeNull();
-    }
-    // No old whole sections: the Notes button of the old foot is a row now.
-    expect(foot().querySelector('.sheet__notes-row')).toBeNull();
-    await user.click(within(foot()).getByRole('button', { name: 'Notes' }));
-    expect(await screen.findByRole('dialog', { name: /Notes/ })).toBeTruthy();
   });
 });
 
