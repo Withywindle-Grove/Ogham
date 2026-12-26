@@ -4,6 +4,7 @@ import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from './commands.ts';
 import { readStanding, type PatronStanding } from './patronStanding.ts';
 import { readPlay, type CharacterPlay } from './playState.ts';
+import { booksOf, type SpellBookVolume } from './spellBook.ts';
 
 /** One character as read for the rest prompt. */
 export interface RestActor {
@@ -19,13 +20,15 @@ export interface RestActor {
   items: HeldItem[];
   /** Their patron's standing (MP-1; no row: favoured), whose penalty cuts the spells the rest makes ready (MP-2). */
   standing: PatronStanding;
+  /** Their spell books, whose lost ones' spells the rest does not bring back (#2204). */
+  spellBooks: SpellBookVolume[];
 }
 
 /** The characters in the order given (those no longer readable left out); null if unreadable. */
 export async function loadRestActors(db: Db, ids: readonly string[]): Promise<RestActor[] | null> {
   if (ids.length === 0) return [];
   const [actors, plays, held, standings] = await Promise.all([
-    db.from('actors').select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, fields, creation').in('id', [...ids]),
+    db.from('actors').select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, fields, creation, spell_books(id, name, state, spells, place)').in('id', [...ids]),
     db.from('character_play').select('actor_id, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').in('actor_id', [...ids]),
     loadHeldItems(db, ids),
     db.from('patron_standings').select('actor_id, favoured, since, rolls, spells_a_day, other, why, atone').in('actor_id', [...ids]),
@@ -50,6 +53,7 @@ export async function loadRestActors(db: Db, ids: readonly string[]): Promise<Re
         play: readPlay(playRows.find((p) => p.actor_id === id) ?? null),
         items: held.get(id) ?? [],
         standing: readStanding(standingRows.find((s) => s.actor_id === id) ?? null),
+        spellBooks: booksOf(r.spell_books),
       },
     ];
   });

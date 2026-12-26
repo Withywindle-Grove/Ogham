@@ -16,6 +16,7 @@ import { RuleText } from '../ui/RuleText.tsx';
 import { ThingPopUp } from '../ui/ThingPopUp.tsx';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
 import type { spellFacts } from './spellFacts.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /** Behind the ⓘ on a spell's To cast line (#1133 C-75, Francis 2026-12-19). */
 export const LEAVES_MEMORY = 'Once cast, it leaves your memory.';
@@ -53,8 +54,10 @@ function CastSheet({
   back = '',
   star,
   roll,
+  opening = [],
   facts,
   blocks,
+  results = [],
   source,
   children,
   moves,
@@ -72,8 +75,12 @@ function CastSheet({
   star?: ReactNode;
   /** What the player rolls at the table, first under the head (104-E9). */
   roll?: ReactNode;
+  /** Words of the text that stand before the facts (104-E2). */
+  opening?: readonly RuleBlock[] | undefined;
   facts: readonly Fact[];
   blocks: readonly RuleBlock[];
+  /** What its roll gives, a line each, under its words (104-E3); no special case, so with no pointer. */
+  results?: readonly RuleBlock[] | undefined;
   source: string;
   children?: ReactNode;
   /** A pinned one's place in the player's order (`PinMoves`), after the source (the Player tab, #1835). */
@@ -105,9 +112,11 @@ function CastSheet({
       foot={foot}
       onClose={onClose}
     >
+      {opening.length > 0 && <RuleText marked blocks={opening} />}
       <Facts facts={facts} />
-      {blocks.length > 0 && <RuleText blocks={blocks} />}
-      {facts.length === 0 && blocks.length === 0 && !roll && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
+      {blocks.length > 0 && <RuleText marked blocks={blocks} />}
+      {results.length > 0 && <RuleText blocks={results} />}
+      {opening.length === 0 && facts.length === 0 && blocks.length === 0 && !roll && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
       {children}
     </ThingPopUp>
   );
@@ -116,7 +125,7 @@ function CastSheet({
 function Facts({ facts }: { facts: readonly Fact[] }) {
   return facts.map((f) => (
     <p key={f.label} className="book-line cast-sheet__fact">
-      <span className="book-label">{f.label}</span> {f.text}
+      <span className="book-label">{f.label}</span> {plainLinks(f.text)}
     </p>
   ));
 }
@@ -194,7 +203,7 @@ export function SpellSheet({
       kind={cast?.kind ?? null}
       castings={cast?.castings ?? null}
       countInWords={countInWords}
-      star={<EntryPinStar db={db} user={user} character={character} name={choice.name} kind="spell" pinKey={spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} />}
+      star={<EntryPinStar db={db} user={user} character={character} name={choice.name} kind="spell" pinKey={spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} plain />}
       facts={first.facts}
       blocks={first.blocks}
       source={described.source}
@@ -206,7 +215,7 @@ export function SpellSheet({
         <>
           <h3 className="book-subhead">{secondShown.heading}</h3>
           <Facts facts={secondShown.facts} />
-          {secondShown.blocks.length > 0 && <RuleText blocks={secondShown.blocks} />}
+          {secondShown.blocks.length > 0 && <RuleText marked blocks={secondShown.blocks} />}
         </>
       )}
       {facts.castingNeeds && (
@@ -229,18 +238,24 @@ export interface PowerEntry {
   name: string;
   /** `powerIconOf`: the pack's icon, else the sun. */
   icon: SetIconName;
+  /** The first words of its text, where they stand before the facts (an activity, 104-E2). */
+  opening?: readonly RuleBlock[];
   facts: readonly Fact[];
   blocks: readonly RuleBlock[];
+  /** What its roll gives, a line each, after its words. */
+  results?: readonly RuleBlock[];
   source: string;
 }
 
 /**
  * A power opened (104-A8, 2): the spell's pop-up with **Use** and the plain green embers. A power with no limit
- * (`uses` null) has neither. With none left Use stays, and `onUse` says why. No page lists powers yet (#1998, #2142).
- * `act` is a button of its own in Use's place, there with no limit too (Turn, 104-E9, which then only writes the Log).
+ * (`uses` null) has neither. With none left Use stays, and `onUse` says why. Divinity opens it (#2142).
+ * `act` is a button of its own in Use's place, there with no limit too (Turn, 104-E9, which then only writes the Log;
+ * an activity's, 104-E2). `look` `spell` draws the icon in the blue of Arcana.
  */
 export function PowerSheet({
   power,
+  look = 'power',
   uses,
   star,
   roll,
@@ -252,6 +267,7 @@ export function PowerSheet({
   onClose,
 }: {
   power: PowerEntry;
+  look?: 'spell' | 'power';
   uses: CastingsLeft | null;
   /** Its Pin star. */
   star?: ReactNode;
@@ -271,15 +287,17 @@ export function PowerSheet({
     <CastSheet
       name={power.name}
       icon={power.icon}
-      look="power"
+      look={look}
       kind="plain"
       castings={uses}
       countInWords={countInWords}
       back={back}
       star={star}
       roll={roll}
+      opening={power.opening}
       facts={power.facts}
       blocks={power.blocks}
+      results={power.results}
       source={power.source}
       moves={moves}
       onClose={onClose}

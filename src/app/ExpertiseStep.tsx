@@ -10,6 +10,7 @@
 // The figures and rules are the pure module's (src/modules/characters/expertise.ts).
 import { useState, type ReactNode } from 'react';
 import { atItsBest, classSkillCodes, mayTakeBack, pointsAllowed, pointsRule, pointsSpent, pointsToBest, readExpertise, skillDirection, skillFigure, type Direction, type Expertise, type PointsRule } from '../modules/characters/expertise.ts';
+import { plainTrimmed as text } from '../modules/library/linkMarks.ts';
 import { readWordsOrBlocks } from '../modules/library/ruleText.ts';
 import { skillOdds } from '../modules/characters/skillOdds.ts';
 import { skillPercent } from '../modules/characters/skillPercent.ts';
@@ -22,7 +23,6 @@ import { useCreationSplit } from './useWide.ts';
 import './ExpertiseStep.css';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /** One class skill as the step shows it. */
 export interface ExpertiseSkill {

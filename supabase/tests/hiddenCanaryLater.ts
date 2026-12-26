@@ -1,8 +1,12 @@
 // The secrets that the last tickets of the new Scene added, for the hidden-values canary (the Scene's final review, N16):
 // numbers 41 to 68 of SCENE_SECRETS (hiddenCanaryScene.ts, which says how a mark is written and found). A pack of their own,
-// one Update of it that renames what it can, a town, a split of the party, a return, and a level with a labelled map.
+// one Update of it that renames what it can, a town, a split of the party, a return, and a level with a labelled map. And
+// 69 to 73, the Magic tab's (PR 2182): a cast and a copy by a player, whose answers could tell what a pack keeps closed,
+// and a spell book's name and a failed spell, which another player never reads.
 // Every name is invented.
 import { expect } from 'vitest';
+import { castSpell } from '../../src/modules/characters/magicState.ts';
+import { copySpell, renameSpellBook } from '../../src/modules/characters/spellBook.ts';
 import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
 import { loadBigMapLevels } from '../../src/modules/expedition/bigMap.ts';
 import { showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
@@ -70,7 +74,76 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   66: { what: "a check closed under a place's old id, the place renamed since (#2064)", told: [], gm: 'table library_entries, column data' },
   67: { what: "a place's open encounter check (#1970)", told: ['A', 'B'], tells: 'function encounter_check_for_players', gm: 'table library_entries, column data' },
   68: { what: "the name of a person's magic item shown on their sheet and only then sent, said by its own shown property (#2191)", told: [], gm: 'table magic_items, column name' },
+  69: { what: "a closed patch's name for a spell's status, guessed at a cast (PR 2182)", told: [], gm: 'table library_entries, column data' },
+  70: { what: 'a spell that a closed patch puts on a scroll, guessed at a copy (PR 2182)', told: [], gm: 'table library_entries, column data' },
+  71: { what: "the closed table of the advanced rule for spell books, asked by a copy (PR 2182)", told: [], gm: 'table library_entries, column name' },
+  72: { what: "a spell book's name, its player's and the GM's (PR 2182)", told: ['A'], tells: 'table spell_books, column name', gm: 'table spell_books, column name' },
+  73: { what: 'a spell that a character failed to learn (PR 2182)', told: ['A'], tells: 'table spell_failures, column spell', gm: 'table spell_failures, column spell' },
 };
+
+/**
+ * A cast and a copy by a player (PR 2182), with what the pack keeps closed: a patch that names a spell's status, a patch
+ * that changes what a scroll holds, and the advanced rule's table. The player guesses each. Taken, the first two would
+ * stand on the player's own rows, where the sweep finds them; the table would refuse the copy as full. The character is
+ * dead, so that it is in no group and no vote. Its book's name and a spell it failed to learn are its player's and the
+ * GM's: no read of another player, and no log line of theirs, holds them. The failed spell is written straight in the
+ * table, since no pack may name it (every player reads a pack's spells).
+ */
+export async function keepMagicSecrets({ world, did, as }: SceneTools): Promise<void> {
+  const { campaignId, playerA } = world;
+  const closed = (id: string, kind: string, entry: string, change: object) => ({ id, name: id, byOption: 'cn-ink=on', match: { kind, ids: [entry] }, change });
+  const read = readPackJson(
+    JSON.stringify({
+      format: 'tabletop-pack',
+      formatVersion: 4,
+      meta: { id: 'canary-scriptorium', name: 'Canary Scriptorium', version: '1.0.0', kind: 'setting' },
+      options: [
+        { id: 'cn-books', name: 'Books', ruleKey: 'spell-books', default: 'advanced', choices: [{ id: 'advanced', name: 'Advanced', tableId: 'cn-learning', ability: 'INT', chanceColumn: 'Chance', capColumn: 'Most' }] },
+        { id: 'cn-ink', name: 'Ink', default: 'on', choices: [{ id: 'on', name: 'On' }] },
+      ],
+      tables: [{ id: 'cn-learning', name: `Learning ${mark(71)}`, columns: ['Chance', 'Most'], rows: [{ key: '1+', values: ['50%', '0'] }] }],
+      spells: [
+        { id: 'cn-hush', name: 'Fen hush', level: 0, duration: 'concentration', reversedName: 'Fen clamour', gmOnly: ['reversedName'] },
+        { id: 'cn-reed', name: 'Reed hum', level: 1 },
+      ],
+      classes: [{ id: 'cn-scribe', name: 'Scribe', spellcasting: { type: 'book', scrollCopy: { onFailure: 'again' } } }],
+      items: [{ id: 'cn-scroll', name: 'Damp page', category: 'scroll', spells: ['cn-reed'], gmOnly: ['spells'] }],
+      patches: [closed('cn-hush-patch', 'spell', 'cn-hush', { reversedName: mark(69) }), closed('cn-scroll-patch', 'item', 'cn-scroll', { spells: ['cn-reed', `cn-${idMark(70)}`] })],
+    }),
+  );
+  if (!read.ok) throw new Error(read.message);
+  const packId = String(await did(world.gm, importPack, { pack: read.pack }));
+  await did(world.gm, attachPack, { campaignId, packId });
+  const scribe = must(
+    await world.admin
+      .from('actors')
+      .insert({
+        campaign_id: campaignId, kind: 'pc', name: 'Odo the scribe', owner_type: 'user', owner_user_id: playerA.id, approval: 'approved', status: 'dead', level: 1,
+        classes: [{ classRef: 'cn-scribe', level: 1, xp: 0 }], fields: { INT: 9 }, spell_book: ['cn-hush'],
+      })
+      .select('id')
+      .single(),
+  ).id as string;
+  const character = { id: scribe, campaignId, ownerType: 'user' as const, ownerUserId: playerA.id, approval: 'approved' as const, archived: false };
+  const bookId = must(await world.admin.from('spell_books').select('id').eq('actor_id', scribe).single()).id as string;
+  const lineId = must(
+    await world.admin
+      .from('inventory_lines')
+      .insert({ campaign_id: campaignId, actor_id: scribe, name: 'Damp page', category: 'scroll', qty: 2, stack: 10, how_got: 'found', source_pack_id: packId, source_entry_id: 'cn-scroll', item_data: { spells: ['cn-reed'] } })
+      .select('id')
+      .single(),
+  ).id as string;
+
+  await did(playerA, castSpell, { character, spell: 'cn-hush', level: 0, name: mark(69), effect: { targets: [], conditionId: null, length: null, cumulative: null, concentration: true } });
+  const rings = must(await world.admin.from('character_statuses').select('name').eq('actor_id', scribe)) as { name: string }[];
+  expect(rings, 'the cast put its ring on').toHaveLength(1);
+  // Refused or not, the sweep says whether the guess was taken.
+  await as(playerA, copySpell, { character, lineId, spell: `cn-${idMark(70)}`, bookId, copied: true });
+  const copied = await as(playerA, copySpell, { character, lineId, spell: 'cn-reed', bookId, copied: true });
+  expect(copied.ok ? 'copied' : copied.message, `${LATER_SECRETS[71]!.what}, changed the answer`).toBe('copied');
+  await did(world.gm, renameSpellBook, { character, bookId, name: `Book ${mark(72)}` });
+  must(await world.admin.from('spell_failures').insert({ campaign_id: campaignId, actor_id: scribe, spell: `cn-${idMark(73)}`, again_at_level: 2 }).select('id').single());
+}
 
 const INN: TownPlaceRef = { key: 'lodging:the inn', name: `The ${mark(55)} inn`, group: 'lodging' };
 const SMITHY: TownPlaceRef = { key: 'shop:the smithy', name: `The ${mark(54)} smithy`, group: 'shop' };

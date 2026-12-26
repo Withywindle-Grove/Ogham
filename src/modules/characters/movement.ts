@@ -2,6 +2,7 @@
 // exploring, in a fight, overland — from the same speed travel uses (the load's, `loadSpeed` in the inventory
 // module), else the character's own; every other movement figure folds under Speed, one tap away. No raw
 // "Movement: <mode>" boxes. Pure; every name and number comes from the pack.
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { evaluate, parseExpression } from '../library/expression.ts';
 import { ownSpeed, showFilled, wasRoundedDown, wholeDown, type Filled } from '../library/fills.ts';
 import { plainName } from './explain.ts';
@@ -9,7 +10,6 @@ import { isTypedOverFill } from './typedFigures.ts';
 import { possessive } from '../../core/nameWords.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /** One movement figure: its fill name ("movement.exploration"), the pack's word for it, its value and its breakdown. */
 export interface MovementRow {

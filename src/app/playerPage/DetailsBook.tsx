@@ -1,7 +1,8 @@
 // The new Player tab's Details (#1839; docs/specs/player-tab.md, PLT7; ptb-3, ptb-14; page 99, 99-P12 to P14, Q7, the
-// tablet approved by Francis 2026-12-22): an open book. The categories alone at the left, each led by its Pin star, only
-// those this character has; at the right the whole entry. Below a thin line, the player's own words; below another, on
-// the GM's own sheet alone, the fields kept hidden. What each page says is `detailPages`'.
+// tablet approved by Francis 2026-12-22; weapon skills: #2212, ptb-30, 99-P37 and P38): an open book. The categories
+// alone at the left, each led by its Pin star, only those this character has; at the right the whole entry. Below a thin
+// line, the player's own words; below another, on the GM's own sheet alone, the fields kept hidden. What each page says
+// is `detailPages`'.
 import { useState, type ReactNode } from 'react';
 import type { Db } from '../../core/supabase.ts';
 import type { DetailPage, DetailPages } from '../../modules/characters/detailPages.ts';
@@ -44,7 +45,7 @@ export function DetailsBook({
   const groupOf = (id: keyof DetailPages): OpenBookGroup[] =>
     pages[id].length === 0
       ? []
-      : [{ id, name: null, sections: pages[id].map((page) => ({ id: idOf(page), title: page.label, heading: page.heading, ...(page.hidden ? {} : { lead: star(page.key, page.label) }) })) }];
+      : [{ id, name: null, sections: pages[id].map((page) => ({ id: idOf(page), title: page.label, heading: page.heading, ...(page.unnamed ? { unnamed: true } : {}), ...(page.hidden ? {} : { lead: star(page.key, page.label) }) })) }];
   return (
     <>
       <OpenBook label="Details" groups={[...groupOf('who'), ...groupOf('own'), ...groupOf('hidden')]} at={at} twoPages={useCreationSplit()} backTo="Details" onClose={onClose}>
@@ -52,18 +53,17 @@ export function DetailsBook({
           const page = byId.get(id);
           if (!page) return null;
           if (page.own !== undefined) return <div className="book-paragraph details-book__own">{page.own}</div>;
+          const read = { packId: page.packId, setting, links, onOpenLink: setReading, ...(LADDERS.includes(page.key) ? { level } : {}) };
           return (
             <>
               {page.byname && <p className="book-paragraph details-book__byname">{page.byname}</p>}
-              <BookEntry
-                blocks={page.blocks}
-                source={page.source}
-                packId={page.packId}
-                setting={setting}
-                {...(LADDERS.includes(page.key) ? { level } : {})}
-                links={links}
-                onOpenLink={setReading}
-              />
+              <BookEntry {...read} blocks={page.blocks} source={page.rule ? '' : page.source} />
+              {page.rule && (
+                <>
+                  {page.blocks.length > 0 && <hr className="details-book__line" />}
+                  <BookEntry {...read} blocks={page.rule} source={page.source} />
+                </>
+              )}
             </>
           );
         }}

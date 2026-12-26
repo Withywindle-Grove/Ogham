@@ -1,6 +1,6 @@
-// The layout page's scenes for a power's pop-up (`?powerSheet=<scene>`; #2132, frame 104-A8): no page of the app opens
-// one until #1998 and #2142, so it is drawn alone, a sheet on a phone as the Magic tab's pop-ups are
-// (tests/layout/spell-sheet.spec.ts). Invented names only.
+// The layout page's scenes for a power's pop-up (`?powerSheet=<scene>`; #2132, frame 104-A8), drawn alone, a sheet
+// on a phone as the Magic tab's pop-ups are (tests/layout/spell-sheet.spec.ts); opened from the tab itself in
+// tests/layout/magic-powers.spec.ts. Invented names only.
 //   limit    twice a day, one use left
 //   none     twice a day, none left: Use says why
 //   nolimit  no limit: no embers and no Use
@@ -41,7 +41,7 @@ export function PowerSheetScene({ scene }: { scene: string }) {
         <PowerSheet
           power={power}
           uses={uses}
-          star={<PinStar pinned={pinned} onToggle={() => setPinned(!pinned)} />}
+          star={<PinStar pinned={pinned} onToggle={() => setPinned(!pinned)} plain />}
           onUse={() => blocked.explain(`Can't use ${power.name}`, 'None left today. It comes back after a night’s rest.', tappedButton())}
           onClose={() => undefined}
         />

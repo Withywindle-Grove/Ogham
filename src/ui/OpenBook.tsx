@@ -3,7 +3,7 @@
 // a section opens in their place, with a way back. It knows nothing of what the book is about: the caller gives the
 // sections in groups and draws one section's words (`BookBlocks` for a pack's text). `BookBand` and `BookNames` are a
 // list's page (104-G3): names that open, under a band for each part.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { BookTypeScope, Dialog, SheetScope } from './Dialog.tsx';
 import { Icon } from './icons.tsx';
 import './OpenBook.css';
@@ -22,6 +22,8 @@ export interface OpenBookSection {
   quiet?: boolean;
   /** The page's own name, where it is not the one at the left: "Bog folk" under Race (99-P12). */
   heading?: string;
+  /** Its page draws no name, which would repeat the row just tapped, and keeps it spoken (99-P37). */
+  unnamed?: boolean;
 }
 
 export interface OpenBookGroup {
@@ -171,7 +173,7 @@ export function OpenBook({
           </button>
         </div>
       )}
-      <h3 id={nameId} className="book-heading open-book__name">
+      <h3 id={nameId} className={shown.unnamed ? 'visually-hidden' : 'book-heading open-book__name'}>
         {shown.heading ?? shown.title}
       </h3>
       <div className="open-book__words">{children(shown.id)}</div>
@@ -191,6 +193,143 @@ export function OpenBook({
       </BookTypeScope.Provider>
     </SheetScope.Provider>
   );
+}
+
+/** What the book prints up to one source line. */
+export interface OpenLeaf {
+  id: string;
+  /** The name it opens with, for a leaf after the first; null for none. */
+  name: ReactNode | null;
+  /** Its parts, each kept on one page where it fits. */
+  parts: readonly ReactNode[];
+}
+
+/**
+ * The open book with words on both pages (104-F1, F2, F5 and Q21): a text the pack has whole, with no list of sections.
+ * Its first row is the name with `mark` beside it. The words run from the left page to the right one, a part kept
+ * whole where it fits; what is left stands on the next pages, a round chevron away, and each leaf starts on pages of its
+ * own. On a phone it is one scroll, the mark under the name, and the name stays while the words move.
+ */
+export function OpenPages({ label, mark, leaves, twoPages, onClose }: { label: string; mark?: ReactNode; leaves: readonly OpenLeaf[]; twoPages: boolean; onClose: () => void }) {
+  const [at, setAt] = useState({ leaf: 0, opening: 0 });
+  const [openings, setOpenings] = useState(1);
+  const pages = useRef<HTMLDivElement>(null);
+  const room = useRef<HTMLSpanElement>(null);
+  const leaf = leaves[Math.min(at.leaf, leaves.length - 1)];
+  const opening = Math.min(at.opening, openings - 1);
+
+  // The words are laid in columns, two to an opening: how many there are is measured, on each draw and when the size or
+  // the faces change. `room` keeps a last opening with one page as wide as the others, so it can stand at the left.
+  const fit = useCallback(() => {
+    const el = pages.current;
+    if (!el || !room.current) return;
+    room.current.style.inlineSize = '0';
+    const step = openingStep(el);
+    const count = step > 0 ? Math.max(1, Math.round((el.scrollWidth + columnGap(el)) / step + 0.25)) : 1;
+    room.current.style.inlineSize = `${count * step - columnGap(el)}px`;
+    setOpenings(count);
+    el.scrollLeft = Math.min(at.opening, count - 1) * step;
+  }, [at.opening]);
+  useLayoutEffect(fit);
+  useEffect(() => {
+    if (!pages.current || typeof ResizeObserver === 'undefined') return;
+    let live = true;
+    void document.fonts.ready.then(() => live && fit());
+    const size = new ResizeObserver(fit);
+    size.observe(pages.current);
+    return () => {
+      live = false;
+      size.disconnect();
+    };
+  }, [fit, at.leaf, twoPages]);
+
+  const turn = (by: 1 | -1) => {
+    const next = opening + by;
+    const to = next < 0 ? { leaf: at.leaf - 1, opening: Infinity } : next >= openings ? { leaf: at.leaf + 1, opening: 0 } : { leaf: at.leaf, opening: next };
+    setAt(to);
+    // The chevron that was tapped may go with the last page: the words take the focus, so it never falls out of the book.
+    pages.current?.focus({ preventScroll: true });
+  };
+  // Focus that moves on to a link of another opening brings that opening whole.
+  const settle = () => {
+    const el = pages.current;
+    if (!el) return;
+    const shown = Math.min(openings - 1, Math.max(0, Math.round(el.scrollLeft / openingStep(el))));
+    if (shown !== opening) setAt({ leaf: at.leaf, opening: shown });
+    else if (Math.abs(el.scrollLeft - shown * openingStep(el)) > 1) el.scrollLeft = shown * openingStep(el);
+  };
+
+  const partOf = (part: ReactNode, n: number) => (
+    <div key={n} className="open-book__part">
+      {part}
+    </div>
+  );
+  // What a leaf opens with and its first part are one piece: Safari parts a name from a part it keeps whole, whatever
+  // `break-after` says, and the name then stands alone on the left page.
+  const words = (one: OpenLeaf, first: ReactNode = null) => (
+    <>
+      <div className="open-book__opening">
+        {first}
+        {one.name !== null && <h3 className="book-heading open-book__leaf-name">{one.name}</h3>}
+        {one.parts.slice(0, 1).map(partOf)}
+      </div>
+      {one.parts.slice(1).map((part, n) => partOf(part, n + 1))}
+    </>
+  );
+  const name = <h3 className="book-heading open-book__leaf-name">{label}</h3>;
+
+  return (
+    <SheetScope.Provider value>
+      <BookTypeScope.Provider value>
+        <Dialog label={label} untitled onClose={onClose}>
+          {twoPages ? (
+            <div className="open-book open-book--two open-book--pages">
+              <div key={at.leaf} ref={pages} className="open-book__columns" role="group" aria-label="Pages" tabIndex={-1} onScroll={settle}>
+                {leaf &&
+                  words(
+                    leaf,
+                    at.leaf === 0 && (
+                      <div className="open-book__first">
+                        {name}
+                        {mark}
+                      </div>
+                    ),
+                  )}
+                <span ref={room} className="open-book__room" aria-hidden />
+              </div>
+              {(at.leaf > 0 || opening > 0) && (
+                <button type="button" className="open-book__turn open-book__turn--back" aria-label="Page before" onClick={() => turn(-1)}>
+                  <Icon name="chevron" size={24} />
+                </button>
+              )}
+              {(at.leaf < leaves.length - 1 || opening < openings - 1) && (
+                <button type="button" className="open-book__turn open-book__turn--next" aria-label="Next page" onClick={() => turn(1)}>
+                  <Icon name="chevron" size={24} />
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="open-book open-book--pages">
+              <div className="open-book__page" role="group" aria-label="Page" tabIndex={0}>
+                <div className="open-book__top">{name}</div>
+                {mark}
+                {leaves.map((one) => (
+                  <section key={one.id}>{words(one)}</section>
+                ))}
+              </div>
+            </div>
+          )}
+        </Dialog>
+      </BookTypeScope.Provider>
+    </SheetScope.Provider>
+  );
+}
+
+const columnGap = (el: Element) => parseFloat(getComputedStyle(el).columnGap) || 0;
+/** How far one opening lies from the next: two pages and the two gaps between them. */
+function openingStep(el: Element): number {
+  const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(el);
+  return el.clientWidth > 0 ? el.clientWidth - parseFloat(paddingInlineStart) - parseFloat(paddingInlineEnd) + columnGap(el) : 0;
 }
 
 /** The green band over a part of a page ("Level 1"; 104-G3). */

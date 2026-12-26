@@ -108,7 +108,7 @@ const withStop = (words: string) => (/[.!?…]$/.test(words) ? words : `${words}
 export function hookRowLines(hook: StoredHook): string[] {
   const lines: string[] = [];
   if (hook.pays) lines.push(withStop(`Pays ${lowerFirst(hook.pays)}`));
-  if (hook.giver) lines.push(withStop(`From ${hook.giver.name}${hook.giver.place ? `, at ${hook.giver.place}` : ''}`));
+  if (hook.giver) lines.push(withStop(`From ${hook.giver.name}${hook.giver.place ? `, at ${plainLinks(hook.giver.place)}` : ''}`));
   return lines;
 }
 

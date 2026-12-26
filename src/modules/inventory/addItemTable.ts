@@ -3,6 +3,7 @@
 // chosen first (B5). Pure, no words of the screen's own: the screen (85-C1, 85-P2) holds the words. The creation shop
 // (`ShopMode`, src/app/shopMode.ts) does not read these.
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
+import { plainTrimmed } from '../library/linkMarks.ts';
 import { entriesInPlay } from '../library/optionGate.ts';
 import { idsOfEntry, type ResolvedEntry } from '../library/stack.ts';
 import { denominationsOf, priceWords } from './coinWords.ts';
@@ -108,7 +109,7 @@ export function addItemRows(
       name: entry.name,
       pack: names.get(entry.packId) ?? '',
       type: categoryOf(entry),
-      words: typeof entry.data.blurb === 'string' ? entry.data.blurb.trim() : '',
+      words: plainTrimmed(entry.data.blurb),
       cost: priceWords(coins, entry.data.value),
       weightCoin: whole(entry.data.weightCoin),
       slots: whole(entry.data.slots),

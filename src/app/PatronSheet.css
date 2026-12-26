@@ -1,47 +1,43 @@
-/* The patron's pop-up (loop 9b, MP-5 #993; 84-N1, 84-N1b), in the book format at the larger reading size (mt-35): the
-   labelled facts on one line where there is room, each fact whole, 16 px apart (no middle dot, words rule 11); the
-   penalty a labelled line; Why and To atone the book's sub-headings; the foot's quiet line and links in a row that
-   wraps. */
+/* The patron's standing (PatronSheet.tsx; 104-F3, F4), in the book format at the larger reading size. Tokens only. */
+/* The standing's pop-up and the small card of a patron with no words (104-F8) have the drawn space round them. */
+@media (min-width: 700px) {
+  .dialog:has(> .patron-sheet),
+  .dialog:has(> .dialog__head > .patron-chip) {
+    --pad: var(--space-5);
+  }
+}
+
 .patron-sheet {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-inline-size: 0;
   font-size: var(--text-16);
   overflow-wrap: anywhere;
 }
 
-.patron-sheet .book-line {
+.patron-sheet .book-line,
+.patron-sheet .book-subhead:first-child {
+  margin-block: 0;
+}
+
+/* The GM's words keep the lines they were written in. */
+.patron-sheet__said {
+  white-space: pre-line;
+}
+
+.patron-sheet__line {
+  inline-size: 100%;
   margin: 0;
+  border: 0;
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
-.patron-sheet__facts {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-4);
-  row-gap: var(--space-1);
+/* The GM's form (104-F7): as wide as drawn, and the open book in the Magic tab's blue. */
+.dialog:has(> .patron-sheet > .gm-patron) {
+  inline-size: min(var(--patron-form-width), 100%);
 }
 
-.patron-sheet__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-2);
-  margin-block-start: var(--space-2);
-  color: var(--muted);
-}
-
-.patron-sheet__set-by {
-  font-size: var(--text-16);
-}
-
-.patron-sheet__link {
-  align-self: center;
-  text-align: start;
-}
-
-/* The GM's foot (84-N2, 84-N2b): the rules link at the left, Done at the right. */
-.patron-sheet__foot--gm {
-  justify-content: space-between;
-  row-gap: var(--space-2);
+.dialog__head:has(+ .patron-sheet > .gm-patron) > .rule-book {
+  color: var(--info);
 }

@@ -9,12 +9,12 @@ import { addSpellBook, copySpell, markSpellBook, setSpellBook } from '../../modu
 import { addItem, tellItem, type CarrierRef } from '../../modules/inventory/inventory.ts';
 import { attachPack, setPackOptions } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
-import { COPY_SECRETS, copyAddOn, copyPack, type BookRule } from './copyPack.ts';
+import { COPY_SECRETS, copyAddOn, copyPack, inkPatch, LEARNING_TABLES, type BookRule, type CopyPackParts } from './copyPack.ts';
 import { leaksIn, logRead, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { Row } from './sceneBuilder.ts';
 
 const mirrors = {
-  rule: 'public.copy_spell, private.copy_rules and private.entry_now (supabase/migrations/20261228000030_mgt2_2140_copy_spell.sql)',
+  rule: 'public.copy_spell, private.copy_rules and private.entry_now (supabase/migrations/20261228000030_mgt2_2140_copy_spell.sql; the last two now in 20261230000110_mgt_2182_closed_patches_and_tables.sql)',
   test: 'supabase/tests/mgt2-2140-copy-spell.test.ts',
 };
 
@@ -38,10 +38,10 @@ interface Desk {
 }
 
 /** Player A's level 3 scribe of one class (two spells a day of level 1, one of level 2), with the campaign's book rule. */
-async function desk(ctx: ScenarioContext, classRef: string, rule: BookRule, int = 10): Promise<Desk> {
+async function desk(ctx: ScenarioContext, classRef: string, rule: BookRule, int = 10, more: CopyPackParts = {}): Promise<Desk> {
   const campaign = await ctx.build.campaign();
   const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens', level: 3, classes: [{ classRef, level: 3, xp: 0 }], fields: { INT: int } });
-  const packId = await ctx.as('gm', importPack, { pack: copyPack(rule) });
+  const packId = await ctx.as('gm', importPack, { pack: copyPack(rule, more) });
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
   const character = { id: wren.id, campaignId: campaign.id, ownerType: 'user' as const, ownerUserId: ctx.who('playerA').userId, approval: 'approved' as const, archived: false };
   await ctx.as('gm', setSpellBook, { character, spellIds: ['glimmer'] });
@@ -75,6 +75,21 @@ async function desk(ctx: ScenarioContext, classRef: string, rule: BookRule, int 
       await ctx.undo(who, { campaignId: campaign.id, eventId: String(newest.id) });
     },
   };
+}
+
+/** A desk with Kind ink on, whose pack says `more`. */
+async function inkDesk(ctx: ScenarioContext, classRef: string, rule: BookRule, int: number, more: CopyPackParts): Promise<Desk> {
+  const d = await desk(ctx, classRef, rule, int, more);
+  const [link] = await ctx.stored('campaign_packs', { campaign_id: d.campaignId, pack_id: d.packId });
+  await ctx.as('gm', setPackOptions, { campaignId: d.campaignId, campaignPackId: String(link!.id), optionChoices: { 'kind-ink': 'on' } });
+  return d;
+}
+
+/** What each copy answers, in turn: its answer, or the last words of its refusal. */
+async function answersOf(copies: (() => Promise<{ usedUp: boolean }>)[]): Promise<unknown[]> {
+  const said: unknown[] = [];
+  for (const copy of copies) said.push(await copy().catch((error: Error) => [NOTHING, FULL].find((words) => error.message.includes(words)) ?? error.message));
+  return said;
 }
 
 /** The log's newest sentence as a person reads it. */
@@ -251,6 +266,45 @@ export const scenarios: Scenario[] = [
 
       const slow = await desk(ctx, 'slow', 'off');
       expect(await slow.why(await slow.give('reed-scroll'), 'reed-hum'), ctx.side).toBe('Copying a spell takes downtime in this campaign.');
+    },
+  },
+  {
+    says: 'a patch that players are not sent changes neither an accepted nor a refused copy, for the GM too; the same patch counts once players are sent it',
+    mirrors,
+    async run(ctx) {
+      const said = async (patches: object[], who: Who) => {
+        const d = await inkDesk(ctx, 'again', 'off', 10, { patches });
+        const [long, reed] = [await d.give('long-scroll', 3), await d.give('reed-scroll', 3)];
+        return answersOf([() => d.copy(long, 'fen-sleep', { who }), () => d.copy(long, 'mud-wink', { who }), () => d.copy(reed, 'reed-hum', { who })]);
+      };
+      const keepsScroll = { 'spellcasting.scrollCopy.consumesScroll': false };
+      const plain = [NOTHING, { usedUp: true }, { usedUp: true }];
+      const closed = [inkPatch(true, 'item', 'long-scroll', { spells: ['fen-sleep'] }), inkPatch(true, 'class', 'again', keepsScroll)];
+      for (const who of ['playerA', 'gm'] as Who[]) {
+        expect(await said([], who), `no patch, ${who} (${ctx.side})`).toEqual(plain);
+        expect(await said(closed, who), `closed, ${who} (${ctx.side})`).toEqual(plain);
+      }
+      expect(await said([inkPatch(false, 'class', 'again', keepsScroll)], 'playerA'), `open (${ctx.side})`).toEqual([NOTHING, { usedUp: false }, { usedUp: false }]);
+    },
+  },
+  {
+    says: "the advanced rule's table counts only where players are sent it: a closed one, a missing one and one that its own option changes give one answer, and a patch on it changes nothing",
+    mirrors,
+    async run(ctx) {
+      const said = async (more: CopyPackParts, who: Who) => {
+        const d = await inkDesk(ctx, 'keeps', 'advanced-books', 8, more);
+        const reed = await d.give('reed-scroll');
+        return answersOf([() => d.copy(reed, 'reed-hum', { copied: false, who }), () => d.copy(reed, 'reed-hum', { who })]);
+      };
+      const patches = [inkPatch(false, 'table', 'book-learning', { rows: [{ key: '1+', values: ['5%', '9'] }] })];
+      for (const who of ['playerA', 'gm'] as Who[]) {
+        // INT 8 holds one spell a level, and Glimmer is there.
+        expect(await said({ tables: LEARNING_TABLES.open }, who), `open, ${who} (${ctx.side})`).toEqual([FULL, FULL]);
+        expect(await said({ tables: LEARNING_TABLES.open, patches }, who), `open, with a patch, ${who} (${ctx.side})`).toEqual([FULL, FULL]);
+        for (const how of ['changed by its own option', 'closed', 'missing'] as const) {
+          expect(await said({ tables: LEARNING_TABLES[how] }, who), `${how}, ${who} (${ctx.side})`).toEqual([{ usedUp: false }, { usedUp: false }]);
+        }
+      }
     },
   },
   {

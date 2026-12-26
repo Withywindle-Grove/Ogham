@@ -1,13 +1,13 @@
-// The patron's icon and the player's patron pop-up (loop 9b, MP-5 #993; spec magic-tab-memorise-and-pray, Solution: The
-// patron's standing; page 84, frames 84-N1 and 84-N1b, approved 2026-12-10). The world is layout.html's
+// The patron's icon on the tile, and the player's standing pop-up opened from the patron's page (specs/magic-tab.md,
+// MGT12, #2136; page 104, frames 104-F3 and F4, which replace 84-N1 and 84-N1b). The world is layout.html's
 // ?magic=1&embers=divine&magicTab=1 (84-N1b: Wren serves the Lantern Saint of the Drowned Abbey Bells, a 44-letter
 // name, in favour) and &patron=displeased (84-N1: displeased, −1 to rolls, level 2 withheld, the GM's why and a long
 // line to atone). At 1180 and 375 px, light and dark. Purposes, each a plain sentence:
-//   1. The Serves tile shows the patron's name with its icon, read "Patron, favoured" or "Patron, in disfavour", gold or
-//      red (MGT12 #2134; page 104, 104-A2 and 104-A4).
-//   2. The tile opens the pop-up named for the patron, the icon beside the name in its heading; in favour only the
-//      facts and the links, displeased the penalty, Why and To atone too.
-//   3. The ✕ and the two links are 44 px targets; the long name and lines wrap inside the card, nothing spills
+//   1. The Patron tile shows its word and the standing's icon, read "Patron, favoured" or "Patron, in disfavour", gold or
+//      red (MGT12 #2134, MGT6 #2141; page 104, 104-A2 and 104-A4).
+//   2. The standing on the patron's page opens its pop-up: displeased, Why, Penalty and To atone; in favour, in a setting
+//      with no rule on disfavour, one line that says so.
+//   3. The standing and the pop-up's ✕ are 44 px targets; the long name and lines wrap inside the card, nothing spills
 //      sideways, and the layout and accessibility checks find nothing.
 // Each run saves the frame's picture (`layout-screens/84-<frame>-patron-<size>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -23,8 +23,8 @@ const SIZES = [
 ] as const;
 
 const STATES = [
-  { frame: 'N1b', flag: '', icon: 'Patron, favoured', colour: '--light-glow' },
-  { frame: 'N1', flag: '&patron=displeased', icon: 'Patron, in disfavour', colour: '--disfavour' },
+  { frame: 'N1b', flag: '', icon: 'Patron, favoured', word: 'Favoured', colour: '--light-glow' },
+  { frame: 'N1', flag: '&patron=displeased', icon: 'Patron, in disfavour', word: 'Disfavoured', colour: '--disfavour' },
 ] as const;
 
 async function openMagic(page: Page, scheme: 'light' | 'dark', flag: string) {
@@ -48,13 +48,13 @@ for (const size of SIZES) {
       test.describe(`${size.name} ${scheme}`, () => {
         test.use({ viewport: { width: size.width, height: size.height } });
 
-        test(`1-3. 84-${state.frame}: the Serves tile's icon and the patron's pop-up (${size.name}, ${scheme})`, async ({ page }) => {
+        test(`1-3. 84-${state.frame}: the Patron tile's icon and the standing's pop-up (${size.name}, ${scheme})`, async ({ page }) => {
           await openMagic(page, scheme, state.flag);
 
-          // 1. The tile: the name and its icon, in the standing's colour.
-          const tile = page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Serves/ });
-          await expect(tile).toContainText(NAME);
-          const tileIcon = tile.getByRole('img', { name: state.icon });
+          // 1. The tile: its word, the standing in its spoken name, and its icon in the standing's colour.
+          const tile = page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: state.icon, exact: true });
+          await expect(tile).toHaveText('Patron');
+          const tileIcon = tile.locator('.raised-tile__icon');
           await expect(tileIcon).toBeVisible();
           const [drawn, wanted] = await tileIcon.evaluate((el, token) => {
             const probe = document.createElement('span');
@@ -65,32 +65,26 @@ for (const size of SIZES) {
             return colours;
           }, state.colour);
           expect(drawn, `the icon's colour is ${state.colour}`).toBe(wanted);
-          await expectTarget(tile, 'the Serves tile');
+          await expectTarget(tile, 'the Patron tile');
 
-          // 2. The pop-up, named for the patron, the icon in its heading.
+          // 2. The pop-up, named for the standing, from the patron's page.
           await tile.click();
-          const card = page.getByRole('dialog', { name: NAME });
+          const standing = page.getByRole('dialog', { name: NAME }).getByRole('button', { name: state.word, exact: true });
+          await expectTarget(standing, 'the standing');
+          await standing.click();
+          const card = page.getByRole('dialog', { name: state.word, exact: true });
           await expect(card).toBeVisible();
           await card.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-          await expect(card.getByRole('heading', { name: new RegExp(NAME) }).getByRole('img', { name: state.icon })).toBeVisible();
-          await expect(card).toContainText('Served by');
           if (state.frame === 'N1') {
-            await expect(card).toContainText('Penalty −1 to rolls, level 2 spells withheld');
-            await expect(card.getByRole('heading', { name: 'Why' })).toBeVisible();
-            await expect(card.getByRole('heading', { name: 'To atone' })).toBeVisible();
-            await expect(card).toContainText('Set by your GM.');
+            await expect(card.getByRole('heading')).toHaveText(['Disfavoured', 'Why', 'Penalty', 'To atone']);
+            await expect(card).toContainText('−1 to attack. Level 2 spells are withheld.');
           } else {
-            await expect(card).toContainText('Standing favoured');
-            await expect(card.getByRole('heading', { name: 'Why' })).toHaveCount(0);
+            await expect(card.getByRole('heading')).toHaveText(['Favoured']);
+            await expect(card).toContainText('Your setting has no rule on this patron’s disfavour to read here.');
           }
 
           // 3. Targets, no spill, the checks.
           await expectTarget(card.getByRole('button', { name: 'Close' }), 'the ✕');
-          await expectTarget(card.getByRole('button', { name: 'Full entry ›' }), 'Full entry');
-          // The rules link by its place, the foot's last link (a button named "Rules…" reads to the lint as a tab).
-          const rulesLink = card.locator('.patron-sheet__link').last();
-          await expect(rulesLink).toHaveText('Rules: Deity disfavour ›');
-          await expectTarget(rulesLink, 'Rules: Deity disfavour');
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
           const spill = await card.evaluate((el) => {
             const edge = el.getBoundingClientRect().right + 1;

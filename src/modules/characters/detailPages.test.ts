@@ -1,7 +1,7 @@
 // The pages of the Player tab's Details (#1839; ptb-3, ptb-14; 99-P12 to P14): what each says, in which order, and what
 // it never says. How the book draws them is playerPageDetails.test.tsx's. Invented content only (hard rule 2).
 import { describe, expect, it } from 'vitest';
-import { detailPages, type DetailsInput } from './detailPages.ts';
+import { detailPages, type DetailsInput, type WeaponSkillsInput } from './detailPages.ts';
 import type { FieldDefinition } from './fields.ts';
 import type { EntryContext, ListedEntry } from './listEntries.ts';
 import { readPatron } from './patrons.ts';
@@ -39,6 +39,7 @@ function pagesWith(all: ListedEntry[], more: Partial<DetailsInput<string>> = {})
     alignment: null,
     patron: { label: 'Patron', names: { words: { tile: 'Patron', said: 'patron', symbol: 'Token', realm: 'Home' } as never, spell: () => undefined, klass: () => 'Lantern Warden' }, found: found ? readPatron({ ...found, packId: 'fen' }) : null, gone: '' },
     languages: null,
+    weaponSkills: null,
     fields: [],
     own: [],
     hidden: [],
@@ -151,6 +152,63 @@ describe('the pages of Details', () => {
     expect(page(tongues('', 1), 'languages').blocks.at(-1)).toEqual({ kind: 'p', text: '1 more to choose' });
     expect(page(tongues('', 0), 'languages')).toBeUndefined();
     expect(JSON.stringify(page(tongues('Fen common', 0), 'languages'))).not.toContain('more to choose');
+  });
+});
+
+describe('the page on weapon skills (#2212; ptb-30; 99-P37, P38)', () => {
+  const special = { attack: 2, damage: 1, source: 'specialised', label: 'Specialised' } as const;
+  const outside = { attack: -3, damage: 0, source: "not your class's weapon", label: 'Not your class’s weapon' } as const;
+  const unskilled = { attack: -3, damage: 0, source: 'not a weapon skill of yours', label: 'Not a weapon skill of yours' } as const;
+  const skills = (more: Partial<WeaponSkillsInput> = {}) =>
+    page(
+      pagesWith([race({}), klass({})], {
+        languages: { label: 'Tongues', value: 'Fen common', literacy: '', more: 0 },
+        weaponSkills: { label: 'Drill', picks: [], unpicked: [unskilled], toChoose: 0, notes: ['You learn a few.', 'One may count twice.'], source: 'p. 44', packId: 'fen', ...more },
+      }),
+      'who:weaponSkills',
+    );
+  /** Each line as it reads; `~` stands for a space that never breaks. */
+  const lines = (more?: Partial<WeaponSkillsInput>) => skills(more).blocks.map((b) => ('lead' in b ? `${b.lead}: ${b.text}` : 'text' in b ? b.text : b.kind).replaceAll('\u00a0', '~'));
+
+  // Purpose: a line for each weapon with what the attack counts for it, one both specialised and outside the class with
+  // both; a typed weapon by its name alone; then any other weapon. A figure and its unit never part.
+  it('says what each weapon picked brings, then any other', () => {
+    const picks = [
+      { name: 'Reed spear', modifiers: [special] },
+      { name: 'Eel knife', modifiers: [] },
+      { name: 'Bog sling', modifiers: [outside] },
+      { name: 'Heron bow', modifiers: [special, outside] },
+      { name: 'Old ladle', modifiers: null },
+    ];
+    expect(lines({ picks })).toEqual([
+      'Reed spear: Specialised, +2~to~hit, +1~damage',
+      'Eel knife: No penalty',
+      'Bog sling: Not your class’s weapon, −3~to~hit',
+      'Heron bow: Specialised, +2~to~hit, +1~damage; not your class’s weapon, −3~to~hit',
+      'Old ladle: ',
+      'Any other weapon: −3~to~hit',
+    ]);
+    expect(skills({ picks })).toMatchObject({ label: 'Drill', unnamed: true, words: 'Reed spear, Eel knife, Bog sling, Heron bow, Old ladle' });
+  });
+
+  // Purpose: choices left open the page; with nothing picked the row still stands and says "Any weapon"; choices
+  // overspent (under 0) say nothing.
+  it('opens with the choices left', () => {
+    const knife = [{ name: 'Eel knife', modifiers: [] }];
+    expect(lines({ toChoose: 3 })).toEqual(['3 to choose', 'Any weapon: −3~to~hit']);
+    expect(lines({ toChoose: 1, picks: knife })[0]).toBe('1 more to choose');
+    expect(lines({ toChoose: -2, picks: knife })[0]).toBe('Eel knife: No penalty');
+  });
+
+  // Purpose: a pack with no penalty has no "No penalty" and no line on other weapons.
+  it('says nothing of a penalty the pack has not', () => {
+    expect(lines({ unpicked: [], picks: [{ name: 'Eel knife', modifiers: [] }] })).toEqual(['Eel knife: ']);
+  });
+
+  // Purpose: the rule is the pack's words, apart from the lines, with its book and page; with no words there is none.
+  it('keeps the pack’s rule apart, with its source', () => {
+    expect(skills()).toMatchObject({ rule: [{ kind: 'p', text: 'You learn a few.' }, { kind: 'p', text: 'One may count twice.' }], source: 'Fen rules, p. 44' });
+    expect(skills({ notes: [] }).rule).toBeUndefined();
   });
 });
 

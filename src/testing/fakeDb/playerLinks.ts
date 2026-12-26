@@ -1,13 +1,15 @@
 // The stand-in's copy of the rule for link marks in what players are sent (#2103; hard rule 5; one file per module,
 // arch3-1). A player keeps a mark only when it names an entry the same player reads, by its true name, of a kind a
-// player's screen opens (an item today); any other mark is its words. Shared with the real database by
+// player's screen opens (an item, a spell, a rule's reference panel); any other mark is its words. Shared with the real database by
 // src/testing/scenarios/linkMarks.scenario.ts, and checked by the function-lineage check:
 // mirrors: private.link_targets from 20261226021540_fix_2103_link_marks_for_players.sql
-// mirrors: private.links_open_to_players from 20261226021540_fix_2103_link_marks_for_players.sql
+// mirrors: private.links_open_to_players from 20261230000060_mgt3_2143_spell_links.sql
 // mirrors: private.player_link_text from 20261226021540_fix_2103_link_marks_for_players.sql
 // mirrors: private.player_link_marks from 20261226021540_fix_2103_link_marks_for_players.sql
 import { plainLinks } from '../../modules/library/linkMarks.ts';
-import { startsUnidentified, type ItemCopyTables } from './inventory.ts';
+import { panelOpenToPlayers, playerFacingEntry } from '../../modules/library/packFile.ts';
+import { isObject, startsUnidentified, type ItemCopyTables } from './inventory.ts';
+import { trimBlanks } from './library.ts';
 
 type Row = Record<string, unknown>;
 
@@ -25,18 +27,43 @@ export const linkTargets = (text: string): string[] => [...new Set([...text.matc
 /** Whether a value holds a mark, as the database looks: `[[kind:` in its text as JSON (a list in a list is `[[` too). */
 export const holdsMark = (value: unknown): boolean => /\[\[[A-Za-z]+:/.test(JSON.stringify(value) ?? '');
 
+/** The reference panels of these packs: each one's id, and whether the players are sent it. */
+function panelsOf(tables: ItemCopyTables, packs: readonly unknown[]): { id: string; sent: boolean }[] {
+  return tables.library_entries
+    .filter((e) => packs.includes(e.pack_id))
+    .flatMap((e) => {
+      if (e.kind === 'gmReferencePanel') return [{ id: String(e.pack_entry_id), sent: panelOpenToPlayers(e.data) }];
+      if (e.kind !== 'rulesSet') return [];
+      // The hidden part holds the whole list when one panel is closed, or the rules set's own list hides them all.
+      const data = (e.data ?? {}) as Row;
+      const hidden = tables.library_entry_secrets.find((s) => s.id === e.id)?.data as Row | undefined;
+      const list = hidden?.gmReference ?? data.gmReference;
+      return (Array.isArray(list) ? list : []).filter(isObject).map((panel) => ({ id: trimBlanks(String(panel.id ?? '')), sent: panelOpenToPlayers(panel) && 'gmReference' in data }));
+    });
+}
+
 /**
- * private.links_open_to_players: which targets a player of the campaign may open. An item only: one the players read
- * (`itemOpen`), held by a pack in use, and in none of them one that starts unidentified.
+ * private.links_open_to_players: which targets a player of the campaign may open. An item: one the players read
+ * (`itemOpen`), held by a pack in use, and in none of them one that starts unidentified. A spell: one a pack in use
+ * holds, each of that id the players'. A rule: a reference panel, each of that id sent to the players.
  */
 export function linksOpenToPlayers(tables: ItemCopyTables, campaign: unknown, targets: readonly string[], itemOpen: (id: string) => boolean, unidentified: ReadonlySet<string>): string[] {
   const packs = tables.campaign_packs.filter((cp) => cp.campaign_id === campaign).map((cp) => cp.pack_id);
+  const panels = targets.some((target) => target.startsWith('rule:')) ? panelsOf(tables, packs) : [];
   return targets.filter((target) => {
-    if (!target.startsWith('item:')) return false;
-    const id = target.slice('item:'.length);
-    const entries = tables.library_entries.filter((e) => e.kind === 'item' && e.pack_entry_id === id && packs.includes(e.pack_id));
+    const at = target.indexOf(':');
+    const kind = target.slice(0, at);
+    const id = target.slice(at + 1);
+    if (kind === 'rule') {
+      const named = panels.filter((p) => p.id === id);
+      return named.length > 0 && named.every((p) => p.sent);
+    }
+    if (kind !== 'item' && kind !== 'spell') return false;
+    const entries = tables.library_entries.filter((e) => e.kind === kind && e.pack_entry_id === id && packs.includes(e.pack_id));
+    if (entries.length === 0) return false;
+    if (kind === 'spell') return entries.every((e) => playerFacingEntry('spell', e.data));
     const whole = (e: Row): Row => ({ ...(e.data as Row | undefined), ...(tables.library_entry_secrets.find((s) => s.id === e.id)?.data as Row | undefined) });
-    return entries.length > 0 && itemOpen(id) && !entries.some((e) => startsUnidentified(whole(e), unidentified));
+    return itemOpen(id) && !entries.some((e) => startsUnidentified(whole(e), unidentified));
   });
 }
 

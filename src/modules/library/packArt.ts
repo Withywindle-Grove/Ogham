@@ -15,6 +15,7 @@ import { packPicturePath } from '../../core/files.ts';
 import { ID } from './entryId.ts';
 import type { PackEntry } from './packFile.ts';
 import { BLOCK_MARKERS, isRuleTextBlocks, PICTURE_MARKER } from './ruleText.ts';
+import { plainTrimmed } from './linkMarks.ts';
 
 /** One picture a stat block, a person or a place's text names, as the import keeps it. */
 export interface PackArt {
@@ -121,7 +122,7 @@ export function bookPictureAt(place: Record<string, unknown>, block: unknown): {
   if (!id) return null;
   const kept = listOf(place.bookPictures).filter(isObject).find((p) => p.id === id);
   const type = BOOK_PICTURE_TYPES.find((one) => one === kept?.type);
-  const alt = words(kept?.alt);
+  const alt = plainTrimmed(kept?.alt);
   return { id, kept: type && alt && ID.test(id) ? { id, type, alt, title: words(kept?.title) } : null };
 }
 
@@ -210,7 +211,7 @@ export interface EntryPicture {
 export function pictureOf(entry: Pick<PackEntry, 'kind' | 'data'>, packId: string): EntryPicture | null {
   if (!NAMING_KINDS.includes(entry.kind) || !isObject(entry.data)) return null;
   const id = words(entry.data.imageId);
-  const alt = words(entry.data.imageAlt);
+  const alt = plainTrimmed(entry.data.imageAlt);
   if (!ID.test(id) || !alt) return null;
   return { path: packPicturePath(packId, id), alt, title: words(entry.data.imageTitle) };
 }

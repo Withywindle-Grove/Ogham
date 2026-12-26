@@ -15,7 +15,7 @@ import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext, type
 import type { CharacterHandle, Row } from './sceneBuilder.ts';
 
 const mirrors = {
-  rule: 'public.cast_spell, private.cast_statuses, private.power_of and private.status_rules (supabase/migrations/20261228000020_mgt3_1002_cast_statuses.sql)',
+  rule: 'public.cast_spell, private.cast_statuses, private.power_of and private.status_rules (supabase/migrations/20261228000020_mgt3_1002_cast_statuses.sql), and private.entry_forms (20261230000110_mgt_2182_closed_patches_and_tables.sql)',
   test: 'supabase/tests/mgt3-1002-cast-statuses.test.ts',
 };
 
@@ -178,6 +178,33 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: 'a patch that players are not sent changes neither a refused nor an accepted cast, for the GM too; one that they are sent counts',
+    mirrors,
+    async run(ctx) {
+      for (const who of ['playerA', 'gm'] as Who[]) {
+        const { wren, ash } = await party(ctx);
+        const at = `${who} (${ctx.side})`;
+        await expect(cast(ctx, wren, 'plain-spark', on([ash.id], 'fen-bold'), who), at).rejects.toThrow(REFUSED);
+        // The device says "concentration", as the closed patch does: no ring.
+        await cast(ctx, wren, 'fen-ward', on([ash.id], 'reed-warded', { concentration: true }), who);
+        expect([await names(ctx, ash), await names(ctx, wren)], at).toEqual([['Reed-warded'], []]);
+        await cast(ctx, wren, 'long-gaze', on([ash.id], 'fen-bold', { concentration: true }), who);
+        expect([await names(ctx, ash), await names(ctx, wren)], at).toEqual([['Fen-bold', 'Reed-warded'], ['Long gaze']]);
+      }
+    },
+  },
+  {
+    says: 'a status that a patch hides under its old id is refused as a secret one; an old id that another condition still has hides that one alone',
+    mirrors,
+    async run(ctx) {
+      const { wren, ash } = await party(ctx);
+      await ready(ctx, wren, ['bog-grip', 'dew-breath']);
+      expect(await whyNot(ctx, wren, 'bog-grip', on([ash.id], 'bog-held')), ctx.side).toBe(REFUSED);
+      await cast(ctx, wren, 'dew-breath', on([ash.id], 'dew-chilled'));
+      expect(await names(ctx, ash), ctx.side).toEqual(['Dew-chilled']);
+    },
+  },
+  {
     says: "the reversed way's own status goes on by the reversed way, and by neither way one that no way gives",
     mirrors,
     async run(ctx) {
@@ -233,6 +260,24 @@ export const scenarios: Scenario[] = [
       await ctx.as('gm', setSpells, { character: refOf(wren), spellsCast: {} });
       await cast(ctx, wren, 'crow-step');
       expect(await spent(ctx, wren), ctx.side).toEqual({ '1:crow-step': 1 });
+    },
+  },
+  {
+    says: 'a power is cast from the first level of its own limit and not before; where an option may give that level, the device decides',
+    mirrors,
+    async run(ctx) {
+      const { campaignId } = await party(ctx);
+      const book = ['late-tide', 'early-tide', 'odd-tide'];
+      const heroAt = (level: number) =>
+        ctx.build.character({ id: campaignId, name: '' }, { owner: 'playerA', name: `Tansy of level ${level}`, level, classes: [{ classRef: 'mere-walker', level, xp: 0 }], spell_book: book });
+      const early = await heroAt(2);
+      expect(await whyNot(ctx, early, 'late-tide'), ctx.side).toBe("That spell isn't ready.");
+      await cast(ctx, early, 'early-tide');
+      await cast(ctx, early, 'odd-tide');
+      expect(await spent(ctx, early), ctx.side).toEqual({ '1:early-tide': 1, '1:odd-tide': 1 });
+      const grown = await heroAt(3);
+      await cast(ctx, grown, 'late-tide');
+      expect(await whyNot(ctx, grown, 'late-tide'), ctx.side).toBe('Every casting of that spell is spent.');
     },
   },
   {

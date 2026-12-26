@@ -1,30 +1,28 @@
-// The GM's parts of the patron's pop-up (loop 9b, MP-6 #994; spec magic-tab-memorise-and-pray, Solution: The patron's
-// standing, stories 42 to 55; page 84, frames 84-N2, 84-N2b and 84-N3, approved 2026-12-10, mt-27, mt-37). On the GM's
-// device the pop-up (`PatronSheet`, MP-5) takes these in its `gm` slot:
-//   GmPatronParts             "Favoured" with its switch (on: favoured, glowing gold); while off, Penalty (−X to rolls
-//                             with a stepper, Reduced spellcasting, Other with words; pick any), Why (optional) and To
-//                             atone (optional). Favoured is the default state with no notes: turning it on clears
-//                             the penalty, the level counts and the words (Francis, 19 Dec 2026); the log's Undo brings
-//                             them back.
+// The GM's form for a patron's standing (specs/magic-tab.md, MGT12, #2137; page 104, frames 104-F7 and Q24, approved
+// 2026-12-23), in the pop-up of the standing on the patron's page (`PatronStandingSheet`):
+//   GmPatronParts             "Favoured" with its switch in a box; while off, a box Penalty (three picks, any of them:
+//                             −1 to attack with a stepper, Reduced spellcasting, Other with words), then Why and To
+//                             atone. Favoured is the default state with no notes: turning it on clears the penalty, the
+//                             level counts and the words (Francis, 19 Dec 2026); the log's Undo brings them back.
 //   ReducedSpellcastingSheet  84-N3: a stepper a spell level of the class, "normally 2 a day", 0 withholds; Done.
-//   PatronPopUp               the Magic tab's door: the player's pop-up, with the GM's parts on the GM's device.
-// Each change saves at once through `setPatronStanding` (MP-1). No toast: every change shows in place (06, Toasts with
-// Undo, table 92-T, as #1337 sorted the Magic tab); the changed control glows once (`useTapGlow`) and the log keeps its
-// Undo. A refusal is the pop-up from the tapped control (`sayFailed`). A demon patron works the same way: nothing here
-// reads the patron's kind.
-import { useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+// Each change saves at once through `setPatronStanding` (MP-1). The penalty is words: no figure of the character
+// changes. No toast: every change shows in place (06, Toasts with Undo, table 92-T, as #1337 sorted the Magic tab); the
+// changed control glows once (`useTapGlow`) and the log keeps its Undo. A refusal is the pop-up from the tapped control
+// (`sayFailed`). Nothing here reads the patron's kind.
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { setPatronStanding, type PatronStanding, type SpellsADay, type StandingSet } from '../modules/characters/patronStanding.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import type { SetIconName } from '../ui/iconSet.ts';
+import { Icon } from '../ui/icons.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
-import { Chip, ListRow, RowList, Stepper, Switch } from '../ui/parts.tsx';
+import { ListRow, RowList, StackedButton, Stepper, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { PatronSheet } from './PatronSheet.tsx';
-import { RestSheetFoot } from './RestSheet.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
+import '../ui/TimeRow.css';
 import './GmPatronParts.css';
 
 /** The words of a reduced level on the pop-up's row and the sheet (84-N2, 84-N3): "Level 2 spells withheld", "Level 1: 1 a day". */
@@ -50,7 +48,7 @@ const setOf = (s: PatronStanding): StandingSet => ({ favoured: s.favoured, rolls
 type Who = { id: string; campaignId: string; name: string };
 
 /**
- * The GM's parts (84-N2, 84-N2b). `standing` is the pop-up's read, `saved` takes each standing the database gives back.
+ * The form (104-F7, Q24). `standing` is the pop-up's read, `saved` takes each standing the database gives back.
  * `slots`: the class's spells a day by level (index 0 is level 1), the normal counts on 84-N3.
  */
 export function GmPatronParts({
@@ -119,77 +117,80 @@ export function GmPatronParts({
   const levels = slots.map((normal, i) => ({ level: i + 1, normal })).filter((l) => l.normal > 0);
   const reducedOn = set.spellsADay.length > 0 || picked.reduced;
   const otherOn = set.other !== null || picked.other;
+  const attackWords = `−${set.rolls ?? 1} to attack`;
 
   return (
     <div className="gm-patron">
-      <div className={glowClass('gm-patron__favoured', 'favoured')}>
+      <div className={glowClass('gm-patron__box gm-patron__favoured', 'favoured')}>
         <Switch label={<b>Favoured</b>} on={set.favoured} favoured onChange={(on) => setFavoured(on)} />
       </div>
       {!set.favoured && (
         <>
-          <h3 className="gm-patron__section">Penalty</h3>
-          <div className="gm-patron__picks" role="group" aria-label="Penalty">
-            <Chip pressed={set.rolls !== null} className={glowClass('gm-patron__pick', 'rolls')} onClick={() => save({ rolls: set.rolls === null ? 1 : null }, 'rolls')}>
-              −X to rolls
-            </Chip>
-            <Chip
-              pressed={reducedOn}
-              className={glowClass('gm-patron__pick', 'reduced')}
-              onClick={() => {
-                if (reducedOn) {
-                  setPicked((p) => ({ ...p, reduced: false }));
-                  if (set.spellsADay.length > 0) save({ spellsADay: [] }, 'reduced');
-                } else {
-                  setPicked((p) => ({ ...p, reduced: true }));
-                  setReducing(true);
-                }
-              }}
-            >
-              Reduced spellcasting
-            </Chip>
-            <Chip
-              pressed={otherOn}
-              className={glowClass('gm-patron__pick', 'other')}
-              onClick={() => {
-                setPicked((p) => ({ ...p, other: !otherOn }));
-                if (otherOn && set.other !== null) save({ other: null }, 'other');
-              }}
-            >
-              Other
-            </Chip>
-          </div>
-          {(set.rolls !== null || reducedOn) && (
-            <RowList>
-              {set.rolls !== null && (
-                <div className={glowClass('gm-patron__row', 'rolls-step')}>
-                  <ListRow
-                    title="To rolls"
-                    control={
-                      <Stepper
-                        label="Penalty to rolls"
-                        value={set.rolls}
-                        min={1}
-                        max={99}
-                        figure={`−${set.rolls}`}
-                        onChange={(n) => save({ rolls: n }, 'rolls-step')}
-                        onLimit={(side) =>
-                          blocked.explain(side === 'min' ? 'The penalty is at least −1.' : 'The penalty is at most −99.', side === 'min' ? 'To drop it, tap −X to rolls.' : 'To make it lighter, tap −.', tappedButton())
-                        }
-                      />
-                    }
-                  />
-                </div>
-              )}
-              {reducedOn && (
-                <div className={glowClass('gm-patron__row', 'reduced-row')}>
-                  <ListRow title={reducedWords(set.spellsADay)} openLabel={`Reduced spellcasting: ${reducedWords(set.spellsADay)}`} onOpen={() => setReducing(true)} />
-                </div>
-              )}
-            </RowList>
-          )}
-          {otherOn && <WordsField id={`${ids}-other`} label="Other penalty" stored={set.other} onSave={(other) => save({ other }, 'other-words')} className={glowClass('gm-patron__field', 'other-words')} />}
-          <WordsField id={`${ids}-why`} label="Why (optional)" heading stored={set.why} onSave={(why) => save({ why }, 'why')} className={glowClass('gm-patron__field', 'why')} />
-          <WordsField id={`${ids}-atone`} label="To atone (optional)" heading stored={set.atone} onSave={(atone) => save({ atone }, 'atone')} className={glowClass('gm-patron__field', 'atone')} />
+          <section className="gm-patron__box">
+            <h3 className="gm-patron__label">Penalty</h3>
+            <div className="gm-patron__picks" role="group" aria-label="Penalty">
+              <Pick icon="rolling-dices" label={attackWords} pressed={set.rolls !== null} className={glowClass('gm-patron__pick', 'rolls')} onClick={() => save({ rolls: set.rolls === null ? 1 : null }, 'rolls')} />
+              <Pick
+                icon="crystal-shine"
+                label="Reduced spellcasting"
+                pressed={reducedOn}
+                className={glowClass('gm-patron__pick gm-patron__pick--spells', 'reduced')}
+                onClick={() => {
+                  if (reducedOn) {
+                    setPicked((p) => ({ ...p, reduced: false }));
+                    if (set.spellsADay.length > 0) save({ spellsADay: [] }, 'reduced');
+                  } else {
+                    setPicked((p) => ({ ...p, reduced: true }));
+                    setReducing(true);
+                  }
+                }}
+              />
+              <Pick
+                icon="quill-ink"
+                label="Other"
+                pressed={otherOn}
+                className={glowClass('gm-patron__pick gm-patron__pick--words', 'other')}
+                onClick={() => {
+                  setPicked((p) => ({ ...p, other: !otherOn }));
+                  if (otherOn && set.other !== null) save({ other: null }, 'other');
+                }}
+              />
+            </div>
+            {(set.rolls !== null || reducedOn) && (
+              <RowList>
+                {set.rolls !== null && (
+                  <div className={glowClass('gm-patron__row', 'rolls-step')}>
+                    <ListRow
+                      title="To attack"
+                      control={
+                        <div className="stepper-pill gm-patron__stepper">
+                          <Stepper
+                            label="Penalty to attack"
+                            value={set.rolls}
+                            min={1}
+                            max={99}
+                            figure={`−${set.rolls}`}
+                            onChange={(n) => save({ rolls: n }, 'rolls-step')}
+                            onLimit={(side) =>
+                              blocked.explain(side === 'min' ? 'The penalty is at least −1.' : 'The penalty is at most −99.', side === 'min' ? `To drop it, tap ${attackWords}.` : 'To make it lighter, tap −.', tappedButton())
+                            }
+                          />
+                        </div>
+                      }
+                    />
+                  </div>
+                )}
+                {reducedOn && (
+                  <div className={glowClass('gm-patron__row', 'reduced-row')}>
+                    <ListRow title={reducedWords(set.spellsADay)} openLabel={`Reduced spellcasting: ${reducedWords(set.spellsADay)}`} onOpen={() => setReducing(true)} />
+                  </div>
+                )}
+              </RowList>
+            )}
+            {otherOn && <WordsField id={`${ids}-other`} label="Other penalty" stored={set.other} onSave={(other) => save({ other }, 'other-words')} className={glowClass('gm-patron__field', 'other-words')} />}
+          </section>
+          <WordsField id={`${ids}-why`} label="Why" heading stored={set.why} onSave={(why) => save({ why }, 'why')} className={glowClass('gm-patron__field', 'why')} />
+          <WordsField id={`${ids}-atone`} label="To atone" heading stored={set.atone} onSave={(atone) => save({ atone }, 'atone')} className={glowClass('gm-patron__field', 'atone')} />
         </>
       )}
       {/* Its pop-ups keep their own form (CLAUDE.md, Things Claude gets wrong). */}
@@ -219,9 +220,19 @@ export function GmPatronParts({
   );
 }
 
+/** A penalty to pick (104-F7): its icon over its words, pressed while it holds. */
+function Pick({ icon, label, pressed, className, onClick }: { icon: SetIconName; label: string; pressed: boolean; className: string; onClick: () => void }) {
+  return (
+    <button type="button" className={className} aria-pressed={pressed} onClick={onClick}>
+      <Icon name={icon} size={24} />
+      <span>{label}</span>
+    </button>
+  );
+}
+
 /**
  * A line of the GM's words (Other, Why, To atone): saved as it is left (blur or Enter) when it changed; emptied, it
- * holds nothing. `heading`: its label is the section's heading over it (84-N2's "Why (optional)").
+ * holds nothing. `heading`: its label stands over it ("Why").
  */
 function WordsField({ id, label, heading = false, stored, onSave, className }: { id: string; label: string; heading?: boolean; stored: string | null; onSave: (words: string | null) => void; className: string }) {
   const [text, setText] = useState(stored ?? '');
@@ -240,11 +251,11 @@ function WordsField({ id, label, heading = false, stored, onSave, className }: {
   return (
     <div className={className}>
       {heading && (
-        <label htmlFor={id} className="gm-patron__section">
+        <label htmlFor={id} className="gm-patron__label">
           {label}
         </label>
       )}
-      {/* A box that grows with its words (two lines to start), so a long line wraps rather than hides (84-N2's atone). */}
+      {/* A box that grows with its words (two lines to start), so a long line wraps rather than hides (104-F7's To atone). */}
       <textarea
         ref={box}
         id={id}
@@ -287,34 +298,23 @@ export function ReducedSpellcastingSheet({
 }) {
   return (
     <Dialog label="Reduced spellcasting" onClose={onClose} largeTitle>
-      <div className="rest-sheet gm-patron__reduced">
-        <p className="rest-sheet__note">{`${who} can pray for this many spells a day until the GM lifts the penalty.`}</p>
+      <div className="gm-patron__reduced">
+        <p className="gm-patron__reduced-note">{`${who} can pray for this many spells a day until the GM lifts the penalty.`}</p>
         <RowList>
           {levels.map((l) => (
             <ListRow
               key={l.level}
-              title={<b className="rest-row__chosen">{`Level ${l.level}`}</b>}
+              title={<b className="gm-patron__reduced-level">{`Level ${l.level}`}</b>}
               sub={normallyLine(l.normal, l.count)}
               control={<Stepper label={`Level ${l.level} spells a day`} value={l.count} min={0} max={l.normal} onChange={(n) => onStep(l.level, n, l.normal)} onLimit={(side) => onLimit(l.level, side, l.normal)} />}
             />
           ))}
         </RowList>
-        <RestSheetFoot rules={null} buttons={[{ label: 'Done', icon: 'tick', onClick: onClose, primary: true }]} />
+        {/* The dialog's foot (`.dialog__actions`), so Done stays in view while the levels scroll (FX2-7). */}
+        <div className="gm-patron__reduced-foot dialog__actions">
+          <StackedButton icon="tick" label="Done" variant="primary" onClick={onClose} />
+        </div>
       </div>
     </Dialog>
-  );
-}
-
-/**
- * The patron's pop-up as the Magic tab opens it: the player's (MP-5), and on the GM's device with the GM's parts in its
- * `gm` slot (84-N2). `slots`: the class's spells a day by level.
- */
-export function PatronPopUp({ user, slots, ...sheet }: ComponentProps<typeof PatronSheet> & { user: CurrentUser; slots: readonly number[] }) {
-  const gm = isGm(user, sheet.character.campaignId);
-  return (
-    <PatronSheet
-      {...sheet}
-      {...(gm ? { gm: (standing: PatronStanding, saved: (s: PatronStanding) => void) => <GmPatronParts db={sheet.db} user={user} character={sheet.character} standing={standing} saved={saved} slots={slots} /> } : {})}
-    />
   );
 }

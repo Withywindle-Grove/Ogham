@@ -3,10 +3,10 @@
 // same rule (patches, the table's rows, the cap and the chance), that reader is used here, so the shared scenarios
 // (src/testing/scenarios/copySpell.scenario.ts) hold the database's own reading against the app's. The copies, checked by
 // the function-lineage check (#1546):
-// mirrors: private.entry_now from 20261228000030_mgt2_2140_copy_spell.sql
+// mirrors: private.entry_now from 20261230000110_mgt_2182_closed_patches_and_tables.sql
 // mirrors: private.choice_key_on from 20261228000030_mgt2_2140_copy_spell.sql
 // mirrors: private.spell_level_of from 20261228000030_mgt2_2140_copy_spell.sql
-// mirrors: private.copy_rules from 20261228000030_mgt2_2140_copy_spell.sql
+// mirrors: private.copy_rules from 20261230000110_mgt_2182_closed_patches_and_tables.sql
 // mirrors: private.is_spell_book from 20261228000030_mgt2_2140_copy_spell.sql
 // mirrors: public.copy_spell from 20261228000030_mgt2_2140_copy_spell.sql
 import { bookCapAt, copyChanceOf, spellBookRuleOf, SPELL_BOOKS_RULE_KEY, type SpellBookRule } from '../../modules/characters/spellBookRule.ts';
@@ -14,11 +14,14 @@ import { characterListId } from '../../modules/characters/spellListPick.ts';
 import { heldSpellsOf, scrollCopyOf } from '../../modules/library/magicTabFields.ts';
 import { mergeOver, specParts } from '../../modules/library/optionGate.ts';
 import type { Choices } from '../../modules/library/options.ts';
-import { patchHeads, playerFacingEntry } from '../../modules/library/packFile.ts';
+import { patchHeads } from '../../modules/library/packFile.ts';
 import { applyPatches, readPatches } from '../../modules/library/patches.ts';
 import { extendsOption, madeChoice } from '../../modules/library/renamedChoices.ts';
 import type { RuleGroup } from '../../modules/library/ruleGroups.ts';
+import { isRumoursTable } from '../../modules/library/rumours.ts';
+import { ofKindByRef } from '../../modules/library/stack.ts';
 import { optionOn } from './inventory.ts';
+import { playerFacingIn } from './library.ts';
 
 type Row = Record<string, unknown>;
 type Tag = { type: string; level: string; requestId: string } | null;
@@ -26,7 +29,7 @@ type Answer = { data: unknown; error: { message: string; code?: string } | null 
 
 /** What a copy needs of the stand-in around it. */
 export interface CopyHost {
-  tables: Record<'actors' | 'spell_books' | 'spell_failures' | 'inventory_lines' | 'campaigns' | 'campaign_packs' | 'packs' | 'library_entries', Row[]>;
+  tables: Record<'actors' | 'spell_books' | 'spell_failures' | 'inventory_lines' | 'campaigns' | 'campaign_packs' | 'packs' | 'library_entries' | 'library_entry_secrets', Row[]>;
   log: (table: 'spell_books' | 'spell_failures' | 'inventory_lines', before: Row | null, after: Row | null, tag: Tag) => void;
   newId: (kind: string) => string;
   mayPlay: (campaign: unknown, actor: unknown) => boolean;
@@ -77,7 +80,7 @@ export function copySpellIn(host: CopyHost) {
     }
     const packs = stack(campaign).map((cp) => ({ packId: String(cp.pack_id), name: '' }));
     const entry = { kind, packEntryId: String(ref), data };
-    const patches = readPatches(entriesOf(campaign, 'patch').filter((p) => playerFacingEntry('patch', p.data) && patchHeads(p.data.change).some((h) => fields.includes(h))), packs).filter((p) => p.match.kind === kind);
+    const patches = readPatches(entriesOf(campaign, 'patch').filter((p) => patchHeads(p.data.change).some((h) => fields.includes(h)) && playerFacingIn(tables, { kind: 'patch', pack_id: p.packId, data: p.data }, (c) => c === campaign)), packs).filter((p) => p.match.kind === kind);
     const read = patches.map((patch) => ({ patch, on: keyOn(campaign, patch.byOption) }));
     if (read.some(({ patch, on }) => on !== false && (on === null || patch.changes.some((c) => c.change.kind !== 'set')) && (patch.match.ids === null || patch.match.ids.includes(entry.packEntryId)))) sure = false;
     const made = read.filter(({ on }) => on === true).map(({ patch }) => ({ ...patch, changes: patch.changes.filter((c) => c.change.kind === 'set') }));
@@ -97,7 +100,9 @@ export function copySpellIn(host: CopyHost) {
     const picks = (tables.campaigns.find((c) => c.id === campaign)?.settings as Row | undefined)?.ruleGroups;
     const offers = entriesOf(campaign, 'option').filter((o) => words(o.data.ruleKey) === SPELL_BOOKS_RULE_KEY && !words(o.data.extends));
     const option = offers.find((o) => isObject(picks) && picks[SPELL_BOOKS_RULE_KEY] === o.packId) ?? offers[0];
-    const all = [...entriesOf(campaign, 'option'), ...entriesOf(campaign, 'table')];
+    // The tables that players are sent, no other (the read rule of library_entries).
+    const open = entriesOf(campaign, 'table').filter((t) => t.data.gmOnly === false && !isRumoursTable(t.data));
+    const all = [...entriesOf(campaign, 'option'), ...open];
     if (!option) return spellBookRuleOf({ ruleGroups: [], all });
     if ('requires' in option.data || 'part' in option.data) return null;
     // Read through a rename, as private.campaign_choices and private.replaces_of do.
@@ -107,8 +112,13 @@ export function copySpellIn(host: CopyHost) {
     const known = [option, ...extending].flatMap((o) => listOf(o.data.choices)).filter(isObject).map((c) => c.id);
     const choiceId = String((known.includes(stored) ? stored : (option.data.default ?? known[0])) ?? '');
     // A choice that an add-on gives keeps its table in the add-on: the database reads no roll and no cap of it.
-    const ofBase = listOf(option.data.choices).some((c) => isObject(c) && c.id === choiceId);
-    if (!ofBase && choiceId.split(/[-_\s]+/).includes('advanced')) return null;
+    // So it does of a table that is closed, missing or changed by an option: one answer for the three.
+    const choice = listOf(option.data.choices).filter(isObject).find((c) => c.id === choiceId);
+    if (choiceId.toLowerCase().split(/[-_\s]+/).includes('advanced')) {
+      const table = choice && ofKindByRef(open.filter((t) => t.packId === option.packId), 'table', choice.tableId)?.data;
+      const moves = Object.values(isObject(table?.byOption) ? table.byOption : {}).some((over) => isObject(over) && ('rows' in over || 'columns' in over));
+      if (!table || moves) return null;
+    }
     const winner = { source: { packId: option.packId }, rule: { id: option.packEntryId }, choiceId } as RuleGroup['winner'];
     return spellBookRuleOf({ ruleGroups: [{ ruleKey: SPELL_BOOKS_RULE_KEY, topic: '', offers: [winner], winner, picked: false }], all });
   };

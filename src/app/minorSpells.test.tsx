@@ -86,6 +86,16 @@ describe('a class given known by a patch (pp-13)', () => {
     expect(hasSpells({ klass: patched().data, filled } as never, { prepared: [] }, 1)).toBe(false);
   });
 
+  // Purpose (#1998, mgt-66; mg-54): the same picks from a list of the class's own are powers, and that class has the tab
+  // from its first pick; the caster of minor spells beside it has none at any level.
+  it('has no Magic tab where the same class with a list of its own has one', () => {
+    const minor = patched({ byLevel: [{ level: 2, count: 2 }], listLevel: 0, listId: 'reed-charms' }).data;
+    const powers = { ...minor, spellcasting: { ...(minor.spellcasting as object), listId: 'reed-charms' } };
+    const tab = (klass: Record<string, unknown>) => [1, 2].map((level) => hasSpells({ klass, filled: {} } as never, { prepared: [] }, level));
+    expect(tab(minor)).toEqual([false, false]);
+    expect(tab(powers)).toEqual([false, true]);
+  });
+
   // Purpose: no casting status, even when the patch also writes gear that stops casting: the class has nothing to stop.
   it('gets no casting status from gear', () => {
     const blocked = patched({ byLevel: [{ level: 1, count: 2 }], listLevel: 0, listId: 'reed-charms' });

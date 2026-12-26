@@ -1,8 +1,7 @@
 // What a spell does in play (loop 9d, SE-2, #1003; docs/specs/magic-tab-spell-effects.md, The readers; mt-7, mt-8,
 // mt-19, mt-30; 07 spells' `targets` and `cumulative`). Pure readers of a spell's pack entry, by the way it is cast:
-// the facts of its sheet's "What it does in play", whether a cast asks "on whom?", and whether a second casting on a
-// target renews or adds. Their readers: the spell's sheet (84-F1), "on whom?" (84-F2), the cast's toast and the GM's
-// log line. A fact the pack does not give is left out, never guessed.
+// whom it reaches and what it puts on them, whether a cast asks "on whom?", and whether a second casting on a target
+// renews or adds. A fact the pack does not give is left out, never guessed.
 import { forClass } from '../characters/firstSpells.ts';
 import { inUnit, type TimeUnits } from './clock.ts';
 import { readDuration } from './effects.ts';
@@ -44,8 +43,8 @@ function readTargets(value: unknown): SpellTargets | null {
 }
 
 /** A length in words, from what `readDuration` makes of it. */
-function lengthOf(duration: unknown, units: TimeUnits, level: number): string | null {
-  const lasting = readDuration(duration, units, level);
+function lengthOf(duration: unknown, units: TimeUnits, level: number, spellLevel: number): string | null {
+  const lasting = readDuration(duration, units, level, spellLevel);
   if (!lasting) return null;
   switch (lasting.kind) {
     case 'timed': {
@@ -81,6 +80,8 @@ export function spellInPlay(
   conditions: readonly Condition[],
   units: TimeUnits,
   reversed = false,
+  /** The level it is cast at, for a length that goes by it. */
+  spellLevel = 1,
 ): SpellInPlay {
   const form = reversed && isRecord(spell.reversed) ? spell.reversed : {};
   const field = (key: string) => forClass(key in form ? form[key] : spell[key], keys);
@@ -92,25 +93,11 @@ export function spellInPlay(
   return {
     targets: readTargets(field('targets')),
     condition: found ? { id: found.id, name: found.name, stacks: found.stacks, levels: found.levels } : null,
-    length: lengthOf(duration, units, level),
+    length: lengthOf(duration, units, level, spellLevel),
     saves: Array.isArray(saves) ? saves.map(text).filter(Boolean) : [],
     concentration: field('concentration') === true || duration === 'concentration',
     cumulative: typeof cumulative === 'boolean' ? cumulative : null,
   };
-}
-
-/**
- * The sheet's "What it does in play" line (84-F1): Targets, Puts on (the condition and its length), Concentration and
- * Cumulative, each only where the pack gives it. A length without a condition puts nothing on, so it is not a fact here
- * (the sheet's Duration already says it).
- */
-export function inPlayFacts(play: SpellInPlay): { label: string; text: string }[] {
-  const facts: { label: string; text: string }[] = [];
-  if (play.targets) facts.push({ label: 'Targets', text: play.targets.kind === 'self' ? 'you alone' : play.targets.words });
-  if (play.condition) facts.push({ label: 'Puts on', text: [play.condition.name, play.length].filter(Boolean).join(', ') });
-  if (play.concentration) facts.push({ label: 'Concentration', text: 'yes' });
-  if (play.cumulative !== null) facts.push({ label: 'Cumulative', text: play.cumulative ? 'yes: a second casting adds' : 'no: a second casting does not add' });
-  return facts;
 }
 
 /** How long a cast's status lasts, as `character.castSpell` sends it: a timer with the figures it came from, a rest, or neither. */

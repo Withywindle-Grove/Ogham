@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { BookDetailPopUp, countedName, type BookDetail } from './BookDetail.tsx';
 import { StatLine } from './StatBlock.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import './CreatureBox.css';
 
 /** The words in the box: "Tide crab ×2 – A clicking shore scavenger." and the stat line, a person's from the block they use. */
@@ -15,7 +16,7 @@ export function CreatureWords({ detail, name, count }: { detail: BookDetail | un
     <>
       <span>
         <strong>{countedName(name, count)}</strong>
-        {said && <em>{` – ${said}`}</em>}
+        {said && <em>{` – ${plainLinks(said)}`}</em>}
       </span>
       <StatLine figures={(uses === undefined ? detail?.shown : uses?.shown)?.line ?? []} />
     </>

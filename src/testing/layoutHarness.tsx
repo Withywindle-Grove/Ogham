@@ -79,7 +79,13 @@ import { applyTextSize, getTextSize } from '../ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';
 import { BOOK_PLACES, LONG_HITS, markPlace, withHeldMagic, withTraps } from './bookPlaces.ts';
 import { createFakeDb } from './fakeDb.ts';
+import { addArcana } from './layoutArcana.ts';
+import { addMagicPage } from './layoutMagicPage.ts';
+import { addPatronPage } from './layoutPatronPage.ts';
+import { addPowers } from './layoutPowers.ts';
+import { addSpellLevels } from './layoutSpellLevels.ts';
 import { addSetting } from './layoutSetting.ts';
+import { addWhoItGoesOn } from './layoutWhoItGoesOn.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
 import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
@@ -727,7 +733,8 @@ if (magicFlag === '1' || magicFlag === 'empty') {
                 { p: 'The same spell may be held twice. It then fills two places.' },
                 { lead: 'When', text: 'After a night’s rest with no alarm' },
                 { lead: 'Needs', text: 'The spell book, and light to read by' },
-                { list: ['A lost book. The spells that are held stay until they are cast. No new ones are read.', 'A two-way spell. The witch chooses its turn when they read it.'] },
+                { lead: 'A lost book.', text: 'The spells that are held stay until they are cast. No new ones are read.' },
+                { lead: 'A two-way spell.', text: 'The witch chooses its turn when they read it.' },
                 { h: 'Praying for spells' },
                 { p: 'A Warden prays at first light, with a lit lamp and wet hands. The prayer takes one turn for each circle of prayers the Warden holds.' },
                 { lead: 'Needs', text: 'A flame and open water' },
@@ -742,6 +749,7 @@ if (magicFlag === '1' || magicFlag === 'empty') {
                 { p: 'The second spell waits until the first one is over.' },
                 { h: 'Spell books' },
                 { p: 'A book holds as many spells as its pages allow.' },
+                { list: ['A wet page is a lost spell.', 'A dry one may be read again.'] },
                 ...(messy
                   ? [
                       { h: 'Lanterns, wards and the turning of the restless dead who walk below the drowned abbey at the year’s end' },
@@ -799,6 +807,13 @@ if (magicFlag === '1' || magicFlag === 'empty') {
             why: 'Left the shrine burning.', atone: 'Rekindle the shrine lamp at Saltmere, and keep a night’s vigil beside the drowned abbey’s last bell.',
           });
         }
+        // The GM's form at its limits (#2137), with &patron=harsh: −99, every level withheld, long words that cannot break.
+        if (new URLSearchParams(window.location.search).get('patron') === 'harsh') {
+          const long = `Lampblackenedwardenhoodofthedrownedabbeybellsandtheirkeepers, ${'and carry the lamp round the marsh again '.repeat(8)}999 times.`;
+          world.tables.patron_standings.push({
+            actor_id: wren, campaign_id: campaign, favoured: false, since: 0, rolls: 99, spells_a_day: [1, 2, 3].map((level) => ({ level, count: 0 })), other: long, why: long, atone: long,
+          });
+        }
         // The patron's whole entry (loop 9a, RC-8 #986; 84-N4), with &patronEntry=1 too: the saint's title, depiction,
         // holy symbol, garb by tier, strictures, prayer, two swapped spells and a mark, in the pack's words; no source of
         // its own, so the source line names the pack. Invented words.
@@ -815,6 +830,9 @@ if (magicFlag === '1' || magicFlag === 'empty') {
             marks: [{ atSpellLevel: 1, text: 'Your eyes catch the light like a cat’s.' }],
           });
         }
+        // The patron's page (#2136), with &patronPage=1, long or empty too: layoutPatronPage.ts.
+        const patronPageFlag = new URLSearchParams(window.location.search).get('patronPage');
+        if (patronPageFlag) addPatronPage(world, patronPageFlag, wrenRow);
       }
       world.tables.library_entries.push({ id: 'entry-fen-glow-tab', pack_id: 'pack-fen', kind: 'lightType', pack_entry_id: 'fen-glow', name: 'Fen glow', data: { id: 'fen-glow', name: 'Fen glow', duration: 6, unit: 'turn', warnAt: 1 } });
       const now = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
@@ -855,8 +873,19 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         (world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] }).levels[0]!.spells.push('frog-song', 'heron-hush', 'moss-mote', 'eel-ward', 'fog-bell');
         row.prepared = [...Array.from({ length: 999 }, () => ({ spell: 'glimmer', level: 1 })), { spell: 'mire-grip', level: 1 }, ...extra.map((spell) => ({ spell, level: 1 })), { spell: 'long-lantern', level: 2 }];
       }
+      // The levels of Memorise and Pray (#2138), with &levels=two, pray, six or messy too: layoutSpellLevels.ts.
+      const levelsFlag = new URLSearchParams(window.location.search).get('levels');
+      if (levelsFlag) addSpellLevels(world, levelsFlag, wrenRow);
     }
   }
+  // The Magic tab's page (MGT6, #2141; 104-A1 to A7, Q1 to Q5), with &magicPage=… beside &embers=… and &magicTab=1:
+  // layoutMagicPage.ts.
+  const search = new URLSearchParams(window.location.search);
+  if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('magicPage')) addMagicPage(world, search, wrenRow);
+  // Arcana and Divinity (MGT11, #2142; 104-E1 to E8, Q12 to Q15), with &arcana=… too: layoutArcana.ts.
+  if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('arcana')) addArcana(world, search);
+  // A class with powers and no spell slots (#1998; 104-A8, Q17), with &powers=… too: layoutPowers.ts.
+  if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('powers')) addPowers(world, search.get('powers')!, wrenRow);
   // The spell books (MGT9 #998; page 104, 104-D1 to D4, Q9), only with ?magic=1&embers=arcane&magicTab=1&books=…: 1, 2,
   // 3 or 8 books; lost, the first of two lost and the second destroyed with &both=1; long, a name of 80 letters and a
   // spell's of 78; many, a book of 40 spells; 0, no book; blank, a book with no spells. The rule is standard books (as many spells a level as a day's), or with
@@ -878,17 +907,17 @@ if (magicFlag === '1' || magicFlag === 'empty') {
     world.tables.library_entries.push({
       id: 'entry-fen-books', pack_id: 'pack-fen', kind: 'option', pack_entry_id: 'fen-books', name: 'Book learning',
       data: {
-        id: 'fen-books', name: 'Book learning', ruleKey: 'spell-books', default: bookRule === '999' ? 'advanced-books' : bookRule === 'none' ? 'off' : 'standard',
+        id: 'fen-books', name: 'Book learning', ruleKey: 'spell-books', default: bookRule === '999' || bookRule === 'roll' ? 'advanced-books' : bookRule === 'none' ? 'off' : 'standard',
         choices: [{ id: 'standard', name: 'Standard books' }, { id: 'advanced-books', name: 'Advanced books', tableId: 'fen-book-learning', ability: 'STR', chanceColumn: 'Copy chance', capColumn: 'Spells a level' }, { id: 'off', name: 'No limit' }],
       },
     });
     world.tables.library_entries.push({
       id: 'entry-fen-book-learning', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'fen-book-learning', name: 'Book learning',
       // Open to players, as a pack marks it: without the mark the table is the GM's, and a book shows no count.
-      data: { id: 'fen-book-learning', name: 'Book learning', gmOnly: false, columns: ['Copy chance', 'Spells a level'], rows: [{ key: '3-18', values: ['50%', '999'] }] },
+      data: { id: 'fen-book-learning', name: 'Book learning', gmOnly: false, columns: ['Copy chance', 'Spells a level'], rows: [{ key: '3-18', values: bookRule === 'roll' ? ['65%', '3'] : ['50%', '999'] }] },
     });
     // The limit is read by STR: the River rules, on top of the stack, name two scores, STR and DEX.
-    if (bookRule === '999') wrenRow.creation = { ...(wrenRow.creation as object | null), scores: { STR: 9, DEX: 9 } };
+    if (bookRule === '999' || bookRule === 'roll') wrenRow.creation = { ...(wrenRow.creation as object | null), scores: { STR: 9, DEX: 9 } };
     const ledger = { name: 'Mossy ledger', spells: ['fen-hush', 'marsh-light', 'reed-wall', 'mud-grip'] };
     const folio = { name: 'Grey folio', spells: ['fen-hush', 'quiet-reeds'] };
     const eel = { name: 'Eel-skin book', spells: ['fen-hush', 'water-fog'] };
@@ -908,6 +937,45 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       world.tables.spell_books.push({ id: `book-${i + 1}`, campaign_id: campaign, actor_id: wren, name, state, spells, place: i + 1, undone: false, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z' }),
     );
     wrenRow.spell_book = [...new Set(shown.flatMap((b) => b.spells))];
+    // Copy a spell (MGT10 #999; page 104, 104-D6 to D10, Q10, Q11), with &copy=… too: 1, a scroll and a book in Wren's
+    // pack with a spell of each kind of grey plus, and an unidentified scroll that no list shows; long, a scroll and a
+    // spell of 80 letters; many, a book of 40 spells; 0, only the unidentified scroll; downtime, a copy takes downtime.
+    // The chance is 65% by STR, and three spells a level fit in a book, with &bookRule=roll. Invented names.
+    const copyFlag = new URLSearchParams(window.location.search).get('copy');
+    if (copyFlag) {
+      const longSpell = 'The word that calls the grey heron over the black water of the drowned abbey fen';
+      spell('heron-word', 'Word of the heron', { range: 'yourself', duration: '3 turns' });
+      spell('heron-sight', 'Heron sight', { range: 'yourself', duration: '1 hour' });
+      spell('stone-tongue', 'Stone tongue', { range: '10 paces', duration: '1 turn' });
+      spell('fen-spark', 'Spark of the fen', { range: '10 paces', duration: 'instant' });
+      spell('moth-call', 'Moth call', { range: '10 paces', duration: '1 turn' });
+      spell('saint-word', 'The saint’s word', { range: 'touch', duration: 'instant' });
+      if (copyFlag === 'long') spell('heron-long', longSpell, { range: 'everyone who stands within sight of the lantern', duration: '6 turns, and 1 turn more for each level of the caster' });
+      const verses = Array.from({ length: 40 }, (_, i) => `copy-verse-${i + 1}`);
+      if (copyFlag === 'many') verses.forEach((id, i) => spell(id, `Reed verse ${i + 1}`, { range: '30 paces', duration: '1 turn' }));
+      lore.levels[0]!.spells.push('heron-word', 'fen-spark', 'moth-call', ...(copyFlag === 'long' ? ['heron-long'] : []), ...(copyFlag === 'many' ? verses : []));
+      lore.levels[1]!.spells.push('heron-sight');
+      lore.levels.push({ level: 9, spells: ['stone-tongue'] });
+      (world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting.scrollCopy = {
+        onFailure: 'never', ...(copyFlag === 'downtime' ? { when: 'downtime' } : {}),
+        note: bookRule === 'roll' || bookRule === '999'
+          ? 'Roll d100. If the roll is your chance or lower, the spell is yours and goes into the book. If it is higher, the words will not hold, and you can never learn this spell.'
+          : 'Write the words into the book by lamplight. The scroll crumbles when the last word is dry.',
+      };
+      const thing = (id: string, name: string, category: string, spells: string[], more: Record<string, unknown> = {}) =>
+        world.tables.inventory_lines.push({ id: `line-${id}`, campaign_id: campaign, actor_id: wren, location_id: null, name, category, qty: 1, stack: 1, approval: 'approved', identified: true, item_data: { id, name, category, spells }, source_entry_id: null, version: 1, ...more });
+      if (copyFlag === 'long') thing('heron-scroll', 'Scroll of the grey heron that stands in the black water below the drowned abbey', 'scroll', ['heron-long', 'heron-word']);
+      else if (copyFlag === 'many') thing('verse-book', 'Book of reed verses', 'book', verses);
+      else if (copyFlag !== '0') {
+        thing('heron-scroll', 'Scroll of the heron', 'scroll', ['heron-word', 'heron-sight']);
+        thing('eel-book', 'Eel-skin notes', 'book', ['quiet-reeds', 'fen-spark', 'moth-call', 'stone-tongue', 'saint-word']);
+      }
+      thing('damp-scroll', 'Damp scroll', 'scroll', ['heron-sight'], { identified: false });
+      const failed = (spellId: string, again: number | null) =>
+        world.tables.spell_failures.push({ id: `failure-${spellId}`, campaign_id: campaign, actor_id: wren, spell: spellId, again_at_level: again, undone: false, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z' });
+      failed('fen-spark', null);
+      failed('moth-call', 14);
+    }
   }
   // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
   // from the whole class list (no book), each spell its own row. 999: level 1 holds 999 spells, Glimmer chosen twice
@@ -1039,7 +1107,13 @@ if (new URLSearchParams(window.location.search).get('alignments') === '1') {
   });
 }
 const ash = world.addCharacter(campaign, 'Ash', { ownerId: gm });
-const line = (id: string, actorId: string | null, name: string, extra: Record<string, unknown> = {}) =>
+// Who a spell's effect goes on (MGT7, #1005; 104-H1 to H3, Q22, Q23), only with ?magic=1&magicTab=1&magicPage=…&who=…:
+// layoutWhoItGoesOn.ts, after the campaign's own people, whom it puts away.
+{
+  const search = new URLSearchParams(window.location.search);
+  if (search.get('magicPage') && search.get('who')) addWhoItGoesOn(world, search, world.tables.actors.find((a) => a.id === wren)!, sam);
+}
+const line =(id: string, actorId: string | null, name: string, extra: Record<string, unknown> = {}) =>
   world.tables.inventory_lines.push({
     id,
     campaign_id: campaign,
@@ -4233,6 +4307,10 @@ if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchPara
 }
 
 if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') world.failTable('place_row_shows', 'Failed to fetch');
+
+// &unread=party|lines|linesSlow|standing (review of PR 2182; layoutUnread.ts).
+const unreadFlag = new URLSearchParams(window.location.search).get('unread');
+if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag);
 
 // &stillShown=1|many (#2083; layoutStillShown.ts).
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');

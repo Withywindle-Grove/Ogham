@@ -4,7 +4,7 @@
 // exceptions, and each campaign can have its own homebrew pack. Every change here is logged in the campaign.
 import { readSourceTitles, type SourceTitles } from './sourceTitles.ts';
 import { readStatBlockLayout, type StatBlockLayout } from './statBlockLayout.ts';
-import { storedGroups, storedParts } from './storedLists.ts';
+import { storedDowntime, storedGroups, storedParts } from './storedLists.ts';
 import { storedPrefers } from './supplementList.ts';
 import { requiredIds } from './libraryList.ts';
 import type { SupplementGroup } from './supplementGroups.ts';
@@ -64,6 +64,8 @@ export interface CampaignPack {
   parts?: SupplementPart[];
   /** The pack's groups (sp-10, sp-11), when its file has a `groups` list: the campaign allows a pick-many group's members one by one. */
   groups?: SupplementGroup[];
+  /** The pack's `downtime` section (07, Downtime; storedLists.ts), when its file has one: its activities (magicLists.ts). */
+  downtime?: Record<string, unknown>;
   /** The setting a supplement or add-on was written for (`meta.prefers`, sp-9, else the first pack it `requires`): a pack id, words only ("Written for …"); absent without one. */
   prefers?: string;
   /** The packs it needs (`meta.requires`, by meta id): an add-on's setting; absent for a pack that needs none. */
@@ -114,11 +116,12 @@ const shortNameOf = (meta: unknown): string | null => {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 };
 
-/** A pack's stored `parts` and `groups` (storedLists.ts), each only when its file has one. */
-const listsOf = (meta: unknown): { parts?: SupplementPart[]; groups?: SupplementGroup[] } => {
+/** A pack's stored `parts`, `groups` and `downtime` (storedLists.ts), each only when its file has one. */
+const listsOf = (meta: unknown): Pick<CampaignPack, 'parts' | 'groups' | 'downtime'> => {
   const parts = storedParts(meta);
   const groups = storedGroups(meta);
-  return { ...(parts ? { parts } : {}), ...(groups ? { groups } : {}) };
+  const downtime = storedDowntime(meta);
+  return { ...(parts ? { parts } : {}), ...(groups ? { groups } : {}), ...(downtime ? { downtime } : {}) };
 };
 
 /** The setting rules attached to a campaign, top of the stack first. Null if they couldn't be loaded. */

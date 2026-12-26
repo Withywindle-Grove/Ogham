@@ -1,35 +1,109 @@
-/* The GM's parts of the patron's pop-up (loop 9b, MP-6 #994; 84-N2, 84-N2b, 84-N3), at the larger reading size
-   (mt-35): "Favoured" and its switch one row, the whole row the target; Penalty, Why (optional) and To atone (optional)
-   as small-capital section heads over a rule, as 84-N2 draws them; the three picks wrap, 8 px apart; the fields the
-   whole width. */
+/* The GM's form for a patron's standing (GmPatronParts.tsx; page 104, frames 104-F7 and Q24): raised boxes for the
+   switch and the penalty, small-capitals labels, three equal picks, the words' fields the whole width. Tokens only. */
 .gm-patron {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-inline-size: 0;
+}
+
+.gm-patron__box {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-raised);
 }
 
 .gm-patron__favoured > .switch {
   inline-size: 100%;
 }
 
-.gm-patron__section {
+.gm-patron__label {
   display: block;
-  margin: var(--space-3) 0 0;
-  padding-block-end: var(--space-1);
-  border-block-end: var(--line-hair) solid var(--rule);
-  color: var(--muted);
-  font-size: var(--text-14);
-  font-weight: 400;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-book-descriptor);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-descriptor);
+  line-height: var(--line-heading);
 }
 
 .gm-patron__picks {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
+  /* Nearly the box's whole width, as drawn: "spellcasting" stays one word in larger text on a phone. */
+  margin: var(--space-3) calc(-1 * var(--space-2)) var(--space-2);
+}
+
+.gm-patron__pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: var(--spell-level-tile);
+  padding: var(--space-2) 0;
+  border: var(--line-selected) solid transparent;
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-14);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+  cursor: pointer;
+}
+
+.gm-patron__pick > span {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.gm-patron__pick[aria-pressed='true'] {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+  box-shadow: none;
+}
+
+.gm-patron__pick--spells > .icon {
+  color: var(--info);
+}
+
+.gm-patron__pick--words > .icon {
+  color: var(--accent);
+}
+
+/* The rows under the picks: the box ends the last one. */
+.gm-patron__row:last-child > .list-row {
+  border-block-end: 0;
+}
+
+/* One size with the switch's name, over creation's larger row title (creation.css). */
+.gm-patron .gm-patron__box .gm-patron__row > .list-row .list-row__title {
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-name);
+  overflow-wrap: anywhere;
+}
+
+/* A row that opens has this room inside its own button; twice, it left an empty band under the last row (104-F7). */
+.gm-patron__row > .list-row--control {
+  padding-block: var(--space-2);
+}
+
+.gm-patron__stepper > .stepper {
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+}
+
+.gm-patron__stepper .stepper__step {
+  background: none;
+}
+
+.gm-patron__stepper .stepper__value {
+  color: var(--accent);
 }
 
 .gm-patron__field {
@@ -41,15 +115,48 @@
 .gm-patron__input {
   inline-size: 100%;
   box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
   font: inherit;
   font-size: var(--text-16);
-  /* Grows with its words (84-N2): `field-sizing` where the browser has it, else WordsField sets the height from its
+  /* Grows with its words (104-F7): `field-sizing` where the browser has it, else WordsField sets the height from its
      words (review of PR 1320, nit 4). No grip: the frame draws none. */
   resize: none;
   field-sizing: content;
   min-block-size: var(--tap);
 }
 
-.gm-patron .list-row__title {
-  overflow-wrap: anywhere;
+/* Reduced spellcasting (84-N3): its lines at the larger reading size (mt-35), then Done at the right, 56 px high. The foot
+   is the dialog's own (`.dialog__actions`), but keeps its row, never the dialog's stacked column. */
+.gm-patron__reduced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.gm-patron__reduced .list-row__sub,
+.gm-patron__reduced-note {
+  font-size: var(--text-16);
+}
+
+.gm-patron__reduced-note {
+  margin: 0;
+  color: var(--ink);
+}
+
+.gm-patron__reduced-level {
+  font-weight: var(--weight-book-name);
+}
+
+.gm-patron__reduced > .gm-patron__reduced-foot.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.gm-patron__reduced-foot > .stacked-button {
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-16);
 }

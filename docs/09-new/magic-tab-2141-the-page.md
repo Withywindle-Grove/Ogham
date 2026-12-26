@@ -1,0 +1,7 @@
+- 2026-12-25 — [ui] #2141: the Magic tab is the portrait and one row of tiles, then every prepared spell in one list (page 104, 104-A1 to A7, Q1 to Q5; MGT6). Gone from it: the chip and class line, In memory today, Spell save, Running now, the level headings and folds, Magic rules and Spell lists as buttons — mgt-1 to mgt-5, mgt-22, mgt-44, mgt-72.
+- 2026-12-25 — [ui] Two tiles of the old page stay under the row until their own tickets: Next rest for a class with no casting kind (#2145) and Turn the undead (#2142). Technical, Claude's — Page 104 draws no place for them yet, and a class must not lose its way to choose spells or to turn.
+- 2026-12-25 — [ui] A withheld row's line says who withholds it, and withheld is said before none left. Cast's unavailable look (104-B3) joins the approved list — A grey row whose ember still glows must say why without a tap.
+- 2026-12-25 — [ui] On a phone, embers past five stand under the row's words, and names are 16 px — At 375 px a "×999" beside Cast leaves a long name no room.
+- 2026-12-25 — [ui] The washed tile's icon has three tones of its own (`--washed-arcane`, `--washed-divine`, `--washed-disfavour`) — The plain tones fall under 3:1 on their own wash.
+- 2026-12-25 — [ui] `book-open`, from the set already in use, is the Spellcasting tile's icon — 104-A1 draws an open book, and the bare open book stays the mark that opens a rule.
+- 2026-12-25 — [words] The rows' line joins its parts with commas where page 104 draws middle dots — Words rule 11.

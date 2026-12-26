@@ -1,0 +1,170 @@
+/* Copy a spell (CopySpell.tsx; page 104, frames 104-D1, D6, D7, D9, D10, Q9 to Q11). The list stands on the spell books'
+   own boxes (SpellBookSheet.css). Tokens only. */
+
+/* The tile under the shorter column of books (mgt-65). */
+.copy-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-block-size: calc(2 * var(--tap));
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+  cursor: pointer;
+}
+
+.copy-tile > .icon {
+  color: var(--info);
+}
+
+.dialog:has(> .dialog__head > .dialog__lead > .spell-books.spell-books--copy) {
+  max-inline-size: var(--copy-list-width);
+}
+
+.copy-list__again {
+  margin-block-start: var(--space-3);
+}
+
+/* A spell and its plus: one line over both. */
+.copy-row {
+  display: flex;
+  align-items: center;
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.copy-row > .spell-book__spell {
+  flex: 1;
+  min-inline-size: 0;
+  border: 0;
+}
+
+.copy-row__plus {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* Not to be copied now: the spell keeps its place, grey, and its plus says why (hard rule 10; 104-D6). */
+.copy-row--blocked .spell-book__spell-name {
+  color: var(--muted);
+  font-weight: var(--weight-book-text);
+}
+
+.copy-row--blocked > .spell-book__spell > .icon {
+  color: var(--muted);
+}
+
+.copy-row--blocked > .copy-row__plus {
+  color: var(--control);
+}
+
+.spell-book__line.copy-row__failed {
+  color: var(--danger);
+  font-weight: var(--weight-book-name);
+}
+
+/* The roll (104-D7). */
+.dialog:has(> .copy-books) {
+  inline-size: 100%;
+  max-inline-size: var(--copy-roll-width);
+}
+
+.copy-books {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-2);
+}
+
+.copy-book {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  inline-size: var(--copy-book-width);
+  padding: var(--space-3) var(--space-2);
+  border: var(--line-selected) solid transparent;
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+  cursor: pointer;
+}
+
+.copy-book > img {
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.copy-book[aria-pressed='true'] {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+}
+
+.copy-book__name {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.copy-book--full {
+  color: var(--muted);
+}
+
+.copy-book--full > .copy-book__name {
+  font-weight: var(--weight-book-text);
+}
+
+.copy-book--full > img {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+/* Failed and Copied touch, in one frame (mgt-58; the one exception to 8 px between two buttons). */
+.dialog__actions.copy-answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+}
+
+.copy-answers > .stacked-button {
+  min-inline-size: 0;
+  min-block-size: var(--tap-hp);
+}
+
+.copy-answers > :first-child {
+  border-inline-end: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.copy-answers > :last-child {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+@media (max-width: 599px) {
+  .copy-book {
+    inline-size: var(--copy-book-width-phone);
+    padding: var(--space-2) var(--space-1);
+  }
+}

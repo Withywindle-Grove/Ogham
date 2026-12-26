@@ -1,7 +1,7 @@
 // Spellcasting (specs/magic-tab.md, MGT13; mgt-45; page 104, frames 104-G1 to G4 and Q18 to Q20): the open book of the
 // setting's magic rules with the character's own spell lists as a part of it. A list's page has a band for each level,
-// and a name opens that spell, to read, in the words of its list (#1503). Until the tab's new page is built (#2141) the
-// Magic rules and the Spell lists buttons open it.
+// and a name opens that spell, to read, in the words of its list (#1503). The tab's
+// Spellcasting tile opens it, and a rule's own link opens it at that rule's section.
 import { useState } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
@@ -69,8 +69,8 @@ export function SpellcastingBook({
   chapter: readonly ChapterPack[];
   /** The spells ready today, by id. */
   ready: readonly string[];
-  /** 'lists' opens at the first spell list; else a section of the chapter, or null for the caster's own first. */
-  at: 'lists' | { section: string | null };
+  /** A section of the chapter, or null for the caster's own first. */
+  at: string | null;
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -93,10 +93,10 @@ export function SpellcastingBook({
   return (
     <>
       <MagicRulesSheet
-        label={at === 'lists' ? 'Spell lists' : 'Magic rules'}
+        label="Spellcasting"
         chapter={chapter}
         castingType={castingType || null}
-        at={at === 'lists' ? (lists[0] ? LIST + lists[0].id : null) : at.section}
+        at={at}
         tableOf={tablesOf(setting.all, null)}
         lists={{
           sections: lists.map((list) => ({ id: LIST + list.id, title: list.name })),

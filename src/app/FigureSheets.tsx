@@ -105,8 +105,7 @@ export const classAtLevel = (className: string | null, level: number | null) => 
 /**
  * One save's breakdown sheet (sv-2; pp-30), as its Save tile opens it: the save's name and its number large in the
  * head, the pack's note, its roll line with its own number, the working's rows (or the Modifiers lines), the rule's
- * lines and the source. The Save tiles open it, and the Magic tab's Spell save ⓘ opens it for the save against spells
- * (84-R1, `magic-bento-18-dec`), so both say the same.
+ * lines and the source.
  */
 export function SaveSheet({
   save,
@@ -152,8 +151,7 @@ export function SaveSheet({
 }
 
 /**
- * The inputs of a save's sheet for one character (pp-30), read once for the Player tab's Save tiles and the Magic tab's
- * Spell save, so the two never disagree: the rule's lines (the general rule apart where the Saves line's ⓘ says it,
+ * The inputs of a save's sheet for one character (pp-30), read once for its Save tiles: the rule's lines (the general rule apart where the Saves line's ⓘ says it,
  * l5b-6), the class's pack as the source, each save's Modifiers lines and its working.
  */
 export function saveSheetInput(

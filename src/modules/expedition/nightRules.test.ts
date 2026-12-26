@@ -160,6 +160,20 @@ describe('who has a circle, and what the morning gives', () => {
     expect(back).toMatchObject({ well: false, spells: { ready: [{ spell: 'marsh-light', level: 1 }] }, conditions: [{ name: 'Weary' }] });
     expect(nightResults([wren], new Set(['wren']), rule({ heal: '1d4' }))[0]).not.toHaveProperty('heal');
   });
+
+  // Purpose (#1998): a class with powers and no slots gets its uses back as its pack says: "a rest" to one who slept
+  // well, "a day" however they slept, "a week" from no night. It is sent as cleared casts, never by the powers' names,
+  // and only one with a use "a rest" has a circle. A setting that keeps new spells after a bad night keeps no use "a rest".
+  it('gives back the used powers of a class with no slots, by the rest and by the day', () => {
+    const used = (refill: string): RestCharacter => ({ id: 'sedge', slots: [], powers: [{ name: 'Reed breath', uses: 1, refill, castKey: '1:reed-breath' }], play: { prepared: [], chosen: null, spellsCast: { '1:reed-breath': 1 }, usesSpent: {} } });
+    const night = (refill: string, well: boolean, own: NightRule | null = null) => nightResults([used(refill)], new Set(well ? ['sedge'] : []), own);
+    const back = { characterId: 'sedge', spells: { ready: [] } };
+    expect(night('rest', true)).toEqual([{ ...back, well: true }]);
+    expect(night('rest', false, rule({ spellsAfterBad: true }))).toEqual([]);
+    expect(night('day', false)).toEqual([{ ...back, well: true }]);
+    expect(night('week', true)).toEqual([]);
+    expect(['rest', 'day', 'week'].map((refill) => nightPeople([used(refill)], null))).toEqual([['sedge'], [], []]);
+  });
 });
 
 describe('the two result lines (97-G97, 97-G99)', () => {

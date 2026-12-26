@@ -7,6 +7,7 @@
 //   others, and the lodgings with their rates. Things to do: the services of kind `other` (07: offered as a town
 //   activity). M8b adds named shops, temples, people and rumours from adventures.
 
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { percent } from '../library/percent.ts';
 import { optionGate, type Choices } from '../library/optionGate.ts';
 import { keyedName } from './placeTree.ts';
@@ -130,7 +131,6 @@ export interface TownEntry {
 export type TownState = Readonly<Record<string, TownEntry>>;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const records = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isRecord) : []);
 
 /** An amount in words: text as written, a number as it is, coins as "1 gp 5 sp". Empty when there's none. */

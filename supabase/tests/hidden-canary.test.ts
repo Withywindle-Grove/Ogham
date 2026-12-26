@@ -158,7 +158,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { keepSceneSecrets, LURKER, mayReadScene, SCENE_SECRETS, sceneSecretsIn, suggestPaths, type SceneRun, type SceneTools } from './hiddenCanaryScene.ts';
-import { keepLaterSecrets } from './hiddenCanaryLater.ts';
+import { keepLaterSecrets, keepMagicSecrets } from './hiddenCanaryLater.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { STORE_DOOR } from '../../src/testing/scenarios/gullTower.ts';
@@ -1242,6 +1242,7 @@ beforeAll(async () => {
   const sceneBegun = Date.now();
   await keepSceneSecrets(tools, sceneRun, statusWords(OWN.caught), statusWords(OWN.woken));
   await keepLaterSecrets(tools, sceneRun);
+  await keepMagicSecrets(tools);
   seconds.scene = (Date.now() - sceneBegun) / 1000;
   for (const [index, order] of [[OWN.caught, 'put on by a rule'], [OWN.woken, 'put on by a bad night']] as const) outcomes.push({ ...own(index, order), kind: 'status' });
   await planOnTheMap();

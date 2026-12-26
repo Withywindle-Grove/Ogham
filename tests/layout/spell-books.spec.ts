@@ -1,5 +1,5 @@
 // The mage's own spell books (specs/magic-tab.md, MGT9, #998; page 104, frames 104-D1 to D4 and Q9, approved
-// 2026-12-24), in the app: layout.html's ?magic=1&embers=arcane&magicTab=1&books=…, the Magic tab, Spellbook. At 1440,
+// 2026-12-24), in the app: layout.html's ?magic=1&embers=arcane&magicTab=1&books=…, the Magic tab, Grimoire. At 1440,
 // 1180, 1024, 820 and 375 px, light and dark. Purposes, each a plain sentence:
 //   1. Two books stand side by side, with "2/3" under a rule with a limit; the book icon and the ✕ are in the first row
 //      of the last column, and a phone has one column with both over the first book.
@@ -33,7 +33,7 @@ async function openBooks(page: Page, scheme: Scheme, scene: string, larger = fal
   await page.goto(`/layout.html?as=player&magic=1&embers=arcane&magicTab=1&books=${scene}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Magic');
-  await page.getByRole('button', { name: 'Spellbook' }).click();
+  await page.getByRole('button', { name: /^Grimoire/ }).click();
   const sheet = page.getByRole('dialog', { name: /^Spell books?$/ });
   await expect(sheet).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

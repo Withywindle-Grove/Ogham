@@ -7,9 +7,9 @@
 //   1. A spell's first row is its icon, its name and its embers right after the name; the count is not written; Cast is
 //      the one accent, at the right of the foot.
 //   2. A spell with two ways shows the reversed form's own words, says what casting needs, and has two buttons, the
-//      spell's own at the right.
+//      spell's own at the right. A special case in its words ("Breaking free.") has the book's red pointer.
 //   3. Two long names wrap inside their buttons, never past the pop-up's edge.
-//   4. From Spell lists the same spell is only to read: no embers and no Cast.
+//   4. From the spell list in Spellcasting the same spell is only to read: no embers and no Cast.
 //   5. A power has the same pop-up with Use; with none left Use says why; with no limit it has no embers and no Use.
 //   6. 999 castings and 0 castings fit, and with larger text at 375 px nothing spills.
 //   7. From a pinned spell on the Player tab the same pop-up writes the count in words, beside its embers (99-P19).
@@ -18,6 +18,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
+import { openCasterList } from './openBookScreen.ts';
 import { openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -123,6 +124,15 @@ for (const size of SIZES) {
         await expect(sheet.locator('.cast-sheet__fact')).toHaveText([/^Duration 2 rounds$/, /^Range 70 ft$/, /^Save spells$/, /^Range 30 ft$/, /^To cast Speak the words aloud/]);
         await expect(sheet.getByRole('heading', { name: 'Reversed: Mire release' })).toBeVisible();
         await expect(sheet.getByText('The mud lets go of one creature it holds.')).toBeVisible();
+        const [pointer, red] = await sheet.locator('.rule-text__p').filter({ hasText: 'Breaking free.' }).evaluate((el) => {
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--book-label)';
+          el.append(probe);
+          const label = getComputedStyle(probe).color;
+          probe.remove();
+          return [getComputedStyle(el, '::before').backgroundColor, label];
+        });
+        expect(pointer, 'the special case has the book’s red pointer').toBe(red);
         await expect(sheet.getByText('Fen rules p. 12', { exact: true })).toBeVisible();
         await expect(inFoot(sheet)).toHaveText(['Mire release', 'Mire grip']);
         await footAtRight(sheet);
@@ -143,10 +153,10 @@ for (const size of SIZES) {
         await shot(page, 'long-names');
       });
 
-      test(`4. from Spell lists, only to read (${at})`, async ({ page }) => {
+      test(`4. from a spell list, only to read (${at})`, async ({ page }) => {
         await toMagicTab(page, scheme);
-        await page.getByRole('button', { name: /^Spell lists/ }).click();
-        await page.getByRole('dialog', { name: 'Spell lists' }).getByRole('button', { name: 'Glimmer', exact: true }).click();
+        const book = await openCasterList(page);
+        await book.getByRole('button', { name: 'Glimmer', exact: true }).click();
         const sheet = page.getByRole('dialog', { name: 'Glimmer', exact: true });
         await settled(page, sheet);
         await expect(sheet.locator('.embers')).toHaveCount(0);
@@ -217,9 +227,7 @@ for (const scheme of ['light', 'dark'] as const) {
       // Mire grip's one casting spent: its pop-up says 0, and a way's button says why it can't be cast.
       await page.getByRole('button', { name: /^Mire grip, / }).click();
       await page.getByRole('dialog', { name: /^Mire grip/ }).getByRole('button', { name: 'Cast Mire grip' }).click();
-      // A spent row goes last, behind the level's "1 more".
-      await page.getByRole('button', { name: '1 more' }).click();
-      await page.getByRole('button', { name: 'Mire grip, cast' }).click();
+      await page.getByRole('button', { name: /^Mire grip, 0 of 1 left/ }).click();
       const spent = page.getByRole('dialog', { name: 'Mire grip, 0 of 1 left today' });
       await settled(page, spent);
       await sound(page, spent);

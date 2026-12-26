@@ -239,3 +239,17 @@
 .spell-book--gone .spell-book__spell > .icon {
   color: var(--muted);
 }
+
+/* The GM's marks at a book's foot (104-D5): they share its width, one above the other where the words need it. */
+.spell-book__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.spell-book__marks > .stacked-button {
+  flex: 1 1 0;
+  min-inline-size: max-content;
+}

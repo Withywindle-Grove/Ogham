@@ -76,7 +76,7 @@ async function reedOnTheMagicTab() {
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await openTab(user, 'Magic');
-  const level = within(await screen.findByRole('region', { name: 'Level 1, 2 a day' }));
+  const level = within(await screen.findByRole('region', { name: 'Spells' }));
   return { user, level, campaign, me: { id: me, roles: { [campaign]: 'player' } } as CurrentUser };
 }
 
@@ -126,7 +126,7 @@ describe('the Pin star on a spell’s sheet (Magic tab; #164, pss-6)', () => {
 
   it('a spell with no casting left still opens its sheet with the star (psb-4)', async () => {
     const { user, level } = await reedOnTheMagicTab();
-    await user.click(await level.findByRole('button', { name: 'Hush, cast' }));
+    await user.click(await level.findByRole('button', { name: /^Hush, 0 of 1 left today/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Hush, 0 of 1 left today' }));
     await user.click(sheet.getByRole('button', { name: 'Pin to top' }));
     await waitFor(() => expect(pins()).toEqual([{ kind: 'spell', key: 'hush' }]));

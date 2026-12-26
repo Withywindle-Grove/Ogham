@@ -5,13 +5,26 @@ import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
 import { listIdsOf } from '../modules/characters/spellListPick.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
+import { castAsks, castLength, spellInPlay, type CastAsk } from '../modules/expedition/spellEffect.ts';
 import { spellLight } from '../modules/expedition/spellLight.ts';
+import { offeredConditions } from '../modules/expedition/statusPlay.ts';
+import type { CastEffect } from '../modules/characters/magicState.ts';
+import { playerFacingEntry } from '../modules/library/packFile.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { reversedForm, reverseAtOf, spellReverse } from '../modules/characters/magicTabView.ts';
+import { knownListId } from '../modules/library/minorCaster.ts';
+import { plainTrimmed } from '../modules/library/linkMarks.ts';
 
 type Figures = ReturnType<typeof characterFigures>;
+
+/** What a cast puts on people, before the player says whom (`spellFacts`' `effectOf`). */
+export interface SpellEffect {
+  asks: CastAsk;
+  line: string;
+  sends: Omit<CastEffect, 'targets'>;
+}
 
 /**
  * A spell's facts as this character's class reads them, shared by the Magic tab and Prepare (dec-8 B, C): its entry
@@ -34,6 +47,14 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
   const nameOf = (level: number) => levelNameOf(classList, level);
   /** A level's heading: the list's name for it, else "Level N" (lv-1). */
   const levelTitle = (level: number) => levelWord(nameOf(level), level, 'title');
+  /** A single spell's own level, as its row starts: "Glimmer", else "Level 1" (lv-1). */
+  const levelLine = (level: number) => levelWord(nameOf(level), level, 'spell');
+  /** A power's list, as its row starts (104-A8): the list's name for one of the level ("Moss knack"), else the list's own. */
+  const powerLine = (level: number) => {
+    const list = entryByRef(setting.all, 'spellList', knownListId(casting)) ?? null;
+    const name = levelNameOf(list, level);
+    return name || !list ? levelWord(name, level, 'spell') : list.name;
+  };
   /** A number of a level's spells in a sentence: "3 glimmers", "3 level 0 spells" (lv-1). */
   const countOf = (level: number, n: number) => levelWord(nameOf(level), level, { count: n });
   /** A level's word for several of its spells mid-sentence: "glimmers", else "level 0 spells" (lv-1). */
@@ -77,6 +98,25 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     const lightTypes = new Map(setting.all.filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
     return spellLight(entry.data, castKeys, character.level, lightTypes, units);
   };
+  /**
+   * What a cast of the spell this way puts on people (mgt-71, mgt-72; #1005), or null for a cast that puts on neither a
+   * status nor a ring: whether it asks who, the pop-up's line ("Warded, 6 turns"), and what the cast sends but for its
+   * people. Read as a player reads the setting, on a GM's device too: a condition with a part that the pack keeps for the
+   * GM is no status here, so no screen tells that it is there (hard rule 5), and the database refuses it.
+   */
+  const effectOf = (spell: string, level: number, units: TimeUnits, reversed: boolean): SpellEffect | null => {
+    const data = entryByRef(spells, 'spell', spell)?.data;
+    if (!data) return null;
+    const conditions = offeredConditions(setting.all.filter((e) => e.kind === 'condition' && playerFacingEntry('condition', e.data)));
+    const at = { level: Math.max(1, character.level), spellLevel: Math.max(1, level) };
+    const play = spellInPlay(data, castKeys, at.level, conditions, units, reversed, at.spellLevel);
+    if (!play.condition && !play.concentration) return null;
+    return {
+      asks: castAsks(play),
+      line: [play.condition?.name, play.length].filter(Boolean).join(', '),
+      sends: { conditionId: play.condition?.id ?? null, length: castLength(data, castKeys, units, at, reversed), cumulative: play.cumulative, concentration: play.concentration },
+    };
+  };
   /** A reversible spell's other way for this class (loop 9a, RC-5): its reversed name and when it is chosen; else null. */
   const reverseOf = (spell: string) => spellReverse(entryByRef(spells, 'spell', spell)?.data ?? null, castKeys, reverseAtOf(figures.klass));
   /**
@@ -95,7 +135,7 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     return { name: form.name, facts, blocks: blocksOfRead(form.text, tablesOf(setting.all, choice.entry?.packId ?? null)) };
   };
   /** What casting needs, in the pack's words (07 `spellcasting.castingNeeds`, sitting B, B3); null where it writes none. */
-  const castingNeeds = typeof casting?.castingNeeds === 'string' && casting.castingNeeds.trim() ? casting.castingNeeds.trim() : null;
+  const castingNeeds = plainTrimmed(casting?.castingNeeds) || null;
   return {
     packSpells: new Set(spells.map((e) => e.packEntryId)),
     choiceOf,
@@ -104,10 +144,13 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     linesOf,
     describe,
     levelTitle,
+    levelLine,
+    powerLine,
     countOf,
     manyOf,
     rollOf,
     lightOf,
+    effectOf,
     reverseOf,
     reversedOf,
     castingNeeds,

@@ -276,6 +276,7 @@ describe('7. the limits', () => {
     const direct = (fn: string, args: object) => (world.gm.db as unknown as { rpc: (fn: string, args: object) => PromiseLike<{ error: { message: string } | null }> }).rpc(fn, args);
     for (const name of ['  ', 'x'.repeat(81)]) expect((await direct('name_spell_book', { book: book!.id, name })).error?.message).toBe("A spell book's name is 1 to 80 characters.");
     for (const spell of ['  ', 'x'.repeat(81)]) expect((await direct('put_spell_in_book', { book: book!.id, spell })).error?.message).toBe('Which spell?');
+    for (const spell of ['  ', null]) expect((await direct('take_spell_from_book', { book: book!.id, spell })).error?.message).toBe('Which spell?');
     expect((await direct('mark_spell_book', { book: book!.id, state: 'eaten' })).error?.message).toBe('A spell book is lost, destroyed or found.');
     const full = Array.from({ length: 200 }, (_, n) => `spell-${n}`);
     await as(world.gm, setSpellBook, { character: refOf(h), spellIds: full });

@@ -9,8 +9,8 @@
 //   2. A direct call by another player, by an outsider and by nobody signed in is refused; so are a draft's own cast, a
 //      length out of shape, more than 50 people and people named at a take-back.
 //   3. A person in another group of a split party is refused; an animal goes with either group.
-//   4. What an option or a patch gives a spell is the spell's; what a patch keeps from players is not told, and a
-//      condition made secret by a patch is refused like one that isn't there.
+//   4. What an option or a patch gives a spell is the spell's; what a patch keeps from players is not told, nor
+//      what a patch that players are not sent says, by a refused or an accepted cast; and a condition made secret by a patch is refused like one that isn't there.
 //   5. One request sent twice, also at the same moment, puts one status and spends one casting; a cast that puts nothing
 //      on anyone too.
 //   6. Casts that cross at the same moment all go through.
@@ -214,7 +214,7 @@ describe('3. a split party', () => {
 
 describe('4. what options and patches say', () => {
   it("reads an option's and a patch's condition, tells nothing of a patch players can't read, and refuses a condition a patch makes secret", async () => {
-    const mine = await hero(world.playerA, { 'option-song': 2, 'patched-song': 2, 'hushed-song': 2, 'crane-song': 2 });
+    const mine = await hero(world.playerA, { 'option-song': 2, 'patched-song': 2, 'hushed-song': 2, 'crane-song': 2, 'veiled-song': 2, 'plain-song': 2 });
     const entry = (kind: string, id: string, data: Record<string, unknown>) => ({ pack_id: packId, kind, pack_entry_id: id, name: String(data.name ?? id), data });
     const song = (id: string, more: Record<string, unknown>) => entry('spell', id, { name: 'Song', level: 1, ...more });
     const made = must(
@@ -225,6 +225,11 @@ describe('4. what options and patches say', () => {
           song('patched-song', {}),
           song('hushed-song', {}),
           song('crane-song', { conditionId: 'crane-eyed' }),
+          song('veiled-song', {}),
+          song('plain-song', { conditionId: 'fen-bold' }),
+          // Closed to players by a spell that is not there, not by a word of its own (private.patch_open_in).
+          entry('patch', 'veiled-patch', { match: { kind: 'spell', ids: ['veiled-song', 'gone-song'] }, change: { conditionId: 'fen-bold' } }),
+          entry('patch', 'plain-patch', { match: { kind: 'spell', ids: ['plain-song', 'gone-song'] }, change: { duration: 'concentration', reversedName: 'Gone song' } }),
           entry('condition', 'crane-eyed', { name: 'Crane-eyed' }),
           entry('patch', 'song-patch', { match: { kind: 'spell', ids: ['patched-song'] }, change: { conditionId: 'fen-bold' } }),
           entry('patch', 'hushed-patch', { match: { kind: 'spell', ids: ['hushed-song'] }, change: { conditionId: 'fen-bold', gmOnly: ['conditionId'] } }),
@@ -238,6 +243,11 @@ describe('4. what options and patches say', () => {
       must(await cast(mine, 'patched-song', bold));
       const no = "That spell doesn't put that status on anyone.";
       expect((await cast(mine, 'hushed-song', bold)).error?.message).toBe(no);
+      for (const person of [world.playerA, world.gm]) expect((await cast(mine, 'veiled-song', bold, undefined, person)).error?.message).toBe(no);
+      // An accepted cast is as without the closed patch: no ring, whatever the device says.
+      const other = await hero(world.playerA, { 'plain-song': 1 });
+      must(await cast(other, 'plain-song', { targets: [other.id], condition_id: 'fen-bold', concentration: true, spell_name: 'Gone song' }));
+      expect((await statuses(other)).map((s) => s.name)).toEqual(['Fen-bold']);
       expect((await cast(mine, 'crane-song', { ...bold, condition_id: 'crane-eyed' })).error?.message).toBe(no);
     } finally {
       must(await world.admin.from('library_entries').delete().in('id', made.map((m) => m.id)).select('id'));

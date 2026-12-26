@@ -9,3 +9,10 @@
 .details-book__byname {
   font-style: italic;
 }
+
+/* Between what the character has and the pack's rule (99-P37). */
+.details-book__line {
+  margin: var(--space-4) 0;
+  border: 0;
+  border-block-start: var(--line-hair) solid var(--rule);
+}

@@ -11,9 +11,9 @@ import { columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
 import { possessive, withThe } from '../../core/nameWords.ts';
 import { percent } from '../library/percent.ts';
 import { castingTypeOf } from '../library/minorCaster.ts';
+import { plainLinks, plainTrimmed as text } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 const keysOf = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : isRecord(value) ? Object.keys(value) : []);
 
@@ -70,7 +70,7 @@ export function modifierWords(rulesSets: readonly Record<string, unknown>[], key
     // The column's name is the thing it affects (ct-4): "+1 melee", "open doors 2-in-6"; a value column label first
     // with no sign ("loyalty 7"); a zero modifier left out (gate walk 2026-11-05, bug 3).
     return modifierCells(row, columnKinds(rulesSets))
-      .map((cell) => (cell.kind === 'modifier' ? `${signedNumber(cell.value as number)} ${columnWords(cell.column)}` : `${columnWords(cell.column)} ${cell.value}`))
+      .map((cell) => (cell.kind === 'modifier' ? `${signedNumber(cell.value as number)} ${columnWords(cell.column)}` : `${columnWords(cell.column)} ${plainLinks(String(cell.value))}`))
       .join(', ');
   }
   return '';

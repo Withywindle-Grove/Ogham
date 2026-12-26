@@ -11,6 +11,7 @@
 //   6. An entry that keeps tests in another file approves only while each of those tests stands there.
 //   7. The refusal says how a file gets on the list, and the repository's own list can be read and names only
 //      files that are there.
+//   8. An entry with `approved: null`, Francis's yes still open, approves nothing for its own file (#1887).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -144,6 +145,10 @@ describe('git rm of test files approved by name', () => {
     ['is no list', JSON.stringify(entry(OLD))],
     ['has an entry with no ticket', [entry(OLD), entry(OLD_SPEC, { ticket: undefined })]],
     ['has an entry with no date', [entry(OLD), entry(OLD_SPEC, { approved: 'yes' })]],
+    ['has an entry whose date is left out', [entry(OLD), entry(OLD_SPEC, { approved: undefined })]],
+    ['has an entry whose date is no text', [entry(OLD), entry(OLD_SPEC, { approved: ['2026-12-26'] })]],
+    ['names a file twice, once with an open date', [entry(OLD), entry(OLD, { approved: null })]],
+    ['keeps a test in a file whose date is open', [entry(OLD, { kept: { in: OLD_SPEC, tests: ['works'] } }), entry(OLD_SPEC, { approved: null })]],
     ['has an empty entry', [entry(OLD), null]],
     ['has an entry that keeps no named test', [entry(OLD), entry(OLD_SPEC, { kept: { in: 'src/log/new.test.ts', tests: [] } })]],
     ['has a misspelt key', [entry(OLD), entry(OLD_SPEC, { keep: { in: 'src/log/new.test.ts', tests: ['a'] } })]],
@@ -152,6 +157,19 @@ describe('git rm of test files approved by name', () => {
     ['keeps a test in the file that goes', [entry(OLD), entry(OLD_SPEC, { kept: { in: OLD_SPEC, tests: ['works'] } })]],
   ])('approves nothing when the list %s', (_name, list) => {
     approve(list);
+    expect(ask(`git rm ${OLD}`)).toBe(MESSAGE);
+  });
+
+  // Purpose 8.
+  it('an entry whose yes is still open approves nothing for its file, and leaves the others as they are', () => {
+    approve([entry(OLD, { approved: null }), entry(OLD_SPEC)]);
+    expect(ask(`git rm ${OLD}`)).toBe(MESSAGE);
+    expect(ask(`git rm ${OLD} ${OLD_SPEC}`)).toBe(MESSAGE);
+    expect(ask(`git rm ${OLD_SPEC}`)).toBeNull();
+    const kept = { in: 'src/log/live.test.ts', tests: ['works'] };
+    approve([entry(OLD, { kept })]);
+    expect(ask(`git rm ${OLD}`)).toBeNull();
+    approve([entry(OLD, { approved: null, kept })]);
     expect(ask(`git rm ${OLD}`)).toBe(MESSAGE);
   });
 

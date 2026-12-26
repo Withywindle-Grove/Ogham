@@ -5,6 +5,7 @@ import { facesOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import type { Filled } from '../library/fills.ts';
 import { rollDie, type RollSides } from '../library/rolls.ts';
 import { chanceInN, lowFaces, plainSides, type SkillChance } from '../library/skillChance.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 
 type Value = Filled[string];
 
@@ -31,7 +32,7 @@ export function skillOdds(value: Value, die: unknown, rollMode?: unknown): { sho
   if (chance !== null) return { shown: percent(chance), odds: `Succeeds on ${chance} or less on d100, ${chance} in 100` };
   const plus = typeof value === 'string' ? /^(\d+)\+$/.exec(value) : null;
   if (plus) return { shown: value as string, odds: `Succeeds on ${plus[1]} or more` };
-  return { shown: value === null || value === undefined ? '—' : String(value), odds: null };
+  return { shown: value === null || value === undefined ? '—' : plainLinks(String(value)), odds: null };
 }
 
 /** A skill's figure when it is rolled the target or higher on one die (tfs-3): its words and the die for the glyph. */

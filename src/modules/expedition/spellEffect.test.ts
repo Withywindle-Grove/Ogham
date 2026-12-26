@@ -3,7 +3,7 @@
 // the fen, Phantom lantern; the condition Frightened, Warded).
 import { describe, expect, it } from 'vitest';
 import { CAST_AGAIN_CASES } from '../../testing/castAgainCases.ts';
-import { castAsks, castLength, inPlayFacts, renewOrAdd, spellInPlay } from './spellEffect.ts';
+import { castAsks, castLength, renewOrAdd, spellInPlay } from './spellEffect.ts';
 import type { Condition } from './statusPlay.ts';
 
 const TURN = 600;
@@ -25,7 +25,7 @@ const makeFear = {
 
 describe('what a spell does in play', () => {
   // Purpose: with every field given, the reader names the targets, the condition with its length worked out at the
-  // caster's level, the save, concentration and cumulative, so the sheet, the ask, the toast and the log all agree.
+  // caster's level, the save, concentration and cumulative, so the ask, the cast and the log all agree.
   it('reads every fact the pack gives', () => {
     const play = spellInPlay(makeFear, keys, 5, conditions, units);
     expect(play).toMatchObject({
@@ -36,12 +36,6 @@ describe('what a spell does in play', () => {
       concentration: true,
       cumulative: false,
     });
-    expect(inPlayFacts(play)).toEqual([
-      { label: 'Targets', text: 'creatures in range, chosen by you' },
-      { label: 'Puts on', text: 'Frightened, 1 turn' },
-      { label: 'Concentration', text: 'yes' },
-      { label: 'Cumulative', text: 'no: a second casting does not add' },
-    ]);
   });
 
   // Purpose: the length is worked out at the caster's level, so a level-5 caster reads "7 turns" for "2 + level".
@@ -50,17 +44,22 @@ describe('what a spell does in play', () => {
     expect(play.length).toBe('7 turns');
   });
 
+  // Purpose: a length that goes by the spell's level reads the level it is cast at (#1005), as the length the cast sends does.
+  it("works the length out at the spell's level too", () => {
+    const spell = { ...makeFear, duration: { formula: 'level + spelllevel', unit: 'turn' } };
+    expect(spellInPlay(spell, keys, 5, conditions, units, false, 3).length).toBe('8 turns');
+    expect(castLength(spell, keys, units, { level: 5, spellLevel: 3 }).timer).toEqual({ seconds: 8 * TURN, unit: 'turn' });
+  });
+
   // Purpose: a fact the pack does not give is left out, never guessed (spec: "left out, never guessed").
   it('leaves out each fact the pack does not give', () => {
     const play = spellInPlay({ name: 'Reed whisper' }, keys, 5, conditions, units);
     expect(play).toMatchObject({ targets: null, condition: null, length: null, saves: [], concentration: false, cumulative: null });
-    expect(inPlayFacts(play)).toEqual([]);
     // A condition the setting lacks puts nothing on; a duration the reader can't read gives no length.
     const lost = spellInPlay({ conditionId: 'will-o-wisp', duration: { value: 1, unit: 'fortnight' } }, keys, 5, conditions, units);
-    expect(lost.condition).toBeNull();
-    expect(inPlayFacts(lost)).toEqual([]);
-    // The condition without a readable length is named alone.
-    expect(inPlayFacts(spellInPlay({ conditionId: 'frightened' }, keys, 1, conditions, units))).toEqual([{ label: 'Puts on', text: 'Frightened' }]);
+    expect(lost).toMatchObject({ condition: null, length: null });
+    // A condition with no length is still read.
+    expect(spellInPlay({ conditionId: 'frightened' }, keys, 1, conditions, units)).toMatchObject({ condition: { name: 'Frightened' }, length: null });
   });
 
   // Purpose: `cumulative: true` says a second casting adds; `self` reads as the caster alone; the object form carries
@@ -68,11 +67,7 @@ describe('what a spell does in play', () => {
   it('reads cumulative yes, a self spell, and targets that may include the caster', () => {
     const ward = spellInPlay({ targets: 'self', conditionId: 'warded', duration: { value: 6, unit: 'turn' }, cumulative: true }, keys, 1, conditions, units);
     expect(ward.targets).toEqual({ kind: 'self' });
-    expect(inPlayFacts(ward)).toEqual([
-      { label: 'Targets', text: 'you alone' },
-      { label: 'Puts on', text: 'Warded, 6 turns' },
-      { label: 'Cumulative', text: 'yes: a second casting adds' },
-    ]);
+    expect(ward).toMatchObject({ condition: { name: 'Warded' }, length: '6 turns', concentration: false, cumulative: true });
     const blessing = spellInPlay({ targets: { text: 'allies in range', mayIncludeCaster: true } }, keys, 1, conditions, units);
     expect(blessing.targets).toEqual({ kind: 'chosen', words: 'allies in range', mayIncludeCaster: true });
   });

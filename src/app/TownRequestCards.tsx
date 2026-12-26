@@ -20,6 +20,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { StackedButton, StockToggle } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { plainTrimmed } from '../modules/library/linkMarks.ts';
 
 /** What the GM's device reads from the pack for a buy or sell request (WaitingForYou, from the campaign's setting). */
 export interface TradeView {
@@ -235,7 +236,7 @@ export function GmStayCard({ request, who, onAnswer }: { request: Request; who: 
 export function GmTownActivityCard({ request, who, onAnswer }: { request: Request; who: string; onAnswer: Answering }) {
   const prompt = readTownActivityPrompt(request.prompt);
   const [note, setNote] = useState('');
-  const rule = typeof request.prompt.rule === 'string' ? request.prompt.rule : '';
+  const rule = plainTrimmed(request.prompt.rule);
   return (
     <li className="pack__item request request--gm">
       <p className="pack__name">{`${who}: ${prompt?.name || request.text}${request.costText ? `, ${request.costText}` : ''}`}</p>

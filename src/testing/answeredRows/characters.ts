@@ -12,6 +12,7 @@ import { redoCreation } from '../../modules/characters/redo.ts';
 import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
 import { giveLevel } from '../../modules/characters/levelUpData.ts';
 import { allowTraining, askTraining, confirmLevel, notYetTraining } from '../../modules/characters/levelUpData.ts';
+import { castSpell } from '../../modules/characters/magicState.ts';
 import { setPatronStanding } from '../../modules/characters/patronStanding.ts';
 import { addSpellBook, markSpellBook, renameSpellBook } from '../../modules/characters/spellBook.ts';
 import type { LightType } from '../../modules/expedition/light.ts';
@@ -144,6 +145,17 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
   }),
   rowCase('the GM hides a secret status’s name again', hideStatusPart, 'gm', (w) => ({ character: wrenForStatus(w), status: wrenSecretStatus(w, ['name']), part: 'name' as const }), {
     table: 'status_hidden_parts',
+  }),
+  // The cast's own row, the castings, also when it puts a ring on the caster (#1005).
+  rowCase('a player casts a concentration spell', castSpell, 'player', (w) => {
+    w.fake.tables.character_play.push({ actor_id: w.wrenId, campaign_id: w.campaignId, prepared: [{ spell: 'reed-hum', level: 1 }], chosen: null, spells_cast: {}, uses_spent: {}, ac_override: null, form_id: null, version: 1, rested_once: true });
+    return {
+      character: wrenForStatus(w),
+      spell: 'reed-hum',
+      level: 1,
+      name: 'Reed hum',
+      effect: { targets: [], conditionId: null, length: { timer: null, untilRest: false, figures: null }, cumulative: null, concentration: true },
+    };
   }),
   // MP-1 (#989): the GM marks a character disfavoured; its row (made apart on a first change) is the character's own.
   rowCase('the GM marks a character disfavoured by their patron', setPatronStanding, 'gm', (w) => ({

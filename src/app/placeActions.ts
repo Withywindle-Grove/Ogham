@@ -24,10 +24,11 @@ import type { PickedPlace } from './PlacePicker.tsx';
 import { registry } from './services.ts';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { tappedButton } from '../ui/onScreen.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /** A piece's words in a toast: its first 60 characters. */
 export function short(text: string): string {
-  const line = text.trim().replace(/\s+/g, ' ');
+  const line = plainLinks(text).trim().replace(/\s+/g, ' ');
   return line.length > 60 ? `${line.slice(0, 59)}…` : line;
 }
 
