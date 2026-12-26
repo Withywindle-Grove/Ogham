@@ -16,7 +16,9 @@ import {
   restRows,
   type RestCharacter,
   type RestRow,
+  type UsesPower,
 } from "../modules/characters/magicView.ts";
+import { spentPowers } from "../modules/characters/powers.ts";
 import {
   restApply,
   restMarksStart,
@@ -31,7 +33,10 @@ import {
 } from "../modules/characters/playState.ts";
 import { loadRestActors } from "../modules/characters/restLoad.ts";
 import { lostBooksOf, standingCut } from "../modules/characters/memorisePray.ts";
-import type { CampaignSetting } from "../modules/library/settingInPlay.ts";
+import {
+  settledChoices,
+  type CampaignSetting,
+} from "../modules/library/settingInPlay.ts";
 import { characterFigures } from "./fromSetting.ts";
 import "./NightRest.css";
 
@@ -92,7 +97,23 @@ export async function loadRestCharacters(
           powers: [
             ...limitedAbilities(figures.klass, figures.race, a.level),
             ...items,
-          ].map((p) => ({ name: p.name, uses: p.uses, refill: p.refill })),
+          ]
+            .map((p): UsesPower => ({ name: p.name, uses: p.uses, refill: p.refill }))
+            // The powers of a class with no spell slots, used today (#1998).
+            .concat(
+              setting
+                ? spentPowers(
+                    {
+                      klass: figures.klass,
+                      classRef: a.classRef,
+                      level: a.level,
+                      choices: settledChoices(setting),
+                      all: setting.all,
+                    },
+                    a.play.spellsCast,
+                  )
+                : [],
+            ),
         },
       };
     }) ?? null

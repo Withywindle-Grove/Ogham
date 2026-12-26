@@ -10,7 +10,7 @@ import { useCast } from '../MagicTab.tsx';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
 import { LightPopUp } from './SceneLightSheet.tsx';
-import type { PinnedSpellsInput } from './PinnedSpells.tsx';
+import { useWithheld, type PinnedSpellsInput } from './PinnedSpells.tsx';
 
 /** A light spell the character can cast now: the spell, the level its cast spends, its name and a glimmer's uses a day. */
 export interface LightSpell {
@@ -27,11 +27,12 @@ export interface LightSpell {
  * with a casting left (`offersCast`), its spell still in the pack, whose cast starts a light (`spellFacts`' `lightOf`).
  * A spell ready at two levels is listed once, at its lowest level with a casting left (the Magic tab's first row for
  * it). None without the campaign's time units: a cast then lights nothing. `facts`: the spells' facts already worked
- * out for this character (`spellFacts`), else worked out here.
+ * out for this character (`spellFacts`), else worked out here. `withheld`: the levels the patron withholds, never listed.
  */
 export function lightSpellsOf(
   { setting, figures, character, play, lightUnits = null }: Omit<PinnedSpellsInput, 'onChanged'>,
   facts: ReturnType<typeof spellFacts> = spellFacts(setting, figures, character),
+  withheld: ReadonlySet<number> = new Set(),
 ): LightSpell[] {
   if (!lightUnits) return [];
   const source = prepareSource(setting, figures, character);
@@ -40,7 +41,7 @@ export function lightSpellsOf(
   const found: LightSpell[] = [];
   for (const row of rows) {
     // A row memorised the reversed way lights nothing (07, a spell that brings light: the reversed form lights nothing).
-    if (!row.offersCast || !row.inPack || row.reversed || seen.has(row.spell) || !facts.lightOf(row.spell, lightUnits)) continue;
+    if (!row.offersCast || !row.inPack || row.reversed || seen.has(row.spell) || withheld.has(row.level) || !facts.lightOf(row.spell, lightUnits)) continue;
     seen.add(row.spell);
     found.push({ spell: row.spell, level: row.level, name: facts.choiceOf(row.spell, row.level, true).name, usesPerDay: row.usesPerDay ?? null, castings: row.atWill ? null : { left: row.left, spent: row.cast } });
   }
@@ -58,7 +59,8 @@ export function LightRingWithCasts({ db, user, spells, view }: { db: Db; user: C
   // Worked out on each draw, with no memo: `figures` is new on each draw of the screen, and the pop-up is drawn only
   // while open.
   const facts = spellFacts(setting, figures, character);
-  const found = lightSpellsOf({ setting, figures, character, play, lightUnits }, facts);
+  const { withheld } = useWithheld({ db, setting, figures, character });
+  const found = lightSpellsOf({ setting, figures, character, play, lightUnits }, facts, withheld);
   const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits });
   const kind = castingKindOf(figures.klass);
   const casts: LightCast[] = found.map((s) => ({ key: s.spell, name: s.name, castings: s.castings && { ...s.castings, kind }, run: () => castNow(s.spell, s.level, s.name, s.usesPerDay) }));

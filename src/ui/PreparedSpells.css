@@ -65,6 +65,11 @@
   color: var(--info);
 }
 
+/* A power's (104-A8), in the gold of Divinity's rows. */
+.prepared-spell__icon--power {
+  color: var(--light-glow);
+}
+
 .prepared-spell__words {
   display: flex;
   flex: 1 1 auto;

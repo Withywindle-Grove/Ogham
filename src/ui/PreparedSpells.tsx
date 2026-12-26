@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Embers, type EmberKind } from './Embers.tsx';
 import { Icon } from './icons.tsx';
+import type { SetIconName } from './iconSet.ts';
 import './PreparedSpells.css';
 
 /** One prepared spell: a row whatever the times it is ready. */
@@ -13,6 +14,8 @@ export interface PreparedSpell {
   embers: { left: number; spent: number } | null;
   /** The row and its Cast are grey; the tap on Cast says why (`onCast` is still called). */
   blocked: boolean;
+  /** A power of a class with no spell slots (104-A8, Q17): its icon; its button is Use, and one with no embers has none. */
+  power?: SetIconName;
 }
 
 /**
@@ -20,7 +23,7 @@ export interface PreparedSpell {
  * 2026-12-24): every prepared spell in one list, two cards side by side from a landscape tablet's width, the left one
  * filled first; one card under it. A row: the pin star, the spell's icon (not on a phone), its name and small line, its
  * embers at the right, **Cast**. A tap on the row opens the spell. A row with none left keeps its place, grey, with a
- * cold ring for each casting; its Cast looks unavailable and still answers (hr10-1).
+ * cold ring for each casting; its Cast looks unavailable and still answers (hr10-1). A **power** (#1998; 104-A8, Q17) has its own icon, plain embers and **Use**.
  */
 export function PreparedSpells({
   spells,
@@ -52,26 +55,29 @@ export function PreparedSpells({
 }
 
 function Row({ spell, kind, star, onOpen, onCast }: { spell: PreparedSpell; kind: EmberKind; star: ReactNode; onOpen: () => void; onCast: () => void }) {
-  const { name, line, embers, blocked } = spell;
+  const { name, line, embers, blocked, power } = spell;
+  const act = power ? 'Use' : 'Cast';
   const count = embers && `${embers.left} of ${embers.left + embers.spent} left today`;
   return (
     <li className={blocked ? 'prepared-spell prepared-spell--blocked' : 'prepared-spell'}>
       {star}
       <button type="button" className="prepared-spell__open" aria-label={[name, count, line].filter(Boolean).join(', ')} onClick={onOpen}>
-        <span className="prepared-spell__icon" aria-hidden="true">
-          <Icon name="crystal-shine" size={24} />
+        <span className={power ? 'prepared-spell__icon prepared-spell__icon--power' : 'prepared-spell__icon'} aria-hidden="true">
+          <Icon name={power ?? 'crystal-shine'} size={24} />
         </span>
         <span className="prepared-spell__words">
           <span className="prepared-spell__name">{name}</span>
           {line && <span className="prepared-spell__line">{line}</span>}
         </span>
-        {embers && <Embers left={embers.left} spent={embers.spent} kind={kind} />}
+        {embers && <Embers left={embers.left} spent={embers.spent} kind={power ? 'plain' : kind} />}
       </button>
       {/* The stacked button's own look; drawn here because only this row's Cast may look unavailable (hr10-1). */}
-      <button type="button" className="button-secondary stacked-button prepared-spell__cast" aria-label={`Cast ${name}`} aria-disabled={blocked ? true : undefined} onClick={onCast}>
-        <Icon name="magic-palm" size={24} />
-        <span>Cast</span>
-      </button>
+      {(!power || embers) && (
+        <button type="button" className="button-secondary stacked-button prepared-spell__cast" aria-label={`${act} ${name}`} aria-disabled={blocked ? true : undefined} onClick={onCast}>
+          <Icon name={power ? 'pointing' : 'magic-palm'} size={24} />
+          <span>{act}</span>
+        </button>
+      )}
     </li>
   );
 }

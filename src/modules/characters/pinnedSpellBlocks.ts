@@ -43,6 +43,6 @@ export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay
     // The Magic tab's rows: a withheld one casts nothing, and says so before "none left".
     const castRow = rows.find((r) => r.offersCast && !withheld.has(r.level));
     const kept = castRow ? undefined : rows.find((r) => withheld.has(r.level))?.level;
-    return { spell: key, ready: true, level: first.level, times, left, castLevel: castRow?.level ?? null, ...(kept !== undefined ? { withheld: kept } : {}), ...(castRow?.reversed ? { castReversed: true as const } : {}), ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}), ...(levels.some((l) => l.group === 'always' && l.slots === 0 && l.rows.some((r) => r.spell === key)) ? { atWill: true as const } : {}) };
+    return { spell: key, ready: true, level: first.level, times, left, castLevel: castRow?.level ?? null, ...(kept !== undefined ? { withheld: kept } : {}), ...(castRow?.reversed ? { castReversed: true as const } : {}), ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}), ...(levels.some((l) => l.group === 'always' && l.rows.some((r) => r.spell === key && r.usesPerDay === undefined)) ? { atWill: true as const } : {}) };
   });
 }

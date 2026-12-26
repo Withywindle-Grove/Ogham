@@ -35,7 +35,7 @@ export interface PinnedSpellsInput {
 /**
  * A pinned spell's state line (frame M4g; psb-5): "Ready, 1 of 2 left" while ready today, every level together
  * (psb-6), "Ready, 0 of 2 left" with none left; "Not ready today" for a spell in the book not ready today. The Magic tab's
- * words (ruled 2026-11-28, "6b"): its "N of M left" count (ReadySpellRow) and its "ready today". An always-ready glimmer
+ * words (ruled 2026-11-28, "6b"): its "N of M left" count and its "ready today". An always-ready glimmer
  * with no uses a day reads "At will", the tab's word, with no count (sitting C, M6).
  */
 const pinnedSpellState = (block: PinnedSpellBlock) => (!block.ready ? 'Not ready today' : block.atWill ? 'At will' : `Ready, ${block.left} of ${block.times} left`);
@@ -76,6 +76,16 @@ export interface PinnedSpellView {
   onCast: () => void;
 }
 
+/**
+ * The character's patron, and the levels it withholds: they cast nothing here either, as on the Magic tab (#2141,
+ * #1005). The standing is read only with a patron.
+ */
+export function useWithheld({ db, setting, figures, character }: Pick<PinnedSpellsProps, 'db' | 'setting' | 'figures' | 'character'>) {
+  const patron = useMemo(() => patronOf(character.creation, setting.all.filter((e) => e.kind === 'patron')), [character.creation, setting]);
+  const [standing] = useServesStanding(db, character.id, castingKindOf(figures.klass) === 'divine' && patron !== null);
+  return { patron, withheld: withheldLevels(standing) };
+}
+
 /** The pinned spells' views, their cast and their pop-ups, for whichever shape draws them. */
 export function usePinnedSpells({
   db,
@@ -92,10 +102,7 @@ export function usePinnedSpells({
   const blocked = useBlockedSheet();
   const facts = spellFacts(setting, figures, character);
   const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits });
-  // A level the patron withholds casts nothing here either, as on the Magic tab (#2141, #1005); read only with a patron.
-  const patron = useMemo(() => patronOf(character.creation, setting.all.filter((e) => e.kind === 'patron')), [character.creation, setting]);
-  const [standing] = useServesStanding(db, character.id, castingKindOf(figures.klass) === 'divine' && patron !== null);
-  const withheld = withheldLevels(standing);
+  const { patron, withheld } = useWithheld({ db, setting, figures, character });
   const blocks = withheld.size > 0 ? pinnedSpellsOf({ setting, figures, character, play }, withheld) : given;
   const choiceOf = (b: (typeof blocks)[number]) => facts.choiceOf(b.spell, b.readAt, facts.packSpells.has(b.spell));
   const shown = open ? blocks.find((b) => b.spell === open) : undefined;

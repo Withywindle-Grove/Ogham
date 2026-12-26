@@ -57,7 +57,7 @@ export type MagicTabTile =
   | { kind: 'books'; trouble: 'lost' | 'destroyed' | null }
   /** A divine caster's patron (only with one in play); `favoured` null while the standing is not read, or unreadable. */
   | { kind: 'patron'; patron: Patron; favoured: boolean | null }
-  /** An arcane caster's activities (MGT11). */
+  /** An arcane caster's activities (MGT11), and those of a class with its own kind of magic, where a pack gives it one (#1998). */
   | { kind: 'arcana' }
   /** The turning, the divine powers and a divine caster's activities (MGT11). */
   | { kind: 'divinity' }
@@ -93,6 +93,8 @@ export interface MagicTabViewInput {
   classKeys: readonly string[];
   /** Whether the character turns at its level (RC-2's reader): Divinity is there then, whatever its casting kind. */
   turns: boolean;
+  /** Whether the packs give the class a downtime activity (`listedActivities`). */
+  activities: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -101,10 +103,12 @@ const RECOVER: readonly RecoverKind[] = ['rest', 'restAndStudy', 'prayer'];
 
 /** The class's casting kind (mt-2): only its own `spellcasting.castingType`, arcane or divine; else null. */
 export function castingKindOf(klass: Record<string, unknown> | null | undefined): CastingKind | null {
-  const casting = isRecord(klass?.spellcasting) ? klass.spellcasting : {};
-  const own = text(casting.castingType);
+  const own = castingWordOf(klass);
   return own === 'arcane' || own === 'divine' ? own : null;
 }
+
+/** The class's own word for its magic (07 `spellcasting.castingType`, a pack's own word too, ZS-T5); '' without one. */
+export const castingWordOf = (klass: Record<string, unknown> | null | undefined): string => (isRecord(klass?.spellcasting) ? text(klass.spellcasting.castingType) : '');
 
 /** How the class's spells come back (07 `spellcasting.recover`): null where the pack writes none, or a word the app doesn't know. */
 export function recoverOf(klass: Record<string, unknown> | null | undefined): RecoverKind | null {
@@ -181,14 +185,16 @@ export function magicTabView(input: MagicTabViewInput): MagicTabView {
         ...r,
         always,
         embers: always && r.usesPerDay === undefined ? null : { left: r.left, spent: r.cast },
-        reverse: spellReverse(input.spellData(r.spell), input.classKeys, reverseAt),
-        blocked: withheld.has(r.level) ? 'withheld' : r.offersCast ? null : 'spent',
+        reverse: r.power ? null : spellReverse(input.spellData(r.spell), input.classKeys, reverseAt),
+        blocked: !r.power && withheld.has(r.level) ? 'withheld' : r.offersCast ? null : 'spent',
       };
     }),
   );
 
-  // A turner with no spells (RC-2) has no tile of a caster's own.
-  const own = caster || rows.length > 0;
+  // A turner with no spells (RC-2), or a class with powers alone (104-A8), has no tile of a caster's own.
+  const own = caster || rows.some((r) => !r.power);
+  // The activities of a class of powers, or of its own kind of magic, stand in Arcana; a divine one's in Divinity.
+  const powers = rows.some((r) => r.power);
   const patron = own && kind === 'divine' ? patronOf(input.creation, input.patrons) : null;
   const button = restSheetOf(input.klass);
   const states = booksOf(input.spellBook).map((book) => book.state);
@@ -198,8 +204,8 @@ export function magicTabView(input: MagicTabViewInput): MagicTabView {
   if (caster && kind) tiles.push({ kind: 'rest', button, trouble: book ?? (patron && standing?.favoured === false ? 'displeased' : null) });
   if (own && kind === 'arcane') tiles.push({ kind: 'books', trouble: book });
   if (patron) tiles.push({ kind: 'patron', patron, favoured: standing ? standing.favoured : null });
-  if (own && kind === 'arcane') tiles.push({ kind: 'arcana' });
-  if ((own && kind === 'divine') || input.turns) tiles.push({ kind: 'divinity' });
+  if ((kind === 'arcane' && (own || (powers && input.activities))) || (kind === null && input.activities && !input.turns)) tiles.push({ kind: 'arcana' });
+  if (input.turns || (kind === 'divine' && (own || (powers && input.activities)))) tiles.push({ kind: 'divinity' });
   tiles.push({ kind: 'spellcasting' });
   if (caster && !kind) tiles.push({ kind: 'prepare', comes: countSpells(nextReady(input.play)), sameAsToday: input.play.chosen === null, button });
 

@@ -25,7 +25,7 @@ import { BookPopUpScope, BookTypeScope, Dialog, SheetScope } from './Dialog.tsx'
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
-import { ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, OptionRow, SkeletonRows, StackedButton, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
+import { ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, OptionRow, SkeletonRows, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { useRefusal } from './refusal.tsx';
 import { plainLinks } from '../modules/library/linkMarks.ts';
@@ -973,18 +973,11 @@ export function EntryPanel({
   source,
   preview = false,
   backTo,
-  action,
   headAction,
   tableOf,
   spread,
   links,
-  foot,
 }: {
-  /**
-   * The act variant's foot drawn by the caller, in place of `action`'s one button (the spell's sheet's two-way Cast,
-   * loop 9a RC-7: one button a way). The sheet's ✕ is then the way out. Not with `onPick`.
-   */
-  foot?: ReactNode;
   /**
    * The entry as the book's spread (FX2-11b, #758; frame 72-B7; #2118): the caller draws the words (`SpreadReader`)
    * with the foot's one button it is handed (Pick, or Ask the GM to allow it), in place of the headings.
@@ -996,11 +989,6 @@ export function EntryPanel({
    * test-feedback-2026-11-19; euf-2, page 26's fix 1). Only as a sheet.
    */
   headAction?: ReactNode;
-  /**
-   * An entry read in play with its own act at the foot, plain (the **act** variant; mockup magic/04, a spell's rules
-   * with Cast): the foot's one button, in place of the way back (the sheet's ✕ closes it). Not with `onPick`.
-   */
-  action?: { label: string; spoken?: string; /** Its icon at the left of the word (ic-2; the shared `StackedButton`). */ icon?: SetIconName; onAction: () => void };
   name: string;
   /** The source line: "Fen rules · p. 12". */
   meta?: string;
@@ -1076,23 +1064,7 @@ export function EntryPanel({
   );
   // A way back to another entry sits at the top in the book format (C3).
   const backTop = !onPick && asSheet && backTo ? backTo : null;
-  // The act variant's button takes the foot; the sheet's ✕ is then the way out (no Close beside an X, 2026-11-12).
-  const act = !onPick && action ? action : null;
-  const ownFoot = !onPick && foot ? foot : null;
-  const footWord = act || ownFoot ? undefined : backTo ? `Back to ${backTo}` : undefined;
-  const actButton = ownFoot ? (
-    <div className={book ? 'entry-panel__foot entry-panel__foot--own book-foot' : 'entry-panel__foot entry-panel__foot--own'}>{ownFoot}</div>
-  ) : act && (
-    <div className={book ? 'entry-panel__foot book-foot' : 'entry-panel__foot'}>
-      {act.icon ? (
-        <StackedButton icon={act.icon} label={act.label} aria-label={act.spoken} onClick={act.onAction} />
-      ) : (
-        <button type="button" className="button-secondary" aria-label={act.spoken} onClick={act.onAction}>
-          {act.label}
-        </button>
-      )}
-    </div>
-  );
+  const footWord = backTo ? `Back to ${backTo}` : undefined;
   const bookBody = (
     <>
       {backTop && (
@@ -1119,7 +1091,6 @@ export function EntryPanel({
           </button>
         </div>
       )}
-      {actButton}
       {/* One button at the right (cs-4): in a sheet the sheet's one accent; beside the list, Next keeps it (R3-9). */}
       {pickButton && <div className="entry-panel__foot book-foot">{pickButton}</div>}
     </>
@@ -1216,7 +1187,6 @@ export function EntryPanel({
           </button>
         </div>
       )}
-      {actButton}
       {/* In a sheet the pick is the one accent; beside the list, Next is the screen's one accent (R3-9). Picked: pressed. */}
       {pickButton && <div className="entry-panel__foot">{pickButton}</div>}
     </>

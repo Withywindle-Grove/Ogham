@@ -27,6 +27,7 @@ const wenna = (over: Partial<MagicTabViewInput> = {}): MagicTabViewInput => ({
   spellData: (id) => spells[id] ?? null,
   classKeys: ['fen-mage', 'fen-list'],
   turns: false,
+  activities: false,
   ...over,
 });
 
@@ -40,8 +41,16 @@ const aldo = (over: Partial<MagicTabViewInput> = {}): MagicTabViewInput => ({
   spellData: (id) => spells[id] ?? null,
   classKeys: ['lamp-priest', 'lamp-list'],
   turns: false,
+  activities: false,
   ...over,
 });
+
+/** Two powers of a class with no slots (#1998), at level 1: Glimmer twice a day, Mend wounds with no limit. */
+const powersOfTwo: NonNullable<MagicTabViewInput['cantrips']> = {
+  group: { level: 1, ready: 'always', size: 2, usesPerDay: null },
+  book: ['glimmer', 'mend-wounds'],
+  limits: new Map([['glimmer', { times: 2, per: 'day' }], ['mend-wounds', null]]),
+};
 
 const book = (id: string, state: 'lost' | 'destroyed' | null) => ({ id, name: id, state, spells: ['glimmer'] });
 const kinds = (view: { tiles: readonly { kind: string }[] }) => view.tiles.map((t) => t.kind);
@@ -116,6 +125,26 @@ describe('the row of tiles by character (MGT6)', () => {
     expect(kinds(magicTabView(wenna({ ...plain, turns: true })))).toEqual(['divinity', 'spellcasting', 'prepare']);
     expect(kinds(magicTabView(wenna(plain)))).toEqual(['spellcasting', 'prepare']);
   });
+
+  // Purpose (#1998; Francis, 25 Dec 2026): a class with its own kind of magic has Arcana, before Spellcasting, only when
+  // the packs give it an activity; where it turns, Divinity holds them and there is no Arcana. An arcane and a divine
+  // caster have the same tiles with an activity and with none.
+  it('a class with its own kind of magic: Arcana only with an activity, and Divinity in its place where it turns', () => {
+    const lamp = { klass: { id: 'odd', spellcasting: { castingType: 'lamp' } } };
+    expect(kinds(magicTabView(wenna(lamp)))).toEqual(['spellcasting', 'prepare']);
+    expect(kinds(magicTabView(wenna({ ...lamp, activities: true })))).toEqual(['arcana', 'spellcasting', 'prepare']);
+    expect(kinds(magicTabView(wenna({ ...lamp, activities: true, turns: true })))).toEqual(['divinity', 'spellcasting', 'prepare']);
+    for (const caster of [wenna, aldo]) expect(kinds(magicTabView(caster({ activities: true })))).toEqual(kinds(magicTabView(caster())));
+  });
+
+  // Purpose (#1998; 104-A8): a class with powers and no slots has Spellcasting alone, whatever its kind: nothing to
+  // memorise, no book, no patron. With an activity it has Arcana, or Divinity for a divine one.
+  it('powers and no slots: Spellcasting alone, with Arcana or Divinity for an activity', () => {
+    const powers = { filled: {}, play: { prepared: [], spellsCast: {}, chosen: null }, cantrips: powersOfTwo };
+    for (const caster of [wenna, aldo]) expect(kinds(magicTabView(caster(powers)))).toEqual(['spellcasting']);
+    expect(kinds(magicTabView(wenna({ ...powers, activities: true })))).toEqual(['arcana', 'spellcasting']);
+    expect(kinds(magicTabView(aldo({ ...powers, activities: true })))).toEqual(['divinity', 'spellcasting']);
+  });
 });
 
 describe('the one list of prepared spells (MGT6)', () => {
@@ -165,6 +194,17 @@ describe('the one list of prepared spells (MGT6)', () => {
     expect(free).toMatchObject({ level: 0, spell: 'glimmer', always: true, embers: null, blocked: null });
     const [counted] = magicTabView(wenna({ cantrips: group(1), play: { prepared: [], spellsCast: { [castKey(0, 'glimmer')]: 1 }, chosen: null } })).rows;
     expect(counted).toMatchObject({ always: true, embers: { left: 0, spent: 1 }, blocked: 'spent' });
+  });
+
+  // Purpose (#1998; 104-A8): each power has its own limit: an ember for each use, none for one with no limit, and one with
+  // none left is blocked as spent. A power is not reversed, and no patron withholds one.
+  it('powers: each with its own limit, never reversed, never withheld', () => {
+    const play = { prepared: [], spellsCast: { [castKey(1, 'glimmer')]: 2 }, chosen: null };
+    const { rows } = magicTabView(aldo({ filled: {}, play, cantrips: powersOfTwo, standing: { favoured: false, spellsADay: [{ level: 1, count: 0 }] } }));
+    expect(rows.map((r) => [r.spell, r.power, r.embers, r.blocked, r.reverse])).toEqual([
+      ['glimmer', { per: 'day' }, { left: 0, spent: 2 }, 'spent', null],
+      ['mend-wounds', { per: null }, null, null, null],
+    ]);
   });
 
   // Purpose: nothing prepared is an empty list (the screen says "Nothing ready"); the tiles stay.

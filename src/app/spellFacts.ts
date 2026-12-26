@@ -14,6 +14,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { reversedForm, reverseAtOf, spellReverse } from '../modules/characters/magicTabView.ts';
+import { knownListId } from '../modules/library/minorCaster.ts';
 import { plainTrimmed } from '../modules/library/linkMarks.ts';
 
 type Figures = ReturnType<typeof characterFigures>;
@@ -48,6 +49,12 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
   const levelTitle = (level: number) => levelWord(nameOf(level), level, 'title');
   /** A single spell's own level, as its row starts: "Glimmer", else "Level 1" (lv-1). */
   const levelLine = (level: number) => levelWord(nameOf(level), level, 'spell');
+  /** A power's list, as its row starts (104-A8): the list's name for one of the level ("Moss knack"), else the list's own. */
+  const powerLine = (level: number) => {
+    const list = entryByRef(setting.all, 'spellList', knownListId(casting)) ?? null;
+    const name = levelNameOf(list, level);
+    return name || !list ? levelWord(name, level, 'spell') : list.name;
+  };
   /** A number of a level's spells in a sentence: "3 glimmers", "3 level 0 spells" (lv-1). */
   const countOf = (level: number, n: number) => levelWord(nameOf(level), level, { count: n });
   /** A level's word for several of its spells mid-sentence: "glimmers", else "level 0 spells" (lv-1). */
@@ -138,6 +145,7 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     describe,
     levelTitle,
     levelLine,
+    powerLine,
     countOf,
     manyOf,
     rollOf,

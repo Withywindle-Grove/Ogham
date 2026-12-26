@@ -310,6 +310,11 @@ describe('the first spells (fsr-1 to fsr-7; page 46)', () => {
     expect(castClosesFirstSpells({ ...open, spellsCast: { '1:mire-lamp': 1 } }, 'mire-lamp', 1)).toBe(false);
   });
 
+  // Purpose (#1998): a power above level 0 is never in the ready list, so its use doesn't say so either.
+  it("10n. a power's use doesn't say the first spells closed", () => {
+    expect(castClosesFirstSpells({ restedOnce: false, prepared: [], spellsCast: {} }, 'reed-breath', 1)).toBe(false);
+  });
+
   // Purpose: after an always-ready glimmer's cast, the owner's next choice in Prepare is still ready at once (M3).
   it("10l. after an always-ready glimmer's cast, a choice is still ready at once", async () => {
     unrested(lamp);
