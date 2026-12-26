@@ -4,14 +4,14 @@
 // kind of block (labelled lines, a numbered list, a box, a table the setting holds); and Heron call, the power of an
 // omen picked from a list, its uses back each rest. `?p1=abilitybookmessy`: Quell named
 // at 48 letters, its table 40 rows long with a wide last row, its uses 999 a day with 998 spent. All invented (hard
-// rule 2). A link to a thing the setting holds (the storm lantern) opens its entry; one to a rule, or to a thing this
+// rule 2). `?p1=abilitybookfresh`: as `abilitybook`, with no play row yet, so no use spent and nothing pinned (#2210). A link to a thing the setting holds (the storm lantern) opens its entry; one to a rule, or to a thing this
 // player's read lacks (the sunken bell), stays its label.
 
 import type { FakeWorld } from './fakeDb.ts';
 
 type Data = Record<string, unknown>;
 
-export const ABILITY_BOOK_HEADS = ['abilitybook', 'abilitybookmessy'] as const;
+export const ABILITY_BOOK_HEADS = ['abilitybook', 'abilitybookmessy', 'abilitybookfresh'] as const;
 const isAbilityBookHead = (head: string): boolean => (ABILITY_BOOK_HEADS as readonly string[]).includes(head);
 
 export const QUELL = 'Quell the drowned';
