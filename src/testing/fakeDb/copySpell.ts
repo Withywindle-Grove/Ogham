@@ -4,9 +4,9 @@
 // (src/testing/scenarios/copySpell.scenario.ts) hold the database's own reading against the app's. The copies, checked by
 // the function-lineage check (#1546):
 // mirrors: private.entry_now from 20261230000110_mgt_2182_closed_patches_and_tables.sql
-// mirrors: private.choice_key_on from 20261228000030_mgt2_2140_copy_spell.sql
+// mirrors: private.choice_key_on from 20261230000140_mgt_copy_with_supplement.sql
 // mirrors: private.spell_level_of from 20261228000030_mgt2_2140_copy_spell.sql
-// mirrors: private.copy_rules from 20261230000130_mgt_spell_book_switch.sql
+// mirrors: private.copy_rules from 20261230000140_mgt_copy_with_supplement.sql
 // mirrors: private.is_spell_book from 20261228000030_mgt2_2140_copy_spell.sql
 // mirrors: public.copy_spell from 20261228000030_mgt2_2140_copy_spell.sql
 import { bookCapAt, copyChanceOf, spellBookKindOf, spellBookRuleOf, SPELL_BOOKS_RULE_KEY, type SpellBookRule } from '../../modules/characters/spellBookRule.ts';
@@ -20,6 +20,7 @@ import { extendsOption, madeChoice } from '../../modules/library/renamedChoices.
 import type { RuleGroup } from '../../modules/library/ruleGroups.ts';
 import { isRumoursTable } from '../../modules/library/rumours.ts';
 import { ofKindByRef } from '../../modules/library/stack.ts';
+import { settledKeyOn } from './entriesInPlay.ts';
 import { optionOn } from './inventory.ts';
 import { playerFacingIn } from './library.ts';
 
@@ -65,7 +66,7 @@ export function copySpellIn(host: CopyHost) {
 
   const keyOn = (campaign: unknown, spec: unknown): boolean | null => {
     const parts = specParts(spec);
-    return parts.length === 0 || parts.some((p) => !p.choice) ? false : optionOn(tables, campaign, String(spec));
+    return parts.length === 0 || parts.some((p) => !p.choice) ? false : (optionOn(tables, campaign, String(spec)) ?? settledKeyOn(tables, campaign, String(spec)));
   };
 
   const entryNow = (campaign: unknown, kind: string, ref: unknown, fields: string[], base?: Row): { data: Row | null; sure: boolean } => {
@@ -81,7 +82,8 @@ export function copySpellIn(host: CopyHost) {
     const packs = stack(campaign).map((cp) => ({ packId: String(cp.pack_id), name: '' }));
     const entry = { kind, packEntryId: String(ref), data };
     const patches = readPatches(entriesOf(campaign, 'patch').filter((p) => patchHeads(p.data.change).some((h) => fields.includes(h)) && playerFacingIn(tables, { kind: 'patch', pack_id: p.packId, data: p.data }, (c) => c === campaign)), packs).filter((p) => p.match.kind === kind);
-    const read = patches.map((patch) => ({ patch, on: keyOn(campaign, patch.byOption) }));
+    // Only the changes to the fields asked for: another one neither shows nor makes them less sure.
+    const read = patches.map((p) => ({ patch: { ...p, changes: p.changes.filter((c) => patchHeads({ [c.path]: null }).some((h) => fields.includes(h))) }, on: keyOn(campaign, p.byOption) }));
     if (read.some(({ patch, on }) => on !== false && (on === null || patch.changes.some((c) => c.change.kind !== 'set')) && (patch.match.ids === null || patch.match.ids.includes(entry.packEntryId)))) sure = false;
     const made = read.filter(({ on }) => on === true).map(({ patch }) => ({ ...patch, changes: patch.changes.filter((c) => c.change.kind === 'set') }));
     return { data: applyPatches(entry, made).data, sure };
@@ -141,7 +143,8 @@ export function copySpellIn(host: CopyHost) {
     const made = isObject(hero.creation) && isObject(hero.creation.scores) ? hero.creation.scores : {};
     const score = rule?.ability ? [fields[rule.ability], fields[rule.ability.toLowerCase()], made[rule.ability]].find((n) => typeof n === 'number') : undefined;
     const scores = rule?.ability && typeof score === 'number' ? { [rule.ability]: score } : {};
-    const slots = caster?.sure && !formula ? (listOf(row?.spellSlots).map((n) => (typeof n === 'number' ? n : 0)) as number[]) : null;
+    // Asked of `progression` alone: a change of the class's `spellcasting` that is not read here moves no spells a day.
+    const slots = caster && entryNow(campaign, 'class', caster.held.classRef, ['progression']).sure && !formula ? (listOf(row?.spellSlots).map((n) => (typeof n === 'number' ? n : 0)) as number[]) : null;
     return {
       ...scrollCopyOf(casting),
       usesUp: !isObject(casting.scrollCopy) || casting.scrollCopy.consumesScroll !== false,
