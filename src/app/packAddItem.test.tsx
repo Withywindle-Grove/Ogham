@@ -193,7 +193,7 @@ describe('Add item (85-C1)', () => {
     await user.click(sheet().getByRole('button', { name: 'Choose Reed arrows' }));
     await user.click(sheet().getByRole('button', { name: 'Into the Quiver ▾' }));
     const places = within(await screen.findByRole('dialog', { name: 'Where it goes' }));
-    expect(places.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') !== null).map((b) => b.textContent)).toEqual(['At hand', 'Carried loose', 'Quiver', 'Belt pouch']);
+    expect(places.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') !== null).map((b) => b.textContent)).toEqual(['At hand', 'Carried loose', 'Belt pouch', 'Quiver']);
     expect(places.getByRole('button', { name: 'Quiver' }).getAttribute('aria-pressed')).toBe('true');
     await user.click(places.getByRole('button', { name: 'Belt pouch' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Belt pouch is full' })).getByRole('button', { name: 'Close' }));

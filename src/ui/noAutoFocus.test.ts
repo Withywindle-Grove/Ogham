@@ -68,7 +68,8 @@ const FOCUS_CALLS: Record<string, number> = {
   // Help me choose (final drafts A6): the ✕ on open, the button on close; both buttons. And the stock toggle's arrow
   // keys (TC9): from one half to the other, both buttons, only on a key press, never on open. And the use dots (#750): when
   // the last use is marked or given back, its button goes, so the place moves to the other one, a button, after the tap.
-  '/src/ui/parts.tsx': 3,
+  // And the stepper from a plus (#1883): its − goes with the last one, so the place moves to its +, a button, after the tap.
+  '/src/ui/parts.tsx': 4,
   // The Light pop-up's pick step (P10 audit 2–3): the first light's button as the pick opens, and Light again on Back;
   // both buttons.
   '/src/app/LightSection.tsx': 2,

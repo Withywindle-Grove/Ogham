@@ -158,8 +158,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await openPage(page, '1');
         await page.getByRole('button', { name: 'Add item', exact: true }).click();
         await page.getByLabel('Search items').fill('Bog-iron');
-        await page.getByRole('button', { name: 'Choose Bog-iron coat' }).click();
-        await page.getByRole('button', { name: 'Add 1 Bog-iron coat' }).click();
+        await page.getByRole('button', { name: 'Add Bog-iron coat' }).click();
+        await page.keyboard.press('Escape');
         const line = page.locator('.pack-top__note .pack__banner');
         await expect(line).toHaveText('Brannoch Fenward is now Laden');
         await save(page, `pack-top-laden-${at}`, false);

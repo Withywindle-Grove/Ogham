@@ -1,0 +1,2 @@
+- 2026-12-26 — [items] Where an added thing goes is one rule, `addPlaces`, for the new Add item and for today's form (#1883, technical, Claude's) — two rules would send one thing to two places. Containers stand by name, as the Pack page shows them; a container, an animal and a cart go in no bag by themselves.
+- 2026-12-26 — [items] Add item does not put on a thing that the setting's rules warn about: it goes in a bag (#1883, technical, Claude's) — adding never asks (pkb-17), and a warning asks.

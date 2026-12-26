@@ -32,7 +32,7 @@ import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
 import { useStuckUnderHead } from './stuckUnderHead.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { checkEquip, EquipWarningCard, type EquipCheck, type EquipLine } from './EquipWarning.tsx';
+import { checkEquip, equipCheckWith, EquipWarningCard, goesOnUnasked, useEquipContext, type EquipCheck, type EquipLine } from './EquipWarning.tsx';
 import { MakeItemFields, MakeItemSheet } from './MakeItemSheet.tsx';
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
 import { PLACE_ICON, placeKey, placeName, PlacesSheet, placeWords } from './AddItemPlaces.tsx';
@@ -63,6 +63,7 @@ export function PackAddItem({
   mode,
   lines,
   making = false,
+  name = '',
   onClose,
   onAdded,
 }: {
@@ -76,6 +77,8 @@ export function PackAddItem({
   lines: InventoryLine[];
   /** Opened from the tab's Make an item (85-A1): the make sheet first (85-D1), ✕ closing it all. */
   making?: boolean;
+  /** With `making`: the name it starts with (Add item's search that found nothing; 100-P22). */
+  name?: string;
   onClose: () => void;
   /** Added; `made` (a player's add, K7): how many things it added, and whether it joined a stack already carried. */
   onAdded: (bought: boolean, added?: InventoryLine, made?: { qty: number; cost: string; joined: boolean; on: ChangeTarget | null; stopped?: { short: string; undo: () => void } }) => void;
@@ -94,7 +97,7 @@ export function PackAddItem({
   const [chosen, setChosen] = useState<{ entry: ResolvedEntry; qty: number } | null>(null);
   const [chosenPlace, setChosenPlace] = useState<string | null>(null);
   // The make sheet's form (85-D1), open from the foot's Make an item or from "Not here? Make an item".
-  const [draft, setDraft] = useState<MakeValues | null>(making ? blankMake() : null);
+  const [draft, setDraft] = useState<MakeValues | null>(making ? blankMake(name) : null);
   const online = useOnline();
   // Magic armour whose base is picked when it's found (ruled 2026-10-29): asked once, here; optional.
   const [baseArmour, setBaseArmour] = useState<string | null>(null);
@@ -118,15 +121,21 @@ export function PackAddItem({
   // Where it goes (B5): the first place LR-2's reader chooses, until the person picks another that the thing can take.
   // A thing being made counts as what the form makes so far.
   const thing = chosen ? copyOf(chosen.entry) : drafted?.ok ? drafted.item : null;
-  const slot = chosen && typeof chosen.entry.data.slot === 'string' ? chosen.entry.data.slot : '';
+  // The pack's own fields: a copy of an entry has none until it is a line.
+  const details = chosen?.entry.data ?? thing?.details ?? {};
+  const slot = typeof details.slot === 'string' ? details.slot : '';
   // What is being added counts against a container's room (F1): the count chosen and the thing's own weight.
   const adding =
     thing && chosen
-      ? { qty: chosen.qty * bundleOf(chosen.entry), weightCoin: thing.weightCoin, perUnits: bundleOf(chosen.entry), slots: thing.slots, stack: thing.stack, details: thing.details }
+      ? { qty: chosen.qty * bundleOf(chosen.entry), weightCoin: thing.weightCoin, perUnits: bundleOf(chosen.entry), slots: thing.slots, stack: thing.stack, details }
       : thing && drafted?.ok
-        ? { qty: drafted.qty, weightCoin: thing.weightCoin, slots: thing.slots, stack: thing.stack, details: thing.details }
+        ? { qty: drafted.qty, weightCoin: thing.weightCoin, slots: thing.slots, stack: thing.stack, details }
         : {};
-  const { places, first } = addPlaces({ category: thing?.category ?? 'gear', slot, ...adding }, lines, mode, { character: carrier.actorId !== null, rules: setting.encumbrance });
+  // Armour or a weapon that the class may not use never starts on Worn or In hand (pkb-17).
+  const equip = useEquipContext(db, user.id, campaign.id, carrier.actorId);
+  const goingOn = (item: Pick<ItemCopy, 'name' | 'category'>): EquipLine => ({ id: 'new', name: item.name, category: item.category, details, sourceEntryId: chosen?.entry.packEntryId ?? null, baseArmourId: null, equipped: true });
+  const mayUse = !thing || goesOnUnasked(equipCheckWith(equip, goingOn(thing), lines));
+  const { places, first } = addPlaces({ category: thing?.category ?? 'gear', slot, ...adding }, lines, mode, { character: carrier.actorId !== null, rules: setting.encumbrance, mayUse });
   const place = places.find((p) => placeKey(p) === chosenPlace) ?? first;
   const bases = chosen ? baseArmourChoices(chosen.entry.data.armour) : null;
   const itemName = (ref: string) => entryByRef(setting.items, 'item', ref)?.name ?? ref;
@@ -153,10 +162,9 @@ export function PackAddItem({
       qty = chosen.qty * bundleOf(chosen.entry);
     } else return blocked.explain('Nothing chosen yet', 'Tap + on a thing’s row to choose it.');
     if (place.full) return blocked.explain(`${placeName(place, carrier)} is full`, 'Choose another place for it.');
-    if (place.kind === 'worn' && carrier.actorId) {
+    if (place.equipped && carrier.actorId) {
       setBusy(true);
-      const going: EquipLine = { id: 'new', name: item.name, category: item.category, details: chosen?.entry.data ?? {}, sourceEntryId: chosen?.entry.packEntryId ?? null, baseArmourId: null, equipped: true };
-      const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, going, lines);
+      const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, goingOn(item), lines);
       setBusy(false);
       if (check.blocked.length > 0 || check.warnings.length > 0) return setWarned({ check, item, qty, place });
       return finish(item, qty, place, [], check.stopsCasting);

@@ -2,7 +2,7 @@
 // (a tap opens the Player tab), Load, Purse, Stash, Equipment and Add item, the page's one accent.
 //   - Equipment opens Rules and Lists under the row. A phone has Add item under the row, after those two.
 //   - Until its own ticket a tile opens what today's page opens: Load the levels (#1885), Purse its sheet (#1880), Stash
-//     its screen (#1881), Add item its sheet (#1883).
+//     its screen (#1881). Add item is its own pop-up (PackAdd.tsx, #1883); its Make opens today's form (#1884).
 // The GM's own acts stand here too, outside the GM's view of a character: the charges to roll after Add item, and the
 // treasure switch, on the levels' pop-up.
 import { useContext, useEffect, useState } from 'react';
@@ -42,6 +42,7 @@ import { useSpendSheet } from '../spendSheet.tsx';
 import { AtOnce, useTapState } from '../tapShown.tsx';
 import { undoAnswered, whyNotUndone } from '../undoWords.ts';
 import { usePhone } from '../useWide.ts';
+import { PackAdd } from './PackAdd.tsx';
 import type { PackCoin } from './usePackCoin.tsx';
 import './PackTopRow.css';
 
@@ -128,6 +129,8 @@ export function PackTopRow({
   const asGm = useSeesAsGm(user, campaign.id);
   const [equipment, setEquipment] = useTabState(false);
   const [sheet, setSheet] = useTabState<'load' | 'purse' | 'rules' | 'lists' | 'add' | null>(null);
+  /** The name today's form for a custom item is open with; null: shut. */
+  const [making, setMaking] = useTabState<string | null>(null);
   const [askCharges, setAskCharges] = useState<InventoryLine | null>(null);
   const atOnce = useContext(AtOnce);
   const actorId = mine.actorId ?? '';
@@ -149,6 +152,11 @@ export function PackTopRow({
   const purse = (own || gmsPurse) && coins !== null && (denominations.length > 0 || most !== undefined);
   const stash = pack.carriers.find((c) => c.locationId !== null);
   const close = () => setSheet(null);
+  const stopMaking = () => setMaking(null);
+  /** Handed out by the GM with its charges not set yet: ask for them now. */
+  const askIfCharged = (added: InventoryLine) => {
+    if (asGm && chargesOf(added, setting.charges) && added.chargesLeft === null) setAskCharges(added);
+  };
 
   const flipTreasure = () => {
     if (load.mode !== 'armour') return;
@@ -231,7 +239,7 @@ export function PackTopRow({
       {sheet === 'rules' && <EquipmentRules setting={setting} gm={asGm} onClose={close} />}
       {sheet === 'lists' && <EquipmentLists setting={setting} gm={asGm} lines={lines} onClose={close} />}
       {sheet === 'add' && (
-        <PackAddItem
+        <PackAdd
           db={db}
           user={user}
           campaign={campaign}
@@ -240,11 +248,34 @@ export function PackTopRow({
           mode={mode}
           lines={lines}
           onClose={close}
+          onCustom={(name) => {
+            close();
+            setMaking(name);
+          }}
+          onChanged={() => {
+            left.readAgain();
+            onChanged?.();
+          }}
+          onAdded={askIfCharged}
+        />
+      )}
+      {making !== null && (
+        <PackAddItem
+          making
+          name={making}
+          db={db}
+          user={user}
+          campaign={campaign}
+          carrier={mine}
+          setting={setting}
+          mode={mode}
+          lines={lines}
+          onClose={stopMaking}
           onAdded={(bought, added, made) => {
             forgetCampaignSetting(campaign.id);
             left.readAgain();
             onChanged?.();
-            close();
+            stopMaking();
             onAdded();
             // What was added, a cost not spent yet with its Spend, and Undo (K7, PK10b; B25), as today's page.
             if (added && made) {
@@ -265,8 +296,7 @@ export function PackTopRow({
                 }),
               );
             } else if (made?.stopped) show({ text: made.stopped.short, onUndo: made.stopped.undo });
-            // Handed out by the GM with its charges not set yet: ask for them now.
-            if (added && asGm && chargesOf(added, setting.charges) && added.chargesLeft === null) setAskCharges(added);
+            if (added) askIfCharged(added);
           }}
         />
       )}

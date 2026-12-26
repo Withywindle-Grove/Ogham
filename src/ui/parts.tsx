@@ -263,7 +263,7 @@ export function ButtonRow<T extends string>({
  * Variant **figure stepper** (G-208, ex-3; mockup december/29 X1–X5): `figure` shows what the count makes in the
  * middle (a skill's figure in its pack's style, "2-in-6", "5+") in place of the count itself; the count still steps.
  */
-export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
+export function Stepper({ label, value, min, max, onChange, onLimit, figure, fromPlus = false }: {
   label: string;
   value: number;
   min: number;
@@ -273,22 +273,33 @@ export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
   onLimit: (side: 'min' | 'max') => void;
   /** The figure variant: the words shown between − and + in place of the count. */
   figure?: string;
+  /** Variant "From a plus" (100-P21): at 0 it is the + alone, "Add <label>"; the count and − come with the first tap. */
+  fromPlus?: boolean;
 }) {
+  const plus = useRef<HTMLButtonElement>(null);
+  const alone = fromPlus && value === 0;
   const step = (by: number) => {
     if (by < 0 && value <= min) return onLimit('min');
     if (by > 0 && value >= max) return onLimit('max');
-    onChange(Math.min(max, Math.max(min, value + by)));
+    const next = Math.min(max, Math.max(min, value + by));
+    // The − goes with the last one: the focus stays on the row, on its +.
+    if (fromPlus && next === 0) plus.current?.focus({ preventScroll: true });
+    onChange(next);
   };
   return (
-    <div className={figure === undefined ? 'stepper' : 'stepper stepper--figure'} role="group" aria-label={label}>
+    <div className={`stepper${figure === undefined ? '' : ' stepper--figure'}${fromPlus ? ' stepper--from-plus' : ''}${alone ? ' stepper--alone' : ''}`} role="group" aria-label={label}>
       {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
-      <button type="button" className="stepper__step" aria-label={`Less ${label}`} onClick={() => step(-1)}>
-        <Icon name="minus" size={20} />
-      </button>
-      <output className="stepper__value" aria-live="polite">
-        {figure ?? value}
-      </output>
-      <button type="button" className="stepper__step" aria-label={`More ${label}`} onClick={() => step(1)}>
+      {!alone && (
+        <>
+          <button type="button" className="stepper__step" aria-label={`Less ${label}`} onClick={() => step(-1)}>
+            <Icon name="minus" size={20} />
+          </button>
+          <output className="stepper__value" aria-live="polite">
+            {figure ?? value}
+          </output>
+        </>
+      )}
+      <button ref={plus} type="button" className="stepper__step" aria-label={`${alone ? 'Add' : 'More'} ${label}`} onClick={() => step(1)}>
         <Icon name="plus" size={20} />
       </button>
     </div>

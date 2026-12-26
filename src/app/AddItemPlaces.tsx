@@ -9,14 +9,15 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 
-export const PLACE_ICON = { atHand: 'grab', carried: 'open-palm', worn: 'leather-boot', container: 'swap-bag' } as const;
+export const PLACE_ICON = { atHand: 'grab', carried: 'open-palm', worn: 'leather-boot', inHand: 'fist', container: 'swap-bag' } as const;
 
 export const placeKey = (place: AddPlace) => (place.kind === 'container' ? `container:${place.containerLineId}` : place.kind);
 
-/** A place's name on its button in the places sheet: "At hand", "Carried loose" (the stash's own name), "Worn", the container's. */
+/** A place's name on its button in the places sheet: "At hand", "Carried loose" (the stash's own name), "Worn", "In hand", the container's. */
 export function placeName(place: AddPlace, carrier: NamedCarrier): string {
   if (place.kind === 'atHand') return 'At hand';
   if (place.kind === 'worn') return 'Worn';
+  if (place.kind === 'inHand') return 'In hand';
   if (place.kind === 'container') return shownName(place.line?.name ?? '');
   return carrier.actorId ? 'Carried loose' : carrier.name;
 }

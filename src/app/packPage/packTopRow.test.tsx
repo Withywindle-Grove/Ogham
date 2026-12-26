@@ -65,18 +65,17 @@ const whoseRow = () => screen.findByRole('group', { name: 'Whose pack' });
 const tile = (name: string | RegExp) => within(top()).getByRole('button', { name });
 const names = () => within(top()).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
 const words = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-const toast = () => document.querySelector<HTMLElement>('.toast');
 const icon = (name: string) => [...document.querySelectorAll('.pack-page .thing-row')].find((r) => words(r.querySelector('.thing-row__name')).startsWith(name))!.querySelector('.thing-row__icon svg')!.innerHTML;
 const linesNamed = (name: string) => world.tables.inventory_lines.filter((l) => l.name === name);
 
-/** Adds one from the lists; `lines`: how many lines of that name the pack then has. */
-async function add(user: User, name: string, lines = 1) {
+/** Adds one from the rules with its plus, and shuts Add item. */
+async function add(user: User, name: string) {
   await user.click(tile('Add item'));
   await user.type(await screen.findByLabelText('Search items'), name);
-  await user.click(await screen.findByRole('button', { name: `Choose ${name}` }));
-  await user.click(screen.getByRole('button', { name: `Add 1 ${name}` }));
+  await user.click(await screen.findByRole('button', { name: `Add ${name}` }));
+  await user.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add item' })).toBeNull());
-  expect(linesNamed(name)).toHaveLength(lines);
+  await waitFor(() => expect(linesNamed(name)).toHaveLength(1));
 }
 
 describe('the Pack tab’s top row (#1874)', () => {
@@ -102,8 +101,8 @@ describe('the Pack tab’s top row (#1874)', () => {
     expect(names()).toEqual([`${P1_CHARACTER}, open the Player tab`, 'Purse: No coin', 'Party Stash', 'Equipment', 'Add item']);
   });
 
-  // Purpose: until its own ticket each tile opens what today's page opens.
-  it('opens today’s pop-ups from Load, Purse and Add item', async () => {
+  // Purpose: until its own ticket Load and Purse open what today's page opens; Add item opens its own (packAdd.test.tsx).
+  it('opens the pop-ups of Load, Purse and Add item', async () => {
     const user = await open();
     for (const [name, dialog] of [[/^Load:/, /^Load|^Encumbrance|^Movement/], [/^Purse:/, /coin$|^Purse/], ['Add item', 'Add item']] as const) {
       await user.click(tile(name));
@@ -141,28 +140,13 @@ describe('the Pack tab’s top row (#1874)', () => {
     await waitFor(() => expect(document.querySelector('.player__tab:not([hidden]) .pack-top')).toBeNull());
   });
 
-  // Purpose: an added thing says so; when it changes the level, the line "is now Laden" stands under the row in the
-  // warning colour.
-  it('says what was added and the new level', async () => {
+  // Purpose: when an added thing changes the level, the line "is now Laden" stands under the row in the warning colour.
+  it('says the new level after an add', async () => {
     const user = await open();
     await add(user, 'Bog-iron coat');
     await waitFor(() => expect(tile(/^Load: Laden, 685 of 1,200/)).toBeTruthy());
     const note = await screen.findByText(`${P1_CHARACTER} is now Laden`);
     expect(note.className).toContain('pack__banner--warn');
-    expect(words(toast())).toContain('added Bog-iron coat');
-  });
-
-  // Purpose: more of a thing already carried has Undo on its toast, which takes the added one back off, and Load follows.
-  it('takes an added one back off its stack with Undo', async () => {
-    const user = await open();
-    await add(user, 'Dry rations', 2);
-    await add(user, 'Dry rations', 2);
-    const stack = () => linesNamed('Dry rations').find((l) => l.source_entry_id === 'dry-rations')!.qty;
-    await waitFor(() => expect(tile(/^Load: Light, 325 of/)).toBeTruthy());
-    expect(stack()).toBe(2);
-    await user.click(await within(toast()!).findByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(tile(/^Load: Light, 305 of/)).toBeTruthy());
-    expect(stack()).toBe(1);
   });
 });
 

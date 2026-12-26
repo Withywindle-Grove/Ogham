@@ -1,7 +1,8 @@
 // What the character carries for the new Pack tab, on the layout page and in its tests (#1873; page 100), in place of the
 // P1-like character's own things (`?new=pack&p1=1&packPage=…`):
 //   &packPage=1      100-P1's pack: three things worn and in hand, three loose, a backpack, a pouch and an empty sack
-//   &packPage=long   100-P3's: long names, 999 of a thing, a backpack past its limit, a quiver that counts
+//   &packPage=long   100-P3's: long names, 999 of a thing, a backpack past its limit, a quiver that counts; and in the rules
+//                    (Add item, #1883) two long names, one of 999 to a bundle, magic armour whose base is chosen, more types
 //   &packPage=slots  100-P1's things in a campaign that counts slots
 //   &packPage=none   the same in a campaign that doesn't track the load
 //   &packPage=armour the same by armour worn and treasure carried
@@ -17,6 +18,7 @@ export type PackPageFlag = (typeof PACK_PAGE_FLAGS)[number];
 export const isPackPageFlag = (flag: string | null): flag is PackPageFlag => PACK_PAGE_FLAGS.some((f) => f === flag);
 
 export const LONG_COAT = 'Quilted coat of the marsh wardens, patched at both elbows';
+export const LONG_BEADS = 'Glass trade beads from the drowned market at the edge of the long fen';
 
 const bag = (capacityCoin: number, capacitySlots: number) => ({ container: { capacityCoin, capacitySlots } });
 const fires = (id: string, name: string) => ({ id, name, draws: { itemId: id } });
@@ -67,6 +69,14 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
   }
   line('sack', 'Sack', 5, { item_data: marks ? { container: {} } : bag(220, 4) });
 
+  if (long) {
+    const listed = (id: string, name: string, data: Record<string, unknown>) =>
+      world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-p1-fen', kind: 'item', pack_entry_id: id, name, data: { id, name, forSale: true, ...data } });
+    listed('trade-beads', LONG_BEADS, { category: 'gear', bundle: 999, weightCoin: 1 });
+    listed('drowned-stone', 'The Lady of the Lanterns’ drowned stone', { category: 'gem', treasure: true });
+    listed('eelscale', 'Eelscale mail of the second warden', { category: 'magic-armour', slot: 'armour', weightCoin: 100, armour: { acBonus: 1, baseArmour: { choose: ['waxed-coat', 'bog-iron-coat'] } } });
+    for (const [category, name] of [['animal', 'Fen mule'], ['draught', 'Moss draught'], ['vehicle', 'Reed punt'], ['wand', 'Wand of reeds'], ['clothing', 'Heron-feather cloak']] as const) listed(`listed-${category}`, name, { category });
+  }
   if (marks) {
     line('bow', 'Heron bow', 30, { category: 'weapon', item_data: { slot: 'hand', hands: 2, weapon: { damage: '1d6', modes: { button: 'quiver', list: [fires('reed-arrows', 'Reed arrows'), fires('bone-arrows', 'Bone arrows')] } } } });
     line('bone', 'Bone arrows', 1, { category: 'ammunition', qty: 4, stack: 20, source_entry_id: 'bone-arrows' }, 'quiver');

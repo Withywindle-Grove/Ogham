@@ -3,7 +3,7 @@
 // approved 2026-12-10), so PK10b's "Spend 4 herons" on the Pack is gone; the town's Buy keeps it (TW4a). Each test saves
 // its screen under test-results/layout-screens/lr8-toast-*.png. Purposes:
 //   1. A thing added on its own: the plain toast ("… added Storm lantern."), no Spend, on the screen.
-//   2. Arrows added onto Wren's reed arrows: Undo at the right, on the screen and 44 px.
+//   2. Arrows added onto Wren's reed arrows, which she carries loose: Undo at the right, on the screen and 44 px.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, no serious accessibility problem.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -15,7 +15,8 @@ const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
 ] as const;
 
-async function add(page: Page, scheme: 'light' | 'dark', search: string, name: string, more = 0) {
+/** `loose`: puts it with what is carried loose, in place of the bag it goes to by itself (#1883). */
+async function add(page: Page, scheme: 'light' | 'dark', search: string, name: string, more = 0, loose = false) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto('/layout.html?as=player&coin=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
@@ -26,6 +27,10 @@ async function add(page: Page, scheme: 'light' | 'dark', search: string, name: s
   await sheet.getByLabel('Search items').fill(search);
   await sheet.getByRole('button', { name: `Choose ${name}` }).click();
   for (let n = 0; n < more; n++) await sheet.getByRole('button', { name: `More ${name}` }).click();
+  if (loose) {
+    await sheet.getByRole('button', { name: /^Into the .* ▾$/ }).click();
+    await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('button', { name: 'Carried loose' }).click();
+  }
   await sheet.getByRole('button', { name: `Add ${more + 1} ${name}` }).click();
 }
 
@@ -58,7 +63,7 @@ for (const size of SIZES) {
       });
 
       test('arrows added onto a stack: Undo at the right, on the screen and 44 px', async ({ page }) => {
-        await add(page, scheme, 'reed arrows', 'Reed arrows', 1);
+        await add(page, scheme, 'reed arrows', 'Reed arrows', 1, true);
         await expect(page.locator('.toast__text')).toHaveText('Wren of the Lantern Wardens added Reed arrows ×2.');
         const toast = page.locator('.toast');
         const undo = (await toast.getByRole('button', { name: 'Undo' }).boundingBox())!;

@@ -18,6 +18,7 @@ export function ThingRow({
   warning = null,
   weight = null,
   weightWord = 'weight',
+  end,
   onOpen,
 }: {
   /** The pin star; without one its room stays, so the names keep one edge. */
@@ -34,11 +35,13 @@ export function ThingRow({
   weight?: string | null;
   /** Heard before the figure. */
   weightWord?: string;
+  /** Variant "With a control" (100-P21): it stands at the row's right end, in place of the star and the weight; the line stands beside the name. */
+  end?: ReactNode;
   onOpen: () => void;
 }) {
   return (
-    <div className="thing-row">
-      <span className="thing-row__star">{star}</span>
+    <div className={end === undefined ? 'thing-row' : 'thing-row thing-row--control'}>
+      {end === undefined && <span className="thing-row__star">{star}</span>}
       <button type="button" className="thing-row__open" aria-haspopup="dialog" onClick={onOpen}>
         <span className={`thing-row__icon thing-row__icon--${tone}`}>
           <Icon name={icon} size={26} />
@@ -62,6 +65,7 @@ export function ThingRow({
           </span>
         )}
       </button>
+      {end}
     </div>
   );
 }

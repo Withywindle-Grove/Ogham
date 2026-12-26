@@ -71,3 +71,23 @@
   font-size: var(--text-16);
   font-variant-numeric: tabular-nums;
 }
+
+/* With a control (#1883; 100-P21, Q21): no star's room, and the line beside the name; on a phone under it. */
+.thing-row--control {
+  gap: var(--space-2);
+}
+
+.thing-row--control .thing-row__open {
+  padding-inline-start: var(--space-3);
+}
+
+@media (min-width: 600px) {
+  .thing-row--control .thing-row__name,
+  .thing-row--control .thing-row__line {
+    display: inline;
+  }
+
+  .thing-row--control .thing-row__line {
+    margin-inline-start: var(--space-2);
+  }
+}

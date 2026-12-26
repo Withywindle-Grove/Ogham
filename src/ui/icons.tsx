@@ -84,6 +84,8 @@ export type IconName =
   | 'refresh'
   // A table's row on the place page's Tables card (loop 5b piece E; page 19, TW1, approved ap-8): a grid of rows.
   | 'table'
+  // Every type of thing, in Add item's strip of types (#1883; page 100, 100-P21): four small tiles.
+  | 'grid'
   // "Edit marching order" in the players' ⋯ (97-P3): three in a file over an arrow.
   | 'marching'
   // Replace, on a lost or destroyed spell book (mgt-15; page 104, 104-D4): the magnifying glass of a pack's search.
@@ -465,6 +467,14 @@ const PATHS: Record<IconName, ReactNode> = {
   // ≡, the drawer (slice E): three lines.
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   // A table (loop 5b piece E; TW1's mark, as page 19 draws it): a frame, two rows ruled across, one column ruled down.
+  grid: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+    </>
+  ),
   table: (
     <>
       <rect x="4" y="5" width="16" height="14" rx="1" />
