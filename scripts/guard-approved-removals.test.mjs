@@ -1,5 +1,5 @@
 // Tests for the third shape the test-file shell guard lets through (scripts/guard-test-shell.mjs; #1850): `git rm` of whole
-// test files that Francis approved by name, read from scripts/approved-test-removals.json on origin/main. Real git, in a
+// test files and gallery pictures that Francis approved by name, read from scripts/approved-test-removals.json on origin/main. Real git, in a
 // throwaway repository. Purposes, in plain words:
 //   1. `git rm` of listed files goes through, from the top or from the file's own folder, also beside a file that is no
 //      test and beside a test of deleted code only.
@@ -58,7 +58,7 @@ function approve(list, ref = 'refs/remotes/origin/main') {
 }
 const ask = (command, cwd = dir) => decide({ tool_name: 'Bash', cwd, tool_input: { command } }, realWorld(cwd));
 
-describe('git rm of test files approved by name', () => {
+describe('git rm of test files and gallery pictures approved by name', () => {
   beforeEach(() => approve([entry(OLD), entry(OLD_SPEC)]));
 
   // Purpose 1.

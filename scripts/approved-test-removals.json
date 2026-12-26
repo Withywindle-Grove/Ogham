@@ -37,12 +37,12 @@
   {"path": "tests/layout/stashTake.spec.ts", "ticket": "#1887", "approved": "2026-12-26"},
   {"path": "tests/layout/divideStash.spec.ts", "ticket": "#1887", "approved": "2026-12-26"},
   {"path": "tests/layout/fb4-pack-feedback.spec.ts", "ticket": "#1887", "approved": "2026-12-26"},
-  {"path": "tests/layout/gallery-baselines/phone-dark-at-hand-actions.png", "ticket": "#1887", "approved": null},
-  {"path": "tests/layout/gallery-baselines/phone-light-at-hand-actions.png", "ticket": "#1887", "approved": null},
-  {"path": "tests/layout/gallery-baselines/tablet-dark-at-hand-actions.png", "ticket": "#1887", "approved": null},
-  {"path": "tests/layout/gallery-baselines/tablet-light-at-hand-actions.png", "ticket": "#1887", "approved": null},
-  {"path": "tests/layout/gallery-baselines/phone-dark-pack-standard.png", "ticket": "#1887", "approved": null},
-  {"path": "tests/layout/gallery-baselines/phone-light-pack-standard.png", "ticket": "#1887", "approved": null},
-  {"path": "tests/layout/gallery-baselines/tablet-dark-pack-standard.png", "ticket": "#1887", "approved": null},
-  {"path": "tests/layout/gallery-baselines/tablet-light-pack-standard.png", "ticket": "#1887", "approved": null}
+  {"path": "tests/layout/gallery-baselines/phone-dark-at-hand-actions.png", "ticket": "#1887", "approved": "2026-12-26"},
+  {"path": "tests/layout/gallery-baselines/phone-light-at-hand-actions.png", "ticket": "#1887", "approved": "2026-12-26"},
+  {"path": "tests/layout/gallery-baselines/tablet-dark-at-hand-actions.png", "ticket": "#1887", "approved": "2026-12-26"},
+  {"path": "tests/layout/gallery-baselines/tablet-light-at-hand-actions.png", "ticket": "#1887", "approved": "2026-12-26"},
+  {"path": "tests/layout/gallery-baselines/phone-dark-pack-standard.png", "ticket": "#1887", "approved": "2026-12-26"},
+  {"path": "tests/layout/gallery-baselines/phone-light-pack-standard.png", "ticket": "#1887", "approved": "2026-12-26"},
+  {"path": "tests/layout/gallery-baselines/tablet-dark-pack-standard.png", "ticket": "#1887", "approved": "2026-12-26"},
+  {"path": "tests/layout/gallery-baselines/tablet-light-pack-standard.png", "ticket": "#1887", "approved": "2026-12-26"}
 ]

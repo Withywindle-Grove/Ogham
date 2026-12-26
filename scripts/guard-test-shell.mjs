@@ -67,7 +67,8 @@ export const MESSAGE =
   'holds is deleted (commit that deletion first). A folder that holds test files counts as one. To change a test any other way, ' +
   'stop and report to the driver. A live test file or a gallery picture goes only by `git rm <file> …`, alone on its line, when ' +
   'scripts/approved-test-removals.json on origin/main names it. A file gets on that list by Francis\'s yes to the exact ' +
-  'list of files, then a reviewed pull request to main; then run `git fetch origin main`.';
+  'list of files, then a reviewed pull request to main; then run `git fetch origin main`, and take main in when the list names a kind ' +
+  'of file this branch\'s guard does not know.';
 
 /** Whether a word names a test file, or the folder of the layout and database tests. */
 function isTestWord(word) {
