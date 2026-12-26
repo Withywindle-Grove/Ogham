@@ -19,6 +19,7 @@ import type { ShownBookRow } from '../modules/expedition/bookRowShows.ts';
 import type { PlayersRule } from '../modules/expedition/placeRules.ts';
 import { combineEncumbrance } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
+import { plainPlace } from '../testing/itemPopUpParts.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { ItemRow } from './ItemRow.tsx';
 import { PlayerViewContext } from './playerView.ts';
@@ -136,6 +137,7 @@ function Row({ user, told }: { user: CurrentUser; told: boolean }) {
   return (
     <ul>
       <ItemRow
+        placeRow={plainPlace}
         db={null as unknown as Db}
         user={user}
         campaign={CAMPAIGN}
@@ -164,7 +166,7 @@ function Row({ user, told }: { user: CurrentUser; told: boolean }) {
   );
 }
 
-const rowGlows = () => document.querySelector('li.pack__item')!.classList.contains(REVEAL_GLOW);
+const rowGlows = () => document.querySelector('li.thing-row-item')!.classList.contains(REVEAL_GLOW);
 
 describe('an item told (ST5)', () => {
   // Purpose (spd-4, "an item told"): the GM shows a magic item's truth while the player's row shows: the row, now with

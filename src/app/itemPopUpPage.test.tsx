@@ -92,6 +92,20 @@ describe('a weapon in the one pop-up (99-P18)', () => {
     expect(dialog.textContent).not.toMatch(/Weight|Value|Cost|Slot|Put in|Hide from/);
   });
 
+  // Purpose: a weapon that the setting's rules give no die and no bonus has no roll; its pop-up says why, and draws none.
+  it('says so when the rules give a weapon no figures', async () => {
+    const user = await open({
+      change: () => {
+        // A one-off of the table's own: no entry of a pack stands behind it to give it a die.
+        Object.assign(lineOf('line-p1-spear')!, { source_pack_id: null, source_entry_id: null, item_data: { slot: 'hand', description: 'Light, long and good for eels.' } });
+      },
+    });
+    const dialog = await openThing(user, 'Reed spear');
+    expect(within(dialog).getByText('This weapon has no figures in the setting rules.')).toBeTruthy();
+    expect(figures(dialog)).toEqual([]);
+    expect(foot(dialog)).toEqual(['Put away', 'Give', 'Drop']);
+  });
+
   // Purpose: a tap on the other grip changes the die here and on the page, and the pop-up stays open.
   it('changes the grip, and the damage with it', async () => {
     const user = await open();

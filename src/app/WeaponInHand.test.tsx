@@ -164,6 +164,7 @@ describe('the block keeps what the campaign changed (C14 review)', () => {
         onToggle={() => undefined}
         atHand
         inHand
+        pageRow
         busy={false}
         run={async () => false}
         entry={null}
@@ -180,11 +181,10 @@ describe('the block keeps what the campaign changed (C14 review)', () => {
         weaponRolls={[roll({ adds: 2 }), roll({ roll: 'damage', dice: 'd6', adds: -1 })]}
       />,
     );
-    const main = screen.getByRole('button', { name: /^Bone spear/ });
-    expect(main.textContent).toContain(`In hand, ${patch}`);
-    // The figures themselves are the roll lines', not the line's.
-    expect(main.textContent).not.toContain('+2');
-    expect([...document.querySelectorAll('.weapon-in-hand__roll')].map((r) => r.textContent)).toEqual(['d20 +2 to hit', 'd6 −1 damage']);
+    const line = document.querySelector('.weapon-tile__line')!;
+    expect(line.textContent?.trim()).toBe(patch);
+    // The figures themselves are the rolls', not the line's.
+    expect([...document.querySelectorAll('.weapon-tile__roll')].map((r) => r.textContent?.trim())).toEqual(['d20 +2 to hit', 'd6 −1 damage']);
   });
 });
 

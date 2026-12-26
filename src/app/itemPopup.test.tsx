@@ -12,6 +12,7 @@ import { ItemSheet, useItemSheetState } from './ItemSheet.tsx';
 import { ItemEntry } from './ItemEntry.tsx';
 import { combineEncumbrance } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
+import { plainPart, plainPlace, plainWeapon } from '../testing/itemPopUpParts.tsx';
 
 afterEach(cleanup);
 
@@ -63,10 +64,11 @@ const line = (name: string, category: string, details: Record<string, unknown>, 
     ...more,
   }) as InventoryLine;
 
-function Sheet({ item, lines = [] }: { item: InventoryLine; lines?: InventoryLine[] }) {
+function Sheet({ item, lines = [], popUp = false }: { item: InventoryLine; lines?: InventoryLine[]; popUp?: boolean }) {
   const state = useItemSheetState(item);
   return (
     <ItemSheet
+      {...(popUp ? { page: item.category === 'weapon' ? { ...plainPart, weapon: plainWeapon } : plainPart, place: plainPlace } : {})}
       onClose={() => undefined}
       state={state}
       db={null as unknown as Db}
@@ -95,6 +97,7 @@ function Sheet({ item, lines = [] }: { item: InventoryLine; lines?: InventoryLin
 }
 
 const fieldLines = (root: ParentNode) => [...root.querySelectorAll('.item-fields .book-line, .item-fields .book-subhead')].map((l) => l.textContent);
+const popUpLines = (root: ParentNode) => [...root.querySelectorAll('.book-line.item-popup__line, .item-popup__qualities li')].map((l) => l.textContent);
 
 const SLING = { category: 'weapon', slot: 'hand', blurb: 'A twisted cord.', description: 'A cord of twisted reed and a leather cup.', weapon: { damage: '1d3', qualities: ['Missile (30/60/90)', 'Blunt'] }, weaponTags: ['Missile', 'Blunt'], value: { heron: 3 }, weightCoin: 15 };
 const COAT = { category: 'armour', slot: 'armour', armour: { aac: 13, type: 'light' }, qualities: ['Floats'], value: { heron: 30 }, weightCoin: 150 };
@@ -103,16 +106,17 @@ const BROOCH = { category: 'jewellery', description: 'A heron in flight.', value
 
 describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
   // Purpose: a player reads the same lines for a weapon, armour, gear and treasure in the Pack's pop-up as in Add item's,
-  // the stock table's and the weapon skills step's entry, with no raw field.
+  // the stock table's and the weapon skills step's entry, with no raw field. The pop-up leaves out what it says elsewhere:
+  // the type (its icon), a weapon's die (its rolls) and the weight (beside the count).
   it.each([
-    ['Reed sling', SLING, ['Weapon Reed sling', 'Damage 1d3', 'Qualities', 'Missile 30/60/90. Thrown or shot; uses sling stones.', 'Blunt Strikes without an edge.', 'Cost 3 herons', 'Weight 15 coins']],
-    ['Reed-plate coat', COAT, ['Armour Light', 'Armour class 13', 'Qualities', 'Floats Worn in water, it keeps its wearer up.', 'Cost 30 herons', 'Weight 150 coins']],
-    ['Storm lantern', LANTERN, ['Gear Light', 'Burns 4 turns a refill of oil', 'Cost 10 herons', 'Weight 30 coins']],
-    ['Silver heron brooch', BROOCH, ['Treasure Jewellery', 'Value 40 herons', 'Weight 1 coin']],
-  ])('%s reads its kind’s lines in both', (name, data, expected) => {
-    const { unmount } = render(<Sheet item={line(name, String(data.category), data)} />);
-    const sheet = screen.getByRole('region', { name });
-    expect(fieldLines(sheet)).toEqual(expected);
+    ['Reed sling', SLING, ['Cost 3 herons', 'Missile. 30/60/90. Thrown or shot; uses sling stones.', 'Blunt. Strikes without an edge.'], ['Weapon Reed sling', 'Damage 1d3', 'Qualities', 'Missile 30/60/90. Thrown or shot; uses sling stones.', 'Blunt Strikes without an edge.', 'Cost 3 herons', 'Weight 15 coins']],
+    ['Reed-plate coat', COAT, ['Armour Light', 'Armour class 13', 'Cost 30 herons', 'Floats. Worn in water, it keeps its wearer up.'], ['Armour Light', 'Armour class 13', 'Qualities', 'Floats Worn in water, it keeps its wearer up.', 'Cost 30 herons', 'Weight 150 coins']],
+    ['Storm lantern', LANTERN, ['Burns 4 turns a refill of oil', 'Cost 10 herons'], ['Gear Light', 'Burns 4 turns a refill of oil', 'Cost 10 herons', 'Weight 30 coins']],
+    ['Silver heron brooch', BROOCH, ['Value 40 herons'], ['Treasure Jewellery', 'Value 40 herons', 'Weight 1 coin']],
+  ])('%s reads its kind’s lines in both', (name, data, inPopUp, expected) => {
+    const { unmount } = render(<Sheet popUp item={line(name, String(data.category), data)} />);
+    const sheet = screen.getByRole('dialog', { name });
+    expect(popUpLines(sheet)).toEqual(inPopUp);
     for (const raw of ['Category', 'Slot', 'Blurb', 'Weapon tags', 'Weight (coins)']) expect(sheet.textContent).not.toContain(raw);
     unmount();
     render(<ItemEntry item={{ packEntryId: name, name, data }} rulesSets={RULES_SETS} onClose={() => undefined} />);
@@ -144,9 +148,10 @@ describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
   // Purpose: an unidentified line tells only its face: its look and what the copy holds, no bonus, no value.
   it('tells an unidentified line nothing its face does not hold', () => {
     const face = line('Old bronze sword', 'weapon', { category: 'weapon', looks: 'Green with age.', weapon: { damage: '1d8', magicBonus: 1 } }, { identified: false });
-    render(<Sheet item={face} />);
-    const sheet = screen.getByRole('region', { name: 'Old bronze sword' });
-    expect(fieldLines(sheet)).toEqual(['Weapon Old bronze sword', 'Damage 1d8']);
+    render(<Sheet popUp item={face} />);
+    const sheet = screen.getByRole('dialog', { name: 'Old bronze sword' });
+    // No line of its own: a weapon's die is in the pop-up's rolls, which the row gives.
+    expect(popUpLines(sheet)).toEqual([]);
     expect(sheet.textContent).toContain('Green with age.');
     expect(sheet.textContent).not.toMatch(/Bonus|\+1|Value|Cost/);
   });

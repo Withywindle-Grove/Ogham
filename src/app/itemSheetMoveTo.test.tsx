@@ -21,6 +21,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { combineEncumbrance } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
+import { plainPart, plainPlace, plainWeapon } from '../testing/itemPopUpParts.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { ItemSheet, useItemSheetState } from './ItemSheet.tsx';
@@ -106,10 +107,11 @@ const coat = line('Quilted coat', { weightCoin: 100, details: { slot: 'armour' }
 const wand = line('Willow wand', { weightCoin: 5, chargesLeft: 4, details: { charges: { dice: '1d6' } } });
 const PACK = [backpack, pouch, quiver, rope, rations, skin, coat, wand];
 
-function Sheet({ item, onClose = () => undefined, attack = null }: { item: InventoryLine; onClose?: () => void; attack?: string | null }) {
+function Sheet({ item, onClose = () => undefined, attack = null, popUp = false }: { item: InventoryLine; onClose?: () => void; attack?: string | null; popUp?: boolean }) {
   const state = useItemSheetState(item);
   return (
     <ItemSheet
+      {...(popUp ? { page: { ...plainPart, weapon: attack ? { ...plainWeapon, figure: attack } : null }, place: plainPlace } : {})}
       {...(attack ? { weapon: attack, weaponRows: [{ label: 'Class at level 1', value: attack }] } : {})}
       onClose={onClose}
       state={state}
@@ -237,32 +239,32 @@ describe("the item's sheet: the leaving fill (pt-17, pt-39)", () => {
   });
 });
 
-// The feedback fixes on the item's sheet (FB-4, #1370). Purposes, in plain words:
-//   10. A weapon whose Attack row shows has no "Bonus" row: the Attack line holds both numbers (F-038).
-//   11. The sheet has no "Hide from At hand" row (F-071) and no "Show in At hand" row (#1850).
+// The feedback fixes on the item's sheet (FB-4, #1370), kept by the one pop-up of a thing (#1887). Purposes, in plain words:
+//   10. A weapon whose attack shows has no "Bonus" row: the attack holds both numbers (F-038).
+//   11. The pop-up has no "Hide from At hand" row (F-071) and no "Show in At hand" row (#1850).
 describe("the item's sheet: FB-4's removals", () => {
   const cutlass = line('Sea cutlass', { weightCoin: 30, details: { category: 'weapon', slot: 'hand', bonus: 1, weapon: { damage: '1d6', magicBonus: 1 } } });
 
   it('shows no Bonus row on a weapon with its Attack row, and keeps the Attack row', () => {
-    render(<ToastHost>{<Sheet item={cutlass} attack="+1, 1d6+1" />}</ToastHost>);
-    const sheet = screen.getByRole('region', { name: 'Sea cutlass' });
+    render(<ToastHost>{<Sheet popUp item={cutlass} attack="+1, 1d6+1" />}</ToastHost>);
+    const sheet = screen.getByRole('dialog', { name: 'Sea cutlass' });
     expect([...sheet.querySelectorAll('.book-label')].map((l) => l.textContent?.trim())).not.toContain('Bonus');
-    expect(screen.getByRole('button', { name: /^Attack/ })).toBeTruthy();
+    expect(within(sheet).getByText('+1, 1d6+1')).toBeTruthy();
   });
 
   // Purpose (review of PR 1381, nit 4): only the bare number the Attack line holds leaves; a bonus in words stays.
   it('keeps a bonus in words beside the Attack row, and drops only the bare number', () => {
     const charmed = line('Charmed cutlass', { weightCoin: 30, details: { category: 'weapon', slot: 'hand', bonus: '+1 to saves', weapon: { damage: '1d6', magicBonus: 1 } } });
-    render(<ToastHost>{<Sheet item={charmed} attack="+1, 1d6+1" />}</ToastHost>);
-    const sheet = screen.getByRole('region', { name: 'Charmed cutlass' });
+    render(<ToastHost>{<Sheet popUp item={charmed} attack="+1, 1d6+1" />}</ToastHost>);
+    const sheet = screen.getByRole('dialog', { name: 'Charmed cutlass' });
     expect(sheet.textContent).toContain('+1 to saves');
     const bonusRows = [...sheet.querySelectorAll('.book-label')].filter((l) => l.textContent?.trim() === 'Bonus');
     expect(bonusRows).toHaveLength(1);
   });
 
   it('keeps the Bonus row on a weapon whose sheet draws no Attack row', () => {
-    draw(cutlass);
-    const sheet = screen.getByRole('region', { name: 'Sea cutlass' });
+    render(<ToastHost>{<Sheet popUp item={cutlass} />}</ToastHost>);
+    const sheet = screen.getByRole('dialog', { name: 'Sea cutlass' });
     expect(sheet.textContent).toContain('Bonus');
   });
 
@@ -270,8 +272,8 @@ describe("the item's sheet: FB-4's removals", () => {
   it('has no row for At hand, on a thing in hand and on one hidden before', () => {
     const lantern = line('Storm lantern', { equipped: true, details: { slot: 'hand' } });
     for (const atHandHidden of [false, true]) {
-      draw({ ...lantern, atHandHidden });
-      expect(screen.getByRole('region', { name: 'Storm lantern' })).toBeTruthy();
+      render(<ToastHost>{<Sheet popUp item={{ ...lantern, atHandHidden }} />}</ToastHost>);
+      expect(screen.getByRole('dialog', { name: 'Storm lantern' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: /At hand/ })).toBeNull();
       cleanup();
     }
