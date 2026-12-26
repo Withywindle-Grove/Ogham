@@ -4,11 +4,11 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { chooseSpells, firstSpellsOpen } from '../modules/characters/magicState.ts';
-import { castingKindOf, castingWordOf, magicTabView, type MagicTabViewRow } from '../modules/characters/magicTabView.ts';
+import { castingWordOf, magicTabView, type MagicTabViewRow } from '../modules/characters/magicTabView.ts';
 import { magicChapter } from '../modules/characters/magicChapter.ts';
 import { castKey } from '../modules/characters/magicState.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
-import { patronOf, type Patron } from '../modules/characters/patrons.ts';
+import type { Patron } from '../modules/characters/patrons.ts';
 import { prepareView } from '../modules/characters/magicView.ts';
 import { noPlayRow, slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
 import { divinePowersOf, listedActivities, usesWords } from '../modules/characters/magicLists.ts';
@@ -28,11 +28,11 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { ArcanaDivinitySheet } from './ArcanaDivinity.tsx';
 import { PatronEntrySheet } from './PatronEntrySheet.tsx';
-import { useServesStanding } from './patronStandingRead.ts';
+import type { ServedPatron } from './patronStandingRead.ts';
 import { MagicKeptTiles, MagicTiles } from './MagicTiles.tsx';
 import { saveChoice, usePlayNow } from './choiceSaves.ts';
 import { NextRestSheet } from './NextRestSheet.tsx';
-import { withheldBy, withheldCastWords } from './withheldWords.ts';
+import { unreadCastWords, withheldBy, withheldCastWords } from './withheldWords.ts';
 import { prepareSource, slotsToFill } from './PrepareScreen.tsx';
 import { SpellBookSheet } from './SpellBookSheet.tsx';
 import { SpellcastingBook } from './SpellcastingBook.tsx';
@@ -98,6 +98,7 @@ export function MagicTab({
   onCopied = onChanged,
   onPlayer,
   lightUnits = null,
+  served,
 }: {
   db: Db;
   user: CurrentUser;
@@ -114,6 +115,8 @@ export function MagicTab({
   onPlayer: () => void;
   /** The campaign's time units, for the length of a light a cast starts (MG6); null: a cast lights nothing. */
   lightUnits?: TimeUnits | null;
+  /** The caster's patron, its standing and what it withholds, as the screen read them (`useServedPatron`). */
+  served: ServedPatron;
 }) {
   // The choice as last saved, though the row read after that save isn't here yet (#1991); never one still on its way.
   const choiceOwner = { db, userId: user.id, campaignId: character.campaignId, characterId: character.id };
@@ -139,9 +142,8 @@ export function MagicTab({
   const classKeys = [character.classRef ?? '', listId].filter(Boolean);
   // Turn the undead (RC-9): the class's turning at the character's level (RC-2's reader), a row of Divinity.
   const turning = turningFor(setting, figures, character.level);
-  // The patron's standing: read only for a character with one.
   const patrons = setting.all.filter((e) => e.kind === 'patron');
-  const [standing, setStanding] = useServesStanding(db, character.id, castingKindOf(figures.klass) === 'divine' && patronOf(character.creation, patrons) !== null);
+  const { standing, setStanding } = served;
   // What Arcana or Divinity lists of the packs' downtime: by the class, or by its own word for its magic.
   const activities = listedActivities(setting, { classIds: idsOfRef(setting.all, 'class', character.classRef), castingType: castingWordOf(figures.klass) }, denominationsOf(setting.rulesSets));
   const { kind, tiles, rows } = magicTabView({
@@ -183,7 +185,8 @@ export function MagicTab({
   const patron = tiles.find((t) => t.kind === 'patron')?.patron ?? null;
   /** A blocked Cast answers from the tapped button (hard rule 10); in the spell's pop-up it names the spell first. */
   function sayWhy(row: MagicTabViewRow, named: boolean) {
-    const [title, why] = row.blocked === 'withheld' ? withheldCastWords(setting, patron, row.level) : row.power ? noUsesLeft(row.power.per) : NONE_LEFT;
+    if (row.blocked === 'unread' && standing === null) served.again();
+    const [title, why] = row.blocked === 'withheld' ? withheldCastWords(setting, patron, row.level) : row.blocked === 'unread' ? unreadCastWords(setting, patron, standing) : row.power ? noUsesLeft(row.power.per) : NONE_LEFT;
     if (named) blocked.explain(`Can't ${row.power ? 'use' : 'cast'} ${choiceOf(row).name}`, `${title} ${why}`, tappedButton());
     else blocked.explain(title, why, tappedButton());
   }
@@ -203,7 +206,7 @@ export function MagicTab({
   const asksWay = (row: MagicTabViewRow) => row.inPack && facts.reverseOf(row.spell)?.at === 'cast';
   const starOf = (key: string) => {
     const row = rowOf.get(key);
-    return row ? <EntryPinStar db={db} user={user} character={character} name={choiceOf(row).name} kind="spell" pinKey={row.spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} named /> : null;
+    return row ? <EntryPinStar db={db} user={user} character={character} name={choiceOf(row).name} kind="spell" pinKey={row.spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} named plain /> : null;
   };
   const listed = (row: MagicTabViewRow): PreparedSpell => {
     const choice = choiceOf(row);
@@ -215,7 +218,7 @@ export function MagicTab({
     const way = row.reversed ? `⇄ memorised as ${facts.reversedOf(choice)?.name || `${choice.name}, reversed`}` : row.reverse?.at === 'cast' && row.reverse.name ? `⇄ or ${row.reverse.name}` : '';
     // Commas for the drawn middle dots (06, words rule 11).
     const line = [facts.levelLine(row.level), row.always && !row.usesPerDay ? 'at will' : '', row.blocked === 'withheld' ? withheldBy(setting, patron) : '', way, facts.lineOf(choice)].filter(Boolean).join(', ');
-    return { key: keyOf(row), name: choice.name, line, embers: row.embers, blocked: row.blocked !== null };
+    return { key: keyOf(row), name: choice.name, line, embers: row.embers, blocked: row.blocked !== null && row.blocked !== 'unread' };
   };
 
   return (
@@ -276,7 +279,7 @@ export function MagicTab({
               ...facts.describe(choiceOf(shown)),
             }}
             uses={shown.embers ? { left: shown.left, times: shown.times } : null}
-            star={<EntryPinStar db={db} user={user} character={character} name={choiceOf(shown).name} kind="spell" pinKey={shown.spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} />}
+            star={<EntryPinStar db={db} user={user} character={character} name={choiceOf(shown).name} kind="spell" pinKey={shown.spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} plain />}
             onUse={() => (shown.blocked ? sayWhy(shown, true) : cast(shown))}
             onClose={() => setOpen(null)}
           />

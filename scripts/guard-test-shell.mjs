@@ -34,6 +34,11 @@
 //     ref git holds here (`git log --all`, any case), while no test file HEAD holds is gone from disk (staged or not).
 //     Its text must not be a test's that a commit holds and the last commit does not (#1580: a moved test whose old
 //     name's deletion was committed), and a held test renamed to a name no runner reads counts as deleted (#1611).
+// And a third, for whole test files Francis said yes to by name (#1850): `git rm <file> …`, alone as the whole command, no
+// option, each test file in it named in scripts/approved-test-removals.json as origin/main holds it (never the working
+// copy: a branch cannot approve its own deletion) or testing only deleted code. An entry with `kept` names tests moved
+// to another file: the guard looks for each there. It reads origin/main as last fetched; no answer, or a list with one
+// faulty entry, approves nothing.
 // Each path is only letters, digits, `.`, `_`, `-` and `/`, does not start with `-`, has no part but `.` that starts
 // with a dot (no `..`, no dot name or folder), and resolves to itself (no linked folder on the way: `canonicalPath`).
 // When git gives no answer, the command is blocked.
@@ -58,7 +63,9 @@ export const MESSAGE =
   'command on one line, plain paths only: `git mv <test file> <new test file>` (same folder group and ending, not on a ' +
   'fix branch) and `rm [-f] <file> …` of a test file you made that no branch holds, while no test file the last commit ' +
   'holds is deleted (commit that deletion first). A folder that holds test files counts as one. To change a test any other way, ' +
-  'stop and report to the driver.';
+  'stop and report to the driver. A live test file goes only by `git rm <file> …`, alone on its line, when ' +
+  'scripts/approved-test-removals.json on origin/main names it. A file gets on that list by Francis\'s yes to the exact ' +
+  'list of files, then a reviewed pull request to main; then run `git fetch origin main`.';
 
 /** Whether a word names a test file, or the folder of the layout and database tests. */
 function isTestWord(word) {
@@ -108,8 +115,8 @@ function isDeadWord(word, world) {
 const isShapePath = (word) => /^(?!-)[A-Za-z0-9._/-]+$/.test(word) && word.split('/').every((part) => part === '.' || !part.startsWith('.'));
 
 /**
- * The one-line shape the two safe cases need (review of PR 1572, findings 1-5), or null: the whole command is
- * `git mv <a> <b>` or `rm [-f] <file> …`, words split by spaces, each path a shape path that resolves to itself from
+ * The one-line shape the safe cases need (review of PR 1572, findings 1-5), or null: the whole command is
+ * `git mv <a> <b>`, `git rm <file> …` or `rm [-f] <file> …`, words split by spaces, each path a shape path that resolves to itself from
  * the real folder (no linked folder on the way). Anything else (a chain, a new line, a backslash, a `cd`, a word before
  * the verb, a redirect, another option) is null, and the guard blocks as it did before.
  */
@@ -119,6 +126,7 @@ function shapeOf(command, world) {
   const w = line.split(/ +/);
   let shape = null;
   if (w.length === 4 && w[0] === 'git' && w[1] === 'mv') shape = { verb: 'mv', paths: w.slice(2) };
+  else if (w[0] === 'git' && w[1] === 'rm') shape = { verb: 'git rm', paths: w.slice(2) };
   else if (w[0] === 'rm') shape = { verb: 'rm', paths: w.slice(w[1] === '-f' ? 2 : 1) };
   if (!shape || shape.paths.length === 0 || !shape.paths.every(isShapePath)) return null;
   const cwd = world.cwd ?? process.cwd();
@@ -144,6 +152,25 @@ function isUnheldWord(word, world) {
   if (!Array.isArray(missing) || missing.some((file) => isTestFile(file))) return false;
   if (world.isFile?.(path) !== true || world.tracked?.(path) !== false || world.committed?.(path) !== false) return false;
   return world.lastCopy?.(path) === false;
+}
+
+/**
+ * Whether Francis approved this whole test file's removal (#1850): origin/main's list names its exact path, and each
+ * test the entry keeps stands in the file it moved to.
+ */
+function isApprovedWord(word, world) {
+  const path = absolute(world.cwd ?? process.cwd(), word);
+  const entry = world.approvedRemovals?.(path)?.find((one) => one.path === world.repoPath(path));
+  if (!entry) return false;
+  if (!entry.kept) return true;
+  try {
+    const text = world.read(resolve(world.top(path), entry.kept.in));
+    // A plain `it(` or `test(` that starts its line: a commented-out, skipped or `xit` test is not there.
+    const starts = [...text.matchAll(/^[ \t]*(?:it|test)\(\s*(["'`])/gm)].map((m) => ({ at: m.index + m[0].length, quote: m[1] }));
+    return entry.kept.tests.every((title) => starts.some(({ at, quote }) => text.startsWith(title + quote, at)));
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -224,7 +251,9 @@ function verbWrites(command, w, verb, world, context) {
   if (sub === 'cp') return command === 'cp' && paths.length > 0 && isTest(paths[paths.length - 1]);
   if (sub === 'rm') {
     const free = command === 'rm' && context.shape?.verb === 'rm';
-    if (!rest.filter(isTest).every((word) => isDeadWord(word, world) || (free && isUnheldWord(word, world)))) return true;
+    const listed = command === 'git' && context.shape?.verb === 'git rm';
+    const mayGo = (word) => isDeadWord(word, world) || (free && isUnheldWord(word, world)) || (listed && isApprovedWord(word, world));
+    if (!rest.filter(isTest).every(mayGo)) return true;
     // A folder's test files (#1580): plain `rm` takes a folder only with -r, or its files by a wildcard.
     const deep = flags.some((f) => /^-[a-z]*r/i.test(f) || f === '--recursive') || paths.some((word) => /[*?[]/.test(word));
     if (command === 'rm' && !deep) return false;

@@ -75,7 +75,7 @@ export function useRestChoice({
   const spells = setting.all.filter((e) => e.kind === 'spell');
   const casting = figures.klass?.spellcasting && typeof figures.klass.spellcasting === 'object' ? (figures.klass.spellcasting as Record<string, unknown>) : {};
   const listId = typeof casting.listId === 'string' ? casting.listId : '';
-  const books = casting.type === 'book' ? lostBooksOf(character.spellBooks ?? character.spellBook) : null;
+  const books = casting.type === 'book' ? lostBooksOf(character.spellBooks ?? character.spellBook, spells) : null;
   const nameOf = (spell: string, level: number) => facts.choiceOf(spell, level, facts.packSpells.has(spell)).name;
   const view = spellSheetView({
     klass: figures.klass,

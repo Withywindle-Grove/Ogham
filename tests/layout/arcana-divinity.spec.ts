@@ -6,7 +6,8 @@
 //      the left. It has no button but the ✕, no embers, and no blank row over it: the ✕ stands level with the first row
 //      and over none of its words.
 //   2. A row opens its pop-up over the list: an activity's has its one button, in the pack's word, at the right of the
-//      foot, and a power's has its embers and Use.
+//      foot, and a power's has its embers and Use. No edge of the list shows under it. A special case in its words has
+//      the book's red pointer, and a line of a roll's result has none.
 //   3. The activity's button says that downtime is not in the app yet, whole on the screen. Use spends the power's use;
 //      with none left it says why.
 //   4. Long names, a word that cannot break, 0 and 999 fit, with larger text too; 30 rows scroll with the ✕ in reach;
@@ -52,6 +53,10 @@ const OPENED = [
   { frame: 'E7-power', phone: 'Q15-power', kind: 'divine', row: 'Steady flame', button: 'Use' },
   { frame: 'E8-divine-research', phone: 'E8-divine-research', kind: 'divine', row: 'Research a spell', button: 'Research' },
 ] as const;
+
+/** The bold lead-ins of a pop-up's words, and whether each has the red pointer of a special case. */
+const ROLLED: [string, boolean][] = [['1-7, It fails.', false], ['8+, A new spell.', false]];
+const LEADS: Record<string, [string, boolean][]> = { 'E2-mentor': [['No mentor.', true]], 'E3-research': ROLLED, 'E4-item': [['Parts.', true]], 'E8-divine-research': ROLLED };
 
 const wordOf = (kind: Kind) => (kind === 'arcane' ? 'Arcana' : 'Divinity');
 const shot = (page: Page, name: string, scheme: Scheme) => page.screenshot({ path: `test-results/layout-screens/2142-${name}-${page.viewportSize()!.width}-${scheme}.png`, animations: 'disabled' });
@@ -160,6 +165,9 @@ for (const size of SIZES) {
           await expect(sheet.locator('.dialog__title .embers')).toHaveCount(button === 'Use' ? 1 : 0);
           const [edge, foot] = [(await sheet.boundingBox())!, (await act.boundingBox())!];
           expect(edge.x + edge.width - (foot.x + foot.width), 'the button is at the right of the foot').toBeLessThanOrEqual(33);
+          expect(await list.evaluate((el) => getComputedStyle(el).opacity), 'no edge of the list shows under the pop-up').toBe('0');
+          const pointers = await sheet.locator('.rule-text__p--lead').evaluateAll((all) => all.map((el) => [el.querySelector('strong')!.textContent!.trim(), getComputedStyle(el, '::before').content !== 'none']));
+          expect(pointers, 'a special case has the pointer, a roll’s result has none').toEqual(LEADS[frame] ?? []);
           await sound(page, sheet);
           await shot(page, phone ? onPhone : frame, scheme);
           await act.click();

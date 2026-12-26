@@ -628,19 +628,23 @@ export function PinnedBox({ block = false, children }: { block?: boolean; childr
 /**
  * **Pin star** (plan C; dec-13 C8): the pin in the head of a thing's sheet beside ✕, a toggle: empty "Pin to top",
  * filled and washed "Unpin" (`aria-pressed`). An item's, a trait's and a spell's (the Magic tab, pss-6) sheet.
+ * Variant **plain** (page 104): a spell's and a power's, in its row and its pop-up: filled in the accent with no wash,
+ * else a muted outline.
  */
-export function PinStar({ pinned, onToggle, name, of, className }: {
+export function PinStar({ pinned, onToggle, name, of, plain = false, className }: {
   pinned: boolean;
   onToggle: () => void;
   /** The thing's name, where several stars share a screen (the Pack tab's rows, LR-6): "Pin Flask of oil". */
   name?: string;
   /** The thing's name in the label, where stars stand in a list ("Pin Mend wounds to top"; RC-5). */
   of?: string;
+  /** The Magic tab's star: no wash. */
+  plain?: boolean;
   className?: string;
 }) {
   const label = name ? `${pinned ? 'Unpin' : 'Pin'} ${name}` : of ? (pinned ? `Unpin ${of}` : `Pin ${of} to top`) : pinned ? 'Unpin' : 'Pin to top';
   return (
-    <button type="button" className={className ? `close-button pin-star ${className}` : 'close-button pin-star'} aria-pressed={pinned} aria-label={label} onClick={onToggle}>
+    <button type="button" className={['close-button pin-star', plain && 'pin-star--plain', className].filter(Boolean).join(' ')} aria-pressed={pinned} aria-label={label} onClick={onToggle}>
       <Icon name={pinned ? 'star-filled' : 'star'} size={22} />
     </button>
   );

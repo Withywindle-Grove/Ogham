@@ -16,6 +16,8 @@
 //   6. A copy, the GM's changes of the books and a level gained, sent at once, all end, with the list and the books equal.
 //   7. A failure whose level is reached is one failure still after a second Failed, and its Undo puts the first back.
 //   8. A rule that the database can't be sure of refuses nothing.
+//   9. A closed table of the advanced rule answers as a missing one, whole, to the player and to the GM; the GM's app is
+//      still sent the closed table, and the player's is not.
 import { createClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
@@ -296,6 +298,38 @@ describe('7. a second failure', () => {
     await undo(world.playerA, h, 'spell_failures');
     expect(await now(h)).toMatchObject({ failed: [{ spell: 'reed-hum', again_at_level: 4 }], qty: [2] });
   });
+});
+
+describe('9. a table that players are not sent', () => {
+  it('answers as a missing one, whole; only the GM is sent it', async () => {
+    const [table] = must(await world.admin.from('library_entries').select('id, pack_id, pack_entry_id, data').eq('kind', 'table').eq('pack_entry_id', 'book-learning')) as { id: string; pack_id: string; pack_entry_id: string; data: object }[];
+    const put = async (change: Record<string, unknown>) => must(await world.admin.from('library_entries').update(change).eq('id', table!.id).select('id'));
+    const tries = async () => {
+      const said = [];
+      for (const person of [world.playerA, world.gm]) {
+        const h = await hero('next-level', { fields: { INT: 8 } });
+        const line = await scroll(h, { qty: 3, item_data: { spells: ['reed-hum', 'mud-wink'] } });
+        for (const more of [{}, { spell: 'mud-wink', copied: false }]) {
+          const { data, error, status } = await copy(h, line, more, person);
+          said.push({ data, error, status });
+        }
+        said.push(await now(h));
+      }
+      return said;
+    };
+    const sent = async (person: Person) => (must(await person.db.rpc('campaign_library', { campaign: world.campaignId, page_size: 1000 })) as { pack_entry_id: string }[]).some((e) => e.pack_entry_id === 'book-learning');
+    try {
+      await put({ data: { ...table!.data, gmOnly: true } });
+      const closed = await tries();
+      expect([await sent(world.gm), await sent(world.playerA)]).toEqual([true, false]);
+      await put({ pack_entry_id: 'another-table' });
+      expect(closed).toEqual(await tries());
+      expect(closed[0]).toMatchObject({ data: true, error: null });
+      expect(closed[1]).toMatchObject({ data: true, error: null });
+    } finally {
+      await put({ data: table!.data, pack_entry_id: table!.pack_entry_id });
+    }
+  }, 60_000);
 });
 
 describe('8. a rule the database cannot be sure of', () => {

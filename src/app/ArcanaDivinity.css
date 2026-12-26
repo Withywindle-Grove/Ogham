@@ -25,6 +25,12 @@
   background: var(--popup);
 }
 
+/* Under a row's pop-up the list is not drawn (104-E2 to E5): its lower edge showed below a shorter card. It keeps its
+   place, so the focus goes back to the row. */
+.dialog:has(> .dialog__head > .dialog__lead > .magic-list--behind) {
+  opacity: 0;
+}
+
 .magic-list__rows {
   margin: 0;
   padding: 0;
@@ -46,15 +52,8 @@
   padding-inline-end: calc(var(--tap) + var(--space-1));
 }
 
-/* The star as a prepared spell's row draws it. */
 .magic-list__row > .pin-star {
   flex: none;
-  color: var(--muted);
-}
-
-.magic-list__row > .pin-star[aria-pressed='true'] {
-  background: none;
-  color: var(--accent);
 }
 
 .magic-list__no-star {

@@ -1,0 +1,20 @@
+[
+  {"path": "tests/layout/player-at-hand-popup.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-c3.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-c4.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-c6.spec.ts", "ticket": "#1850", "approved": "2026-12-26", "kept": {"in": "tests/layout/player-icons.spec.ts", "tests": ["on Your characters, Edit is the stacked button with the quill, at the card's right (${size.width} px)"]}},
+  {"path": "tests/layout/player-c8.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-c9.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-c10.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-c11.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-c12.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-c14.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-down.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-p2-spells.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-p3-details.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-p3-pins.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/player-p5-weapons.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "tests/layout/playerRightTiles.spec.ts", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "src/app/player/PlayerTiles.test.tsx", "ticket": "#1850", "approved": "2026-12-26"},
+  {"path": "src/app/player/PlayerDetails.test.tsx", "ticket": "#1850", "approved": "2026-12-26", "kept": {"in": "src/app/sheetRevised.test.tsx", "tests": ["says the literacy under Languages in the pack’s word, as a sentence", "makes no sentence from a checkbox’s value or a number"]}}
+]

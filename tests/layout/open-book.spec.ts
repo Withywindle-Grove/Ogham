@@ -1,7 +1,8 @@
 // The open book's look against page 104 (frames 104-G1, G3 and Q20; specs/magic-tab.md, MGT13), on the app's own screen,
 // light and dark. Purposes, each a plain sentence:
 //   1. The page's name is the book's red at 24 px, its words 20 px, its bullets the book's red pointers, and the section
-//      that is read stands in the app's chosen look (its edge and its ground).
+//      that is read stands in the app's chosen look (its edge and its ground). A special case ("A lost book.") has the
+//      pointer and a bold lead-in in ink; a label ("When") is red, with no pointer.
 //   2. A list's band has the drawn green, and each name has a dotted line under it.
 //   3. Two pages lie on one paper, the page's ground, with the fold between them; a phone has no fold.
 //   4. Keys alone read the book: the page takes the focus, with a ring that is not cut off, and the keys scroll it.
@@ -35,12 +36,21 @@ for (const scheme of SCHEMES) {
       expect(await css(name, 'color')).toBe(await token(page, 'color', '--book-label'));
       expect(await css(name, 'font-size')).toBe(await token(page, 'font-size', '--text-24'));
       expect(await css(book.locator('.open-book__words .book-paragraph').first(), 'font-size')).toBe(await token(page, 'font-size', '--text-20'));
-      expect(await css(book.locator('.open-book__words li').first(), 'background-color', '::before')).toBe(await token(page, 'color', '--book-label'));
+      const special = book.locator('.open-book__words .book-line').filter({ hasText: 'A lost book.' });
+      expect(await css(special, 'background-color', '::before'), 'a special case has the red pointer').toBe(await token(page, 'color', '--book-label'));
+      expect(await css(special.locator('.book-label'), 'color'), 'and its lead-in is ink').toBe(await css(special, 'color'));
+      expect(Number(await css(special.locator('.book-label'), 'font-weight')), 'in bold').toBeGreaterThanOrEqual(600);
+      const labelled = book.locator('.open-book__words .book-line').filter({ hasText: 'After a night’s rest' });
+      expect(await css(labelled, 'content', '::before'), 'a label has no pointer').toBe('none');
+      expect(await css(labelled.locator('.book-label'), 'color'), 'and is red').toBe(await token(page, 'color', '--book-label'));
       const read = book.getByRole('button', { name: 'Memorising spells' });
       expect(await css(read, 'background-color')).toBe(await token(page, 'color', '--selected'));
       expect(await css(read, 'border-top-color')).toBe(await token(page, 'color', '--selected-edge'));
       expect(await css(book, 'background-color')).toBe(await token(page, 'color', '--page'));
       expect(await css(book.locator('.open-book'), 'background-image')).toContain('linear-gradient');
+      await page.screenshot({ path: `test-results/layout-screens/2135-G1-special-1180-${scheme}.png`, animations: 'disabled' });
+      await book.getByRole('button', { name: 'Spell books' }).click();
+      expect(await css(book.locator('.open-book__words li').first(), 'background-color', '::before'), 'a list’s bullet is the same pointer').toBe(await token(page, 'color', '--book-label'));
     });
 
     test(`2. a list looks as 104-G3 draws it (${scheme})`, async ({ page }) => {
