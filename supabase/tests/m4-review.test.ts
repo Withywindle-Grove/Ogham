@@ -215,6 +215,8 @@ describe('the triggers on inventory lines', () => {
       // #1995: an unidentified item's count is the GM's; after copy_item_details (which makes the face) and guard_charges
       // (which sets a player's own add shown where the setting shows charges).
       { name: 'hide_face_charges', timing: 'before' },
+      // #2208: a bonus hidden again leaves the plain figure; after copy_item_details, before words_for_players.
+      { name: 'hide_old_figure', timing: 'before' },
       { name: 'keep_campaign', timing: 'before' },
       { name: 'note_fizzle', timing: 'before' },
       // #2047: so does one after a recharge by the item's own dice, on an item with no charges of its own.
