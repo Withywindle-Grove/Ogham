@@ -41,8 +41,6 @@ export type PurseRef = Pick<CarrierRef, 'campaignId' | 'actorId' | 'locationId' 
   approval?: string;
   /** The character's kind, where it matters: a player adds coin to their character's purse, not a hireling's. Left out, a character. */
   kind?: string;
-  /** The character is dead: its player adds no coin to its purse. Left out, it is not. */
-  dead?: boolean;
 };
 
 /** As the database has it: coin goes only to an approved character (or the stash). */
@@ -177,7 +175,7 @@ export const addCoin = defineCommand({
   name: 'purse.add',
   describe: addCoinSentence,
   target: (input: { to: PurseRef; coins: Coins; names?: CoinNames }) => input.to,
-  allowed: (user, to) => (isGm(user, to.campaignId) ? !othersDraft(user, to) : owns(user, to) && (to.kind ?? 'pc') === 'pc' && !to.dead),
+  allowed: (user, to) => (isGm(user, to.campaignId) ? !othersDraft(user, to) : owns(user, to) && (to.kind ?? 'pc') === 'pc'),
   wrote: onPurse,
   run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);

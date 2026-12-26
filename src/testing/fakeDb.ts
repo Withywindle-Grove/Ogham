@@ -7457,8 +7457,8 @@ export function createFakeDb(): FakeWorld {
     },
     purse_add: (args, header) => {
       const p = purseOf(args.campaign, args.actor, args.location);
-      // mirrors: public.purse_add from 20261230000120_ptb_2201_review_fixes.sql
-      const mayAdd = !!p && (isGmOf(p.campaign_id) ? !othersDraft(p) : ownsPurse(p) && (actorOfPurse(p)?.kind ?? 'pc') === 'pc' && actorOfPurse(p)?.status !== 'dead');
+      // mirrors: public.purse_add from 20261230000160_pack_1870_dead_purse_says_why.sql
+      const mayAdd = !!p && (isGmOf(p.campaign_id) ? !othersDraft(p) : ownsPurse(p) && (actorOfPurse(p)?.kind ?? 'pc') === 'pc');
       if (!p || !mayAdd) return refused("You don't have permission to do that.");
       const action = coinAction(header, 'purse.add');
       if ('refusal' in action) return action.refusal;

@@ -683,8 +683,8 @@ beforeAll(async () => {
     },
     async freshCoins(on, coins) {
       // December step 6b: a purse holding exactly this coin; `fallen` is a new character of Player B's who is dead,
-      // `archived` a new archived character of Player A's, `pip` a new hireling of theirs, `dead` and `draft` a new character of theirs that is so.
-      let ref: { campaignId: string; actorId: string | null; locationId: string | null; ownerUserId: string | null; archived: boolean; kind?: string; approval?: string; dead?: boolean };
+      // `archived` a new archived character of Player A's, `pip` a new hireling of theirs, `draft` a new draft of theirs.
+      let ref: { campaignId: string; actorId: string | null; locationId: string | null; ownerUserId: string | null; archived: boolean; kind?: string; approval?: string };
       if (on === 'fallen') {
         const fallen = await this.freshCharacter('playerB', 'approved');
         must(await world.admin.from('actors').update({ status: 'dead' }).eq('id', fallen.id).select('id'));
@@ -696,9 +696,9 @@ beforeAll(async () => {
         const hireling = { campaign_id: world.campaignId, kind: 'hireling', name: 'Pip the link-boy', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved' };
         const pip = must(await world.admin.from('actors').insert(hireling).select('id').single()).id as string;
         ref = { campaignId: world.campaignId, actorId: pip, locationId: null, ownerUserId: world.playerA.id, archived: false, kind: 'hireling' };
-      } else if (on === 'dead' || on === 'draft') {
-        const mine = on === 'dead' ? await this.freshDead() : await this.freshCharacter('playerA', 'draft');
-        ref = { campaignId: world.campaignId, actorId: mine.id, locationId: null, ownerUserId: mine.ownerUserId, archived: false, approval: mine.approval, dead: on === 'dead' };
+      } else if (on === 'draft') {
+        const mine = await this.freshCharacter('playerA', 'draft');
+        ref = { campaignId: world.campaignId, actorId: mine.id, locationId: null, ownerUserId: mine.ownerUserId, archived: false, approval: mine.approval };
       } else {
         const carrier = await this.carrier(on);
         ref = { campaignId: carrier.campaignId, actorId: carrier.actorId, locationId: carrier.locationId, ownerUserId: carrier.ownerUserId, archived: carrier.archived };

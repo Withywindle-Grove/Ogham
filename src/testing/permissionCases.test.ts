@@ -94,11 +94,9 @@ const world: CaseWorld = {
         ? { campaignId, actorId: 'actor-archived', locationId: null, ownerUserId: users.playerA.id, archived: true }
         : on === 'pip'
           ? { campaignId, actorId: 'actor-pip', locationId: null, ownerUserId: users.playerA.id, archived: false, kind: 'hireling' }
-          : on === 'dead'
-            ? { campaignId, actorId: 'actor-dead', locationId: null, ownerUserId: users.playerA.id, archived: false, dead: true }
-            : on === 'draft'
-              ? { campaignId, actorId: 'actor-draft', locationId: null, ownerUserId: users.playerA.id, archived: false, approval: 'draft' }
-              : carriers[on],
+          : on === 'draft'
+            ? { campaignId, actorId: 'actor-draft', locationId: null, ownerUserId: users.playerA.id, archived: false, approval: 'draft' }
+            : carriers[on],
   freshAddedNote: async () => ({ campaignId, playerUserId: users.playerA.id, through: 7 }),
   freshCompanyInvitation: async () => 'invitation-fresh',
   clockOf: async (id) => ({ id: `clock-${id}`, campaignId: id, seconds: 0, version: 1 }),

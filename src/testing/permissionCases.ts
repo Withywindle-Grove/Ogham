@@ -492,10 +492,10 @@ export interface CaseWorld {
   /**
    * A purse holding exactly this coin (December step 6b): Wren's, Ash's, the Party stash's, or (`fallen`) a new approved
    * character of Player B's who is dead (its purse stays shut to the other players: #1871), (`archived`) a new
-   * archived character of Player A's, whose purse only the GM changes, (`pip`) a new hireling of Player A's, or (`dead`,
-   * `draft`) a new dead character or a new draft of Player A's.
+   * archived character of Player A's, whose purse only the GM changes, (`pip`) a new hireling of Player A's, or
+   * (`draft`) a new draft of Player A's.
    */
-  freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived' | 'pip' | 'dead' | 'draft', coins: Coins): Promise<PurseRef>;
+  freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived' | 'pip' | 'draft',coins: Coins): Promise<PurseRef>;
   /** The GM's open note on Player A, who just added coin to Wren's purse (#1825). */
   freshAddedNote(): Promise<Pick<AddedNote, 'playerUserId' | 'through'> & { campaignId: string }>;
 }
@@ -837,9 +837,9 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't add coin to the Party stash", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('stash', {}), coins: { heron: 40 } }), false),
   rule("a player can't add coin to their hireling's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('pip', {}), coins: { heron: 40 } }), false),
   rule("a player can't add coin to their archived character's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('archived', {}), coins: { heron: 40 } }), false),
-  rule("a player can't add coin to their dead character's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('dead', {}), coins: { heron: 40 } }), false),
-  // The GM's coin for a dead character passes the access rules and is refused with the reason (#1870): the scenario
-  // "nothing goes to a dead character" holds it, on the stand-in and the database.
+  // Coin for a dead character from its own player, or the GM, passes the access rules and is refused with the reason (#1870):
+  // the scenario "nothing goes to a dead character" holds it, on the stand-in and the database. Nobody else gets that far.
+  rule("a player can't add coin to another player's dead character's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('fallen', {}), coins: { heron: 40 } }), false),
   rule("a player can't add coin to their draft's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('draft', {}), coins: { heron: 40 } }), false),
   rule("an outsider can't add coin to anyone's purse", 'outsider', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), false),
   rule('the GM can put away the note on what a player added', 'gm', putAddedAway, (w) => w.freshAddedNote(), true),
