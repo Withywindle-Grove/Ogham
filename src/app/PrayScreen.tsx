@@ -17,11 +17,9 @@ import type { characterFigures } from './fromSetting.ts';
 import { readStandingDated, type StandingRead } from './patronStandingRead.ts';
 import { useRestChoice } from './restChoice.tsx';
 import { SpellLevelsSheet } from './SpellLevelsSheet.tsx';
+import { patronInSentence } from './withheldWords.ts';
 
 type Figures = ReturnType<typeof characterFigures>;
-
-/** The patron as said inside a sentence ("withheld by the Lantern Saint"); "your patron", in its own word, with none. */
-export const patronInSentence = (name: string | null, said: string) => (name?.trim() ? name.trim().replace(/^The\s/, 'the ') : `your ${said}`);
 
 /** The patron at a sentence's start ("The Lantern Saint is displeased."). */
 const atStart = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);

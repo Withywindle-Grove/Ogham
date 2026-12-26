@@ -19,9 +19,16 @@ function smallestOf(row: HTMLElement): number {
  * `room` is the width a tile gives its word, `needs` the word's width on one line at the full size.
  */
 function rowFit(words: readonly { room: number; needs: number }[], smallest: number): number {
-  // A pixel to spare: a browser gives whole-pixel widths, and a word a fraction too wide would wrap.
-  const fits = words.filter((w) => w.needs > w.room).map((w) => (w.room - 1) / w.needs);
+  // `room` is a whole pixel, up to half more than the tile has; and a pixel to spare, for a word that only just fits.
+  const fits = words.filter((w) => w.needs > w.room - 0.5).map((w) => (w.room - 1) / w.needs);
   return Math.max(smallest, Math.min(1, ...fits));
+}
+
+/** The width of its text on one line, with its fraction: `scrollWidth` loses it, and 93.4 px in 93 px breaks a word. */
+function textWidth(word: Element): number {
+  const text = document.createRange();
+  text.selectNodeContents(word);
+  return text.getBoundingClientRect().width;
 }
 
 function fitRow(row: HTMLElement) {
@@ -29,7 +36,7 @@ function fitRow(row: HTMLElement) {
   if (row.clientWidth === 0) return;
   row.removeAttribute('data-smallest');
   row.setAttribute('data-measuring', '');
-  const words = [...row.querySelectorAll('.raised-tile__word')].map((w) => ({ room: w.clientWidth, needs: w.scrollWidth }));
+  const words = [...row.querySelectorAll('.raised-tile__word')].map((w) => ({ room: w.clientWidth, needs: textWidth(w) }));
   const smallest = smallestOf(row);
   row.removeAttribute('data-measuring');
   const fit = rowFit(words, smallest);

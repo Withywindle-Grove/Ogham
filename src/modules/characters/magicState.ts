@@ -282,6 +282,8 @@ export const castSpell = defineCommand({
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
   change: (input) => castChange(input, 1),
+  // The casting is the change's line whatever else it wrote; the toast's Undo looks there (FX3-15; #1005).
+  wrote: (input) => ({ table: 'character_play', id: input.character.id }),
   run: async (db, _user, input): Promise<CommandResult<Record<string, number>>> =>
     castResult(await db.rpc('cast_spell', castArgs(input, 1)), input.name),
 });

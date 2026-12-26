@@ -14,7 +14,7 @@
 //      larger text too.
 //   6. Next rest, for a class with no casting kind, stands under the row.
 //   7. The GM's view of the tab is the same page.
-//   8. On a phone with larger text, no word of a tile breaks inside itself.
+//   8. On a phone, at the usual text size and at a larger one, no word of a tile breaks inside itself.
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks (contrast with them) find nothing.
 // Each run saves its picture (`layout-screens/2141-<frame>-<width>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -222,20 +222,22 @@ for (const width of [1180, 375] as const) {
 }
 
 for (const { phone, query, tiles } of FRAMES) {
-  test(`8. larger text at 375 px: each tile's word is whole on one line (${phone})`, async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await openMagic(page, 'light', query, true);
-    const words = await allOf(tileRow(page).locator('.raised-tile__word'), { atLeast: tiles.length });
-    for (const word of words) {
-      // The word's own text, not its box: a word that breaks inside itself has two lines.
-      const lines = await word.evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
-      });
-      expect(lines, `"${await word.textContent()}" on one line`).toBe(1);
-    }
-    await sound(page);
-    await save(page, `${phone}-larger`, 'light');
-  });
+  for (const larger of [false, true]) {
+    test(`8. ${larger ? 'larger' : 'usual'} text at 375 px: each tile's word is whole on one line (${phone})`, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await openMagic(page, 'light', query, larger);
+      const words = await allOf(tileRow(page).locator('.raised-tile__word'), { atLeast: tiles.length });
+      for (const word of words) {
+        // The word's own text, not its box: a word that breaks inside itself has two lines.
+        const lines = await word.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        });
+        expect(lines, `"${await word.textContent()}" on one line`).toBe(1);
+      }
+      await sound(page);
+      if (larger) await save(page, `${phone}-larger`, 'light');
+    });
+  }
 }

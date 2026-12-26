@@ -3,7 +3,7 @@ import './MagicTab.css';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
-import { castClosesFirstSpells, castSpell, chooseSpells, firstSpellsOpen, uncastSpell } from '../modules/characters/magicState.ts';
+import { chooseSpells, firstSpellsOpen } from '../modules/characters/magicState.ts';
 import { castingKindOf, magicTabView, type MagicTabViewRow } from '../modules/characters/magicTabView.ts';
 import { magicChapter } from '../modules/characters/magicChapter.ts';
 import { castKey } from '../modules/characters/magicState.ts';
@@ -18,11 +18,9 @@ import { ListRow, RowList } from '../ui/parts.tsx';
 import { PreparedSpells, type PreparedSpell } from '../ui/PreparedSpells.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { sayFailed, tappedButton } from '../ui/onScreen.ts';
-import { patronWordsOf } from '../modules/library/magicTabFields.ts';
+import { tappedButton } from '../ui/onScreen.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
-import type { CastLight } from '../modules/expedition/spellLight.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
@@ -32,16 +30,19 @@ import { useServesStanding } from './patronStandingRead.ts';
 import { MagicKeptTiles, MagicTiles } from './MagicTiles.tsx';
 import { saveChoice, usePlayNow } from './choiceSaves.ts';
 import { NextRestSheet } from './NextRestSheet.tsx';
-import { patronInSentence } from './PrayScreen.tsx';
+import { withheldBy, withheldCastWords } from './withheldWords.ts';
 import { prepareSource, slotsToFill } from './PrepareScreen.tsx';
 import { SpellBookSheet } from './SpellBookSheet.tsx';
 import { SpellcastingBook } from './SpellcastingBook.tsx';
 import { chooseAtOnce, nothingChosen } from './chooseWords.ts';
 import { SpellSheet } from './SpellSheet.tsx';
 import { turningFor } from './turnUndead.tsx';
+import { useCast } from './useCast.tsx';
 
 /** The spell's sheet, in its own file since RC-6; read here by the pinned spell's block At hand. */
 export { SpellSheet };
+/** Cast and its one toast, in their own file since #1005; read here by the pinned spells and the light ring. */
+export { castToastText, useCast } from './useCast.tsx';
 import { registry } from './services.ts';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
 import { spellFacts } from './spellFacts.ts';
@@ -59,61 +60,6 @@ export const readyAtOnceLine = (empty: number) => (empty === 0 ? 'Ready at once'
 
 /** Why Cast can't cast a spell with no casting left, the title and the line under it (MGT6; 104-B3). */
 const NONE_LEFT = ['None left today.', 'It comes back after a night’s rest.'] as const;
-
-/** The one toast of a cast: the cast that closes the first spells (fsr-8; 46C): "Mire lamp cast. From now, …". */
-export const castToastText = (name: string) => `${name} cast. From now, what you choose is ready after you rest.`;
-
-/**
- * Cast, as the Magic tab casts (mp-6, fsr-8): spends one casting of `spell` at `level` at once. The spell's embers show
- * it, so no toast (page 92 part 2, 92-7) and Undo is the log's; the cast that closes the first spells changes what is
- * ready after a rest, a change elsewhere, so its warning toast with Undo stays (`castToastText`). Shared by the tab's
- * rows and sheet and the pinned spell's block At hand (Player sitting piece 2), so the two places agree. `explain`: the
- * caller's pop-up (`useBlockedSheet`), so an error back while the tapped Cast is on screen is its pop-up (92-8); left
- * out, the error toast.
- */
-export function useCast({
-  db,
-  user,
-  character,
-  play,
-  onChanged,
-  lightOf,
-  explain,
-}: {
-  db: Db;
-  user: CurrentUser;
-  character: MyCharacter;
-  play: CharacterPlay;
-  onChanged: () => void;
-  explain?: (title: string, why: string, button?: Element | null) => void;
-  /** The light a cast of the spell starts (MG6, SB-8: `spellFacts`' `lightOf`), or null; left out, a cast lights nothing. */
-  lightOf?: ((spell: string) => CastLight | null) | undefined;
-}) {
-  const toast = useToast();
-  async function uncast(spell: string, level: number, name: string, usesPerDay: number | null, memorised: boolean) {
-    const result = await runCommand(registry, db, user, uncastSpell, { character, spell, level, name, usesPerDay, ...(memorised ? { reversed: true } : {}) });
-    if (!result.ok) return toast({ text: result.message, error: true });
-    onChanged();
-  }
-  /**
-   * `usesPerDay`: an always-ready glimmer's uses a day (MG3, SB-5), passed to the database with the cast; else null.
-   * `reversed`: the spell is cast its reversed way (RC-7): `name` is then the reversed name, and it lights nothing (07,
-   * a spell that brings light: the reversed form lights nothing). `memorised`: that way was memorised (MP-3,
-   * `reverseAt: "memorise"`), so the casting spent is the reversed entry's own (`castKey`'s "~").
-   */
-  return async function cast(spell: string, level: number, name: string, usesPerDay: number | null = null, reversed = false, memorised = false) {
-    // The cast that closes the first spells says so, once (fsr-8): read before it, as the screen last read the play row.
-    // An always-ready glimmer's cast closes nothing, so says nothing (sitting C, M3).
-    const closes = castClosesFirstSpells(play, spell, level, memorised);
-    // A spell that brings light lights the caster's light with the cast (MG6); its Undo gives the light before back.
-    const light = reversed ? null : (lightOf?.(spell) ?? null);
-    const button = tappedButton();
-    const result = await runCommand(registry, db, user, castSpell, { character, spell, level, name, usesPerDay, light, ...(memorised ? { reversed: true } : {}) });
-    if (!result.ok) return explain ? sayFailed(explain, toast, result.message, button) : toast({ text: result.message, error: true });
-    onChanged();
-    if (closes) toast({ text: castToastText(name), onUndo: () => void uncast(spell, level, name, usesPerDay, memorised) });
-  };
-}
 
 /**
  * Whether a character gets the Magic tab (dec-8 B; mp-20): a caster with spell slots, anything ready, or (loop 9a,
@@ -219,13 +165,11 @@ export function MagicTab({
   }
 
   const blocked = useBlockedSheet();
-  const castSpellNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined, explain: blocked.explain });
-  // By the patron, as Pray says it (84-D2): "withheld by the Lantern Saint".
+  const castSpellNow = useCast({ db, user, character, play, onChanged, facts, lightUnits, explain: blocked.explain });
   const patron = tiles.find((t) => t.kind === 'patron')?.patron ?? null;
-  const withheldBy = `withheld by ${patronInSentence(patron?.name ?? null, patronWordsOf(setting, patron).said)}`;
   /** A blocked Cast answers from the tapped button (hard rule 10); in the spell's pop-up it names the spell first. */
   function sayWhy(row: MagicTabViewRow, named: boolean) {
-    const [title, why] = row.blocked === 'withheld' ? [`Level ${row.level} spells are withheld.`, `They are ${withheldBy} until you atone.`] : NONE_LEFT;
+    const [title, why] = row.blocked === 'withheld' ? withheldCastWords(setting, patron, row.level) : NONE_LEFT;
     if (named) blocked.explain(`Can't cast ${choiceOf(row).name}`, `${title} ${why}`, tappedButton());
     else blocked.explain(title, why, tappedButton());
   }
@@ -250,7 +194,7 @@ export function MagicTab({
     // The way memorised (MP-3, story 10), or the other way of a spell whose way is chosen at the cast (104-A2).
     const way = row.reversed ? `⇄ memorised as ${facts.reversedOf(choice)?.name || `${choice.name}, reversed`}` : row.reverse?.at === 'cast' && row.reverse.name ? `⇄ or ${row.reverse.name}` : '';
     // Commas for the drawn middle dots (06, words rule 11).
-    const line = [facts.levelLine(row.level), row.always && !row.usesPerDay ? 'at will' : '', row.blocked === 'withheld' ? withheldBy : '', way, facts.lineOf(choice)].filter(Boolean).join(', ');
+    const line = [facts.levelLine(row.level), row.always && !row.usesPerDay ? 'at will' : '', row.blocked === 'withheld' ? withheldBy(setting, patron) : '', way, facts.lineOf(choice)].filter(Boolean).join(', ');
     return { key: keyOf(row), name: choice.name, line, embers: row.embers, blocked: row.blocked !== null };
   };
 

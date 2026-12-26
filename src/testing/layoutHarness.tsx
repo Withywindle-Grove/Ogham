@@ -84,6 +84,7 @@ import { addMagicPage } from './layoutMagicPage.ts';
 import { addPatronPage } from './layoutPatronPage.ts';
 import { addSpellLevels } from './layoutSpellLevels.ts';
 import { addSetting } from './layoutSetting.ts';
+import { addWhoItGoesOn } from './layoutWhoItGoesOn.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
 import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
@@ -1105,7 +1106,13 @@ if (new URLSearchParams(window.location.search).get('alignments') === '1') {
   });
 }
 const ash = world.addCharacter(campaign, 'Ash', { ownerId: gm });
-const line = (id: string, actorId: string | null, name: string, extra: Record<string, unknown> = {}) =>
+// Who a spell's effect goes on (MGT7, #1005; 104-H1 to H3, Q22, Q23), only with ?magic=1&magicTab=1&magicPage=…&who=…:
+// layoutWhoItGoesOn.ts, after the campaign's own people, whom it puts away.
+{
+  const search = new URLSearchParams(window.location.search);
+  if (search.get('magicPage') && search.get('who')) addWhoItGoesOn(world, search, world.tables.actors.find((a) => a.id === wren)!, sam);
+}
+const line =(id: string, actorId: string | null, name: string, extra: Record<string, unknown> = {}) =>
   world.tables.inventory_lines.push({
     id,
     campaign_id: campaign,
