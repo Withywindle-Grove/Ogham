@@ -22,6 +22,8 @@
   {"path": "src/app/packAddItem.test.tsx", "ticket": "#1887", "approved": null},
   {"path": "src/app/containerSheetRows.test.tsx", "ticket": "#1887", "approved": null},
   {"path": "src/gallery/packStandardSpecimens.test.tsx", "ticket": "#1887", "approved": null},
+  {"path": "src/app/attackSheet.test.tsx", "ticket": "#1887", "approved": null, "kept": {"in": "src/app/itemPopUpPage.test.tsx", "tests": ["says so when the rules give a weapon no figures"]}},
+  {"path": "src/gallery/atHandSpecimens.test.tsx", "ticket": "#1887", "approved": null},
   {"path": "tests/layout/lr6-pack-tab.spec.ts", "ticket": "#1887", "approved": null},
   {"path": "tests/layout/lr7-item-sheet.spec.ts", "ticket": "#1887", "approved": null},
   {"path": "tests/layout/lr8-add-item.spec.ts", "ticket": "#1887", "approved": null},
