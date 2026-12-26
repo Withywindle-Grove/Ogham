@@ -17,8 +17,8 @@
 //      (layoutProblems), and no serious accessibility problem.
 //   9. DC7 (#892; review S5), page 71's states on new values: a give shows at once as the sheet shuts, with the toast
 //      and Undo, and the coin's waiting tag after a second (as B1); refused, the coin comes back with the fade and the
-//      error toast (as A4); Put out, the ring's pop-up's row (lsc-3), shows the light out at once with
-//      no toast and no tag (as A1; review ⚑ 4).
+//      error toast (as A4); Put out, one tap on the ring on the new Player tab (page 99; SB17), shows the light out at
+//      once, and before the database answers there is no toast and no tag (as A1; review ⚑ 4).
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -213,18 +213,19 @@ for (const scheme of ['light', 'dark'] as const) {
         await checked(page, `71-A4-give-refused-${at}-${scheme}`);
       });
 
-      // ⚑ 4 (Francis, 9 Dec): the light's ring gets no waiting tag or fade, as hit points. Since the light tile (lsc-3;
-      // page 91, 91-R1 and 91-R2) the ring opens its pop-up, and the pop-up's row is the tap shown at once.
-      // Purpose: Put out from the ring's pop-up shows the light out at once, with no toast (the toast's Undo part is
-      // dropped; Undo is the log's) and no waiting tag.
-      test(`DC7 ${at}: Put out (the ring's pop-up's row) shown at once, with no toast and no tag`, async ({ page }) => {
-        await open(page, size, scheme);
+      // ⚑ 4 (Francis, 9 Dec): the light's ring gets no waiting tag or fade, as hit points. On the new Player tab
+      // (`&new=player`) one tap on the ring puts the light out, with no pop-up (SB17, 97-P9); the toast with its Undo comes
+      // once the database has answered (lsc-light-tile.spec.ts, "a tap on the ring puts the light out at once").
+      // Purpose: Put out from the ring shows the light out at once; while the database holds its answer there is no toast
+      // and no waiting tag.
+      test(`DC7 ${at}: Put out (a tap on the ring) shown at once, with no toast and no tag before the answer`, async ({ page }) => {
+        await open(page, size, scheme, '&new=player');
         await page.getByRole('button', { name: 'Light Rushlight' }).click();
-        await page.getByRole('dialog', { name: 'Light Rushlight?' }).getByRole('button', { name: 'Light', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Light which?' }).getByRole('button', { name: /^Light Rushlight/ }).click();
         await expect(page.getByRole('button', { name: /^Put out Rushlight/ })).toBeVisible();
         await tapsFromNow(page, 'hold');
         await page.getByRole('button', { name: /^Put out Rushlight/ }).click();
-        await page.getByRole('dialog', { name: 'Put out Rushlight?' }).getByRole('button', { name: 'Put out', exact: true }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Light Rushlight' })).toBeVisible();
         await expect(page.locator('.toast').filter({ hasText: 'Put out' })).toHaveCount(0);
         await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);

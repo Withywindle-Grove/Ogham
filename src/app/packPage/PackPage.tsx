@@ -36,6 +36,7 @@ import { useTapGlow } from '../tapGlow.ts';
 import { AtOnce } from '../tapShown.tsx';
 import { PackBagTile, PackPlaceTile } from './PackPlace.tsx';
 import { PackTopRow } from './PackTopRow.tsx';
+import { PartyStash } from './PartyStash.tsx';
 import { usePackCoin } from './usePackCoin.tsx';
 import './PackPage.css';
 
@@ -50,8 +51,9 @@ export interface PackPageProps {
   light: CharacterLightView | null;
   /** The portrait's tap: the Player tab. */
   onPlayer: (name: string) => void;
-  /** The Stash tile's tap: today's screen of the Party Stash, until #1881. */
-  onStash: () => void;
+  /** The Party Stash over the page (#1881): its tile opens it, and a toast elsewhere may. */
+  stashOpen: boolean;
+  onStash: (open: boolean) => void;
   /** Over the page, from the campaign's carriers: the GM's "Whose pack" (WhosePack.tsx). */
   above?: (carriers: readonly NamedCarrier[]) => ReactNode;
   /** What is new until Got it (K20b): each has its tag, and stands first in its place. */
@@ -79,7 +81,7 @@ export function PackPage(props: PackPageProps) {
   );
 }
 
-function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash, above, finds, toNew, onToNew, onChanged, weaponLine, weaponRolls }: PackPageProps) {
+function Page({ db, user, campaign, carrierId, stored, light, onPlayer, stashOpen, onStash, above, finds, toNew, onToNew, onChanged, weaponLine, weaponRolls }: PackPageProps) {
   const left = useLeftPack({ db, user, campaignId: campaign.id, stored, onChanged });
   const { pack, busy, problem, run, overLimit } = left;
   const coin = usePackCoin({ db, campaignId: campaign.id, carrierId, stored });
@@ -128,6 +130,11 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
   const newLines = finds.flatMap((e) => (e.kind === 'thing' && e.lineId && e.takenBack === null ? [e.lineId] : []));
   const lit = light && litLineOf(light);
   const may = mayChangeCarrier(user, mine);
+  const stash = pack.carriers.find((c) => c.locationId !== null);
+  const coinChanged = () => {
+    coin.readAgain();
+    onChanged?.();
+  };
 
   /** A change that closes its pop-up goes back to the top of the pack (ruled 2026-10-24). */
   const change: Run = async (write, close) => {
@@ -235,6 +242,9 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
         <ErrorToast message={problem} />
         {blocked.sheet}
         {above?.(pack.carriers)}
+        {stashOpen && stash && (
+          <PartyStash db={db} user={user} campaign={campaign} stash={stash} taker={mine} has={coin.coins} pack={pack} left={left} stored={stored} onClose={() => onStash(false)} onChanged={coinChanged} />
+        )}
         {/* One block, so the row keeps its own 12 px to the places. */}
         <div>
           <PackTopRow
@@ -247,7 +257,7 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
             coin={coin}
             coinNew={finds.some((e) => e.kind === 'coin' && e.takenBack === null)}
             onPlayer={onPlayer}
-            onStash={onStash}
+            onStash={() => onStash(true)}
             onThing={(line) => {
               setOpen(line.id);
               // A bag's own pop-up is always drawn.

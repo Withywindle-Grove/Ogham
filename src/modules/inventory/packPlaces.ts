@@ -24,6 +24,12 @@ export interface PackBag {
   weight: number;
 }
 
+/** What a container holds of its most, from its carrier's lines (`PackBag.holds`). */
+export function bagHolds(container: InventoryLine, lines: readonly InventoryLine[], mode: EncumbranceMode): PackBag['holds'] {
+  const count = carrierLimit(container)?.count ?? null;
+  return count !== null ? { held: inside(container, lines).reduce((sum, l) => sum + l.qty, 0), of: count } : heldIn(container, lines, mode);
+}
+
 export interface PackPlaces {
   left: PackPlace[];
   bags: PackBag[];
@@ -59,14 +65,11 @@ export function packPlaces({
   const weapons = firingWeapons(own);
   return {
     left: [place('worn', rowsOf(inGroup('worn'))), place('loose', [...rowsOf(inGroup('carried')), ...waiting].sort(byName)), ...(gear.length > 0 ? [place('gear', gear)] : []), ...others],
-    bags: rowsOf(carried.filter(isContainer)).map(({ line: container }) => {
-      const count = carrierLimit(container)?.count ?? null;
-      return {
-        container,
-        rows: rowsOf(inGroup(container.id)).map((r) => ({ ...r, ...firing(r.line, weapons, own, carrierId) })),
-        holds: count !== null ? { held: inside(container, carried).reduce((sum, l) => sum + l.qty, 0), of: count } : heldIn(container, carried, mode),
-        weight: weightOf([container, ...within(container, carried)], rules, mode),
-      };
-    }),
+    bags: rowsOf(carried.filter(isContainer)).map(({ line: container }) => ({
+      container,
+      rows: rowsOf(inGroup(container.id)).map((r) => ({ ...r, ...firing(r.line, weapons, own, carrierId) })),
+      holds: bagHolds(container, carried, mode),
+      weight: weightOf([container, ...within(container, carried)], rules, mode),
+    })),
   };
 }

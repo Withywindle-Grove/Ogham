@@ -7,7 +7,7 @@ import './parts.css';
 import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
-import { Embers, type EmberKind } from './Embers.tsx';
+import { Embers, embersAsCounts, type EmberKind } from './Embers.tsx';
 
 // Every screen imports these parts, so a busy button ignores a second tap everywhere (never disabled, 06).
 installBusyGuard();
@@ -1946,10 +1946,12 @@ export function SaveRow({ saves, onOpen, across = 5 }: { across?: number; saves:
  * app's one uses mark (plain `Embers`, lsc-6), an ember a use left, a cold ring a use spent, past five "×N" of each. The
  * embers together are one 44 px button that marks a use; the rings together are another that gives one back: so the marks
  * stand as close as on a row, and each target keeps its size. No count in words on screen: a screen reader hears it.
+ * Where the marks are counts, each button's name holds the count it shows ("Use Ember ward, ×4 left"; #2210).
  */
 export function UseDots({ name, uses, spent, onChange }: { name: string; uses: number; spent: number; onChange: (spent: number) => void }) {
   const left = Math.max(0, uses - spent);
   const cold = uses - left;
+  const counts = embersAsCounts(uses);
   const group = useRef<HTMLSpanElement>(null);
   const tapped = useRef<HTMLButtonElement | null>(null);
   // The last ember's (or ring's) button goes with it: a keyboard's place that went with that button moves to the one
@@ -1965,12 +1967,12 @@ export function UseDots({ name, uses, spent, onChange }: { name: string; uses: n
   return (
     <span ref={group} className="use-dots" role="group" aria-label={`${name}: ${left} of ${uses} left`}>
       {left > 0 && (
-        <button type="button" className="use-dots__left" aria-label={`Use ${name}`} onClick={(e) => change(e.currentTarget, spent + 1)}>
+        <button type="button" className="use-dots__left" aria-label={counts ? `Use ${name}, ×${left} left` : `Use ${name}`} onClick={(e) => change(e.currentTarget, spent + 1)}>
           <Embers left={left} spent={0} of={uses} kind="plain" />
         </button>
       )}
       {cold > 0 && (
-        <button type="button" className="use-dots__spent" aria-label={`Give back a use of ${name}`} onClick={(e) => change(e.currentTarget, spent - 1)}>
+        <button type="button" className="use-dots__spent" aria-label={counts ? `Give back a use of ${name}, ×${cold} used` : `Give back a use of ${name}`} onClick={(e) => change(e.currentTarget, spent - 1)}>
           <Embers left={0} spent={cold} of={uses} kind="plain" />
         </button>
       )}

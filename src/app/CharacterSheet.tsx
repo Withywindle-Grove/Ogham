@@ -61,7 +61,7 @@ import { registry } from "./services.ts";
 import { TopRow } from "./TopRow.tsx";
 import "./CharacterSheet.css";
 import { useLogVersion } from "./campaignLog.tsx";
-import type { CharacterPlay } from "../modules/characters/playState.ts";
+import type { CharacterPlay, LimitedAbility } from "../modules/characters/playState.ts";
 import type { InventoryLine } from "../modules/inventory/inventory.ts";
 import type { TreasureSwitch } from "../modules/inventory/treasureSwitch.ts";
 import type { Coins } from "../modules/inventory/purse.ts";
@@ -111,7 +111,7 @@ import {
   traitGroups,
   usesWords,
 } from "../modules/characters/traitChips.ts";
-import { usesLabel } from "../modules/characters/itemPowers.ts";
+import { itemPowerEntry, usesLabel } from "../modules/characters/itemPowers.ts";
 import { tablesOf } from "../modules/expedition/placeRules.ts";
 import {
   ADVANCEMENT_FILLS,
@@ -388,6 +388,9 @@ export type SheetPins = {
   star: (name: string) => ReactNode;
 };
 
+/** Draws an ability's uses on its page in the Abilities book, its marks to tap (99-P36, 99-Q22; #2210). */
+export type UsesOnPage = (of: { name: string; left: number; spent: number }) => ReactNode;
+
 /** A Details line's entry (frame P3, pib-3): its name, the tap's words; the entry's own short line; what opens it. */
 export type DetailEntry = {
   name: string;
@@ -569,6 +572,8 @@ export function CharacterSheet({
   host,
   onEdited,
   pins,
+  usesOnPage,
+  itemPowers,
   flag,
   stored,
 }: {
@@ -581,6 +586,10 @@ export function CharacterSheet({
   flag?: ReactNode;
   /** On the Player tab (hosted): the pins, for the foot's rows and a pinned one's pop-up (row P3). */
   pins?: SheetPins;
+  /** On the new Player tab (hosted): an ability's uses on its page in the Abilities book, to tap (99-P36). */
+  usesOnPage?: UsesOnPage;
+  /** On the new Player tab (hosted): the carried items' powers with uses, for the Abilities book (#2220). */
+  itemPowers?: readonly LimitedAbility[];
   db: Db;
   user: CurrentUser;
   characterId: string;
@@ -1047,6 +1056,8 @@ export function CharacterSheet({
         {...(seesAsGm && expertiseHere ? { onMovePoints: () => setMovingPoints(true) } : {})}
         {...(hosted ? { hosted } : {})}
         {...(hosted && pins ? { pins } : {})}
+        {...(hosted && usesOnPage ? { usesOnPage } : {})}
+        {...(hosted && itemPowers ? { itemPowers } : {})}
         bonusTake={(entry, parts) =>
           // Only where it can be taken here: otherwise no button and no gap after the Counts line.
           entry.grantsTempHp &&
@@ -1296,6 +1307,8 @@ function SheetView({
   hosted,
   pins,
   onMovePoints,
+  usesOnPage,
+  itemPowers = [],
   bonusTake,
   linksFrom,
 }: {
@@ -1308,6 +1321,10 @@ function SheetView({
   bonusTake?: (entry: ValueEntry, parts: { asking: boolean; onAsk: () => void; onBack: () => void; onClose: () => void }) => ReactNode;
   /** Hosted on the Player tab: the pins (row P3). */
   pins?: SheetPins;
+  /** Hosted on the new Player tab: an ability's uses on its page, to tap; left out, its marks are to read only. */
+  usesOnPage?: UsesOnPage;
+  /** Hosted on the new Player tab: the carried items' powers with uses (`itemPowersOf`), a page each in the Abilities book. */
+  itemPowers?: readonly LimitedAbility[];
   /** The GM's Move points on a class skill's sheet (G-208, ex-6). */
   onMovePoints?: () => void;
   /** Hosted by the Player screen (dec-13 C1): the parts go to it by name, and it places them; no columns here. */
@@ -2946,15 +2963,15 @@ function SheetView({
   };
 
   // An entry's labelled lines, in its pop-up and on its page: its roll (plf-9; frame 53-2; a page draws its own), what is
-  // left of its uses, the pack's, and after a Counts line the bonus hit points to take (pp-33; page 66, 66-A1).
+  // left of its uses (on its page the marks can be tapped, 99-P36), the pack's, and after a Counts line the bonus hit points to take (pp-33; page 66, 66-A1).
   const entryHeadings = (
     of: ValueEntry,
-    withRoll: boolean,
+    onPage: boolean,
     take: { onAsk: () => void; onClose: () => void },
   ): EntrySection[] =>
     withBonusTake<EntrySection>(
       [
-        ...(withRoll && of.roll
+        ...(!onPage && of.roll
           ? [
               {
                 label: "Roll",
@@ -2968,7 +2985,7 @@ function SheetView({
               {
                 label: of.uses.label,
                 beside: true,
-                content: (
+                content: (onPage && usesOnPage?.({ name: of.name, left: of.uses.left, spent: of.uses.spent })) || (
                   <Embers
                     left={of.uses.left}
                     spent={of.uses.spent}
@@ -3007,6 +3024,7 @@ function SheetView({
     ...abilityRows,
     ...traitsRows.filter((r) => r.key !== "alignment"),
     ...pickedGroups.flatMap((g) => g.entries.map((e): FootRow => ({ key: `picked:${e.key}`, name: e.name, figure: "", said: e.name, ...bookOf(e) }))),
+    ...itemPowers.map((p): FootRow => ({ key: `item-power:${p.name}`, name: p.name, figure: "", said: p.name, ...bookOf(itemPowerEntry(p, usesSpent)) })),
   ];
   // 0 gained, 1 worked out, then the later ones by their level (always 2 or more).
   const placeInBook = (r: FootRow) => (!r.book ? 1 : (r.book.later ?? 0));
@@ -3025,7 +3043,7 @@ function SheetView({
           book ? (
             <EntryPage
               entry={book.entry}
-              headings={entryHeadings(book.entry, false, { onAsk: () => setAskingBonus({ entry: book.entry, inBook: true }), onClose: () => undefined })}
+              headings={entryHeadings(book.entry, true, { onAsk: () => setAskingBonus({ entry: book.entry, inBook: true }), onClose: () => undefined })}
               later={book.later}
               db={linksFrom.db}
               campaignId={linksFrom.campaignId}
@@ -3118,7 +3136,7 @@ function SheetView({
           lead={entry.lead}
           description={entry.description}
           // An ability's roll (plf-9; frame 53-2): one labelled line, "Roll", between its words and "From".
-          headings={entryHeadings(entry, true, {
+          headings={entryHeadings(entry, false, {
             onAsk: () => {
               setAskingBonus({ entry, inBook: false });
               setEntry(null);

@@ -2603,6 +2603,10 @@ if (p1Page && p1Head) {
   // &packParty=1|long (#1879; layoutPackPage.ts): the people a thing can be given to.
   const packParty = new URLSearchParams(window.location.search).get('packParty');
   if (packParty) (await import('./layoutPackPage.ts')).addPackParty(world, p1Id, packParty);
+  // &packStash=1|long|empty (#1881; layoutStash.ts): what the Party Stash holds.
+  const stashFlag = new URLSearchParams(window.location.search).get('packStash');
+  const stashPage = stashFlag ? await import('./layoutStash.ts') : null;
+  if (stashPage?.isStashFlag(stashFlag)) stashPage.addStash(world, p1Id, stashFlag);
   const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
   const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
   if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });
@@ -4787,8 +4791,8 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
 // `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
 // `purse_give`, `purse_take` and the light's writes: a give, a stash's Take of coin and a light tap, shown at once (DC7,
-// #892; review S5; page 71's states on these values).
-const TAP_RPCS = new Set(['move_line', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light']);
+// #892; review S5; page 71's states on these values). `use_ability`: a use spent or given back (#2210).
+const TAP_RPCS = new Set(['move_line', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light', 'use_ability']);
 /** `&taps=…` (above): the taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
 function tapsAnswered(db: typeof world.db, first: string) {
   const w = window as unknown as { harnessTaps?: string };

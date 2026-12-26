@@ -1,5 +1,5 @@
 // The Party Stash and those who share it, for the new Divide on the layout page (#1882; page 100, 100-P20, Q20):
-//   ?new=divide&coin=1&divided=six    100-P20's stash: six things, six who share, coin that does not go round; fenDies() on the window
+//   ?new=pack&coin=1&divided=six    100-P20's stash: six things, six who share, coin that does not go round; fenDies() on the window
 //   &divided=two     two who share, and coin that goes round whole
 //   &divided=eight   eight who share (two with one first letter, one Down) and one dead, long names, ×999, a thing with a
 //                    condition, an unknown wand, coin past a thousand

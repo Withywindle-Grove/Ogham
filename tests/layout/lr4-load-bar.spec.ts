@@ -1,7 +1,8 @@
 // LR-4 (#1025): the load bar everywhere (M1, pt-43) and the Player tab's Load tile (page 85, frames 85-M and 85-N,
 // approved 2026-12-10). Purposes, in plain words:
-//   1. On the Player tab the Load tile shows the M1 load bar: one block a level, the load the dark fill, and under it
-//      "260 of 1,200, Laden at 450" (85-N, its middle dot a comma by words rule 11), at 1180 and 375 px, light and dark, with a 44 px tap and nothing sideways.
+//   1. On the new Player tab (page 99, 99-P1 and Q1; `?new=player`) the Load tile shows the M1 load bar: one block a
+//      level, the load the dark fill, and over it the level and "260 of 1,200, Laden at 450", at 1180 and 375 px, light
+//      and dark, the whole tile a 44 px tap that opens the Pack (ptb-25), and nothing sideways.
 //   2. With a 45-letter name, and with 999 things over the most, the tile still fits a 375 px phone; over the most the
 //      bar is full in the warning colour and the words say it.
 //   3. On the Pack tab the load bar names each level under its block, the one the load is in bold (85-A1's tile), and
@@ -20,9 +21,9 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 
 async function openPlayer(page: Page, flag: string) {
-  await page.goto(`/layout.html?as=player&p1=${flag}`);
+  await page.goto(`/layout.html?as=player&new=player&p1=${flag}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.getByRole('region', { name: 'Movement' })).toBeVisible();
+  await expect(page.locator('.player-page .load-tile')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -55,17 +56,19 @@ for (const scheme of SCHEMES) {
       test(`85-N: the Player tab's Load tile takes the load bar (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await openPlayer(page, '1');
-        const movement = page.getByRole('region', { name: 'Movement' });
-        await expect(movement.locator('.pack__tier')).toHaveText('Light');
-        await expect(movement.locator('.load-bar')).toBeVisible();
-        await blocksDrawn(page, 'section[aria-label="Movement"]');
-        await expect(movement.locator('.load-bar__names')).toHaveCount(0);
-        await expect(movement.locator('.pack__load > .auth__meta')).toHaveText('260 of 1,200, Laden at 450');
-        expect((await movement.locator('.pack__tier').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        const load = page.getByRole('button', { name: 'Load: Light, 260 of 1,200, Laden at 450. Open the Pack' });
+        await expect(load.locator('.load-tile__level')).toHaveText('Light');
+        await expect(load.locator('.load-bar')).toBeVisible();
+        await blocksDrawn(page, '.player-page .load-tile');
+        await expect(load.locator('.load-bar__names')).toHaveCount(0);
+        await expect(load.locator('.page-tile__line')).toHaveText('260 of 1,200, Laden at 450');
+        expect((await load.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);
-        expect(await accessibilityProblems(page, 'section[aria-label="Movement"]')).toEqual([]);
-        await movement.screenshot({ path: `test-results/layout-screens/85-N-load-tile-${size.name}-${scheme}.png` });
+        expect(await accessibilityProblems(page, '.player-page .load-tile')).toEqual([]);
+        await load.screenshot({ path: `test-results/layout-screens/85-N-load-tile-${size.name}-${scheme}.png` });
+        await load.click();
+        await expect(page.locator('.pack-tiles__load:visible .load-bar').first()).toBeVisible();
       });
 
       test(`85-M: the Pack tab's load bar names its levels (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
@@ -84,8 +87,7 @@ for (const scheme of SCHEMES) {
 
     // Finding 7 of the review of PR 1053: the full sheet's own page (CharacterSheet) draws the load as the M1 load bar
     // too (85-M): its blocks drawn, nothing sideways, and its own named picture for the side-by-side. The full sheet is its
-    // own page on a phone only: on a tablet the menu has no "Full character sheet" row, and the sheet's rows, Movement
-    // with its load included, stand in the Player tab (player-c12), which 85-N above draws at 1180 px.
+    // own page on a phone and an upright tablet: held sideways, the menu has no "Full character sheet" row.
     for (const size of SIZES.filter((s) => s.name === 'phone')) {
       test(`85-M: the full sheet's load takes the load bar (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
@@ -104,15 +106,14 @@ for (const scheme of SCHEMES) {
       await page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
       for (const flag of ['messy', 'heavy']) {
         await openPlayer(page, flag);
-        const movement = page.getByRole('region', { name: 'Movement' });
-        await expect(movement.locator('.load-bar')).toBeVisible();
+        await expect(page.locator('.player-page .load-tile .load-bar')).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);
       }
-      const movement = page.getByRole('region', { name: 'Movement' });
-      await expect(movement.locator('.load-bar--over')).toBeVisible();
-      await expect(movement.getByText('1,259 of 1,200', { exact: true })).toBeVisible();
-      await movement.screenshot({ path: `test-results/layout-screens/85-N-load-tile-over-phone-${scheme}.png` });
+      const load = page.locator('.player-page .load-tile');
+      await expect(load.locator('.load-bar--over')).toBeVisible();
+      await expect(load.getByText('1,259 of 1,200', { exact: true })).toBeVisible();
+      await load.screenshot({ path: `test-results/layout-screens/85-N-load-tile-over-phone-${scheme}.png` });
     });
   });
 }

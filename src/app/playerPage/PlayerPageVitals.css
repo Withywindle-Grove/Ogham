@@ -132,6 +132,12 @@
   .player-page .vitals__tiles > .vitals__hp {
     grid-column: 1 / -1;
   }
+
+  /* A thumb's − and + (99-Q2). */
+  .player-page .vitals__hp .hp-box__step {
+    min-inline-size: var(--tap-hp);
+    min-block-size: var(--tap-step);
+  }
 }
 
 /* The light beside Movement; either alone takes the width. */
@@ -171,9 +177,18 @@
   block-size: 100%;
 }
 
-/* With no line under it, the speed stands in the middle of what is left, as Attack's figure does. */
+/* With no line under it, the speed stands in the middle of what is left, as Attack's figure does. With no room beside a
+   long speed, its unit goes under it, whole (#1849). */
 .page-movement .page-tile__figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
   margin-block: auto;
+}
+
+.page-movement .page-tile__unit {
+  margin-inline-start: 0;
 }
 
 @media (max-width: 599px) {

@@ -68,6 +68,11 @@ export interface PlaceRow {
   setting: Pick<CampaignSetting, 'all'>;
   /** Keeps the pop-up on the line a command answered: a part marked off its stack, or the stack a mended thing joined. */
   follow: (lineId: string) => void;
+  /**
+   * In the Party Stash (#1881; 100-P18): the pop-up has a Weight line, and Take and Give alone; a stack's − and + say how
+   * many to take. `onTake`: null where nobody takes (the GM's own stash).
+   */
+  stash?: { onTake: ((qty: number) => void) | null };
 }
 
 export function ItemRow({
@@ -527,8 +532,9 @@ export function ItemRow({
           {chargeMarks && <Embers left={chargeMarks.left} spent={chargeMarks.spent} kind="plain" />} {said}
         </>
       ),
-      act: own,
-      weapon: asWeapon
+      act: placeRow?.stash ? null : own,
+      // In the stash a weapon is a thing to take: its die stands with its words.
+      weapon: asWeapon && !placeRow?.stash
         ? {
             // One way is a choice only while none is chosen (a quiver whose last kind ran out).
             choice:
