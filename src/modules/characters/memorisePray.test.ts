@@ -158,21 +158,21 @@ describe('the rest under a penalty, and with no book at hand (purpose 4)', () =>
       { id: 'home', name: 'Home book', state: null, spells: ['glimmer', 'unmake-fear'] },
       { id: 'river', name: 'River book', state, spells: ['reed-whisper', 'ward-of-the-fen', 'unmake-fear'] },
     ];
-    const { lost } = lostBooksOf(books('lost'));
+    const { lost } = lostBooksOf(books('lost'), []);
 
     it('nothing chosen: a cast spell of the lost book does not come back, one in memory stays, in the same order', () => {
       const prepared = [normal('reed-whisper', 1), normal('glimmer', 1), normal('reed-whisper', 1), normal('unmake-fear', 1)];
       const spellsCast = { '1:reed-whisper': 1, '1:glimmer': 1, '1:unmake-fear': 1 };
       const ready = [normal('reed-whisper', 1), normal('glimmer', 1), normal('unmake-fear', 1)];
       expect(afterRest({ prepared, chosen: null, spellsCast }, { lost }, [4])).toEqual({ prepared: ready, chosen: null, spellsCast: {} });
-      expect(afterRest({ prepared, chosen: null, spellsCast }, { lost: lostBooksOf(books('destroyed')).lost }, [4]).prepared).toEqual(ready);
+      expect(afterRest({ prepared, chosen: null, spellsCast }, { lost: lostBooksOf(books('destroyed'), []).lost }, [4]).prepared).toEqual(ready);
     });
 
     it('a choice with a spell of the lost book waits whole; the book found again, the next rest makes it ready', () => {
       const chosen = [normal('glimmer', 1), normal('reed-whisper', 1)];
       const night = afterRest({ prepared: [normal('unmake-fear', 1), normal('reed-whisper', 1)], chosen, spellsCast: { '1:reed-whisper': 1 } }, { lost }, [2]);
       expect(night).toEqual({ prepared: [normal('glimmer', 1)], chosen, spellsCast: {} });
-      expect(afterRest(night, { lost: lostBooksOf(books(null)).lost }, [2])).toEqual({ prepared: chosen, chosen: null, spellsCast: {} });
+      expect(afterRest(night, { lost: lostBooksOf(books(null), []).lost }, [2])).toEqual({ prepared: chosen, chosen: null, spellsCast: {} });
     });
 
     it('a choice from the book at hand is used up, and a spell in memory keeps a free place only', () => {
@@ -287,7 +287,7 @@ describe('Memorise and Pray (purposes 6 and 7)', () => {
   it('lost books: the spells in no book at hand, and whether every book is gone', () => {
     const book = (id: string, state: 'lost' | 'destroyed' | null, ...held: string[]) => ({ id, name: id, state, spells: held });
     const read = (books: unknown) => {
-      const { lost, every } = lostBooksOf(books);
+      const { lost, every } = lostBooksOf(books, []);
       return [['glimmer', 'reed-whisper', 'in-no-book'].filter(lost), every];
     };
     expect(read([book('a', 'lost', 'glimmer', 'reed-whisper'), book('b', null, 'reed-whisper')])).toEqual([['glimmer'], false]);
@@ -298,6 +298,16 @@ describe('Memorise and Pray (purposes 6 and 7)', () => {
     // The old flat list is one book at hand; no book at all is not a lost one.
     expect(read(['glimmer'])).toEqual([[], false]);
     expect(read([])).toEqual([[], false]);
+  });
+
+  // Purpose (review of PR 2182, nit 7): a book keeps the id a spell had when it was written in. The spell has a new id
+  // since, and is known by either: lost with its lost book, and not lost while another book at hand has it by its new id.
+  it('lost books: a spell renamed since is the same spell', () => {
+    const spells = [{ packEntryId: 'fen-glimmer', data: { id: 'fen-glimmer', replaces: ['glimmer'] } }];
+    const book = (id: string, state: 'lost' | null, ...held: string[]) => ({ id, name: id, state, spells: held });
+    const lostOf = (...books: unknown[]) => ['fen-glimmer', 'glimmer'].filter(lostBooksOf(books, spells).lost);
+    expect(lostOf(book('a', 'lost', 'glimmer'), book('b', null, 'reed-whisper'))).toEqual(['fen-glimmer', 'glimmer']);
+    expect(lostOf(book('a', 'lost', 'glimmer'), book('b', null, 'fen-glimmer'))).toEqual([]);
   });
 
   it('Pray: the list given with its swaps, a reversible spell chosen at the cast', () => {

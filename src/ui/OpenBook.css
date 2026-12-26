@@ -213,25 +213,21 @@
   margin-block-start: 0;
 }
 
-/* The page's bullets are the book's red pointers (104-G1). */
+/* The page's bullets are the book's red pointers (104-G1; RuleText.css draws them). */
 .open-book__words ul.book-list {
   padding-inline-start: var(--space-5);
   list-style: none;
 }
 
-.open-book__words ul.book-list > li {
-  position: relative;
+/* A special case: the pointer (RuleText.css) and its lead-in bold in the words' own ink (104-G1). */
+.open-book__words .book-line--case {
+  margin-inline-start: var(--space-5);
 }
 
-.open-book__words ul.book-list > li::before {
-  content: '';
-  position: absolute;
-  inset-block-start: calc((1lh - var(--space-2)) / 2);
-  inset-inline-start: calc(0px - var(--space-4));
-  inline-size: var(--space-2);
-  block-size: var(--space-2);
-  background: var(--book-label);
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
+.open-book__words .book-line--case .book-label {
+  margin-inline-end: 0;
+  color: inherit;
+  font-weight: var(--weight-bold);
 }
 
 .open-book__band {
@@ -328,7 +324,11 @@
   break-inside: avoid;
 }
 
-.open-book--pages .open-book__part + .open-book__part {
+.open-book--pages .open-book__opening {
+  break-inside: avoid;
+}
+
+.open-book--pages :is(.open-book__opening, .open-book__part) + .open-book__part {
   padding-block-start: var(--space-1);
 }
 

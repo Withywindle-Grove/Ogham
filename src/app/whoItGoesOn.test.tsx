@@ -13,7 +13,7 @@
 //   7. A secret condition: no pop-up and no word of it, on a player's device and on the GM's, and the cast goes through.
 //   8. The spell's own pop-up, the pinned spell and the light ring ask the same way.
 //   9. A pinned Cast of a level the patron withholds says who withholds it, and spends nothing; the light ring lists no
-//      spell of such a level.
+//      spell of such a level. While the patron's standing could not be read, both say so.
 //  10. The Log's Undo and the first cast's toast Undo each take back the cast with its statuses.
 //  11. A person who left the party since: the answer says so, the people are read again, and nothing is spent.
 //  12. An answer that was lost: a second tap sends the same request, so one casting is spent.
@@ -362,6 +362,26 @@ describe('a pinned spell of a withheld level (#2141)', () => {
       await user.click(atHand.getByRole('button', { name: 'Cast Ward of the fen' }));
       expect(screen.getByText('Level 1 spells are withheld. They are withheld by the Lantern Saint until you atone.')).toBeTruthy();
     });
+    expect(screen.queryByRole('list', { name: 'Who it goes on' })).toBeNull();
+    expect([spent(), on()]).toEqual([{}, []]);
+  });
+
+  // Purpose (review of PR 2182, nit 5): while the standing could not be read, the pinned Cast and the light ring's Cast
+  // say so; nothing is asked or spent.
+  it('a standing that could not be read: the pinned Cast and the light ring say so', async () => {
+    world.failTable('patron_standings', 'Failed to fetch');
+    const user = await wenna(['ward-lamp'], { divine: true, tab: 'Player' });
+    const words = 'Couldn’t read your patron’s favour. Check your connection and try again.';
+    const atHand = within(await screen.findByRole('region', { name: 'At hand' }));
+    await waitFor(async () => {
+      await user.click(atHand.getByRole('button', { name: 'Cast Ward lamp' }));
+      expect(screen.getByText(words)).toBeTruthy();
+    });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByText(words)).toBeNull());
+    await user.click(await screen.findByRole('button', { name: 'Light Ward lamp' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cast Ward lamp' }));
+    expect(await screen.findByText(words)).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Who it goes on' })).toBeNull();
     expect([spent(), on()]).toEqual([{}, []]);
   });

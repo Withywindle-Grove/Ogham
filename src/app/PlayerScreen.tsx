@@ -73,6 +73,7 @@ import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHead.tsx';
 import { PlayerVitals } from './player/PlayerVitals.tsx';
 import { LightSpellSheet, type PinnedSpellsInput } from './player/PinnedSpells.tsx';
+import { useServedPatron } from './patronStandingRead.ts';
 import { PlayerAtHand } from './player/PlayerAtHand.tsx';
 import { PlayerSheetTiles, PlayerTiles } from './player/PlayerTiles.tsx';
 import { EntryPinStar, movePinTo, PinMoves, PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
@@ -767,11 +768,13 @@ export function PlayerScreen({
   // no part of the screen's grid. The character's figures are worked out once, above the early returns, for the pop-up's
   // casts and the tabs alike.
   const figures = characterFigures(setting, character, fieldDefs);
+  // The patron's standing, read once here for the Magic tab, the pinned spells and the light ring.
+  const served = useServedPatron(db, character, figures.klass, setting, `${tab}:${readAgain}`);
   const lightPopUp = !lightView.ring?.open ? null : play && setting ? (
     <LightRingWithCasts
       db={db}
       user={user}
-      spells={{ setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units }}
+      spells={{ setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units, served }}
       view={lightView}
     />
   ) : (
@@ -968,7 +971,7 @@ export function PlayerScreen({
     </>
   );
 
-  const spellsInput: PinnedSpellsInput | null = play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units } : null;
+  const spellsInput: PinnedSpellsInput | null = play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units, served } : null;
   // What a spell's link in a note opens on this character's screens (#2143): the spell as this character reads it.
   const spellLinks: SpellLinks | null = spellsInput && {
     spellOf: (id) => entryByRef(spellsInput.setting.all, 'spell', id)?.packEntryId ?? null,
@@ -1139,7 +1142,7 @@ export function PlayerScreen({
           <KeptTab shown={current === 'magic'}>
             {/* The find card above the tab's own content (FD1c B); the tab takes the whole width (84-A1, RC-6). */}
             {tabCard}
-            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} lines={storeLines} onChanged={() => playChanged()} onCopied={sheetChanged} onPlayer={() => select('player')} lightUnits={lightView.units} />}
+            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} lines={storeLines} onChanged={() => playChanged()} onCopied={sheetChanged} onPlayer={() => select('player')} lightUnits={lightView.units} served={served} />}
           </KeptTab>
         )}
         {drawn.has('scene') && (

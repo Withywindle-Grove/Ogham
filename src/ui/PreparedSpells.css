@@ -27,16 +27,6 @@
   border-block-end: var(--line-hair) solid var(--rule);
 }
 
-/* The star as the row draws it: filled in the accent with no wash, else a muted outline. */
-.prepared-spell > .pin-star {
-  color: var(--muted);
-}
-
-.prepared-spell > .pin-star[aria-pressed='true'] {
-  background: none;
-  color: var(--accent);
-}
-
 /* The row's tap: from the icon to the embers. */
 .prepared-spell__open {
   display: flex;

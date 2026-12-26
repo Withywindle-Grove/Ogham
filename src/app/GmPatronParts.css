@@ -88,7 +88,8 @@
   overflow-wrap: anywhere;
 }
 
-.gm-patron__row > .list-row {
+/* A row that opens has this room inside its own button; twice, it left an empty band under the last row (104-F7). */
+.gm-patron__row > .list-row--control {
   padding-block: var(--space-2);
 }
 

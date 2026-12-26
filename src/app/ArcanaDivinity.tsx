@@ -72,7 +72,7 @@ export function ArcanaDivinitySheet({
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const shared = { db, user, setting, character, play, onChanged };
-  const star = (name: string, named: boolean) => <EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} named={named} />;
+  const star = (name: string, named: boolean) => <EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} named={named} plain />;
   const rows: Row[] = [
     ...(turning ? [{ key: 'turning', icon: turning.icon, name: turning.name, line: usesWords(turning.uses), pinned: true as const, sheet: (close: () => void) => <TurnSheet {...shared} turning={turning} onClose={close} /> }] : []),
     ...powers.map((power): Row => ({
@@ -101,7 +101,7 @@ export function ArcanaDivinitySheet({
     <>
       <BookTypeScope.Provider value>
         <Dialog label={word} untitled onClose={onClose}>
-          <div className={`magic-list magic-list--${kind}`}>
+          <div className={`magic-list magic-list--${kind}${shown ? ' magic-list--behind' : ''}`}>
             {rows.length === 0 ? (
               <p className="magic-list__none">Nothing in {word} yet.</p>
             ) : (
@@ -203,7 +203,8 @@ function ActivitySheet({ setting, activity, look, onClose }: { setting: Setting;
           icon: activity.icon,
           opening: words.slice(0, first),
           facts,
-          blocks: [...words.slice(first), ...activity.results.flatMap((r) => blocksOfRead({ blocks: [{ kind: 'lead', ...r }] }))],
+          blocks: words.slice(first),
+          results: activity.results.flatMap((r) => blocksOfRead({ blocks: [{ kind: 'lead', ...r }] })),
           source: sourceOf(setting, activity.packId, activity.page),
         }}
         look={look}

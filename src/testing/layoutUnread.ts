@@ -1,0 +1,28 @@
+// A read that fails, or that never ends, while one of the Magic tab's pop-ups stands (review of PR 2182, findings 9 and
+// 10), for the layout checks, with &unread=… beside the pop-up's own world: `party`, "Who it goes on" cannot read the
+// party; `lines`, "Copy a spell" cannot read what the character carries, and `linesSlow`, it waits for it (both only in
+// the GM's view: a player's device has the lines already); `standing`, the patron's standing cannot be read, on every
+// screen. The app's other reads of the same table answer.
+import type { FakeWorld } from './fakeDb.ts';
+
+const FAILED = 'Failed to fetch';
+const READS: Record<string, { table: keyof FakeWorld['tables']; popUp: string; slow?: true }> = {
+  party: { table: 'character_statuses', popUp: '.who-goes-on' },
+  lines: { table: 'inventory_lines', popUp: '.spell-books--copy' },
+  linesSlow: { table: 'inventory_lines', popUp: '.spell-books--copy', slow: true },
+};
+
+export function addUnread(world: FakeWorld, flag: string) {
+  if (flag === 'standing') return world.failTable('patron_standings', FAILED);
+  const read = READS[flag];
+  if (!read) return;
+  const real = world.db.from.bind(world.db) as unknown as (table: string) => object;
+  (world.db as unknown as { from: unknown }).from = (table: string) => {
+    if (table !== read.table || !document.querySelector(read.popUp)) return real(table);
+    if (read.slow) return Object.assign(real(table), { then: () => new Promise(() => undefined) });
+    world.failTable(read.table, FAILED);
+    const failing = real(table);
+    world.failTable(read.table, null);
+    return failing;
+  };
+}

@@ -208,14 +208,21 @@ export function OpenPages({ label, mark, leaves, twoPages, onClose }: { label: s
     else if (Math.abs(el.scrollLeft - shown * openingStep(el)) > 1) el.scrollLeft = shown * openingStep(el);
   };
 
-  const words = (one: OpenLeaf) => (
+  const partOf = (part: ReactNode, n: number) => (
+    <div key={n} className="open-book__part">
+      {part}
+    </div>
+  );
+  // What a leaf opens with and its first part are one piece: Safari parts a name from a part it keeps whole, whatever
+  // `break-after` says, and the name then stands alone on the left page.
+  const words = (one: OpenLeaf, first: ReactNode = null) => (
     <>
-      {one.name !== null && <h3 className="book-heading open-book__leaf-name">{one.name}</h3>}
-      {one.parts.map((part, n) => (
-        <div key={n} className="open-book__part">
-          {part}
-        </div>
-      ))}
+      <div className="open-book__opening">
+        {first}
+        {one.name !== null && <h3 className="book-heading open-book__leaf-name">{one.name}</h3>}
+        {one.parts.slice(0, 1).map(partOf)}
+      </div>
+      {one.parts.slice(1).map((part, n) => partOf(part, n + 1))}
     </>
   );
   const name = <h3 className="book-heading open-book__leaf-name">{label}</h3>;
@@ -227,13 +234,16 @@ export function OpenPages({ label, mark, leaves, twoPages, onClose }: { label: s
           {twoPages ? (
             <div className="open-book open-book--two open-book--pages">
               <div key={at.leaf} ref={pages} className="open-book__columns" role="group" aria-label="Pages" tabIndex={-1} onScroll={settle}>
-                {at.leaf === 0 && (
-                  <div className="open-book__first">
-                    {name}
-                    {mark}
-                  </div>
-                )}
-                {leaf && words(leaf)}
+                {leaf &&
+                  words(
+                    leaf,
+                    at.leaf === 0 && (
+                      <div className="open-book__first">
+                        {name}
+                        {mark}
+                      </div>
+                    ),
+                  )}
                 <span ref={room} className="open-book__room" aria-hidden />
               </div>
               {(at.leaf > 0 || opening > 0) && (

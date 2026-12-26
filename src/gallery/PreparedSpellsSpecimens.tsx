@@ -48,7 +48,7 @@ const Row = ({ kind, tiles }: { kind: CastingKind; tiles: Tile[] }) => (
   <MagicTiles db={NO_DB} character={WREN} kind={kind} tiles={tiles} words={NO_WORDS} onPlayer={nothing} onRest={nothing} onBooks={nothing} onPatron={nothing} onArcana={nothing} onDivinity={nothing} onSpellcasting={nothing} />
 );
 const List = ({ kind, spells }: { kind: EmberKind; spells: PreparedSpell[] }) => (
-  <PreparedSpells spells={spells} kind={kind} star={(key) => <PinStar pinned={key === 'Hush'} name={key} onToggle={nothing} />} onOpen={nothing} onCast={nothing} />
+  <PreparedSpells spells={spells} kind={kind} star={(key) => <PinStar pinned={key === 'Hush'} name={key} onToggle={nothing} plain />} onOpen={nothing} onCast={nothing} />
 );
 
 export function PreparedSpellsSpecimens({ Specimen }: { Specimen: SpecimenPart }) {

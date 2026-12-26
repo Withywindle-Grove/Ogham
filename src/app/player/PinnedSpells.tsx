@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -9,16 +9,15 @@ import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Embers, type EmberKind } from '../../ui/Embers.tsx';
 import { PinnedName, StackedButton } from '../../ui/parts.tsx';
-import { castingKindOf, withheldLevels } from '../../modules/characters/magicTabView.ts';
-import { patronOf } from '../../modules/characters/patrons.ts';
+import { castingKindOf } from '../../modules/characters/magicTabView.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
 import { chooseIn } from '../chooseWords.ts';
 import { SpellSheet, useCast } from '../MagicTab.tsx';
-import { useServesStanding } from '../patronStandingRead.ts';
+import type { ServedPatron } from '../patronStandingRead.ts';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
-import { withheldCastWords } from '../withheldWords.ts';
+import { unreadCastWords, withheldCastWords } from '../withheldWords.ts';
 import { diceFace, FaceLines, type RollFace } from '../WeaponInHand.tsx';
 
 /** What the Player screen hands At hand for its pinned spells (Player sitting piece 2). */
@@ -30,6 +29,8 @@ export interface PinnedSpellsInput {
   onChanged: () => void;
   /** The campaign's time units, for the length of a light a cast starts (MG6); null or missing: a cast lights nothing. */
   lightUnits?: TimeUnits | null;
+  /** The caster's patron and what it withholds, as the screen read it (`useServedPatron`). */
+  served: ServedPatron;
 }
 
 /**
@@ -49,14 +50,14 @@ function cantCastWords(block: PinnedSpellBlock, name: string, choosesAtOnce: boo
 /**
  * The pinned spells as At hand shows them, in the pins' order (`pinnedSpellBlocks`): a spell pin is live while the
  * spell is ready today or in the caster's book (Prepare's candidates: a book caster's book, any other caster's list).
- * `withheld`: the levels the patron withholds, which Cast passes over.
+ * Cast passes over the levels the patron withholds (`served`).
  */
-export function pinnedSpellsOf({ setting, figures, character, play }: Omit<PinnedSpellsInput, 'onChanged'>, withheld: ReadonlySet<number> = new Set()) {
+export function pinnedSpellsOf({ setting, figures, character, play, served }: Omit<PinnedSpellsInput, 'onChanged'>) {
   if (!play.pins.some((p) => p.kind === 'spell')) return [];
   const source = prepareSource(setting, figures, character);
   const bookLevel = (spell: string) => [...source.candidates].find(([, ids]) => ids.includes(spell))?.[0] ?? null;
   // An always-ready glimmer reads through the cantrip group, as on the Magic tab (MG3; review finding 2).
-  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips, withheld).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
+  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips, served.withheld).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
 }
 
 type PinnedSpellsProps = PinnedSpellsInput & { db: Db; user: CurrentUser; blocks: ReturnType<typeof pinnedSpellsOf> };
@@ -76,16 +77,6 @@ export interface PinnedSpellView {
   onCast: () => void;
 }
 
-/**
- * The character's patron, and the levels it withholds: they cast nothing here either, as on the Magic tab (#2141,
- * #1005). The standing is read only with a patron.
- */
-export function useWithheld({ db, setting, figures, character }: Pick<PinnedSpellsProps, 'db' | 'setting' | 'figures' | 'character'>) {
-  const patron = useMemo(() => patronOf(character.creation, setting.all.filter((e) => e.kind === 'patron')), [character.creation, setting]);
-  const [standing] = useServesStanding(db, character.id, castingKindOf(figures.klass) === 'divine' && patron !== null);
-  return { patron, withheld: withheldLevels(standing) };
-}
-
 /** The pinned spells' views, their cast and their pop-ups, for whichever shape draws them. */
 export function usePinnedSpells({
   db,
@@ -95,15 +86,14 @@ export function usePinnedSpells({
   character,
   play,
   onChanged,
-  blocks: given,
+  blocks,
   lightUnits = null,
+  served,
 }: PinnedSpellsProps): { views: PinnedSpellView[]; popUps: ReactNode } {
   const [open, setOpen] = useState<string | null>(null);
   const blocked = useBlockedSheet();
   const facts = spellFacts(setting, figures, character);
   const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits });
-  const { patron, withheld } = useWithheld({ db, setting, figures, character });
-  const blocks = withheld.size > 0 ? pinnedSpellsOf({ setting, figures, character, play }, withheld) : given;
   const choiceOf = (b: (typeof blocks)[number]) => facts.choiceOf(b.spell, b.readAt, facts.packSpells.has(b.spell));
   const shown = open ? blocks.find((b) => b.spell === open) : undefined;
   // The embers, as the spell's Magic tab row draws them (loop 9a, RC-5; mt-23): in the caster chip's colour, for a
@@ -121,7 +111,11 @@ export function usePinnedSpells({
   function cast(b: (typeof blocks)[number], { reversed = false, fromBlock = false }: { reversed?: boolean; fromBlock?: boolean } = {}) {
     const name = choiceOf(b).name;
     const level = b.ready ? b.castLevel : null;
-    if (b.ready && b.withheld !== undefined) return blocked.explain(`Can't cast ${name}`, withheldCastWords(setting, patron, b.withheld).join(' '));
+    if (b.ready && b.withheld !== undefined) return blocked.explain(`Can't cast ${name}`, withheldCastWords(setting, served.patron, b.withheld).join(' '));
+    if (b.ready && b.unread) {
+      if (served.standing === null) served.again();
+      return blocked.explain(`Can't cast ${name}`, unreadCastWords(setting, served.patron, served.standing).join(' '));
+    }
     if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play), chooseIn(castingKindOf(figures.klass))));
     // A reversible spell whose way is chosen at the cast asks which way first, on its sheet (G-250; 84-F1).
     if (fromBlock && facts.packSpells.has(b.spell) && facts.reverseOf(b.spell)?.at === 'cast') return setOpen(b.spell);

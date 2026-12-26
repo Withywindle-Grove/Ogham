@@ -9,6 +9,8 @@
 //   4. The spell's own pop-up asks above itself, and with nobody else there the pop-up says so over its Cast.
 //   5. The pinned spell on the Player tab opens the same pop-up.
 //   6. With larger text at 375 px everything stays inside the pop-up.
+//   7. A party that can't be read: the pop-up says so, with Try again and no Cast.
+//   8. While the patron's standing can't be read, the pinned Cast says so and asks nobody.
 //   Each: 44 px targets, nothing past the screen, and the layout and accessibility checks find nothing.
 // Named pictures go to test-results/layout-screens (1005-*), beside the approved frames.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -163,6 +165,41 @@ for (const size of SIZES) {
         const sheet = await asked(page, 'Ward of the fen');
         await sound(page, sheet, 6);
         await shot(page, 'pinned');
+      });
+    });
+  }
+}
+
+for (const size of SIZES.filter((s) => s.width === 1180 || s.width === 375)) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`${size.width} px, ${scheme}, the party can't be read`, () => {
+      test.use({ viewport: size });
+
+      test(`7. it says so, with Try again and no Cast (${size.width}, ${scheme})`, async ({ page }) => {
+        await open(page, scheme, 'frame&unread=party');
+        await page.getByRole('button', { name: 'Cast Ward of the fen' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Ward of the fen', exact: true });
+        await expect(sheet.getByRole('alert')).toContainText('The party couldn’t load.');
+        await waitForSettled(page, 'who it goes on, not read');
+        await expect(sheet.getByRole('button')).toHaveText(['✕', 'Try again']);
+        const [edge, again] = [await boxOf(sheet), await boxOf(sheet.getByRole('button', { name: 'Try again' }))];
+        expect(Math.round(again.height), 'Try again is 44 px tall').toBeGreaterThanOrEqual(44);
+        expect(again.x + again.width, 'and inside the pop-up').toBeLessThanOrEqual(edge.x + edge.width);
+        expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth), 'the pop-up does not scroll sideways').toBeLessThanOrEqual(0);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/1005-party-unread-${size.width}-${scheme}.png`, animations: 'disabled' });
+      });
+
+      test(`8. the pinned Cast while the patron's standing can't be read (${size.width}, ${scheme})`, async ({ page }) => {
+        await open(page, scheme, 'frame&unread=standing', { tab: 'Player' });
+        await page.getByRole('region', { name: 'At hand' }).getByRole('button', { name: 'Cast Ward of the fen' }).click();
+        await expect(page.getByText('Couldn’t read your patron’s favour. Check your connection and try again.')).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('list', { name: 'Who it goes on' })).toHaveCount(0);
+        await waitForSettled(page, 'why it can’t cast');
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/1005-pinned-unread-${size.width}-${scheme}.png`, animations: 'disabled' });
       });
     });
   }

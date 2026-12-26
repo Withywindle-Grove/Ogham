@@ -139,7 +139,7 @@ export function TurnSheet({
       <PowerSheet
         power={{ name, icon: turning.icon, facts: [], blocks: text, source: packAndPage(pack?.shortName ?? '', turning.page, pack?.sourceTitles) }}
         uses={uses && { left: uses.count - spent, times: uses.count }}
-        star={<EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} />}
+        star={<EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} plain />}
         roll={<TurnRoll turning={turning} />}
         act={{ icon: 'sun', label: 'Turn' }}
         countInWords={countInWords}

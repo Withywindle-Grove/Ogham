@@ -6,6 +6,7 @@
 //   1. The tile opens the book: the name in the book's red, the standing beside it (under it on a phone), the pack's
 //      words with no raw link mark, the first part on the left page and the last on the right, the source at the end.
 //   2. The chevron turns to the next leaf, which opens with its own name, and back; a phone has one scroll and no chevron.
+//      The next leaf's name and its first heading stand together on the left page (Safari left the name there alone).
 //   3. In disfavour the standing opens Why, Penalty and To atone over the rule; in favour the rule alone.
 //   4. For a player and for the GM a prayer's name opens the spell over the page, with no Cast, and the rule's name opens
 //      the standing (#2143).
@@ -129,6 +130,10 @@ for (const size of SIZES) {
           await book.getByRole('button', { name: 'Next page' }).click();
           await expect(book.getByRole('heading', { name: 'Prayers of Old Mother Sedge' })).toBeVisible();
           await expect(book.getByRole('button', { name: 'Next page' })).toHaveCount(0);
+          const next = await pagesOf(book);
+          expect(next.cut, 'no line of the next leaf is cut').toEqual([]);
+          expect(next.shown[0], 'the leaf’s name opens the left page').toEqual({ text: 'Prayers of Old Mother Sedge', page: 'left' });
+          expect(next.shown.find((s) => s.text === 'Quiet the reeds')?.page, 'its first heading stands under the name').toBe('left');
           await sound(page, book);
           await picture(page, 'F5');
           await book.getByRole('button', { name: 'Page before' }).click();
