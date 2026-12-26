@@ -37,7 +37,7 @@
 // And a third, for whole test files Francis said yes to by name (#1850): `git rm <file> …`, alone as the whole command, no
 // option, each test file in it named in scripts/approved-test-removals.json as origin/main holds it (never the working
 // copy: a branch cannot approve its own deletion) or testing only deleted code. An entry with `kept` names tests moved
-// to another file: the guard looks for each there. It reads origin/main as last fetched; no answer, or a list with one
+// to another file: the guard looks for each there. One with `approved: null` waits for his yes: its file stays. It reads origin/main as last fetched; no answer, or a list with one
 // faulty entry, approves nothing.
 // Each path is only letters, digits, `.`, `_`, `-` and `/`, does not start with `-`, has no part but `.` that starts
 // with a dot (no `..`, no dot name or folder), and resolves to itself (no linked folder on the way: `canonicalPath`).
@@ -161,7 +161,7 @@ function isUnheldWord(word, world) {
 function isApprovedWord(word, world) {
   const path = absolute(world.cwd ?? process.cwd(), word);
   const entry = world.approvedRemovals?.(path)?.find((one) => one.path === world.repoPath(path));
-  if (!entry) return false;
+  if (!entry || typeof entry.approved !== 'string') return false; // `null`: his yes is still open (#1887).
   if (!entry.kept) return true;
   try {
     const text = world.read(resolve(world.top(path), entry.kept.in));
