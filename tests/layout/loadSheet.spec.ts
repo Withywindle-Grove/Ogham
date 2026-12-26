@@ -8,6 +8,7 @@
 //   4. After a drop the toast with Undo stands over the pop-up, and can be tapped.
 //   5. Long names, 999, nothing carried, slots, the app's larger text, the pop-ups of the rule and of the score, and Load
 //      from the Player tab's Movement and from creation's Gear: no sideways scroll, targets of 44 px, nothing cut, axe clean.
+//   6. A row opens its thing, though its bag is folded, and the page behind does not move.
 // Each is saved as a picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -96,6 +97,21 @@ for (const scheme of ['light', 'dark'] as const) {
         await save(page, `load-dropped-${at}`);
         await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
         await expect(figure).toContainText('285');
+        await clean(page);
+      });
+
+      // Purpose 6.
+      test('a thing in a folded bag opens, and the page behind stays where it was', async ({ page }) => {
+        await openLoad(page, '1');
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: /Backpack/, expanded: true }).first().click();
+        const top = () => page.locator('.pack-page').evaluate((e) => Math.round(e.getBoundingClientRect().top + window.scrollY));
+        const before = await top();
+        await page.locator('.pack-load').click();
+        await sheet(page).getByRole('button', { name: /^Coil of rope/ }).click();
+        await expect(page.getByRole('dialog', { name: /Coil of rope/ })).toBeVisible();
+        await save(page, `load-thing-${at}`);
+        expect(await top()).toBe(before);
         await clean(page);
       });
 

@@ -245,7 +245,8 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
             }}
             onChanged={onChanged}
           />
-          {aloneLine && things([aloneLine], open, openOnPage, aloneLine.id)}
+          {/* Its row draws nothing, and takes no room on the page. */}
+          {aloneLine && <div className="visually-hidden">{things([aloneLine], open, openOnPage, aloneLine.id)}</div>}
           <div className="pack-page" ref={place}>
             <h1 className="visually-hidden">{possessive(mine.name)} pack</h1>
             <div className="pack-page__column">
