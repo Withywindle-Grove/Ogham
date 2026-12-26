@@ -14,6 +14,7 @@ import { withTyped, type TypedFigures } from './typedFigures.ts';
 import { isAmmunition } from '../../core/useWords.ts';
 import type { WeaponSkillModifier } from './weaponSkills.ts';
 import type { NamedEffects } from '../inventory/thingConditions.ts';
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 
 /**
  * The character's weapon skill for a weapon (weaponPenalty): its modifiers, or one alone. Specialised in a weapon outside
@@ -57,7 +58,6 @@ function conditionParts(conditions: readonly NamedEffects[] = []) {
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 const isAcField = (f: FieldDefinition) => /^(ac|armou?r class)$/i.test(f.key) || /^(ac|armou?r class)$/i.test(f.label);
 /** A field that reads as an attack figure: linked to the attack fill, or labelled as the attack, the attack bonus or a THAC0 (a note in brackets is allowed; "Attacks per round" is not an attack figure). */

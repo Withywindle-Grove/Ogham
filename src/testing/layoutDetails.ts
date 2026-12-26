@@ -4,10 +4,16 @@
 //                 a background with one, languages with one more to learn, looks, a party, a backstory, a field of the
 //                 GM's own and one kept hidden. On the patron, what only the GM may read: its `cult` and its stat block.
 //   &details=long the same, with long names, a word that cannot break, a level table with many columns, and 0 and 999.
+//   &details=weapons         as 1, with the setting's weapon skills on (#2212, 99-P37): one specialised, one plain, one
+//                            outside the class; nothing left to choose.
+//   &details=weapons-none    the same rule, nothing picked, three to choose (99-P38).
+//   &details=weapons-left    one weapon both specialised and outside the class, and one choice left.
+//   &details=weapons-many    eight weapons, more than the level allows: a long name, and one typed by hand.
+//   &details=weapons-long    as weapons-many on `long`'s words.
 // Every name and word is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-const DETAILS_FLAGS = ['1', 'long'] as const;
+const DETAILS_FLAGS = ['1', 'long', 'weapons', 'weapons-none', 'weapons-left', 'weapons-many', 'weapons-long'] as const;
 export type DetailsFlag = (typeof DETAILS_FLAGS)[number];
 export const isDetailsFlag = (flag: string | null): flag is DetailsFlag => DETAILS_FLAGS.some((f) => f === flag);
 
@@ -70,9 +76,27 @@ const PATRON = (name: string) => [
   { source: 'Patrons, p. 22' },
 ];
 
+type Picks = { itemId: string; specialised?: true; other?: true }[];
+export const LONG_WEAPON = 'Barbed eel-lance of the Seventh Drowned Sluice, Reedreedreedreedreedreedreedreedreed';
+const MANY_WEAPONS = ['Heron pike', 'Punt hook', 'Mire axe', 'Sluice hammer', LONG_WEAPON];
+const manyPicks: Picks = [
+  { itemId: 'reed-spear', specialised: true },
+  { itemId: 'eel-knife' },
+  ...MANY_WEAPONS.map((_, n) => ({ itemId: `fen-weapon-${n}` })),
+  { itemId: 'Grandmother’s ladle', other: true },
+];
+/** The weapon skills of each world: the choices its level gives, and those made. */
+const WEAPON_WORLDS: Partial<Record<DetailsFlag, { start: number; picks: Picks }>> = {
+  weapons: { start: 4, picks: [{ itemId: 'reed-spear', specialised: true }, { itemId: 'eel-knife' }, { itemId: 'bog-sling' }] },
+  'weapons-none': { start: 3, picks: [] },
+  'weapons-left': { start: 4, picks: [{ itemId: 'bog-sling', specialised: true }, { itemId: 'eel-knife' }] },
+  'weapons-many': { start: 3, picks: manyPicks },
+  'weapons-long': { start: 3, picks: manyPicks },
+};
+
 /** Dresses the P1-like character (`head` details) with the entries the frames draw. */
 export function addDetails(world: FakeWorld, { actor, flag }: { actor: string; flag: DetailsFlag }): void {
-  const long = flag === 'long';
+  const long = flag === 'long' || flag === 'weapons-long';
   const pack = 'pack-p1-fen';
   const { tables } = world;
   const entry = (kind: string, id: string) => tables.library_entries.find((e) => e.pack_id === pack && e.kind === kind && e.pack_entry_id === id)!;
@@ -115,4 +139,24 @@ export function addDetails(world: FakeWorld, { actor, flag }: { actor: string; f
     creation: { patron: { id: 'old-mother-sedge', name: patron } },
     fields: { ...(who.fields as Record<string, unknown>), languages: 'Fen common, Deep croak, Old lantern', trade: 'lamp-mender', debt: long ? '999,999 pearls, and 0 of them paid' : 'Nine pearls to the ferryman.', curse: 'The drowned know his name', _details: { tables: { 'bog-looks': 'Hair like wet straw' } } },
   });
+
+  const weapons = WEAPON_WORLDS[flag];
+  if (!weapons) return;
+  dress('rulesSet', 'fen-rules', {
+    weaponProficiency: {
+      option: 'fen-weapon-drill',
+      note: 'You learn the weapons you train with. In your hands any other weapon is a stick.',
+      byCategory: { martial: { start: weapons.start, gainEvery: 9, penalty: -3 } },
+      specialisation: { option: 'fen-weapon-drill=on-drill-master', categories: ['martial'], cost: 2, bonus: { attack: 2, damage: 1 }, note: 'One weapon may take two of your choices. You strike surer with it, and harder.' },
+      restrictedWeapons: { option: 'fen-odd-weapons', note: 'Any weapon may be used, clumsily.' },
+      source: 'Weapon training, p. 44',
+    },
+  });
+  const choices = (...ids: string[]) => ({ default: 'off', changeLater: 'allow', choices: ids.map((id) => ({ id, name: id })) });
+  add('option', 'fen-weapon-drill', 'Weapon drill', choices('off', 'on', 'on-drill-master'));
+  add('option', 'fen-odd-weapons', 'Odd weapons', choices('off', 'on'));
+  dress('class', 'lantern-warden', { weaponsAllowed: { mode: 'tags', allowTags: ['Melee'] } });
+  MANY_WEAPONS.forEach((name, n) => add('item', `fen-weapon-${n}`, name, { category: 'weapon', slot: 'hand', weapon: { damage: '1d6', qualities: ['Melee'] }, weaponTags: ['Melee'] }));
+  Object.assign(tables.campaign_packs.find((p) => p.campaign_id === campaign && p.pack_id === pack)!, { option_choices: { 'fen-weapon-drill': 'on-drill-master', 'fen-odd-weapons': 'on' } });
+  who.weapon_skills = weapons.picks;
 }

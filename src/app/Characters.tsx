@@ -117,6 +117,7 @@ import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef, idsOfRef, resolveReplaced } from '../modules/library/stack.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /** The spells step's name (cs-2): Magic for glamours, runes and knacks, else the pack's, else "First spells". */
 const spellsTitle = (rulesSets: readonly Record<string, unknown>[], plan: FirstSpellsPlan | null) => spellsStepTitle(plan, guideTitle(rulesSets, 'spells', STEP_TITLES.spells));
@@ -2332,7 +2333,7 @@ function CreateCharacterSteps({
                     ? `${rollWords(field.table)}, then tap the row.`
                     : `${rollWords(field.table)}, or choose.`}
               </RollRow>
-              {help && <p className="creation-group__line">{help}</p>}
+              {help && <p className="creation-group__line">{plainLinks(help)}</p>}
               {isLong(field.table) ? (
                 // A long table (a d100) keeps its one row and the table sheet (its rows under tens headings; the row is the tap).
                 <DetailRow label={field.label} value={value} roll={rollWords(field.table)} onOpen={() => setTableOpen(field.key)} />

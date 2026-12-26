@@ -1,6 +1,6 @@
 // LR-4 (#1025): the load bar everywhere (M1, pt-43) and the Player tab's Load tile (page 85, frames 85-M and 85-N,
 // approved 2026-12-10). Purposes, in plain words:
-//   1. On the new Player tab (page 99, 99-P1 and Q1; `?new=player`) the Load tile shows the M1 load bar: one block a
+//   1. On the new Player tab (page 99, 99-P1 and Q1; its Pack is the new one, `?new=pack`) the Load tile shows the M1 load bar: one block a
 //      level, the load the dark fill, and over it the level and "260 of 1,200, Laden at 450", at 1180 and 375 px, light
 //      and dark, the whole tile a 44 px tap that opens the Pack (ptb-25), and nothing sideways.
 //   2. With a 45-letter name, and with 999 things over the most, the tile still fits a 375 px phone; over the most the
@@ -21,7 +21,7 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 
 async function openPlayer(page: Page, flag: string) {
-  await page.goto(`/layout.html?as=player&new=player&p1=${flag}`);
+  await page.goto(`/layout.html?as=player&new=pack&p1=${flag}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.locator('.player-page .load-tile')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -68,7 +68,7 @@ for (const scheme of SCHEMES) {
         expect(await accessibilityProblems(page, '.player-page .load-tile')).toEqual([]);
         await load.screenshot({ path: `test-results/layout-screens/85-N-load-tile-${size.name}-${scheme}.png` });
         await load.click();
-        await expect(page.locator('.pack-tiles__load:visible .load-bar').first()).toBeVisible();
+        await expect(page.locator('.pack-load:visible .load-bar')).toBeVisible();
       });
 
       test(`85-M: the Pack tab's load bar names its levels (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {

@@ -26,7 +26,7 @@ const VIAL = 'Lantern Warden’s green glass vial of calm air';
 async function openPack(page: Page, scene: 'hidden' | 'told', width: number, height: number, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
   await page.setViewportSize({ width, height });
-  await page.goto(`/layout.html?as=player&mg4=${scene}`);
+  await page.goto(`/layout.html?as=player&new=pack&mg4=${scene}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Pack');
 }
@@ -54,7 +54,7 @@ for (const size of SIZES) {
       expect(await sparkIn(size.width, vial)).toBe(true);
       expect((await vial.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       // The long name wraps, nothing cut.
-      const cut = await vial.locator('.pack__name').evaluate((el) => el.scrollWidth - el.clientWidth);
+      const cut = await vial.locator('.thing-row__name').evaluate((el) => el.scrollWidth - el.clientWidth);
       expect(cut).toBeLessThanOrEqual(1);
       await page.screenshot({ path: `test-results/layout-screens/mg4-85-F1-rows-${size.width}-${scheme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);
@@ -78,7 +78,7 @@ for (const size of SIZES) {
       expect((await ring.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       // The spark stands before the name, on the name's line.
       const spark = (await ring.locator('.spark').boundingBox())!;
-      const name = (await ring.locator('.pack__name').boundingBox())!;
+      const name = (await ring.locator('.thing-row__name').boundingBox())!;
       expect(spark.y).toBeGreaterThanOrEqual(name.y - 1);
       expect(spark.y + spark.height).toBeLessThanOrEqual(name.y + name.height + 1);
       await page.screenshot({ path: `test-results/layout-screens/mg4-85-F1b-rows-${size.width}-${scheme}.png`, fullPage: true });
@@ -103,7 +103,7 @@ for (const size of SIZES) {
     test(`a hidden thing kept apart sits under "Other things" with no Type (${size.name}, ${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await page.setViewportSize({ width: size.width, height: size.height });
-      await page.goto('/layout.html?as=player&mg4=hidden&apart=1');
+      await page.goto('/layout.html?as=player&new=pack&mg4=hidden&apart=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Pack');
       const group = page.getByRole('region', { name: 'Other things' });
@@ -135,7 +135,7 @@ for (const size of SIZES) {
 test('the GM’s own Pack shows the spark on a plain-category thing told magic (tablet, light)', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1180, height: 820 });
-  await page.goto('/layout.html?as=gm&pir=1&fb10=1');
+  await page.goto('/layout.html?as=gm&new=pack&pir=1&fb10=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Players');
   await page.getByRole('button', { name: 'Inventory' }).click();
@@ -158,7 +158,7 @@ test('the GM’s own Pack shows the spark on a plain-category thing told magic (
 test('the GM’s own Pack shows the spark on the untold ring (tablet, light)', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1180, height: 820 });
-  await page.goto('/layout.html?as=gm&mg4=hidden');
+  await page.goto('/layout.html?as=gm&new=pack&mg4=hidden');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Players');
   await page.getByRole('button', { name: 'Inventory' }).click();

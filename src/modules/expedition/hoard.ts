@@ -11,7 +11,7 @@
 //     the note; what is sent on is the `coins` map (PK5).
 //   * A thing is a known item by its id, else a one-off by its words. An entry with both coins and a thing's worth
 //     gives both rows.
-import { plainLinks } from '../library/linkMarks.ts';
+import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
 import { amountWords, type Denomination } from '../inventory/coinWords.ts';
 import { idsInFacts, type GmFacts } from './pieceNames.ts';
 import { chunksOf, hoardWordsOf, magicItemOf } from './placeFromPack.ts';
@@ -126,7 +126,7 @@ function coinRow(entry: Record<string, unknown>, index: number, text: string, se
     .filter(([key, amount]) => !known.has(key) || !whole(amount))
     .map(([key]) => key);
   const readAs = isObject(entry.coinsReadAs) && words(entry.coinsReadAs.printed) && words(entry.coinsReadAs.note)
-    ? { printed: words(entry.coinsReadAs.printed), note: words(entry.coinsReadAs.note) }
+    ? { printed: words(entry.coinsReadAs.printed), note: plainTrimmed(entry.coinsReadAs.note) }
     : null;
   return { kind: 'coin', entry: index, text, amounts, coins, readAs, notCoins };
 }

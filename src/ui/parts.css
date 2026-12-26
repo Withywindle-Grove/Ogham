@@ -1902,7 +1902,7 @@ details[open] > summary > .disclosure::before {
   content: '▾';
 }
 
-/* One spell level on the Magic tab (mm-1, mockup magic/04): the level line quiet, then its rows. */
+/* Prepare's level line (PrepareScreen.tsx), quiet over its rows. */
 .spell-level__title {
   margin: var(--space-3) 0 var(--space-1);
   color: var(--muted);
@@ -1927,16 +1927,6 @@ details[open] > summary > .disclosure::before {
 /* A spell chosen once or more: its name bold, in the book's bold (finding 12; page 72, 72-C1 and P6). */
 .prepare__chosen {
   font-weight: var(--weight-book-name);
-}
-
-/* An always-ready group's fold (MG2; 68-D1): the sheet's "N more", under the rows. */
-.spell-level__fold {
-  margin-top: var(--space-2);
-}
-
-/* A spell with no casting left: crossed out and muted, with "Cast" in words under it (never colour alone). */
-.spell-level__cast {
-  color: var(--muted);
 }
 
 /* The damage pad (M6-3): Damage or Heal, the −5 −1 [N] +1 +5 stepper, then the verb. */
@@ -2766,6 +2756,16 @@ details[open] > summary > .disclosure::before {
 /* Pin star (plan C; dec-13 C8): pressed, it is filled and washed. */
 .pin-star[aria-pressed='true'] {
   background: var(--selected);
+}
+
+/* Plain (page 104): a spell's and a power's star, in its row and its pop-up. */
+.pin-star--plain {
+  color: var(--muted);
+}
+
+.pin-star--plain[aria-pressed='true'] {
+  background: none;
+  color: var(--accent);
 }
 
 /* Pin moves (pg28-7; fx2-1 item 4, page 72, frame 72-B1): a pinned one's pop-up ends with one row over a hair rule,

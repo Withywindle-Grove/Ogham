@@ -155,12 +155,17 @@ export function peopleOfGroup(rows: readonly GroupPersonRow[], members: GroupOf,
 }
 
 /** Everyone in a party group, animals too (`peopleOfGroup`); null if they couldn't be loaded. */
-export async function loadGroupPeople(db: Db, campaignId: string, group: number): Promise<GroupPerson[] | null> {
+export const loadGroupPeople = (db: Db, campaignId: string, group: number) => loadPeople(db, campaignId, () => group);
+
+/** Everyone in the group this character is in now (`loadGroupPeople`): the people a spell of theirs can go on (#1005). */
+export const loadPartyOf = (db: Db, campaignId: string, actorId: string) => loadPeople(db, campaignId, (members) => groupOf(members, actorId));
+
+async function loadPeople(db: Db, campaignId: string, groupIn: (members: GroupOf) => number): Promise<GroupPerson[] | null> {
   const [people, members] = await Promise.all([
     db.from('actors').select('id, name, kind, owner_user_id, approval, status, portrait_asset_id').eq('campaign_id', campaignId).in('kind', [...PERSON_KINDS]).eq('approval', 'approved'),
     loadGroupMembers(db, campaignId),
   ]);
-  return people.error || !members ? null : peopleOfGroup(people.data ?? [], members, group);
+  return people.error || !members ? null : peopleOfGroup(people.data ?? [], members, groupIn(members));
 }
 
 /** What the permission rule looks at: the campaign (and the group's order it changes) and the setting. */

@@ -1567,12 +1567,12 @@ describe('invites', () => {
 
   // The Magic tab (dec-8 B; mp-20, mm-1, mp-6) and Traits on the Player screen. Purposes, in plain words:
   //   * a caster's spells are on their own Magic tab, and the Player screen no longer has a Spells section;
-  //   * the tab's first row is Prepare, "For your next rest" (dec-8 C; Prepare's own test follows);
-  //   * a spell prepared twice is one row with a dot a casting; Cast spends one at once, with no toast, and the log's Undo gives it back;
-  //   * a tap on the row opens the spell's rules, with Cast at their foot while a casting is left;
-  //   * with no casting left the spell is crossed out, says "Cast" and offers no Cast;
+  //   * the way to choose spells stands above the list (dec-8 C; Prepare's own test follows);
+  //   * a spell prepared twice is one row with an ember a casting; Cast spends one at once, with no toast, and the log's Undo gives it back;
+  //   * a tap on the row opens the spell's rules, with Cast at their foot;
+  //   * with no casting left the row stays, grey, and its Cast says why;
   //   * a limited-use power's marks are tapped when used and tapped to give back (the Abilities book, 99-P36).
-  it('the Magic tab: Prepare first, cast with no toast and the log\'s Undo, dots a casting, spent says Cast; the Abilities book has a mark for each use', async () => {
+  it('the Magic tab: Pray first, cast with no toast and the log\'s Undo, an ember a casting, a spent row grey; the Abilities book has a mark for each use', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
@@ -1599,39 +1599,43 @@ describe('invites', () => {
     expect(await screen.findByRole('button', { name: 'Character' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Spells' })).toBeNull();
     await openTab(user, 'Magic');
-    // Next rest's button opens Prepare (RC-6; 84-A1: it takes the Prepare row's place).
-    expect(screen.getByRole('button', { name: /^(Memorise|Pray)$/ })).toBeTruthy();
+    // The first tile is Pray for a divine caster (104-A2).
+    expect(screen.getByRole('button', { name: 'Pray' })).toBeTruthy();
 
-    // One row for Glimmer, taken twice: two dots, both left (mm-1).
-    const level = within(await screen.findByRole('region', { name: 'Level 1, 2 a day' }));
-    expect(await level.findByRole('button', { name: 'Glimmer, 2 of 2 left, 3 turns, 30 ft' })).toBeTruthy();
+    // One row for Glimmer, taken twice: two embers, both left (mm-1).
+    const level = within(await screen.findByRole('region', { name: 'Spells' }));
+    expect(await level.findByRole('button', { name: 'Glimmer, 2 of 2 left today, Level 1, 3 turns, 30 ft' })).toBeTruthy();
     expect(level.getAllByRole('button', { name: 'Cast Glimmer' })).toHaveLength(1);
-    // Cast: at once, never asking who or where (mp-6); no toast (page 92 part 2), the dots show it; the log's Undo gives it back.
+    // Cast: at once, never asking who or where (mp-6); no toast (page 92 part 2), the embers show it; the log's Undo gives it back.
     await user.click(level.getByRole('button', { name: 'Cast Glimmer' }));
     await vi.waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:glimmer': 1 }));
-    expect(await level.findByRole('button', { name: 'Glimmer, 1 of 2 left, 3 turns, 30 ft' })).toBeTruthy();
+    expect(await level.findByRole('button', { name: 'Glimmer, 1 of 2 left today, Level 1, 3 turns, 30 ft' })).toBeTruthy();
     expect(screen.queryByText('Glimmer cast')).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
     expect(await undoNewestFromLog(world, { id: me, roles: { [campaign]: 'player' } }, campaign, 'character.castSpell')).toMatchObject({ ok: true });
     // The log's Undo puts the row back as it was before the cast (nothing cast).
     await vi.waitFor(() => expect(world.tables.character_play[0]!.spells_cast ?? {}).toEqual({}));
-    expect(await level.findByRole('button', { name: 'Glimmer, 2 of 2 left, 3 turns, 30 ft' })).toBeTruthy();
+    expect(await level.findByRole('button', { name: 'Glimmer, 2 of 2 left today, Level 1, 3 turns, 30 ft' })).toBeTruthy();
     expect(world.tables.events.filter((e) => e.type === 'character.castSpell').map((e) => e.type)).toEqual(['character.castSpell']);
 
     // The row opens the spell's rules, with Cast at their foot.
-    await user.click(level.getByRole('button', { name: 'Glimmer, 2 of 2 left, 3 turns, 30 ft' }));
+    await user.click(level.getByRole('button', { name: 'Glimmer, 2 of 2 left today, Level 1, 3 turns, 30 ft' }));
     const rules = within(await screen.findByRole('dialog', { name: 'Glimmer, 2 of 2 left today' }));
     expect(rules.getByText('A small steady light.')).toBeTruthy();
     await user.click(rules.getByRole('button', { name: 'Cast Glimmer' }));
     await vi.waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:glimmer': 1 }));
     expect(screen.queryByRole('dialog', { name: /^Glimmer/ })).toBeNull();
-    // The last casting: crossed out, "Cast" in words, and no Cast left to tap.
+    // The last casting: the row stays, its Cast looks unavailable and spends nothing more.
     await user.click(await level.findByRole('button', { name: 'Cast Glimmer' }));
-    expect(await level.findByRole('button', { name: 'Glimmer, cast' })).toBeTruthy();
-    expect(level.queryByRole('button', { name: 'Cast Glimmer' })).toBeNull();
-    expect(level.getByText('Cast')).toBeTruthy();
+    expect(await level.findByRole('button', { name: /^Glimmer, 0 of 2 left today/ })).toBeTruthy();
+    expect(level.getByRole('button', { name: 'Cast Glimmer' }).getAttribute('aria-disabled')).toBe('true');
+    await user.click(level.getByRole('button', { name: 'Cast Glimmer' }));
+    expect(await screen.findByText('None left today.')).toBeTruthy();
+    expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:glimmer': 2 });
+    // The next tap only closes that pop-up.
+    await user.click(document.body);
     // Its rules still open, and say none is left: the way out is the ✕.
-    await user.click(level.getByRole('button', { name: 'Glimmer, cast' }));
+    await user.click(level.getByRole('button', { name: /^Glimmer, 0 of 2 left today/ }));
     const spent = within(await screen.findByRole('dialog', { name: 'Glimmer, 0 of 2 left today' }));
     await user.click(spent.getByRole('button', { name: 'Close' }));
     // The log names the spell (piece A's Departure 5, filled by B): "You cast Glimmer for Reed", not "a level 1 spell".
@@ -1962,7 +1966,7 @@ describe('invites', () => {
 
     // The cast that closes the first spells says so; its Undo opens them again, and the next cast says it again; the
     // cast after that is today's.
-    const level = within(await screen.findByRole('region', { name: 'Level 1, 2 a day' }));
+    const level = within(await screen.findByRole('region', { name: 'Spells' }));
     const closing = 'Mire lamp cast. From now, what you choose is ready after you rest.';
     await user.click(await level.findByRole('button', { name: 'Cast Mire lamp' }));
     expect(await screen.findByText(closing)).toBeTruthy();
@@ -2027,9 +2031,9 @@ describe('invites', () => {
   //   * under its name Duration and Range are each a labelled line, with no level and no "Rules" label;
   //   * its whole description shows as the pack sets it out: the paragraph, the bold lead-in, every item of the list;
   //   * its page is the last line, and Cast stays at its foot;
-  //   * the tab's own content (Next rest, the spells) is in the book's faces, and so is the Pray sheet it opens (MP-4);
-  //   * Prepare shows the spell book before its word with its chevron; Cast at the foot is the magic palm before its
-  //     word (ic-2; at the left since #1130), and a spent spell keeps it (MGT5).
+  //   * the tab's own content (the tiles, the spells) is in the book's faces, and so is the Pray sheet it opens (MP-4);
+  //   * Pray is a tile, a moon over its word (104-A2); Cast at the foot is the magic palm before its word (ic-2; at the
+  //     left since #1130), and a spent spell keeps it (MGT5).
   it('the Magic tab: the opened spell reads in the book’s format, its whole description set out as the pack gives it', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
@@ -2055,20 +2059,19 @@ describe('invites', () => {
     // The tab's own content is in the book's faces (the lead's rule under pq-1), and so is the Pray sheet (MP-4).
     expect((await screen.findByRole('region', { name: 'Spells' })).closest('.book-type')).not.toBeNull();
     expect(screen.getByRole('button', { name: /^(Memorise|Pray)$/ }).closest('.book-type')).not.toBeNull();
-    // Next rest's Pray (RC-6, 84-B1): the sunrise left of its word (the button's Beside shape; Francis, 11 Dec 2026).
-    const prepareRow = screen.getByRole('button', { name: /^(Memorise|Pray)$/ });
-    const prepareIcons = [...prepareRow.querySelectorAll('svg')];
-    expect(prepareIcons).toHaveLength(1);
-    expect(prepareIcons[0]!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.sunrise.d);
-    expect(prepareRow.classList.contains('stacked-button--beside')).toBe(true);
+    // The Pray tile (104-A2): one icon, the night's sleep.
+    const prayTile = screen.getByRole('button', { name: 'Pray' });
+    const prayIcons = [...prayTile.querySelectorAll('svg')];
+    expect(prayIcons).toHaveLength(1);
+    expect(prayIcons[0]!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['night-sleep'].d);
     // A divine caster's Pray (MP-4 #992) opens in the book's faces, as Prepare did.
-    await user.click(prepareRow);
+    await user.click(prayTile);
     const prepare = await screen.findByRole('dialog', { name: 'Pray' });
     expect(prepare.closest('.book-type')).not.toBeNull();
     await user.click(within(prepare).getByRole('button', { name: 'Close' }));
 
-    const one = within(await screen.findByRole('region', { name: 'Level 1, 2 a day' }));
-    await user.click(one.getByRole('button', { name: 'Bog lantern, 1 hour, 30 ft' }));
+    const one = within(await screen.findByRole('region', { name: 'Spells' }));
+    await user.click(one.getByRole('button', { name: 'Bog lantern, 1 of 1 left today, Level 1, 1 hour, 30 ft' }));
     const dialog = await screen.findByRole('dialog', { name: 'Bog lantern, 1 of 1 left today' });
     const spell = within(dialog);
     // The head: a labelled line for each fact in the book's way (104-B1), not a list of small-capital headings.
@@ -2087,7 +2090,7 @@ describe('invites', () => {
     expect(footCast.querySelector('span')!.textContent).toBe('Cast');
     await user.click(footCast);
     await vi.waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:bog-lantern': 1 }));
-    await user.click(await one.findByRole('button', { name: 'Bog lantern, cast' }));
+    await user.click(await one.findByRole('button', { name: /^Bog lantern, 0 of 1 left today/ }));
     const spent = await screen.findByRole('dialog', { name: 'Bog lantern, 0 of 1 left today' });
     expect(within(spent).getByRole('button', { name: 'Close' })).toBeTruthy();
     expect(within(spent).queryByRole('button', { name: 'Got it' })).toBeNull();
@@ -2095,10 +2098,10 @@ describe('invites', () => {
   });
 
   // The Magic tab with messy data (the review of #787). Purposes, in plain words:
-  //   * a level-0 spell is headed "Level 0", and neither its row nor its pop-up has a game's word for it;
+  //   * a level-0 spell's row says "Level 0", and neither the row nor its pop-up has a game's word for it;
   //   * a ready spell whose pack is gone is named as the log names it ("A level 1 spell"), never by its raw id, and
   //     can still be cast, with no toast (the play row holds the cast).
-  it('the Magic tab: level 0 is headed "Level 0", never a game’s word; a spell gone from the packs never shows its id and casts with no toast', async () => {
+  it('the Magic tab: a level 0 spell’s row says "Level 0", never a game’s word; a spell gone from the packs never shows its id and casts with no toast', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
@@ -2119,8 +2122,8 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Magic');
 
-    const zero = within(await screen.findByRole('region', { name: 'Level 0' }));
-    await user.click(zero.getByRole('button', { name: 'Tinder spark, Touch' }));
+    const one = within(await screen.findByRole('region', { name: 'Spells' }));
+    await user.click(one.getByRole('button', { name: 'Tinder spark, 1 of 1 left today, Level 0, Touch' }));
     const rules = within(await screen.findByRole('dialog', { name: /^Tinder spark/ }));
     expect(rules.getByText('A wick catches.')).toBeTruthy();
     expect(rules.queryByText(/cantrip/i)).toBeNull();
@@ -2128,8 +2131,7 @@ describe('invites', () => {
     await user.click(rules.getByRole('button', { name: 'Cast Tinder spark' }));
     await vi.waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '0:spark': 1 }));
 
-    const one = within(screen.getByRole('region', { name: 'Level 1, 2 a day' }));
-    expect(one.getByRole('button', { name: 'A level 1 spell' })).toBeTruthy();
+    expect(one.getByRole('button', { name: 'A level 1 spell, 1 of 1 left today, Level 1' })).toBeTruthy();
     expect(screen.queryByText(/ex-gone-hex/)).toBeNull();
     await user.click(one.getByRole('button', { name: 'Cast A level 1 spell' }));
     // No toast says it was cast (page 92 part 2); the play row holds the cast.
@@ -2139,9 +2141,9 @@ describe('invites', () => {
   });
 
   // The Magic tab on a list that names its levels (lv-1, pf-22; the review of #832). Purposes, in plain words:
-  //   * a named level is headed by the list's plural ("Glimmers"), with a capital, as creation's group is;
+  //   * a row says its level by the list's word for it ("Glimmer"), with a capital;
   //   * a spell whose pack is gone is named in the list's words ("An ember rite"), "An" before a vowel.
-  it('the Magic tab: a list naming its levels heads them with its words, and names a spell gone from the packs in them', async () => {
+  it('the Magic tab: a list naming its levels has its words on the rows, and names a spell gone from the packs in them', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
     Object.assign(warden.data as Record<string, unknown>, {
@@ -2169,12 +2171,10 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Magic');
 
-    const glimmers = within(await screen.findByRole('region', { name: 'Glimmers' }));
-    expect(screen.queryByRole('region', { name: 'Level 0' })).toBeNull();
-    expect(glimmers.getByRole('button', { name: 'Tinder spark, Touch' })).toBeTruthy();
-
-    const rites = within(screen.getByRole('region', { name: 'Ember rites, 2 a day' }));
-    expect(rites.getByRole('button', { name: 'An ember rite' })).toBeTruthy();
+    const list = within(await screen.findByRole('region', { name: 'Spells' }));
+    expect(list.getByRole('button', { name: 'Tinder spark, 1 of 1 left today, Glimmer, Touch' })).toBeTruthy();
+    expect(list.queryByText(/Level \d/)).toBeNull();
+    expect(list.getByRole('button', { name: 'An ember rite, 1 of 1 left today, Ember rite' })).toBeTruthy();
     expect(screen.queryByText(/ex-gone-hex/)).toBeNull();
   });
 

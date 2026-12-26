@@ -1,0 +1,235 @@
+// @vitest-environment jsdom
+// The Magic tab of a class with powers and no spell slots (specs/magic-tab.md, MGT6, #1998; mgt-66; page 104, frames
+// 104-A8 and 104-Q17, approved 2026-12-24), and the Arcana tile of a class with its own kind of magic (Francis, 25 Dec
+// 2026). Rendered on the stand-in database with the real commands. Invented names only (hard rule 2): Sedge, a Marsh
+// keeper with powers from the Moss knacks; a lamp is that class's own kind of magic. Purposes stand over each test.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetFileLinks } from '../core/files.ts';
+import { readDowntime } from '../modules/library/packDowntime.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { openSections, openTab } from '../testing/playerTabs.ts';
+import { Root } from './App.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+let world: FakeWorld;
+
+beforeEach(() => {
+  world = createFakeDb();
+  forgetFileLinks();
+  forgetCampaignSetting();
+  sessionStorage.clear();
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const POWERS = { listId: 'moss-knacks', known: { listLevel: 1, memorise: 'all', byLevel: [{ level: 1, count: 5 }] } };
+const COUNSEL = { id: 'counsel', name: 'Ask the old lamps', button: 'Ask' };
+
+interface Table {
+  /** The class's `spellcasting`; null for a class with no magic. */
+  casting?: Record<string, unknown> | null;
+  slots?: number[];
+  /** The class turns from level 1. */
+  turns?: boolean;
+  /** The pack's downtime activities, as its import keeps them. */
+  activities?: Record<string, unknown>[];
+  cast?: Record<string, number>;
+  as?: 'player' | 'gm';
+}
+
+/** Sedge, a level 2 Marsh keeper, in the campaign as its player or its GM opens it. */
+async function sedge({ casting = POWERS, slots = [], turns = false, activities = [], cast = {}, as = 'player' }: Table = {}) {
+  const gm = world.addPerson('priya@lantern.example', 'Priya');
+  const me = world.addPerson('sam@lantern.example', 'Sam');
+  const campaign = world.addCampaign('The Ash Barrows', gm);
+  world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z', extra_meta: { $downtime: readDowntime({ activities }).downtime ?? {} } });
+  const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  entry('rulesSet', 'fen-rules', 'Fen rules', { abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }] });
+  entry('class', 'marsh-keeper', 'Marsh keeper', {
+    ...(casting ? { spellcasting: casting } : {}),
+    ...(turns ? { abilities: [{ name: 'Send back the restless', note: 'Roll d20.', turningTableId: 'sending', turning: { outcomes: ['sent back'] } }] } : {}),
+    progression: [{ level: 1, hitDice: '1d8', thac0: 19, spellSlots: slots }],
+  });
+  entry('table', 'sending', 'Sending back the restless', { kind: 'matrix', columns: ['1 HD'], rows: [{ level: '1+', results: ['7'] }] });
+  entry('hook', 'fill-level', 'fill-level', { kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['hitDice', 'attack', 'spellSlots'] });
+  entry('option', 'lamp-lore', 'Lamp lore', { ruleKey: 'lamp-lore', default: 'off', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] });
+  entry('condition', 'heron-still', 'Heron-still', {});
+  entry('spellList', 'moss-knacks', 'Moss knacks', { levels: [{ level: 1, spells: ['call-the-eels', 'read-the-mud', 'still-as-a-heron', 'reed-breath', 'tide-call'] }], levelNames: { '1': { one: 'moss knack', many: 'moss knacks' } } });
+  entry('spell', 'call-the-eels', 'Call the eels', { icon: 'eel', usage: { times: 2, per: 'day' }, duration: '1 turn', range: '60 paces', notes: 'The eels of the water come to your hand.' });
+  entry('spell', 'read-the-mud', 'Read the mud', { duration: 'At once', notes: 'You know who walked here.' });
+  entry('spell', 'still-as-a-heron', 'Still as a heron', { usage: { times: 1, per: 'rest' }, conditionId: 'heron-still', targets: { text: 'a friend', mayIncludeCaster: true }, notes: 'Nobody sees you.' });
+  entry('spell', 'reed-breath', 'Reed breath', { usage: { times: 1, per: 'week' }, notes: 'You breathe through a reed.' });
+  entry('spell', 'tide-call', 'Tide call', { usage: { per: 'day', byLevel: [{ level: 3, times: 1 }] }, notes: 'The tide comes early.' });
+  world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
+  const actor = world.addCharacter(campaign, 'Sedge', { ownerId: me });
+  Object.assign(world.tables.actors.find((a) => a.id === actor)!, {
+    level: 2,
+    hp_current: 6,
+    hp_max: 6,
+    fields: { STR: 10 },
+    classes: [{ classRef: 'marsh-keeper', level: 2, xp: 0 }],
+    spell_book: casting ? ['call-the-eels', 'read-the-mud', 'still-as-a-heron', 'reed-breath', 'tide-call'] : [],
+  });
+  world.tables.character_play.push({ actor_id: actor, campaign_id: campaign, prepared: [], chosen: null, spells_cast: cast, uses_spent: {}, ac_override: null, form_id: null, version: 1, rested_once: false });
+  world.addMember(campaign, me, 'player', actor);
+  world.signInAs(as === 'gm' ? gm : me);
+  const user = userEvent.setup();
+  render(<Root db={world.db} />);
+  await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+  return user;
+}
+
+/** Sedge's Magic tab, open. */
+async function magicTab(table: Table = {}) {
+  const user = await sedge(table);
+  if (table.as === 'gm') {
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: 'Open Sedge’s magic' }));
+  } else await openTab(user, 'Magic');
+  await screen.findByRole('group', { name: 'Magic today' });
+  return user;
+}
+
+const tileNames = () => within(screen.getByRole('group', { name: 'Magic today' })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+const list = () => within(screen.getByRole('region', { name: 'Spells' }));
+const rowNames = () => list().getAllByRole('listitem').map((li) => li.querySelector('.prepared-spell__open')!.getAttribute('aria-label'));
+const use = (name: string) => list().getByRole('button', { name: `Use ${name}` });
+const embers = () => [document.querySelectorAll('.prepared-spells .embers__ember').length, document.querySelectorAll('.prepared-spells .embers__spent').length];
+const castsStored = () => world.tables.character_play[0]!.spells_cast;
+/** The small pop-up from the tapped button, whole. */
+const said = async (words: string) => (await screen.findByText(words)).closest('[role="status"]')!.textContent;
+
+describe('the tab of a class with powers and no slots (104-A8, Q17)', () => {
+  // Purpose: the portrait and Spellcasting alone, then the powers in the order picked, each with its list, its uses and
+  // its facts; one of a later level does not show, and nothing of a caster's page does.
+  it('the portrait, Spellcasting and the powers as rows', async () => {
+    await magicTab();
+    expect(tileNames()).toEqual(['Sedge, open the Player tab', 'Spellcasting']);
+    expect(rowNames()).toEqual([
+      'Call the eels, 2 of 2 left today, Moss knack, twice a day, 1 turn, 60 paces',
+      'Read the mud, Moss knack, at will, At once',
+      'Still as a heron, 1 of 1 left today, Moss knack, once a rest',
+      'Reed breath, 1 of 1 left today, Moss knack, once a week',
+    ]);
+    expect(screen.queryByText('Nothing ready')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'More magic' })).toBeNull();
+  });
+
+  // Purpose: a power with no limit has no embers and no Use, on its row and in its pop-up.
+  it('no limit: no embers and no Use', async () => {
+    const user = await magicTab();
+    expect(list().queryByRole('button', { name: 'Use Read the mud' })).toBeNull();
+    await user.click(list().getByRole('button', { name: /^Read the mud/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: /^Read the mud/ }));
+    expect(sheet.getByText('You know who walked here.')).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: /^Use/ })).toBeNull();
+  });
+
+  // Purpose: Use spends one use at once, with no question and no toast; with none left the row is grey and Use says why,
+  // on the row and in the pop-up, and spends nothing.
+  it('Use spends one use; with none left it says why', async () => {
+    const user = await magicTab();
+    expect(embers()).toEqual([4, 0]);
+    await user.click(use('Call the eels'));
+    await waitFor(() => expect(castsStored()).toEqual({ '1:call-the-eels': 1 }));
+    await waitFor(() => expect(embers()).toEqual([3, 1]));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
+    await user.click(list().getByRole('button', { name: /^Call the eels/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: /^Call the eels/ })).getByRole('button', { name: /^Use/ }));
+    await waitFor(() => expect(embers()).toEqual([2, 2]));
+    expect(use('Call the eels').getAttribute('aria-disabled')).toBe('true');
+    await user.click(use('Call the eels'));
+    expect(await said('None left today.')).toBe('None left today.It comes back after a night’s rest.');
+    await user.click(document.body);
+    await user.click(list().getByRole('button', { name: /^Call the eels/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: /^Call the eels/ })).getByRole('button', { name: /^Use/ }));
+    expect(await said("Can't use Call the eels")).toBe("Can't use Call the eelsNone left today. It comes back after a night’s rest.");
+    expect(castsStored()).toEqual({ '1:call-the-eels': 2 });
+  });
+
+  // Purpose: a power that comes back each week never says that a night's rest brings it back.
+  it('none left of a weekly power: it comes back each week', async () => {
+    const user = await magicTab({ cast: { '1:reed-breath': 1 } });
+    await user.click(use('Reed breath'));
+    expect(await said('None left.')).toBe('None left.It comes back each week.');
+  });
+
+  // Purpose: the spec does not rule on whom a power's status goes, so Use asks nobody and puts no status on anyone.
+  it('a power whose pack names a status: Use asks nothing and puts on none', async () => {
+    const user = await magicTab();
+    await user.click(use('Still as a heron'));
+    await waitFor(() => expect(castsStored()).toEqual({ '1:still-as-a-heron': 1 }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(world.tables.character_statuses).toEqual([]);
+  });
+
+  // Purpose: the GM opens the same page from Players, and Use works there.
+  it('the GM’s view is the same page', async () => {
+    const user = await magicTab({ as: 'gm' });
+    expect(tileNames()).toEqual(['Sedge, open the Player tab', 'Spellcasting']);
+    await user.click(use('Call the eels'));
+    await waitFor(() => expect(castsStored()).toEqual({ '1:call-the-eels': 1 }));
+  });
+});
+
+describe('Arcana for a class with its own kind of magic (Francis, 25 Dec 2026)', () => {
+  const LAMP = { ...POWERS, castingType: 'lamp' };
+
+  // Purpose: an activity named by the class's own word, or by the class, gives the tile before Spellcasting, and the tile
+  // opens a pop-up with that activity.
+  it.each([
+    ['by its word', { castingTypes: ['lamp'] }],
+    ['by the class', { classes: ['marsh-keeper'] }],
+  ])('an activity %s: the tile, and what it opens', async (_, whose) => {
+    const user = await magicTab({ casting: LAMP, activities: [{ ...COUNSEL, ...whose }] });
+    expect(tileNames().slice(1)).toEqual(['Arcana', 'Spellcasting']);
+    await user.click(screen.getByRole('button', { name: 'Arcana' }));
+    expect(await within(await screen.findByRole('dialog', { name: 'Arcana' })).findByText('Ask the old lamps')).toBeTruthy();
+  });
+
+  // Purpose: with no activity for the class there is no tile: none in the pack, one for another kind of magic, one whose
+  // option is off, and one the pack keeps for the GM, of which nothing reaches the player's page.
+  it.each([
+    ['none', []],
+    ['another kind’s', [{ ...COUNSEL, castingTypes: ['arcane'] }]],
+    ['one whose option is off', [{ ...COUNSEL, castingTypes: ['lamp'], option: 'lamp-lore=on' }]],
+    ['one kept for the GM', [{ ...COUNSEL, castingTypes: ['lamp'], gmOnly: true }]],
+  ])('no tile: %s', async (_, activities) => {
+    await magicTab({ casting: LAMP, activities });
+    expect(tileNames().slice(1)).toEqual(['Spellcasting']);
+    expect(document.body.textContent).not.toContain('Ask the old lamps');
+  });
+
+  // Purpose: where such a class turns, Divinity holds the turning and the activities, and there is no Arcana.
+  it('one that turns: Divinity holds the activities', async () => {
+    const user = await magicTab({ casting: LAMP, turns: true, activities: [{ ...COUNSEL, castingTypes: ['lamp'] }] });
+    expect(tileNames().slice(1)).toEqual(['Divinity', 'Spellcasting']);
+    await user.click(screen.getByRole('button', { name: 'Divinity' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Divinity' }));
+    expect(await sheet.findByText('Ask the old lamps')).toBeTruthy();
+    expect(sheet.getByText('Send back the restless')).toBeTruthy();
+  });
+
+  // Purpose: an activity alone gives a class with no magic no Magic tab.
+  it('a class with no magic gets no tab from an activity', async () => {
+    const user = await sedge({ casting: null, activities: [{ ...COUNSEL, classes: ['marsh-keeper'] }] });
+    const sections = await openSections(user);
+    expect(await sections.findByRole('button', { name: /^Player/ })).toBeTruthy();
+    expect(sections.queryByRole('button', { name: /^Magic/ })).toBeNull();
+  });
+});

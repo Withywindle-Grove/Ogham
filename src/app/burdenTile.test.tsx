@@ -2,14 +2,12 @@
 // The burden tile (FX2-5, #746; fx2-15, fx2-17; page 72, frames 72-A1, A2, A2b and P1), rendered on the shared P1-like
 // character (src/testing/layoutP1Character.ts). Invented packs and words only (hard rule 2). Purposes, in plain words:
 //   1. The Player tab's Load tile says the level by the homebrew pack's name, "Burdened, 412 of 800"; its tap opens the
-//      Pack (ptb-25), whose pop-up, "Encumbrance" where no pack gives a word, names each level and says where the names
-//      came from.
-//   2. With the setting's own word and names ("Load"; Fleet, Laden, Weighed down, Staggering) the tile and the pop-up take
-//      them, and no "Level names" line shows.
+//      Pack (ptb-25), whose Load pop-up names each level (100-P24).
+//   2. With the setting's own names (Fleet, Laden, Weighed down, Staggering) the tile and the pop-up take them.
 //   3. Messy: 999 coins past the level of 800 reads "Overloaded".
 //   4. The Pack tab and the full sheet read the same words, and the full sheet has the heading beside Movement (B19). The
 //      Pack tab's pop-up is titled "Encumbrance" and says which pack the levels' names came from.
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,34 +56,29 @@ async function playerTab(head: P1Head) {
 /** The Player tab's Load tile, whose tap opens the Pack (ptb-25). */
 const loadTile = () => screen.getByRole('button', { name: /^Load: / });
 
-/** From the Load tile to the Pack, and there the levels' pop-up, titled with the burden's word. */
-async function levelsFromPack(user: ReturnType<typeof userEvent.setup>, title: string) {
+/** From the Load tile to the Pack (`/?new=pack`), and there the names in the Load pop-up's levels, in order. */
+async function levelsFromPack(user: ReturnType<typeof userEvent.setup>) {
   await user.click(loadTile());
-  await user.click(await screen.findByRole('button', { name: /^Load and movement: .*Open the levels$/ }));
-  return screen.findByRole('dialog', { name: title });
+  await user.click(await waitFor(() => screen.getByRole('button', { name: /^Load: .* at / })));
+  const levels = within(await screen.findByRole('dialog', { name: 'Load' })).getByRole('list', { name: 'Levels' });
+  return within(levels).getAllByRole('listitem').map((level) => level.textContent);
 }
-
-/** The pop-up's table rows, each row's cells. */
-const rowsOf = (dialog: HTMLElement, title: string) =>
-  [...within(dialog).getByRole('region', { name: title }).querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent?.replace(/, yours$/, '')));
 
 describe('the burden tile (FX2-5)', () => {
   // Purpose 1.
-  it('says the level by another pack’s name on the Load tile, and the Pack’s pop-up names them all, saying which pack', async () => {
+  it('says the level by another pack’s name on the Load tile, and the Pack’s pop-up names them all', async () => {
+    window.history.replaceState(null, '', '/?new=pack');
     const { user } = await playerTab('burdennames');
     expect(loadTile().getAttribute('aria-label')).toMatch(/^Load: Burdened, 412 of 800/);
-    const dialog = await levelsFromPack(user, 'Encumbrance');
-    expect(rowsOf(dialog, 'Encumbrance by weight').map((row) => row[0])).toEqual(P1_BORROWED_LEVELS);
-    expect(within(dialog).getByText('Level names').closest('p')!.textContent).toBe('Level names from your Reed Marches homebrew pack.');
+    expect(await levelsFromPack(user)).toEqual(P1_BORROWED_LEVELS.map((name) => expect.stringContaining(name) as string));
   });
 
   // Purpose 2.
-  it("takes the setting's own heading and names, with no Level names line", async () => {
+  it("takes the setting's own names on the tile and in the pop-up", async () => {
+    window.history.replaceState(null, '', '/?new=pack');
     const { user } = await playerTab('burdenown');
     expect(loadTile().getAttribute('aria-label')).toMatch(/^Load: Weighed down, 412 of 800/);
-    const dialog = await levelsFromPack(user, 'Load');
-    expect(rowsOf(dialog, 'Load by weight').map((row) => row[0])).toEqual(P1_OWN_LEVELS);
-    expect(within(dialog).queryByText('Level names')).toBeNull();
+    expect(await levelsFromPack(user)).toEqual(P1_OWN_LEVELS.map((name) => expect.stringContaining(name) as string));
   });
 
   // Purpose 3.

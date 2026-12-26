@@ -89,6 +89,7 @@ import { factsOf, whoseAndWhere } from './RevealPopup.tsx';
 import { APPROVE_OFFLINE_WHY, MADE_OFFLINE_TITLE, MadeThingDoor, SEND_BACK_OFFLINE_WHY } from './MadeThingSheet.tsx';
 import { WhatPlayersSee } from './WhatPlayersSee.tsx';
 import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /** An item's own recharge dice as typed text (`recharge: { amount }`); "" without any. */
 function rechargeAmount(data: Record<string, unknown> | undefined): string {
@@ -129,7 +130,7 @@ export function gmLineWords(hidden: readonly Line[], charges: { total: number | 
   const left = charges && charges.total !== null ? Math.max(0, charges.total - charges.used) : null;
   const count = !charges ? [] : [left === null ? `${unit.many} not set` : charges.spent || left === 0 ? 'spent' : `${countOf(left, unit)} left`];
   const facts = [...new Set([...figures, ...leaves(hidden), ...count].map((f) => f.trim().replace(/\.$/, '')).filter((f) => f !== ''))];
-  const words = facts.join(', ');
+  const words = plainLinks(facts.join(', '));
   return facts.length === 0 ? null : `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
 }
 

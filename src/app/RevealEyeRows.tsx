@@ -18,6 +18,7 @@ import type { Run } from './packHelpers.ts';
 import { countNotSet, notSetTitle, notSetWhy } from './RevealPopup.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
+import { plainTrimmed } from '../modules/library/linkMarks.ts';
 import './RevealEyeRows.css';
 
 /** The words of one eye row (85-F2): its title, and the quiet line under it. */
@@ -25,7 +26,7 @@ export function eyeRowWords(row: RevealRow, line: Pick<InventoryLine, 'chargesLe
   const { fact, shown } = row;
   if (fact.id === 'magic') return { title: 'It is magic', sub: 'Players see the spark' };
   if (fact.id === 'name') {
-    const words = typeof whole?.description === 'string' ? whole.description.trim() : '';
+    const words = plainTrimmed(whole?.description);
     return { title: fact.detail ? `Truly: ${fact.detail}` : fact.label, sub: words };
   }
   if (fact.id === 'charges') {

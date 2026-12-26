@@ -28,6 +28,7 @@ import { usedWords } from '../core/useWords.ts';
 import { undoLatest } from '../core/undo.ts';
 import { keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { useToast } from '../ui/ToastHost.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -318,7 +319,8 @@ export function ItemRow({
         null,
       );
   // Off At hand the item's description follows the state words and the count (pir-1), after a full stop.
-  const description = atHand ? '' : (itemRowParts(line.details).rule?.trim() ?? '');
+  // The row opens the item's sheet, so a link in it is its words here (#2143).
+  const description = atHand ? '' : plainLinks(itemRowParts(line.details).rule?.trim() ?? '');
   const sub: ReactNode =
     chargeMarks === null ? (
       [subWords, description].filter(Boolean).join('. ')
