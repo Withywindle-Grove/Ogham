@@ -1,13 +1,13 @@
 ---
 status: written 2026-12-22 by `/to-spec`, typed by Francis (20:56 UTC). Sitting B, 2026-12-22 21:03 to 21:15 UTC: Francis answered questions 1 to 4; the test seams (question 5) are Claude's reading. Tickets filed 2026-12-22
 loop: the Player tab
-rulings: `docs/design/rulings/player-tab-2026-12-22.md` (ptb-1 to ptb-27; ptb-28: `docs/09-new/claude-project-thread-683r3t.md`; ptb-29: `docs/09-new/claude-project-thread-l1d18a.md`). Read with it: gms-1 to gms-5 (`scene-gm-status-2026-12-22.md`), ps-2a and ps-5, lu-1, lu-13 to lu-15 and lu-20, #1737 ("Yes, the GM approves", 2026-12-22)
+rulings: `docs/design/rulings/player-tab-2026-12-22.md` (ptb-1 to ptb-27; ptb-28: `docs/09-new/claude-project-thread-683r3t.md`; ptb-29: `docs/09-new/claude-project-thread-l1d18a.md`; ptb-30: `docs/09-new/claude-project-thread-q0xnmc.md`). Read with it: gms-1 to gms-5 (`scene-gm-status-2026-12-22.md`), ps-2a and ps-5, lu-1, lu-13 to lu-15 and lu-20, #1737 ("Yes, the GM approves", 2026-12-22)
 intent: none of its own; the sitting opened on Francis's words of 2026-12-22 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/player-tab-design/`)
-mockups: `docs/design/mockups/december/99-player-tab-sitting-a.html` (page 99). Francis approved the tablet frames on 2026-12-22 from 18:02 to 20:47 UTC, and the other sizes at 20:39 UTC. He approved 99-P35 at 21:15 UTC. He approved 99-P36 on 2026-12-25. 99-Q20, Q21 and Q22 are by Claude. 99-P2, P10 and P11 were shown and have no yes of their own
+mockups: `docs/design/mockups/december/99-player-tab-sitting-a.html` (page 99). Francis approved the tablet frames on 2026-12-22 from 18:02 to 20:47 UTC, and the other sizes at 20:39 UTC. He approved 99-P35 at 21:15 UTC. He approved 99-P36 on 2026-12-25, and 99-P37 and P38 on 2026-12-26. 99-Q20 to Q25 are by Claude. 99-P2, P10 and P11 were shown and have no yes of their own
 migrations: five, PM1 to PM5 below. Each is built and tested on the PC (Home One)
 order: starts after the new Scene (`docs/specs/scene-build.md`, PR 1718) is on `main`
 go-live: after the pack work in "Order and go-live"
-tickets: #1824 to #1851 (filed 2026-12-22, after Francis approved the breakdown at 22:29 UTC; native blocked-by links; each a sub-issue of #1819), with #750 from an earlier loop. By row: PLT1 #1824; PLT2 #1833, #1834; PLT3 #1835, #1836; PLT4 #1837; PLT5 #1838, #750, #2210 (filed 2026-12-25; before #1850); PLT6 #1829, #1830; PLT7 #1839, #1840; PLT8 #1828, #1841; PLT9 #1842; PLT10 #1825, #1843; PLT11 #1826, #1844, #1845, #1846; PLT12 #1827, #1847; PLT13 #1848 to #1851; pack work #1831, #1832. Home One: #1824 to #1828
+tickets: #1824 to #1851 (filed 2026-12-22, after Francis approved the breakdown at 22:29 UTC; native blocked-by links; each a sub-issue of #1819), with #750 from an earlier loop. By row: PLT1 #1824; PLT2 #1833, #1834; PLT3 #1835, #1836; PLT4 #1837; PLT5 #1838, #750, #2210 (filed 2026-12-25; before #1850); PLT6 #1829, #1830; PLT7 #1839, #1840, #2212 (filed 2026-12-26; the go-live does not wait for it); PLT8 #1828, #1841; PLT9 #1842; PLT10 #1825, #1843; PLT11 #1826, #1844, #1845, #1846; PLT12 #1827, #1847; PLT13 #1848 to #1851; pack work #1831, #1832. Home One: #1824 to #1828
 ---
 
 # Spec: the Player tab
@@ -34,9 +34,9 @@ A player who casts spells must scroll to find them, because the six scores take 
 | PLT2 | The page | The Scene's header, two columns, the vitals, one Movement figure, the sizes, the GM's view. | 99-P1, P3, G1, U1, W1, Q1, Q2, Q19, H3 |
 | PLT3 | The left | The weapon in hand, the pinned rows, one pop-up for a row. | 99-P1, P2, P18 to P21, Q10, Q11 |
 | PLT4 | The right | The star line, the pinned half tiles, the three parent tiles, the grey tiles. | 99-P1, P4 to P7, P32, P33, Q3, Q4 |
-| PLT5 | Skills and Abilities | One list sheet with the whole text. | 99-P8 to P11, Q5, Q6 |
+| PLT5 | Skills and Abilities | One list sheet with the whole text. | 99-P8 to P11, Q5, Q6, P36, Q22 |
 | PLT6 | Pack format | A mark for rules on characters, and the whole printed entry of a patron and of a trait-list entry. | none: data and logic only |
-| PLT7 | Details and Reference | The open book, one reader for both. | 99-P12 to P17, U2, W2, Q7 to Q9 |
+| PLT7 | Details and Reference | The open book, one reader for both. | 99-P12 to P17, P37, P38, U2, W2, Q7 to Q9, Q23 to Q25 |
 | PLT8 | Down | A tap on the ring opens the rule. The GM has Dies there. | 99-P23, P24, G2, Q13 |
 | PLT9 | The level tile | The name, the experience, blue, gold. | 99-P1, P25, P26, P34, Q14, Q15, Q20 |
 | PLT10 | Coin and items a player adds | They count at once. The GM gets a note with Undo. | 99-G3, H1 |
@@ -224,6 +224,11 @@ A player who casts spells must scroll to find them, because the six scores take 
 ### PLT7: Details and Reference
 - **One reader.** Both show the same entry from one source, set out as in the book: headings, labels, lists, tables, the source line.
 - **Details:** the categories alone at the left, only those this character has, in the pack's words: race, class, patron, outlook, languages, trade, background. Below a thin line the player's own words. A thing for which the pack has no `spread` shows the text the pack has. The app never writes text of its own.
+- **Weapon skills** in Details (99-P37, P38, Q23 to Q25; ptb-30): a row after Languages, in the pack's word for the step, with its star. The labels are the app's (the one exception to the line above); the figures are the pack's, through the attack's own functions; the rule is the pack's text.
+  - A line for each weapon picked: "Specialised" and its bonus, "No penalty", or "Not your class’s weapon" and the penalty. Both: "Specialised, +2 to hit, +1 damage; not your class’s weapon, −3 to hit". Then "Any other weapon" and the penalty, or "Any weapon" when none is picked. A pack with no penalty has no "No penalty" and no such last line.
+  - Choices left open the page, where 99-P38 has them: "3 to choose" with none picked, "1 more to choose" after that.
+  - Below a thin line, the pack's rule and its source. No page name over the text.
+  - No row when the setting or the class has no such rule, or it is off.
 - **Reference:** the chapters, one open at a time; its sections; a supplement's below a thin line, under its name; one section at the right. Subsections are headings inside the text. A star pins a section.
 - **What a player gets.** Every marked section of the setting and of the supplements in the campaign, optional rules too. A section of a rule that is switched off has the built mark that says so. A piece the pack keeps for the GM is never sent. ptb-26 opens a supplement's rules on characters by changing the pack, not the app's rule.
 - The level table marks the character's own level in Details and for their own class in Reference (99-P13, P15).

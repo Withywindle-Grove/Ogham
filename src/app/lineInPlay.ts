@@ -18,6 +18,23 @@ export interface LineInPlay {
    * line's die first, then takes these ("d6" with Bone −1 → "d6−1"; weaponFigures).
    */
   damageDelta?: number;
+  /**
+   * The line's `armour` block before the patches, for the AC breakdown's first figure: the copy's own, less a magic bonus
+   * an old copy had in its figure (#2207), so the breakdown's rows add up to its total.
+   */
+  armourBefore: unknown;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The copy's own armour block, each figure the merge changed (`now` for `patched`) changed by as much (#2207). */
+function armourBeforePatches(own: unknown, patched: unknown, now: unknown): unknown {
+  if (!isRecord(own) || !isRecord(patched) || !isRecord(now)) return own;
+  const less = Object.entries(own).flatMap(([key, value]) => {
+    const [was, is] = [patched[key], now[key]];
+    return typeof value === 'number' && typeof was === 'number' && typeof is === 'number' && is !== was ? [[key, value + is - was] as const] : [];
+  });
+  return less.length > 0 ? { ...own, ...Object.fromEntries(less) } : own;
 }
 
 /**
@@ -29,25 +46,27 @@ export interface LineInPlay {
  * Then the entry's play blocks as the pack has them now (F27, lineItem.ts withEntryBlocks): for a line whose own
  * pack's entry is found, `weapon` and `armour` keys the line's copy hasn't (a mode a pack update added) come from
  * the entry, under the line's own; and the weapon's modes, range, magic bonus and bonus against a foe always come
- * from the entry when it has them (fp-1). The patches are applied to the line's copy first: the entry in `all` is patched
+ * from the entry when it has them (fp-1); a figure of an old copy that holds the entry's magic bonus already is read
+ * without it (#2207). The patches are applied to the line's copy first: the entry in `all` is patched
  * already, so its keys aren't patched twice, and their patch lines join the line's.
  */
 export function lineInPlay(
   setting: Pick<CampaignSetting, 'patches' | 'all'> | null,
   line: { category: string; details: Record<string, unknown>; sourceEntryId: string | null; sourcePackId?: string | null; revealedFields?: readonly string[] },
 ): LineInPlay {
-  if (!setting || !line.sourceEntryId) return { details: line.details, lines: [], off: null };
+  if (!setting || !line.sourceEntryId) return { details: line.details, lines: [], off: null, armourBefore: line.details.armour };
   const entry = entryByRef(setting.all, 'item', line.sourceEntryId);
   const asEntry = { kind: 'item', packEntryId: line.sourceEntryId, data: { ...line.details, category: line.category } };
   const patched = applyPatches(asEntry, setting.patches, (spec) => choiceWords(setting.all, spec));
   const off = entry?.offLabel ?? (patched.removedBy ? `Off: ${choiceWords(setting.all, patched.removedBy)}` : null);
   // The line's own pack's entry (the one it was copied from), when the campaign still has it.
   const own = line.sourcePackId && entry?.packId === line.sourcePackId ? entry : null;
-  const current = withEntryBlocks(patched.lines.length > 0 ? patched.data : line.details, own?.data);
+  const copy: Record<string, unknown> = patched.lines.length > 0 ? patched.data : line.details;
+  const current = withEntryBlocks(copy, own?.data);
   const entryLines = (own?.patched ?? []).filter((l) => cameFromEntry(l.path, current.fromEntry)).map((l) => l.text);
   // A key the entry replaced (fp-1) shows the entry's patch line, not the line's copy's as well.
   const lineLines = patched.lines.filter((l) => !cameFromEntry(l.path, current.fromEntry)).map((l) => l.text);
-  return { details: withToldBonus(current.details, line), lines: [...lineLines, ...entryLines], off, damageDelta: deltaAt(asEntry, setting.patches, 'weapon.damage') };
+  return { details: withToldBonus(current.details, line), lines: [...lineLines, ...entryLines], off, damageDelta: deltaAt(asEntry, setting.patches, 'weapon.damage'), armourBefore: armourBeforePatches(line.details.armour, copy.armour, current.details.armour) };
 }
 
 /** Why a line that is off now (`lineInPlay`'s `off`, "Off: <choice>") can't be used: the words a blocked tap says. */
