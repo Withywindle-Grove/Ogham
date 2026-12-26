@@ -2,12 +2,13 @@
 // The burden tile (FX2-5, #746; fx2-15, fx2-17; page 72, frames 72-A1, A2, A2b and P1), rendered on the shared P1-like
 // character (src/testing/layoutP1Character.ts). Invented packs and words only (hard rule 2). Purposes, in plain words:
 //   1. On the Player tab the burden has its own heading beside Movement, "Encumbrance" where no pack gives a word; the
-//      whole tile is one button named "Encumbrance: Burdened, 412 of 800 coins’ weight. Open the levels"; its pop-up is
-//      titled "Encumbrance", names each level with the homebrew pack's names, and says where they came from.
+//      whole tile is one button named "Encumbrance: Burdened, 412 of 800 coins’ weight. Open the levels"; its pop-up,
+//      Load (#1885), names each level with the homebrew pack's names.
 //   2. With the setting's own word and names ("Load"; Fleet, Laden, Weighed down, Staggering) the heading, the tile's
-//      name and the pop-up take them, and no "Level names" line shows.
+//      name and the pop-up's levels take them.
 //   3. Messy: 999 coins past the level of 800 reads "Overloaded".
-//   4. The Pack tab and the full sheet read the same words, and the full sheet has the heading beside Movement (B19).
+//   4. The Pack tab and the full sheet read the same words, and the full sheet has the heading beside Movement (B19). The
+//      Pack tab's pop-up is titled "Encumbrance" and says which pack the levels' names came from.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -54,30 +55,25 @@ async function playerTab(head: P1Head) {
   return { user, movement, gm, sam, brannoch };
 }
 
-/** The pop-up's table rows, each row's cells. */
-const rowsOf = (dialog: HTMLElement, title: string) =>
-  [...within(dialog).getByRole('region', { name: title }).querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent?.replace(/, yours$/, '')));
+/** The names of the levels on Load, in order. */
+const levelsOn = (dialog: HTMLElement) => within(within(dialog).getByRole('list', { name: 'Levels' })).getAllByRole('listitem').map((l) => l.querySelector('b')?.textContent);
 
 describe('the burden tile (FX2-5)', () => {
   // Purpose 1.
-  it('shows under its own heading, is one button, and opens levels named by another pack, saying which', async () => {
+  it('shows under its own heading, is one button, and opens levels named by another pack', async () => {
     const { user, movement } = await playerTab('burdennames');
     expect(within(movement).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Movement', 'Encumbrance']);
     const tile = within(movement).getByRole('button', { name: 'Encumbrance: Burdened, 412 of 800 coins’ weight. Open the levels' });
     await user.click(tile);
-    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
-    expect(rowsOf(dialog, 'Encumbrance by weight').map((row) => row[0])).toEqual(P1_BORROWED_LEVELS);
-    expect(within(dialog).getByText('Level names').closest('p')!.textContent).toBe('Level names from your Reed Marches homebrew pack.');
+    expect(levelsOn(screen.getByRole('dialog', { name: 'Load' }))).toEqual(P1_BORROWED_LEVELS);
   });
 
   // Purpose 2.
-  it("takes the setting's own heading and names, with no Level names line", async () => {
+  it("takes the setting's own heading and names", async () => {
     const { user, movement } = await playerTab('burdenown');
     expect(within(movement).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Movement', 'Load']);
     await user.click(within(movement).getByRole('button', { name: 'Load: Weighed down, 412 of 800 coins’ weight. Open the levels' }));
-    const dialog = screen.getByRole('dialog', { name: 'Load' });
-    expect(rowsOf(dialog, 'Load by weight').map((row) => row[0])).toEqual(P1_OWN_LEVELS);
-    expect(within(dialog).queryByText('Level names')).toBeNull();
+    expect(levelsOn(screen.getByRole('dialog', { name: 'Load' }))).toEqual(P1_OWN_LEVELS);
   });
 
   // Purpose 3.
@@ -94,7 +90,7 @@ describe('the burden tile (FX2-5)', () => {
     const tile = await screen.findByRole('button', { name: /^Load and movement: Burdened, (.+, )?412 of 800 coins’ weight(, .+)?\. Open the levels$/ });
     await user.click(tile);
     const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
-    expect(within(dialog).getByText('Level names')).toBeTruthy();
+    expect(within(dialog).getByText('Level names').closest('p')!.textContent).toBe('Level names from your Reed Marches homebrew pack.');
   });
 
   // Purpose 4, the full sheet (B19).

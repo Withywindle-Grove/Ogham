@@ -33,6 +33,8 @@ import {
   type InventoryLine,
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
+import { endCondition, markCondition, type ConditionToMark } from '../modules/inventory/markCondition.ts';
+import type { ThingMark } from '../modules/inventory/thingConditions.ts';
 import { leadWords } from '../modules/expedition/magicItemRows.ts';
 import { amountText, isContainer, isWornSlot, heldIn, rowWeight, showsAtHandByItself, stackable, withThe } from '../modules/inventory/packView.ts';
 import { moveToPlaces, placeHolds, popUpPlaces, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
@@ -57,10 +59,12 @@ import { GiveSheet, OverLimitScope } from './GiveSheet.tsx';
 import { ItemDraw, useItemDraw } from './ItemDraw.tsx';
 import { ItemPopUp, type ItemPopUpPart, type PackPart } from './ItemPopUp.tsx';
 import type { PlaceRow } from './ItemRow.tsx';
+import { AlterCondition, ThingConditions } from './AlterCondition.tsx';
 import { bagIcon } from './itemKindIcon.ts';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
 import { keptKind } from './lastPlace.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
+import { useHandsFull } from './useHandsFull.tsx';
 import { PackDressScope } from './PackParts.tsx';
 import { BookTypeScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Breakdown, FillBar, ListRow, PinStar, RowList, Spark, Stepper, WarningSign } from '../ui/parts.tsx';
@@ -269,6 +273,7 @@ export function ItemSheet(props: ItemSheetProps) {
   const inBook = useContext(BookTypeScope);
   const dressed = useContext(PackDressScope);
   const blocked = useBlockedSheet();
+  const hands = useHandsFull();
   const online = useOnline();
   const onPack = place !== null;
   const { figure, setFigure, recharging, setRecharging, alsoHomebrew, setAlsoHomebrew, moving, setMoving, warned, setWarned, rechargeBy, setRechargeBy } = state;
@@ -438,6 +443,15 @@ export function ItemSheet(props: ItemSheetProps) {
     if (!done) return;
     toast({ text, ...(warning ? { warning } : {}), onUndo: undoLeaving(type, left.row()) });
   }
+  /** A change of the thing's conditions (#1877): the pop-up stays open, on the line it answered; its toast has Undo. */
+  async function altering(type: string, write: () => Promise<CommandResult<string>>, text: string): Promise<string | null> {
+    const kept = keepingRow(write);
+    if (!(await run(kept.write))) return null;
+    toast({ text, onUndo: undoLeaving(type, kept.row()) });
+    const at = kept.row()?.id ?? line.id;
+    if (at !== line.id) place?.follow(at);
+    return at;
+  }
   /**
    * A leaving toast's Undo: the log's Undo of the newest change of that kind on that line (#711: this thing, not another
    * row's), and what came back if some was used. `on` is the row the command answered (FX3-15): emptying changes the
@@ -470,6 +484,11 @@ export function ItemSheet(props: ItemSheetProps) {
   const many = stackable(line) && line.qty > 1;
   /** What of this stack leaves, in a toast's words: "all 3 torches", "2 torches", or the thing's name. */
   const wordsOf = (qty: number) => (many ? `${qty === line.qty ? 'all ' : ''}${countWords(line, qty)}` : line.name);
+  /** Alter condition (#1877): the list or the custom form, in the pop-up's place while it is open. */
+  const [conditionsOpen, setConditionsOpen] = useState(false);
+  const markIt = (qty: number, condition: ConditionToMark, name: string) =>
+    altering(markCondition.name, () => runCommand(registry, db, user, markCondition, { line: ref, qty, condition }), `Marked ${many ? wordsOf(qty) : withThe(title)}: ${name}`);
+  const endIt = (mark: ThingMark) => altering(endCondition.name, () => runCommand(registry, db, user, endCondition, { line: ref, conditionId: mark.id }), `Took ${mark.name} off ${withThe(title)}`);
   /** Empty (pt-19): what is directly inside goes to Carried loose, with Undo. */
   function emptyIt() {
     const things = inside.length === 1 ? '1 thing' : `${inside.length} things`;
@@ -493,7 +512,7 @@ export function ItemSheet(props: ItemSheetProps) {
     setMoving(null);
     if (action === 'drop') return void leaving('inventory.remove', () => runCommand(registry, db, user, removeItem, { line: ref, qty, of: line.qty }), `Dropped ${words}`);
     if (!place) return;
-    if (place.kind === 'equip') return void putOnOrOff();
+    if (place.kind === 'equip') return void putOnOrOff(tappedButton());
     // Ruling 1's sentences on a refusal, once the answer is in (P7b ⚑ 4); each move with Undo in its toast (LR-7).
     if (place.kind === 'carried') return void leaving(moveItem.name, () => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }).then(inRefusalWords), `Moved ${words} to Carried loose`);
     return void leaving(
@@ -506,11 +525,13 @@ export function ItemSheet(props: ItemSheetProps) {
    * Puts it on with At hand's Wield's hands rule (sc-3, fx3-11): the command works out from the lines what it puts away,
    * in the same request (LR-12, `equipPlan`). With something put away, the toast names it (sc-4) and its Undo is the
    * log's Undo of the put-on, which brings it back; with nothing, as before (the stops-casting toast only). `first`: what
-   * the warning's offer takes off first.
+   * the warning's offer takes off first. With both hands full it asks from `button` which one goes (#1876), and nothing
+   * changes until `replace` says so.
    */
-  async function putOn(anyway: boolean, check: EquipCheck, first: readonly InventoryLine[] = []) {
-    const beside = { lines, first: first.map((f) => f.id) };
-    const plan = equipPlan(line, lines, beside.first);
+  async function putOn(anyway: boolean, check: EquipCheck, button: Element | null, first: readonly InventoryLine[] = [], replace: string | null = null): Promise<void> {
+    const beside = { lines, first: first.map((f) => f.id), replace };
+    const plan = equipPlan(line, lines, beside.first, replace);
+    if (plan.ask.length > 0) return hands.ask(plan.ask, button, (id) => void putOn(anyway, check, button, first, id));
     const on = keepingRow(() =>
       anyway ? runCommand(registry, db, user, equipAnyway, { line: ref, ...beside }) : runCommand(registry, db, user, equipItem, { line: ref, equipped: true, ...beside }),
     );
@@ -521,6 +542,7 @@ export function ItemSheet(props: ItemSheetProps) {
       }
       return on.write();
     }, true);
+    setWarned(null);
     if (!done) return;
     // A toast with Undo only when the put-on changes something out of sight (page 92 part 2, 92-9): what it put away
     // (sc-4), and whether it stops casting (B25, the warning); its Undo is the log's Undo of the put-on, which brings
@@ -530,11 +552,11 @@ export function ItemSheet(props: ItemSheetProps) {
     const said = plan.putAway.length > 0 ? plan.words : `${shownName(line.name)} ${isWornSlot(slot) ? 'worn' : 'in hand'}`;
     toast({ text: [said, check.stopsCasting?.short].filter(Boolean).join('. '), onUndo: undoLeaving(anyway ? equipAnyway.name : equipItem.name, on.row()) });
   }
-  async function putOnOrOff() {
+  async function putOnOrOff(button: Element | null) {
     if (line.equipped || !carrier.actorId) return run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: !line.equipped }), true);
     const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, line, lines);
     for (const hookId of check.skipped) void runCommand(registry, db, user, noteRuleSkipped, { campaignId: campaign.id, hookId });
-    if (check.blocked.length === 0 && check.warnings.length === 0) return putOn(false, check);
+    if (check.blocked.length === 0 && check.warnings.length === 0) return putOn(false, check, button);
     setWarned(check);
   }
   /**
@@ -566,7 +588,7 @@ export function ItemSheet(props: ItemSheetProps) {
    */
   function moveTo(place: MovePlace, row: Element) {
     if (busy || place.current) return;
-    if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '', row) : void putOnOrOff();
+    if (place.kind === 'equip') return blockedEquip ? blocked.explain(blockedEquip, '', row) : void putOnOrOff(row);
     if (place.kind === 'loose') return onMove(line.qty, { kind: 'carried' }, 'put');
     const there = withTheStart(place.line.name);
     if (place.why === 'full' && onPack) return blocked.explain(`${there} is full.`, 'Make room in it first.', row);
@@ -641,8 +663,8 @@ export function ItemSheet(props: ItemSheetProps) {
       check={warned}
       busy={busy}
       onKeep={() => setWarned(null)}
-      onAnyway={() => void putOn(true, warned).then(() => setWarned(null))}
-      onOffer={(first) => void putOn(false, warned, first).then(() => setWarned(null))}
+      onAnyway={() => void putOn(true, warned, tappedButton())}
+      onOffer={(first) => void putOn(false, warned, tappedButton(), first)}
     />
   );
   /** Put away: with no pin it leaves the page, so a toast has the Undo; pinned, its row shows it (page 92 part 2). */
@@ -807,6 +829,9 @@ export function ItemSheet(props: ItemSheetProps) {
           )}
         </>
       ),
+      conditions: (line.conditions ?? []).length > 0 && (
+        <ThingConditions marks={line.conditions ?? []} rules={at.thingRules} setting={at.setting} links={links} busy={busy} onEnd={may ? (mark) => void endIt(mark) : null} />
+      ),
       places: (may ? popUpPlaces(line, lines, mode, { carrier, rules }) : []).map((place) => ({
         key: place.kind === 'container' ? place.line.id : place.kind,
         icon: place.kind === 'container' ? bagIcon(place.line) : place.kind === 'loose' ? 'journey' : place.words === 'Worn' ? 'robe' : 'fist',
@@ -827,6 +852,9 @@ export function ItemSheet(props: ItemSheetProps) {
     }
     // On the Pack tab Give and Drop's how many take the pop-up's place, and their ✕ goes back to the page (PKT5).
     if (place && moving) return moveSheet;
+    if (place && conditionsOpen) {
+      return <AlterCondition line={line} rules={place.thingRules} setting={place.setting} links={links} busy={busy} onMark={markIt} onEnd={endIt} onClose={() => setConditionsOpen(false)} />;
+    }
     return (
       <>
         <ItemPopUp
@@ -860,12 +888,14 @@ export function ItemSheet(props: ItemSheetProps) {
           changed={patchLines}
           source={source}
           onPutAway={may && page.inHand ? () => (busy ? undefined : putAway()) : null}
+          onAlter={may && place ? () => (busy ? undefined : setConditionsOpen(true)) : null}
           onGive={may ? () => (busy ? undefined : setMoving('give')) : null}
           onDrop={may ? () => (busy ? undefined : stackable(line) && line.qty > 1 ? setMoving('drop') : onMove(line.qty, null, 'drop')) : null}
           onClose={onClose}
         />
         {moveSheet}
         {blocked.sheet}
+        {hands.question}
         <SheetScope.Provider value={false}>
           {warnedCard}
           {place && rechargeDialog}
@@ -1159,6 +1189,7 @@ export function ItemSheet(props: ItemSheetProps) {
             </div>
             {moveSheet}
             {blocked.sheet}
+            {hands.question}
             {warnedCard}
           </>
         )}

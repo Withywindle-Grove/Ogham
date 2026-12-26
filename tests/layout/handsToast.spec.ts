@@ -2,8 +2,8 @@
 // browser at 375 px, 1024 px and 1180 px, light and dark. Purposes, in plain words:
 //   1. The item sheet's In hand (`?hands=1`): with two weapons put away and three 45-letter names, the toast says each
 //      name whole, wraps on the screen, and keeps Undo whole, at least 44 px.
-//   2. The creation shop's In hand (`?gear=1&darts=1`): a third weapon bought into the hands says the purchase and what
-//      it put away in one toast, with its Undo.
+//   2. The creation shop's In hand (`?gear=1&darts=1`): a third weapon bought into the hands asks which one it replaces
+//      (#1876), whole on the screen, and says the purchase and what it put away in one toast, with its Undo.
 // Each run saves its picture into layout-screens (hands-*.png).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -81,16 +81,24 @@ for (const size of [
       });
 
       // Purpose 2.
-      test('the creation shop: a third weapon bought In hand says what it put away, with Undo', async ({ page }) => {
+      test('the creation shop: a third weapon bought In hand asks which goes and says it, with Undo', async ({ page }) => {
         await toShop(page);
         await page.getByLabel('Search items').fill('dart');
         for (const name of ['Bog dart', 'Eel dart']) {
           await page.getByRole('button', { name: `Buy ${name}, 1 gp` }).click();
           await page.getByRole('radio', { name: 'In hand' }).click();
           await page.getByRole('button', { name: 'Buy 1' }).click();
+          if (name === 'Eel dart') {
+            const question = page.getByRole('dialog', { name: 'Both hands full. Which do you replace?' });
+            await expect(question).toBeInViewport({ ratio: 1 });
+            await page.screenshot({ path: `test-results/layout-screens/1876-shop-${size.width}-${scheme}.png` });
+            expect(await layoutProblems(page)).toEqual([]);
+            expect(await accessibilityProblems(page)).toEqual([]);
+            await question.getByRole('button', { name: 'Reed spear' }).click();
+          }
           await expect(page.locator('.toast__text').filter({ hasText: `Bought ${name}` })).toBeVisible();
         }
-        await toastWhole(page, 'Bought Eel dart for 1 gp. Eel dart in hand; Reed spear and Bog dart put away', `shop-${size.width}-${scheme}`);
+        await toastWhole(page, 'Bought Eel dart for 1 gp. Eel dart in hand; Reed spear put away', `shop-${size.width}-${scheme}`);
       });
     });
   }

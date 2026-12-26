@@ -5486,11 +5486,13 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: /^Old plate/ }));
     expect(await screen.findByText("Bog mage can't use Old plate.")).toBeTruthy();
 
-    // Add item is a sheet over the tab (85-C1); armour starts on Worn (B5).
+    // Add item is a sheet over the tab (85-C1); armour the class may not use never starts on Worn (#1883), but Worn can
+    // still be chosen.
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'plate');
     await user.click(screen.getByRole('button', { name: 'Choose Plate' }));
-    expect(screen.getByRole('button', { name: 'Worn ▾' })).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Carried loose ▾' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Where it goes' })).getByRole('button', { name: 'Worn' }));
     await user.click(screen.getByRole('button', { name: 'Add 1 Plate' }));
     const popup = await screen.findByRole('dialog', { name: "Bog mage can't use Plate" });
     await user.click(within(popup).getByRole('button', { name: 'OK' }));

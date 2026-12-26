@@ -1,16 +1,17 @@
 // The Pack tab's row for a thing (docs/specs/pack-tab.md, PKT4; #1873; page 100, 100-P1, P3, Q1): the star, the icon of its
 // kind, its name and count, one quiet line, and its weight at the right end. The words are the caller's. A tap on the
-// row opens the thing's pop-up; the star is a target of its own.
+// row opens the thing's pop-up; the star is a target of its own. Load's list (#1885; 100-P24) has it with no star and a
+// minus after the weight, or only to read.
 import type { ReactNode } from 'react';
 import './ThingRow.css';
 import { Icon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { WarningLine } from './parts.tsx';
 
-/** `tone`: a wand's icon is blue, every other kind's is quiet. */
+/** `tone`: a wand's icon is blue, coin's gold, every other kind's is quiet. */
 interface ThingWordsProps {
   icon: IconName | SetIconName;
-  tone?: 'magic' | 'quiet';
+  tone?: 'magic' | 'gold' | 'quiet';
   name: ReactNode;
   /** How many of a stack; null for a single thing. */
   count?: number | null;
@@ -46,29 +47,46 @@ export function ThingRow({
   star = null,
   weight = null,
   weightWord = 'weight',
+  end,
+  beside = false,
   onOpen,
   ...words
 }: ThingWordsProps & {
-  /** The pin star; without one its room stays, so the names keep one edge. */
+  /** The pin star; without one its room stays, so the names keep one edge. `false`: a list with no stars, no room. */
   star?: ReactNode;
   /** Its weight as a figure; null leaves the right end empty. */
   weight?: string | null;
   /** Heard before the figure. */
   weightWord?: string;
-  onOpen: () => void;
+  /** A target of its own after the row (Load's minus, Add item's stepper). */
+  end?: ReactNode;
+  /** Variant "With a control" (100-P21): the line stands beside the name. */
+  beside?: boolean;
+  /** Left out, the row is only read. */
+  onOpen?: () => void;
 }) {
+  const inside = (
+    <>
+      <ThingWords {...words} />{' '}
+      {weight !== null && (
+        <span className="thing-row__weight">
+          <span className="visually-hidden">{weightWord} </span>
+          {weight}
+        </span>
+      )}
+    </>
+  );
   return (
-    <div className="thing-row">
-      <span className="thing-row__star">{star}</span>
-      <button type="button" className="thing-row__open" aria-haspopup="dialog" onClick={onOpen}>
-        <ThingWords {...words} />{' '}
-        {weight !== null && (
-          <span className="thing-row__weight">
-            <span className="visually-hidden">{weightWord} </span>
-            {weight}
-          </span>
-        )}
-      </button>
+    <div className={beside ? 'thing-row thing-row--control' : 'thing-row'}>
+      {star !== false && <span className="thing-row__star">{star}</span>}
+      {onOpen ? (
+        <button type="button" className="thing-row__open" aria-haspopup="dialog" onClick={onOpen}>
+          {inside}
+        </button>
+      ) : (
+        <div className="thing-row__open">{inside}</div>
+      )}
+      {end}
     </div>
   );
 }

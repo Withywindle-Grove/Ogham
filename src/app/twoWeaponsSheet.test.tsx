@@ -8,12 +8,15 @@
 //      spear ("Eel knife in hand; Reed spear put away"), and its Undo brings back what was in hand.
 //   2. The log's Undo of that Hold leaves the same state as the toast's, and the log's line names the spear too.
 //   3. Hold on a one-handed knife beside the spear keeps both in hand, and no toast speaks of a put-away.
-//   4. The equip warning's "anyway" and its offer follow the same rule: either way the spear is put away, the offer's
-//      shield comes off as before, and "anyway" leaves the shield held.
+//   4. The equip warning's "anyway" and its offer follow the same rule: either way the spear is put away; the offer's
+//      shield comes off as before, and "anyway" puts the held shield away with the spear (#1876), one Undo for both.
 //   5. At hand's Wield's toast names the weapon it put away (sc-4).
 //   6. What the warning's offer takes off counts for no hands: a weapon that fits beside the new one stays (#1021, #1098).
 //   7. The toast's Undo after the offer brings back what the hands rule put away; what the offer took off is a change of
 //      its own in the log and stays off (#1021, item 3).
+//   8. With two things in hand and a one-handed knife, the sheet and At hand's Wield ask which one goes (#1876), a shield
+//      too; nothing changes before the pick, only the one picked is put away, and one Undo brings it back.
+//   9. After a warning is passed "anyway", the question still comes, and the warning goes once it is answered.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -69,6 +72,7 @@ function shieldAndWarning() {
 }
 /** What is in hand now, as stored: the spear's and the knife's `equipped`. */
 const inHandNow = () => ({ spear: lineOf('line-p1-spear').equipped, knife: lineOf('line-p1-knife').equipped });
+const allInHand = () => ({ ...inHandNow(), shield: lineOf('line-p1-shield').equipped });
 const settle = () => act(async () => new Promise((done) => setTimeout(done, 400)));
 const campaignOf = () => String(world.tables.actors.find((a) => a.id === lineOf('line-p1-knife').actor_id)!.campaign_id);
 
@@ -136,18 +140,48 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
   });
 
   // Purpose 4.
-  it('the warning’s "anyway" puts the spear away and leaves the shield held', async () => {
+  it('the warning’s "anyway" puts the spear and the shield away, and one Undo brings both back', async () => {
     knifeHands(2);
     shieldAndWarning();
     const user = await knifeSheet();
     await user.click(await screen.findByRole('radio', { name: 'In hand' }));
     await screen.findByText('Eel knife needs both hands.');
     await user.click(screen.getByRole('button', { name: /anyway/i }));
-    expect(await screen.findByText('Eel knife in hand; Reed spear put away')).toBeTruthy();
-    expect({ ...inHandNow(), shield: lineOf('line-p1-shield').equipped }).toEqual({ spear: false, knife: true, shield: true });
-    expect((await logLine('inventory.equipAnyway')).words).toBe('You equipped Eel knife despite a warning; Reed spear put away.');
+    expect(await screen.findByText('Eel knife in hand; Reed spear and Reed shield put away')).toBeTruthy();
+    expect(allInHand()).toEqual({ spear: false, knife: true, shield: false });
+    expect((await logLine('inventory.equipAnyway')).words).toBe('You equipped Eel knife despite a warning; Reed spear and Reed shield put away.');
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(inHandNow()).toEqual({ spear: true, knife: false }));
+    await waitFor(() => expect(allInHand()).toEqual({ spear: true, knife: false, shield: true }));
+  });
+
+  // Purpose 8.
+  it.each(['the item sheet', 'At hand’s Wield'])('%s asks which of two things goes, and only that one does', async (from) => {
+    shieldAndWarning();
+    const user = from === 'the item sheet' ? await knifeSheet() : await opened();
+    if (from === 'the item sheet') await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    else await user.click(within(screen.getByRole('region', { name: 'At hand' })).getByRole('button', { name: 'Wield Eel knife' }));
+    const question = await screen.findByRole('dialog', { name: 'Both hands full. Which do you replace?' });
+    expect(within(question).getAllByRole('button').map((b) => b.textContent)).toEqual(['✕', 'Reed spear', 'Reed shield']);
+    expect(allInHand()).toEqual({ spear: true, knife: false, shield: true });
+    await user.click(within(question).getByRole('button', { name: 'Reed shield' }));
+    expect(await screen.findByText('Eel knife in hand; Reed shield put away')).toBeTruthy();
+    expect(allInHand()).toEqual({ spear: true, knife: true, shield: false });
+    expect((await logLine('inventory.equip')).entry.events).toHaveLength(2);
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(allInHand()).toEqual({ spear: true, knife: false, shield: true }));
+  });
+
+  // Purpose 9.
+  it('asks after "anyway" too, from the warning, which goes with the answer', async () => {
+    shieldAndWarning();
+    world.tables.library_entries.push({ id: 'entry-warn-crowded', pack_id: 'pack-p1-fen', kind: 'hook', pack_entry_id: 'warn-crowded', name: 'warn-crowded', data: { id: 'warn-crowded', name: 'warn-crowded', kind: 'warn', when: 'equip', test: 'equipped.hand != null', message: 'The hands are full.' } });
+    const user = await knifeSheet();
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(await screen.findByRole('button', { name: 'Do it anyway' }));
+    await user.click(await screen.findByRole('button', { name: 'Reed spear' }));
+    await waitFor(() => expect(allInHand()).toEqual({ spear: false, knife: true, shield: true }));
+    await waitFor(() => expect(screen.queryByText('The hands are full.')).toBeNull());
+    expect(await logLine('inventory.equipAnyway')).toMatchObject({ words: 'You equipped Eel knife despite a warning; Reed spear put away.' });
   });
 
   // Purpose 4.

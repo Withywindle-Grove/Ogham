@@ -12,7 +12,7 @@ import { coinsOf } from '../modules/characters/startingGear.ts';
 import { addPlaces } from '../modules/inventory/addItemTable.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
-import { addItem, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
+import { addItem, equipItem, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { blankMake, checkMake, copyFrom, MAKE_MOST, MAKE_TYPES, makeAsks, valueCoinName, valueCoinOf, type MakeRules, type MakeType, type MakeValues } from '../modules/inventory/makeItem.ts';
 import { findHomebrewItem, saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -23,9 +23,10 @@ import { Icon } from '../ui/icons.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
 import { Chip, StackedButton, TypedStepper } from '../ui/parts.tsx';
 import { RaisedTile } from '../ui/RaisedTile.tsx';
-import { useErrorToast } from '../ui/ToastHost.tsx';
+import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { EquipmentLists } from './EquipmentSheets.tsx';
+import { equipCheckWith, goesOnUnasked, loadEquipContext } from './EquipWarning.tsx';
 import { acStyleOf } from './fromSetting.ts';
 import { bump } from './MakeItemSheet.tsx';
 import { homebrewItem } from './packHelpers.ts';
@@ -68,13 +69,14 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
   name?: string;
   onClose: () => void;
   /** As Add item's (`PackAddItem`): `made`, a player's own add, for its toast. */
-  onAdded: (bought: boolean, added?: InventoryLine, made?: { qty: number; cost: string; joined: boolean; on: ChangeTarget | null }) => void;
+  onAdded: (bought: boolean, added?: InventoryLine, made?: { qty: number; cost: string; joined: boolean; on: ChangeTarget | null; stopped?: { short: string; undo: () => void } }) => void;
 }) {
   const id = useId();
   const gm = isGm(user, campaign.id);
   const online = useOnline();
   const blocked = useBlockedSheet();
   const setProblem = useErrorToast();
+  const toast = useToast();
   const [values, setValues] = useState<MakeValues>(() => blankMake(name));
   const [copying, setCopying] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,8 +97,17 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
     if (!online) return blocked.explain('You’re offline', 'Making an item waits until you’re back.');
     const { qty } = made;
     let { item } = made;
-    const { first } = addPlaces({ ...item, slot: '', qty, details: item.details ?? {} }, lines, mode, { character: carrier.actorId !== null, rules: setting.encumbrance });
+    const placeOf = (mayUse: boolean) => addPlaces({ ...item, slot: '', qty, details: item.details ?? {} }, lines, mode, { character: carrier.actorId !== null, rules: setting.encumbrance, mayUse }).first;
+    let first = placeOf(true);
+    let stop: string | null = null;
     setBusy(true);
+    // A weapon in a free hand (pkb-17), unless the class may not use it or the setting warns.
+    if (first.equipped && carrier.actorId) {
+      const context = await loadEquipContext(db, user.id, campaign.id, carrier.actorId).catch(() => null);
+      const check = equipCheckWith(context, { id: 'new', name: item.name, category: item.category, details: item.details ?? {}, sourceEntryId: null, baseArmourId: null, equipped: true }, lines);
+      if (goesOnUnasked(check)) stop = check.stopsCasting?.short ?? null;
+      else first = placeOf(false);
+    }
     // The GM's own go into the campaign's homebrew first, so the lists have them from then on.
     if (gm) {
       const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: homebrewItem({ ...item, details: item.details ?? {} }) });
@@ -122,7 +133,10 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
     });
     setBusy(false);
     if (!added.ok) return setProblem(added.message);
-    onAdded(false, added.value, gm ? undefined : { qty, cost: '', joined: lines.some((l) => l.id === added.value.id), on: answeredRow(added) });
+    const line = { id: added.value.id, carrier };
+    const stopped = stop ? { short: stop, undo: () => void runCommand(registry, db, user, equipItem, { line, equipped: false }) } : undefined;
+    if (stopped && gm) toast({ text: stopped.short, onUndo: stopped.undo });
+    onAdded(false, added.value, gm ? undefined : { qty, cost: '', joined: lines.some((l) => l.id === added.value.id), on: answeredRow(added), stopped });
   }
 
   // One pop-up at a time: the lists take the form's place, and come back to it as it was.

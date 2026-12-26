@@ -13,7 +13,9 @@ import type { CampaignHandle, CharacterHandle, Row } from './sceneBuilder.ts';
 import { newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261230000020_km1_1869_conditions_stored.sql';
-const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/km1-1869-conditions-stored.test.ts' });
+/** The newest public.mark_condition: a marked part stays in its stack's container. */
+const MARK_IN_BAG = 'supabase/migrations/20261230000090_km1_marks_stay_in_container.sql';
+const mirrors = (rule: string, migration = MIGRATION) => ({ rule: `${rule} in ${migration}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/km1-1869-conditions-stored.test.ts' });
 
 const PACK = {
   format: 'tabletop-pack',
@@ -210,6 +212,41 @@ export const scenarios: Scenario[] = [
       expect(await newestSentence(ctx, 'playerA', c)).toBe('You took “Rusty” off Sling stone ×3.');
       await undoOn(ctx, 'playerA', c, line.id, 'inventory.endCondition');
       expect([await on(ctx, line.id), await on(ctx, id)]).toEqual([{ qty: 17, marks: [] }, { qty: 3, marks: ['Rusty'] }]);
+    },
+  },
+  {
+    // Purpose: a part marked off a stack in a bag stays in that bag, on a character and in the Party stash (where the GM
+    // marks it); its Undo puts it back in the stack there; ended, it joins the stack in the bag and not the same stones
+    // carried loose; and the Undo of that end makes it again in the bag.
+    says: 'keeps a marked part in the bag its stack is in, and joins it again there',
+    mirrors: mirrors('public.mark_condition; public.end_condition', MARK_IN_BAG),
+    run: async (ctx) => {
+      const c = await camp(ctx);
+      const bag = { id: (await ctx.build.item(c.wren, { name: 'Eel skin bag' })).id, carrier: c.wrens };
+      const line = await stones(ctx, c);
+      await ctx.as('playerA', moveItem, { line, to: c.wrens, containerLineId: bag.id, qty: 20, of: 20 });
+      const loose = await stones(ctx, c, 6);
+      expect(loose.id).not.toBe(line.id);
+      const placeOf = async (id: string) => {
+        const [row] = await ctx.stored('inventory_lines', { id });
+        return row ? { qty: Number(row.qty), bag: row.container_line_id } : null;
+      };
+      for (const [who, carrier] of [['playerA', c.wrens], ['gm', c.stash]] as const) {
+        if (carrier === c.stash) await ctx.as('playerA', moveItem, { line: bag, to: c.stash, qty: 1, of: 1 });
+        const stack = { id: line.id, carrier };
+        const undone = await mark(ctx, who, stack, BENT, 3);
+        expect([await placeOf(line.id), await placeOf(undone)]).toEqual([{ qty: 17, bag: bag.id }, { qty: 3, bag: bag.id }]);
+        await undoOn(ctx, who, c, undone, 'inventory.markCondition');
+        expect([await placeOf(line.id), await placeOf(undone)]).toEqual([{ qty: 20, bag: bag.id }, null]);
+
+        const id = await mark(ctx, who, stack, BENT, 3);
+        expect(await end(ctx, who, { id, carrier }, 'bent')).toBe(line.id);
+        expect([await placeOf(line.id), await placeOf(id)]).toEqual([{ qty: 20, bag: bag.id }, null]);
+        await undoOn(ctx, who, c, line.id, 'inventory.endCondition');
+        expect([await placeOf(line.id), await placeOf(id)]).toEqual([{ qty: 17, bag: bag.id }, { qty: 3, bag: bag.id }]);
+        await end(ctx, who, { id, carrier }, 'bent');
+      }
+      expect(await placeOf(loose.id)).toEqual({ qty: 6, bag: null });
     },
   },
   {

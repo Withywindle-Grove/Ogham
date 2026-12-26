@@ -8,6 +8,7 @@ import { loadHiddenCharges } from '../../modules/inventory/charges.ts';
 import { loadCarriers, loadInventorySettings, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { campaignLoad, readCarried } from '../../modules/inventory/carriedReading.ts';
 import type { CarriedLoad } from '../../modules/inventory/encumbrance.ts';
+import { readLoadThings } from '../../modules/inventory/loadThings.ts';
 import { loadLimitScores, type LimitScores } from '../../modules/inventory/limitScores.ts';
 import { asPlayerSees } from '../../modules/inventory/playerFace.ts';
 import type { Coins } from '../../modules/inventory/purse.ts';
@@ -128,6 +129,10 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
   const loadOf = (actorId: string, purse: Coins | null, lines: InventoryLine[] = pack?.lines ?? []): CarriedLoad =>
     pack ? readCarried({ campaign: campaignLoad(pack.setting.encumbrance, pack.mode, pack.treasure), lines, carrierId: actorId, purse, scores: scores?.get(actorId) ?? null }).load : { mode: 'none' };
 
+  /** What makes that load, for its pop-up (#1885), read from the same. */
+  const loadThingsOf = (actorId: string, purse: Coins | null) =>
+    pack && readLoadThings({ campaign: campaignLoad(pack.setting.encumbrance, pack.mode, pack.treasure), lines: pack.lines, carrierId: actorId, purse });
+
   /** A give past the receiver's limit, in words (#1672): their load with the thing added, a container with what it holds, and their coin where the store holds it. */
   const overLimit = (to: NamedCarrier, line: InventoryLine, qty: number): string | null => {
     if (!pack || !to.actorId) return null;
@@ -141,5 +146,5 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
   // Whether the load can be told from what is here: read for this showing of the tab, with the score that moves the limit.
   const settled = pack !== null && (onStore || readFor === showings) && !(encumbrance?.scoreLimit && scores === null);
 
-  return { pack, answered: failed || pack !== null, settled, busy, problem, run, readAgain, loadOf, overLimit };
+  return { pack, answered: failed || pack !== null, settled, busy, problem, run, readAgain, loadOf, loadThingsOf, overLimit };
 }

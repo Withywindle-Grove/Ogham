@@ -31,6 +31,7 @@ import { OTHER_THINGS } from '../PackTabList.tsx';
 import { useLeftPack } from '../playerPage/useLeftPack.tsx';
 import { usePlayerView } from '../playerView.ts';
 import { registry } from '../services.ts';
+import { thingRulesOf } from '../thingRules.ts';
 import { useTapGlow } from '../tapGlow.ts';
 import { AtOnce } from '../tapShown.tsx';
 import { PackBagTile, PackPlaceTile } from './PackPlace.tsx';
@@ -85,12 +86,23 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
   const asPlayer = usePlayerView() !== null;
   const blocked = useBlockedSheet();
   const { glow, glowClass } = useTapGlow();
-  const [open, setOpen] = useTabState<string | null>(null);
+  const [open, setShown] = useTabState<string | null>(null);
+  // A thing's pop-up opened from Load stands alone: its row may be in a bag that is folded.
+  const [alone, setAlone] = useTabState(false);
+  // The line a condition's change answered (#1877): the pop-up goes to it once the pack that has it is read.
+  const [next, setNext] = useTabState<string | null>(null);
+  const setOpen = (id: string | null) => {
+    setNext(null);
+    setShown(id);
+  };
   const place = useRef<HTMLDivElement | null>(null);
 
+  if (next !== null && pack?.lines.some((l) => l.id === next)) setOpen(next);
   // A thing that leaves the pack while its pop-up is open (the GM's Undo) closes it.
-  if (open !== null && pack && !pack.lines.some((l) => l.id === open)) setOpen(null);
+  else if (open !== null && pack && !pack.lines.some((l) => l.id === open)) setOpen(null);
 
+  const settingNow = pack?.setting ?? null;
+  const thingRules = useMemo(() => (settingNow ? thingRulesOf(settingNow) : null), [settingNow]);
   const ready = pack !== null;
   useEffect(() => {
     if (!toNew || !ready) return;
@@ -100,7 +112,7 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
 
   if (!left.answered || (pack && !coin.answered)) return <p role="status">Opening…</p>;
   const mine = pack?.carriers.find((c) => c.actorId === carrierId) ?? null;
-  if (!pack || !mine) {
+  if (!pack || !mine || !thingRules) {
     return (
       <p className="form-error" role="alert">
         Couldn’t open the pack. Check your connection and try again.
@@ -151,9 +163,16 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
       total: row?.weight ?? 0,
       holds: bags.find((b) => b.container.id === line.id)?.holds ?? null,
       useThese: row?.fires && may ? { icon: 'striking-arrows', word: 'Use these', name: `Use these ${shownName(line.name)}`, onAct: () => fireThese(row.fires!) } : null,
+      thingRules,
+      setting,
+      follow: setNext,
     };
   };
 
+  const openThing = (id: string | null) => {
+    setAlone(false);
+    setOpen(id);
+  };
   const things = (shown: InventoryLine[], sheetOnly?: string): ReactNode => (
     <CarrierItems
       placeRow={factsOf}
@@ -167,8 +186,8 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
       user={user}
       campaign={campaign}
       others={living(pack.carriers).filter((c) => c !== mine)}
-      open={open}
-      setOpen={setOpen}
+      open={alone && sheetOnly !== open ? null : open}
+      setOpen={openThing}
       busy={busy}
       gearOpen
       setGearOpen={() => undefined}
@@ -197,6 +216,7 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
     />
   );
   const rowsOf = (rows: readonly PackTabRow[]) => things(rows.map((r) => r.line));
+  const aloneLine = alone ? lines.find((l) => l.id === open) : undefined;
 
   const nameOf = (p: PackPlace) => {
     if (p.kind === 'worn') return 'Worn and in hand';
@@ -228,12 +248,19 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
             coinNew={finds.some((e) => e.kind === 'coin' && e.takenBack === null)}
             onPlayer={onPlayer}
             onStash={onStash}
+            onThing={(line) => {
+              setOpen(line.id);
+              // A bag's own pop-up is always drawn.
+              setAlone(!bags.some((b) => b.container.id === line.id));
+            }}
             onAdded={() => {
               setOpen(null);
               window.scrollTo?.({ top: 0 });
             }}
             onChanged={onChanged}
           />
+          {/* Its row draws nothing, and takes no room on the page. */}
+          {aloneLine && <div className="visually-hidden">{things([aloneLine], aloneLine.id)}</div>}
           <div className="pack-page" ref={place}>
             <h1 className="visually-hidden">{possessive(mine.name)} pack</h1>
             <div className="pack-page__column">
@@ -247,7 +274,7 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash,
               <div className="pack-page__column">
                 {bags.map(({ container, rows, holds, weight }) => (
                   <div key={container.id}>
-                    <PackBagTile id={container.id} name={shownName(container.name)} holds={holds} weight={weight} word={word} onOpen={() => setOpen(container.id)}>
+                    <PackBagTile id={container.id} name={shownName(container.name)} holds={holds} weight={weight} word={word} onOpen={() => openThing(container.id)}>
                       {rows.length > 0 && rowsOf(rows)}
                     </PackBagTile>
                     {/* The bag's own pop-up, which no row draws. */}

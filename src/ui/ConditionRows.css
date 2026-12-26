@@ -1,0 +1,135 @@
+/* The conditions of a thing as rows (ConditionRows.tsx; #1877; page 100, 100-P9, P10, Q9, Q10). Tokens only. */
+.condition-rows {
+  margin: 0;
+  padding: 0 var(--space-3) 0 var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+  list-style: none;
+}
+
+.condition-rows--list {
+  padding-inline-start: var(--space-3);
+}
+
+.condition-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--space-7);
+}
+
+.condition-row + .condition-row {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.condition-row__body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  min-block-size: var(--tap);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+}
+
+.condition-row__body--open {
+  cursor: pointer;
+}
+
+.condition-row__sign {
+  display: inline-flex;
+  flex: none;
+  color: var(--light-glow);
+}
+
+.condition-row__sign--red {
+  color: var(--danger);
+}
+
+.condition-row__words {
+  flex: 1;
+  min-inline-size: 0;
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+/* A rule's words are cut at three lines: a tap has all of them. A custom condition's are always whole. */
+.condition-row__body--open > .condition-row__words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.condition-row__name {
+  margin-inline-end: var(--space-1);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-name);
+}
+
+.condition-row__note {
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+.condition-row__end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-inline-size: 50%;
+}
+
+/* The way back and "Added" have one width, so their edges line up; a pack's long word wraps. */
+.condition-row__end .stacked-button {
+  /* 132 px at the normal text size, and wider with larger text, so no word is broken. */
+  inline-size: 8.25em;
+  max-inline-size: 100%;
+  font-size: var(--text-16);
+  white-space: normal;
+}
+
+.condition-row__end .stacked-button > svg {
+  flex: none;
+}
+
+.condition-row__plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap);
+  min-block-size: var(--tap);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+@media (max-width: 599px) {
+  /* In the pop-up the way back stands under the words, in line with them (100-Q9). */
+  .condition-rows:not(.condition-rows--list) > .condition-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .condition-rows:not(.condition-rows--list) .condition-row__end {
+    max-inline-size: none;
+    padding-block-end: var(--space-2);
+    padding-inline-start: calc(var(--space-5) + var(--space-3));
+  }
+
+  /* In the list the name stands over the words (100-Q10). */
+  .condition-rows--list .condition-row__name {
+    display: block;
+  }
+
+  .condition-rows--list .condition-row__body--open > .condition-row__words {
+    -webkit-line-clamp: 5;
+  }
+}

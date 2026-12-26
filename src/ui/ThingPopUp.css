@@ -50,6 +50,15 @@
   inline-size: 100%;
 }
 
+/* Alter condition beside the group: a third each (100-P9). The group has two thirds, its own gap in them. */
+.dialog__actions.thing-popup__foot--whole:has(> .stacked-button + .stacked-group) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc((200% - var(--gap)) / 3);
+  justify-content: stretch;
+  justify-items: stretch;
+  gap: var(--gap);
+}
+
 .thing-popup__foot--whole .stacked-button {
   min-block-size: calc(var(--tap) + var(--space-3));
   font-size: var(--text-16);
@@ -59,5 +68,14 @@
 @media (max-width: 599px) {
   .thing-popup__foot > .stacked-group {
     inline-size: 100%;
+  }
+
+  /* Alter condition has a line of its own over the others (100-Q5), also where the pop-up's own rule stacks a foot. */
+  .dialog__actions.thing-popup__foot--whole:has(> .stacked-button + .stacked-group) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dialog__actions.thing-popup__foot--whole > .stacked-button + .stacked-group {
+    grid-auto-flow: column;
   }
 }

@@ -303,6 +303,8 @@
   /* The pop-up from the button's width on a tablet (page 92 part 2, 92-8), scaled with the device's text size; on a
      phone it takes the width between the margins (92-P3). */
   --button-tip-width: calc(280px * var(--text-scale, 1));
+  /* The question from the button's (100-P7), the same on a phone (100-Q7). */
+  --button-ask-width: calc(300px * var(--text-scale, 1));
   /* A value a refused or unanswered tap sent back fades from the press flash's tint to none, once (pst-8, perf P7b). */
   --value-return: 600ms;
   /* A reveal arriving on a player's device (spd-4, page 90): the Selected fill and ring fade to the part's own look,
@@ -338,6 +340,8 @@
      outside the tile, so neither moves its words. */
   --tile-fill: var(--page);
   --shadow-tile: 0 2px 6px rgb(0 0 0 / 28%);
+  /* the glow round Load's alert past the limit (#1885; 100-P25) */
+  --alert-glow: 0 0 14px color-mix(in srgb, var(--danger) 55%, transparent);
   --tile-glow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
   --tile-ring: 0 0 0 3px var(--page), 0 0 0 5px var(--ink);
   --tile-height: calc(120px * var(--text-scale, 1));

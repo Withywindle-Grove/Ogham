@@ -8,10 +8,13 @@
 //   The type group lists the types the items have, in the setting's itemCategories order.
 //   The places for an added thing: At hand, Carried loose, Worn for a worn slot, each container whose kind takes it;
 //   a full container stays listed and says it is full.
-//   The place chosen first (B5): the first container whose `holds` names the item's type, else Worn for an armour or
-//   worn slot, else Carried loose.
+//   In hand is a place for a weapon or a shield while the hands it needs are free; containers stand by name.
+//   Where it goes by itself (docs/specs/pack-tab.md, PKT10; #1883), the first that fits: a container made for it with room;
+//   Worn for armour with none worn; In hand for a weapon with hands free; the first container with room; Carried loose.
+//   Each line has a test where it and the next one give different answers.
 // Invented packs, items, coins and numbers only (hard rule 2).
 import { describe, expect, it } from 'vitest';
+import type { EncumbranceRules } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
 import type { ResolvedEntry } from '../library/stack.ts';
 import { addItemRows, addItemTypes, addPlaces, packChoices, packsWords, type AddItemPack } from './addItemTable.ts';
@@ -177,7 +180,7 @@ describe('the places an added thing can go', () => {
   const quiver = line('Quiver', { details: { container: { capacityCount: 24, holds: ['ammunition'] } } });
   const scrollCase = line('Scroll case', { details: { container: { capacityCount: 2, holds: ['scroll'] } } });
 
-  // Purpose: At hand, Carried loose, Worn for a worn thing, then each container whose kind takes it, in pack order.
+  // Purpose: At hand, Carried loose, Worn for a worn thing, then each container whose kind takes it.
   it('lists the places, a container of the wrong kind left out', () => {
     const { places } = addPlaces({ category: 'gear', slot: 'worn' }, [backpack, quiver, scrollCase], 'coin');
     expect(places.map((p) => p.kind === 'container' ? p.line?.name : p.kind)).toEqual(['atHand', 'carried', 'worn', 'Backpack']);
@@ -193,19 +196,88 @@ describe('the places an added thing can go', () => {
     expect(places.map((p) => p.kind === 'container' ? `${p.line?.name}${p.full ? ' (full)' : ''}` : p.kind)).toEqual(['atHand', 'carried', 'Backpack', 'Quiver (full)']);
   });
 
-  // Purpose: B5: the first container whose `holds` takes the type comes first (arrows to the quiver).
-  it('starts on the container made for the type', () => {
-    const { first } = addPlaces({ category: 'ammunition', slot: '' }, [backpack, quiver], 'coin');
-    expect(first).toMatchObject({ kind: 'container', containerLineId: quiver.id });
+  // Where a thing goes by itself, said as its place's name.
+  type Added = Parameters<typeof addPlaces>[0];
+  const goes = (item: Added, lines: InventoryLine[], options?: Parameters<typeof addPlaces>[3], mode: 'coin' | 'armour' = 'coin') => {
+    const { first } = addPlaces(item, lines, mode, options);
+    return first.kind === 'container' ? first.line!.name : first.kind;
+  };
+  const gear: Added = { category: 'gear', slot: '' };
+  const coat: Added = { category: 'armour', slot: 'armour' };
+  const knife: Added = { category: 'weapon', slot: 'hand', details: { slot: 'hand', weapon: { damage: '1d4' } } };
+  const pike: Added = { category: 'weapon', slot: 'hand', details: { slot: 'hand', hands: 2, weapon: { damage: '1d8' } } };
+  const shield: Added = { category: 'armour', slot: 'shield', details: { slot: 'shield' } };
+  const held = (name: string, details: Record<string, unknown> = {}) => line(name, { category: 'weapon', equipped: true, details: { slot: 'hand', ...details } });
+
+  // Purpose: line 1 before 2, 3 and 4: a container made for a thing takes it before the body, the hands and a bag that
+  // stands before it; full, it is passed over for the bag.
+  it('starts on the container made for the type, while it has room', () => {
+    const chest = line('Armour chest', { details: { container: { capacityCount: 1, holds: ['armour'] } } });
+    const rack = line('Weapon rack', { details: { container: { capacityCount: 1, holds: ['weapon'] } } });
+    expect(goes({ category: 'ammunition', slot: '' }, [backpack, quiver])).toBe('Quiver');
+    expect(goes(coat, [backpack, chest])).toBe('Armour chest');
+    expect(goes(knife, [backpack, rack])).toBe('Weapon rack');
+    const arrows = line('Reed arrows', { category: 'ammunition', qty: 24, containerLineId: quiver.id });
+    expect(goes({ category: 'ammunition', slot: '' }, [backpack, quiver, arrows])).toBe('Backpack');
   });
 
-  // Purpose: B5: with no container made for it, an armour or worn thing starts on Worn; anything else on Carried loose
-  // (a backpack that takes anything is not chosen first); a full container made for the type is passed over.
-  it('starts on Worn, else Carried loose', () => {
-    expect(addPlaces({ category: 'armour', slot: 'armour' }, [backpack, quiver], 'coin').first.kind).toBe('worn');
-    expect(addPlaces({ category: 'gear', slot: 'hand' }, [backpack, quiver], 'coin').first.kind).toBe('carried');
-    const arrows = line('Reed arrows', { category: 'ammunition', qty: 24, containerLineId: quiver.id });
-    expect(addPlaces({ category: 'ammunition', slot: '' }, [backpack, quiver, arrows], 'coin').first.kind).toBe('carried');
+  // Purpose: line 2 before 4: armour goes on while none is worn, though a bag has room; with armour worn, or two suits at
+  // once, it goes in the bag, so nothing worn is replaced. A coat carried, not worn, stops nothing.
+  it('starts armour on Worn only while no armour is worn', () => {
+    const own = (equipped: boolean) => line('Quilted coat', { category: 'armour', equipped, details: { slot: 'armour' } });
+    expect(goes(coat, [backpack])).toBe('worn');
+    expect(goes(coat, [backpack, own(false)])).toBe('worn');
+    expect(goes(coat, [backpack, own(true)])).toBe('Backpack');
+    expect(goes({ ...coat, qty: 2 }, [backpack])).toBe('Backpack');
+  });
+
+  // Purpose: line 3 before 4: a weapon or a shield goes in hand while the hands it needs are free, though a bag has room.
+  // A held light and a held shield take a hand each; a two-handed weapon needs both; two at once need two.
+  it('starts a weapon In hand only while the hands it needs are free', () => {
+    const lantern = line('Storm lantern', { equipped: true, details: { slot: 'hand', lightTypeId: 'storm-lantern' } });
+    const target = line('Reed shield', { category: 'armour', equipped: true, details: { slot: 'shield' } });
+    expect(goes(knife, [backpack])).toBe('inHand');
+    expect(goes(knife, [backpack, lantern])).toBe('inHand');
+    expect(goes(knife, [backpack, lantern, target])).toBe('Backpack');
+    expect(goes(knife, [backpack, held('Boat hook', { hands: 2 })])).toBe('Backpack');
+    expect(goes(pike, [backpack])).toBe('inHand');
+    expect(goes(pike, [backpack, lantern])).toBe('Backpack');
+    expect(goes({ ...knife, qty: 2 }, [backpack])).toBe('inHand');
+    expect(goes({ ...knife, qty: 3 }, [backpack])).toBe('Backpack');
+    expect(goes(shield, [backpack, held('Reed spear')])).toBe('inHand');
+    expect(goes(shield, [backpack, held('Reed spear'), lantern])).toBe('Backpack');
+  });
+
+  // Purpose: a weapon worn on the body, and one carried but not in hand, take no hand.
+  it('counts only what is in hand against the hands', () => {
+    const worn = line('Thorn gauntlets', { category: 'weapon', equipped: true, details: { slot: 'worn', weapon: { damage: '1d3' } } });
+    const stowed = line('Eel knife', { category: 'weapon', details: { slot: 'hand' } });
+    expect(goes(pike, [backpack, worn, stowed])).toBe('inHand');
+  });
+
+  // Purpose: pkb-17: armour or a weapon the class may not use is never put on: it goes in the bag, or loose with no room.
+  it('never puts on what the class may not use', () => {
+    for (const thing of [coat, knife, shield]) {
+      expect(goes(thing, [backpack], { mayUse: false })).toBe('Backpack');
+      expect(goes(thing, [], { mayUse: false })).toBe('carried');
+    }
+  });
+
+  // Purpose: line 4 before 5: any other thing goes in the first container with room, by name; a full one is passed over;
+  // with no room anywhere it is carried loose.
+  it('starts any other thing in the first container with room, else Carried loose', () => {
+    const pouch = line('Belt pouch', { details: { container: { capacityCoin: 45 } } });
+    expect(goes({ ...gear, weightCoin: 40 }, [backpack, pouch])).toBe('Backpack');
+    const anvil = line('Anvil', { weightCoin: 400, containerLineId: backpack.id });
+    expect(goes({ ...gear, weightCoin: 40 }, [backpack, anvil, pouch])).toBe('Belt pouch');
+    expect(goes({ ...gear, weightCoin: 50 }, [backpack, anvil, pouch])).toBe('carried');
+    expect(goes(gear, [])).toBe('carried');
+  });
+
+  // Purpose: a container is carried itself, never put in another; an animal or a cart is not carried, so it goes in no bag.
+  it('leaves a container and an animal out of the bags', () => {
+    expect(goes({ ...gear, details: { container: { capacityCoin: 50 } } }, [backpack])).toBe('carried');
+    expect(goes({ category: 'animal', slot: '', details: { animal: { name: 'Fen mule' } } }, [backpack], { rules: { separateCategories: [] } as unknown as EncumbranceRules })).toBe('carried');
   });
 
   // Purpose: a backpack with no room left by weight is full; a container waiting for the GM is no place.
@@ -246,10 +318,11 @@ describe('the places an added thing can go', () => {
     const tin = line('Tin box', { details: { container: { capacityCoin: 50, holds: [] } } });
     const blanks = line('Reed box', { details: { container: { capacityCoin: 50, holds: [' '] } } });
     const { places } = addPlaces({ category: 'gear', slot: '' }, [tin, blanks], 'coin');
-    expect(places.filter((p) => p.kind === 'container').map((p) => p.line?.name)).toEqual(['Tin box', 'Reed box']);
+    expect(places.filter((p) => p.kind === 'container').map((p) => p.line?.name)).toEqual(['Reed box', 'Tin box']);
   });
 
-  // Purpose: for the Party stash (no character) there is no At hand and no Worn: Carried loose and the containers.
+  // Purpose: for the Party stash (no character) there is no At hand and no Worn: Carried loose, where a thing starts, and
+  // the containers.
   it('gives the Party stash only Carried loose and its containers', () => {
     const { places, first } = addPlaces({ category: 'armour', slot: 'armour' }, [backpack], 'coin', { character: false });
     expect(places.map((p) => p.kind)).toEqual(['carried', 'container']);

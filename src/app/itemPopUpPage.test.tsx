@@ -221,8 +221,8 @@ describe('an item in the one pop-up (99-P21, 100-P26)', () => {
   });
 
   // Purpose: Wield from the pop-up with a rule against it shows the warning's card over the pop-up; doing it anyway
-  // takes the weapon in hand.
-  it('warns before it wields, and wields anyway', async () => {
+  // asks which of the things in hand it replaces (#1876), and takes the weapon in hand for the one picked.
+  it('warns before it wields, and wields anyway for the one picked', async () => {
     const user = await open();
     const dialog = await openThing(user, 'Eel knife');
     expect(ownAct(dialog)).toEqual(['Wield']);
@@ -231,7 +231,11 @@ describe('an item in the one pop-up (99-P21, 100-P26)', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(2);
     expect(lineOf('line-p1-knife')!.equipped).toBe(false);
     await user.click(card);
+    const question = await screen.findByRole('dialog', { name: 'Both hands full. Which do you replace?' });
+    expect(lineOf('line-p1-knife')!.equipped).toBe(false);
+    await user.click(within(question).getByRole('button', { name: 'Reed spear' }));
     await waitFor(() => expect(lineOf('line-p1-knife')!.equipped).toBe(true));
+    expect(lineOf('line-p1-spear')!.equipped).toBe(false);
   });
 
   // Purpose: Give opens the one Give sheet, not a sheet of its own.

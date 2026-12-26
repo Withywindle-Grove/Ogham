@@ -10,6 +10,7 @@ import type { ScoreRecord } from '../modules/characters/scores.ts';
 import type { CarriedLoad, EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, loadInventorySettings, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
+import { readLoadThings, type LoadThings } from '../modules/inventory/loadThings.ts';
 import { loadLimitScores } from '../modules/inventory/limitScores.ts';
 import { carrierLines } from '../modules/inventory/packView.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
@@ -19,6 +20,8 @@ export interface Carried {
   load: CarriedLoad;
   /** The character's approved lines that count (none kept apart), for the Pack load's groups. */
   lines: InventoryLine[];
+  /** What makes the load, for its pop-up (#1885). */
+  things: LoadThings;
   mode: EncumbranceMode;
   /** The GM's Carrying treasure switch (eq-3): null follows the pack. */
   treasureSwitch: TreasureSwitch;
@@ -61,7 +64,8 @@ export function useCarriedLoad(
   const fromStore = useMemo((): Carried | null | 'error' => {
     if (!rules || !storedLines || mode === null) return null;
     if (mode === 'error') return 'error';
-    return { load: readCarried({ campaign: characterLoad(rules, mode, actorId, treasureSwitch), lines: storedLines, carrierId: actorId, purse, scores }).load, lines: carrierLines([...storedLines], actorId, rules), mode, treasureSwitch };
+    const read = { campaign: characterLoad(rules, mode, actorId, treasureSwitch), lines: storedLines, carrierId: actorId, purse, scores };
+    return { load: readCarried(read).load, things: readLoadThings(read), lines: carrierLines([...storedLines], actorId, rules), mode, treasureSwitch };
   }, [rules, storedLines, mode, actorId, treasureSwitch, purse, scores]);
   useEffect(() => {
     if (!campaignId || !rules || stored !== undefined) return;
@@ -73,8 +77,10 @@ export function useCarriedLoad(
           setCarried('error');
           return;
         }
+        const read = { campaign: characterLoad(rules, settings.mode, actorId, treasureSwitch), lines: inventory.lines, carrierId: actorId, purse, scores: scores.get(actorId) ?? null };
         setCarried({
-          load: readCarried({ campaign: characterLoad(rules, settings.mode, actorId, treasureSwitch), lines: inventory.lines, carrierId: actorId, purse, scores: scores.get(actorId) ?? null }).load,
+          load: readCarried(read).load,
+          things: readLoadThings(read),
           lines: carrierLines(inventory.lines, actorId, rules),
           mode: settings.mode,
           treasureSwitch,

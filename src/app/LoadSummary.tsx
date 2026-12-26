@@ -37,6 +37,7 @@ export function LoadSummary({
   speedOnce = false,
   levelsPopUp = false,
   bandNames = false,
+  popUp,
 }: {
   load: CarriedLoad;
   rules: EncumbranceRules;
@@ -48,6 +49,8 @@ export function LoadSummary({
    * tab, the Pack, the full sheet, the GM's character overview and creation's Gear step pass it (d5-19, 2026-11-20).
    */
   levelsPopUp?: boolean;
+  /** What the tap opens in place of the levels' own pop-up: `LoadSheet` to read (#1885; the full sheet, creation's Gear). */
+  popUp?: ((onClose: () => void) => ReactNode) | undefined;
   /** Each band's name under its block of the load bar, the one the load is in bold (85-A1: the Pack tab). */
   bandNames?: boolean;
 }) {
@@ -128,9 +131,9 @@ export function LoadSummary({
       ) : (
         <p className="auth__meta">{tileFigures ?? figures}</p>
       )}
-      {explain && levelsPopUp && (
-        <BurdenSheet load={load} rules={rules} from={from} treasure={treasure} heading={heading} onClose={() => setExplain(false)} />
-      )}
+      {explain &&
+        levelsPopUp &&
+        (popUp?.(() => setExplain(false)) ?? <BurdenSheet load={load} rules={rules} from={from} treasure={treasure} heading={heading} onClose={() => setExplain(false)} />)}
       {explain && !levelsPopUp && (
         <div className="pack__explain">
           {load.mode === 'armour' ? (

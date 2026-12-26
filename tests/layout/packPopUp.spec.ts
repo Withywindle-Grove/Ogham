@@ -82,7 +82,10 @@ async function placesStand(popup: Locator, perLine: number) {
   const buttons = await Promise.all((await allOf(popup.locator('.thing-popup__foot button'), { atLeast: 2 })).map(box));
   expect(Math.abs(buttons[0]!.x - foot.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(buttons.at(-1)!.right - foot.right)).toBeLessThanOrEqual(1);
-  expect(Math.max(...buttons.map((b) => b.width)) - Math.min(...buttons.map((b) => b.width))).toBeLessThanOrEqual(1);
+  // On a phone Alter condition has a line of its own, the whole width (100-Q5; #1877).
+  const shared = perLine === 3 ? buttons.slice(1) : buttons;
+  if (perLine === 3) expect(Math.abs(buttons[0]!.width - foot.width)).toBeLessThanOrEqual(1);
+  expect(Math.max(...shared.map((b) => b.width)) - Math.min(...shared.map((b) => b.width))).toBeLessThanOrEqual(1);
 }
 
 /** Purpose 2: the line under the name ends in its button, and nothing on it overlaps. */
