@@ -48,6 +48,12 @@ const PACK = {
   meta: { name: 'Heronmere Charms', version: '1.0.0' },
   conditions: CONDITIONS,
   spells: SPELLS,
+  patches: [
+    { id: 'gaze-patch', name: 'Bold gaze', byOption: 'bold-rule=on', match: { kind: 'spell', ids: ['long-gaze'] }, change: { conditionId: 'fen-bold' } },
+    // Players are not sent these two: each names a spell that no pack has.
+    { id: 'spark-patch', name: 'Bold spark', byOption: 'bold-rule=on', match: { kind: 'spell', ids: ['plain-spark', 'lost-to-the-fen'] }, change: { conditionId: 'fen-bold' } },
+    { id: 'ward-patch', name: 'Held ward', byOption: 'bold-rule=on', match: { kind: 'spell', ids: ['fen-ward', 'lost-to-the-fen'] }, change: { concentration: true } },
+  ],
   spellLists: [{ id: 'mere-powers', name: 'Powers of the mere', levels: [{ level: 1, spells: ['crow-step', 'heron-step'] }, { level: 2, spells: ['eel-grip'] }] }],
   classes: [{ id: 'mere-walker', name: 'Mere walker', spellcasting: { known: { listId: 'mere-powers', listLevel: 1, usesPerDay: 2, memorise: 'all', byLevel: [{ level: 1, count: 2 }] } } }],
 };

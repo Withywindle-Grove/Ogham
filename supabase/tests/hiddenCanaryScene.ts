@@ -122,7 +122,7 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
     gm: 'table magic_row_shows, column words',
   },
   40: { what: 'the hit points of a creature met at a place (#2010)', told: [], gm: 'table waiting_encounters, column pieces' },
-  // 41 to 68: the last tickets' secrets, with the steps that keep them (hiddenCanaryLater.ts).
+  // 41 to 71: the last tickets' secrets, with the steps that keep them (hiddenCanaryLater.ts).
   ...LATER_SECRETS,
 };
 /** How many feathers lie in the mill: nine digits, as a number can hold no mark (secret 37). */

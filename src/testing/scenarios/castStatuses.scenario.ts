@@ -15,7 +15,7 @@ import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext, type
 import type { CharacterHandle, Row } from './sceneBuilder.ts';
 
 const mirrors = {
-  rule: 'public.cast_spell, private.cast_statuses, private.power_of and private.status_rules (supabase/migrations/20261228000020_mgt3_1002_cast_statuses.sql)',
+  rule: 'public.cast_spell, private.cast_statuses, private.power_of and private.status_rules (supabase/migrations/20261228000020_mgt3_1002_cast_statuses.sql), and private.entry_forms (20261230000110_mgt_2182_closed_patches_and_tables.sql)',
   test: 'supabase/tests/mgt3-1002-cast-statuses.test.ts',
 };
 
@@ -175,6 +175,22 @@ export const scenarios: Scenario[] = [
       for (const who of ['playerA', 'playerB'] as const) expect(leaksIn((await logRead(ctx, who, campaignId)).all, CAST_SECRETS), `${who} (${ctx.side})`).toEqual([]);
       await cast(ctx, wren, 'own-shell', on([wren.id], 'reed-warded'));
       expect(await names(ctx, wren), ctx.side).toEqual(['Reed-warded']);
+    },
+  },
+  {
+    says: 'a patch that players are not sent changes neither a refused nor an accepted cast, for the GM too; one that they are sent counts',
+    mirrors,
+    async run(ctx) {
+      for (const who of ['playerA', 'gm'] as Who[]) {
+        const { wren, ash } = await party(ctx);
+        const at = `${who} (${ctx.side})`;
+        await expect(cast(ctx, wren, 'plain-spark', on([ash.id], 'fen-bold'), who), at).rejects.toThrow(REFUSED);
+        // The device says "concentration", as the closed patch does: no ring.
+        await cast(ctx, wren, 'fen-ward', on([ash.id], 'reed-warded', { concentration: true }), who);
+        expect([await names(ctx, ash), await names(ctx, wren)], at).toEqual([['Reed-warded'], []]);
+        await cast(ctx, wren, 'long-gaze', on([ash.id], 'fen-bold', { concentration: true }), who);
+        expect([await names(ctx, ash), await names(ctx, wren)], at).toEqual([['Fen-bold', 'Reed-warded'], ['Long gaze']]);
+      }
     },
   },
   {

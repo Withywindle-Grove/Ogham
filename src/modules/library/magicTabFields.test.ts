@@ -150,4 +150,17 @@ describe("the Magic tab's pack fields (#1738)", () => {
     expect(pack.warnings).toHaveLength(2);
     expect(JSON.stringify(withStoredLists(pack.meta.extra, pack))).not.toContain('The vault');
   });
+
+  // Purpose: every member can read what is stored, so no link mark is left in it, whose kind and id would tell what the
+  // words don't: not in a text, a list, a field's name, a mark in another's label or one that never closed; a value that
+  // is no text stays, also where the section has no activities.
+  it('stores the words of a downtime’s link marks, and no mark', () => {
+    const study = { id: 'study', name: 'Study with [[npc:tom-q7|Old Tom]]', costs: [{ amount: 5 }], tips: ['At [[place:q7-weir]]', '[[npc:tom-q7|the man of the [[place:q7-weir|weir]] house]]'], '[[table:q7-list|Notes]]': { text: 'Ask [[npc: q7-tom' } };
+    const plain = { id: 'study', name: 'Study with Old Tom', costs: [{ amount: 5 }], tips: ['At q7 weir', 'the man of the weir house'], Notes: { text: 'Ask ' } };
+    const pack = read({ downtime: { activities: [study], note: 'See [[rule:q7-rest|Rest]]' } });
+    expect(pack.downtime).toEqual({ activities: [plain], note: 'See Rest' });
+    expect(JSON.stringify(withStoredLists(pack.meta.extra, pack))).not.toContain('[[');
+    expect(read({ downtime: { lodgings: [{ name: '[[place:q7-inn|The inn]]', rate: 2 }] } }).downtime).toEqual({ lodgings: [{ name: 'The inn', rate: 2 }] });
+    expect(read({ downtime: { activities: 'none', note: '[[rule:q7-rest|Rest]]' } }).downtime).toEqual({ note: 'Rest' });
+  });
 });
