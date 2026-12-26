@@ -13,6 +13,8 @@
 //   &pinned=1    what stands at the right, pinned (#1837; 99-P4): two skills, an ability, a detail and a section of the
 //                rules on characters; and an ability with uses and a section kept for the GM, which never show there;
 //   &pinned=long the same, with long names and long words. Best with &p1=skills, which has the skills.
+//   &load=slots  the campaign counts load in slots, with two levels; `bands`, in two bands, worn and stowed; `over`, slots,
+//                with more carried than fits.
 import type { Pin } from '../modules/characters/playState.ts';
 import type { FakeWorld } from './fakeDb.ts';
 
@@ -39,6 +41,25 @@ export function addPinned(world: FakeWorld, { actor, flag }: { actor: string; fl
       : [{ kind: 'skill', key: 'eel-runs' }, { kind: 'skill', key: 'fen-way' }, { kind: 'detail', key: 'backstory' }, rule('long-winter'), { kind: 'detail', key: 'motto' }];
   world.tables.character_play.find((p) => p.actor_id === actor)!.pins = pins;
   if (flag === 'long') Object.assign(world.tables.actors.find((a) => a.id === actor)!, { backstory: 'Brannoch kept the Seven Drowned Cairns beacon for nine winters, until the winter the oil boats did not come up the channel. He has not said what he found at the last cairn.' });
+}
+
+const LOAD_FLAGS = ['slots', 'bands', 'over'] as const;
+export type LoadFlag = (typeof LOAD_FLAGS)[number];
+export const isLoadFlag = (flag: string | null): flag is LoadFlag => LOAD_FLAGS.some((f) => f === flag);
+
+/** The campaign's load in slots, by the Fen sample's own rules, with this flag's levels. */
+export function addSlotLoad(world: FakeWorld, { campaign, flag }: { campaign: string; flag: LoadFlag }): void {
+  for (const line of world.tables.inventory_lines.filter((l) => l.campaign_id === campaign)) line.slots = line.category === 'armour' ? 2 : 1;
+  Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: 'slot' } } });
+  const rules = world.tables.library_entries.find((e) => e.pack_id === 'pack-p1-fen' && e.pack_entry_id === 'fen-rules')!.data as { encumbrance: Record<string, unknown> };
+  const band = (maxSlots: number, speed: string) => ({ maxSlots, speed });
+  const slot =
+    flag === 'bands'
+      ? { bands: { equipped: [band(3, '120 paces'), band(9, '60 paces')], stowed: [band(10, '120 paces'), band(16, '60 paces')] }, combine: 'slowest' }
+      : flag === 'over'
+        ? { baseSlots: 2, tiers: [{ label: 'Nimble', maxSlots: 1, movement: '120 paces' }, { label: 'Burdened', maxSlots: 2, movement: '60 paces' }], overMax: 'Rooted to the spot' }
+        : { baseSlots: 16, tiers: [{ label: 'Nimble', maxSlots: 8, movement: '120 paces' }, { label: 'Burdened', maxSlots: 16, movement: '60 paces' }], overMax: "Can't move" };
+  rules.encumbrance = { ...rules.encumbrance, slot };
 }
 
 const AWAY_FLAGS = ['1', 'long', 'nomap', 'level'] as const;
