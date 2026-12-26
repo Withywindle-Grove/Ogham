@@ -1,8 +1,8 @@
 // The review fixes of notices-for-the-gm (review of dfbc55be, Important 7 and 8), in a real browser on the layout page.
 // What it checks, in plain words:
 //   * "A new version is ready" (#1340, table 92-T): with a version held (`appUpdate=held`), the GM's Notices pop-up holds
-//     its item with Reload, and the player's Notices holds it as one notice with Reload, "A new version is ready, Reload"
-//     (one full stop, never "ready.. Reload");
+//     its item with Reload, and on the new Player tab (page 99; `?new=player`) the top row's Notices counts it, "1 new", at
+//     both sizes, and its pop-up holds it once, "A new version is ready." (one full stop) with Reload;
 //   * the GM's light item (92-5): Wren's rushlight with two turns left (`lights=low`) is behind the GM's "!", "Rushlight:
 //     Wren’s goes out next turn", with Got it;
 //   * the quiet "Saved" stands beside the Setting rules heading (⚑ 11), on one line with it at a tablet, inside the
@@ -47,20 +47,27 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
 
-    // Purpose (Important 7; #1340, 92-T, nit: one full stop): the player's Notices holds the held version as its one
-    // notice with Reload.
+    // Purpose (Important 7; #1340, 92-T, nit: one full stop): the player's Notices, in the top row at both sizes (99-P1,
+    // 99-Q2), counts the held version and holds it as its one notice with Reload.
     test('"A new version is ready" in the player’s Notices, with Reload', async ({ page }) => {
-      await page.goto('/layout.html?as=player&appUpdate=held');
+      await page.goto('/layout.html?as=player&new=player&appUpdate=held');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
       await expect(page.getByText('Opening…')).toHaveCount(0);
-      const notice = page.getByRole('button', { name: 'A new version is ready. Reload' }).first();
-      await expect(notice).toBeVisible();
-      await expect(notice).not.toContainText('ready.');
+      const door = page.locator('.top-row').getByRole('button', { name: 'Notices, 1 new' });
+      await expect(door).toBeVisible();
       await expect(page.locator('.toast')).toHaveCount(0);
-      await page.screenshot({ path: `test-results/layout-screens/nfg-rf-app-update-player-${size.width}-${size.scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
+      await door.click();
+      const popUp = page.getByRole('dialog', { name: 'Notices' });
+      await expect(popUp.getByText('A new version is ready.', { exact: true })).toBeVisible();
+      const reload = popUp.getByRole('button', { name: 'Reload' });
+      await expect(reload).toHaveCount(1);
+      expect((await reload.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+      await page.screenshot({ path: `test-results/layout-screens/nfg-rf-app-update-player-${size.width}-${size.scheme}.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
 
     // Purpose (Important 7, Important 1; 92-5): a light with two turns left is the GM's urgent item "… goes out next

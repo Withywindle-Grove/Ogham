@@ -6,9 +6,9 @@
 //   1. The tile comes after Running now, across the bento, with the Hit Dice reached, the targets on the d20 with its
 //      glyph, and Turn at its right inside the tile.
 //   2. The tile's tap and Turn are 44 px targets, side by side, never one inside the other.
-//   3. Pinned, Turn the undead shows At hand after the pinned spell, its targets under its name and Turn at the right,
-//      a 44 px target.
-//   4. A 70-letter ability name stays inside its block; nothing spills sideways, and the layout and accessibility
+//   3. Pinned, Turn the undead stands on the new Player tab (page 99, 99-P2; `?new=player`) after the pinned spell, its
+//      targets under its name and Turn at the right, a 44 px target.
+//   4. A 70-letter ability name stays inside its row, clear of Turn; nothing spills sideways, and the layout and accessibility
 //      checks find nothing.
 // Each run saves the frame's picture (`layout-screens/84-B1-turn-undead-<size>-<scheme>.png`,
 // `layout-screens/84-I1-turn-at-hand-<size>-<scheme>.png`).
@@ -24,7 +24,7 @@ const SIZES = [
 
 async function open(page: Page, scheme: 'light' | 'dark', turning: '1' | 'long' = '1') {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
-  await page.goto(`/layout.html?as=player&magic=1&embers=divine&magicTab=1&turning=${turning}`);
+  await page.goto(`/layout.html?as=player&new=player&magic=1&embers=divine&magicTab=1&turning=${turning}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -71,17 +71,17 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/84-B1-turn-undead-${size.name}-${scheme}.png`, fullPage: true });
       });
 
-      test(`3-4. pinned At hand after the pinned spell, with its targets and Turn (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`3-4. pinned on the Player tab after the pinned spell, with its targets and Turn (${size.name}, ${scheme})`, async ({ page }) => {
         await open(page, scheme);
         await openTab(page, 'Player');
-        const block = page.getByRole('list', { name: 'Pinned turning' });
+        const block = page.getByRole('list', { name: 'Pinned abilities' }).locator('.hand-row').first();
         await expect(block).toContainText('Send back the restless');
         await expect(block).toContainText('1 HD: S, 2 HD: 5+, 3 HD: 9+, 4 HD: 13+ on d20');
         const spell = (await page.getByRole('list', { name: 'Pinned spells' }).boundingBox())!;
         const b = (await block.boundingBox())!;
         expect(spell.y + spell.height, 'the pinned spell comes first').toBeLessThanOrEqual(b.y + 0.5);
         const turn = await at44(block.getByRole('button', { name: 'Turn Send back the restless' }), 'Turn');
-        expect(turn.x + turn.width, 'Turn stays inside the block').toBeLessThanOrEqual(b.x + b.width + 0.5);
+        expect(turn.x + turn.width, 'Turn stays inside the row').toBeLessThanOrEqual(b.x + b.width + 0.5);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -89,14 +89,17 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/84-I1-turn-at-hand-${size.name}-${scheme}.png`, fullPage: true });
       });
 
-      test(`4. a 70-letter ability name stays inside its block (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`4. a 70-letter ability name stays inside its row (${size.name}, ${scheme})`, async ({ page }) => {
         await open(page, scheme, 'long');
         await openTab(page, 'Player');
-        const block = page.getByRole('list', { name: 'Pinned turning' });
+        const block = page.getByRole('list', { name: 'Pinned abilities' }).locator('.hand-row').first();
         await expect(block).toContainText('lantern and bell');
         const b = (await block.boundingBox())!;
-        const name = (await block.locator('.pack__name').boundingBox())!;
-        expect(name.x + name.width, 'the name stays inside the block').toBeLessThanOrEqual(b.x + b.width + 0.5);
+        const name = (await block.locator('.hand-row__name').boundingBox())!;
+        const turn = (await block.getByRole('button', { name: /^Turn / }).boundingBox())!;
+        expect(name.x + name.width, 'the name ends before Turn').toBeLessThanOrEqual(turn.x + 0.5);
+        expect(turn.x + turn.width, 'Turn stays inside the row').toBeLessThanOrEqual(b.x + b.width + 0.5);
+        expect(name.y + name.height, 'the name ends inside the row').toBeLessThanOrEqual(b.y + b.height + 0.5);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
         expect(await layoutProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/turn-at-hand-long-${size.name}-${scheme}.png`, fullPage: true });

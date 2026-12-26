@@ -132,6 +132,12 @@
   .player-page .vitals__tiles > .vitals__hp {
     grid-column: 1 / -1;
   }
+
+  /* A thumb's − and + (99-Q2). */
+  .player-page .vitals__hp .hp-box__step {
+    min-inline-size: var(--tap-hp);
+    min-block-size: var(--tap-step);
+  }
 }
 
 /* The light beside Movement; either alone takes the width. */
