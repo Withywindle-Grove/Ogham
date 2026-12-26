@@ -55,23 +55,23 @@ function expectOldMail(style: Style, now: Block, before: Block, value: number) {
 describe('a magic item owned from before a pack update split its bonus (#2207)', () => {
   // Purpose: with a +1, +2, +3 or cursed −2 shield in hand, armour class and its Breakdown are the same whether the
   // shield was added before or after the update, in both AC directions.
-  it.fails('a +1 shield from before counts as a new one, ascending', () => expectOldShield('ascending', 1, 12));
-  it.fails('a +1 shield from before counts as a new one, descending', () => expectOldShield('descending', 1, 7));
-  it.fails('a +2 shield from before counts as a new one, ascending', () => expectOldShield('ascending', 2, 13));
-  it.fails('a +2 shield from before counts as a new one, descending', () => expectOldShield('descending', 2, 6));
-  it.fails('a +3 shield from before counts as a new one, ascending', () => expectOldShield('ascending', 3, 14));
-  it.fails('a +3 shield from before counts as a new one, descending', () => expectOldShield('descending', 3, 5));
-  it.fails('a cursed −2 shield from before counts as a new one, ascending', () => expectOldShield('ascending', -2, 9));
-  it.fails('a cursed −2 shield from before counts as a new one, descending', () => expectOldShield('descending', -2, 10));
+  it('a +1 shield from before counts as a new one, ascending', () => expectOldShield('ascending', 1, 12));
+  it('a +1 shield from before counts as a new one, descending', () => expectOldShield('descending', 1, 7));
+  it('a +2 shield from before counts as a new one, ascending', () => expectOldShield('ascending', 2, 13));
+  it('a +2 shield from before counts as a new one, descending', () => expectOldShield('descending', 2, 6));
+  it('a +3 shield from before counts as a new one, ascending', () => expectOldShield('ascending', 3, 14));
+  it('a +3 shield from before counts as a new one, descending', () => expectOldShield('descending', 3, 5));
+  it('a cursed −2 shield from before counts as a new one, ascending', () => expectOldShield('ascending', -2, 9));
+  it('a cursed −2 shield from before counts as a new one, descending', () => expectOldShield('descending', -2, 10));
 
   // Purpose: worn armour has the same fault through `aac`, `ac` and `base`, and gets the same repair.
-  it.fails('Bog mail +2 from before counts as a new one by its aac', () => expectOldMail('ascending', { aac: 14, ac: 5 }, { aac: 16, ac: 3 }, 16));
-  it.fails('Bog mail +2 from before counts as a new one by its ac', () => expectOldMail('descending', { aac: 14, ac: 5 }, { aac: 16, ac: 3 }, 3));
-  it.fails('Bog mail +2 from before counts as a new one by its base, ascending', () => expectOldMail('ascending', { base: 14 }, { base: 16 }, 16));
-  it.fails('Bog mail +2 from before counts as a new one by its base, descending', () => expectOldMail('descending', { base: 5 }, { base: 3 }, 3));
+  it('Bog mail +2 from before counts as a new one by its aac', () => expectOldMail('ascending', { aac: 14, ac: 5 }, { aac: 16, ac: 3 }, 16));
+  it('Bog mail +2 from before counts as a new one by its ac', () => expectOldMail('descending', { aac: 14, ac: 5 }, { aac: 16, ac: 3 }, 3));
+  it('Bog mail +2 from before counts as a new one by its base, ascending', () => expectOldMail('ascending', { base: 14 }, { base: 16 }, 16));
+  it('Bog mail +2 from before counts as a new one by its base, descending', () => expectOldMail('descending', { base: 5 }, { base: 3 }, 3));
 
   // Purpose: a weapon has the same fault in its damage ("1d6+1" on the line, the pack's magic +1 added again).
-  it.fails('a magic weapon from before deals the damage of a new one', () => {
+  it('a magic weapon from before deals the damage of a new one', () => {
     const setting = fen('ascending', { category: 'weapon', slot: 'hand', weapon: { damage: '1d6', qualities: ['Melee'], magicBonus: 1 } });
     const data = lineInPlay(setting, { ...owned('Eel spear', { slot: 'hand', weapon: { damage: '1d6+1', qualities: ['Melee'] } }), category: 'weapon' }).details;
     const magic = weaponMagic({ name: 'Eel spear', data }, [], true);
@@ -83,14 +83,14 @@ describe('a magic item owned from before a pack update split its bonus (#2207)',
 
   // Purpose: with a patch in play on the shield's figure, the Breakdown's rows still add up to the total: the shield's
   // row is its plain figure, not the old whole one.
-  it.fails('the Breakdown of a patched shield from before is that of a new one', () => {
+  it('the Breakdown of a patched shield from before is that of a new one', () => {
     const setting = fen('ascending', { slot: 'shield', armour: { acBonus: 1, magicBonus: 1 } }, bonePatch('armour.acBonus', 1));
     const old = acOf(setting, 'Reed shield', { slot: 'shield', armour: { acBonus: 2 } });
     expect([old.value, old.lines]).toEqual([13, ['Unarmoured: 10', 'Reed shield: +1', 'AC bonus +1: Bone, Fen Rules', 'Reed shield, magic: +1']]);
   });
 
   // Purpose: the same for worn armour, whose first row is read another way.
-  it.fails('the Breakdown of patched armour from before is that of a new one', () => {
+  it('the Breakdown of patched armour from before is that of a new one', () => {
     const setting = fen('ascending', { slot: 'armour', armour: { aac: 14, magicBonus: 2 } }, bonePatch('armour.aac', -1));
     const old = acOf(setting, 'Bog mail', { slot: 'armour', armour: { aac: 16 } });
     expect([old.value, old.lines]).toEqual([15, ['Bog mail: 14', 'AC −1: Bone, Fen Rules', 'Bog mail, magic: +2']]);
