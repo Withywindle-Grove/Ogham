@@ -1,6 +1,6 @@
 // Conditions for things (PKT3 of docs/specs/pack-tab.md, #1868). Invented conditions only.
 import { describe, expect, it } from 'vitest';
-import { effectsOnThing, offeredThingConditions, readThingMarks, thingConditionsOf } from './thingConditions.ts';
+import { effectLines, effectsOnThing, offeredThingConditions, readThingMarks, thingConditionsOf, valueFactor } from './thingConditions.ts';
 
 const condition = (packEntryId: string, data: Record<string, unknown>, optionOff?: string) => ({ kind: 'condition', packEntryId, data, ...(optionOff ? { optionOff } : {}) });
 const effectsOf = (effects: unknown) => thingConditionsOf([condition('bent', { name: 'Bent', appliesTo: 'item', effects })])[0]?.effects;
@@ -68,7 +68,7 @@ describe('the setting’s conditions for things', () => {
   });
 
   // Purpose: a thing's conditions change its figures in the order they were put on, one switched off too, by the pack's
-  // name of today; a person's own (one with a pack condition's id too), one with no effects and one whose pack was taken
+  // name of today; a person's own without effects (one with a pack condition's id too), one with no effects and one whose pack was taken
   // off change nothing.
   it('gives what the conditions on a thing do', () => {
     const all = thingConditionsOf([
@@ -82,6 +82,26 @@ describe('the setting’s conditions for things', () => {
       { name: 'Bent', attack: -1, damage: 0, ac: 0, halfDamage: false, minDamage: null },
     ]);
     expect(effectsOnThing(undefined, all)).toEqual([]);
+  });
+
+  // Purpose (#2229): a person's own does what it was given; an effect of another shape or past its limit does nothing by
+  // itself and takes no other with it; one with none reads as one stored before there were effects.
+  it('reads the effects a person gave, each by itself', () => {
+    const own = (effects: unknown) => readThingMarks([{ id: 'x1', custom: true, name: 'Keen', words: '', effects }]);
+    const bare = [{ kind: 'custom', id: 'x1', name: 'Keen', words: '' }];
+    expect(own({ attack: 2, value: 3 })).toEqual([{ ...bare[0], effects: { attack: 2, damage: 0, ac: 0, weight: 0, value: 3 } }]);
+    expect(own({ attack: 2.5, damage: 100, ac: '1', weight: 4, value: 0 })).toEqual([{ ...bare[0], effects: { attack: 0, damage: 0, ac: 0, weight: 4, value: 1 } }]);
+    for (const nothing of [undefined, null, {}, 'much', { attack: 0, value: 1 }]) expect(own(nothing)).toEqual(bare);
+    expect(effectsOnThing(own({ attack: 2, value: 3 }), [])).toEqual([{ name: 'Keen', attack: 2, damage: 0, ac: 0, halfDamage: false, minDamage: null }]);
+    expect(effectsOnThing(own({ weight: 4 }), [])).toEqual([]);
+  });
+
+  // Purpose (#2229): the lines that name what changes a weight or a value, and the factors of two multiplied.
+  it('names what changes the weight and the value', () => {
+    const marks = readThingMarks([{ id: 'a', custom: true, name: 'Gilt', words: '', effects: { value: 2, weight: -3 } }, { id: 'b', custom: true, name: 'Rare', words: '', effects: { value: 5 } }, { id: 'bent', name: 'Bent' }]);
+    expect(effectLines(marks, 'weight')).toEqual([{ label: 'Gilt', value: '−3' }]);
+    expect(effectLines(marks, 'value')).toEqual([{ label: 'Gilt', value: '×2' }, { label: 'Rare', value: '×5' }]);
+    expect([valueFactor(marks), valueFactor(undefined)]).toEqual([10, 1]);
   });
 
   // Purpose: one whose option is switched off is marked, so a thing that has it keeps it and no list offers it.

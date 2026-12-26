@@ -29,7 +29,7 @@ import {
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
 import { endCondition, markCondition, type ConditionToMark } from '../modules/inventory/markCondition.ts';
-import type { ThingMark } from '../modules/inventory/thingConditions.ts';
+import { valueFactor, weighed, type ThingMark } from '../modules/inventory/thingConditions.ts';
 import { leadWords } from '../modules/expedition/magicItemRows.ts';
 import { amountText, isContainer, isWornSlot, heldIn, stackable, withThe } from '../modules/inventory/packView.ts';
 import { popUpPlaces, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
@@ -287,7 +287,7 @@ export function ItemSheet(props: ItemSheetProps) {
   // A container's sheet (85-B2): what's directly inside, its room, and what it weighs empty.
   const inside = isContainer(line) ? lines.filter((l) => l.containerLineId === line.id && !l.equipped) : [];
   const room = isContainer(line) ? heldIn(line, lines, mode) : null;
-  const weighsEmpty = isContainer(line) ? (toLoadLine(line).container?.weightEmpty ?? (mode === 'slot' ? line.slots : line.weightCoin)) : null;
+  const weighsEmpty = isContainer(line) ? (toLoadLine(line).container?.weightEmpty ?? weighed(line)[mode === 'slot' ? 'slots' : 'weightCoin']) : null;
   const toast = useToast();
   // The player's own Pack on the campaign store: Give to shows at once (perf P7b).
   const atOnce = useContext(AtOnce);
@@ -324,7 +324,7 @@ export function ItemSheet(props: ItemSheetProps) {
   const weight = amount === '' ? undefined : amount === '—' ? '' : `${amount}${stackable(line) && mode !== 'armour' ? ` for ${line.qty}` : ''}`;
   const fields = itemFields(
     { name: shownName(line.name), data: detailData },
-    { rulesSets, category: line.category, categoryWord: categoryOf(line.category), ammunition, told: line.revealedFields ?? [], unidentified, ...(weight !== undefined ? { weight } : {}) },
+    { rulesSets, category: line.category, categoryWord: categoryOf(line.category), ammunition, told: line.revealedFields ?? [], unidentified, timesValue: valueFactor(line.conditions), ...(weight !== undefined ? { weight } : {}) },
   );
   // On the Pack tab a thing's sheet opens with one line of labelled facts, "Weight 25 coins, Cost 1 gold, Type
   // Adventuring gear", before its words (85-B1); a container's Holds line stands for them (85-B2). The facts then leave

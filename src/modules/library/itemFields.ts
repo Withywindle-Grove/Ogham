@@ -9,6 +9,7 @@ import type { Line } from './describe.ts';
 import { categoryWord, tidiedCategory } from './categoryWord.ts';
 import { sourceWords } from './sourceTitles.ts';
 import { denominationsOf, priceText, priceWords } from '../inventory/coinWords.ts';
+import { arrivingMarks, valueFactor, weighed } from '../inventory/thingConditions.ts';
 import { acDirection } from '../characters/play.ts';
 import type { DamageRule } from '../characters/weaponDamage.ts';
 import { isAmmunition } from '../../core/useWords.ts';
@@ -44,6 +45,8 @@ export interface ItemFieldsOptions {
   cost?: string;
   /** The weight as the caller shows it (the Pack's, in the campaign's mode); else `weightCoin` and `slots`. */
   weight?: string;
+  /** How many times its value the thing is worth, by its modifiers (#2229; `valueFactor`); 1 when left out. */
+  timesValue?: number;
   /** The stack the weapon draws, with its count ("12 sling stones"); only where the caller knows it. */
   ammunition?: string | null;
   /** The facts the GM has told of this line (its `revealedFields`): a told bonus shows on a cursed or unidentified one. */
@@ -92,6 +95,25 @@ export function qualityLine(quality: string, rulesSets: readonly Record<string, 
   return split && said ? { label: split.word, value: `${split.figures}. ${said}` } : { label: quality };
 }
 
+/** The name of the quality `hands: 2` gives. */
+export const TWO_HANDED = 'Two-handed';
+
+/** The qualities a person wrote for a made thing, each with its words (#2229; `ownQualities`). */
+export const ownQualitiesOf = (data: Record<string, unknown>): { name: string; words: string }[] =>
+  (Array.isArray(data.ownQualities) ? data.ownQualities : []).filter(isRecord).flatMap((q) => (text(q.name) ? [{ name: text(q.name), words: text(q.words) }] : []));
+
+/** The qualities the setting names, for a made thing's form (#2229): each name once, the highest rules set's words, by name. */
+export function offeredQualities(rulesSets: readonly Record<string, unknown>[]): { name: string; text: string }[] {
+  const found = new Map<string, { name: string; text: string }>();
+  for (const rules of [...rulesSets].reverse()) {
+    for (const q of (Array.isArray(rules.itemQualities) ? rules.itemQualities : []).filter(isRecord)) {
+      const name = text(q.name);
+      if (name && !found.has(name.toLowerCase())) found.set(name.toLowerCase(), { name, text: text(q.text) });
+    }
+  }
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
 /**
  * The item's qualities, each once: its own `qualities`, its weapon's and its armour's, its `weaponTags` and "Two-handed"
  * for `hands: 2`; one first word with figures stands for the bare word ("Missile (30/60/90)" and "Missile").
@@ -99,7 +121,7 @@ export function qualityLine(quality: string, rulesSets: readonly Record<string, 
 export function qualitiesOf(data: Record<string, unknown>): string[] {
   const weapon = isRecord(data.weapon) ? data.weapon : {};
   const armour = isRecord(data.armour) ? data.armour : {};
-  const all = [...words(data.qualities), ...words(weapon.qualities), ...words(armour.qualities), ...words(data.weaponTags), ...(data.hands === 2 ? ['Two-handed'] : [])];
+  const all = [...words(data.qualities), ...words(weapon.qualities), ...words(armour.qualities), ...words(data.weaponTags), ...(data.hands === 2 ? [TWO_HANDED] : [])];
   const kept: string[] = [];
   const keyOf = (q: string) => (withFigures(q)?.word ?? q).toLowerCase();
   for (const q of all) {
@@ -221,14 +243,22 @@ export function itemFields(item: { name: string; data: Record<string, unknown> }
   }
   lines.push(...ownLines(d, hidden));
 
-  const qualities = qualitiesOf(d).map((q) => qualityLine(q, rulesSets));
+  // A person's own quality says its own words, after the setting's (#2229).
+  const qualities = [...qualitiesOf(d).map((q) => qualityLine(q, rulesSets)), ...ownQualitiesOf(d).map((q): Line => (q.words ? { label: q.name, value: q.words } : { label: q.name }))];
   const ammunition = options.ammunition?.trim() ? { label: 'Ammunition', value: options.ammunition.trim() } : null;
 
-  const price = options.cost ?? (priceWords(denominationsOf(rulesSets), d.value) || priceText(d.value));
-  const ownWeight = [whole(d.weightCoin) ? plural(d.weightCoin, 'coin', 'coins') : '', whole(d.slots) ? plural(d.slots, 'slot', 'slots') : ''].filter(Boolean).join(', ');
+  // An entry of the lists brings its modifiers to the line it makes (#2229), so its weight and value count them already.
+  const arriving = arrivingMarks(d);
+  const timesValue = options.timesValue ?? valueFactor(arriving);
+  const worth = (value: unknown) => priceWords(denominationsOf(rulesSets), value, timesValue) || priceText(value, timesValue);
+  const price = options.cost ?? worth(d.value);
+  const own = weighed({ weightCoin: whole(d.weightCoin) ? d.weightCoin : null, slots: whole(d.slots) ? d.slots : null, conditions: arriving });
+  // In the units the item has; a small one made heavier has none, and is said in both.
+  const inUnit = (unit: unknown) => whole(unit) || (!whole(d.weightCoin) && !whole(d.slots));
+  const ownWeight = [own.weightCoin !== null && inUnit(d.weightCoin) ? plural(own.weightCoin, 'coin', 'coins') : '', own.slots !== null && inUnit(d.slots) ? plural(own.slots, 'slot', 'slots') : ''].filter(Boolean).join(', ');
   const weight = options.weight ?? ownWeight;
   // A made thing's value (MG-2, B2): kept apart from `value` so no total counts it; its sheet says "Value".
-  const made = price ? '' : priceWords(denominationsOf(rulesSets), d.madeValue) || priceText(d.madeValue);
+  const made = price ? '' : worth(d.madeValue);
   const figures: Line[] = [
     ...(price && !hidden.has('value') ? [{ label: kind === 'treasure' ? 'Value' : 'Cost', value: price }] : []),
     ...(made ? [{ label: 'Value', value: made }] : []),

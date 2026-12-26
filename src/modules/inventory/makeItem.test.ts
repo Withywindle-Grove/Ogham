@@ -14,7 +14,8 @@
 //   8. Where the load goes by the armour worn, a made thing keeps its weight in coins: that load weighs treasure.
 import { describe, expect, it } from 'vitest';
 import type { Denomination } from './coinWords.ts';
-import { blankMake, categoryFor, checkMake, copyFrom, madeEdits, makeAsks, valueCoinName, valueCoinOf, valuesOfLine, type MakeValues } from './makeItem.ts';
+import { blankMake, categoryFor, checkMake, copyFrom, madeEdits, makeAsks, valueCoinName, valueCoinOf, valuesOfLine, type MadeModifier, type MakeValues } from './makeItem.ts';
+import { NO_OWN_EFFECTS } from './thingConditions.ts';
 
 const coins: Denomination[] = [
   { key: 'gp', label: 'gold' },
@@ -185,5 +186,65 @@ describe('valuesOfLine', () => {
     const back = valuesOfLine({ ...made.item, qty: 3, details: made.item.details ?? {} }, rules);
     expect(back).toEqual({ ...blankMake('Bone whistle'), type: 'weapon', damage: '1d6', weight: '5', qty: '3', value: '2 silver', words: 'Notched.' });
     expect(checkMake(back, rules)).toEqual({ ...made, qty: 3 });
+  });
+});
+
+describe('modifiers and qualities (#2229)', () => {
+  const own = (over: Partial<Extract<MadeModifier, { kind: 'custom' }>> = {}): MadeModifier => ({ kind: 'custom', name: ' Keen ', words: ' Sings. ', effects: { ...NO_OWN_EFFECTS, attack: 1 }, ...over });
+  const detailsOf = (over: Partial<MakeValues>) => {
+    const made = checkMake(form(over), rules);
+    if (!made.ok) throw new Error(made.problem);
+    return made.item.details;
+  };
+  const problemOf = (over: Partial<MakeValues>) => {
+    const made = checkMake(form(over), rules);
+    return made.ok ? null : made.problem;
+  };
+
+  // Purpose: the setting's modifier goes by its id and name, a person's own by its name, words and what it changes.
+  it('writes the modifiers for the new line', () => {
+    expect(detailsOf({ modifiers: [{ kind: 'pack', id: 'bent', name: 'Bent' }, own(), own({ name: 'Plain', words: '', effects: NO_OWN_EFFECTS })] })).toEqual({
+      modifiers: [{ id: 'bent', name: 'Bent' }, { custom: true, name: 'Keen', words: 'Sings.', effects: { attack: 1 } }, { custom: true, name: 'Plain', words: '' }],
+    });
+  });
+
+  // Purpose: a named quality goes in its type's block, where the rolls read melee and missile; one with a person's own
+  // words goes beside it with them; Two-handed takes both hands; a blank form writes none of it.
+  it('writes the qualities where they are read', () => {
+    const qualities = [{ name: 'Melee', words: '' }, { name: 'two-handed', words: '' }, { name: 'Eel bane', words: 'Eels flee.' }];
+    const ownQualities = [{ name: 'Eel bane', words: 'Eels flee.' }];
+    expect(detailsOf({ type: 'weapon', damage: '1d6', qualities })).toEqual({ weapon: { damage: '1d6', qualities: ['Melee', 'two-handed'] }, ownQualities, hands: 2 });
+    expect(detailsOf({ type: 'armour', armourClass: '13', qualities: [qualities[2]!, { name: 'Floats', words: '' }] })).toEqual({ slot: 'armour', armour: { aac: 13, qualities: ['Floats'] }, ownQualities });
+    expect(detailsOf({ qualities: [{ name: 'Floats', words: '' }] })).toEqual({ qualities: ['Floats'] });
+    expect(detailsOf({})).toEqual({});
+  });
+
+  // Purpose: what the database would refuse is said on the form first, in words, at each limit and one past it.
+  it('says what is wrong with one', () => {
+    expect(problemOf({ modifiers: [own({ name: ' ' })] })).toBe('Give the modifier a name.');
+    expect(problemOf({ qualities: [{ name: 'n'.repeat(61), words: '' }] })).toBe('A quality’s name is 60 characters at most.');
+    expect(problemOf({ qualities: [{ name: 'n'.repeat(60), words: 'w'.repeat(501) }] })).toBe('A quality’s words are 500 characters at most.');
+    expect(problemOf({ modifiers: [own({ effects: { ...NO_OWN_EFFECTS, attack: 1.5 } })] })).toBe('Attack must be a whole number, −99 to 99.');
+    expect(problemOf({ modifiers: [own({ effects: { ...NO_OWN_EFFECTS, value: 0 } })] })).toBe('Value must be a whole number, 1 to 100.');
+    expect(problemOf({ modifiers: [own({ effects: { attack: -99, damage: 99, ac: 99, weight: -9999, value: 100 } })] })).toBeNull();
+    expect(problemOf({ modifiers: Array.from({ length: 21 }, (_, i) => own({ name: `Notch ${i}` })) })).toBe('A thing has 20 modifiers at most.');
+    expect(problemOf({ qualities: Array.from({ length: 21 }, (_, i) => ({ name: `Notch ${i}`, words: '' })) })).toBe('A thing has 20 qualities at most.');
+  });
+
+  // Purpose: "Copy a list item" fills in the qualities and the modifiers, and what is made of it says the same.
+  it('fills the form from an item of the lists', () => {
+    const data = { category: 'weapons', weightCoin: 10, hands: 2, weapon: { damage: '1d6', qualities: ['Melee'] }, ownQualities: [{ name: 'Eel bane', words: 'Eels flee.' }], modifiers: [{ id: 'bent', name: 'Bent' }, { custom: true, name: 'Keen', words: '', effects: { ac: 1 } }] };
+    const copied = copyFrom({ name: 'Eel hook', data }, rules);
+    expect(copied.qualities).toEqual([{ name: 'Melee', words: '' }, { name: 'Two-handed', words: '' }, { name: 'Eel bane', words: 'Eels flee.' }]);
+    expect(copied.modifiers).toEqual([{ kind: 'pack', id: 'bent', name: 'Bent' }, { kind: 'custom', name: 'Keen', words: '', effects: { ...NO_OWN_EFFECTS, ac: 1 } }]);
+    expect(checkMake(copied, rules)).toMatchObject({ ok: true, item: { details: { modifiers: data.modifiers, ownQualities: data.ownQualities, hands: 2 } } });
+  });
+
+  // Purpose: the GM's Edit takes a quality off when the form no longer has it, and keeps what the form does not ask.
+  it('the GM’s Edit replaces the qualities', () => {
+    const made = checkMake(form({ type: 'weapon', damage: '1d6' }), rules);
+    if (!made.ok) throw new Error('not made');
+    const details = { weapon: { damage: '1d6', qualities: ['Melee'] }, ownQualities: [{ name: 'Eel bane', words: '' }], hands: 2, looks: 'Wet.' };
+    expect(madeEdits({ weightCoin: 1, slots: null, details }, made, rules).details).toEqual({ looks: 'Wet.', weapon: { damage: '1d6' } });
   });
 });

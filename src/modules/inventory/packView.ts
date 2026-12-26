@@ -11,6 +11,7 @@ import { isAmmunition, oneUpVerb, type UseVerb } from '../../core/useWords.ts';
 import { isWeaponCategory } from './equipWarnings.ts';
 // A name's "the" and possessive (words rule 13) live in core so the log writes them the same way.
 import { possessive, withThe } from '../../core/nameWords.ts';
+import { weighed } from './thingConditions.ts';
 export { possessive, withThe };
 
 export interface PackGroup {
@@ -150,12 +151,13 @@ export function amountText(
         : `${fill.weight} of ${fill.full}, ${fillWords(fill.fill)}`;
     }
   }
+  const { weightCoin, slots } = weighed(line);
   // A weightless tiny thing (SC-5-2, Design 2026-11-05) shows the dash every other weightless row shows, not "0 coins".
-  if (tiny && (mode === 'coin' ? (line.weightCoin ?? 0) === 0 : mode === 'slot' && (line.slots ?? 0) === 0)) return '—';
-  if (mode === 'coin') return line.weightCoin === null ? '—' : plural(Math.round((line.weightCoin * line.qty) / Math.max(1, line.perUnits)), 'coin', 'coins');
-  if (mode === 'slot') return line.slots === null ? '—' : plural(line.slots * Math.ceil(line.qty / Math.max(1, line.stack)), 'slot', 'slots');
+  if (tiny && (mode === 'coin' ? (weightCoin ?? 0) === 0 : mode === 'slot' && (slots ?? 0) === 0)) return '—';
+  if (mode === 'coin') return weightCoin === null ? '—' : plural(Math.round((weightCoin * line.qty) / Math.max(1, line.perUnits)), 'coin', 'coins');
+  if (mode === 'slot') return slots === null ? '—' : plural(slots * Math.ceil(line.qty / Math.max(1, line.stack)), 'slot', 'slots');
   if (mode === 'armour' && isTreasure(line, rules)) {
-    const each = line.weightCoin ?? rules.treasureWeights[line.category] ?? 0;
+    const each = weightCoin ?? rules.treasureWeights[line.category] ?? 0;
     return `${each * line.qty} coins’ weight, counted`;
   }
   return '';
@@ -184,7 +186,7 @@ export function rowWeight(
   }
   // Small gear as the load counts it (carriedLoad's `misc`): no weight of its own, a small-gear kind, not a sealed bag.
   const small =
-    mode === 'coin' && !tiny && line.weightCoin === null && (rules.coin?.miscGearCategories ?? []).includes(line.category) && toLoadLine(line).container?.fixedWeightCoin === undefined;
+    mode === 'coin' && !tiny && weighed(line).weightCoin === null && (rules.coin?.miscGearCategories ?? []).includes(line.category) && toLoadLine(line).container?.fixedWeightCoin === undefined;
   // A weightless row shows no weight at all (F-068, ruled 18 Dec 02:30 UTC: only the dash rows go blank; small gear keeps "small").
   const amount = amountText(line, mode, rules, lines, { tiny });
   return { weight: small ? 'small' : amount === '—' ? '' : amount, holds: null };
@@ -254,7 +256,7 @@ export function heldIn(container: InventoryLine, lines: readonly InventoryLine[]
   const block = container.details.container as { capacityCoin?: unknown; capacitySlots?: unknown } | undefined;
   const capacity = mode === 'slot' ? block?.capacitySlots : mode === 'coin' ? block?.capacityCoin : undefined;
   if (typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity <= 0) return null;
-  const inside = lines.filter((l) => l.containerLineId === container.id && !l.equipped);
+  const inside = lines.filter((l) => l.containerLineId === container.id && !l.equipped).map((l) => ({ ...l, ...weighed(l) }));
   const held = inside.reduce(
     (sum, l) => sum + (mode === 'slot' ? (l.slots ?? 0) * Math.ceil(l.qty / Math.max(1, l.stack)) : Math.round(((l.weightCoin ?? 0) * l.qty) / Math.max(1, l.perUnits))),
     0,
@@ -360,7 +362,7 @@ export function packGroupsWithTiny(
 
 /** Whether the tiny things add nothing to the load in this mode (their slots or weight are all 0 or none). */
 export function tinyCountsNothing(tiny: readonly InventoryLine[], mode: EncumbranceMode): boolean {
-  if (mode === 'slot') return tiny.every((l) => (l.slots ?? 0) === 0);
-  if (mode === 'coin') return tiny.every((l) => (l.weightCoin ?? 0) === 0);
+  if (mode === 'slot') return tiny.every((l) => (weighed(l).slots ?? 0) === 0);
+  if (mode === 'coin') return tiny.every((l) => (weighed(l).weightCoin ?? 0) === 0);
   return true;
 }

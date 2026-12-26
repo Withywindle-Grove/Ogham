@@ -51,7 +51,7 @@ import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
 import { characterDeath, deadReceiver } from './fakeDb/characterDies.ts';
-import { marksOn, thingMarks, writesMarks } from './fakeDb/thingMarks.ts';
+import { marksOn, modifiersHidden, modifiersMoved, thingMarks, writesMarks } from './fakeDb/thingMarks.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
 import { castStatusesIn } from './fakeDb/castStatuses.ts';
 import { copySpellIn } from './fakeDb/copySpell.ts';
@@ -4927,7 +4927,10 @@ export function createFakeDb(): FakeWorld {
       if (left.length === 0 && whole && wasFace) Object.assign(data, lateParts(whole));
       // MG-4 ⚑ 1 (#1034): the true category once "magic" is told; the face's while it stays hidden.
       const category = shownCategory(data, trueCategoryOf(l), left);
-      changeRow('inventory_lines', l, { ...patch, category, item_data: data, revealed_fields: revealed }, tag);
+      // Like private.guard_conditions (#2229): the modifiers its entry brings become its conditions.
+      const line: Row = { ...l, item_data: data };
+      modifiersMoved(tables, line);
+      changeRow('inventory_lines', l, { ...patch, category, item_data: line.item_data, conditions: marksOn(line), revealed_fields: revealed }, tag);
       return { data: told.length, error: null };
     },
     edit_item_look: (args, tag) => {
@@ -5021,7 +5024,9 @@ export function createFakeDb(): FakeWorld {
       // …_pack10b_fix3_1034_face_word_and_hidden_lines.sql: with no "appears as", the hidden name is the word of the
       // category the line shows after the hide (the face's while "magic" is hidden).
       if (hiding.includes('name') && !String(l.appears_as ?? '')) patch.name = singularOf(l.campaign_id, category);
-      changeRow('inventory_lines', l, { ...patch, category, item_data: data, revealed_fields: revealedAfter }, tag);
+      // Like private.guard_conditions (#2229): the modifiers its entry brought go with the parts its face leaves out.
+      const conditions = wasFace && hiding.some((f) => f !== 'magic') ? modifiersHidden(tables, l, wholeOfEntry(entry)) : marksOn(l);
+      changeRow('inventory_lines', l, { ...patch, category, item_data: data, conditions, revealed_fields: revealedAfter }, tag);
       return { data: hiding.length, error: null };
     },
     // Like public.recharging_lines (…_fix_2047_face_parts.sql): the GM's own read of the lines that recharge on a timer.
@@ -9128,6 +9133,9 @@ class Query implements PromiseLike<Result> {
       }));
       // Like private.guard_conditions (KM1): only a split carries a line's conditions on.
       if (!splittingLine && list.some((row) => writesMarks(row, null))) return this.failWith({ message: "You don't have permission to do that.", code: '42501' });
+      // And (#2229) the modifiers in its item data become its conditions.
+      const wrong = copied.map((row) => row && modifiersMoved(this.tables, row, !!splittingLine)).find((words) => words);
+      if (wrong) return this.failWith({ message: wrong });
       // Like private.no_things_for_the_dead (KM2, #1870).
       const dead = splittingLine ? null : list.map((row) => deadReceiver(this.tables.actors, row.actor_id)).find((no) => no);
       if (dead) return this.failWith(dead.error!);

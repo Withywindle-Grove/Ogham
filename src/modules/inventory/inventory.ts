@@ -34,7 +34,7 @@ import type { Db } from '../../core/supabase.ts';
 import { possessive, shownPlaceName, withThe } from '../../core/nameWords.ts';
 import type { LogSentence } from '../../core/events.ts';
 import type { FactId } from './hiddenFacts.ts';
-import { readThingMarks, type ThingMark } from './thingConditions.ts';
+import { arrivingMarks, readThingMarks, type ThingMark } from './thingConditions.ts';
 import { equipPlan, HANDS_FULL } from './wieldHands.ts';
 
 /** Where items are carried: a character, or the Party stash (a location). */
@@ -341,8 +341,10 @@ export const addItem = defineCommand({
     // The new line's id is the request's, so a retry of the same add finds the line it made instead of a second one.
     const lineId = requestIdOf(meta);
     // A stackable thing from the setting rules joins a same-name stack in the same place (Q2, sw-1 to sw-7): the
-    // database finds it and raises its count in one step, or changes nothing (public.join_added_line).
-    if (input.join !== false && !input.pinned && input.item.libraryEntryId && !input.equipped && !input.chargesHidden && !input.baseArmourId) {
+    // database finds it and raises its count in one step, or changes nothing (public.join_added_line). One that comes
+    // with modifiers stands by itself (#2229), as a thing with a condition does.
+    const plain = arrivingMarks(input.item.details ?? {}).length === 0;
+    if (input.join !== false && plain && !input.pinned && input.item.libraryEntryId && !input.equipped && !input.chargesHidden && !input.baseArmourId) {
       const joined = await joinedLine(
         // A null goes through as SQL null (the stash has no character, a loose thing no container).
         db.rpc('join_added_line', {

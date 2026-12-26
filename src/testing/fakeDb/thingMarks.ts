@@ -1,7 +1,9 @@
 // The stand-in's copy of the conditions on a thing (KM1, #1869; …_km1_1869_conditions_stored.sql): put on by its owner or
 // the GM, on part of a stack too, taken off again, and the Undo of a mark on part of a stack. Held to the database by
 // src/testing/scenarios/thingConditions.scenario.ts.
-// mirrors: private.guard_conditions from 20261230000020_km1_1869_conditions_stored.sql
+// mirrors: private.guard_conditions from 20261230000150_pack_2229_own_modifiers.sql
+// mirrors: private.with_modifiers from 20261230000150_pack_2229_own_modifiers.sql
+// mirrors: private.own_effects from 20261230000150_pack_2229_own_modifiers.sql
 // mirrors: private.may_mark_thing from 20261230000020_km1_1869_conditions_stored.sql
 // mirrors: private.thing_condition from 20261230000020_km1_1869_conditions_stored.sql
 // mirrors: private.marked_off_from from 20261230000020_km1_1869_conditions_stored.sql
@@ -9,6 +11,7 @@
 // mirrors: public.end_condition from 20261230000020_km1_1869_conditions_stored.sql
 // mirrors: private.marked_part_of from 20261230000020_km1_1869_conditions_stored.sql
 // mirrors: private.undo_marked_part from 20261230000020_km1_1869_conditions_stored.sql
+import { NO_OWN_EFFECTS, OWN_EFFECT_KEYS, OWN_EFFECT_LIMITS } from '../../modules/inventory/thingConditions.ts';
 import { plainLinks } from '../../modules/library/linkMarks.ts';
 import { entryInPlay } from './entriesInPlay.ts';
 import { sameFace } from './inventory.ts';
@@ -27,6 +30,8 @@ export interface ThingMarkTables {
   library_entries: Row[];
   library_entry_secrets: Row[];
 }
+
+type OfferedTables = Pick<ThingMarkTables, 'campaign_packs' | 'packs' | 'library_entries' | 'library_entry_secrets'> & { [table: string]: Row[] };
 
 export interface ThingMarkParts<Tag> {
   isGm(campaign: unknown): boolean;
@@ -56,6 +61,89 @@ const CHANGED = refused("That's changed since. Undo the later change first.");
 const qtyOf = (row: unknown) => Number((row as Row | null)?.qty ?? NaN);
 const same = (a: unknown, b: unknown) => (a ?? null) === (b ?? null);
 
+/** private.thing_condition: one of the setting's conditions for things, as it is offered here; null when it is not. */
+function conditionOffered(tables: OfferedTables, campaign: unknown, id: unknown): { id: string; name: string; next: string | null } | null {
+  const priority = (e: Row) => Number(tables.campaign_packs.find((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id)?.priority ?? 0);
+  const homebrew = (e: Row) => Number(tables.packs.find((p) => p.id === e.pack_id)?.kind === 'homebrew');
+  const top = tables.library_entries
+    .filter((e) => e.kind === 'condition' && e.pack_entry_id === id && tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id))
+    .filter((e) => entryInPlay(tables, campaign, e, true))
+    .sort((a, b) => homebrew(b) - homebrew(a) || priority(b) - priority(a))[0];
+  if (!top) return null;
+  const whole: Row = { ...((top.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === top.id)?.data ?? {}) as Row) };
+  const { gmOnly } = whole;
+  const name = typeof whole.name === 'string' ? plainLinks(whole.name).trim().slice(0, 200) : '';
+  if (whole.appliesTo !== 'item' || name === '' || (gmOnly && !(Array.isArray(gmOnly) && gmOnly.length === 0))) return null;
+  return { id: String(top.pack_entry_id), name, next: (typeof whole.next === 'string' && whole.next.trim()) || null };
+}
+
+/** private.own_effects: a person's own effects as they are stored; null when one is no whole number within its limits. */
+function ownEffects(effects: unknown): Row | null {
+  if (effects == null) return {};
+  if (typeof effects !== 'object' || Array.isArray(effects)) return null;
+  const given = Object.entries(effects as Row).filter(([key]) => (OWN_EFFECT_KEYS as readonly string[]).includes(key)) as [keyof typeof NO_OWN_EFFECTS, unknown][];
+  if (given.some(([key, n]) => !Number.isInteger(n) || (n as number) < OWN_EFFECT_LIMITS[key].min || (n as number) > OWN_EFFECT_LIMITS[key].max)) return null;
+  return Object.fromEntries(given.filter(([key, n]) => n !== NO_OWN_EFFECTS[key]));
+}
+
+const isOwn = (mark: Row) => 'custom' in mark;
+/** Whether two are the same modifier: the setting's by its id, a person's own by all it says. */
+const sameMark = (a: Row, b: Row) =>
+  isOwn(a) || isOwn(b)
+    ? isOwn(a) && isOwn(b) && a.name === b.name && a.words === b.words && OWN_EFFECT_KEYS.every((key) => (a.effects as Row | undefined)?.[key] === (b.effects as Row | undefined)?.[key])
+    : a.id === b.id;
+
+/** private.with_modifiers: `now` with the modifiers of an item's data added; words when a person's own thing has a wrong one. */
+function withModifiers(tables: OfferedTables, campaign: unknown, now: readonly Row[], modifiers: unknown, strict: boolean): Row[] | string {
+  const marks = [...now];
+  for (const one of (Array.isArray(modifiers) ? modifiers : []) as Row[]) {
+    let adding: Row;
+    if (one.custom === true) {
+      const name = plainLinks(String(one.name ?? '')).trim();
+      const words = plainLinks(String(one.words ?? '')).trim();
+      const effects = ownEffects(one.effects);
+      const wrong = !effects
+        ? 'What a modifier changes must be whole numbers.'
+        : [...words].length > 500
+          ? "A modifier's words are 500 characters at most."
+          : name === '' || [...name].length > 60
+            ? "A modifier's name is 1 to 60 characters."
+            : null;
+      if (wrong && strict) return wrong;
+      if (wrong) continue;
+      adding = { id: crypto.randomUUID(), custom: true, name, words, ...(Object.keys(effects!).length > 0 ? { effects } : {}) };
+    } else {
+      const offered = conditionOffered(tables, campaign, one.id);
+      if (!offered && strict) return "That condition isn't one for things here.";
+      if (!offered) continue;
+      adding = { id: offered.id, name: offered.name };
+    }
+    if (marks.some((m) => sameMark(m, adding))) continue;
+    marks.push(adding);
+    if (marks.length > 20) return 'A thing has 20 modifiers at most.';
+  }
+  return marks;
+}
+
+/** private.guard_conditions: the modifiers in a line's item data become its conditions, and leave the data. Words when refused. */
+export function modifiersMoved(tables: OfferedTables, line: Row, splitting = false): string | null {
+  const data = line.item_data as Row | null;
+  if (!data || typeof data !== 'object' || !('modifiers' in data)) return null;
+  if (!splitting) {
+    const marks = withModifiers(tables, line.campaign_id, marksOn(line), data.modifiers, !line.library_entry_id && !line.source_pack_id);
+    if (typeof marks === 'string') return marks;
+    line.conditions = marks;
+  }
+  line.item_data = Object.fromEntries(Object.entries(data).filter(([key]) => key !== 'modifiers'));
+  return null;
+}
+
+/** private.guard_conditions: a line's conditions without those its entry brought, once the GM hides something of it again. */
+export function modifiersHidden(tables: OfferedTables, line: Row, entry: Row | null): Row[] {
+  const brought = withModifiers(tables, line.campaign_id, [], entry?.modifiers, false);
+  return marksOn(line).filter((m) => typeof brought === 'string' || !brought.some((b) => sameMark(b, m)));
+}
+
 export function thingMarks<Tag>(tables: ThingMarkTables, parts: ThingMarkParts<Tag>) {
   const lineOf = (id: unknown) => tables.inventory_lines.find((l) => l.id === id);
   const mayMark = (line: Row) => parts.isGm(line.campaign_id) || (!!line.actor_id && parts.mayChangeCarrier(line.campaign_id, line.actor_id, null));
@@ -72,21 +160,6 @@ export function thingMarks<Tag>(tables: ThingMarkTables, parts: ThingMarkParts<T
     parts.log(structuredClone(line), null, tag, reverting);
   };
 
-  const conditionOffered = (campaign: unknown, id: unknown): { id: string; name: string; next: string | null } | null => {
-    const priority = (e: Row) => Number(tables.campaign_packs.find((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id)?.priority ?? 0);
-    const homebrew = (e: Row) => Number(tables.packs.find((p) => p.id === e.pack_id)?.kind === 'homebrew');
-    const top = tables.library_entries
-      .filter((e) => e.kind === 'condition' && e.pack_entry_id === id && tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id))
-      .filter((e) => entryInPlay(tables, campaign, e, true))
-      .sort((a, b) => homebrew(b) - homebrew(a) || priority(b) - priority(a))[0];
-    if (!top) return null;
-    const whole: Row = { ...((top.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === top.id)?.data ?? {}) as Row) };
-    const { gmOnly } = whole;
-    const name = typeof whole.name === 'string' ? plainLinks(whole.name).trim().slice(0, 200) : '';
-    if (whole.appliesTo !== 'item' || name === '' || (gmOnly && !(Array.isArray(gmOnly) && gmOnly.length === 0))) return null;
-    return { id: String(top.pack_entry_id), name, next: (typeof whole.next === 'string' && whole.next.trim()) || null };
-  };
-
   async function markCondition(args: Row, tag: Tag, header: string | null): Promise<Result> {
     const before = parts.written(tag);
     if (before.length > 0) return { data: before.find((e) => !e.before)?.target_id ?? args.line, error: null };
@@ -97,12 +170,12 @@ export function thingMarks<Tag>(tables: ThingMarkTables, parts: ThingMarkParts<T
     if (!Number.isInteger(howMany) || howMany < 1 || howMany > Number(thing.qty)) return refused(`How many must be a whole number from 1 to ${String(thing.qty)}.`);
     let marks = structuredClone(marksOn(thing));
     if (args.condition_id != null) {
-      const offered = conditionOffered(thing.campaign_id, args.condition_id);
+      const offered = conditionOffered(tables, thing.campaign_id, args.condition_id);
       if (!offered) return refused("That condition isn't one for things here.");
       const isPack = (m: Row, id: string) => m.id === id && !('custom' in m);
       const stored = ({ id, name }: { id: string; name: string }): Row => ({ id, name });
       if (marks.some((m) => isPack(m, offered.id))) {
-        const next = offered.next !== null && offered.next !== offered.id ? conditionOffered(thing.campaign_id, offered.next) : null;
+        const next = offered.next !== null && offered.next !== offered.id ? conditionOffered(tables, thing.campaign_id, offered.next) : null;
         if (!next) return refused('It has that condition already.');
         marks = marks.filter((m) => !isPack(m, next.id)).map((m) => (isPack(m, offered.id) ? stored(next) : m));
       } else marks.push(stored(offered));
