@@ -462,7 +462,7 @@ export function PlayersMapCard({ db, campaignId, map, label, onOpenScene }: { db
   };
   return (
     <>
-      <MapTile source={source} label={label} onOpen={onOpenScene ?? (() => setOpen(true))} {...(onOpenScene ? { opens: 'open the Scene' } : {})} onRetry={retry} />
+      <MapTile source={source} label={label} onOpen={onOpenScene ?? (() => setOpen(true))} {...(onOpenScene ? { opens: 'open the Scene', failedNote: null } : {})} onRetry={retry} />
       {open && <MapPopup source={source} place={map.title} onClose={() => setOpen(false)} onRetry={retry} />}
     </>
   );

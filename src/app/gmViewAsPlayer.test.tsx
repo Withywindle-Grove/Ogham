@@ -239,7 +239,7 @@ describe('the player’s numbers in the GM’s view (C15c; pg32-3)', () => {
     };
     // Move: Heron thoughts up, above Steady flame.
     let before = world.tables.events.length;
-    await user.click(within(await popUpOf('Heron thoughts')).getByRole('button', { name: 'Move Heron thoughts up in At hand' }));
+    await user.click(within(await popUpOf('Heron thoughts')).getByRole('button', { name: 'Move Heron thoughts up' }));
     await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Heron thoughts' }, { kind: 'trait', key: 'Steady flame' }]));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
     // Unpin from the pop-up's star, then the log's Undo.
