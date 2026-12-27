@@ -3,8 +3,8 @@ status: APPROVED by Francis 2026-12-27 01:08 UTC (card). Added after his yes, fr
 loop: the town
 parent: #2238
 replaces: `docs/specs/town-settlement.md` (parent #1136), whole. Nothing is built from that file any more
-rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-37). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
-mockups: the approved pictures M27 to M109, tablet, light. M110 to M137 are drawn and NOT yet approved by Francis (Open places). They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
+rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-38). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
+mockups: the approved pictures M27 to M109, tablet, light. M110 to M137 are drawn; Francis has approved only M128 of them (2026-12-27 01:16 UTC; Open places). They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
 base: `main` once the Player, Pack and Magic tabs are on it (PR 2193, branch `pack-tab`). Where this spec names a file, it names the `pack-tab` version at de9ce353e
 order: the three tabs go live; then the architecture review; then this build. The review may move code, so behaviour comes first here, and files stand only in "What is built today" and "What stays of the paused branch"
 migrations: eight, MT1 to MT8 below. Each is tested on a local database and takes its stamp from the coordinator. None drops, renames or deletes data
@@ -260,7 +260,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - **Rest here** is the character's own rest (scn-8). The player starts it, with no approval by the GM, and it moves no clock. It offers "Until morning" (M125) and, where the pack has `fullDayRest`, "A full day" (M124). The sheet shows the day it ends.
 - **A full day** runs from waking to waking (ts-62): a day of rest, a full sleep, healed at dawn. Started at dusk, it is sleep, a day, sleep. Started at another hour, it ends at the first dawn after one whole day of rest and one sleep (ours).
 - **Only the GM ends it early** (twn-37), by a tap on the character's circle (M129). Nothing the player does ends it: not Move on, not a shop, not a service. A resting character walks about the town and still heals at dawn (M127); the map gives no warning. The tile (M126) says how long the rest lasts and has no button to stop. A wrong tap on Rest here has Undo, as everywhere. A character who leaves the town with an expedition no longer rests (ours). A rest that ended early gives nothing for the day; each night slept still counts.
-- **Healing is the pack's rule (ts-61). The app holds no number of its own, and no rule such as "a night alone heals nothing".** A night gives what the setting's sleep step gives (`onGoodRest`, as SB26 reads it). A full day adds `fullDayRest`. Both count (ours).
+- **Healing is the pack's rule (ts-61). The app holds no number of its own, and no rule such as "a night alone heals nothing".** A night gives what the setting's sleep step gives (`onGoodRest`, as SB26 reads it). A full day adds `fullDayRest`. Both count (twn-38).
 - **At dawn** a tile (M128) shows what the night gave, and the day's die to enter where there is one. The table rolls it. One tap heals, with Undo, never above the maximum. At full hit points there is no roll and no button. After "Until morning" it shows the night's row only.
 - A night in a town also gives back spells as SB26's good night does (ours). M128 draws no line for it.
 - **Leaving** (M94, M95): each character that goes and has a room by the day keeps it for some nights, or gives it up. The question goes to its player. Start expedition does not wait: with no answer the room is given up (ours).
@@ -372,7 +372,7 @@ The unmerged branches `stl6-settlement-tiles` and `stl9-character-time` go whole
 
 All of them are now drawn: private notes repository, `scratch/settlement-review/SCREENS-3.md`, with the pictures in `model-town/screens-3/`. They hold a published book's words, so they never come here.
 
-- **OPEN: M110 to M137, tablet: drawn, not yet approved by Francis.** He sees them one at a time. No such screen is built before his yes. A ticket for one says so.
+- **OPEN: M110 to M137, tablet: drawn, and not yet approved by Francis, but for M128 (approved 2026-12-27 01:16 UTC).** He sees them one at a time. No such screen is built before his yes. A ticket for one says so.
   - M110 to M123: empty, loading, not read, offline, and refused.
   - M124 to M129: the full day of rest.
   - M130: Who. M131 to M134: an item left at a service. M135, M136: Deposit and Withdraw. M137: the way of exploring.
@@ -419,7 +419,7 @@ The four seams are those of the older spec, which Francis agreed on 2026-12-11 (
 
 ### Claude's readings to check
 
-Each is marked "(ours)" above. The ones a table would notice: a shown paragraph is read by those at that place, now or later; common shops are open from the start; Lodgings and food needs no eye; a room with no answer at Start expedition is given up; an order waits for ever; passing through moves the party as one; each deposit keeps its own day for the fee, and the oldest leaves first (the book's text was not at hand to check it); the healing of a night and of a full day both count; a night in a town gives back spells.
+Each is marked "(ours)" above. The ones a table would notice: a shown paragraph is read by those at that place, now or later; common shops are open from the start; Lodgings and food needs no eye; a room with no answer at Start expedition is given up; an order waits for ever; passing through moves the party as one; each deposit keeps its own day for the fee, and the oldest leaves first (the book's text was not at hand to check it); a night in a town gives back spells.
 
 ### Proposal: the 8 joined tickets
 
