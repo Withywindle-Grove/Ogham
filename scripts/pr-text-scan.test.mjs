@@ -6,7 +6,8 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { findLocalPaths, findPaperworkErrors, findUnfiledTickets, scanText } from './pr-text-scan.mjs';
+import { CANNOT_SEE } from './layout-undrawn.mjs';
+import { findFolderProblems, findLocalPaths, findPaperworkErrors, findUndrawnProblems, findUnfiledTickets, scanText } from './pr-text-scan.mjs';
 
 const SCRIPT = resolve(fileURLToPath(new URL('.', import.meta.url)), 'pr-text-scan.mjs');
 
@@ -298,6 +299,146 @@ describe('the [ticket] items under Not done (retro of the clock-step loop, findi
   it('reads nothing outside Not done', () => {
     const text = '### 4. Not done\n- [ticket] #12: filed.\n### 5. ⚑ for Francis\n- [ticket] outside the section.\n';
     expect(findUnfiledTickets(text)).toEqual([]);
+  });
+});
+
+describe('the answers under Undrawn lines (#2291)', () => {
+  const problem = (line) => ({ line, kind: 'undrawn line without answer' });
+  const section = (...lines) => ['### Undrawn lines', '', ...lines, '', '## 7. Departures', '- None.'].join('\n');
+
+  // Each of the two forms answers its bullet, on the bullet's own line or on an indented line under it.
+  it('passes "drawn: <picture>" and "not visible: <reason>"', () => {
+    const text = section(
+      '- `LanternCard.tsx:6`: drawn: layout-screens/lantern-lit-1180-light.png',
+      '- `LanternCard.tsx:9`, `:12`: **not visible:** it hands the oil count to the load.',
+      '- `WardenCard.tsx:3`',
+      '  drawn: `warden-refused-375-dark.png`',
+    );
+    expect(findUndrawnProblems(text)).toEqual([]);
+    expect(scanText(text, [])).toEqual([]);
+  });
+
+  // Six states a person can see passed review's door on "a unit test covers it" (retro of the Magic, Player and Pack
+  // tabs, finding 2): the words are refused alone, and as the reason of "not visible".
+  it('refuses "a unit test covers it", a picture not named, and an empty reason', () => {
+    const text = section(
+      '- The pack that cannot be read (`PackPage.tsx:92`). A unit test covers it.',
+      '- `PackPage.tsx:93`: not visible: a unit test covers it.',
+      '- `PackPage.tsx:94`: not visible:',
+      '- `PackPage.tsx:95`: drawn: yes',
+      '- `PackPage.tsx:96`: undrawn: lantern.png',
+      '- `PackPage.tsx:97`: not visible: it only sorts the rows.',
+    );
+    expect(findUndrawnProblems(text)).toEqual([3, 4, 5, 6, 7].map(problem));
+    expect(scanText(text, []).map(({ kind }) => kind)).toContain('undrawn line without answer');
+  });
+
+  // Lines pasted as the tool prints them share the next answer under them; one with no answer after it is reported.
+  it('lets pasted lines share one answer, and reports the ones after the last answer', () => {
+    const pasted = ['src/app/LanternCard.tsx:6 return <p>Lit</p>;', 'src/app/LanternCard.tsx:7 return <p>Dark</p>;'];
+    expect(findUndrawnProblems(section(...pasted, 'drawn: layout-screens/lantern.png'))).toEqual([]);
+    expect(findUndrawnProblems(section('```', ...pasted, '```', '- not visible: both lines are a debug label.'))).toEqual([]);
+    expect(findUndrawnProblems(section('src/app/BogCard.tsx:1 x', 'drawn: bog.png', ...pasted))).toEqual([problem(5), problem(6)]);
+    const moved = 'Moved lines that never ran, not listed (look for one on another screen): src/app/BogCard.tsx 2.';
+    expect(findUndrawnProblems(section(moved))).toEqual([problem(3)]);
+  });
+
+  // One gap in free words among good answers is found in each shape a list can take: numbered items, a table's rows, and
+  // a pasted line indented under a bullet that is already answered.
+  it('refuses one unanswered item among answered ones, numbered, in a table or indented', () => {
+    expect(findUndrawnProblems(section('1. src/app/A.tsx:6: a unit test covers it', '2. src/app/A.tsx:9: drawn: a.png'))).toEqual([problem(3)]);
+    const table = ['| Line | Answer |', '|---|---|', '| src/app/A.tsx:9 | a unit test covers it |', '| src/app/A.tsx:12 | drawn: a.png |'];
+    expect(findUndrawnProblems(section(...table))).toEqual([problem(5)]);
+    expect(findUndrawnProblems(section('- `A.tsx:3`: drawn: a.png', '  src/app/A.tsx:6 return <p>Lit</p>;'))).toEqual([problem(4)]);
+    expect(findUndrawnProblems(section('The card (`A.tsx:3`): a unit test covers it.', '', '- `A.tsx:6`: drawn: a.png', '', '`A.tsx:9` too.'))).toEqual([problem(7)]);
+  });
+
+  // Bold marks around either form are read past.
+  it('passes both forms in bold, with the colon inside or outside the marks', () => {
+    for (const answer of ['**drawn:** layout-screens/a.png', '**Drawn**: `a.png`', '**not visible:** it sorts the rows', '**Not visible**: it sorts the rows']) {
+      expect(findUndrawnProblems(section(`- \`A.tsx:6\`: ${answer}`)), answer).toEqual([]);
+    }
+  });
+
+  // The whole output of layout:undrawn, pasted in a fence, needs answers for its lines only, not for its closing words.
+  it("passes over the tool's own closing words", () => {
+    const output = ['```', 'src/app/A.tsx:6 return <p>Lit</p>;', '', ...CANNOT_SEE.split('\n'), '```'];
+    expect(findUndrawnProblems(section(...output, 'drawn: a.png'))).toEqual([]);
+    expect(findUndrawnProblems(section(...output))).toEqual([problem(4)]);
+  });
+
+  // "None." is the answer when the tool listed no line; a section that only talks is reported at its heading, and so
+  // is an empty one. "None changes what is drawn" is talk, not "None.".
+  it('passes "None." and refuses a section with no answer at all', () => {
+    for (const none of ['None.', '- None.', 'None: the tool listed no line.']) expect(findUndrawnProblems(section(none))).toEqual([]);
+    for (const talk of ['None changes what is drawn; each is covered.', '26 of 40 lines never ran. They read the score.', '']) {
+      expect(findUndrawnProblems(section(talk)), talk).toEqual([problem(1)]);
+    }
+  });
+
+  // Words outside the section, or quoted in it, are not answers and not lines.
+  it('reads only its own section, and no quoted line', () => {
+    expect(findUndrawnProblems('## Tests\n- A unit test covers it.\n')).toEqual([]);
+    expect(findUndrawnProblems(section('> - `BogCard.tsx:1`: a unit test covers it.', 'None.'))).toEqual([]);
+  });
+});
+
+describe('the checks that read the folder (#2291, #2295)', () => {
+  const status = '### 1. What’s built\nThe lantern.\n';
+  const approved = (name) => name === 'phone-light-atoms.png';
+
+  // A ticket that changes a screen file owes the section; a ticket of data only, a test or a gallery file, and a text
+  // that is no status report (a review, a brief) do not.
+  it('refuses a status text with no Undrawn lines section when the branch changes a .tsx file of a screen', () => {
+    const missing = [{ line: 1, kind: 'no undrawn section' }];
+    expect(findFolderProblems(status, { changed: ['src/app/LanternCard.tsx'], approved })).toEqual(missing);
+    expect(findFolderProblems(`${status}### Undrawn lines\nNone.\n`, { changed: ['src/app/LanternCard.tsx'], approved })).toEqual([]);
+    const noScreen = ['src/core/load.ts', 'src/app/LanternCard.test.tsx', 'src/gallery/Marsh.tsx', 'src/testing/marsh.tsx'];
+    expect(findFolderProblems(status, { changed: noScreen, approved })).toEqual([]);
+    expect(findFolderProblems('**Local review**\nNo finding.\n', { changed: ['src/app/LanternCard.tsx'], approved })).toEqual([]);
+  });
+
+  // A new picture on the announcing line makes CI refuse the whole redraw, after an hour's run (retro of the Magic,
+  // Player and Pack tabs, finding 6).
+  it('refuses an announced picture with no approved one, and passes an approved one and "none"', () => {
+    const line = (names) => `ok\nGallery pictures expected to change: ${names}\n`;
+    const check = (names) => findFolderProblems(line(names), { changed: [], approved });
+    expect(check('phone-light-atoms.png, phone-light-new-lantern.png')).toEqual([{ line: 2, kind: 'picture not approved yet' }]);
+    expect(check('phone-light-atoms.png')).toEqual([]);
+    expect(check('none')).toEqual([]);
+  });
+
+  // The command itself finds the branch's files and the approved pictures in the folder it runs in.
+  it('runs both from the command line, in a branch of a small repository', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prscan-folder-'));
+    try {
+      const env = withoutGitVariables(process.env, { GRIMOIRE_NAMES: 'Gloomwater Codex', CLAUDE_CODE_REMOTE: '' });
+      const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], { cwd: dir, env });
+      mkdirSync(join(dir, 'tests/layout/gallery-baselines'), { recursive: true });
+      mkdirSync(join(dir, 'src/app'), { recursive: true });
+      writeFileSync(join(dir, 'tests/layout/gallery-baselines/phone-light-atoms.png'), 'x');
+      git('init', '-q', '-b', 'main');
+      git('add', '.');
+      git('commit', '-q', '-m', 'start');
+      git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+      git('checkout', '-q', '-b', 'lantern');
+      const file = join(dir, 'pr-text.md');
+      const scan = (text, ...more) => {
+        writeFileSync(file, text);
+        return spawnSync(process.execPath, [SCRIPT, file, ...more], { cwd: dir, env, encoding: 'utf8' });
+      };
+      expect(scan(status).status).toBe(0);
+      writeFileSync(join(dir, 'src/app/LanternCard.tsx'), 'export const Lantern = () => <p>Lit</p>;\n');
+      // The driver scans a data-only ticket's status from a folder that changes screens.
+      expect(scan(status, '--other-branch').status).toBe(0);
+      const result = scan(`${status}Gallery pictures expected to change: phone-light-new-lantern.png\n`);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(':1: no undrawn section: ');
+      expect(result.stderr).toContain(':3: picture not approved yet: ');
+      expect(result.stderr).toContain('a new picture is committed by hand and left off the line');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

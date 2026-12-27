@@ -17,7 +17,7 @@
 //   words that are neither picture names nor "none" is refused, never joined into "none". The joined body above its footer lines is scanned (the footer
 //   lines are already on GitHub, and there are two of them: the attribution and the harness's) for what holds for a
 //   whole body (a local path, a private name, a second gallery line or footer: BODY_WIDE_KINDS), and the appended file
-//   for every rule; a section's shape rules (departures, Screens affected, Not done tags) are not run again on the
+//   for every rule; a section's shape rules (departures, Screens affected, Undrawn lines, Not done tags) are not run again on the
 //   sections already posted, since a rule added later would refuse them (retro of the level-up loop, finding 4).
 //   Then all is posted.
 //   Each item under the file's "⚑ for Francis" heading (a ticket's "### 5."), "None." aside, is copied by its first
