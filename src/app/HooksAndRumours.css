@@ -78,11 +78,10 @@
   gap: var(--space-3);
 }
 
-/* A row of the list: the Open card with a larger mark in the accent, on the book's band. */
+/* A row of the list: the Open card with a larger mark in the accent, a raised tile (std-16; #2325). */
 .open-card.open-card--icon.hooks-sheet__card {
   min-block-size: var(--tap-hp);
   padding-inline: var(--space-4);
-  background: var(--book-band);
 }
 
 .hooks-sheet__card .open-card__icon {

@@ -74,6 +74,7 @@ import '../ui/fonts.css';
 import '../ui/tokens.css';
 import '../ui/base.css';
 import '../ui/buttons.css';
+import '../ui/tileSurface.css';
 import { Root } from '../app/App.tsx';
 import { applyTextSize, getTextSize } from '../ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';

@@ -10,7 +10,10 @@
 }
 
 .page-tile,
-.player-page__light,
+.player-page__light {
+  color: var(--ink);
+}
+
 .player-page .vitals__tiles > .tile {
   border: 0;
   border-radius: var(--radius-card);

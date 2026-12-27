@@ -101,7 +101,7 @@ export function StartExpedition({ db, campaignId, modes, recent, onReadRules, on
             onClose={onClose}
           >
             <div className="start-expedition book-faces">
-              <button type="button" className="start-expedition__where" aria-label={`Where: ${shown ? [shown.name, shown.area].filter(Boolean).join(', ') : 'Pick a Location'}`} onClick={() => setPicking(true)}>
+              <button type="button" className="start-expedition__where tile-surface" aria-label={`Where: ${shown ? [shown.name, shown.area].filter(Boolean).join(', ') : 'Pick a Location'}`} onClick={() => setPicking(true)}>
                 <StepIcon name="travel" size={24} />
                 <span className="start-expedition__words">
                   <span className="start-expedition__name">{shown?.name ?? 'Pick a Location'}</span>

@@ -3,7 +3,8 @@
 // name, a hireling and an animal; src/testing/layoutHarness.tsx), in a real browser at 1180 × 820, 1024 × 768, upright
 // 820 × 1180, 1440 × 900 and 375 × 812, light and dark. Purposes, in plain words:
 //   97-G27. Each person a row with a circle, two columns from a tablet up and one on a phone; a dashed circle for the
-//        hireling, the animal and Someone else; the chosen row in the accent's edge; Send to party stash, then Give, the
+//        hireling, the animal and Someone else; each row a raised tile and the picked one with the wash, a 2 px edge and
+//        no shadow, "Hireling" quiet under a hireling's name (105-6, #2325); Send to party stash, then Give, the
 //        one accent, side by side (one above the other on a phone), in view as the sheet opens and scrolled to its end.
 //        The title is ink. A stack's title holds the count between − and +, all of it at first (pk-5, 2026-12-22).
 //   Someone else: the name field and the foot are both in view once it is chosen.
@@ -68,6 +69,41 @@ const colourOf = (page: Page, token: string) =>
   }, token);
 const titleColour = (sheet: Locator) => sheet.locator('.dialog__title').evaluate((el) => getComputedStyle(el).color);
 
+/** A box as the browser draws it: its fill, its edge and whether it has a shadow. */
+const surfaceOf = (l: Locator) =>
+  l.evaluate((el) => { const s = getComputedStyle(el); return { fill: s.backgroundColor, edge: s.borderTopColor, width: s.borderTopWidth, shadow: s.boxShadow !== 'none' }; });
+
+/** 105-6: a row is a raised tile on the pop-up; the picked one has the wash and a 2 px edge, and no shadow. */
+async function expectPick(page: Page, picked: Locator, other: Locator) {
+  await expect(picked).toHaveAttribute('aria-checked', 'true');
+  await expect(other).toHaveAttribute('aria-checked', 'false');
+  // The tile's fill is a mix in dark, so it is read as a background here, as the row draws it.
+  const fill = await page.evaluate(() => {
+    const el = document.body.appendChild(document.createElement('i'));
+    el.style.background = 'var(--tile-fill)';
+    const colour = getComputedStyle(el).backgroundColor;
+    el.remove();
+    return colour;
+  });
+  expect(await surfaceOf(picked)).toEqual({ fill: await colourOf(page, '--selected'), edge: await colourOf(page, '--selected-edge'), width: '2px', shadow: false });
+  expect(await surfaceOf(other)).toEqual({ fill, edge: 'rgba(0, 0, 0, 0)', width: '2px', shadow: true });
+}
+
+/** A name's words stand beside the circle on every line, inside the row. */
+async function expectWrapped(row: Locator) {
+  const at = await row.evaluate((el) => {
+    const circle = el.querySelector('.person-row__circle')!.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(el.querySelector('.person-row__name')!.firstChild!);
+    const lines = [...range.getClientRects()];
+    const own = el.getBoundingClientRect();
+    return { afterCircle: Math.min(...lines.map((l) => l.left)) - circle.right, inside: own.right - Math.max(...lines.map((l) => l.right)), below: own.bottom - Math.max(...lines.map((l) => l.bottom)) };
+  });
+  expect(at.afterCircle).toBeGreaterThanOrEqual(8);
+  expect(at.inside).toBeGreaterThanOrEqual(0);
+  expect(at.below).toBeGreaterThanOrEqual(0);
+}
+
 /** The foot's buttons, whole inside the sheet and the screen, in their order: side by side, or on a phone stacked. */
 async function expectFoot(page: Page, sheet: Locator, words: string[], phone: boolean) {
   const buttons = sheet.locator('.dialog__actions button');
@@ -110,7 +146,8 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
       const phone = size.width < 700;
 
-      // Purpose: 97-G27, who gets it as rows with circles in two columns (one on a phone), the choice in the accent, the
+      // Purpose: 97-G27 with 105-6's rows, raised tiles with circles in two columns (one on a phone), the picked one with
+      // the wash and its edge and no shadow, a long name wrapped beside its circle, "Hireling" under the hireling's; the
       // foot in view as it opens and at the list's end; the title ink.
       test('97-G27: who gets it, and the foot in view', async ({ page }) => {
         const list = await openWreck(page, scheme);
@@ -123,11 +160,12 @@ for (const size of SIZES) {
         await expect(rows.last()).toHaveText('Someone else');
         const lefts = await rows.evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().x))).size);
         expect(lefts).toBe(phone ? 1 : 2);
-        const dashed = await rows.evaluateAll((els) => els.filter((el) => getComputedStyle(el.firstElementChild!).borderTopStyle === 'dashed').map((el) => el.textContent!.replace(/^H(?=Hob)/, '')));
+        const dashed = await rows.evaluateAll((els) => els.filter((el) => getComputedStyle(el.firstElementChild!).borderTopStyle === 'dashed').map((el) => el.querySelector('.person-row__name')!.textContent));
         expect(dashed).toEqual(['Hob', 'Mutt', 'Someone else']);
+        await expect(rows.locator('.person-row__line')).toHaveText(['Hireling']);
         await rows.filter({ hasText: LONG }).click();
-        const accent = await colourOf(page, '--accent');
-        expect(await rows.filter({ hasText: LONG }).evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(accent);
+        await expectPick(page, rows.filter({ hasText: LONG }), rows.first());
+        await expectWrapped(rows.filter({ hasText: LONG }));
         expect(await titleColour(sheet)).toBe(await colourOf(page, '--ink'));
         await expect(sheet.locator('.button-primary')).toHaveCount(1);
         await drawn(page, '97-G27', size.width, scheme);
@@ -242,4 +280,37 @@ for (const size of SIZES) {
         await drawn(page, '97-G28-sent', size.width, scheme);
       });    });
   }
+}
+
+// Purpose (#2325): at 375 px with Larger text a 52-letter name still wraps beside its circle, the second line stands
+// under its name, and nothing is cut.
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`the row to pick (375 px, Larger text, ${scheme})`, () => {
+    test.use({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' });
+    test('a long name and a second line', async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
+      const list = await openWreck(page, scheme);
+      await list.getByRole('button', { name: 'Give bronze ring' }).click();
+      const rows = page.getByRole('dialog', { name: 'Give the bronze ring' }).getByRole('radio');
+      await rows.filter({ hasText: LONG }).click();
+      await expectPick(page, rows.filter({ hasText: LONG }), rows.first());
+      await expectWrapped(rows.filter({ hasText: LONG }));
+      // The rows go on under the foot, and their shadows do not show beside it: the strip at its left is the same
+      // picture with the shadows and without them.
+      const foot = (await page.getByRole('dialog', { name: 'Give the bronze ring' }).locator('.dialog__actions').boundingBox())!;
+      const beside = () => page.screenshot({ clip: { x: foot.x - 12, y: foot.y + 2, width: 12, height: foot.height - 2 } });
+      const shown = await beside();
+      const off = await page.addStyleTag({ content: '.person-row { box-shadow: none !important; }' });
+      expect(shown.equals(await beside())).toBe(true);
+      await off.evaluate((el) => (el as unknown as HTMLElement).remove());
+      const hired = rows.filter({ has: page.locator('.person-row__line') });
+      const name = (await hired.locator('.person-row__name').boundingBox())!;
+      const line = (await hired.locator('.person-row__line').boundingBox())!;
+      expect(line.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+      await drawn(page, '105-6P-larger', 375, scheme);
+      await page.getByRole('dialog', { name: 'Give the bronze ring' }).evaluate((card) => card.scrollTo({ top: card.scrollHeight }));
+      await expect(hired).toBeInViewport({ ratio: 1 });
+      await drawn(page, '105-6P-larger-end', 375, scheme);
+    });
+  });
 }

@@ -263,7 +263,7 @@ const Cards = ({ children }: { children: ReactNode }) => <div className="hooks-s
 function Card({ row, icon, title, lines, onOpen }: { row: string; icon: 'stabbed-note' | 'beer-stein'; title: string; lines: readonly string[]; onOpen: () => void }) {
   return (
     <div data-row={row}>
-      <OpenCard icon={icon} className="hooks-sheet__card" title={title} summary={lines.join('\n')} label={[title, ...lines].join(', ')} onOpen={onOpen} />
+      <OpenCard icon={icon} className="hooks-sheet__card tile-surface" title={title} summary={lines.join('\n')} label={[title, ...lines].join(', ')} onOpen={onOpen} />
     </div>
   );
 }

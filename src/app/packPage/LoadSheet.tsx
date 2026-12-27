@@ -43,7 +43,7 @@ function Level({ tier, mine }: { tier: Tier; mine: boolean }) {
   const speed = turnAndRound(tier.movement);
   const figure = (n: number) => [num(n), speed?.unit].filter(Boolean).join(' ');
   return (
-    <li className={mine ? 'load-level load-level--mine' : 'load-level'}>
+    <li className={mine ? 'tile-surface load-level load-level--mine' : 'tile-surface load-level'}>
       {tier.label && <b className="load-level__name">{tier.label}</b>} <span className="load-level__limit">up to {num(tier.max)}</span>{' '}
       {mine && <span className="visually-hidden">, yours, </span>}
       {speed ? (
@@ -197,7 +197,7 @@ export function LoadSheet({
           </div>
         )}
         {rows.length > 0 ? (
-          <ul className={acts ? 'load-things load-things--acts' : 'load-things'} aria-label="What you carry, heaviest first" ref={list} tabIndex={0} data-scroll-stop="">
+          <ul className={acts ? 'tile-surface load-things load-things--acts' : 'tile-surface load-things'} aria-label="What you carry, heaviest first" ref={list} tabIndex={0} data-scroll-stop="">
             {rows.map((row) => (
               <li key={row.kind === 'thing' ? row.line.id : row.kind}>{rowOf(row)}</li>
             ))}

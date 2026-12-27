@@ -1,5 +1,5 @@
 // Finds a screen's own copy of a shared part in the stylesheets (docs/06, "The standard look"; #2307): a raised tile,
-// a pop-up's foot, an old typeface and a line between rows. Each part has one home; today's copies are on a known
+// a pop-up's foot, an old typeface, a line between rows, a section heading, a small name and an error line. Each part has one home; today's copies are on a known
 // list (partCopies.known.ts) that only gets shorter. Pure, so a test can run it over every CSS file. A new kind is one
 // entry in PARTS.
 
@@ -23,9 +23,9 @@ const uses = (rule: StyleRule, pattern: RegExp) => rule.declarations.some((d) =>
 
 const PARTS = {
   tile: {
-    homes: ['/src/ui/RaisedTile.css', TOKENS],
+    homes: ['/src/ui/tileSurface.css', TOKENS],
     isCopy: (rule) => uses(rule, /var\(\s*--shadow-tile\b/),
-    says: 'draws its own raised tile; use the shared one (src/ui/RaisedTile.css)',
+    says: 'draws its own raised tile; give it the class tile-surface (src/ui/tileSurface.css)',
   },
   foot: {
     homes: ['/src/ui/Dialog.css'],
@@ -47,6 +47,28 @@ const PARTS = {
           /^(border|--)/.test(property) && (/(?<![\w-])(dotted|double)(?![\w-])/.test(value) || (/var\(\s*--(divider|row-rule)\b/.test(value) && !/(?<![\w-])solid(?![\w-])/.test(value))),
       ),
     says: 'draws a dotted or double line; a line between rows is thin and solid, in --rule',
+  },
+  heading: {
+    homes: ['/src/ui/SectionHeading.css'],
+    // 20 px and bold is also a button's or a row's name, so the selector must name a heading.
+    isCopy: (rule) =>
+      /(?<![\w.#-])h[2-6]\b|(?:head|heading|subhead|title)\b/.test(rule.selector) &&
+      rule.declarations.some((d) => d.property === 'font-size' && /--text-(20|label|item)\b/.test(d.value)) &&
+      rule.declarations.some((d) => d.property === 'font-weight' && /--weight-|\bbold\b|[6-9]00/.test(d.value)),
+    says: 'draws its own section heading; use SectionHeading (src/ui/SectionHeading.tsx)',
+  },
+  'small name': {
+    homes: ['/src/ui/SmallName.css', TOKENS],
+    isCopy: (rule) => uses(rule, /--font-book-descriptor\b/) || rule.declarations.some((d) => /^font(-variant(-caps)?)?$/.test(d.property) && /small-caps/.test(d.value)),
+    says: 'draws its own small name; use SmallName (src/ui/SmallName.tsx)',
+  },
+  error: {
+    homes: ['/src/ui/ErrorLine.css'],
+    // The band is its line at the left; a rule may still place the shared line in a row (flex, margin).
+    isCopy: (rule) =>
+      rule.declarations.some((d) => /^border-(left|inline-start)(-color)?$/.test(d.property) && /--warning\b/.test(d.value)) ||
+      (/\.(form-error|error-line)\b/.test(rule.selector) && rule.declarations.some((d) => /^(border|background|color|font|padding)/.test(d.property))),
+    says: "draws its own error line; use ErrorLine (src/ui/ErrorLine.tsx), or the warning sign where it is no error",
   },
 } satisfies Record<string, Part>;
 

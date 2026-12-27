@@ -86,7 +86,7 @@ describe('the level tile’s four states (#1842)', () => {
   it('is quiet one point under, and opens Experience', async () => {
     const user = show({ xp: 6399 });
     expect(button().getAttribute('aria-label')).toBe('Wren, Lantern Warden, level 3, 6,399 of 6,400 experience: open Experience');
-    expect(button().className).toBe('level-tile level-tile--quiet');
+    expect(button().className).toBe('tile-surface level-tile level-tile--quiet');
     expect(tile().querySelector('.level-tile__bar')).not.toBeNull();
     expect(screen.getByText('Nothing behind the banner')).toBeTruthy();
     await user.click(button());

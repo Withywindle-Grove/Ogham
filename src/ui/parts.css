@@ -1269,13 +1269,17 @@
   min-height: var(--tap);
   margin-block: var(--space-3);
   padding: var(--space-3);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--surface);
   color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* Its box, unless the card is a raised tile (`tile-surface`, tileSurface.css; #2325). */
+.open-card:not(.tile-surface) {
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
 .open-card__text {
@@ -1328,6 +1332,9 @@
 .open-card.open-card--icon {
   display: flex;
   margin-block: 0;
+}
+
+.open-card.open-card--icon:not(.tile-surface) {
   border-color: var(--control);
   background: var(--sheet);
 }

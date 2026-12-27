@@ -98,7 +98,7 @@ export function ItemDraw({
             const words = rowWords(row, table.die);
             return (
               <li key={row.at}>
-                <button type="button" className="item-draw__row" onClick={() => go(row)}>
+                <button type="button" className="tile-surface item-draw__row" onClick={() => go(row)}>
                   <b>{words.name}</b> {words.small && <span className="item-draw__small">{words.small}</span>}
                 </button>
               </li>

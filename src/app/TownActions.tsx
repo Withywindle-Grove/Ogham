@@ -34,6 +34,7 @@ import { loadRequests, sendRequest, type Request } from '../modules/requests/req
 import { askFor, chooseStay, currentStay, type BuyPrompt, loadStatusChanges, morningOf, overnightLines, stayFor, type StatusChange } from '../modules/requests/townRequests.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { HowMany } from '../ui/LimitStepper.tsx';
 import { OptionRow } from '../ui/parts.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
@@ -367,7 +368,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
     <Dialog label="Sell…" onClose={onClose}>
       <h3 className="label">What you sell</h3>
       {lines === null && <p className="place-card__hint">Loading your pack…</p>}
-      {lines === 'error' && <p className="form-error">Couldn't load your pack. Check your connection and try again.</p>}
+      {lines === 'error' && <ErrorLine>Couldn't load your pack. Check your connection and try again.</ErrorLine>}
       {lines !== null && lines !== 'error' && lines.length === 0 && <p className="place-card__hint">Your pack is empty.</p>}
       {lines !== null && lines !== 'error' && (
         <div role="radiogroup" aria-label="What you sell">

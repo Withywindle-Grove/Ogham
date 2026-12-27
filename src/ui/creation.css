@@ -546,6 +546,11 @@ body:has(.creation-step__bar--app) .top-row {
     flex: none;
   }
 
+  /* The quiet pair stays on one row at 375 px (22-G1): 12 px at the sides, as WebKit's wider words need. */
+  .creation-step__foot--stacked .creation-step__quiet > .button-secondary {
+    padding-inline: var(--space-3);
+  }
+
   /* The lone accent keeps its own width at the right (ft-1, 22-G1), not the phone's full-width accent. */
   .creation-step__foot--stacked .creation-step__next {
     inline-size: auto;

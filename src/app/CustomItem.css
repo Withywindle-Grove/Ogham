@@ -40,9 +40,6 @@
 /* The panel: one row for each figure, a hair rule between. */
 .custom-item__panel {
   padding-inline: var(--space-2);
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
 }
 
 .custom-item__row {

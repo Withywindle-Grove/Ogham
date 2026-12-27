@@ -17,10 +17,10 @@ export function LoadMover({ icon, name, state = '', amount, onOpen }: { icon: Pa
     </>
   );
   return onOpen ? (
-    <button type="button" className="load-mover" aria-haspopup="dialog" onClick={onOpen}>
+    <button type="button" className="tile-surface load-mover" aria-haspopup="dialog" onClick={onOpen}>
       {inside}
     </button>
   ) : (
-    <div className="load-mover">{inside}</div>
+    <div className="tile-surface load-mover">{inside}</div>
   );
 }

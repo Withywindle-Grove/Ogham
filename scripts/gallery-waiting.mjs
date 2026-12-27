@@ -5,6 +5,7 @@
 
 /** Section id to its reason. */
 export const WAITING = {
+  'text-parts': 'new in #2324; #2326 draws the pictures of all the shared parts once',
 };
 
 /** The four views each gallery section is drawn in. */

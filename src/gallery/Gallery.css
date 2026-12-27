@@ -454,3 +454,40 @@
   inline-size: 124px;
   block-size: auto;
 }
+
+/* The heading, the small name and the error line (105-5): two columns on a tablet, one on a phone. The tile's face is
+   the shared one (`.tile-surface`, #2308). */
+.gallery__text-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+  padding: var(--space-5);
+  background: var(--page);
+}
+
+.gallery__text-switches {
+  display: grid;
+  margin-block-start: var(--space-4);
+}
+
+.gallery__text-switches > .switch + .switch {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.gallery__text-tile {
+  padding: var(--space-3);
+}
+
+.gallery__text-figure {
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
+}
+
+@media (max-width: 599px) {
+  .gallery__text-parts {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+}
