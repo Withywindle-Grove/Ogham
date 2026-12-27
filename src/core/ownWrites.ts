@@ -10,8 +10,15 @@ const KEPT = 500;
 const own = new Set<string>();
 const listeners = new Set<(requestId?: string) => void>();
 
+/** How long after a logged command starts, or answers, a change of the campaign may still be its own (ms). */
+export const OWN_WRITE_LATELY = 5000;
+let newest = -Infinity;
+/** Whether this device wrote just now: the person waits for what their own tap changed (#2318; storeFirst.ts). */
+export const wroteLately = (): boolean => Math.abs(Date.now() - newest) < OWN_WRITE_LATELY;
+
 /** A logged command starts under this request id. */
 export function noteOwnRequest(requestId: string): void {
+  newest = Date.now();
   own.delete(requestId);
   own.add(requestId);
   if (own.size > KEPT) own.delete(own.values().next().value!);
@@ -32,6 +39,7 @@ export function isOwnRequest(requestId: unknown): boolean {
 
 /** A logged command has answered (done or failed): what it changed is in the database now. */
 export function ownWriteDone(requestId?: string): void {
+  newest = Date.now();
   for (const listener of [...listeners]) listener(requestId);
 }
 

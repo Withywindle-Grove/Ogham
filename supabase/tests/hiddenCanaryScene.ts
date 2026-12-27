@@ -96,7 +96,11 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
     what: 'the name for players of a visited place, told as where a hook was sent (#1658)',
     told: ['A', 'B'],
     tells: 'function visited_place_names',
-    by: ['visited_place_names', 'place_card_for_players'].flatMap((read) => [`function ${read}`, `function scene_for_players, part ${read}`]),
+    by: [
+      ...['visited_place_names', 'place_card_for_players'].flatMap((read) => [`function ${read}`, `function scene_for_players, part ${read}`]),
+      'function scene_now_for_players, part place_card_for_players', // The players' two small reads (#2318, #2336).
+      'function scene_ways_for_players, part visited_place_names',
+    ],
     gm: 'table places, column players_name',
   },
   // The pack keeps for the GM which place the loft sits in; a rule of that place caught somebody there, once undone and

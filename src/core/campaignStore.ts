@@ -10,6 +10,8 @@
 //   - Ticks settle for a moment (TICK_SETTLE) before they read, so a command of several requests, a tick each, reads
 //     once (the spec's "the settle"). One read at a time per screen: ticks during a read make one more read, not one per
 //     tick; a tick the last answer already covers (its number is the answer's or lower) makes none.
+//   - A slice whose reader has small reads (`first`; the players' Scene) sends one for a change, and the whole read later
+//     or not at all (#2318, #2336; storeFirst.ts).
 //   - A refused read (no right) empties the screen; no answer (an error, a cut connection) keeps the last content and
 //     marks it failed. A read with no answer is sent again by itself after a wait, three times at most; a change heard
 //     while it was out waits with it (#2317; storeAskAgain.ts). A read asked for by a tap, Try again or a wake is sent at once.
@@ -31,40 +33,21 @@ import { AskAgain } from './storeAskAgain.ts';
 import { CopyKeeper } from './storeCopy.ts';
 import { listenToCampaign } from './storeTicks.ts';
 import { NOT_HELD, Predictions, ReadWaits, type HeldPrediction, type ReadAnswer, type StorePrediction } from './storeHeld.ts';
-import type { Slice } from './storeSlice.ts';
+import { CatchingUp } from './storeCatchingUp.ts';
+import { FirstReads } from './storeFirst.ts';
+import { UNREAD, type ScreenState, type Slice, type StoreAnswer, type StoreReader } from './storeSlice.ts';
 import type { Db } from './supabase.ts';
 import { forgetTapsOf } from './tapUndo.ts';
 
-/** A read's answer: the value, its tick and what the device copy keeps when not the value; 'refused'; null (none). */
-export type StoreAnswer<T> = { value: T; tick: number; kept?: unknown } | 'refused' | null;
-
-/** A screen's read function, under the reader's own rights; `fromKept` makes its value again from a copy's `kept`. */
-export type StoreReader<T> = ((db: Db, campaignId: string) => Promise<StoreAnswer<T>>) & { fromKept?: (kept: unknown, campaignId: string) => T | null };
-
-/** What a screen shows of its slice. The same object until the slice changes (useSyncExternalStore's snapshot). */
-export interface ScreenState<T> {
-  /** 'unread' before the first answer (and after a clear); 'read' while it holds content; 'refused' once emptied. */
-  status: 'unread' | 'read' | 'refused';
-  value: T | null;
-  /** The newest read got no answer: `value`, if any, is the last one read. */
-  failed: boolean;
-}
+export { CATCHING_UP_AFTER } from './storeCatchingUp.ts';
+export type { ScreenState, StoreAnswer, StoreReader } from './storeSlice.ts';
 
 /** How long the first of a burst of ticks waits for the others before the screens read (ms): from that first tick, never pushed back. */
 export const TICK_SETTLE = 150;
 
-/** How long a read with last content on screen is out before the screen says it is catching up (ms; pst-3, ⚑ 12). */
-export const CATCHING_UP_AFTER = 1000;
-
-const UNREAD: ScreenState<never> = Object.freeze({ status: 'unread', value: null, failed: false });
-
 export class CampaignStore {
   private readonly slices = new Map<string, Slice>();
-  /**
-   * Told when a screen starts or stops catching up, or a read of it gets no answer, by screen (kept apart from the
-   * slices: watching shows nothing).
-   */
-  private readonly waiters = new Map<string, Set<() => void>>();
+  private readonly catching = new CatchingUp();
   /** Who looks at a slice's content without showing it (`watchShown`). */
   private readonly lookers = new Map<string, Set<() => void>>();
   private shown = 0;
@@ -100,6 +83,7 @@ export class CampaignStore {
       if (slice.listeners.size === 0) {
         slice.stale = true;
         slice.askAgain.startAnew();
+        slice.first.stop();
       }
       this.shown -= 1;
       if (this.shown === 0) this.quiet();
@@ -167,9 +151,7 @@ export class CampaignStore {
    * show the screen (no read). Gives back the function that stops it.
    */
   watchReads(screen: string, listener: () => void): () => void {
-    const waiters = this.waiters.get(screen) ?? new Set<() => void>();
-    this.waiters.set(screen, waiters.add(listener));
-    return () => void waiters.delete(listener);
+    return this.catching.watch(screen, listener);
   }
 
   /**
@@ -199,10 +181,11 @@ export class CampaignStore {
       slice.reading = false;
       slice.again = null;
       slice.askAgain.startAnew();
+      slice.first.stop();
       slice.tick = -1;
       slice.held.clear();
       slice.afters.clear();
-      this.caughtUp(slice);
+      this.catching.over(slice);
       this.set(slice, UNREAD);
     }
   }
@@ -210,7 +193,7 @@ export class CampaignStore {
   private slice(screen: string, reader: StoreReader<unknown>): Slice {
     let slice = this.slices.get(screen);
     if (!slice) {
-      const made: Slice = { screen, reader, state: UNREAD, listeners: new Set(), tick: -1, reading: false, wakeRead: false, again: null, againAtOnce: false, askAgain: new AskAgain(() => this.read(made, false, true)), stale: false, catchingUp: false, slowTimer: null, noAnswerAt: 0, held: new Predictions(() => this.set(made)), shown: UNREAD, answeredSeq: 0, afters: new ReadWaits(), fromCopy: false };
+      const made: Slice = { screen, reader, state: UNREAD, listeners: new Set(), tick: -1, reading: false, wakeRead: false, again: null, againAtOnce: false, askAgain: new AskAgain(() => this.read(made, false, true)), first: this.firstReads(() => made, reader), stale: false, catchingUp: false, slowTimer: null, noAnswerAt: 0, held: new Predictions(() => this.set(made)), shown: UNREAD, answeredSeq: 0, dropped: 0, afters: new ReadWaits(), fromCopy: false };
       slice = made;
       this.slices.set(screen, slice);
       this.startFromCopy(slice);
@@ -225,7 +208,7 @@ export class CampaignStore {
     slice.fromCopy = true;
     this.set(slice, { status: 'read', value: copied, failed: slice.state.failed });
     // A read already out counts its second from now, as over any last content (pst-3).
-    if (slice.reading) this.waiting(slice);
+    if (slice.reading) this.catching.waiting(slice);
   }
 
   /** The slice's last content (unchanged by default) and what it shows, the predictions made; its screens are told of a change. */
@@ -240,6 +223,7 @@ export class CampaignStore {
 
   /** A read is wanted, for a change up to tick `upTo` (Infinity: any), or `asked` by a person, or by a `wake`: the device came back. */
   private request(slice: Slice, upTo: number, why: 'change' | 'asked' | 'wake' = 'change') {
+    if (why === 'change' && slice.first.takes(upTo)) return;
     if (slice.reading) {
       if (why === 'wake' && slice.wakeRead) return;
       slice.againAtOnce ||= why !== 'change';
@@ -250,33 +234,45 @@ export class CampaignStore {
     this.read(slice, why === 'wake');
   }
 
-  /** The read just sent: with last content on screen, a second starts counting, unless one already counts (pst-3). */
-  private waiting(slice: Slice) {
-    if (slice.state.status !== 'read' || slice.slowTimer !== null || slice.catchingUp) return;
-    slice.slowTimer = setTimeout(() => {
-      slice.slowTimer = null;
-      slice.catchingUp = true;
-      this.tellWaiters(slice);
-    }, CATCHING_UP_AFTER);
+  /** The small reads of a slice (storeFirst.ts), and what they do to it. */
+  private firstReads(of: () => Slice, reader: StoreReader<unknown>): FirstReads {
+    return new FirstReads(reader.first, this.db, this.campaignId, {
+      wholeOut: () => of().reading,
+      tapWaits: () => of().held.any || of().afters.any,
+      readWhole: () => this.read(of(), false),
+      out: (out) => (out ? this.catching.waiting(of()) : this.catching.over(of())),
+      refused: () => {
+        // A whole read still out was sent before the refusal: its answer is dropped, and who waits for it is told.
+        const slice = of();
+        [slice.dropped, slice.answeredSeq, slice.reading, slice.again] = [this.reads, this.reads, false, null];
+        this.catching.over(slice);
+        this.emptied(slice);
+        slice.afters.answered(this.reads + 1, 'refused');
+      },
+      show: (value) => this.set(of(), { ...of().state, value }),
+      complete: (answer) => {
+        const slice = of();
+        slice.tick = answer.tick;
+        slice.askAgain.startAnew();
+        this.set(slice, { status: 'read', value: answer.value, failed: false });
+        this.copy.answered(slice.screen, answer, () => slice.state.value === answer.value);
+      },
+    });
   }
 
-  /** No read out any more: the second stops, and a screen that was catching up is not any more. */
-  private caughtUp(slice: Slice) {
-    if (slice.slowTimer !== null) clearTimeout(slice.slowTimer);
-    slice.slowTimer = null;
-    if (!slice.catchingUp) return;
-    slice.catchingUp = false;
-    this.tellWaiters(slice);
-  }
-
-  private tellWaiters(slice: Slice) {
-    for (const waiter of [...(this.waiters.get(slice.screen) ?? [])]) waiter();
+  /** Refused: the screen and the device copy are emptied. */
+  private emptied(slice: Slice) {
+    slice.tick = -1;
+    slice.first.stop();
+    this.copy.refused();
+    this.set(slice, { status: 'refused', value: null, failed: false });
   }
 
   /** Sends the read; `byItself`: again, after one that got no answer (any other read starts those waits anew). */
   private read(slice: Slice, wake: boolean, byItself = false) {
     if (!byItself) slice.askAgain.startAnew();
-    this.waiting(slice);
+    slice.first.wholeSent();
+    this.catching.waiting(slice);
     slice.reading = true;
     slice.wakeRead = wake;
     slice.again = null;
@@ -293,23 +289,22 @@ export class CampaignStore {
     void sent
       .catch(() => null)
       .then((answer) => {
-        if (generation !== this.generation) return;
+        if (generation !== this.generation || seq <= slice.dropped) return;
         slice.reading = false;
         slice.answeredSeq = Math.max(slice.answeredSeq, seq);
         if (answer !== null && slice.listeners.size > 0) slice.stale = false;
         if (answer !== null) slice.fromCopy = false;
         if (answer === 'refused') {
-          slice.tick = -1;
-          this.copy.refused();
-          this.set(slice, { status: 'refused', value: null, failed: false });
+          this.emptied(slice);
         } else if (answer === null) {
           slice.noAnswerAt = Date.now();
           if (!slice.state.failed) this.set(slice, { ...slice.state, failed: true });
-          this.tellWaiters(slice);
+          this.catching.tell(slice);
         } else {
           slice.tick = answer.tick;
           slice.held.answered(seq);
-          this.set(slice, { status: 'read', value: answer.value, failed: false });
+          // A small answer newer than this one stays over it.
+          this.set(slice, { status: 'read', value: slice.first.over(answer), failed: false });
           // Only an answer, if still the slice's own state when written (never `shown`, the taps' predictions).
           this.copy.answered(slice.screen, answer, () => slice.state.value === answer.value && !slice.fromCopy);
         }
@@ -318,13 +313,14 @@ export class CampaignStore {
         slice.again = null;
         // No answer or a refusal ends the wait (the Error line or the emptied screen takes over); a read that follows
         // an answer at once carries its second on; with none, it ends.
-        if (answer === null || answer === 'refused') this.caughtUp(slice);
+        if (answer === null || answer === 'refused') this.catching.over(slice);
         if (answer !== null) slice.askAgain.startAnew();
         if (slice.listeners.size > 0) {
-          if (answer === null && !slice.againAtOnce) slice.askAgain.noAnswer(again !== null);
+          if (answer === null && !slice.againAtOnce) slice.askAgain.noAnswer(again !== null || slice.first.ahead);
           else if (again !== null) this.request(slice, again);
+          if (answer !== null && !slice.reading) slice.first.next();
         }
-        if (!slice.reading) this.caughtUp(slice);
+        if (!slice.reading) this.catching.over(slice);
       });
   }
 

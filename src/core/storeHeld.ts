@@ -48,6 +48,11 @@ export class Predictions {
     this.changed = changed;
   }
 
+  /** Whether a tap's change is shown and not yet read. */
+  get any(): boolean {
+    return this.held.length > 0;
+  }
+
   /** A tap's prediction; `readsSent` gives the store's count of reads sent, read when it is kept. */
   add(apply: StorePrediction, readsSent: () => number): HeldPrediction {
     const held: Held = { apply, keptUntil: null };
@@ -86,6 +91,11 @@ export class ReadWaits {
   private waits: { after: number; done: (read: ReadAnswer | null) => void }[] = [];
   /** The number of the slice's newest read sent (0: none). */
   lastSent = 0;
+
+  /** Whether somebody waits for a read. */
+  get any(): boolean {
+    return this.waits.length > 0;
+  }
 
   /** Read number `seq` of the slice was sent. */
   sent(seq: number) {
