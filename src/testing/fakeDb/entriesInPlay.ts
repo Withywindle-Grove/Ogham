@@ -9,7 +9,7 @@ import { replacesOf } from './library.ts';
 
 // mirrors: private.choices_in_play from 20261226021631_ways_2086_switched_off.sql
 // mirrors: private.spec_in_play from 20261226021631_ways_2086_switched_off.sql
-// mirrors: private.entry_in_play from 20261226021631_ways_2086_switched_off.sql
+// mirrors: private.entry_in_play from 20270102000005_speed_2310_players_scene_plans.sql
 
 type Row = Record<string, unknown>;
 
