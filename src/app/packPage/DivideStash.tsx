@@ -170,7 +170,7 @@ export function DivideStash({
         </p>
       )}
       {ready && lines.length > 0 && (
-        <ul className="divide-stash__things" aria-label="Things">
+        <ul className="tile-surface divide-stash__things" aria-label="Things">
           {lines.map((line) => {
             const name = shownName(line.name);
             const icon = itemKindIcon(line, { rules: setting.encumbrance, typeHidden: typeHidden(line, gm) });

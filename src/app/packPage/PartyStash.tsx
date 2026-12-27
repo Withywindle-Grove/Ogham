@@ -250,7 +250,7 @@ export function PartyStash({
       {/* On a phone a take's toast stands over the pop-up, not on its rows. */}
       <div className="party-stash" data-toast-above>
         {(coins || coin.failed || places.loose.length > 0 || empty) && (
-          <section className="pack-place" aria-label="Loose in the stash">
+          <section className="tile-surface pack-place" aria-label="Loose in the stash">
             {coin.failed && !coins && (
               <p className="party-stash__none">
                 <WarningLine>The stash’s coin couldn’t be read.</WarningLine>

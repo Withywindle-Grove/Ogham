@@ -241,7 +241,7 @@ function WeaponRolls({ rolls, figure }: { rolls: readonly AttackRoll[]; figure: 
       {rolls.map((roll, n) => {
         const face = rollFace(roll);
         return (
-          <section key={n} className="item-popup__roll" aria-label={roll.line}>
+          <section key={n} className="tile-surface item-popup__roll" aria-label={roll.line}>
             <p className="item-popup__figure">
               <b>{face.figure}</b> {face.label}
             </p>

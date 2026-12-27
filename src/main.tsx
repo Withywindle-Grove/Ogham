@@ -4,6 +4,7 @@ import './ui/fonts.css';
 import './ui/tokens.css';
 import './ui/base.css';
 import './ui/buttons.css';
+import './ui/tileSurface.css';
 import { applyTextSize, getTextSize } from './ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from './ui/theme.ts';
 import { App } from './app/App.tsx';

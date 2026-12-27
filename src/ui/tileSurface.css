@@ -1,0 +1,10 @@
+/* The raised tile's surface, in one place (docs/06, The standard look, Page; std-3, std-13; #2308): a tile that opens
+   something and a tile that only holds rows. The class is on the element itself, beside the part's own, and gives it no
+   role and no focus. `:where` keeps it weaker than every class, so a part's own edge, corner or fill wins whatever order
+   the stylesheets load in. Loaded with the app's base sheets, never by a part. */
+:where(.tile-surface, .raised-tile) {
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+}

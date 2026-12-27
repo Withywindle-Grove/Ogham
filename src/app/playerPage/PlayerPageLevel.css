@@ -18,10 +18,6 @@
   inline-size: 100%;
   min-block-size: var(--tap);
   padding: var(--space-3);
-  border: 0;
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
   color: var(--ink);
   font: inherit;
   font-family: var(--font-book-text);

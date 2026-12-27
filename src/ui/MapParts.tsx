@@ -315,7 +315,7 @@ export function MapTile({ source, onOpen, opens = 'show the map whole', onRetry,
       {shown === 'failed' ? (
         <MapWait load="failed" onRetry={retry} failedNote={failedNote} />
       ) : (
-        <button type="button" className="map-tile__open" aria-label={`${source.alt}: ${opens}`} onClick={onOpen}>
+        <button type="button" className="tile-surface map-tile__open" aria-label={`${source.alt}: ${opens}`} onClick={onOpen}>
           {source.src !== null && <img key={attempt} className="map-tile__picture" src={source.src} alt="" draggable={false} data-ready={shown === 'ready' ? '' : undefined} onLoad={() => setLoad('ready')} onError={() => setLoad('failed')} />}
         </button>
       )}

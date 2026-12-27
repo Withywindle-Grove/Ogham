@@ -202,7 +202,7 @@ export function PackAdd({
         </div>
       }
     >
-      <div className="pack-place pack-add__list" role={found.length === 0 ? 'status' : undefined}>
+      <div className="tile-surface pack-place pack-add__list" role={found.length === 0 ? 'status' : undefined}>
         {list}
       </div>
       {/* A pop-up over this one keeps its own form (the sheet's scope ends here). */}
