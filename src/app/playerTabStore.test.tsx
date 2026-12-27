@@ -9,10 +9,10 @@
 //      waiting Max HP change, and the player gets the new Max HP in place (no toast: table 92-T).
 //   3. The GM's own screen never reads the Player tab's store (⚑ 17).
 //   4. A refused Player tab read is the screen's one error with Try again (C11, ⚑ 6), and Try again opens it.
-// Perf P3f (#759; the Scene's casting status and the log view's party):
+// Perf P3f (#759; the Scene's casting status):
 //   5. A player's Scene, opened from a quiet Player tab, sends no `actors`, `members`, `companies` or
 //      `character_alignments` request of its own: the casting status takes the character the screen already holds as
-//      its sheet, and the "Recently" lines read no party.
+//      its sheet, and it shows no log lines (#2312).
 //   6. The casting status shows and hides as before: with a coat on that stops the class's casting, its ring is on the
 //      Player tab, still after the Scene and the Pack; never on the Scene; and with a class the coat does not stop, none.
 //   7. With the screen's character (as the store's host gives it) as its sheet, the casting status is the same as with

@@ -365,10 +365,12 @@ describe('The travel card (M5b step 1)', () => {
     await user.click((await card()).getByRole('button', { name: 'Force march' }));
     await waitFor(() => expect(rowOf()).toMatchObject({ total: 13, forced: 1 }));
     expect(world.tables.events.find((e) => e.type === 'travel.forceMarch')).toMatchObject({ audience: 'group', group_number: 1, group_user_ids: [sam] });
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Recently' }).textContent).toContain('You forced the march with the party: +4 points, rest due this evening.'));
     await user.click(await toastUndo('Forced march, +4 points, rest due this evening'));
     await waitFor(() => expect(rowOf()).toMatchObject({ total: 9, forced: 0 }));
     expect(await (await card()).findByRole('button', { name: /^Strides 9 of 9/ })).toBeTruthy();
+    await openLog(user);
+    const log = within(await screen.findByRole('dialog', { name: 'Log' }));
+    expect(await log.findByRole('button', { name: /^You forced the march with the party: \+4 points, rest due this evening\./ })).toBeTruthy();
   });
 
   // Purpose (fm-1): from the log line, the same Undo; once the GM has spent the march's points the database refuses,

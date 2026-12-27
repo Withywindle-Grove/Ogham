@@ -74,7 +74,7 @@ for (const size of [
       await expect(page.locator('.players-page').getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile/);
       await expect(page.locator('.players-page').getByRole('button', { name: /^Caller:|^No caller/ })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
-      // No Recently log lines in the view of Sam's Scene (⚑ 52, ruled 2026-11-24).
+      // No Recently log lines in the view of Sam's Scene (⚑ 52, ruled 2026-11-24), as on every Scene (#2312).
       await expect(page.getByRole('region', { name: 'Recently' })).toHaveCount(0);
       // The Scene's header holds the time and no name (97-P3, #1670); the line under it still says whose Scene it is.
       await expect(page.locator('.top-row').first().locator('.scene-bar__date')).toBeVisible();
