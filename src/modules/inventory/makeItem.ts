@@ -106,11 +106,13 @@ function valueIn({ coin, worth }: ValueCoin, value: unknown): string {
 export const namedQualities = (rulesSets: readonly Record<string, unknown>[]): string[] => offeredQualities(rulesSets).map((q) => plainLinks(q.name));
 
 const ROLLED = ['melee', 'missile', TWO_HANDED.toLowerCase()];
-/** Whether a quality is the setting's or one the rolls read; figures may follow its name ("Missile (30/60/90)"), but no words. */
+/** What may follow a listed name: its ranges in brackets, "(30/60/90)" or "(5’–10’)". A bonus, "+3", is a person's own words. */
+const RANGES = /^ \(\d[\d\s/'’′–-]*\)$/;
+/** Whether a quality is the setting's or one the rolls read, alone or with its ranges ("Missile (30/60/90)"). */
 function isNamed(quality: string, named: readonly string[]): boolean {
   const names = [...ROLLED, ...named.map((n) => n.toLowerCase())];
   const said = quality.toLowerCase();
-  return names.some((n) => said === n || (said.startsWith(`${n} `) && !/\p{L}/u.test(said.slice(n.length))));
+  return names.some((n) => said === n || (said.startsWith(n) && RANGES.test(said.slice(n.length))));
 }
 
 /** The most qualities one made thing has. */

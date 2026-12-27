@@ -8,8 +8,10 @@
 --      edit or an Update had changed since the tell stayed, for the item's players to read (hard rule 5). A mark that a person put
 --      on the thing stays now, also when it is the same as one of the entry's.
 --   3. Replaces private.move_split_figures (#2208): an Update taken back also takes back the figures of a block that the pack keeps
---      for the GM (`gmOnly`). It read only the visible part of the old entry. Adds the trigger note_hidden_figures on
---      public.library_entry_secrets, which keeps the old hidden block for the rest of the statement.
+--      for the GM (`gmOnly`). It read only the visible part of the old entry. Adds private.note_hidden_figures and its three
+--      triggers on public.library_entry_secrets, which keep the old hidden block for the rest of the statement.
+--      Replaces private.move_line_figures and adds private.held_moves: a figure goes back only to a line that held it before,
+--      so a figure of the GM's in a later version reaches no player (hard rule 5).
 --   4. Replaces private.no_things_for_the_dead: a dead character's line can't be made more of either.
 -- Drops, renames and deletes nothing; changes no row already there. No read rule changes. A modifier that a tell brought before
 -- this migration has no mark, so a hide leaves it on its line: only the test project can hold one.
@@ -17,6 +19,7 @@
 -- builds on: private.with_modifiers from 20261230000150_pack_2229_own_modifiers.sql
 -- builds on: private.guard_conditions from 20261230000150_pack_2229_own_modifiers.sql
 -- builds on: private.move_split_figures from 20261230000100_fix_2208_old_bonus.sql
+-- builds on: private.move_line_figures from 20261230000100_fix_2208_old_bonus.sql
 -- builds on: private.no_things_for_the_dead from 20261230000070_km2_1870_dead_to_stash.sql
 
 -- 1. The modifiers of an item of the lists -----------------------------------------------------------------------------------
@@ -129,22 +132,138 @@ $$;
 -- only the new one. Kept for that statement alone, by the entry's id.
 create function private.note_hidden_figures() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare
-  was jsonb := case when tg_op = 'INSERT' then '{}'::jsonb else private.figure_blocks(old.data) end;
-  now_is jsonb := case when tg_op = 'DELETE' then '{}'::jsonb else private.figure_blocks(new.data) end;
 begin
-  if was #> '{weapon,magicBonus}' is distinct from now_is #> '{weapon,magicBonus}'
-    or was #> '{armour,magicBonus}' is distinct from now_is #> '{armour,magicBonus}' then
-    perform set_config('grimoire.hidden_figures_before',
-      (coalesce(nullif(current_setting('grimoire.hidden_figures_before', true), '')::jsonb, '{}'::jsonb)
-        || jsonb_build_object(coalesce(new.id, old.id)::text, was))::text, true);
-  end if;
+  perform set_config('grimoire.hidden_figures_before',
+    (coalesce(nullif(current_setting('grimoire.hidden_figures_before', true), '')::jsonb, '{}'::jsonb)
+      || jsonb_build_object(coalesce(new.id, old.id)::text,
+        case when tg_op = 'INSERT' then '{}'::jsonb else private.figure_blocks(old.data) end))::text, true);
   return null;
 end;
 $$;
 revoke execute on function private.note_hidden_figures() from public, anon, authenticated;
-create trigger note_hidden_figures after insert or update or delete on public.library_entry_secrets
-  for each row execute function private.note_hidden_figures();
+-- Asked of a changed bonus alone, so an Update of a large pack calls it for no other entry.
+create trigger note_hidden_figures after update on public.library_entry_secrets
+  for each row when (old.data #> '{weapon,magicBonus}' is distinct from new.data #> '{weapon,magicBonus}'
+    or old.data #> '{armour,magicBonus}' is distinct from new.data #> '{armour,magicBonus}') execute function private.note_hidden_figures();
+create trigger note_new_hidden_figures after insert on public.library_entry_secrets
+  for each row when (new.data #> '{weapon,magicBonus}' is not null or new.data #> '{armour,magicBonus}' is not null)
+  execute function private.note_hidden_figures();
+create trigger note_gone_hidden_figures after delete on public.library_entry_secrets
+  for each row when (old.data #> '{weapon,magicBonus}' is not null or old.data #> '{armour,magicBonus}' is not null)
+  execute function private.note_hidden_figures();
+
+-- Of an entry's figures put back, those that this line held before (private.split_figures keeps them for the line and for
+-- each side of its log lines). What the line never held, its player never read: a figure of the GM's in a later version.
+create function private.held_moves(line uuid, moves jsonb) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with held as materialized (
+    select h.blocks from private.split_figures k cross join lateral (values (k.was), (k.became)) h(blocks)
+    where k.row_id = held_moves.line and k.side = 'line'
+    union all
+    select h.blocks from public.events e join private.split_figures k on k.row_id = e.id and k.side in ('before', 'after')
+    cross join lateral (values (k.was), (k.became)) h(blocks)
+    where e.target_id = held_moves.line and e.target_table = 'inventory_lines'
+  )
+  select coalesce(jsonb_agg(m.move), '[]'::jsonb)
+  from jsonb_array_elements(moves) m(move)
+  where exists (select 1 from held h
+    where private.figure_with(h.blocks -> (m.move ->> 'block') -> (m.move ->> 'key'), 0) = private.figure_with(m.move -> 'to', 0));
+$$;
+revoke execute on function private.held_moves(uuid, jsonb) from public, anon, authenticated;
+
+-- As in 20261230000100_fix_2208_old_bonus.sql, but for the figures that go back (`whole` left out): only those the line held.
+create or replace function private.move_line_figures(changes jsonb, everywhere boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform set_config('grimoire.moving_figures', 'on', true);
+  -- The log first, while the lines still say what they are. A log line keeps only the columns that changed, so whether its
+  -- line was unidentified, and what was told, is read from the snapshot, else from the line's history (as in
+  -- 20261226000420_fix_1995_face_charges.sql).
+  with items as materialized (
+    select (c ->> 'pack')::uuid as pack, c ->> 'entry' as entry, c -> 'moves' as moves, c -> 'whole' as whole from jsonb_array_elements(changes) c
+  ), copies as materialized (
+    select l.id, m.moves, i.whole from items i join public.inventory_lines l on l.source_pack_id = i.pack and l.source_entry_id = i.entry
+    cross join lateral (select case when i.whole is null then private.held_moves(l.id, i.moves) else i.moves end as moves) m
+    union
+    -- A line that is gone: its removal, or its making, holds the whole row.
+    select e.target_id, case when i.whole is null then private.held_moves(e.target_id, i.moves) else i.moves end, i.whole
+    from public.events e
+    join items i on i.pack::text = coalesce(e.before, e.after) ->> 'source_pack_id' and i.entry = coalesce(e.before, e.after) ->> 'source_entry_id'
+    where e.target_table = 'inventory_lines' and (e.before is null or e.after is null)
+      and (everywhere or e.campaign_id in (select cp.campaign_id from public.campaign_packs cp join items x on x.pack = cp.pack_id))
+  ), held as materialized (
+    -- `offset 0`: each side is worked out once, here.
+    select e.id, e.seq, e.target_id, e.campaign_id, e.before, e.after, m.before_became, m.after_became, c.whole
+    from copies c join public.events e on e.target_id = c.id and e.target_table = 'inventory_lines'
+    cross join lateral (select private.moved_figures(e.before -> 'item_data', c.moves) as before_became,
+      private.moved_figures(e.after -> 'item_data', c.moves) as after_became offset 0) m
+    where (e.before ? 'item_data' or e.after ? 'item_data')
+      and (m.before_became is distinct from e.before -> 'item_data' or m.after_became is distinct from e.after -> 'item_data')
+  ), state_at as materialized (
+    -- A side that holds a whole row says both itself, so its history is not read.
+    select h.*,
+      case when coalesce(h.before ? 'identified', true) and coalesce(h.after ? 'identified', true) then null else coalesce(
+        (select p.after ->> 'identified' from public.events p where p.campaign_id = h.campaign_id
+          and p.target_table = 'inventory_lines' and p.target_id = h.target_id and p.seq < h.seq and p.after ? 'identified'
+          order by p.seq desc limit 1),
+        (select n.before ->> 'identified' from public.events n where n.campaign_id = h.campaign_id
+          and n.target_table = 'inventory_lines' and n.target_id = h.target_id and n.seq > h.seq and n.before ? 'identified'
+          order by n.seq limit 1),
+        (select l.identified::text from public.inventory_lines l where l.id = h.target_id)) end as identified,
+      case when coalesce(h.before ? 'revealed_fields', true) and coalesce(h.after ? 'revealed_fields', true) then null else coalesce(
+        (select p.after -> 'revealed_fields' from public.events p where p.campaign_id = h.campaign_id
+          and p.target_table = 'inventory_lines' and p.target_id = h.target_id and p.seq < h.seq and p.after ? 'revealed_fields'
+          order by p.seq desc limit 1),
+        (select n.before -> 'revealed_fields' from public.events n where n.campaign_id = h.campaign_id
+          and n.target_table = 'inventory_lines' and n.target_id = h.target_id and n.seq > h.seq and n.before ? 'revealed_fields'
+          order by n.seq limit 1),
+        (select to_jsonb(l.revealed_fields) from public.inventory_lines l where l.id = h.target_id),
+        '[]'::jsonb) end as told
+    from held h
+  ), sides as materialized (
+    select s.id, s.campaign_id, v.side, v.data as was, v.became
+    from state_at s
+    cross join lateral (values
+      ('before', s.before -> 'item_data', s.before_became, coalesce(s.before ->> 'identified', s.identified), coalesce(s.before -> 'revealed_fields', s.told)),
+      ('after', s.after -> 'item_data', s.after_became, coalesce(s.after ->> 'identified', s.identified), coalesce(s.after -> 'revealed_fields', s.told))
+    ) v(side, data, became, identified, told)
+    where v.became is distinct from v.data and v.identified is not null
+      and private.bonus_untold(v.identified = 'true', v.told, v.data, s.whole)
+  ), kept as (
+    insert into private.split_figures as k (row_id, side, campaign_id, was, became)
+    select s.id, s.side, s.campaign_id, private.figure_blocks(s.was), private.figure_blocks(s.became) from sides s
+    on conflict (row_id, side) do update set was = excluded.was, became = excluded.became, created_at = now()
+  )
+  -- realtime-ok: only the log lines of items that were unidentified then and hold such a figure; a listening device reads
+  -- the copy with the plain figure, which is the fix.
+  update public.events e set
+    before = case when s.before is null then e.before else jsonb_set(e.before, '{item_data}', s.before) end,
+    after = case when s.after is null then e.after else jsonb_set(e.after, '{item_data}', s.after) end
+  from (
+    select x.id, (array_agg(x.became) filter (where x.side = 'before'))[1] as before,
+      (array_agg(x.became) filter (where x.side = 'after'))[1] as after
+    from sides x group by x.id
+  ) s
+  where e.id = s.id;
+
+  with items as materialized (
+    select (c ->> 'pack')::uuid as pack, c ->> 'entry' as entry, c -> 'moves' as moves, c -> 'whole' as whole from jsonb_array_elements(changes) c
+  ), copies as materialized (
+    select l.id, l.campaign_id, l.item_data as was, private.moved_figures(l.item_data, case when i.whole is null then private.held_moves(l.id, i.moves) else i.moves end) as became
+    from items i join public.inventory_lines l on l.source_pack_id = i.pack and l.source_entry_id = i.entry
+    where private.bonus_untold(l.identified, to_jsonb(l.revealed_fields), l.item_data, i.whole)
+  ), kept as (
+    insert into private.split_figures as k (row_id, side, campaign_id, was, became)
+    select c.id, 'line', c.campaign_id, private.figure_blocks(c.was), private.figure_blocks(c.became)
+    from copies c where c.became is distinct from c.was
+    on conflict (row_id, side) do update set was = excluded.was, became = excluded.became, created_at = now()
+  )
+  -- realtime-ok: only the lines of such items whose bonus is not told; a listening device reads the plain figure, which is
+  -- the fix.
+  update public.inventory_lines l set item_data = c.became from copies c where l.id = c.id and c.became is distinct from c.was;
+  perform set_config('grimoire.moving_figures', '', true);
+end;
+$$;
 
 -- As in 20261230000100_fix_2208_old_bonus.sql, but for the old entry's hidden blocks.
 create or replace function private.move_split_figures() returns trigger
@@ -158,11 +277,17 @@ begin
   -- private.note_hidden_figures kept; where it kept none, their bonus did not change, so those of now do. A block that
   -- the old entry showed was never hidden, so it stands.
   -- The splits and the ones put back go apart: an entry with one block of each would else name its line twice.
-  for changes in with entries as (
-    select n.pack_id, n.pack_entry_id, coalesce(noted -> n.id::text, private.figure_blocks(s.data)) || o.data as was,
+  -- Only an item whose bonus changed is read whole, and `materialized` keeps the work on it after the match by id: straight
+  -- after an import the planner guesses one row, and did that work for each pair of an old and a new entry (minutes).
+  for changes in with entries as materialized (
+    select n.pack_id, n.pack_entry_id, jsonb_build_object('weapon', b.weapon, 'armour', b.armour) as was,
       n.data || coalesce(s.data, '{}'::jsonb) as whole
     from now_entries n join was_entries o on o.id = n.id left join public.library_entry_secrets s on s.id = n.id
+    cross join lateral (select coalesce(noted -> n.id::text, s.data) as data) h
+    cross join lateral (select coalesce(o.data -> 'weapon', h.data -> 'weapon') as weapon, coalesce(o.data -> 'armour', h.data -> 'armour') as armour) b
     where n.kind = 'item'
+      and (b.weapon -> 'magicBonus' is distinct from coalesce(s.data -> 'weapon', n.data -> 'weapon') -> 'magicBonus'
+        or b.armour -> 'magicBonus' is distinct from coalesce(s.data -> 'armour', n.data -> 'armour') -> 'magicBonus')
   )
   select jsonb_agg(c.change)
   from entries x cross join lateral (
@@ -178,8 +303,6 @@ begin
       and private.figure_with(x.whole -> (b.move ->> 'block') -> (b.move ->> 'key'), 0) = b.move -> 'from'
     having count(*) > 0
   ) c
-  where x.whole #> '{weapon,magicBonus}' is distinct from x.was #> '{weapon,magicBonus}'
-    or x.whole #> '{armour,magicBonus}' is distinct from x.was #> '{armour,magicBonus}'
   group by c.change ? 'whole'
   loop
     perform private.move_line_figures(changes, false);
