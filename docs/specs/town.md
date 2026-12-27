@@ -3,7 +3,7 @@ status: APPROVED by Francis 2026-12-27 01:08 UTC (card). Added after his yes, fr
 loop: the town
 parent: #2238
 replaces: `docs/specs/town-settlement.md` (parent #1136), whole. Nothing is built from that file any more
-rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-40). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
+rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-41). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
 mockups: the approved pictures M27 to M109, tablet, light. Of M110 to M137, Francis has approved M124 to M136 (2026-12-27, 01:16 to 01:41 UTC); M110 to M123 and M137 are drawn and wait for his yes (Open places). They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
 base: `main` once the Player, Pack and Magic tabs are on it (PR 2193, branch `pack-tab`). Where this spec names a file, it names the `pack-tab` version at de9ce353e
 order: the three tabs go live; then the architecture review; then this build. The review may move code, so behaviour comes first here, and files stand only in "What is built today" and "What stays of the paused branch"
@@ -286,7 +286,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 
 - Region, area, location, one column after another (M70 to M72), with a search. The circles are all picked at the start. Start with nobody picked says "Pick who goes first."
 - **Fast travel** (M73): the clock moves by the travel time, and the party stands at the place. If that is a settlement, it arrives (TWN6). Off: the expedition starts, and the place's own way of exploring leads (scn-2). Where the pack marks no way of exploring, the sheet asks for it (scn-9; M137: a row over the circles, shown once a place is picked, with Wilderness ticked at the start; it stays with Fast travel on). A player's Suggest never has the row.
-  - The row has four choices: Dungeon, Point to point, Wilderness, Waterborne (twn-39). In the code Point to point is a method of the expedition, not a way of exploring. So Start stores the method for it, as it does today for an Area that the pack marks `pointToPoint`, and stores no way: light, rest and an encounter's distance follow the place's default (ours). For the other three, Start stores the way, as today.
+  - The row has four choices: Dungeon, Point to point, Wilderness, Waterborne (twn-39). No words stand before the row (twn-41); it keeps a spoken name (ours). In the code Point to point is a method of the expedition, not a way of exploring. So Start stores the method for it, as it does today for an Area that the pack marks `pointToPoint`, and stores no way: light, rest and an encounter's distance follow the place's default (ours). For the other three, Start stores the way, as today.
   - Until point to point is designed, that choice plays as such an Area plays today (`scene-build.md`, SB10): Travel lists the ways on, a tap moves the party and the clock at once, and with no ways the sheet has "Somewhere else".
 - **A player's sheet** (M74) lists only places that player knows. Suggest sends it as the Scene's suggestions go; in a town there is no caller, so it goes to the GM.
 - Those who are not picked stay where they are and keep the town's page. The clock is one for all (ts-8). Its dawns count for them too.
@@ -376,7 +376,7 @@ All of them are now drawn: private notes repository, `scratch/settlement-review/
 
 - **OPEN: M110 to M123 and M137, tablet: drawn, not yet approved by Francis.** He sees them one at a time. M124 to M136 are approved (2026-12-27, 01:16 to 01:41 UTC). No such screen is built before his yes. A ticket for one says so.
   - M110 to M123: empty, loading, not read, offline, and refused.
-  - M137: the way of exploring, drawn again with four choices (twn-39).
+  - M137: the way of exploring, drawn again with four choices and no words before them (twn-39, twn-41).
   - Approved: M124 to M129, the full day of rest; M130, Who; M131 to M134, an item left at a service; M135 and M136, Deposit and Withdraw.
 - **Settled: what ends a full day of rest.** Only the GM (twn-37; Francis, 2026-12-27).
 - **Settled: the phone.** Claude decided the layouts; SCREENS-3.md, part 4, lists the choices to check at sitting C.
