@@ -30,6 +30,7 @@ Francis asked for one look, taken from what is built, "as a standard for the nex
 | std-11 | An error is words in a grey band with a line at the left (the built `form-error`), not the warning sign. A warning that is not an error keeps its sign (Claude) | card, "B. A band" |
 | std-15 | A long list for reading, like the Log, is one raised tile with a line between the entries, not a tile for each entry (asked after the audit) | card, "A. One tile, thin lines" |
 | std-16 | A row to pick in a pop-up (Give, Where) is a raised white tile, not flat grey (asked after the audit) | card, "A. White raised rows" |
+| std-17 | The Log's icon is the scroll with a quill (`scroll-quill`, already in the set). The open book only opens a rule | card, "A. Scroll with a quill" |
 
 ## What the audit added (Claude)
 
@@ -43,7 +44,3 @@ Francis asked for one look, taken from what is built, "as a standard for the nex
 | Id | Rule |
 |---|---|
 | std-14 | First list what the page of today shows and does. If the drawing drops or moves anything, show that to Francis with the drawing, before the approval. If nothing goes, say so in one line (the coordinator, not a ruling of Francis) |
-
-## Open
-
-- ⚑ The Log's new icon (`docs/10-open-questions.md`, Icons).
