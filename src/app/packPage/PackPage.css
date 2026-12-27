@@ -19,11 +19,6 @@
   }
 }
 
-/* The page stands as close under the header as its own things stand to each other. */
-.player:has(> .player__pane > .player__tab:not([hidden]) .pack-page) {
-  gap: var(--space-3);
-}
-
 /* A place: a raised tile, its rows' own rules between them. */
 .pack-place {
   min-inline-size: 0;

@@ -1118,7 +1118,7 @@ export function PlayerScreen({
           </KeptTab>
         )}
         {drawn.has('pack') && (
-          <KeptTab shown={current === 'pack' && !lineAlone}>
+          <KeptTab shown={current === 'pack' && !lineAlone} className={current === 'pack' ? 'player__tab player__tab--page' : 'player__tab'}>
             <PlayerPageHeader data={{ ...headerData, header: packHeader }} />
             {/* The find card stands above the page, as on the other tabs. */}
             {tabCard}

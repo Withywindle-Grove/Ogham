@@ -77,16 +77,16 @@
   }
 }
 
-/* The page stands as close under the header as its own things stand to each other (99-P1). The tab has this class while
-   it is the current tab, from its first draw, so the header does not move when the page has loaded (the GM's view
+/* The Player and the Pack page stand as close under the header as their own things stand to each other (99-P1, 100-P1).
+   Each tab has this class while it is the current tab, from its first draw, so the header does not move when the page has loaded (the GM's view
    has it on its loading screen too). A :has() that looked for the tab's `hidden` kept the page's width on the next tab
    in WebKit. */
 .player:has(> .player__pane > .player__tab--page) {
   gap: var(--space-3);
 }
 
-/* On a PC the page takes the drawing's 1,376 px between the shell's side margins (99-W1), the Scene header with it. The
-   shell's own limit (App.css) stays every other tab's. */
+/* On a PC both pages take the drawings' 1,376 px between the shell's side margins (99-W1, 100-W1), the Scene header with it. The
+   shell's own limit (App.css) stays the other tabs'. */
 @media (min-width: 1024px) {
   .shell:has(.player__tab--page) {
     max-inline-size: 1440px;

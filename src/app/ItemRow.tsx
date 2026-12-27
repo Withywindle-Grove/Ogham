@@ -358,12 +358,17 @@ export function ItemRow({
   // first, above Give to and Drop. Each closes the pop-up, then acts as the tile's button did.
   const lightUse = lightActs && action && !placeRow ? { words: spendOneWords(chargeUnitOf(line.details)), left: line.chargesHidden ? null : line.chargesLeft, run: () => void spendCharge({ countHidden: true }) } : null;
   const first = lightActs && (lightActs.refill || lightUse) ? <LightPopupRows refill={lightActs.refill} use={lightUse} onClose={() => open && onToggle()} /> : null;
+  const kindIcon = itemKindIcon(line, { rules, typeHidden: typeHidden(line, gmHere) });
   // The new Player tab's own button (#1836): one act, on the row and in the pop-up. From the pop-up (`close`) a saved act
   // closes it; one that can't be done says why and leaves it open.
   const pageAct = (close: boolean): HandRowAct | null => {
     const act = (word: string, run: () => void, of = line.name, spoken = word): HandRowAct => ({ icon: actionIcon(word), word, name: `${spoken} ${of}`, onAct: run });
     const spend = spendOneWords(chargeUnitOf(line.details));
-    if (action) return { ...act('Use', () => void spendCharge({ close }), `of ${line.name}`, spend), ...(close ? { word: spend } : {}) };
+    if (action) {
+      const use = { ...act('Use', () => void spendCharge({ close }), `of ${line.name}`, spend), ...(close ? { word: spend } : {}) };
+      // A wand's own icon on the Pack tab (100-P26); any other thing with charges keeps the ruled hand (ic-3).
+      return placeRow && kindIcon === 'crystal-wand' ? { ...use, icon: kindIcon } : use;
+    }
     if (light) {
       return act(light.label, () => {
         if (busy) return;
@@ -393,7 +398,7 @@ export function ItemRow({
     // On the Pack tab a stack's count is its − and +, where the reader may change it (100-P8).
     const counts = placeRow && stackable(line) ? !may : verb || (charged && stackable(line));
     const said = [lightFacts[0]?.value, chargeText, counts ? `${line.qty} left` : '', drawn].filter(Boolean).join(', ');
-    const icon = placeRow && isContainer(line) ? bagIcon(line) : inHand ? 'broadsword' : itemKindIcon(line, { rules, typeHidden: typeHidden(line, gmHere) });
+    const icon = placeRow && isContainer(line) ? bagIcon(line) : inHand ? 'broadsword' : kindIcon;
     return {
       icon,
       inHand,

@@ -9,8 +9,9 @@
 //      px, nothing cut, axe clean. Each is saved as a picture.
 //   4. The vitals, scores, saves and load (#1834): their shares of the width, one Movement, the load at the foot.
 //   5. On a PC the Player tab, its header with it, is as wide as 99-W1 draws it: 1,376 px at 1440, and no wider on a
-//      wider screen. The Scene, Pack and Magic tabs keep their 1,176 px, before and after the Player tab is shown.
-//      The header has that width from its first draw: its menu button stands still while the page loads.
+//      wider screen; the Pack tab too (100-W1). The Scene and Magic tabs keep their 1,176 px, before and after the
+//      Player tab is shown. The header has that width from its first draw: its menu button stands still while the page
+//      loads, on the Player tab and on the Pack tab.
 //   6. The page starts 12 px under its header, as close as its own things stand to each other.
 //   7. A load counted in slots (`&load=slots|bands|over`) says its level or its speed and its slots, with no bar.
 import { expect, type Page } from '@playwright/test';
@@ -65,16 +66,16 @@ const SAVES = { saves: ".page-figures[aria-label='Saves']" };
 const RIGHT = { groups: '.page-groups' };
 const LEVEL = { level: '.player-page__level' };
 
-// Purpose 5: the Player tab's width on a PC, and every other tab's.
+// Purpose 5: the Player and Pack tabs' width on a PC, and the other tabs'.
 for (const width of [1440, 1920]) {
-  test(`the Player tab is 1,376 px wide, the other tabs 1,176 (${width} px)`, async ({ page }) => {
+  test(`the Player and Pack tabs are 1,376 px wide, the other tabs 1,176 (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openPage(page, 'p1=spells&away=1');
     const main = async () => Math.round((await page.locator('.shell__main').boundingBox())!.width);
     for (const tab of ['Scene', 'Pack', 'Magic']) {
       await openTab(page, tab);
       await expect(page.locator('.player-page')).toBeHidden();
-      expect(await main(), tab).toBe(1176);
+      expect(await main(), tab).toBe(tab === 'Pack' ? 1376 : 1176);
       await openTab(page, 'Player');
       await expect(page.locator('.player-page')).toBeVisible();
       expect(await main(), `Player after ${tab}`).toBe(1376);
@@ -88,24 +89,34 @@ for (const width of [1440, 1920]) {
   });
 
   // Purpose 5: the header's menu button stands in one place from its first draw until the page is loaded, for a player
-  // who opens the campaign and for a GM who opens the player's page, so a quick tap finds it.
-  for (const as of ['player', 'gm'] as const) {
-    test(`the menu button stands still while the Player tab loads (${width} px, ${as})`, async ({ page }) => {
+  // who opens the campaign and for a GM who opens the player's page, so a quick tap finds it. The Pack tab the same: a
+  // player comes to it from the Player tab, a GM straight from the Players list.
+  for (const [tab, as] of [['Player', 'player'], ['Player', 'gm'], ['Pack', 'player'], ['Pack', 'gm']] as const) {
+    test(`the menu button stands still while the ${tab} tab loads (${width} px, ${as})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       // Its place after every change the app draws, not only the ones a frame paints: a load here takes few frames.
       // The GM's own bar, on the list the GM comes from, is another screen's.
-      await page.addInitScript((place) => {
+      await page.addInitScript(({ place, page }) => {
         const places: string[] = [];
         Object.assign(window, { menuPlaces: places });
         new MutationObserver(() => {
           const menu = document.querySelector(place);
           if (!menu) return;
           const { x, y } = menu.getBoundingClientRect();
-          const loaded = document.querySelector('.player .player__opened:not([hidden])') !== null;
+          const loaded = document.querySelector(page) !== null;
           places.push(`${loaded ? 'loaded' : 'loading'} ${Math.round(x)},${Math.round(y)}`);
         }).observe(document, { subtree: true, childList: true, attributes: true });
-      }, as === 'gm' ? '.player .top-row__menu' : '.top-row__menu');
-      await openPage(page, 'p1=spells&away=1', as);
+      }, { place: as === 'gm' ? '.player .top-row__menu' : '.top-row__menu', page: tab === 'Pack' ? '.player .pack-page .pack-place' : '.player .player__opened:not([hidden])' });
+      if (tab === 'Pack' && as === 'gm') {
+        await page.goto('/layout.html?as=gm&new=player&p1=spells&away=1');
+        await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+        await openTab(page, 'Players');
+        await page.getByRole('button', { name: /^Open Brannoch.*pack$/ }).click();
+      } else {
+        await openPage(page, 'p1=spells&away=1', as);
+        if (tab === 'Pack') await openTab(page, 'Pack');
+      }
+      if (tab === 'Pack') await expect(page.locator('.pack-page .pack-place').first()).toBeVisible();
       const places = [...new Set(await page.evaluate(() => (window as unknown as { menuPlaces: string[] }).menuPlaces))];
       expect(places.filter((p) => p.startsWith('loading')), 'seen before the page is loaded').not.toEqual([]);
       expect(new Set(places.map((p) => p.split(' ')[1])).size, places.join('; ')).toBe(1);

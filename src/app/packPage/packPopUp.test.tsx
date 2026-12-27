@@ -13,6 +13,7 @@ import { openTab } from '../../testing/playerTabs.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
 import type { CharacterLightView } from '../LightSection.tsx';
+import { ICON_SET } from '../../ui/iconSet.ts';
 import { ToastHost } from '../../ui/ToastHost.tsx';
 import { PackPage } from './PackPage.tsx';
 
@@ -239,14 +240,24 @@ describe('a stack’s − and + (100-P8)', () => {
 });
 
 describe('a thing’s own act (100-P8, P26)', () => {
-  // Purpose: a wand uses a charge from the line under its name, and the pop-up closes.
+  // Purpose: a wand uses a charge from the line under its name, by a button with the wand's own icon (100-P26), and the
+  // pop-up closes.
   it('uses a charge of a wand', async () => {
     const user = await openPage();
     const dialog = await openThing(user, 'Wand of reeds');
     expect(left(dialog)).toMatch(/3 charges left$/);
-    await user.click(within(dialog).getByRole('button', { name: /^Use a charge/ }));
+    const use = within(dialog).getByRole('button', { name: /^Use a charge/ });
+    expect(use.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['crystal-wand'].d);
+    await user.click(use);
     await closed();
     expect(lineOf('wand').charges_left).toBe(2);
+  });
+
+  // Purpose: a thing with charges that is no wand keeps the pointing hand on Use a charge (ic-3), not the wand's icon.
+  it('keeps the hand on a charge of a thing that is no wand', async () => {
+    const user = await openPage({ change: () => (lineOf('wand').category = 'gear') });
+    const use = within(await openThing(user, 'Wand of reeds')).getByRole('button', { name: /^Use a charge/ });
+    expect(use.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.pointing.d);
   });
 
   // Purpose (pt-29): the other kind in a quiver has "Use these", and the bow then fires it; the kind in use has none.
