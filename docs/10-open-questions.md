@@ -12,9 +12,6 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 **Icons** (`06`, Components, Rule book)
 - ⚑ **Another icon for the Log.** The open book now means "opens the rule" in the whole app (Francis, 2026-12-22 16:26 UTC; `06`, Components, Rule book), and the Log has the same icon. Needs a picture with a few icons to pick from.
 
-**The standard look** (`design/rulings/design-standard-2026-12-27.md`)
-- ⚑ The row to pick in a pop-up (Give, Where): white and raised, or flat grey as today (97-G27).
-
 **Rumours and hooks from a setting pack** (`11` G-313; `specs/fae-woodland-complete.md`, FW7)
 - ⚑ May the GM give a rumour or a hook to players from a setting pack, as from an adventure pack? The app allows only an adventure pack today. It needs a design ruling and a migration; the pack is built without it.
 

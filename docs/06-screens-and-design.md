@@ -12,7 +12,7 @@
 
 ### The standard look
 
-One look for each part, on every screen (std-1 to std-15, `design/rulings/design-standard-2026-12-27.md`). **It wins over any other line of this document that describes an older look** (EB Garamond, Atkinson, square buttons, double or dotted lines, a button at its own width). A row in Components may still describe such a look: that is what the page has today, until its redraw. No page changes without its own approved drawing.
+One look for each part, on every screen (std-1 to std-16, `design/rulings/design-standard-2026-12-27.md`). **It wins over any other line of this document that describes an older look** (EB Garamond, Atkinson, square buttons, double or dotted lines, a button at its own width). A row in Components may still describe such a look: that is what the page has today, until its redraw. No page changes without its own approved drawing.
 
 | Part | The one look | Ruling |
 |---|---|---|
@@ -26,7 +26,7 @@ One look for each part, on every screen (std-1 to std-15, `design/rulings/design
 | Pop-up's title | Red (`--book-label`), Bitter bold, 24 px. None where it would repeat what was tapped | std-5 |
 | Pop-up's ✕ | At the top right. Only the first row makes room for it | std-2 |
 | Row of choices | Joined, one pill cut into parts; the picked part has `--selected`, a `--selected-edge` line and bold words. Where three or four parts do not fit, two rows; more, a list | std-7, std-12 |
-| Row to pick in a pop-up (Give, Where) | The picked row has the same picked look. ⚑ The others: white and raised, or flat grey (97-G27) | open |
+| Row to pick in a pop-up (Give, Where) | A raised white tile; the picked one has the same picked look, with no glow | std-16 |
 | On/off or yes/no setting | A toggle. A question that needs an answer keeps its two buttons | std-8 |
 | − and + | Joined in one pill, the number between them. In the hit points box the number stays at the left | std-9 |
 | Line between rows | Thin and solid, `--rule`. No double line, no dotted line. The dotted line under words that open something stays (pw-5, ff-9) | std-10 |

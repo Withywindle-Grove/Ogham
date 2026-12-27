@@ -2,7 +2,7 @@
 status: pending
 milestone: the standard look (no loop yet; it goes with the architecture review)
 absorbed-into: `docs/06-screens-and-design.md`, The standard look (2026-12-27); the app is not changed yet
-supersedes: ft-1 (a foot button at its own width); R3-6 for buttons and chips (square corners); 96-1B (Not now stacked above the main button, on a tablet); the 2026-10-25 rule "tablet keeps the primary action top right"; 97-G68 for the look of a joined row (the open tab filled in the accent); the "Figures" conformance row (the slashed zero)
+supersedes: ft-1 (a foot button at its own width); R3-6 for buttons and chips (square corners); 96-1B (Not now stacked above the main button, on a tablet); the 2026-10-25 rule "tablet keeps the primary action top right"; 97-G68 for the look of a joined row (the open tab filled in the accent); 97-G27 for the grey fill and the glow of a person row; the "Figures" conformance row (the slashed zero)
 ---
 
 # The standard look (2026-12-27)
@@ -29,6 +29,7 @@ Francis asked for one look, taken from what is built, "as a standard for the nex
 | std-10 | Lines between rows are thin and solid | card, "A. Solid lines" |
 | std-11 | An error is words in a grey band with a line at the left (the built `form-error`), not the warning sign. A warning that is not an error keeps its sign (Claude) | card, "B. A band" |
 | std-15 | A long list for reading, like the Log, is one raised tile with a line between the entries, not a tile for each entry (asked after the audit) | card, "A. One tile, thin lines" |
+| std-16 | A row to pick in a pop-up (Give, Where) is a raised white tile, not flat grey (asked after the audit) | card, "A. White raised rows" |
 
 ## What the audit added (Claude)
 
@@ -45,5 +46,4 @@ Francis asked for one look, taken from what is built, "as a standard for the nex
 
 ## Open
 
-- ⚑ The row to pick in a pop-up (Give, Where): white and raised, or flat grey as 97-G27 has it.
 - ⚑ The Log's new icon (`docs/10-open-questions.md`, Icons).
