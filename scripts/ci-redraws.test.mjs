@@ -591,7 +591,7 @@ describe('the redraw job in check.yml', () => {
   });
 
   // Purpose: the shards the redraw job fetches (its download loop) and judges (--count) are exactly the shards the
-  // layout-shard matrix runs and Playwright splits the tests into, so no shard's failure goes unjudged.
+  // layout-shard matrix runs and scripts/layout-parts.mjs shares the tests out to, so no shard's failure goes unjudged.
   it('fetches and judges exactly the shards the layout-shard matrix runs', () => {
     const shardJob = workflow.slice(workflow.indexOf('\n  layout-shard:\n'), workflow.indexOf('\n  layout:\n'));
     const matrix = shardJob.match(/\n {8}shard: \[([\d, ]+)\]\n/)[1].split(',').map((n) => Number(n.trim()));

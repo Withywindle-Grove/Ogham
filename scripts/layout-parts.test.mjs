@@ -59,14 +59,20 @@ describe('every test in exactly one part', () => {
   // Purpose: the check that keeps a test from being lost or run twice.
   it('names a test in no part, in two parts, or in a part alone', () => {
     expect(partProblems(['x', 'y'], [['x'], ['y']])).toEqual([]);
-    expect(partProblems(['x', 'y'], [['x'], []])).toEqual(['in no part: y']);
+    expect(partProblems(['x', 'y', 'z'], [['x'], ['y']])).toEqual(['in no part: z']);
     expect(partProblems(['x', 'y'], [['x', 'y'], ['y']])).toEqual(['in parts 1 and 2: y']);
     expect(partProblems(['x'], [['x'], ['z']])).toEqual(['in part 2 but not in the whole suite: z']);
   });
 
+  // Purpose: Playwright is green on a list that matches nothing, and the last part then runs the whole suite alone: each
+  // test is still in exactly one part, but the sharing is gone.
+  it('is a problem when a part runs no test', () => {
+    expect(partProblems(['x', 'y'], [[], ['x', 'y']])).toEqual(['part 1 runs no test']);
+  });
+
   // Purpose: when Playwright lists nothing, nothing was proved, so the check must not be green.
   it('is a problem when the suite is empty', () => {
-    expect(partProblems([], [[], []])).toEqual(['Playwright listed no test at all']);
+    expect(partProblems([], [])).toEqual(['Playwright listed no test at all']);
   });
 });
 

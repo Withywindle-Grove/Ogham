@@ -69,11 +69,13 @@ export function reportTimes(report) {
   return found;
 }
 
-/** What is wrong with the parts: a test of the whole suite in no part, a test in two, or one the suite lacks. */
+/** What is wrong with the parts: a test of the whole suite in no part, a test in two, one the suite lacks, a part with none. */
 export function partProblems(all, parts) {
   const where = new Map(all.map((name) => [name, []]));
   const problems = all.length ? [] : ['Playwright listed no test at all'];
   parts.forEach((names, i) => {
+    // Playwright is green on a list that matches nothing; the last part would then run the whole suite alone.
+    if (names.length === 0) problems.push(`part ${i + 1} runs no test`);
     for (const name of names) {
       if (where.has(name)) where.get(name).push(i + 1);
       else problems.push(`in part ${i + 1} but not in the whole suite: ${name}`);

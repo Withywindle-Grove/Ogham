@@ -694,9 +694,10 @@ jobs:
         run: node scripts/layout-parts.mjs --check
       # Missing gallery pictures are made, not failed: they're kept below for Claude Code to commit once approved.
       # PR_BASE: a pull request into a held stack (any base but main) skips the gallery's picture comparison (ci-held-gallery).
-      # The part's list comes first, on its own line: when it fails, the step stops and never runs the whole suite instead.
+      # The part's list comes first: when it fails or is empty, the step stops and never runs the whole suite instead.
       - run: |
           part=$(node scripts/layout-parts.mjs --part ${{ matrix.shard }})
+          case "$part" in --test-list*=*) ;; *) echo "::error::No list of tests for this shard."; exit 1 ;; esac
           npm run test:layout -- --update-snapshots=missing "$part"
         env:
           PR_BASE: ${{ github.base_ref }}
