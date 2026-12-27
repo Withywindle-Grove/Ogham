@@ -42,6 +42,7 @@ import { Icon } from '../ui/icons.tsx';
 import { StackedButton, StepSymbol } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
+import { useGmSettings } from './gmSettings.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { settledChoices } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
@@ -81,8 +82,7 @@ export type WeatherView =
  * campaign store (perf P3a, SceneTime's call) gives the scene and the expedition's weather read there (null: its first
  * read is still out, so nothing is read yet), and it reads again with each answer, not with the log; the settings and
  * setting rules (outside the store, pa-9), the die and the names of who entered it are still read here. On the GM's
- * Scene's slice the settings are read with the log instead, in the same moment as the rest of his Scene's, so one
- * request serves them all whenever the slice answers (as `useStatusBook`, #1692); a read that fails keeps the last.
+ * Scene's slice the settings are read again only when they change (`useGmSettings`, #2304).
  */
 export function useWeather(db: Db, user: CurrentUser, campaignId: string, version = 0, stored?: WeatherStored | null): { view: WeatherView; reload: () => void } {
   const logVersion = useLogVersion();
@@ -93,19 +93,11 @@ export function useWeather(db: Db, user: CurrentUser, campaignId: string, versio
   const onStore = stored !== undefined;
   const logKey = onStore ? 0 : logVersion;
   const gmOnStore = gm && onStore;
-  const [gmSettings, setGmSettings] = useState<{ read: CampaignSettings } | null>(null);
-  useEffect(() => {
-    if (!gmOnStore) return;
-    let current = true;
-    void loadCampaignSettings(db, campaignId).then((read) => current && setGmSettings((last) => (read === null && last ? last : { read })));
-    return () => {
-      current = false;
-    };
-  }, [db, campaignId, gmOnStore, logVersion, version, own]);
+  const gmSettings = useGmSettings(db, campaignId, gmOnStore, version + own);
   useEffect(() => {
     if (stored === null || (gmOnStore && !gmSettings)) return;
     let current = true;
-    void readWeatherView(db, user, campaignId, gm, stored, gmOnStore ? gmSettings : null).then((found) => current && setView(found));
+    void readWeatherView(db, user, campaignId, gm, stored, gmSettings && { read: gmSettings.value }).then((found) => current && setView(found));
     return () => {
       current = false;
     };
@@ -127,7 +119,7 @@ export interface WeatherStored {
 
 type CampaignSettings = Awaited<ReturnType<typeof loadCampaignSettings>>;
 
-/** `known`: the settings the GM's Scene read with the log; null: read here. */
+/** `known`: the settings the GM's Scene read; null: read here. */
 async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm: boolean, stored?: WeatherStored, known: { read: CampaignSettings } | null = null): Promise<WeatherView> {
   try {
     const [scene, settings, setting] = await Promise.all([stored ? stored.scene : loadScene(db, campaignId), known ? known.read : loadCampaignSettings(db, campaignId), loadCampaignSetting(db, user.id, campaignId)]);

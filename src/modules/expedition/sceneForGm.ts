@@ -143,7 +143,7 @@ export function gmPlaceOf(parts: Record<string, unknown>, campaign: Record<strin
     time,
     trip: time?.scene.expedition?.id ?? null,
     startPlace: start ? { name: String(start.name), mode: String(start.mode) } : null,
-    groupPlaces: [parts.place_notes, parts.place_pieces, parts.piece_shows].every(Array.isArray) ?groupPlacesOf({ visits, places, notes: rowsOf(parts.place_notes), pieces: rowsOf(parts.place_pieces), shows: rowsOf(parts.piece_shows) }) : null,
+    groupPlaces: [parts.place_notes, parts.place_pieces, parts.piece_shows].every(Array.isArray) ? groupPlacesOf({ visits, places, notes: rowsOf(parts.place_notes), pieces: rowsOf(parts.place_pieces), shows: rowsOf(parts.piece_shows) }) : null,
     meeting: Array.isArray(parts.groups_meeting) ? readMeeting(rowsOf(parts.groups_meeting) as { group_number: unknown; meets: unknown }[]) : null,
     recentRows: rowsOf(parts.recent_places).map((row) => toPlace(row, null)),
     regionNow: regionOf(visits, places),

@@ -18,9 +18,11 @@
 //   7. After the GM's Next turn, a move of the party to another place, and Make camp, each brings one scene_for_gm read
 //      and none of the place's, the travel's, the rest's and the camp's own reads, nor the status book's and the
 //      weather's campaign reads (ST3c, #1203). The campaign's settings and the setting rules stay outside (pa-9).
-//   8. After another device's change, the campaign's settings are read with the log's reload alone: an answer of
-//      scene_for_gm that comes after it reads them no second time (the status book and the weather did, which sent the
-//      GM's device 45 requests in place of 44 on a move; #1692, CI run 51322613120).
+//   8. After another device's change that is not about the campaign's own row, the campaign's settings are not read: not
+//      with the log's reload (#2304), nor with an answer of scene_for_gm that comes after it (the status book and the
+//      weather did, which sent the GM's device 45 requests in place of 44 on a move; #1692, CI run 51322613120).
+//   9. After a change made on the GM's whole page (the groups under the band), scene_for_gm is read once, not once for the
+//      tap and once for the page, and none of the party groups' own reads of the places (#2301).
 // Set start time's facts from the slice are checked by sceneTime.test.tsx ("the GM's date line offers the start
 // time…"), and the town switches by townSwitches.test.tsx, both on the slice since this ticket.
 // The live channels are given as the real database serves them (docs/health/fakedb-drift.md): the tick table's line
@@ -38,6 +40,7 @@ import { Root } from './App.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
+import { PartyGroups } from './PartyGroups.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import { SceneWaitingProvider, useWaitingPanel } from './sceneWaiting.tsx';
 import { WaitingPanel } from './WaitingForYou.tsx';
@@ -207,7 +210,7 @@ describe("the GM's Scene reads its band and clock from one read (ST3a, #1200)", 
   });
 
   // Purpose 8.
-  it("after another device's change, a slow answer of scene_for_gm brings no read of the campaign's settings of its own", async () => {
+  it("after another device's reminder, neither the log's reload nor a slow answer of scene_for_gm reads the campaign's settings", async () => {
     const { gm, campaign } = await campaignUnderWay();
     let hold = false;
     const held: (() => void)[] = [];
@@ -232,16 +235,15 @@ describe("the GM's Scene reads its band and clock from one read (ST3a, #1200)", 
     const tag = encodeEventTag({ type: 'reminder.add', level: 'simple', requestId: crypto.randomUUID() });
     await act(async () => void (await world.db.rpc('add_reminder' as never, { campaign, label: 'Marsh bells', kind: 'check', encounter_check: false, every_value: 2, every_unit: 'turn', is_public: false, chance: { die: 'd6', on: [1] } } as never).setHeader('x-grimoire-command', tag)));
     await settle();
-    // The log's reload read the settings; the slice's answer is still out.
+    // The log's reload is over; the slice's answer is still out.
     expect(held).toHaveLength(1);
-    const withTheLog = settings();
-    expect(withTheLog).toBeGreaterThan(0);
+    expect(settings()).toBe(0);
     await act(async () => {
       hold = false;
       for (const answer of held.splice(0)) answer();
     });
     await settle();
-    expect(settings()).toBe(withTheLog);
+    expect(settings()).toBe(0);
   });
 
   // Purpose 2.
@@ -491,6 +493,45 @@ describe("the GM's place, travel, rest and camp read from his Scene's slice (ST3
       expect({ step, reads: sent.filter((n) => n === 'rpc:scene_for_gm').length }).toEqual({ step, reads: 1 });
       expect({ step, reads: sent.filter((n) => PLACE_READS.includes(n)) }).toEqual({ step, reads: [] });
     }
+  });
+});
+
+// The party groups' own reads on the GM's page before #2301: loadGroupPlaces, loadMeeting, loadRecentPlaceRows and
+// loadLastPlaces' first; the rest of its reads other parts still send.
+const GROUP_READS = [
+  'from:group_places:id, campaign_id, expedition_id, group_number, place_id, shown, created_at',
+  'from:place_notes:id, traps, puzzles, encounters, treasure, doors, version',
+  'from:place_pieces:id, place_id, kind, body, lead, position, gm_value, gm_trigger, gm_stat_line, version, created_at, asset_id',
+  'from:piece_shows:group_place_id, piece_id, shown, shown_at',
+  'rpc:groups_meeting',
+  'from:campaigns:out_day, active_night',
+];
+
+describe("the GM's whole page draws from the one read (#2301)", () => {
+  // Purpose 9.
+  it('after a character changes group on the page, reads scene_for_gm once and none of the place page’s own reads', async () => {
+    const { gm, campaign } = await campaignUnderWay();
+    world.addCharacter(campaign, 'Ash');
+    realChannels(campaign);
+    const me = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;
+    const open = { id: campaign, name: 'The Reed Fords', role: 'gm' as const, line: null };
+    render(
+      <ToastHost>
+        <CampaignLog db={world.db} user={me} campaignId={campaign}>
+          <PartyGroups db={world.db} user={me} campaign={open} lead={<SceneTime db={world.db} user={me} campaign={open} />} />
+        </CampaignLog>
+      </ToastHost>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Split party' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Split the party' }));
+    await settle();
+    const reads = countReads();
+    await user.click(within(sheet.getByRole('group', { name: 'Ash’s group' })).getByRole('button', { name: 'New group' }));
+    await within(await screen.findByRole('group', { name: 'Group in focus' })).findByRole('button', { name: /Group 2, 1/ });
+    await settle();
+    expect(reads('rpc:scene_for_gm')).toBe(1);
+    for (const read of GROUP_READS) expect({ read, reads: reads(read) }).toEqual({ read, reads: 0 });
   });
 });
 

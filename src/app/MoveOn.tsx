@@ -175,8 +175,8 @@ export function MoveOnWiring({
     }
     const strip = mover();
     if (!strip) return onBlocked(MOVE_ON_NO_STRIP);
-    const sent = await strip.move(request);
-    if (sent) onMoved?.();
+    // The sheet closes as the move is sent: the page shows the new place at the tap (#2302). A refusal takes it back.
+    await strip.move(request, onMoved);
   }
 
   /** Records the lock open for the campaign (`door.setState`; its Undo is the log's). Refused, it says why and nobody moves. */

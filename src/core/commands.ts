@@ -316,18 +316,22 @@ async function send<Input, Target, Output>(
     // Its log lines will come back over the live connection: they are this page's own (ownWrites.ts).
     if (log !== 'none') noteOwnRequest(requestId);
     let done = false;
+    let wrote: ChangeTarget | null | undefined;
     try {
       const meta: RunMeta = { requestId, ...(seenVersion === undefined ? {} : { seenVersion }), ...(seenVersions === undefined ? {} : { seenVersions }), ...(landed ? { landed } : {}) };
       const result = await command.run(tagged, user, input, meta);
       done = result.ok;
       // The row it wrote, for its Undo (FX3-15): only a command that declares it says it.
-      if (result.ok && command.wrote) return { ...result, target: command.wrote(input, result.value) };
+      if (result.ok && command.wrote) {
+        wrote = command.wrote(input, result.value);
+        return { ...result, target: wrote };
+      }
       return withRequest(result, requestId);
     } finally {
       // Not done (refused, failed, or no answer): its lines, should they still come, reload the screens as before.
       if (log !== 'none' && !done) forgetOwnRequest(requestId);
       // Done or failed, what it changed is in the database: the screens reload now, once, and not for its own lines.
-      if (log !== 'none') ownWriteDone(requestId);
+      if (log !== 'none') ownWriteDone(requestId, wrote?.table);
     }
   } catch (error) {
     return withRequest(failed<Output>(error instanceof Error ? error.message : 'Something went wrong.'), requestId);
