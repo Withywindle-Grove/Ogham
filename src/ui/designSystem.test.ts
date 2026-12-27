@@ -82,6 +82,15 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(short).toEqual([]);
     });
 
+    // Purpose (prt-8; page 105): the edge and the lines of a joined pill are graphics, so they stand out from the button
+    // fill and from the pop-up. In light the token names another colour token; in dark it has a colour of its own.
+    it(`${theme}: a joined pill's line is at least 3:1 on the button fill and the pop-up`, () => {
+      const named = /--pill-line:\s*var\(--([a-z0-9-]+)\)/.exec(tokensCss)?.[1] ?? '';
+      const line = c['pill-line'] ?? c[named]!;
+      const short = ['button-fill', 'popup'].filter((bg) => contrast(line, c[bg]!) < 3).map((bg) => `pill-line on ${bg}: ${contrast(line, c[bg]!).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
     // Purpose (scene-build #1676, 97-G35): the number of the place where the party is stands on a disc of the lamp's
     // light, and the other places' numbers on a muted disc: each reads at 4.5:1. The number on the light has one colour
     // for both modes, so it is read from the light block.

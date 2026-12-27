@@ -84,11 +84,9 @@
   text-align: end;
 }
 
-/* 100-P23 draws Small with round ends. */
 .custom-item__small {
   flex: none;
   padding-inline: var(--space-2);
-  border-radius: var(--radius-pill);
 }
 
 .custom-item__chips {
@@ -99,16 +97,13 @@
   min-inline-size: 0;
 }
 
-/* 100-P33: round ends, as Small; one that is on is filled with ink. A long name wraps inside its chip. */
+/* 100-P33: one that is on is filled with ink. A long name wraps inside its chip. */
 .custom-item__mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   max-inline-size: 100%;
-  padding-block: var(--space-1);
-  /* Half of one line's height: round at one line, and the curve keeps off the words at three. */
-  border-radius: calc(var(--tap) / 2);
   overflow-wrap: anywhere;
   text-align: start;
 }

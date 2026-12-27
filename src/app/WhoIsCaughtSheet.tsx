@@ -182,7 +182,7 @@ export function WhoIsCaughtSheet({ db, user, campaignId, group, trap, at, words,
           </RemoveChip>
         );
       })}
-      <button type="button" className="who-is-caught__add" aria-label={`Add an effect to ${p.name}`} onClick={() => setAdding(p)}>
+      <button type="button" className="chip who-is-caught__add" aria-label={`Add an effect to ${p.name}`} onClick={() => setAdding(p)}>
         + Effect
       </button>
     </>

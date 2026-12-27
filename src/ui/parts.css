@@ -586,10 +586,11 @@
 .chip {
   min-height: var(--tap);
   min-width: var(--tap);
-  padding: 0 var(--space-3);
+  padding: var(--space-1) var(--space-4);
   border: var(--line-control) solid var(--control);
-  /* The square chit (R3-6, 2026-11-08: no pill-shaped chips anywhere). */
-  border-radius: var(--radius);
+  /* Round ends (std-1; page 105, 105-1). Half of one line's height, not the pill token: the same at one line, and the
+     curve keeps off the words of a name that wraps to three (100-P33). */
+  border-radius: calc(var(--tap) / 2);
   background: var(--sheet);
   font-size: var(--text-16);
   font-variant-numeric: tabular-nums;
@@ -601,6 +602,7 @@
   box-shadow: inset 0 0 0 calc(var(--line-selected) - var(--line-control)) var(--selected-edge);
   background: var(--selected);
   color: var(--ink);
+  font-weight: var(--weight-book-name);
 }
 
 /* The traits as chips (tc-1 … tc-4): groups under a small heading, chips wrapping 8 px apart; a long name wraps
@@ -633,7 +635,6 @@
 
 .chip--trait {
   max-inline-size: 100%;
-  border-radius: var(--radius);
   overflow-wrap: anywhere;
   text-align: start;
   color: var(--ink);
@@ -680,7 +681,6 @@
 
 .tick-confirm__chips .chip {
   max-inline-size: 100%;
-  border-radius: var(--radius);
   overflow-wrap: anywhere;
   text-align: start;
 }
@@ -715,7 +715,6 @@
   min-height: var(--tap);
   padding: var(--space-1) var(--space-3);
   border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
   background: var(--sheet);
   color: var(--ink);
   font: inherit;
@@ -725,8 +724,9 @@
   cursor: pointer;
 }
 
-/* Several values sharing a line (a character's languages): square chits like every chip (R3-6). */
-.tap-value--pill {
+/* A value alone on its line is a box. Several that share a line (a character's languages) are chips, `.chip` with
+   its round ends. */
+.tap-value:not(.chip) {
   border-radius: var(--radius);
 }
 
@@ -941,7 +941,7 @@
   min-height: var(--tap);
   padding: 0 var(--space-4);
   border: var(--line-control) solid var(--info);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   background: var(--info-1);
   color: var(--ink);
   font-size: var(--text-14);
