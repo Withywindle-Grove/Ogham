@@ -704,7 +704,8 @@ export const setPlace = defineCommand({
   // Undo marks the group's place it made undone (M5 step 11); the database lists it in public.undoable_makings.
   undo: ['making'],
   log: 'simple',
-  target: (input: { campaignId: string; group: number; name: string; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
+  // `ask`: the caller's ask the GM moves by, on a way with no time (#2288): answered Yes, as Move on answers it.
+  target: (input: { campaignId: string; group: number; name: string; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; ask?: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, moved: Moved) => (moved.id ? { table: 'group_places', id: moved.id } : null),
   run: async (db, user, input): Promise<CommandResult<Moved>> => {
@@ -720,7 +721,7 @@ export const setPlace = defineCommand({
     // The group's waiting asks to move on close with the move (sl-1, SC1), as the GM's answer in a request of its own: a
     // player's device reads no line of this move, so a part of it would give the caller a line naming no place. Undo of
     // the move leaves them answered.
-    const closing = await closeWaitingAsks(taggedDb(db, { type: 'request.answer', level: 'simple' }), input.campaignId, input.group);
+    const closing = await closeWaitingAsks(taggedDb(db, { type: 'request.answer', level: 'simple' }), input.campaignId, input.group, input.ask ?? null);
     if (closing) return failed(`${groupWord(input.group)} moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
     const row = (Array.isArray(data) ? data[0] : data) as { id?: string; place_id?: string | null } | null;
     const id = String(row?.id ?? '');

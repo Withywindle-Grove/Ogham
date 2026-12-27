@@ -62,6 +62,19 @@ export function moveRequestOf(read: MoveOnRead, destinationId: string, key: stri
   };
 }
 
+/** A way with no time (SB10): the clock has no step to make, so the party is set down there as Set place does it. */
+export const takesNoTime = (request: Pick<MoveRequest, 'time' | 'extraTurns'>): boolean => request.time.value === 0 && request.extraTurns === 0;
+
+/**
+ * Records a lock the GM let them through as open for the campaign, for a way with no time: no move holds it (EB8, elb-6 A;
+ * `door.setState`, its Undo the log's). Null when it is open; else the refusal's words, and nobody moves.
+ */
+export async function leaveLockOpen(db: Db, user: CurrentUser, campaignId: string, packId: string, opens: MoveRequest['opens']): Promise<string | null> {
+  if (!opens) return null;
+  const result = await runCommand(registry, db, user, setDoorState, { campaignId, packId, route: opens.route, state: 'open', seen: 'locked', label: opens.label ?? '' });
+  return result.ok ? null : result.message;
+}
+
 /**
  * The GM's Travel for the expedition under way, read afresh each time it opens (and when the log changes).
  * A tap on a way makes the move at once (sl-9: no second step; the strip's toast carries its Undo), and Yes on a way
@@ -164,26 +177,21 @@ export function MoveOnWiring({
     if (blocked) return onBlocked(blocked);
     const request = moveRequestOf(read, destinationId, key, method, check);
     if (!request) return;
-    // No time given (SB10): the clock has no step to make, so the party is set down there as Set place does it.
-    if (request.time.value === 0 && request.extraTurns === 0) {
-      // The lock the GM let them through stays open, as a timed move leaves it (EB8, elb-6 A): no move holds it here.
-      const { opens } = request;
-      return onNoTime(request.to, async () => !opens || openTheLock(opens));
-    }
+    if (takesNoTime(request)) return onNoTime(request.to, () => openTheLock(request.opens));
     const strip = mover();
     if (!strip) return onBlocked(MOVE_ON_NO_STRIP);
     const sent = await strip.move(request);
     if (sent) onMoved?.();
   }
 
-  /** Records the lock open for the campaign (`door.setState`; its Undo is the log's). Refused, it says why and nobody moves. */
-  async function openTheLock({ route, label }: { route: string; label: string | null }): Promise<boolean> {
+  /** Leaves the lock open first (`leaveLockOpen`). Refused, it says why and nobody moves. */
+  async function openTheLock(opens: MoveRequest['opens']): Promise<boolean> {
     if (read === null || read === 'unread' || opening.current) return false;
     opening.current = true;
-    const result = await runCommand(registry, db, user, setDoorState, { campaignId, packId: read.here.packId, route, state: 'open', seen: 'locked', label: label ?? '' });
+    const refused = await leaveLockOpen(db, user, campaignId, read.here.packId, opens);
     opening.current = false;
-    if (!result.ok) show({ text: result.message, error: true });
-    return result.ok;
+    if (refused) show({ text: refused, error: true });
+    return !refused;
   }
 
   /**

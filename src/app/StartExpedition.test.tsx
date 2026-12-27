@@ -2,15 +2,15 @@
 // Start expedition's sheet on its own (scene-build SB2, scn-9; #1695; page 97, 97-G55 and 97-H17, approved 2026-12-22).
 // Invented packs, places and modes. What it checks, in plain words:
 //   * the sheet asks Where first; Start with nothing picked says why and starts nothing;
-//   * Way of exploring shows only for a place with no mark on it or above it, starts on the way the place is explored
-//     now, and hands the GM's way to Start; a marked place has no such row and hands none;
-//   * no way shows, and Start says so, until the campaign's rules are read (#1227);
+//   * the ways of exploring show only for a place with no mark on it or above it, start on what the place says (Point to
+//     point where it has a way on, #2296), and hand the GM's way to Start; a marked place has no such row and hands none;
+//   * no way shows, and Start says so, until the campaign's rules and the place's ways on are read (#1227, #2296);
 //   * a failed read says so and can be tried again.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../core/supabase.ts';
-import type { Mode } from '../modules/expedition/modes.ts';
+import { POINT_TO_POINT_ID, type Mode } from '../modules/expedition/modes.ts';
 import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { pickListedPlace, typePlace } from '../testing/pickPlace.ts';
@@ -40,6 +40,19 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+/** A way between two of the isle's places. */
+function addRoute(data: { from: string; to: string; onlyAfter?: { note: string } }) {
+  const id = `${data.from}-${data.to}`;
+  world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-isle', kind: 'route', pack_entry_id: id, name: id, data: { id, name: id, travel: { value: 1, unit: 'turn' }, ...data } });
+}
+
+/** A read that fails, whatever is asked of it. */
+function noAnswer(): unknown {
+  const query: Record<string, unknown> = { then: (done: (value: unknown) => void) => done({ data: null, error: { message: 'no answer' } }) };
+  for (const step of ['select', 'eq', 'order', 'in', 'range']) query[step] = () => query;
+  return query;
+}
 
 function show(props: { modes?: readonly Mode[] | null; db?: Db } = {}) {
   const started: StartPick[] = [];
@@ -89,14 +102,73 @@ describe("Start expedition's sheet", () => {
     expect(harbour.getAllByRole('button', { pressed: false }).map((b) => b.textContent)).toEqual(['2. The Wreck', '10. The Jetty', 'The Anchorage']);
   });
 
-  // Purpose: a place with no mark asks the way and starts on Wilderness; Start with no tap has that way's mode, and hands
-  // no choice of the GM's, so a dungeon inside the place keeps its own way (the review of #1695).
-  it('asks the way of a place with no mark, and starts on Wilderness', async () => {
+  // Purpose (#2296): a place with a way on starts on Point to point; Start stores point to point's method and no way. The
+  // GM's tap on Wilderness is kept as a way, with its own mode. The words before the row are gone; its spoken name stays.
+  it('starts on Point to point where the place has a way on, and stores it as the method alone', async () => {
+    addRoute({ from: 'jetty', to: 'anchorage' });
+    const { user, sheet, started } = show();
+    await pickListedPlace(user, '10. The Jetty', WHERE, sheet);
+    await waitFor(() => expect(wayRow()).toBeTruthy());
+    expect(chosen()).toEqual(['Point to point']);
+    expect(sheet.queryByText('Way of exploring')).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'Start' }));
+    expect(told(started[0])).toMatchObject({ mode: POINT_TO_POINT_ID, exploration: null });
+    await user.click(sheet.getByRole('button', { name: 'Wilderness' }));
+    await user.click(sheet.getByRole('button', { name: 'Start' }));
+    expect(told(started[1])).toMatchObject({ mode: 'wild', exploration: 'wilderness' });
+  });
+
+  // Purpose (#2296): a way that is not open yet is no way on, so the row starts on Wilderness; the GM's own tap on Point to
+  // point is the method, and no way is kept for it.
+  it('starts on Wilderness where the one way is not open yet; a tap picks Point to point', async () => {
+    addRoute({ from: 'jetty', to: 'anchorage', onlyAfter: { note: 'Once the bell is rung.' } });
+    const { user, sheet, started } = show();
+    await pickListedPlace(user, '10. The Jetty', WHERE, sheet);
+    await waitFor(() => expect(wayRow()).toBeTruthy());
+    expect(chosen()).toEqual(['Wilderness']);
+    await user.click(sheet.getByRole('button', { name: 'Point to point' }));
+    await user.click(sheet.getByRole('button', { name: 'Start' }));
+    expect(told(started[0])).toMatchObject({ mode: POINT_TO_POINT_ID, exploration: null });
+  });
+
+  // Purpose (#2296): while the place's ways can't be read the row is not shown and Start says so, never a guess; Try again
+  // reads them, for the place already picked.
+  it("says when the place's ways couldn't be read, and tries again", async () => {
+    addRoute({ from: 'jetty', to: 'anchorage' });
+    let failing = true;
+    const db = new Proxy(world.db, { get: (of, key) => (key === 'from' ? (table: string) => (failing && table === 'way_states' ? noAnswer() : of.from(table as never)) : Reflect.get(of, key)) }) as Db;
+    const { user, sheet, started } = show({ db });
+    await pickListedPlace(user, '10. The Jetty', WHERE, sheet);
+    expect(await sheet.findByText(/The places couldn't be read\. Check your connection\./)).toBeTruthy();
+    expect(wayRow()).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'Start' }));
+    expect(await why(user)).toEqual(["Can't start yet", "The places couldn't be read. Try again above."]);
+    expect(started).toEqual([]);
+    failing = false;
+    await user.click(sheet.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(wayRow()).toBeTruthy());
+    expect(chosen()).toEqual(['Point to point']);
+    expect(sheet.queryByText(/couldn't be read/)).toBeNull();
+  });
+
+  // Purpose (#2296; review): a read that throws is one that failed: the sheet says so, with Try again.
+  it("says when the read of the place's ways throws", async () => {
+    const db = new Proxy(world.db, { get: (of, key) => (key === 'from' ? (table: string) => { if (table === 'way_states') throw new Error('no answer'); return of.from(table as never); } : Reflect.get(of, key)) }) as Db;
+    const { user, sheet } = show({ db });
+    await pickListedPlace(user, '10. The Jetty', WHERE, sheet);
+    expect(await sheet.findByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(wayRow()).toBeNull();
+  });
+
+  // Purpose: a place with no mark and no way on asks the way and starts on Wilderness, one of four choices; Start with no
+  // tap has that way's mode, and hands no choice of the GM's, so a dungeon inside the place keeps its own way (the review
+  // of #1695).
+  it('asks the way of a place with no mark, and starts on Wilderness where it has no way on', async () => {
     const { user, sheet, started } = show();
     await pickListedPlace(user, 'The Anchorage', WHERE, sheet);
     expect(await sheet.findByRole('button', { name: 'Where: The Anchorage, The Drowned Harbour' })).toBeTruthy();
     await waitFor(() => expect(wayRow()).toBeTruthy());
-    expect(within(wayRow()!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dungeon', 'Wilderness', 'Waterborne']);
+    expect(within(wayRow()!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dungeon', 'Point to point', 'Wilderness', 'Waterborne']);
     expect(chosen()).toEqual(['Wilderness']);
     await user.click(sheet.getByRole('button', { name: 'Start' }));
     expect(told(started[0])).toMatchObject({ mode: 'wild', exploration: null });
@@ -155,10 +227,7 @@ describe("Start expedition's sheet", () => {
   // Purpose: where the GM's earlier choices can't be read the sheet says so and starts nothing; Try again reads them.
   it("says when the places couldn't be read, and tries again", async () => {
     let failing = true;
-    const failed = { data: null, error: { message: 'no answer' } };
-    const query: Record<string, unknown> = { then: (done: (value: unknown) => void) => done(failed) };
-    for (const step of ['select', 'eq', 'order']) query[step] = () => query;
-    const db = new Proxy(world.db, { get: (of, key) => (key === 'from' ? (table: string) => (failing && table === 'exploration_choices' ? query : of.from(table as never)) : Reflect.get(of, key)) }) as Db;
+    const db = new Proxy(world.db, { get: (of, key) => (key === 'from' ? (table: string) => (failing && table === 'exploration_choices' ? noAnswer() : of.from(table as never)) : Reflect.get(of, key)) }) as Db;
     const { user, sheet, started } = show({ db });
     expect(await sheet.findByText(/The places couldn't be read\. Check your connection\./)).toBeTruthy();
     await typePlace(user, 'Bog Ford', WHERE, sheet);

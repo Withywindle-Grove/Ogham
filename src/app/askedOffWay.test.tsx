@@ -79,7 +79,7 @@ describe('the caller’s ask for a way of a switched-off part', () => {
               <SceneTime db={world.db} user={user} campaign={line} />
               <Page />
               <WaitingForYou db={db} user={user} campaign={line} onChanged={() => undefined} />
-              <CallerAsks db={db} user={user} campaignId={campaign} expeditionId={expedition} group={1} />
+              <CallerAsks db={db} user={user} campaignId={campaign} expeditionId={expedition} group={1} onNoTime={() => Promise.reject(new Error('this way has a time'))} />
             </SceneMoveProvider>
           </SceneWaitingProvider>
         </CampaignLog>

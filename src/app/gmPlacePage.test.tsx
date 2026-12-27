@@ -1275,7 +1275,7 @@ describe('the trail and reading ahead (SB5)', () => {
   });
 
   /** The cove's page as the Scene holds it: a move, or the log's Undo, reads the party's place again. */
-  function LivePage({ trip, first, between = false, groupLabel = null, units = TEST_UNITS }: { trip: string; first: GroupPlace; between?: boolean; groupLabel?: string | null; units?: typeof TEST_UNITS | null }) {
+  function LivePage({ trip, first, between = false, groupLabel = null, units = TEST_UNITS, panel = false }: { trip: string; first: GroupPlace; between?: boolean; groupLabel?: string | null; units?: typeof TEST_UNITS | null; panel?: boolean }) {
     const [row, setRow] = useState(first);
     const again = () => void loadGroupPlaces(world.db, campaign, trip).then((rows) => setRow(rows!.get(1)!));
     return (
@@ -1284,6 +1284,7 @@ describe('the trail and reading ahead (SB5)', () => {
           <button type="button" onClick={again}>
             Read again
           </button>
+          {panel && <WaitingPanel />}
           <GmPlacePage
             db={world.db}
             user={gm()}
@@ -1345,6 +1346,34 @@ describe('the trail and reading ahead (SB5)', () => {
     expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
     expect(world.tables.group_places).toHaveLength(visits + 1);
     expect(clock()).toEqual(before);
+  });
+
+  // Purpose (#2288): the caller's ask for a way the pack gives no time for names the way on the GM's card, and Move takes the
+  // party along it in one move, no time passing, and answers the ask Yes; it said the way was gone.
+  it('Move on the caller’s ask for a way with no time moves the party there and answers the ask', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    world.tables.library_entries.push({ id: 'entry-causeway', pack_id: 'pack-reed', kind: 'route', pack_entry_id: 'causeway', name: 'causeway', data: { id: 'causeway', name: 'causeway', from: ANCHORAGE.id, to: BREAKWATER.id } });
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+    world.addMember(campaign, sam, 'player', wren);
+    world.tables.requests.push({
+      id: 'ask-1', campaign_id: campaign, expedition_id: trip, group_number: 1, requester_id: sam, actor_id: wren, kind: 'moveOn', direction: 'playerAsks', text: 'The Breakwater', cost_text: '',
+      prompt: { to: BREAKWATER.id, place: 'The Breakwater', way: 'entry-causeway|', word: '', time: '', by: '' }, entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null,
+      created_at: '2026-12-27T10:00:00Z', version: 1, undone: false, created_by: sam,
+    } as never);
+    const clock = () => [world.tables.campaign_clocks, world.tables.expeditions].map((t) => JSON.stringify(t));
+    const before = clock();
+    const visits = world.tables.group_places.length;
+    render(<LivePage trip={trip} first={row} panel />);
+    const ask = await screen.findByRole('region', { name: 'Wren, the caller: move on' });
+    await user.dblClick(within(ask).getByRole('button', { name: 'Move' }));
+    const card = await screen.findByRole('region', { name: 'Where the party is' });
+    expect(await within(card).findByRole('heading', { name: '3. The Breakwater', level: 2 })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(world.tables.group_places).toHaveLength(visits + 1);
+    expect(clock()).toEqual(before);
+    expect(world.tables.requests.find((r) => r.id === 'ask-1')).toMatchObject({ status: 'answered', answer: { kind: 'yesNo', yes: true } });
   });
 
   // Purpose (#2177): at a pack's place with no ways on that sits in no other place, so with no trail to leave by, Travel's
