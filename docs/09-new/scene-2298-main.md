@@ -1,0 +1,1 @@
+- 2026-12-27 — [data] A player's calls are read oldest first (`loadPlayerCalls`), not in the order the database happens to give. — Why: without an order two reads of the same rows can differ, and the shared scenario of the ended hook failed once on GitHub for it — Claude (technical) — #2298
