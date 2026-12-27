@@ -1,0 +1,137 @@
+// Finds a screen's own copy of a shared part in the stylesheets (docs/06, "The standard look"; #2307): a raised tile,
+// a pop-up's foot, an old typeface and a line between rows. Each part has one home; today's copies are on a known
+// list (partCopies.known.ts) that only gets shorter. Pure, so a test can run it over every CSS file. A new kind is one
+// entry in PARTS.
+
+/** One rule of a stylesheet: its selector on one line, and its own declarations. */
+export interface StyleRule {
+  line: number;
+  selector: string;
+  declarations: { property: string; value: string }[];
+}
+
+interface Part {
+  /** The files that may hold it. */
+  homes: string[];
+  isCopy: (rule: StyleRule, footClasses: ReadonlySet<string>) => boolean;
+  /** What the rule does, and which shared part to use in its place. */
+  says: string;
+}
+
+const TOKENS = '/src/ui/tokens.css';
+const uses = (rule: StyleRule, pattern: RegExp) => rule.declarations.some((d) => pattern.test(d.value));
+
+const PARTS = {
+  tile: {
+    homes: ['/src/ui/RaisedTile.css', TOKENS],
+    isCopy: (rule) => uses(rule, /var\(\s*--shadow-tile\b/),
+    says: 'draws its own raised tile; use the shared one (src/ui/RaisedTile.css)',
+  },
+  foot: {
+    homes: ['/src/ui/Dialog.css'],
+    isCopy: (rule, footClasses) => /\.dialog__actions/.test(rule.selector) || classesOf(rule.selector).some((name) => footClasses.has(name)),
+    says: "lays out a pop-up's foot by itself; use the shared foot (src/ui/Dialog.css)",
+  },
+  typeface: {
+    homes: [TOKENS],
+    isCopy: (rule) => uses(rule, /--(font|weight)-folio-/),
+    says: 'names an old typeface; use --font-book-text, or --font-heading and --font-body, which the root sets',
+  },
+  line: {
+    homes: [TOKENS],
+    // `--divider` is the double line and `--row-rule` the dotted one. A custom property counts too, or a file could
+    // keep the line under a name of its own. The dotted line under words that open something is a text-decoration.
+    isCopy: (rule) =>
+      rule.declarations.some(
+        ({ property, value }) =>
+          /^(border|--)/.test(property) && (/(?<![\w-])(dotted|double)(?![\w-])/.test(value) || (/var\(\s*--(divider|row-rule)\b/.test(value) && !/(?<![\w-])solid(?![\w-])/.test(value))),
+      ),
+    says: 'draws a dotted or double line; a line between rows is thin and solid, in --rule',
+  },
+} satisfies Record<string, Part>;
+
+export type PartKind = keyof typeof PARTS;
+
+/** A rule on a list, named by its file, its kind and its selector on one line. A selector that copies twice stands twice. */
+export interface ListedCopy {
+  file: string;
+  kind: PartKind;
+  selector: string;
+}
+
+/** A rule that looks like a copy and is right as it is, with its reason. */
+export interface AllowedCopy extends ListedCopy {
+  reason: string;
+}
+
+export interface PartCopy extends ListedCopy {
+  line: number;
+}
+
+const classesOf = (selector: string) => [...selector.matchAll(/\.([\w-]+)/g)].map((m) => m[1]!);
+
+/** Every rule of a stylesheet, those inside @media and other blocks included. */
+export function styleRules(css: string): StyleRule[] {
+  // Comments out, and a string's own braces and semicolons, keeping the length and the line numbers.
+  const text = css
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+    .replace(/"[^"\n]*"|'[^'\n]*'/g, (s) => s.replace(/[{};]/g, ' '));
+  const rules: StyleRule[] = [];
+  const open: StyleRule[] = [];
+  let from = 0;
+  const declare = (end: number) => {
+    const [, property, value] = /^\s*([\w-]+)\s*:\s*([\s\S]+)$/.exec(text.slice(from, end)) ?? [];
+    if (property && value) open.at(-1)?.declarations.push({ property: property.toLowerCase(), value: value.trim() });
+  };
+  for (const { 0: mark, index } of text.matchAll(/[{};]/g)) {
+    if (mark === '{') {
+      const head = text.slice(from, index);
+      const line = text.slice(0, from + head.search(/\S|$/)).split('\n').length;
+      const rule = { line, selector: head.trim().replace(/\s+/g, ' '), declarations: [] };
+      open.push(rule);
+      rules.push(rule);
+    } else {
+      declare(index);
+      if (mark === '}') open.pop();
+    }
+    from = index + 1;
+  }
+  return rules;
+}
+
+/**
+ * The classes that screens put beside `dialog__actions` on one element (`hp__foot`): a rule for one of them styles a
+ * pop-up's foot. Read from each string that names both, so a class added in another way is not found.
+ */
+export function footClassesIn(screens: Readonly<Record<string, string>>): Set<string> {
+  const found = new Set<string>();
+  for (const source of Object.values(screens))
+    for (const { 1: text } of source.matchAll(/["'`]([^"'`\n]*\bdialog__actions\b[^"'`\n]*)["'`]/g))
+      if (/^[\w\s-]+$/.test(text!)) for (const name of text!.split(/\s+/)) if (name && !name.startsWith('dialog__actions')) found.add(name);
+  return found;
+}
+
+/** Every copy of a shared part in `styles` (path to stylesheet), outside the part's home. */
+export function partCopies(styles: Readonly<Record<string, string>>, footClasses: ReadonlySet<string> = new Set()): PartCopy[] {
+  const kinds = Object.entries(PARTS) as [PartKind, Part][];
+  return Object.entries(styles).flatMap(([file, css]) =>
+    styleRules(css).flatMap((rule) =>
+      kinds.filter(([, part]) => !part.homes.includes(file) && part.isCopy(rule, footClasses)).map(([kind]) => ({ file, kind, selector: rule.selector, line: rule.line })),
+    ),
+  );
+}
+
+const keyOf = ({ file, kind, selector }: ListedCopy) => `${file} | ${kind} | ${selector}`;
+
+/** Every copy on neither list, and every listed one that is gone. A list entry stands for one rule. */
+export function copyProblems(copies: readonly PartCopy[], known: readonly ListedCopy[], allowed: readonly AllowedCopy[]): string[] {
+  const left = new Map<string, number>();
+  for (const entry of [...known, ...allowed]) left.set(keyOf(entry), (left.get(keyOf(entry)) ?? 0) + 1);
+  const fresh = copies.flatMap((copy) => {
+    const count = left.get(keyOf(copy)) ?? 0;
+    if (count > 0) left.set(keyOf(copy), count - 1);
+    return count > 0 ? [] : [`${copy.file}:${copy.line} ${copy.selector} ${PARTS[copy.kind].says}`];
+  });
+  const gone = [...left].flatMap(([key, count]) => (count > 0 ? [`${key} is on a list in src/ui/partCopies.known.ts but is gone: take it off the list`] : []));
+  return [...fresh, ...gone];
+}

@@ -3,6 +3,8 @@
 // text follows the words guide. The browser checks (targets, text sizes, screenshots) are in tests/layout.
 import { describe, expect, it } from 'vitest';
 import { KNOWN_INLINE_BREAKS } from './inlineStyles.known.ts';
+import { copyProblems, footClassesIn, partCopies } from './partCopies.ts';
+import { ALLOWED_COPIES, KNOWN_COPIES } from './partCopies.known.ts';
 import { inlineProblems, inlineRawValues, literals, rawValues } from './rawValues.ts';
 import { wordProblems } from './words.ts';
 
@@ -338,6 +340,82 @@ describe('tokens only in inline styles', () => {
   it("the app's components write no raw value in an inline style outside the known list", () => {
     const components = Object.fromEntries(Object.entries(screens).filter(([path]) => !path.startsWith('/src/gallery/')));
     expect(inlineProblems(components, KNOWN_INLINE_BREAKS)).toEqual([]);
+  });
+});
+
+// A screen's own copy of a shared part (docs/06, The standard look; #2307): each kind of part has one home, and today's
+// copies are a list that only gets shorter.
+describe('no new copy of a shared part', () => {
+  const file = '/src/app/Bog.css';
+  const kindsIn = (css: string, footClasses?: Set<string>) => partCopies({ [file]: css }, footClasses).map((c) => c.kind);
+
+  // Purpose: a new copy of each kind fails, and its message says which shared part to use.
+  it('a new copy of each kind fails, with the part to use in its place', () => {
+    const css = [
+      '.bog { box-shadow: var(--shadow-tile); }',
+      '.dialog__actions > .bog__go { flex: 1; }',
+      '.bog__name { font-family: var(--font-folio-body); }',
+      '.bog__row { border-bottom: var(--line-hair) dotted var(--rule); }',
+    ].join('\n');
+    expect(copyProblems(partCopies({ [file]: css }), [], [])).toEqual([
+      '/src/app/Bog.css:1 .bog draws its own raised tile; use the shared one (src/ui/RaisedTile.css)',
+      "/src/app/Bog.css:2 .dialog__actions > .bog__go lays out a pop-up's foot by itself; use the shared foot (src/ui/Dialog.css)",
+      '/src/app/Bog.css:3 .bog__name names an old typeface; use --font-book-text, or --font-heading and --font-body, which the root sets',
+      '/src/app/Bog.css:4 .bog__row draws a dotted or double line; a line between rows is thin and solid, in --rule',
+    ]);
+  });
+
+  // Purpose: a line hidden behind a token, a style of its own or a custom property is still found; a solid line, a
+  // dotted underline under words, the new typeface's tokens and a comment are no copies.
+  it('finds a line behind a token or a name of its own, and leaves a solid line, an underline and a comment alone', () => {
+    for (const line of ['border-top: var(--divider)', 'border-block-end: var(--row-rule)', 'border-style: dotted', 'border-top: 3px double var(--rule)', '--bog-line: 1px dotted var(--rule)'])
+      expect(kindsIn(`.bog { ${line}; }`), line).toEqual(['line']);
+    expect(kindsIn('.bog { font-weight: var(--weight-folio-heading) }')).toEqual(['typeface']);
+    for (const fine of ['border-top: var(--line-hair) solid var(--rule)', 'text-decoration: underline dotted', 'font-family: var(--font-heading), var(--font-body)', 'box-shadow: var(--tile-glow)'])
+      expect(kindsIn(`.bog { ${fine}; }`), fine).toEqual([]);
+    expect(kindsIn('/* .bog { box-shadow: var(--shadow-tile); } */\n.bog { /* border: 1px dotted; */ color: var(--ink); }')).toEqual([]);
+  });
+
+  // Purpose: a part's own home may hold it, and no other file.
+  it("a part's home is no copy", () => {
+    const homes = { '/src/ui/RaisedTile.css': '.a { box-shadow: var(--shadow-tile); }', '/src/ui/Dialog.css': '.dialog__actions { gap: 0; }', '/src/ui/tokens.css': ':root { --row-rule: 1px dotted red; --font-body: var(--font-folio-body); }' };
+    expect(partCopies(homes)).toEqual([]);
+    expect(partCopies({ '/src/ui/Dialog.css': homes['/src/ui/RaisedTile.css'] }).map((c) => c.kind)).toEqual(['tile']);
+  });
+
+  // Purpose: a foot styled through the page's own class counts, where a component writes that class beside
+  // dialog__actions; a class of the same shape that stands elsewhere does not.
+  it("a foot's own class counts where a component puts it beside dialog__actions", () => {
+    const feet = footClassesIn({ '/src/app/Bog.tsx': '<div className="dialog__actions bog__foot">\n// the foot (`.dialog__actions`)\n<p className="fen__foot" />' });
+    expect([...feet]).toEqual(['bog__foot']);
+    expect(kindsIn('.bog__foot > button { flex: 1; }', feet)).toEqual(['foot']);
+    expect(kindsIn('.fen__foot, .bog__foot-note { flex: 1; }', feet)).toEqual([]);
+  });
+
+  // Purpose: rules inside @media count, with their own line and their selector on one line; braces in a string do not
+  // break the reading.
+  it('reads rules inside a media query, and a string that holds a brace', () => {
+    const css = ".bog::before { content: '}'; }\n@media (max-width: 599px) {\n  .bog,\n  .fen {\n    box-shadow: var(--shadow-tile);\n  }\n}\n.fen { color: var(--ink) }";
+    expect(partCopies({ [file]: css })).toEqual([{ file, kind: 'tile', selector: '.bog, .fen', line: 3 }]);
+  });
+
+  // Purpose: the lists count rules, not files. A listed copy passes; a second rule in the same file fails, with the
+  // same selector too; a listed one that is gone must come off the list.
+  it('a listed copy passes; a second one in its file, or a listed one that is gone, fails', () => {
+    const tile = (selector: string) => `${selector} { box-shadow: var(--shadow-tile); }`;
+    const known = [{ file, kind: 'tile' as const, selector: '.bog' }];
+    const problems = (css: string) => copyProblems(partCopies({ [file]: css }), known, [{ file, kind: 'line', selector: '.way', reason: 'a planted hidden way' }]);
+    const way = '.way { border-style: dotted; }';
+    expect(problems(`${tile('.bog')} ${way}`)).toEqual([]);
+    expect(problems(`${tile('.bog')} ${way}\n${tile('.fen')}`)).toEqual(['/src/app/Bog.css:2 .fen draws its own raised tile; use the shared one (src/ui/RaisedTile.css)']);
+    expect(problems(`${tile('.bog')} ${way}\n${tile('.bog')}`)).toEqual(['/src/app/Bog.css:2 .bog draws its own raised tile; use the shared one (src/ui/RaisedTile.css)']);
+    expect(problems(way)).toEqual(['/src/app/Bog.css | tile | .bog is on a list in src/ui/partCopies.known.ts but is gone: take it off the list']);
+    expect(problems(tile('.bog'))).toEqual(['/src/app/Bog.css | line | .way is on a list in src/ui/partCopies.known.ts but is gone: take it off the list']);
+  });
+
+  // Purpose: the real stylesheets hold no copy that is not on a list, and every listed one is still there.
+  it("the app's stylesheets hold no copy of a shared part outside the known list", () => {
+    expect(copyProblems(partCopies(styles, footClassesIn(screens)), KNOWN_COPIES, ALLOWED_COPIES)).toEqual([]);
   });
 });
 
