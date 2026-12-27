@@ -18,7 +18,7 @@ import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
 import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
-import { addsHeard, allUp, FIRST_VERSIONS, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
+import { addsHeard, allUp, FIRST_VERSIONS, ownCounts, peopleHeard, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
 import { heardShareOf, type HeardShare } from './heardShares.ts';
 import { LogView } from './LogView.tsx';
 import { rowsAlone } from './rowsAlone.ts';
@@ -76,8 +76,9 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       clearTimeout(tableTimers.get(name));
       tableTimers.set(name, setTimeout(() => setTableVersions((v) => ({ ...v, [name]: v[name] + 1 })), SETTLE));
     };
-    const bumpTables = (table: string) => {
-      for (const name of TABLE_VERSION_NAMES) if (TABLE_VERSIONS[name].has(table)) bumpTable(name);
+    const own = ownCounts();
+    const bumpTables = (table: string, requestId?: string) => {
+      for (const name of TABLE_VERSION_NAMES) if (TABLE_VERSIONS[name].has(table) && !own.heard(requestId, name)) bumpTable(name);
     };
     const bump = () => {
       if (timer) clearTimeout(timer);
@@ -101,7 +102,8 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
         else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
-        if (event?.targetTable) bumpTables(event.targetTable);
+        if (event?.targetTable) bumpTables(event.targetTable, event.requestId);
+        if (peopleHeard(event) && !own.heard(event?.requestId, 'people')) bumpTable('people');
         if (addsHeard(event)) bumpTable('added');
         const tookBack = event?.type === 'added.takeBack' ? event.requestId : undefined;
         if (tookBack) setHeardTakeBacks((heard) => (heard.includes(tookBack) ? heard : [...heard.slice(-19), tookBack]));
@@ -128,10 +130,12 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     // This device's own command has answered: reload at once, without the wait for its lines (ownWrites.ts). At once,
     // and not after the short wait of a log line: the reload then shares its requests with the tapped part's own
     // reload (readFetch.ts). Measured 2026-12-06, Next turn: 244 requests at once, 413 after the wait; 488 before.
-    // A change of the campaign's own row (its settings: the season, the caller) is read at once too (#2304).
-    const stopOwn = onOwnWrite((_id, table) => {
+    // What the GM changes of the campaign's own row, the hooks or the players is read at once too (`ownCounts`, #2304).
+    const stopOwn = onOwnWrite((id, table) => {
       setVersion((v) => v + 1);
-      if (table === 'campaigns') setTableVersions((v) => ({ ...v, campaign: v.campaign + 1 }));
+      const names = own.answered(id, table);
+      for (const name of names) clearTimeout(tableTimers.get(name));
+      if (names.length > 0) setTableVersions((v) => ({ ...v, ...Object.fromEntries(names.map((name) => [name, v[name] + 1])) }));
     });
     // A phone or tablet pauses the live connection while the screen is locked or another app is in front, and
     // changes made meanwhile never arrive (A12, M4b gate 2026-10-25). Coming back (visible, focused, online):

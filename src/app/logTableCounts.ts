@@ -23,7 +23,8 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // (#2043), the GM's. `added`: a note on what a player added put away or taken back (#1843); what adds to one, by `addsHeard`. `switches`: a request to switch
 // characters, sent, answered or ended (#1847). `doors`: what a dungeon's doors are worked out from (#1961). The GM's Scene (#2304):
 // `campaign`: the campaign's own row, its name and settings; `marching`: a marching order; `gridMoves`: the marker's
-// moves on a dungeon's map. Every change of these rows writes its line (private.log_change), and the GM reads each.
+// moves on a dungeon's map; `calls`: the hooks and rumours of the packs, and what was sent of them; `people`: the players,
+// their invites and characters, and what waits on a sheet (`peopleHeard` hears the rows that hold more than that). Every change of these rows writes its line (private.log_change), and the GM reads each.
 export const TABLE_VERSIONS = {
   xp: PARTY_XP_TABLES,
   level: new Set(LEVEL_TABLES),
@@ -43,6 +44,8 @@ export const TABLE_VERSIONS = {
   campaign: new Set(['campaigns']),
   marching: new Set(['marching_orders']),
   gridMoves: new Set(['grid_moves']),
+  calls: new Set(['hook_sends', 'campaign_packs', 'campaign_pack_secrets', 'packs', 'library_entries', 'library_entry_secrets']),
+  people: new Set(['members', 'invites', 'character_alignments', 'field_definitions', 'sheet_changes']),
   doors: new Set(['campaign_packs', 'packs', 'library_entries', 'library_entry_secrets', 'level_grids', 'way_reveals']),
 } as const;
 
@@ -53,6 +56,36 @@ const ADDS = new Set(['inventory.add', 'inventory.move', 'purse.add', 'character
 const ADDED_TO = new Set(['inventory_lines', 'purses', 'actors']);
 /** Whether a line can change that note: an add, a move, or an Undo in a table that holds one. */
 export const addsHeard = (event: LoggedChange | undefined): boolean => (event?.reverts ? ADDED_TO.has(event.targetTable ?? '') : ADDS.has(event?.type ?? ''));
+
+// What the GM's Players page reads of a character's row (`loadPlayers`, `loadGmCharacters`), and of its play: the spells
+// prepared. A lost hit point changes neither.
+const PEOPLE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  actors: ['name', 'approval', 'status', 'kind', 'owner_type', 'owner_user_id', 'level', 'hp_max', 'backstory', 'fields', 'portrait_asset_id', 'company_id', 'classes', 'race_ref', 'creation', 'edited_fields', 'review_sections', 'weapon_skills'],
+  character_play: ['prepared'],
+};
+/** Whether a line on a character's row, or on its play, can change the GM's Players page (#2342). */
+export function peopleHeard(event: LoggedChange | undefined): boolean {
+  const columns = PEOPLE_COLUMNS[event?.targetTable ?? ''];
+  if (!columns) return false;
+  return !event?.before || !event.after || columns.some((column) => column in event.after!);
+}
+
+// The counts that a command of this device raises as it answers, before its lines come: what the GM just changed shows
+// at once. A command that does not say which row it wrote raises all but `campaign` (#2304).
+const AT_ONCE: readonly (keyof TableVersions)[] = ['campaign', 'calls', 'people'];
+/** `answered`: the counts to raise for a command's answer. `heard`: whether its line `requestId` finds the count raised already. */
+export function ownCounts() {
+  const raised = new Map<string, readonly string[]>();
+  return {
+    answered(requestId: string | undefined, table: string | undefined): readonly (keyof TableVersions)[] {
+      const names = AT_ONCE.filter((name) => (table === undefined ? name !== 'campaign' : (TABLE_VERSIONS[name] as ReadonlySet<string>).has(table) || (name === 'people' && table === 'actors')));
+      if (requestId) raised.set(requestId, names);
+      if (raised.size > 50) raised.delete(raised.keys().next().value!);
+      return names;
+    },
+    heard: (requestId: string | undefined, name: string): boolean => raised.get(requestId ?? '')?.includes(name) ?? false,
+  };
+}
 
 // What the GM's list of ways on is worked out from (`loadMoveOn`, moveOnWays.ts; #2314): where the groups stand, the
 // ways' and doors' states, the rules switched, who is in which group, and the packs.
