@@ -79,6 +79,7 @@ import { openedTable, PlaceTableSheet, type OpenedTable, type RowFoes } from './
 import { WhoSlippedSheet } from './WhoSlippedSheet.tsx';
 import { bookReader, useCardLines } from './placeLinesAtHand.ts';
 import { useRulesEpoch } from './campaignSetting.ts';
+import { useTravelAhead } from './travelAhead.ts';
 import { entryToMeet, foesToMeet, meetablesAt, type Meetable } from './placeMeet.ts';
 import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
@@ -487,6 +488,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // The big map (dungeon-maps DM4, #957): on a level that keeps a grid, the map tile and Move on open it.
   const { opens: bigHere, doorsSent } = useBigMapHere(db, user, campaign.id, place, inDungeon && !!row && !!expeditionId);
   const [bigOpen, setBigOpen] = useState(false);
+  // Travel's list, read ahead of the tap (#2314), where Travel opens the list and not the big map.
+  const travel = useTravelAhead({ db, userId: user.id, campaignId: campaign.id, expeditionId, placeId: place?.pack && !bigHere ? place.id : null, entries: cardLines?.read ?? null });
 
   // The card's own place while reading ahead (B2): its name and its entry. The party's stand as they are for the tiles,
   // the map and the line that says where the party is.
@@ -887,6 +890,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           user={user}
           campaignId={campaign.id}
           expeditionId={expeditionId}
+          version={travel.version}
+          readWays={travel.read}
           onClose={() => setMoveOpen(false)}
           group={group}
           mode={exploring ?? 'wilderness'}

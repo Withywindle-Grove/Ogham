@@ -10,6 +10,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import { listenAcrossReturns } from '../core/comingBack.ts';
+import { lineHeard } from './heardLines.ts';
 import { watchLog, watchRows } from '../core/events.ts';
 import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
@@ -93,6 +94,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         // (the last 50 lines are remembered).
         if (event?.id && heardLines.includes(event.id)) return;
         if (event?.id) heardLines = [...heardLines.slice(-49), event.id];
+        lineHeard(campaignId, event ?? null);
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
         else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
@@ -128,6 +130,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     // changes made meanwhile never arrive (A12, M4b gate 2026-10-25). Coming back (visible, focused, online):
     // reload what's on screen at once, and listen afresh just after, each once per return (comingBack.ts, #1602).
     const back = () => {
+      lineHeard(campaignId, null);
       // The setting rules are kept unless what they were read under moved meanwhile (#815): then they are forgotten,
       // and the screens read again for them.
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));

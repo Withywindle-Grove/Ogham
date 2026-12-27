@@ -21,7 +21,7 @@ import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 
 /** A pack entry and the pack's own ways of laying it out, as the campaign's setting rules hold them. */
 export interface AtHandRead {
-  packs: readonly { packId: string; shortName?: string; refId?: string | null; statBlockLayout?: StatBlockLayout | null; sourceTitles?: SourceTitles }[];
+  packs: readonly { packId: string; formatVersion?: number; shortName?: string; refId?: string | null; statBlockLayout?: StatBlockLayout | null; sourceTitles?: SourceTitles }[];
   /** From the setting in play (a rules set switched off is marked `optionOff`), else as `withRulesSetsInForce` leaves them. */
   entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown>; optionOff?: string; face?: true }[];
   /** Every pack's own copy, where `entries` holds only the stack's winners: a ref that names its pack is found here. */
