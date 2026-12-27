@@ -2,7 +2,7 @@
 // Taps shown at once): the taps' predictions, made over each new answer so a read's answer never overwrites one, and the
 // waits for a read sent after a mark. src/core/campaignStore.ts keeps one of each per slice; src/core/commandQueue.ts
 // drives them.
-import type { ScreenState, StoreAnswer } from './campaignStore.ts';
+import type { ScreenState, StoreAnswer } from './storeSlice.ts';
 
 /** A change shown before the database agrees: the slice's value with the change made. Pure. */
 export type StorePrediction = (value: unknown) => unknown;
@@ -70,6 +70,11 @@ export class Predictions {
     this.held = this.held.filter((held) => held.keptUntil === null || held.keptUntil >= seq);
   }
 
+  /** No tap's prediction is held. */
+  get none(): boolean {
+    return this.held.length === 0;
+  }
+
   clear() {
     this.held = [];
   }
@@ -86,6 +91,11 @@ export class ReadWaits {
   private waits: { after: number; done: (read: ReadAnswer | null) => void }[] = [];
   /** The number of the slice's newest read sent (0: none). */
   lastSent = 0;
+
+  /** Nobody waits for a read. */
+  get none(): boolean {
+    return this.waits.length === 0;
+  }
 
   /** Read number `seq` of the slice was sent. */
   sent(seq: number) {
