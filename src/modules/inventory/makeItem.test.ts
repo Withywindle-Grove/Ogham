@@ -27,7 +27,7 @@ const categories = new Map([
   ['armour', { name: 'Armour', order: 3 }],
   ['treasure', { name: 'Treasure', order: 4 }],
 ]);
-const rules = { mode: 'coin' as const, denominations: coins, ascending: true, categories };
+const rules = { mode: 'coin' as const, denominations: coins, ascending: true, categories, named: ['Floats', 'Range'] };
 const form = (over: Partial<MakeValues>): MakeValues => ({ ...blankMake('Bone whistle'), ...over });
 
 describe('the Value in one coin (#1884)', () => {
@@ -217,6 +217,23 @@ describe('modifiers and qualities (#2229)', () => {
     expect(detailsOf({ type: 'armour', armourClass: '13', qualities: [qualities[2]!, { name: 'Floats', words: '' }] })).toEqual({ slot: 'armour', armour: { aac: 13, qualities: ['Floats'] }, ownQualities });
     expect(detailsOf({ qualities: [{ name: 'Floats', words: '' }] })).toEqual({ qualities: ['Floats'] });
     expect(detailsOf({})).toEqual({});
+  });
+
+  // Purpose (hard rule 5): a name that is neither the setting's nor one the rolls read is a person's own also without words, so an
+  // unidentified thing's face does not show it. Ranges in brackets may follow a listed name; words may not, nor a bonus, which
+  // would tell the player that the thing is magic. The GM's Edit moves one that an older form left with the setting's.
+  it('keeps a typed name with a person’s own qualities', () => {
+    const typed = ['Range of the Tide', 'Melee bane', 'Tide bane', 'Melee +3', 'Melee −1', 'RANGE 5', 'Missile (+2)', 'Missile (30/60/90) +1', 'Melee (magic)'];
+    const qualities = ['missile (30/60/90)', 'RANGE (5’–10’)', ...typed].map((name) => ({ name, words: '' }));
+    const own = typed.map((name) => ({ name, words: '' }));
+    for (const type of ['weapon', 'armour', 'gear'] as const) {
+      const details = detailsOf({ type, qualities });
+      const listed = ['missile (30/60/90)', 'RANGE (5’–10’)'];
+      expect(details, type).toMatchObject({ ownQualities: own, ...(type === 'gear' ? { qualities: listed } : { [type]: { qualities: listed } }) });
+    }
+    const old = { name: 'Eel hook', category: 'weapon', weightCoin: 1, slots: null, qty: 1, details: { weapon: { damage: '1d6', qualities: ['Melee', 'Tide bane'] } } };
+    const saved = checkMake(valuesOfLine(old, rules), rules);
+    expect(saved).toMatchObject({ ok: true, item: { details: { weapon: { qualities: ['Melee'] }, ownQualities: [{ name: 'Tide bane', words: '' }] } } });
   });
 
   // Purpose: what the database would refuse is said on the form first, in words, at each limit and one past it.

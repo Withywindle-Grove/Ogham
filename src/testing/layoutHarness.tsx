@@ -2685,6 +2685,9 @@ if (p1Page && p1Head) {
   const stashFlag = new URLSearchParams(window.location.search).get('packStash');
   const stashPage = stashFlag ? await import('./layoutStash.ts') : null;
   if (stashPage?.isStashFlag(stashFlag)) stashPage.addStash(world, p1Id, stashFlag);
+  // &packState=stashCoin|whose|whoseStash|scoreRule|noSpeed|noCoin|notAllowed|manyModifiers (layoutPackStates.ts): what is missing, not read or full.
+  const packState = new URLSearchParams(window.location.search).get('packState');
+  if (packState) (await import('./layoutPackStates.ts')).addPackState(world, packState);
   const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
   const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
   if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });

@@ -15,7 +15,7 @@ import { addPlaces } from '../modules/inventory/addItemTable.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { addItem, equipItem, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
-import { blankMake, checkMake, copyFrom, MAKE_MOST, MAKE_TYPES, makeAsks, QUALITIES_MAX, valueCoinName, valueCoinOf, type MadeModifier, type MadeQuality, type MakeRules, type MakeType, type MakeValues } from '../modules/inventory/makeItem.ts';
+import { blankMake, checkMake, copyFrom, MAKE_MOST, MAKE_TYPES, makeAsks, namedQualities, QUALITIES_MAX, valueCoinName, valueCoinOf, type MadeModifier, type MadeQuality, type MakeRules, type MakeType, type MakeValues } from '../modules/inventory/makeItem.ts';
 import { CONDITIONS_MAX, OWN_EFFECT_KEYS } from '../modules/inventory/thingConditions.ts';
 import { offeredQualities, TWO_HANDED } from '../modules/library/itemFields.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
@@ -113,7 +113,7 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
 
   const denominations = denominationsOf(setting.rulesSets);
   const valueCoin = valueCoinOf(denominations, coinsOf(setting.rulesSets));
-  const rules: MakeRules = { mode, denominations, valueCoin, ascending: acDirection(setting.rulesSets, acStyleOf(setting)) === 'ascending', categories: setting.itemCategories };
+  const rules: MakeRules = { mode, denominations, valueCoin, ascending: acDirection(setting.rulesSets, acStyleOf(setting)) === 'ascending', categories: setting.itemCategories, named: namedQualities(setting.rulesSets) };
   const set = (change: Partial<MakeValues>) => setValues((now) => ({ ...now, ...change }));
   const asks = makeAsks(values.type);
   const slotUnit = mode === 'slot' ? `in ${setting.encumbrance.slot?.unit?.many ?? 'slots'}` : null;

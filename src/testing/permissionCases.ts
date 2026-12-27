@@ -223,6 +223,8 @@ const SMALL_GRID = {
 };
 
 export type Who = 'gm' | 'playerA' | 'playerB' | 'outsider' | 'newcomer';
+/** A new character of Player A's that carries a fresh line: a draft, one at 0 hit points, a dead one or an archived one. */
+export type FreshHolder = 'draft' | 'down' | 'dead' | 'archived';
 
 /** The invented campaign the cases run in (real rows in the database test, made-up ids in the app test). */
 export interface CaseWorld {
@@ -274,8 +276,8 @@ export interface CaseWorld {
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
   carrier(of: 'wren' | 'ash' | 'stash'): Promise<CarrierRef>;
-  /** A new line of three Sling stones on that carrier (with visible charges left, and conditions on it, if given). */
-  freshLine(on: 'wren' | 'ash' | 'stash', chargesLeft?: number, conditions?: readonly { id: string; name: string }[]): Promise<{ id: string; carrier: CarrierRef }>;
+  /** A new line of three Sling stones on that carrier, or on a new character of Player A's (`FreshHolder`) (with visible charges left, and conditions on it, if given). */
+  freshLine(on: 'wren' | 'ash' | 'stash' | FreshHolder, chargesLeft?: number, conditions?: readonly { id: string; name: string }[]): Promise<{ id: string; carrier: CarrierRef }>;
   /**
    * A new magic armour line on that carrier whose base is chosen from "reed-coat" or "bark-vest" (07,
    * armour.baseArmour), with its base already picked ("reed-coat") when asked.
@@ -556,7 +558,17 @@ const slingStones: ItemCopy = { libraryEntryId: null, name: 'Sling stones', cate
 
 /** An invented condition a person writes, and a line that has one, to end. */
 const DAMP = { name: 'Damp', words: 'It drips.' };
-const markedLine = async (w: CaseWorld, on: 'wren' | 'stash') => ({ line: await w.freshLine(on, undefined, [{ id: 'bent', name: 'Bent' }]), conditionId: 'bent' });
+const markedLine = async (w: CaseWorld, on: 'wren' | 'stash' | FreshHolder) => ({ line: await w.freshLine(on, undefined, [{ id: 'bent', name: 'Bent' }]), conditionId: 'bent' });
+/**
+ * Conditions on the things of a character that is not plainly in play (KM1): a draft, a Down and a dead one keep their own
+ * player and the GM, an archived one the GM alone; another player never.
+ */
+const holderCases = (['draft', 'down', 'dead', 'archived'] as const).flatMap((on) =>
+  ([['gm', 'the GM', true], ['playerA', 'its own player', on !== 'archived'], ['playerB', 'another player', false]] as const).flatMap(([who, says, may]) => [
+    rule(`${says} ${may ? 'can' : "can't"} mark an item of a character that is ${on === 'draft' ? 'a draft' : on}`, who, markCondition, async (w) => ({ line: await w.freshLine(on), qty: 1, condition: DAMP }), may),
+    rule(`${says} ${may ? 'can' : "can't"} end a condition on an item of a character that is ${on === 'draft' ? 'a draft' : on}`, who, endCondition, (w) => markedLine(w, on), may),
+  ]),
+);
 
 /** A vote to call in a fresh caller's campaign (#1660). */
 const askTheParty = async (w: CaseWorld) => {
@@ -946,6 +958,7 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can end a condition on an item in the Party stash', 'gm', endCondition, (w) => markedLine(w, 'stash'), true),
   rule("a player can't end a condition on an item in the Party stash", 'playerA', endCondition, (w) => markedLine(w, 'stash'), false),
   rule("an outsider can't end a condition on an item", 'outsider', endCondition, (w) => markedLine(w, 'wren'), false),
+  ...holderCases,
   rule('a player can use a charge of their own item, hidden or not', 'playerA', useCharge, async (w) => ({ line: await w.freshLine('wren'), hidden: true }), true),
   rule("a player can't use a charge of someone else's item", 'playerB', useCharge, async (w) => ({ line: await w.freshLine('wren'), hidden: true }), false),
   rule('the GM can recharge an item', 'gm', recharge, async (w) => ({ line: await w.freshLine('wren', 1), amount: 3, hidden: false }), true),

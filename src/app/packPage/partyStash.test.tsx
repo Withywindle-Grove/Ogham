@@ -9,7 +9,8 @@ import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { addPackPage, addPackParty } from '../../testing/layoutPackPage.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../../testing/layoutP1Character.ts';
-import { addStash, type StashFlag } from '../../testing/layoutStash.ts';
+import { addPackState } from '../../testing/layoutPackStates.ts';
+import { addStash,type StashFlag } from '../../testing/layoutStash.ts';
 import { openTab } from '../../testing/playerTabs.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
@@ -76,6 +77,19 @@ async function open({ flag = '1', as = 'player', change }: { flag?: StashFlag; a
   const door = as === 'row' ? within(await screen.findByRole('group', { name: 'Whose pack' })) : within(await waitFor(() => document.querySelector<HTMLElement>('.pack-top')!));
   await user.click(door.getByRole('button', { name: 'Party Stash' }));
   await list();
+  return user;
+}
+/** The GM's Players, Inventory, with one read failing (layoutPackStates.ts). */
+async function openInventory(state: string) {
+  character = await addP1Character(world, { gm, sam, fenPack, head: 'four' });
+  addPackPage(world, character, '1');
+  addPackState(world, state);
+  world.signInAs(gm);
+  const user = userEvent.setup();
+  render(<Root db={world.db} />);
+  await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+  await openTab(user, /^Players/);
+  await user.click(await screen.findByRole('button', { name: 'Inventory' }));
   return user;
 }
 type User = Awaited<ReturnType<typeof open>>;
@@ -333,6 +347,30 @@ describe('the GM’s own stash (#1881)', () => {
     expect(words(flasks)).toContain('4 in the stash');
     expect(within(flasks).queryByRole('button', { name: /^(Take|Less|More|Drop)/ })).toBeNull();
     expect(within(flasks).getByRole('button', { name: 'Give Storm flasks' })).toBeTruthy();
+  });
+
+  // Purpose: with its coin not read the stash says so, lists its things, and never says that it holds nothing.
+  it('says when its coin can’t be read', async () => {
+    await open({ as: 'row', change: () => addPackState(world, 'stashCoin') });
+    expect(await within(await list()).findByText('The stash’s coin couldn’t be read.')).toBeTruthy();
+    expect(within(await list()).getByRole('button', { name: /^Storm flasks/ })).toBeTruthy();
+    expect(words(await list())).not.toContain('Nothing in the stash');
+  });
+
+  // Purpose: "Whose pack" that can't be read says so, and what to do.
+  it('says when Whose pack can’t be read', async () => {
+    await openInventory('whose');
+    expect((await screen.findByRole('alert')).textContent).toBe('Couldn’t open the pack. Check your connection and try again.');
+    expect(document.querySelector('.pack-page')).toBeNull();
+  });
+
+  // Purpose: the stash that can't be read says so over the page, where the GM's tap was, not under the whole pack.
+  it('says over the page when the stash can’t be read', async () => {
+    const user = await openInventory('whoseStash');
+    await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Party Stash' }));
+    const said = await screen.findByText('Couldn’t open the pack. Check your connection and try again.');
+    expect(said.compareDocumentPosition(document.querySelector('.pack-page')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Party Stash' })).toBeNull();
   });
 
   // Purpose: from a character's own page the GM takes for that character, and quick taps still join off the campaign store.

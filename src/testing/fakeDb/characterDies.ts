@@ -3,7 +3,7 @@
 // by src/testing/scenarios/deadToStash.scenario.ts and characterDies.scenario.ts.
 // mirrors: public.character_dies from 20261230000070_km2_1870_dead_to_stash.sql
 // mirrors: private.refuse_dead_receiver from 20261230000070_km2_1870_dead_to_stash.sql
-// mirrors: private.no_things_for_the_dead from 20261230000070_km2_1870_dead_to_stash.sql
+// mirrors: private.no_things_for_the_dead from 20261230000170_pack_2193_review_fixes.sql
 // mirrors: private.no_coin_for_the_dead from 20261230000070_km2_1870_dead_to_stash.sql
 // mirrors: private.undo_death from 20261230000070_km2_1870_dead_to_stash.sql
 // mirrors: private.line_as_of from 20261230000070_km2_1870_dead_to_stash.sql

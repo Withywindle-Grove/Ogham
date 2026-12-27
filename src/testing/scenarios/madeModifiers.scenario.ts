@@ -8,18 +8,22 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { characterDies } from '../../modules/characters/dies.ts';
 import { toCharacterRef } from '../../modules/characters/commands.ts';
 import { addItem, loadInventory, moveItem, removeItem, tellItem, untellItem, type CarrierRef, type ItemCopy, type LineRef } from '../../modules/inventory/inventory.ts';
-import { blankMake, checkMake, type MadeModifier, type MakeValues } from '../../modules/inventory/makeItem.ts';
+import { homebrewItem, madeHomebrewItem } from '../../app/packHelpers.ts';
+import { blankMake, checkMake, madeEdits, valuesOfLine, type MadeModifier, type MakeValues } from '../../modules/inventory/makeItem.ts';
 import { endCondition, markCondition } from '../../modules/inventory/markCondition.ts';
 import { divideStash } from '../../modules/inventory/stashDivide.ts';
 import { NO_OWN_EFFECTS } from '../../modules/inventory/thingConditions.ts';
-import { attachPack } from '../../modules/library/campaignPacks.ts';
+import { attachPack, loadCampaignEntries } from '../../modules/library/campaignPacks.ts';
+import { findHomebrewItem, saveHomebrewEntry } from '../../modules/library/homebrew.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { readPackJson } from '../../modules/library/packFile.ts';
 import type { CampaignHandle, CharacterHandle, Row } from './sceneBuilder.ts';
 import { leaksIn, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261230000150_pack_2229_own_modifiers.sql';
-const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/pack-2229-own-modifiers.test.ts' });
+/** The round of fixes that wrote private.guard_conditions and private.with_modifiers anew. */
+const FIXES = 'supabase/migrations/20261230000170_pack_2193_review_fixes.sql';
+const mirrors = (rule: string, migration = MIGRATION) => ({ rule: `${rule} in ${migration}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/pack-2229-own-modifiers.test.ts' });
 const registry = createAppRegistry();
 
 const HUM = { custom: true, name: 'Marsh hum', words: 'It hums near water.', effects: { attack: 2, value: 3 } };
@@ -27,7 +31,7 @@ const PACK = {
   format: 'tabletop-pack',
   formatVersion: 4,
   meta: { id: 'reed-rules', name: 'Reed rules', version: '1.0.0', kind: 'setting' },
-  rulesSets: [{ id: 'reed-set', name: 'Reed set', itemCategories: [{ id: 'relic', name: 'Relics', singular: 'Relic', unidentified: true }] }],
+  rulesSets: [{ id: 'reed-set', name: 'Reed set', itemCategories: [{ id: 'relic', name: 'Relics', singular: 'Relic', unidentified: true }, { id: 'odd-gear', name: 'Odd gear', singular: 'Odd thing', unidentified: true }] }],
   conditions: [
     { id: 'bent', name: 'Bent', appliesTo: 'item', notes: 'Hits less.' },
     { id: 'whispering', name: 'Whispering', appliesTo: 'item', notes: 'It lies.', gmOnly: ['notes'] },
@@ -54,7 +58,7 @@ const BENT: MadeModifier = { kind: 'pack', id: 'bent', name: 'Bent' };
 const KEEN = own('Keen', 'Sings when drawn.', { attack: 1, damage: 2, ac: -1, weight: -3, value: 4 });
 const KEEN_STORED = { custom: true, name: 'Keen', words: 'Sings when drawn.', effects: { attack: 1, damage: 2, ac: -1, weight: -3, value: 4 } };
 
-const rules = { mode: 'coin' as const, denominations: [], ascending: true, categories: new Map<string, unknown>() };
+const rules = { mode: 'coin' as const, denominations: [], ascending: true, categories: new Map<string, unknown>([['odd-gear', {}]]), named: ['Floats'] };
 /** What the custom item's form makes of these values. */
 function made(over: Partial<MakeValues>): ItemCopy {
   const checked = checkMake({ ...blankMake('Eel hook'), type: 'weapon', damage: '1d6', weight: '10', ...over }, rules as Parameters<typeof checkMake>[1]);
@@ -85,8 +89,15 @@ async function camp(ctx: ScenarioContext): Promise<Camp> {
 }
 
 const lineOf = async (ctx: ScenarioContext, id: string): Promise<Row | undefined> => (await ctx.stored('inventory_lines', { id }))[0];
-/** A line's conditions without the ids that the database gives a person's own. */
-const marksOf = async (ctx: ScenarioContext, id: string) => ((await lineOf(ctx, id))?.conditions as Row[] | undefined)?.map((m) => (m.custom ? Object.fromEntries(Object.entries(m).filter(([key]) => key !== 'id')) : m));
+/** A line's conditions without the ids that the database gives a person's own, and without the mark of what a tell brought. */
+const marksOf = async (ctx: ScenarioContext, id: string) =>
+  ((await lineOf(ctx, id))?.conditions as Row[] | undefined)?.map((m) => Object.fromEntries(Object.entries(m).filter(([key]) => key !== 'brought' && !(m.custom && key === 'id'))));
+/** Saves an item in the campaign's homebrew, or changes it there, and gives it as the lists do. */
+async function homebrew(ctx: ScenarioContext, c: Camp, data: Row): Promise<ItemCopy> {
+  const id = await ctx.as('gm', saveHomebrewEntry, { campaignId: c.campaign.id, campaignName: 'The Reedmouth Delve', kind: 'item', data });
+  const entry = await ctx.read('gm', (db) => findHomebrewItem(db, c.campaign.id, id));
+  return { libraryEntryId: entry, name: String(data.name), category: String(data.category), weightCoin: null, slots: null, stack: 1 };
+}
 const add = (ctx: ScenarioContext, who: Who, carrier: CarrierRef, item: ItemCopy, qty = 1) => ctx.as(who, addItem, { carrier, item, qty, howGot: 'found' });
 /** What the refused add of a thing said, and that it made nothing. */
 async function refusal(ctx: ScenarioContext, c: Camp, modifiers: unknown): Promise<string> {
@@ -244,6 +255,79 @@ export const scenarios: Scenario[] = [
       await quiet('hidden again');
       await ctx.as('gm', tellItem, { line: ref, fact: 'everything' });
       expect(await marksOf(ctx, line.id)).toEqual([damp, HUM]);
+    },
+  },
+  {
+    // Purpose (hard rule 5): the bare name of a quality that a person typed, on the form or in the GM's Edit, reaches no player on
+    // an unidentified thing until all of it is told; the setting's own quality and Melee are on it from the start. Hidden
+    // again, the name goes.
+    says: 'tells no player the name of a typed quality of an unidentified thing until all of it is told',
+    mirrors: mirrors('private.item_face_data', 'supabase/migrations/20261226020620_fix_2047_face_parts.sql'),
+    run: async (ctx) => {
+      const c = await camp(ctx);
+      const typed: MakeValues['qualities'] = ['Melee', 'Floats', 'Bane of the Tide'].map((name) => ({ name, words: '' }));
+      const plain = made({ type: 'gear', qualities: [] });
+      const line = await add(ctx, 'playerA', c.wrens, plain);
+      const checked = checkMake({ ...valuesOfLine(line, rules), qualities: typed }, rules);
+      if (!checked.ok) throw new Error(checked.problem);
+      const edited = madeHomebrewItem(line, madeEdits(line, checked, rules));
+      const byForm = made({ type: 'gear', qualities: typed });
+      for (const [how, data] of [['made', homebrewItem({ ...byForm, details: byForm.details! })], ['edited', edited]] as const) {
+        const copy = await add(ctx, 'gm', c.wrens, await homebrew(ctx, c, data));
+        const ref: LineRef = { id: copy.id, carrier: c.wrens };
+        const leaks = async () => {
+          const reads: unknown[] = [];
+          for (const who of ['playerA', 'playerB'] as const) {
+            const read = await ctx.read(who, async (db, user) => ({ inventory: await loadInventory(db, c.campaign.id), entries: await loadCampaignEntries(db, c.campaign.id), log: await loadLog(db, c.campaign.id, { verbose: true }), names: await loadLogNames(db, c.campaign.id, user.id) }));
+            // The homebrew's own log lines are left out: the stand-in does not keep them from players (#1584), the database
+            // does, and pack-2229-own-modifiers.test.ts and the hidden-values canary hold it there.
+            reads.push({ ...read, log: read.log!.events.filter((e) => e.type !== 'homebrew.save') });
+          }
+          return leaksIn(readText(reads), ['Bane of the Tide']);
+        };
+        expect(await leaks(), `${how} (${ctx.side})`).toEqual([]);
+        expect((await lineOf(ctx, copy.id))!.item_data, how).toMatchObject({ qualities: ['Melee', 'Floats'] });
+        await ctx.as('gm', tellItem, { line: ref, fact: 'everything' });
+        expect(await leaks(), `${how}, told (${ctx.side})`).toEqual(['Bane of the Tide']);
+        await ctx.as('gm', untellItem, { line: ref, fact: 'everything' });
+        expect(((await lineOf(ctx, copy.id))!.item_data as Row).ownQualities, `${how}, hidden again (${ctx.side})`).toBeUndefined();
+        expect(await leaks(), `${how}, hidden again (${ctx.side})`).toEqual([]);
+      }
+    },
+  },
+  {
+    // Purpose (hard rule 5): what a tell brought goes at the hide, also when the item was changed in between; a mark that a
+    // player put on stays, also when the item brings the same one.
+    says: 'hides again the modifiers that a tell brought, also when the item changed since, and keeps a player’s own marks',
+    mirrors: mirrors('private.guard_conditions and private.with_modifiers', FIXES),
+    run: async (ctx) => {
+      const c = await camp(ctx);
+      const bell= { id: 'tide-bell', name: 'Bell of the Ebb', category: 'relic', cursed: true, modifiers: [HUM, { id: 'bent', name: 'Bent' }] };
+      const line = await add(ctx, 'gm', c.wrens, await homebrew(ctx, c, bell));
+      const ref: LineRef = { id: line.id, carrier: c.wrens };
+      await ctx.as('playerA', markCondition, { line: ref, qty: 1, condition: { id: 'bent' } });
+      await ctx.as('gm', tellItem, { line: ref, fact: 'everything' });
+      const bent = { id: 'bent', name: 'Bent' };
+      expect(await marksOf(ctx, line.id), ctx.side).toEqual([bent, HUM]);
+      await homebrew(ctx, c, { ...bell, modifiers: [{ ...HUM, name: 'Ebb hum' }] });
+      await ctx.as('gm', untellItem, { line: ref, fact: 'everything' });
+      expect(await marksOf(ctx, line.id), ctx.side).toEqual([bent]);
+      await ctx.as('gm', tellItem, { line: ref, fact: 'everything' });
+      expect(await marksOf(ctx, line.id), ctx.side).toEqual([bent, { ...HUM, name: 'Ebb hum' }]);
+    },
+  },
+  {
+    // Purpose: an item that would bring a thing past 20 modifiers never stops the GM's tell: the rest is left out.
+    says: 'tells everything of a thing with more modifiers than fit, and leaves the rest out',
+    mirrors: mirrors('private.with_modifiers', FIXES),
+    run: async (ctx) => {
+      const c = await camp(ctx);
+      const notches = Array.from({ length: 20 }, (_, i) => ({ custom: true, name: `Notch ${i}`, words: '' }));
+      const line = await add(ctx, 'gm', c.wrens, await homebrew(ctx, c, { id: 'notched-idol', name: 'Notched idol', category: 'relic', modifiers: notches }));
+      const ref: LineRef = { id: line.id, carrier: c.wrens };
+      await ctx.as('playerA', markCondition, { line: ref, qty: 1, condition: { name: 'Damp', words: '' } });
+      await ctx.as('gm', tellItem, { line: ref, fact: 'everything' });
+      expect((await marksOf(ctx, line.id))!.map((m) => m.name), ctx.side).toEqual(['Damp', ...notches.slice(0, 19).map((n) => n.name)]);
     },
   },
 ];

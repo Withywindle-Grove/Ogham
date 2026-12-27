@@ -58,7 +58,7 @@ describe('made armour on its wearer (#2229)', () => {
     return workOutAc({ rulesSets: [{ attack: { style: 'ascending', unarmouredAC: 10 } }], chosenStyle: null, worn: wornGearOf([coat], null), filled: {}, abilityName: (k) => k }).value;
   };
   const formOf = (over: Partial<MakeValues>) => {
-    const made = checkMake({ ...blankMake('Reed coat'), type: 'armour', ...over }, { mode: 'coin', denominations: [], ascending: true, categories: new Map() });
+    const made = checkMake({ ...blankMake('Reed coat'), type: 'armour', ...over }, { mode: 'coin', denominations: [], ascending: true, categories: new Map(), named: [] });
     if (!made.ok) throw new Error(made.problem);
     return made;
   };
@@ -84,7 +84,7 @@ describe('a person’s own modifier on worn gear (#2229)', () => {
   it('changes armour class, of made armour and of any worn thing', () => {
     const worn = (effects: Partial<OwnEffects>, over: Partial<MakeValues>) => {
       const modifiers = [{ kind: 'custom' as const, name: 'Keen', words: '', effects: { ...NO_OWN_EFFECTS, ...effects } }];
-      const made = checkMake({ ...blankMake(), ...over, modifiers }, { mode: 'coin', denominations: [], ascending: over.armourClass !== '6', categories: new Map() });
+      const made = checkMake({ ...blankMake(), ...over, modifiers }, { mode: 'coin', denominations: [], ascending: over.armourClass !== '6', categories: new Map(), named: [] });
       if (!made.ok) throw new Error(made.problem);
       return { ...made.item, id: made.item.name, version: 1, equipped: true, conditions: arrivingMarks(made.item.details!) } as unknown as InventoryLine;
     };

@@ -84,7 +84,10 @@ const world: CaseWorld = {
   freshAttachedPack: async () => ({ campaignPackId: 'campaign-pack-fresh', packId: 'pack-fresh', ownerUserId: users.gm.id }),
   freshHomebrewEntry: async () => 'dazed',
   carrier: async (of) => carriers[of],
-  freshLine: async (on) => ({ id: `line-${on}`, carrier: carriers[on] }),
+  freshLine: async (on) => ({
+    id: `line-${on}`,
+    carrier: on === 'wren' || on === 'ash' || on === 'stash' ? carriers[on] : { campaignId, actorId: `actor-${on}`, locationId: null, ownerUserId: users.playerA.id, archived: on === 'archived' },
+  }),
   freshArmour: async (on, picked) => ({ id: `armour-${on}`, carrier: carriers[on], baseArmourId: picked ? 'reed-coat' : null }),
   freshContainer: async (on) => ({ id: `sack-${on}`, carrier: carriers[on] }),
   freshCoins: async (on) =>

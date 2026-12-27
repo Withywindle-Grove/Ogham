@@ -13,7 +13,7 @@ import { itemFields } from '../modules/library/itemFields.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { copyOf } from './itemCopy.ts';
 
-const formRules: MakeRules = { mode: 'coin', denominations: [], ascending: true, categories: new Map() };
+const formRules: MakeRules = { mode: 'coin', denominations: [], ascending: true, categories: new Map(), named: [] };
 const rules = combineEncumbrance([{ coin: { maxLoadCoin: 100, tiers: [{ label: 'Easy', max: 50 }] }, slot: { baseSlots: 10, tiers: [] } }]);
 
 /** A class with an attack bonus of 1, so that the attack is a roll. */

@@ -303,6 +303,13 @@ describe('the equipment lists', () => {
     ]);
   });
 
+  // Purpose: a made weapon's own quality that is a name alone reads in the Qualities column as the setting's do (PR 2193).
+  it("shows a person's own quality that is a name alone", () => {
+    const hook = item('zine', 'eel-hook', 'Eel hook', { category: 'weapon', weapon: { damage: '1d6', qualities: ['Melee'] }, ownQualities: [{ name: 'Tide bane', words: '' }] });
+    const [weapons] = equipmentLists([pack('zine', 'Zine')], [rules, hook]);
+    expect(weapons!.rows[0]!.cells.Qualities).toBe('Melee, Tide bane');
+  });
+
   // Purpose: each type's columns come from the fields its items carry: Cost and Weight, the kind's own figures,
   // Qualities as written, then the pack's own columns; a cell an item has no value for is empty.
   it("gives each type the columns its items carry", () => {

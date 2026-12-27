@@ -11,7 +11,9 @@
 //     unidentified, that of one whose bonus is told, and that of one told in full. Hidden again, the last two get the plain
 //     figure; so does the Undo of the tell.
 //   The Undo of an older change (a told name, a removal) works after the Update, and brings the plain figure back.
-//   The Update taken back: the figures go back, on the line and in its log.
+//   The Update taken back: the figures go back, on the line and in its log; also where the pack keeps the block for the GM,
+//     in both versions or in one. Only to a copy that held the figure: one that a later version brings, kept for the GM,
+//     reaches no player, on the line or in the log.
 //   An edit of the one item does what the Update does, and an entry whose armour the pack now keeps for the GM too.
 //   An Update by the pack's owner reaches a campaign that another person runs, and a retired one.
 //   An ordinary write still meets each trigger made again: it is logged, takes the item's details, is refused with an old
@@ -280,6 +282,49 @@ describe('#2208: an unidentified item’s copy from before its setting split the
     }
     await undoLatest('inventory.remove');
     expect(await blocksOn(gone.id)).toEqual(FIGURES.spear[0]);
+  }, 120_000);
+
+  it('the Update taken back reaches a block that the pack keeps for the GM, in both versions or in one', async () => {
+    for (const [first, second] of [[true, true], [true, false], [false, true]] as const) {
+      const versions = (split: boolean) => {
+        const pack = fenRules(split);
+        for (const entry of pack.entries) if (entry.kind === 'item' && (split ? second : first)) entry.data.gmOnly = ['armour', 'weapon'];
+        return as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack });
+      };
+      const old = await Promise.all(MOVED.map((id) => add(id)));
+      await versions(false);
+      await versions(true);
+      for (const [i, id] of MOVED.entries()) expect(await blocksOn(old[i]!.id), id).toEqual(plainOf(id));
+      await versions(false);
+      for (const [i, id] of MOVED.entries()) {
+        expect(await blocksOn(old[i]!.id), `${id}, ${first}, ${second}`).toEqual(FIGURES[id][0]);
+        await expectLogged(world.gm, old[i]!.id, FIGURES[id][0]);
+      }
+      await update(false);
+      for (const line of old) await remove(line);
+    }
+  }, 120_000);
+
+  it('a figure goes back only to a copy that held it: a later version’s, kept for the GM, reaches no player', async () => {
+    // Three versions of one shield: its bonus split out, then both in one figure again, which the pack keeps for the GM.
+    const version = async (armour: Data, more: Data = {}) =>
+      must(await world.gm.db.from('library_entries').update({ data: { ...itemOf('shield', true), armour, ...more } as never }).eq('id', entries.get('shield')!).select('id'));
+    const older = await add('shield');
+    await version({ acBonus: 1, magicBonus: 1 });
+    const [fresh, gone] = [await add('shield'), await add('shield')];
+    await remove(gone);
+    await version({ acBonus: 2 }, { gmOnly: ['armour'] });
+    // The older one had 2 on it, so its player knows it; the others never did.
+    expect(await blocksOn(older.id)).toEqual({ armour: { acBonus: 2 } });
+    for (const line of [fresh, gone]) await expectLogged(world.playerA, line.id, { armour: { acBonus: 1 } });
+    expect(await blocksOn(fresh.id)).toEqual({ armour: { acBonus: 1 } });
+
+    // And a figure that the older one never held: 3, once the bonus became 2.
+    await version({ acBonus: 1, magicBonus: 1 });
+    await version({ acBonus: 1, magicBonus: 2 });
+    await version({ acBonus: 3 }, { gmOnly: ['armour'] });
+    for (const line of [older, fresh]) expect(await blocksOn(line.id)).toEqual({ armour: { acBonus: 1 } });
+    for (const line of [older, fresh, gone]) for (const person of [world.playerA, world.playerB]) await expectLogged(person, line.id, { armour: { acBonus: 1 } });
   }, 120_000);
 
   it('an edit of the one item does the same, also when its armour becomes the GM’s', async () => {

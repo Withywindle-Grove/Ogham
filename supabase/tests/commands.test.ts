@@ -739,7 +739,9 @@ beforeAll(async () => {
       return { id: row.id as string, carrier, baseArmourId: picked ? 'reed-coat' : null };
     },
     async freshLine(on, chargesLeft, conditions = []) {
-      const carrier = await this.carrier(on);
+      const named = on === 'wren' || on === 'ash' || on === 'stash';
+      const holder = named ? null : await this.freshCharacter('playerA', on === 'draft' ? 'draft' : 'approved', on === 'archived');
+      const carrier = holder ? { campaignId: world.campaignId, actorId: holder.id, locationId: null, ownerUserId: holder.ownerUserId, archived: holder.archived } : await this.carrier(on as 'wren' | 'ash' | 'stash');
       const row = must(
         await world.admin
           .from('inventory_lines')
@@ -747,6 +749,9 @@ beforeAll(async () => {
           .select('id')
           .single(),
       );
+      // Nothing can be put on a dead character (#1870), so it dies with the thing on it: a plain write, which moves nothing.
+      const since = on === 'dead' ? { status: 'dead' } : on === 'down' ? { hp_max: 6, hp_current: 0 } : null;
+      if (holder && since) must(await world.admin.from('actors').update(since).eq('id', holder.id).select('id'));
       return { id: row.id as string, carrier };
     },
     async marching(state = {}) {

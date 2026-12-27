@@ -8,7 +8,7 @@ import { describeEntry, groupEntries, loadLogNames } from '../../core/events.ts'
 import { cameBackText, undoLatest } from '../../core/undo.ts';
 import { toCharacterRef } from '../../modules/characters/commands.ts';
 import { characterDies } from '../../modules/characters/dies.ts';
-import { addItem, living, loadCarriers, moveItem, type CarrierRef, type LineRef } from '../../modules/inventory/inventory.ts';
+import { addItem, living, loadCarriers, moveItem, setItemQty, type CarrierRef, type LineRef } from '../../modules/inventory/inventory.ts';
 import { markCondition } from '../../modules/inventory/markCondition.ts';
 import { addCoin, giveCoin, takeCoin } from '../../modules/inventory/purse.ts';
 import { divideStash, loadSharerRows } from '../../modules/inventory/stashDivide.ts';
@@ -236,6 +236,20 @@ export const scenarios: Scenario[] = [
       const carriers = (await ctx.read('playerB', (db) => loadCarriers(db, c.campaign.id)))!;
       expect(carriers.map((x) => x.name), ctx.side).toEqual(['Brannoch', 'Wren', 'Party Stash']);
       expect(living(carriers).map((x) => x.name), ctx.side).toEqual(['Wren', 'Party Stash']);
+    },
+  },
+  {
+    // Purpose: a thing still on a character who died before deaths moved things can go down, never up.
+    says: 'a dead character’s stack can’t be made more',
+    mirrors: { ...mirrors(''), rule: 'private.no_things_for_the_dead in supabase/migrations/20261230000170_pack_2193_review_fixes.sql' },
+    async run(ctx) {
+      const c = await camp(ctx);
+      await dies(ctx, c.brannoch);
+      const nails = await ctx.build.item(c.brannoch, { name: 'Coffin nails', qty: 3 });
+      const at = { id: nails.id, carrier: c.brannochs };
+      expect(await said(ctx, 'gm', setItemQty, { line: at, qty: 4 }), ctx.side).toBe(DEAD);
+      expect(await line(ctx, nails.id), ctx.side).toMatchObject({ qty: 3 });
+      expect(await said(ctx, 'gm', setItemQty, { line: at, qty: 2 }), ctx.side).toBe('done');
     },
   },
   {
