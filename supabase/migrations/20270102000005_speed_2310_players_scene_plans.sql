@@ -21,10 +21,10 @@
 -- builds on: private.part_in_play from 20261226021631_ways_2086_switched_off.sql
 -- builds on: private.entry_in_play from 20261226021631_ways_2086_switched_off.sql
 -- builds on: private.way_of_place from 20261226021548_m4_1663_region_switches_and_way.sql
--- builds on: public.known_places_campaign from 20261226021639_scene_2019_return_visits.sql
--- builds on: public.encounter_check_for_players from 20261226021625_fix_2064_switch_after_rename.sql
--- builds on: public.place_card_for_players from 20261226021642_scene_2045_no_room_numbers.sql
--- builds on: public.campaign_ways_on from 20261227000032_scene_review_ways_on_book_rows.sql
+-- builds on: public.known_places_campaign(uuid, uuid) from 20261226021639_scene_2019_return_visits.sql
+-- builds on: public.encounter_check_for_players(uuid, uuid) from 20261226021625_fix_2064_switch_after_rename.sql
+-- builds on: public.place_card_for_players(uuid, uuid) from 20261226021642_scene_2045_no_room_numbers.sql
+-- builds on: public.campaign_ways_on(uuid, uuid) from 20261227000032_scene_review_ways_on_book_rows.sql
 
 create or replace function private.in_my_group(campaign uuid, group_no integer) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
