@@ -10,13 +10,20 @@
 //   branches; a file written on top of another is not, two files one branch holds only by a later merge still are,
 //   and grants alone make no pair (keep pack gaps retro, 2; review of PR 1277, Important 1).
 // - With --touches <object>, the pending files that touch that object are listed, before the new migration exists.
+// - The whole report asks git no more often with thirty more branches than without them (#2295).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
 import { NO_SHARED, objectsTouched, parseArgs, pendingMigrations, run, SHARED, timestampOf } from './migrations-pending.mjs';
+
+// The real git, with each call counted.
+vi.mock('node:child_process', async (original) => {
+  const real = await original();
+  return { ...real, execFileSync: vi.fn(real.execFileSync) };
+});
 
 const env = withoutGitVariables(process.env, {
   GIT_AUTHOR_NAME: 'Test',
@@ -335,6 +342,46 @@ describe('the shared report', () => {
     const pairs = lines.slice(lines.indexOf(SHARED) + 2).join('\n');
     expect(pairs).toContain('20261110000000_keep_secrets.sql (joined, keep-fix, keep-loop) and 20261111000000_speed_library.sql (joined, speed-loop)');
     expect(pairs).not.toMatch(/keep_secrets\.sql \([^)]*\) and 20261112000000_keep_fix/);
+  });
+});
+
+// #2295: one git call a branch took 5 minutes for 1,900 branches on 27 Dec. Every new branch here holds a pending file
+// older than main's newest, one that shares a function with it, so all three reports read each branch.
+describe('the number of git calls', () => {
+  it('stays the same when thirty more branches hold the pending migration', () => {
+    const many = mkdtempSync(path.join(tmpdir(), 'migrations-many-'));
+    const inMany = (...args) => execFileSync('git', args, { cwd: many, env, encoding: 'utf8' });
+    const write = (name, sql) => {
+      mkdirSync(path.join(many, 'supabase/migrations'), { recursive: true });
+      writeFileSync(path.join(many, 'supabase/migrations', name), sql);
+      inMany('add', '.');
+      inMany('commit', '-q', '-m', `add ${name}`);
+    };
+    const report = () => {
+      const lines = [];
+      vi.mocked(execFileSync).mockClear();
+      expect(run([], { cwd: many, log: (l) => lines.push(l) })).toBe(0);
+      return { lines, calls: vi.mocked(execFileSync).mock.calls.length };
+    };
+    try {
+      const fuel = (n) => `create or replace function private.lantern_fuel(x int) returns int as $$ select x + ${n} $$ language sql;\n`;
+      inMany('init', '-q', '-b', 'main');
+      write('20261101000000_start.sql', fuel(0));
+      inMany('checkout', '-q', '-b', 'lantern-00');
+      write('20261105000000_lantern.sql', fuel(1));
+      inMany('update-ref', 'refs/remotes/origin/lantern-00', 'HEAD');
+      inMany('checkout', '-q', 'main');
+      write('20261110000000_later.sql', fuel(2));
+      inMany('update-ref', 'refs/remotes/origin/main', 'HEAD');
+      const one = report();
+      for (let i = 1; i <= 30; i++) inMany('update-ref', `refs/remotes/origin/lantern-${String(i).padStart(2, '0')}`, 'lantern-00');
+      const all = report();
+      expect(one.lines.filter((line) => line.includes('later on main'))).toHaveLength(1);
+      expect(all.lines.filter((line) => line.includes('later on main'))).toHaveLength(31);
+      expect(all.calls).toBe(one.calls);
+    } finally {
+      rmSync(many, { recursive: true, force: true });
+    }
   });
 });
 
