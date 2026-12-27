@@ -15,6 +15,7 @@ Rules throughout: **collect ⚑, never decide them** (Francis rules); one step p
 - **Characters:** invented party (names and roles, any hireling and whose), starting place, lights, season and other state that matters.
 - **Screens:** which screens and mockups the run uses, and which rulings are still provisional.
 - **What it tests:** what's already built and what's being designed.
+- **What goes:** when the run uses a drawing that redraws or removes a built screen, or a part of one, its "What goes" list (`docs/06-screens-and-design.md`, The standard look, Before a redraw). With no list, make it before step 1 of the run.
 
 ## 2. Steps (one at a time)
 For each step, write:
@@ -28,7 +29,7 @@ Record his answers under the step as they come: **Francis:** (his view), **Franc
 ## 3. After the run
 1. **Rulings to confirm (⚑):** one numbered list grouped by theme, each ruling one or two lines, saying which earlier ruling or spec line it changes. Then **Not walked, already covered**, **Withdrawn during the run**, and **Pack tasks** (data work, no app change).
 2. Francis approves, changes or rejects each; take them one at a time if he prefers.
-3. **Rulings file:** `docs/design/rulings/<milestone>-<topic>.md` with the header from `docs/CLAUDE.md` (`status: pending`), each ruling with an id (`<milestone>-<topic>-1`, …).
+3. **Rulings file:** `docs/design/rulings/<milestone>-<topic>.md` with the header from `docs/CLAUDE.md` (`status: pending`), each ruling with an id (`<milestone>-<topic>-1`, …). When a built screen, or a part of one, is redrawn or removed, it also holds the "What goes" list, brought up to date with the run, and Francis's answer to each line that goes or moves.
 4. **09 lines:** propose one line per ruling, `date — [topic] decision — why`.
 5. **Docs to update:** list each spec section (05–08, 10, 11) and the components inventory rows each ruling touches.
 6. Save the walk itself (steps and answers, aliases only) as `docs/design/notes/<topic>-dry-run-notes.md`.

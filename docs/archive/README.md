@@ -1,9 +1,10 @@
 # docs/archive/ — history, read only
 
-Old pieces that nothing live cites. Never edit one; never cite one as a rule. The specs (`docs/01` to `08`) say what is true now.
+Old pieces, cited only as history. Never edit one; never cite one as a rule. The specs (`docs/01` to `08`) say what is true now.
 
 | Piece | What it is | Last live |
 |---|---|---|
+| `gate-checklists.md` | The gate checklists R0 to M5b and the Scene dress rehearsal, cut from `docs/testing.md` (#2236); a few tests name the list they follow | 2026-12-22 |
 | `DOCS-UPDATE-2026-10-18.md` | A proposed docs update for the private test pack, approved and applied to `docs/` | 2026-10-18 |
 | `wireframes/` | Concept wireframes from before the R1 design of record (`docs/design/r1/`) | 2026-10-17 |
 | `project-instructions.md` | The instructions of the old claude.ai planning Project; the live ones: `.claude/project-instructions.md` | 2026-12-06 |
