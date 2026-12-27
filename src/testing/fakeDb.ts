@@ -8286,6 +8286,7 @@ export function createFakeDb(): FakeWorld {
   // Like public.scene_now_for_players and public.scene_ways_for_players (#2318, #2336): the same answer less eight parts,
   // and two of those eight. The stand-in keeps no kinds of a change: the two numbers are its tick, so the whole read follows.
   // mirrors: public.scene_now_for_players from 20270102000050_speed_2336_skip_when_unchanged.sql
+  // mirrors: public.scene_ways_for_players from 20270102000050_speed_2336_skip_when_unchanged.sql
   const smallScene = async ({ campaign }: Row, ways: boolean): Promise<Result> => {
     const whole = await sceneForPlayers({ campaign });
     const { role, tick, campaign: about, parts, refused: no } = (whole.data ?? {}) as { role: string; tick: number; campaign: Row; parts: Row; refused?: boolean };

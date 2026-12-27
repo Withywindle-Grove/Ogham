@@ -15,6 +15,9 @@
 //   7. A refused small read empties the screen and the device copy, stops the waiting whole read, and drops one still out.
 //   8. Sign-out, and a screen closed, stop a small read that is out and a whole one that waits.
 //   9. A small read with no answer, or one that does not say what changed, changes no Error line: the whole read follows.
+//      That holds too when a whole read, sent before the change, was still out and answers later: the page never rests on it.
+//  10. A complete answer of the very tick of the small one on the screen takes that one's pieces, so a screen that reads
+//      something beside such a piece reads it once for a change; an answer of a later tick takes none.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { campaignStore, clearCampaignStores, TICK_SETTLE, type StoreAnswer, type StoreReader } from './campaignStore.ts';
 import { registerStoreCopy, type StoreCopy } from './storeCopy.ts';
@@ -54,9 +57,11 @@ function handReads() {
       moved: small('moved'),
       over: (whole: unknown, now: unknown, moved: { sent: unknown } | null, placeChanged: boolean) => {
         const place = now as string;
-        const value = { ...(whole as Page), place, ways: moved ? (moved.sent as string) : placeChanged || place !== (whole as Page).place ? null : (whole as Page).ways };
-        return { value, kept: value };
+        const elsewhere = placeChanged || place !== (whole as Page).place;
+        const value = { ...(whole as Page), place, ways: moved ? (moved.sent as string) : elsewhere ? null : (whole as Page).ways };
+        return { value, kept: value, lacks: elsewhere && !moved };
       },
+      keep: (shown: Page, value: Page) => void keeps.push([shown, value]),
     },
   });
   const settle = async () => {
@@ -72,12 +77,14 @@ function handReads() {
   };
 }
 
+/** Each value that took pieces from the small answer on the screen: [that answer, the value]. */
+let keeps: [Page, Page][] = [];
 let random = 0.5;
 let written: { value: unknown; tick: number }[] = [];
 let dropped = 0;
 beforeEach(() => {
   vi.useFakeTimers();
-  [hears, random, written, dropped] = [[], 0.5, [], 0];
+  [hears, keeps, random, written, dropped] = [[], [], 0.5, [], 0];
   vi.spyOn(Math, 'random').mockImplementation(() => random);
   registerStoreCopy({
     read: async () => [],
@@ -209,6 +216,30 @@ describe('a change brings the small read first (#2318)', () => {
     expect(read.sent.whole).toBe(2);
     await read.whole(null);
     expect(store.snapshot('scene').failed).toBe(true);
+  });
+  it('does not rest on a whole answer older than a change whose small read got no answer', async () => {
+    const { store, read, shows } = await atTheJetty();
+    store.refresh('scene');
+    changed(2);
+    expect(read.sent).toEqual({ whole: 2, now: 1, moved: 0 });
+    await read.now(null);
+    await read.whole(page('the jetty', 'to the wreck'), 1);
+    vi.advanceTimersByTime(60_000);
+    expect(read.sent).toEqual({ whole: 3, now: 1, moved: 0 });
+    await read.whole(page('the cove', 'to the jetty'), 2);
+    expect(shows()).toEqual(page('the cove', 'to the jetty'));
+    vi.advanceTimersByTime(60_000);
+    expect(read.sent).toEqual({ whole: 3, now: 1, moved: 0 });
+  });
+  it('waits for a small read that is still out when an older whole answer comes', async () => {
+    const { store, read, shows } = await atTheJetty();
+    store.refresh('scene');
+    changed(2);
+    await read.whole(page('the jetty', 'to the wreck'), 1);
+    await read.now('the jetty', 2);
+    expect(shows()).toEqual(page('the jetty', 'to the wreck'));
+    vi.advanceTimersByTime(60_000);
+    expect(read.sent).toEqual({ whole: 2, now: 1, moved: 0 });
   });
   it('still sends the whole read after a small answer that does not say what changed', async () => {
     const { read } = await atTheJetty();
@@ -349,6 +380,45 @@ describe('no whole read when nothing in it changed (#2336)', () => {
     expect(shows()).toEqual(page('the mill', 'to the cove'));
     vi.advanceTimersByTime(60_000);
     expect(read.sent).toEqual({ whole: 1, now: 2, moved: 1 });
+  });
+
+  // Purposes 2 and 3: the page shows another place, though the numbers say that none changed: the ways are read, and an
+  // answer without them is not taken for a complete one.
+  it('reads the ways when they are missing, whatever the numbers say', async () => {
+    const { read, shows } = await atTheJetty();
+    changed(2);
+    await read.now('the cove', 2);
+    expect(read.sent).toEqual({ whole: 1, now: 1, moved: 1 });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(written).toEqual([]);
+    await read.moved('to the jetty', 2);
+    expect(shows()).toEqual(page('the cove', 'to the jetty'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(read.sent).toEqual({ whole: 1, now: 1, moved: 1 });
+  });
+
+  // Purpose 10.
+  it('hands on the pieces of the small answer to the complete one of the same tick, and to no later one', async () => {
+    const { read, shows } = await atTheJetty();
+    changed(2);
+    await read.now('the cove', 2, { placeAt: 2 });
+    const small = shows();
+    await read.moved('to the jetty', 2, { placeAt: 2 });
+    expect(keeps).toHaveLength(1);
+    expect(keeps[0]![0]).toBe(small);
+    expect(keeps[0]![1]).toBe(shows());
+    changed(3);
+    await read.now('the cove', 3, { placeAt: 2, restAt: 3 });
+    const next = shows();
+    vi.advanceTimersByTime(MIDDLE);
+    await read.whole(page('the cove', 'to the jetty', 'rope and lamp'), 3);
+    expect(keeps).toHaveLength(2);
+    expect(keeps[1]![0]).toBe(next);
+    changed(4);
+    await read.now('the cove', 4, { placeAt: 2, restAt: 4 });
+    vi.advanceTimersByTime(MIDDLE);
+    await read.whole(page('the mill', 'to the cove'), 5);
+    expect(keeps).toHaveLength(2);
   });
 
   // Purpose 2: the clock moving on between the two reads changes neither.

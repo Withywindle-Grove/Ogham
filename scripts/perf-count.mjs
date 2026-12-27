@@ -39,7 +39,7 @@ export const MEASURED_PER_TAP = {
   // (PR 1208's CI on 26ec27b0, database shard 1/3); 47 and 44 once ST3c (#1203) moved the rest (CI on b7e69f65).
   'gm-scene': { turn: 47, move: 44 },
   'players-scene': { turn: 9, move: 10 },
-  'player-tab': { turn: 6, move: 7 },
+  'player-tab': { turn: 6, move: 8 }, // 8, not 7: an item sends the small first read and then the whole one (#2318; docs/09-new)
   'pack-tab': { turn: 6, move: 9 },
 };
 

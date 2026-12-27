@@ -8,11 +8,13 @@
 //   4. What is new reads the character, its mark, the GMs and its purse from the parts; a purse is one or none.
 //   5. The answer's heading, and no shared part when the answer has none (someone named: the GM's view as a player).
 //   6. What the player was shown of a magic item is laid over its line (#1953).
+//   7. A whole answer takes from the small one of the same tick the pieces that a screen reads something beside, and only
+//      those: the time and the finds' reader, which hold no part that the small one leaves out (#2318).
 import { describe, expect, it } from 'vitest';
 import { findsStoredOf } from '../characters/findsSeen.ts';
 import { carriersOf, inventoryOf } from '../inventory/inventory.ts';
 import { charactersInPlayOf } from '../messages/messages.ts';
-import { playersSceneOf } from './sceneForPlayers.ts';
+import { playersSceneOf, readSceneForPlayers } from './sceneForPlayers.ts';
 
 const actor = (id: string, name: string, more: Record<string, unknown> = {}) => ({
   id, campaign_id: 'c1', name, kind: 'pc', owner_type: 'user', owner_user_id: `user-${id}`, approval: 'approved', status: 'active', ...more,
@@ -88,5 +90,22 @@ describe("the shared readers' parts (P3b)", () => {
     ]);
     // An answer kept on the device from before the part existed.
     expect(linesOf({}).map((l) => l.name)).toEqual(['Green glass dagger', 'Weir-warden’s ring']);
+  });
+
+  // Purpose 7.
+  it('takes the time and the finds’ reader from the small answer of the same tick, and nothing else', () => {
+    const small = { messages: [], stashes: [], actors: [actor('wren', 'Wren')], purses: [{ id: 'purse-wren', actor_id: 'wren' }], scene_time: { clock: { seconds: 600 } } };
+    const answer = (more: Record<string, unknown>) => playersSceneOf({ role: 'player', campaign: {}, parts: { ...small, ...more } }, 'c1', 0);
+    const [shown, whole] = [answer({}), answer({ inventory_lines: [lineRow('l1', 'Reed rope')], campaign_ways_on: [] })];
+    const [time, finds] = [whole.time, whole.shared!.finds('wren')];
+    // What the whole answer gives for the two is what the small one gives: no left-out part is in them.
+    expect(shown.time).not.toBeNull();
+    expect(shown.time).toEqual(time);
+    expect(shown.shared!.finds('wren')).toEqual(finds);
+    readSceneForPlayers.first.keep(shown, whole);
+    expect(whole.time).toBe(shown.time);
+    expect(whole.shared!.finds).toBe(shown.shared!.finds);
+    expect(whole.shared!.inventory!.lines.map((l) => l.name)).toEqual(['Reed rope']);
+    expect(whole.shared!.carriers).not.toBe(shown.shared!.carriers);
   });
 });

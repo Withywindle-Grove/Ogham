@@ -33,8 +33,14 @@ export interface SmallReads<T> {
   /**
    * The whole answer as sent (`whole`) with a newer small one over it, and with `moved`'s where there is one. Without
    * it, `placeChanged` says that the place changed since the whole answer: its parts must not show under the new place.
+   * `lacks`: they are left out, so this is not what a whole read gives.
    */
-  over(whole: unknown, now: unknown, moved: { sent: unknown } | null, placeChanged: boolean, campaignId: string): { value: T; kept: unknown };
+  over(whole: unknown, now: unknown, moved: { sent: unknown } | null, placeChanged: boolean, campaignId: string): { value: T; kept: unknown; lacks: boolean };
+  /**
+   * `value` was read at the very tick of `shown`, the small answer on the screen: what both hold is the same, so `value`,
+   * which nobody has yet, takes those pieces from `shown`. A screen that reads something beside a piece then reads it once.
+   */
+  keep(shown: T, value: T): void;
 }
 
 /** The random wait before the whole read (ms), so the devices do not all ask at once, and the longest from the first change. */
@@ -61,6 +67,10 @@ export class FirstReads {
   /** The newest small answer, newer than the whole one; and the newest of what a move changes, waiting for a small one. */
   private now: SmallAnswer | null = null;
   private moved: SmallAnswer | null = null;
+  /** The small answer on the screen, and its tick (`keep`). */
+  private shown: { tick: number; value: unknown } | null = null;
+  /** The newest change that a small read was sent for: until an answer holds it, there is more to read. */
+  private wanted = -1;
   private nowOut = false;
   private nowAgain = false;
   private movedOut = false;
@@ -79,9 +89,9 @@ export class FirstReads {
     [this.reads, this.db, this.campaignId, this.host] = [reads, db, campaignId, host];
   }
 
-  /** Whether a small answer newer than the whole one is shown. */
+  /** Whether a change is known that the whole answer does not hold. */
   get ahead(): boolean {
-    return this.now !== null;
+    return this.now !== null || (this.whole !== null && this.wanted > this.whole.tick);
   }
 
   /** A change up to tick `upTo`: whether the small read takes it (else the whole read goes, as for any slice). */
@@ -89,6 +99,7 @@ export class FirstReads {
     if (!this.reads || !this.whole || !Number.isFinite(upTo) || this.host.tapWaits() || wroteLately()) return false;
     if (upTo <= Math.max(this.whole.tick, this.now?.tick ?? -1)) return true;
     this.changedAt ??= Date.now();
+    this.wanted = Math.max(this.wanted, upTo);
     this.sendNow();
     return true;
   }
@@ -106,14 +117,14 @@ export class FirstReads {
     this.whole = { tick: answer.tick, kept: answer.kept };
     if (this.now && this.now.tick <= answer.tick) this.now = null;
     if (this.moved && this.moved.tick <= answer.tick) this.moved = null;
-    return this.now ? this.laid(null).value : answer.value;
+    return this.now ? this.kept(this.laid(null).value, this.now.tick) : this.kept(answer.value, answer.tick);
   }
 
   /** Forgets every answer, and stops every read that is out or waits (sign-out, a refusal, a screen closed). */
   stop(): void {
     this.wholeSent();
     this.generation += 1;
-    [this.whole, this.now, this.moved] = [null, null, null];
+    [this.whole, this.now, this.moved, this.shown, this.wanted] = [null, null, null, null, -1];
     [this.nowOut, this.nowAgain, this.movedOut] = [false, false, false];
   }
 
@@ -121,17 +132,29 @@ export class FirstReads {
   next(failed = false): void {
     if (!this.whole || this.host.wholeOut()) return;
     if (failed) return this.wholeLater();
-    if (!this.now) return;
+    if (!this.now) {
+      // A small read got no answer while the whole one was out, and that one is older than the change.
+      if (this.ahead && !this.nowOut) this.wholeLater();
+      return;
+    }
     if (this.host.tapWaits()) return this.host.readWhole();
     const { now, whole, moved } = this;
     if (now.restAt === null || now.placeAt === null || now.restAt > whole.tick) return this.wholeLater();
     if (now.placeAt > Math.max(whole.tick, moved?.tick ?? -1)) return this.sendMoved();
     // What a move changes was read after another change of the place, or of the rest: the small read goes first again.
     if (moved && !(Math.max(moved.placeAt ?? Infinity, moved.restAt ?? Infinity) <= now.tick)) return this.sendNow();
-    const { value, kept } = this.laid(moved);
+    const { value, kept, lacks } = this.laid(moved);
+    if (lacks) return this.sendMoved();
+    this.kept(value, now.tick);
     this.whole = { tick: now.tick, kept };
     [this.now, this.moved, this.changedAt] = [null, null, null];
     this.host.complete({ value, tick: now.tick, kept });
+  }
+
+  /** The value as it is to show: with the pieces of the small answer on the screen, where that one is of the same tick. */
+  private kept(value: unknown, tick: number): unknown {
+    if (this.shown?.tick === tick && this.shown.value !== value) this.reads!.keep(this.shown.value, value);
+    return value;
   }
 
   private laid(moved: SmallAnswer | null) {
@@ -151,7 +174,8 @@ export class FirstReads {
       // An older answer than one that is shown changes nothing.
       if (answer && answer.tick > Math.max(this.whole?.tick ?? Infinity, this.now?.tick ?? -1)) {
         this.now = answer;
-        this.host.show(this.laid(null).value);
+        this.shown = { tick: answer.tick, value: this.laid(null).value };
+        this.host.show(this.shown.value);
       }
       if (again) this.sendNow();
     });

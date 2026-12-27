@@ -327,7 +327,16 @@ function sceneOver(whole: unknown, now: unknown, moved: { sent: unknown } | null
   const elsewhere = placeChanged || WHERE.some((part) => JSON.stringify(before[part]) !== JSON.stringify(small[part]));
   const ways = moved ? partsOf((moved.sent as SmallScene['sent']).answer) : elsewhere ? { campaign_ways_on: null } : {};
   const kept = { ...(isObject(whole) ? whole : {}), tick: answer.tick, role: answer.role, campaign: answer.campaign, parts: { ...before, ...small, ...ways } };
-  return { value: playersSceneOf(kept, campaignId, at), kept };
+  return { value: playersSceneOf(kept, campaignId, at), kept, lacks: elsewhere && !moved };
+}
+/**
+ * The pieces made of the small read's parts alone that a screen reads something beside: the time (the campaign's settings
+ * and the pictures: PartyGroups.tsx) and the finds' reader (the log's lines: packFinds.ts). A new piece like them, of
+ * those parts alone, goes here too.
+ */
+function keepSmall(shown: PlayersScene, value: PlayersScene): void {
+  value.time = shown.time;
+  if (shown.shared && value.shared) value.shared.finds = shown.shared.finds;
 }
 
 /** What a change brings first to a player's Scene (public.scene_now_for_players, public.scene_ways_for_players). */
@@ -335,6 +344,7 @@ readSceneForPlayers.first = {
   now: (db: Db, campaignId: string) => readSmall(db, 'scene_now_for_players', campaignId),
   moved: (db: Db, campaignId: string) => readSmall(db, 'scene_ways_for_players', campaignId),
   over: sceneOver,
+  keep: keepSmall,
 };
 
 /** The scene's places with their pictures, read outside the store (pa-9). Pure. */

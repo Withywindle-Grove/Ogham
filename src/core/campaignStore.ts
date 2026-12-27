@@ -4,8 +4,9 @@
 // A screen part reads its screen's slice here, not the database. A slice is filled by one read function (for the
 // players' Scene, public.scene_for_players) and read again when the database ticks: a row of public.campaign_ticks,
 // which carries no values, changes whenever anything of the campaign changes (the campaign's row), or whenever the
-// person's own membership or role in it does (their own row). So a device learns that something changed, and nothing
-// more (pa-1), and asks again under its own rights.
+// person's own membership or role in it does (their own row). So a device learns that something changed, and which of
+// three kinds it was (the clock, the place, the rest), nothing more (pa-1, as Francis widened it on 27 Dec 2026, #2336),
+// and asks again under its own rights.
 //
 //   - Ticks settle for a moment (TICK_SETTLE) before they read, so a command of several requests, a tick each, reads
 //     once (the spec's "the settle"). One read at a time per screen: ticks during a read make one more read, not one per

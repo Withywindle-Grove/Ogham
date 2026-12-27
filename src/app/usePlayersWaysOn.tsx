@@ -23,7 +23,8 @@ const NO_WAYS: readonly WayOn[] = Object.freeze([]);
 
 /**
  * The reader's ways on, so the list follows the GM. A failed read keeps the last good list (PL9: nothing is emptied and
- * nothing is guessed). Reads nothing when `enabled` is false (the GM, who has Move on). With `storeUser` (a player's
+ * nothing is guessed). On the store, after a move or an eye, there is none until the ways are read anew (#2318: the old
+ * place's never stand under a new one). Reads nothing when `enabled` is false (the GM, who has Move on). With `storeUser` (a player's
  * own Scene, perf P2) they come from the campaign store, read again on the campaign's tick; a refused read empties
  * them. Without it (the GM's view as a player, ⚑ 17: `asPlayer`) they are read here, again whenever the log moves.
  */
