@@ -1,10 +1,10 @@
 ---
-status: DRAFT, written 2026-12-27 by a thread that followed `/to-spec` (a model cannot type it). Francis has not approved it. No ticket is filed, and no parent issue
+status: APPROVED by Francis 2026-12-27 01:08 UTC (card). Added after his yes, from the drawings that came later: Rest here and the full day of rest, M131 to M137, and three readings (a deposit's own day, both healings, spells in a town). Their pictures still need his yes (Open places). No ticket is filed yet
 loop: the town
-parent: none yet (filed when Francis approves the spec)
+parent: #2238
 replaces: `docs/specs/town-settlement.md` (parent #1136), whole. Nothing is built from that file any more
 rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-36). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
-mockups: the approved pictures M27 to M109, tablet, light. They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
+mockups: the approved pictures M27 to M109, tablet, light. M110 to M137 are drawn and NOT yet approved by Francis (Open places). They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
 base: `main` once the Player, Pack and Magic tabs are on it (PR 2193, branch `pack-tab`). Where this spec names a file, it names the `pack-tab` version at de9ce353e
 order: the three tabs go live; then the architecture review; then this build. The review may move code, so behaviour comes first here, and files stand only in "What is built today" and "What stays of the paused branch"
 migrations: eight, MT1 to MT8 below. Each is tested on a local database and takes its stamp from the coordinator. None drops, renames or deletes data
@@ -150,6 +150,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 | `buys` | a merchant | what it buys, and the share it pays. Absent: anything with a price, at the setting's own share |
 | `price`, `per`, `onItem` | a service line | the price, the unit in words, and if it works on an item. A price with a lower and an upper end shows Ask |
 | `arrival` | a settlement | a picture with no numbers |
+| `fullDayRest` | the setting | what a full day of rest gives, as a number or a die, and the rule's words. Absent: there is no full day to choose |
 | `group` | a full tile's entry | the entry is a group: a gang, a guild, a society |
 | `dawn`, `dusk` hours | the setting | read from the parts of the day the paused branch reads; else from the setting's daylight; else 06:00 and 18:00 |
 
@@ -216,7 +217,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - "Who is here" names only characters at that place.
 - **Stock** has two states, in or out. The GM's switch sets it. It starts from the merchant's usual stock; for a common shop, everything it sells is in stock. An item with only a chance in the book starts out, and the GM reads the chance in the item's details (ours). The day's stock of today (in, out, undecided) is not carried over.
 - **A price** is the book's price, times the make, times the town's rule. It is worked out in whole smallest coins and rounded up. The GM's own price for an item at a shop wins, until the GM clears it. The database works out the price; the device only shows it.
-- If the price or the stock changed while the pop-up was open, the purchase is refused, and the pop-up shows the new price. Nothing is taken.
+- If the price or the stock changed while the pop-up was open, the purchase is refused, and the pop-up shows the new price, or Ask where the item is now out of stock. Nothing is taken. The words never say that somebody else bought it: a purchase does not change the stock, and L8 forbids it. M123's words ("Someone else bought the last one") must change to words such as "This is out of stock now. You paid nothing."
 - **The GM's shop** is M50: the eye of the shop, the eye of the make, the stock switches, the prices as buttons, who ordered, "Buys used items" with its share, Add an item. Add an item opens the Pack tab's list and its custom item form.
 
 ### TWN8: buying, selling, asking (MT5)
@@ -237,15 +238,16 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 
 - A service row (M77) has the price, its unit, and Pay. Pay takes the coins at once, with Undo. A tap on the name opens its words. Ask for another service works as Ask for another item.
 - **On an item** (M78): Pay first asks which item. The item leaves the pack and stays at the place. It keeps its owner, its state and what is hidden about it. Its weight does not count while it is there.
-- The GM gets a notice with the player, the service and the item. The GM sets the days, then gives the answer in words.
-- The item then stands first in that service's list for its owner: "Ready day 17", then Collect (ours; it follows the order's row, and its picture is an open place). Collect puts it back in the pack.
+- The GM gets a notice with the player, the service and the item. It opens M134: the book's words, the days, the answer in the GM's own words, Save. The answer can come later. Not available gives back the coins and the item.
+- The item then stands first in that service's list for its owner: "Waiting for the GM", then "Ready day 17" (M131), then "Ready" and Collect (M132). Collect opens M133: the answer, if there is one, and Collect. The item goes back in the pack and keeps the answer with it, with Undo. The player cannot read the answer before that.
 - A character who left the town finds the item there on the next visit.
 
 ### TWN10: the money changer (MT6)
 
 - One pop-up, two tabs (M79, M80). Change coins is there only where the setting says yes (ts-58). Stored coins is there only where the setting has a stored place. With neither, there is no money changer row.
 - **Change:** a number, a coin, the coin to change into; then "You give", "The fee" and "You get". What does not divide comes back in the next smaller coins. The fee is rounded up, and is at least 1 smallest coin (ts-60).
-- **Stored:** the sum for each coin, the day of the first deposit still there, the fee to take it out now, and the day from which there is no fee. Deposit and Withdraw ask how many of which coin. Each deposit keeps its own day; the oldest leaves first (ours).
+- **Stored:** the sum for each coin, the day of the first deposit still there, the fee to take it out now, and the day from which there is no fee. Each deposit keeps its own day for the fee; the oldest leaves first (ours; not yet checked against the book's words).
+- **Deposit** (M135) starts at 0 and has no fee. **Withdraw** (M136) starts at all of that coin; the fee line shows only while a fee is due. One kind of coin for each tap. More than there is: "You have 64gp.", and no coin moves. The rate and the time come from the pack.
 - Stored coins belong to one character, in one town. They carry no weight and do not count in the purse.
 
 ### TWN11: lodgings and food, and the dawn (MT7)
@@ -255,7 +257,12 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - **By the day:** the app takes one day's price at each dawn that the character is in the town. **In advance:** the sum goes at once, with Undo. **Afterwards:** the nights are counted, and paid at Start expedition (M95).
 - **Share** (M93): circles, up to the room's beds. Those who share read "Paid by Wenna" and "Staying" (M92), and can leave the room.
 - **A room not paid** (M96): at dawn, with too little coin, the player and the GM get a notice. At dusk, if it is still not paid, the room is lost, and both read one log line. Those who share it lose it too.
-- **Rest here** is the character's own rest (scn-8). Its healing is an open place.
+- **Rest here** is the character's own rest (scn-8). The player starts it, with no approval by the GM, and it moves no clock. It offers "Until morning" (M125) and, where the pack has `fullDayRest`, "A full day" (M124). The sheet shows the day it ends.
+- **A full day** runs from waking to waking (ts-62): a day of rest, a full sleep, healed at dawn. Started at dusk, it is sleep, a day, sleep. Started at another hour, it ends at the first dawn after one whole day of rest and one sleep (ours).
+- **What ends it early:** Stop resting on the tile (M126), or the GM by a circle (M129). Food, a bath and talk in the inn do not. ⚑ OPEN: does Move on end it? It is drawn as yes, with a warning on the map (M127). A rest that ended early gives nothing for the day; each night slept still counts.
+- **Healing is the pack's rule (ts-61). The app holds no number of its own, and no rule such as "a night alone heals nothing".** A night gives what the setting's sleep step gives (`onGoodRest`, as SB26 reads it). A full day adds `fullDayRest`. Both count (ours).
+- **At dawn** a tile (M128) shows what the night gave, and the day's die to enter where there is one. The table rolls it. One tap heals, with Undo, never above the maximum. At full hit points there is no roll and no button. After "Until morning" it shows the night's row only.
+- A night in a town also gives back spells as SB26's good night does (ours). M128 draws no line for it.
 - **Leaving** (M94, M95): each character that goes and has a room by the day keeps it for some nights, or gives it up. The question goes to its player. Start expedition does not wait: with no answer the room is given up (ours).
 - **The dawn** works in this order for each character in a town: count the night; end a room whose nights in advance are used; take the room's price, or the lifestyle's; send the notice if there is too little coin. A step over several days does this for each dawn, and for each dusk, in order. It is part of the clock's own change. One Undo, or a roll back, puts back the coins, the rooms and the notices with the time.
 
@@ -273,12 +280,12 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - The Encounter tile glows for the pack's day check from dawn, and for its night check from dusk, once each, if one character or more is out, and if Encounter checks is on. The glow ends when the GM rolls, or when the check's part of the day ends.
 - **The Encounter pop-up** (M76) lists the day table, the night table, Start an encounter, and the switch Encounter checks. The switch is the Scene's Encounters switch, set for this town.
 - The two switches "Out and about today" and "Active tonight" are replaced by this.
-- **Who** (scn-10): before the run, the GM taps the circles of those who are in it. Those at the GM's page's place are picked at the start (ours). Only they get the encounter's screens. One function says who is in an encounter; the run, the panel, Resolve and the players' read ask it. The Who step's picture is an open place.
+- **Who** (scn-10): before the run, the GM taps the circles of those who are in it. Those at the GM's page's place are picked at the start (ours). Only they get the encounter's screens. One function says who is in an encounter; the run, the panel, Resolve and the players' read ask it. The Who step is M130. It does not ask where. Next with nobody ticked says "Pick who is in it."
 
 ### TWN14: Start expedition, and those who stay (MT3)
 
 - Region, area, location, one column after another (M70 to M72), with a search. The circles are all picked at the start. Start with nobody picked says "Pick who goes first."
-- **Fast travel** (M73): the clock moves by the travel time, and the party stands at the place. If that is a settlement, it arrives (TWN6). Off: the expedition starts, and the place's own way of exploring leads (scn-2). Where the pack marks no way of exploring, the sheet asks for it (scn-9; ours: a row over the circles, not drawn).
+- **Fast travel** (M73): the clock moves by the travel time, and the party stands at the place. If that is a settlement, it arrives (TWN6). Off: the expedition starts, and the place's own way of exploring leads (scn-2). Where the pack marks no way of exploring, the sheet asks for it (scn-9; M137: a row over the circles, shown once a place is picked, with Wilderness ticked at the start; it stays with Fast travel on). A player's Suggest never has the row.
 - **A player's sheet** (M74) lists only places that player knows. Suggest sends it as the Scene's suggestions go; in a town there is no caller, so it goes to the GM.
 - Those who are not picked stay where they are and keep the town's page. The clock is one for all (ts-8). Its dawns count for them too.
 - **The GM, with an expedition open and characters in a town:** the page chooses between the groups as it does for a split party today. The town is one group there (ours). Each town's characters are one group.
@@ -296,8 +303,8 @@ The database decides; the screen never filters (hard rule 5). Each row is one re
 | L5 | "You know of no shops here." | If there are none, or if they are hidden | A town with none and a town with a hidden one give the same answer, byte for byte |
 | L6 | A shop that is open to them: its open makes, items, stock as in or out, prices | A hidden make; the chance; the share before Sell; "the GM changed this" | A hidden make: no chip, item, price or order names it, for a player at the counter |
 | L7 | An item's details, as the pack shows it to players | A magic or cursed item's own facts and true name | An unidentified ring in Sell, in "which item" and among the items left behind: only its face |
-| L8 | Their own asks, offers, orders, purchases, sales, services and items left | Another player's: no count, no line, no notice, no "sold out by Wenna" | Wenna buys, asks, orders and sells: Briar's Scene, log, notices and store hold nothing of it |
-| L9 | Their own stored coins, lifestyle, room and what is owed | Another character's, but for the room they share | Wenna stores 40 coins: no read of Briar's names a sum, a day or a place |
+| L8 | Their own asks, offers, orders, purchases, sales, services and items left | The GM's answer on an item before it is collected. Another player's: no count, no line, no notice, no "sold out by Wenna" | Wenna buys, asks, orders and sells: Briar's Scene, log, notices and store hold nothing of it |
+| L9 | Their own stored coins, lifestyle, room, rest and what is owed | Another character's, but for the room they share | Wenna stores 40 coins: no read of Briar's names a sum, a day or a place |
 | L10 | In a room they share: who else is in it and who paid | Who sleeps in any other room | Three rooms taken: Briar reads the circles of one |
 | L11 | On arrival: the town's name for players, the date, the art; the region if it is known | The town's words, its places, its size as a number, a map used as art | A town with a players' name: the arrival never sends its own name. No arrival is sent before the party is there |
 | L12 | Start expedition: places they know | A place they do not know, also in a search | A search for a hidden place's exact name finds nothing, and says what a misspelt name says |
@@ -319,7 +326,7 @@ The database decides; the screen never filters (hard rule 5). Each row is one re
 | MT4 | a shop's stock, prices, makes and share; the reckoning of a price |
 | MT5 | buy, sell, ask, offer, order, cancel; services; an item left and collected |
 | MT6 | change coins; stored coins |
-| MT7 | rooms, sharing, lifestyle; the dawn and the dusk in the clock's change |
+| MT7 | rooms, sharing, lifestyle; Rest here, a full day of rest and its healing; the dawn and the dusk in the clock's change |
 | MT8 | the town's encounter checks; who is in an encounter |
 
 - Coins and counts are whole numbers (hard rule 8). A repeated request is applied once (`repeated-requests`, #1092): each new function that adds a row or moves a coin takes a request id.
@@ -363,11 +370,18 @@ The unmerged branches `stl6-settlement-tiles` and `stl9-character-time` go whole
 
 ## Open places
 
-They are being drawn in the thread "Draw the town's missing screens". A ticket that needs one waits for it.
+All of them are now drawn: private notes repository, `scratch/settlement-review/SCREENS-3.md`, with the pictures in `model-town/screens-3/`. They hold a published book's words, so they never come here.
 
-- **OPEN: the phone** (Claude approves), **the dark theme**, and the empty, loading, offline and error states of each screen.
-- **OPEN: a full day of rest,** its healing, and what interrupts it (ts-61, ts-62; `docs/10-open-questions.md`). Rest here is built only when this is ruled.
-- **OPEN, also on that thread's list:** the Who step of an encounter; an item left at a service and its Collect; Deposit and Withdraw's "how many"; the way-of-exploring row in Start expedition. Each is small, and made of approved parts.
+- **OPEN: M110 to M137, tablet: drawn, not yet approved by Francis.** He sees them one at a time. No such screen is built before his yes. A ticket for one says so.
+  - M110 to M123: empty, loading, not read, offline, and refused.
+  - M124 to M129: the full day of rest.
+  - M130: Who. M131 to M134: an item left at a service. M135, M136: Deposit and Withdraw. M137: the way of exploring.
+- **OPEN: does leaving the inn end a full day of rest?** Francis has the card. A "no" takes out M127's warning and that rule, and nothing else.
+- **OPEN: M123's words** (TWN7).
+- **Settled: the phone.** Claude decided the layouts; SCREENS-3.md, part 4, lists the choices to check at sitting C.
+- **Settled: the dark theme.** It is the app's own. Words on the accent use `--on-accent`. The choice Now or Later (M43, M52) takes the selected fill, not black.
+- **Not drawn, made of the same parts:** the GM offline; a tavern with food only; no encounter tables; no stored coins.
+- **Not measured yet:** contrast, `impeccable audit`, a real phone, larger text. Three targets are drawn too small and are built at 44 px: the circles on the map, the links at the top of the page, and "+" in M52.
 
 What must be true offline, drawn or not: the page opens from the device's copy. A tap that moves coins, things or people says that it needs a connection, and changes nothing.
 
@@ -406,11 +420,11 @@ The four seams are those of the older spec, which Francis agreed on 2026-12-11 (
 
 ### Claude's readings to check
 
-Each is marked "(ours)" above. The ones a table would notice: a shown paragraph is read by those at that place, now or later; common shops are open from the start; Lodgings and food needs no eye; a room with no answer at Start expedition is given up; an order waits for ever; passing through moves the party as one.
+Each is marked "(ours)" above. The ones a table would notice: a shown paragraph is read by those at that place, now or later; common shops are open from the start; Lodgings and food needs no eye; a room with no answer at Start expedition is given up; an order waits for ever; passing through moves the party as one; each deposit keeps its own day for the fee, and the oldest leaves first (the book's text was not at hand to check it); the healing of a night and of a full day both count; a night in a town gives back spells.
 
 ### Proposal: the 8 joined tickets
 
-All eight are closed on GitHub, and their work is on the paused branch only. This sorts the work. No ticket was changed.
+All eight are closed on GitHub, and their work is on the paused branch only. This sorts the work. Approved with the spec; none of these eight needs a change on GitHub.
 
 | Ticket | Was | Proposal |
 |---|---|---|
@@ -423,7 +437,7 @@ All eight are closed on GitHub, and their work is on the paused branch only. Thi
 | #1462 STL26 | the level gate between expeditions | **Keep** |
 | #1464 STL27 | fewer reads of where everyone is | **Close:** its code goes with the tab. Its rule becomes a test |
 
-**The 19 open tickets** (#1144 to #1161, #1235): close them all when this spec is approved, and point each at this file. Their work, where it lives on, gets new tickets: #1147 in TWN5; #1151 and #1152 in TWN7 and TWN8, without the message to a person; #1155 to #1157 in TWN11; #1158 and #1159 in TWN10; #1160 in TWN13; #1235 in TWN14; #1145 in TWN13. Nothing lives on of #1144, #1146, #1148 to #1150, #1153, #1154 and #1161 (twn-36). #1642 closes with TWN8. PR 1165 and parent #1136 close last.
+**The 19 open tickets** (#1144 to #1161, #1235): closed when this spec was approved, each pointing at this file. Their work, where it lives on, gets new tickets: #1147 in TWN5; #1151 and #1152 in TWN7 and TWN8, without the message to a person; #1155 to #1157 in TWN11; #1158 and #1159 in TWN10; #1160 in TWN13; #1235 in TWN14; #1145 in TWN13. Nothing lives on of #1144, #1146, #1148 to #1150, #1153, #1154 and #1161 (twn-36). #1642 closes with TWN8. PR 1165 and parent #1136 close last.
 
 ### The pack work (PC only)
 
@@ -440,7 +454,8 @@ It starts when TWN1 is merged, because the names of the fields are fixed there. 
 9. A sheet for each person who is underlined in the text. The book's own PDF links are the guide.
 10. Turn the lifestyle option's four costs on for reading, and check them against the book.
 11. In the homebrew pack: the two values that the readers did not know, `onlyWhen: "active"` and a `freeAfter` in months. TWN1 reads both now, so the pack stays as it is.
-12. Run the checker, then compare three towns with the book, page by page.
+12. Fill `fullDayRest` and the night's healing from the setting's own rule. Check there the storage rule too: does each deposit have its own day?
+13. Run the checker, then compare three towns with the book, page by page.
 
 ### Order
 

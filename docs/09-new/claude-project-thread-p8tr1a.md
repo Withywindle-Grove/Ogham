@@ -4,3 +4,4 @@
 - 2026-12-27 — [expedition] In a town, a price is paid with any coins of that worth, and the app gives change (twn-34) — Francis: "Yes, pay with any coins".
 - 2026-12-27 — [expedition] While the lifestyle rule is on, a room of the chosen quality or a poorer one is free, and a better one costs its normal price (twn-35) — Francis: "Free at that quality or poorer".
 - 2026-12-27 — [expedition] Five parts of the first town design are dropped: routine activities, Add service, places marked Closed, the settlement rules book with About, and the morning summary (twn-36) — Francis: "Yes, drop all five".
+- 2026-12-27 — [process] The town spec `specs/town.md` (#2238) is approved and replaces `specs/town-settlement.md`; the 19 open tickets of the old spec close — Francis, card: "Approve".
