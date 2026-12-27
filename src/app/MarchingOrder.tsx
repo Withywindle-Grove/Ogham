@@ -13,7 +13,7 @@
 // Every move is shown at once and logged, its Undo in the log (92-7); one made from an old copy is refused, said, and the
 // latest shown. Per party group (DG14): one group's order (`group`; 1 is the party), with only its characters; in a split
 // party a player's own group has one line naming who is elsewhere, never where (`ownGroup`; PL6).
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
@@ -43,7 +43,8 @@ import { useTapState } from './tapShown.tsx';
 import { SortableList } from '../ui/SortableList.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { useLogVersion } from './campaignLog.tsx';
+import { useLogVersion, useVersionOf } from './campaignLog.tsx';
+import { useGmSettings } from './gmSettings.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { CharacterOverview } from './CharacterOverview.tsx';
@@ -149,10 +150,32 @@ export function MarchingOrder({
   const gmOnStore = !onStore && player === undefined;
   const fromGm = useGmScene(db, gmOnStore ? user.id : null, campaign.id);
   const gmPlace = gmOnStore ? (fromGm.value?.place ?? null) : null;
+  // The groups, the marchers, the lights and the clock come from that slice too (#2304). It holds no marching orders:
+  // they are read here, again only after a line about one, and after a read of them that failed, with the next line.
+  const gmTime = gmPlace?.time ?? null;
+  const gmFailed = gmOnStore && !gmTime && (fromGm.status === 'refused' || fromGm.failed);
+  const gmRetry = fromGm.retry;
+  const gmSettings = useGmSettings(db, campaign.id, gmOnStore, version);
+  const [gmOrders, setGmOrders] = useState<Loaded['orders'] | null | 'error'>(null);
+  const orderLines = useVersionOf('marching');
+  const ordersAgain = gmOrders === 'error' ? logVersion : 0;
+  useEffect(() => {
+    if (!gmOnStore) return;
+    let current = true;
+    void loadMarchingOrders(db, campaign.id).then((found) => current && setGmOrders(found));
+    return () => {
+      current = false;
+    };
+  }, [db, campaign.id, gmOnStore, orderLines, version, ordersAgain]);
+  const gmLoaded = useMemo((): Loaded | null | 'error' => {
+    if (gmFailed || gmOrders === 'error' || (gmSettings && !gmSettings.value)) return 'error';
+    if (!gmTime || !gmOrders || !gmSettings?.value) return null;
+    return { orders: gmOrders, members: gmTime.members, party: gmTime.marchers, lights: gmTime.lightRows ?? [], now: gmTime.scene.clock?.seconds ?? 0, settings: gmSettings.value };
+  }, [gmFailed, gmOrders, gmTime, gmSettings]);
   /**
    * After this device's own change, and on Try again: read again at once (the store's read too, on the store). On the
-   * GM's own Scene the slice is not read from here: his Scene reads it after any command of this device (onOwnWrite),
-   * and page 71's Error line on his Scene is the slice's Try again.
+   * GM's own Scene the slice is not read from here after a change: his Scene reads it after any command of this device
+   * (onOwnWrite); Try again reads it.
    */
   const reread = () => {
     setVersion((v) => v + 1);
@@ -174,7 +197,7 @@ export function MarchingOrder({
     };
   }, [db, campaign.id, onStore, storeTime, storeShared]);
   useEffect(() => {
-    if (onStore && (!storeTime || !storeShared || settingsAside === undefined)) return;
+    if (gmOnStore || (onStore && (!storeTime || !storeShared || settingsAside === undefined))) return;
     let current = true;
     void Promise.all([
       storeShared ? storeShared.marchingOrders : loadMarchingOrders(db, campaign.id),
@@ -191,9 +214,9 @@ export function MarchingOrder({
     return () => {
       current = false;
     };
-  }, [db, campaign.id, ownKey, onStore, storeTime, storeShared, settingsAside]);
+  }, [db, campaign.id, ownKey, onStore, gmOnStore, storeTime, storeShared, settingsAside]);
   // A refused store read, or none answered before anything was read, is the error state (with Try again).
-  const loaded = storeEmpty ? 'error' : ownLoaded;
+  const loaded = storeEmpty ? 'error' : gmOnStore ? gmLoaded : ownLoaded;
 
   useEffect(() => {
     let current = true;
@@ -216,7 +239,14 @@ export function MarchingOrder({
         <p className="marching__note" role="alert">
           Couldn't load the marching order. Check your connection and try again.
         </p>
-        <StackedButton icon="refresh" label="Try again" onClick={() => reread()} />
+        <StackedButton
+          icon="refresh"
+          label="Try again"
+          onClick={() => {
+            reread();
+            if (gmOnStore) gmRetry();
+          }}
+        />
       </section>
     );
   }
@@ -288,7 +318,9 @@ export function MarchingOrder({
         // The order as answered, so the next move goes from it and nothing jumps back before the read below.
         const answered = result.value;
         from = answered;
-        setLoaded((was) => (was && was !== 'error' ? { ...was, orders: [...was.orders.filter((o) => o.id !== answered.id), answered] } : was));
+        const withAnswer = (orders: Loaded['orders']) => [...orders.filter((o) => o.id !== answered.id), answered];
+        if (gmOnStore) setGmOrders((was) => (was && was !== 'error' ? withAnswer(was) : was));
+        else setLoaded((was) => (was && was !== 'error' ? { ...was, orders: withAnswer(was.orders) } : was));
       }
       // A later move made meanwhile stays shown.
       if (!rowsNow) setMoving((shown) => (shown === sent ? null : shown));

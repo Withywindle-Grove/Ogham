@@ -184,6 +184,7 @@ import { usePartRefusal } from './refusal.tsx';
 import { useTabRef } from '../ui/tabShown.ts';
 import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
+import { useGmSettings } from './gmSettings.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { groupOfEncounter, whoIsInEncounter } from '../modules/expedition/encounterWho.ts';
@@ -918,15 +919,22 @@ export function SceneTime({
     if (gmOnStore && version + ownWrites > 0) retryGmScene();
   }, [gmOnStore, version, ownWrites, retryGmScene]);
   // The campaign's settings stay outside the store (pa-9); on it they read again with each of its answers, not the log.
+  // On the GM's own Scene, only when they change (#2304), taken once per read: a tap here sets them at once meanwhile.
+  const gmSettings = useGmSettings(db, campaign.id, gmOnStore);
+  const [settingsSeen, setSettingsSeen] = useState<typeof gmSettings>(null);
+  if (gmSettings && settingsSeen !== gmSettings) {
+    setSettingsSeen(gmSettings);
+    setSettings(gmSettings.value);
+  }
   const settingsKey = onStore ? storeTime : logVersion;
   useEffect(() => {
-    if (settingsKey === null) return;
+    if (gmOnStore || settingsKey === null) return;
     let current = true;
     void loadCampaignSettings(db, campaign.id).then((found) => current && setSettings(found));
     return () => {
       current = false;
     };
-  }, [db, campaign.id, settingsKey]);
+  }, [db, campaign.id, gmOnStore, settingsKey]);
   useEffect(() => {
     if (onStore || gmOnStore) return;
     let current = true;
