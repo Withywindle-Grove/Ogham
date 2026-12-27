@@ -185,7 +185,27 @@ describe('a read with no answer is asked again by itself (#2317)', () => {
     await read.answer(null);
     vi.advanceTimersByTime(FIRST);
     await read.answer(null);
+    // The second wait is out: Try again takes its place, so it never comes on top.
     store.refresh('scene');
+    expect(read.sent()).toBe(4);
+    await read.answer(null);
+    vi.advanceTimersByTime(FIRST);
+    expect(read.sent()).toBe(5);
+    await read.answer({ value: 'the cove', tick: 2 });
+    vi.advanceTimersByTime(LONG);
+    expect(read.sent()).toBe(5);
+  });
+
+  // Purpose 3: a change heard while nothing is out is read at once, and takes the place of the wait that was running.
+  it('reads at once for a change heard during a wait, and starts the waits anew', async () => {
+    const { read } = await changeOut();
+    await read.answer(null);
+    vi.advanceTimersByTime(FIRST);
+    await read.answer(null);
+    changed(3);
+    expect(read.sent()).toBe(4);
+    // The old wait's end sends nothing while this read is out.
+    vi.advanceTimersByTime(SECOND);
     expect(read.sent()).toBe(4);
     await read.answer(null);
     vi.advanceTimersByTime(FIRST);

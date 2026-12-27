@@ -1077,7 +1077,7 @@ export function PlayerScreen({
             <ScenePopUpScope.Provider value>
             {/* The players' live table view (B18, M5 gate): the time band, the prompt slot (a request, a message from the
                 GM: the silent card, B3; No light; the weather), the marching order (their own group's after a split), then
-                the place; then its few recent log lines. In the GM's view (C15f, pg32-5; M3i) it is the player's Scene:
+                the place. In the GM's view (C15f, pg32-5; M3i) it is the player's Scene:
                 their group, their requests, their rest. */}
             <SceneHeaderProvider header={sceneHeader}>
             <PlayersVoteContext.Provider value={onScene ? playersVote : null}>

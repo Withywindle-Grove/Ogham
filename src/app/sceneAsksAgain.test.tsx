@@ -21,8 +21,8 @@ vi.mock('./services.ts', async () => {
 });
 
 const NO_ANSWER = 'The server didn’t answer.';
-/** Longer than the first wait at its longest, and the read after it. */
-const FIRST_WAIT = { timeout: 3000 };
+/** Longer than the first wait (1 s in every run: the random part is fixed), and the read after it. */
+const FIRST_WAIT = { timeout: 4000 };
 
 let world: FakeWorld;
 let gm: string;
@@ -71,6 +71,7 @@ describe('the Scene asks again by itself after a stopped read (#2317)', () => {
     await act(() => new Promise((done) => setTimeout(done, 600)));
 
     // The GM's Next turn from another device; the read it brings is stopped.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     stopped = true;
     await act(async () => {
       const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
