@@ -1,0 +1,1 @@
+- 2026-12-27 — [expedition] Only the GM ends a full day of rest in a town. A resting character can walk around and still heals at dawn; the map gives no warning and the player has no button to stop (twn-37) — Francis: "No, only the GM ends it".

@@ -3,7 +3,7 @@ status: APPROVED by Francis 2026-12-27 01:08 UTC (card). Added after his yes, fr
 loop: the town
 parent: #2238
 replaces: `docs/specs/town-settlement.md` (parent #1136), whole. Nothing is built from that file any more
-rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-36). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
+rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-37). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
 mockups: the approved pictures M27 to M109, tablet, light. M110 to M137 are drawn and NOT yet approved by Francis (Open places). They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
 base: `main` once the Player, Pack and Magic tabs are on it (PR 2193, branch `pack-tab`). Where this spec names a file, it names the `pack-tab` version at de9ce353e
 order: the three tabs go live; then the architecture review; then this build. The review may move code, so behaviour comes first here, and files stand only in "What is built today" and "What stays of the paused branch"
@@ -217,7 +217,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - "Who is here" names only characters at that place.
 - **Stock** has two states, in or out. The GM's switch sets it. It starts from the merchant's usual stock; for a common shop, everything it sells is in stock. An item with only a chance in the book starts out, and the GM reads the chance in the item's details (ours). The day's stock of today (in, out, undecided) is not carried over.
 - **A price** is the book's price, times the make, times the town's rule. It is worked out in whole smallest coins and rounded up. The GM's own price for an item at a shop wins, until the GM clears it. The database works out the price; the device only shows it.
-- If the price or the stock changed while the pop-up was open, the purchase is refused, and the pop-up shows the new price, or Ask where the item is now out of stock. Nothing is taken. The words never say that somebody else bought it: a purchase does not change the stock, and L8 forbids it. M123's words ("Someone else bought the last one") must change to words such as "This is out of stock now. You paid nothing."
+- If the price or the stock changed while the pop-up was open, the purchase is refused, and the pop-up shows the new price, or Ask where the item is now out of stock. Nothing is taken. The words never say that somebody else bought it: a purchase does not change the stock, and L8 forbids it. The words are "This is out of stock now. You paid nothing." (M123).
 - **The GM's shop** is M50: the eye of the shop, the eye of the make, the stock switches, the prices as buttons, who ordered, "Buys used items" with its share, Add an item. Add an item opens the Pack tab's list and its custom item form.
 
 ### TWN8: buying, selling, asking (MT5)
@@ -259,7 +259,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - **A room not paid** (M96): at dawn, with too little coin, the player and the GM get a notice. At dusk, if it is still not paid, the room is lost, and both read one log line. Those who share it lose it too.
 - **Rest here** is the character's own rest (scn-8). The player starts it, with no approval by the GM, and it moves no clock. It offers "Until morning" (M125) and, where the pack has `fullDayRest`, "A full day" (M124). The sheet shows the day it ends.
 - **A full day** runs from waking to waking (ts-62): a day of rest, a full sleep, healed at dawn. Started at dusk, it is sleep, a day, sleep. Started at another hour, it ends at the first dawn after one whole day of rest and one sleep (ours).
-- **What ends it early:** Stop resting on the tile (M126), or the GM by a circle (M129). Food, a bath and talk in the inn do not. ⚑ OPEN: does Move on end it? It is drawn as yes, with a warning on the map (M127). A rest that ended early gives nothing for the day; each night slept still counts.
+- **Only the GM ends it early** (twn-37), by a tap on the character's circle (M129). Nothing the player does ends it: not Move on, not a shop, not a service. A resting character walks about the town and still heals at dawn (M127); the map gives no warning. The tile (M126) says how long the rest lasts and has no button to stop. A wrong tap on Rest here has Undo, as everywhere. A character who leaves the town with an expedition no longer rests (ours). A rest that ended early gives nothing for the day; each night slept still counts.
 - **Healing is the pack's rule (ts-61). The app holds no number of its own, and no rule such as "a night alone heals nothing".** A night gives what the setting's sleep step gives (`onGoodRest`, as SB26 reads it). A full day adds `fullDayRest`. Both count (ours).
 - **At dawn** a tile (M128) shows what the night gave, and the day's die to enter where there is one. The table rolls it. One tap heals, with Undo, never above the maximum. At full hit points there is no roll and no button. After "Until morning" it shows the night's row only.
 - A night in a town also gives back spells as SB26's good night does (ours). M128 draws no line for it.
@@ -376,8 +376,7 @@ All of them are now drawn: private notes repository, `scratch/settlement-review/
   - M110 to M123: empty, loading, not read, offline, and refused.
   - M124 to M129: the full day of rest.
   - M130: Who. M131 to M134: an item left at a service. M135, M136: Deposit and Withdraw. M137: the way of exploring.
-- **OPEN: does leaving the inn end a full day of rest?** Francis has the card. A "no" takes out M127's warning and that rule, and nothing else.
-- **OPEN: M123's words** (TWN7).
+- **Settled: what ends a full day of rest.** Only the GM (twn-37; Francis, 2026-12-27).
 - **Settled: the phone.** Claude decided the layouts; SCREENS-3.md, part 4, lists the choices to check at sitting C.
 - **Settled: the dark theme.** It is the app's own. Words on the accent use `--on-accent`. The choice Now or Later (M43, M52) takes the selected fill, not black.
 - **Not drawn, made of the same parts:** the GM offline; a tavern with food only; no encounter tables; no stored coins.
