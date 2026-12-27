@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { addPackPage, type PackPageFlag } from '../../testing/layoutPackPage.ts';
+import { addPackState, SCORES_RULE } from '../../testing/layoutPackStates.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../../testing/layoutP1Character.ts';
 import { openTab } from '../../testing/playerTabs.ts';
 import { Root } from '../App.tsx';
@@ -183,6 +184,16 @@ describe('Load’s pop-up (#1885)', () => {
       await user.click(minus());
       expect(qtyOf('Dry rations')).toBe(2);
     });
+  });
+
+  // Purpose: a score that moves the limit has the setting's own rule on scores, and its source, under its table.
+  it('has the setting’s rule under a score’s table', async () => {
+    const user = await open({ flag: 'limit', change: () => addPackState(world, 'scoreRule') });
+    await user.click(within(movers()).getByRole('button', { name: /^Muscle 16/ }));
+    const rule = await screen.findByRole('dialog', { name: 'Muscle' });
+    const said = within(rule).getByText(SCORES_RULE);
+    expect(within(rule).getByRole('table').compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(words(rule)).toMatch(/Fen rules p\. 9$/);
   });
 
   // Purpose: a level whose speed has no figure keeps the pack's words, and with no figure at all there is no key.

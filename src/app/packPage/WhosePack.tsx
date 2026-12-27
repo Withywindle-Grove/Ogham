@@ -51,6 +51,21 @@ export function WhosePack({ db, user, campaign, onChanged, onPlayer }: { db: Db;
   const row = (carriers: readonly NamedCarrier[]) => <WhoseRow carriers={carriers} showing={stash === 'row' ? null : whose} onShow={show} />;
   return (
     <>
+      {/* Before the page: when the stash isn't read, its words stand at the top, not under the whole pack. */}
+      {stash === 'row' && (
+        <PackDress>
+          <GmStash
+            db={db}
+            user={user}
+            campaign={campaign}
+            onClose={(changed) => {
+              setStash(null);
+              if (changed) setMoved((n) => n + 1);
+            }}
+            onChanged={onChanged}
+          />
+        </PackDress>
+      )}
       {whose === null ? (
         row(first)
       ) : (
@@ -71,20 +86,6 @@ export function WhosePack({ db, user, campaign, onChanged, onPlayer }: { db: Db;
           onStash={(open) => setStash(open ? 'tile' : null)}
           above={row}
         />
-      )}
-      {stash === 'row' && (
-        <PackDress>
-          <GmStash
-            db={db}
-            user={user}
-            campaign={campaign}
-            onClose={(changed) => {
-              setStash(null);
-              if (changed) setMoved((n) => n + 1);
-            }}
-            onChanged={onChanged}
-          />
-        </PackDress>
       )}
     </>
   );
