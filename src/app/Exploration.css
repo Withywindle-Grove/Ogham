@@ -3,10 +3,10 @@
   font-weight: 400;
 }
 
-/* Off the phone, room for each word. */
+/* Off the phone, room for each word on one line. */
 @media (min-width: 700px) {
   .dialog:has(.exploration-sheet) {
-    --exploration-sheet-width: 560px;
+    --exploration-sheet-width: 720px;
     width: min(var(--exploration-sheet-width), 100%);
   }
 }

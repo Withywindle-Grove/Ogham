@@ -176,6 +176,7 @@ export function ButtonRow<T extends string>({
   tick = false,
   answers = false,
   joined = false,
+  pairs = false,
   reaction = false,
 }: {
   label: string;
@@ -211,6 +212,8 @@ export function ButtonRow<T extends string>({
    * pill for a choice, the chosen one the selected wash, a 2 px edge and a bold name; the vertical list where a name does not fit.
    */
   joined?: boolean;
+  /** Variant **pairs** (with `joined` or `sides even`; #2296): four choices stand two by two on a phone, still one control. */
+  pairs?: boolean;
   /**
    * Variant **reaction rows** (with `answers`; the encounter's Reaction sheet, EN3b; page 97, 97-G17, #1678): always the
    * vertical list, each answer its range at the left, then its result in bold and its meaning on one line of words.
@@ -236,7 +239,7 @@ export function ButtonRow<T extends string>({
   }
   if (answers || joined) {
     return (
-      <div ref={listRef} className={`button-row button-row--answers${joined ? ' button-row--joined' : ''}${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
+      <div ref={listRef} className={`button-row button-row--answers${joined ? ' button-row--joined' : ''}${pairs ? ' button-row--pairs' : ''}${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
         {options.map((o) => (
           <button key={o.value} type="button" className="button-secondary" aria-pressed={answers ? undefined : value === o.value} onClick={() => onChange(o.value)}>
             {o.label}
@@ -246,7 +249,7 @@ export function ButtonRow<T extends string>({
     );
   }
   return (
-    <div className={`button-row${sides ? ` button-row--switch${even ? ' button-row--even' : ''}` : grid ? ' button-row--grid' : ''}`} role="group" aria-label={label}>
+    <div className={`button-row${sides ? ` button-row--switch${even ? ' button-row--even' : ''}${pairs ? ' button-row--pairs' : ''}` : grid ? ' button-row--grid' : ''}`} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
           {tick && value === o.value && <span aria-hidden="true">✓ </span>}

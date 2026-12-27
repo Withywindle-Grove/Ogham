@@ -104,9 +104,10 @@ export function usePlaceActions({
 
   /**
    * Where now? (place.set): a typed name, unnamed, a place the campaign has, or a pack's place (made or found in the
-   * same request: one line, one Undo), and Relocate while reading ahead (SB5). Answers whether the group moved.
+   * same request: one line, one Undo), and Relocate while reading ahead (SB5). `ask`: the caller's ask it answers (#2288).
+   * Answers whether the group moved.
    */
-  async function move(picked: PickedPlace, then?: (picked: PickedPlace) => Promise<{ name: string; target: ChangeTarget | null } | null>): Promise<boolean> {
+  async function move(picked: PickedPlace, then?: (picked: PickedPlace) => Promise<{ name: string; target: ChangeTarget | null } | null>, ask: string | null = null): Promise<boolean> {
     if (busy) return false;
     if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) {
       explain(`A place's name is at most ${PLACE_NAME_MAX} characters.`, '', tappedButton());
@@ -127,6 +128,7 @@ export function usePlaceActions({
       placeId: picked.kind === 'place' ? picked.place.id : null,
       packEntry: entry,
       regionalTables,
+      ask,
     });
     setBusy(false);
     onChanged();

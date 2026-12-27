@@ -1,9 +1,10 @@
 // Start expedition's sheet (scene-build SB2, #1695; page 97 of december, frames 97-G53 to G55 and 97-H15 to H17,
 // approved 2026-12-22; "Who goes" is #1696's), in a real browser on the layout page's invented quay with the isle
 // adventure (`?places=isle`: The Shingle Beach has the pack's mark, The Drowned Harbour has none). What it checks:
-//   1. 97-G55, H17: with a place the pack does not mark, Where with the place's name bold over its Area, then Way of
-//      exploring as one pill of three equal joined buttons, the chosen one bold with the wash and a 2 px edge, then
-//      Start, the sheet's one accent; the ✕ stands on the word Where's line.
+//   1. 97-G55, H17: with a place the pack does not mark, Where with the place's name bold over its Area, then the way
+//      of exploring as one control of four equal joined buttons, two by two on a phone (#2296, approved 2026-12-27), the
+//      chosen one bold with the wash and a 2 px edge, then Start, the sheet's one accent; the ✕ stands on the word
+//      Where's line. With a way on from the place the chosen one is Point to point.
 //   2. 97-G53, H15: with a marked place there is no Way of exploring row.
 //   3. The messy case: a long place name wraps inside its box, the chevron still in it.
 //   4. With no place, Start says why above itself, inside the screen.
@@ -25,6 +26,23 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 
 const box = async (l: Locator) => (await l.boundingBox())!;
+
+/** The four choices are one control: equal buttons 44 px tall or more that touch, in one row or two by two, no word cut. Gives the first's box. */
+async function joinedFour(row: Locator, twoByTwo: boolean) {
+  const buttons = row.getByRole('button');
+  await expect(buttons).toHaveCount(4);
+  const boxes = await Promise.all((await buttons.all()).map(box));
+  const first = boxes[0]!;
+  const across = twoByTwo ? 2 : 4;
+  for (const [i, one] of boxes.entries()) {
+    expect(one.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(one.width - first.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(one.x - (first.x + (i % across) * first.width))).toBeLessThanOrEqual(3);
+    expect(Math.abs(one.y - (first.y + Math.floor(i / across) * first.height))).toBeLessThanOrEqual(3);
+  }
+  expect(await buttons.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))).toEqual([]);
+  return first;
+}
 
 /** Opens the sheet on the quay (with more of the layout page's `flags`) and, given a place's row, picks it (its Area unfolded first if it is folded). */
 async function open(page: Page, area?: string, place?: string, flags = '') {
@@ -56,24 +74,19 @@ for (const size of SIZES) {
     test.describe(`Start expedition (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose 1 (97-G55, H17): a place with no mark, the way of exploring asked as one joined pill.
+      // Purpose 1 (97-G55, H17; #2296): a place with no mark and no way on, the way of exploring asked as one joined row of
+      // four, on Wilderness; on a phone two by two. No words stand before the row.
       test('a place the pack does not mark', async ({ page }) => {
         const sheet = await open(page, 'The Drowned Harbour', '2. The Wreck');
         const how = sheet.getByRole('group', { name: 'Way of exploring' });
-        await expect(how.getByRole('button')).toHaveText(['Dungeon', 'Wilderness', 'Waterborne']);
+        await expect(how.getByRole('button')).toHaveText(['Dungeon', 'Point to point', 'Wilderness', 'Waterborne']);
+        await expect(sheet.getByText('Way of exploring')).toHaveCount(0);
         const chosen = how.getByRole('button', { name: 'Wilderness' });
         await expect(chosen).toHaveAttribute('aria-pressed', 'true');
         await expect(how.locator('[aria-pressed="true"]')).toHaveCount(1);
         expect(await chosen.evaluate((el) => Number(getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(700);
-        // One pill: one row of equal buttons, each touching the next.
-        const [a, b, c] = (await Promise.all((await how.getByRole('button').all()).map(box))) as [Awaited<ReturnType<typeof box>>, Awaited<ReturnType<typeof box>>, Awaited<ReturnType<typeof box>>];
-        for (const one of [a, b, c]) {
-          expect(one.height).toBeGreaterThanOrEqual(44);
-          expect(Math.abs(one.y - a.y)).toBeLessThanOrEqual(1);
-          expect(Math.abs(one.width - a.width)).toBeLessThanOrEqual(2);
-        }
-        expect(Math.abs(b.x - (a.x + a.width))).toBeLessThanOrEqual(2);
-        expect(Math.abs(c.x - (b.x + b.width))).toBeLessThanOrEqual(2);
+        // One control of equal buttons, each touching the next: one row, or two rows of two on a phone; every word whole.
+        const a = await joinedFour(how, size.name === 'phone');
         // The place's name bold over its Area; the ✕ on Where's own line, above the box.
         const [name, area, where] = await Promise.all([box(sheet.locator('.start-expedition__name')), box(sheet.locator('.start-expedition__area')), box(sheet.getByRole('button', { name: /^Where: / }))]);
         expect(area.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
@@ -88,6 +101,15 @@ for (const size of SIZES) {
         await how.getByRole('button', { name: 'Waterborne' }).click();
         await expect(how.getByRole('button', { name: 'Waterborne' })).toHaveAttribute('aria-pressed', 'true');
         await expect(chosen).toHaveAttribute('aria-pressed', 'false');
+      });
+
+      // Purpose 1b (#2296; Francis, 2026-12-27): the same place with a way on starts on Point to point, its bold words whole.
+      test('a place with a way on starts on Point to point', async ({ page }) => {
+        const sheet = await open(page, 'The Drowned Harbour', '2. The Wreck', '&startWays=1');
+        const how = sheet.getByRole('group', { name: 'Way of exploring' });
+        await expect(how.locator('[aria-pressed="true"]')).toHaveText(['Point to point']);
+        await joinedFour(how, size.name === 'phone');
+        await shoot(page, `start-point-to-point-${size.name}-${scheme}`);
       });
 
       // Purpose 2 (97-G53, H15): the pack's mark covers the place, so the sheet does not ask.

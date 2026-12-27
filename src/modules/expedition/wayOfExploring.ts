@@ -40,20 +40,29 @@ export interface ExploredPlace {
 }
 
 /**
- * The way a group explores its place: the database's answer where there is one (`known`), else the same rule here. The
- * nearest answer up the chain decides, the GM's or the pack's; on one place the GM's wins. A choice the GM made where no
- * mark was counts only while no mark covers the place (scn-12). With no answer, a place whose nearest Area is played as a dungeon is Dungeon and any other is Wilderness.
- * Only where the place isn't known does the method answer: one stepped by turns is Dungeon; Point to point, or a mode for
- * point-to-point Areas, is not.
+ * The nearest answer up the chain, the GM's or the pack's, on one place the GM's; null with none. A choice the GM made
+ * where no mark was counts only while no mark covers the place (scn-12).
  */
-export function wayOfExploring({ chain, choices, known, method }: ExploredPlace): WayOfExploring {
-  if (known) return known;
+export function saidWayOf({ chain, choices }: Pick<ExploredPlace, 'chain' | 'choices'>): WayOfExploring | null {
   const marked = chain.some((place) => explorationMark(place.data) !== null);
   for (const place of chain) {
     const choice = choices?.find((c) => c.entryId === place.entryId || place.oldIds?.includes(c.entryId));
     const said = (choice && (choice.overMark || !marked) ? choice.way : null) ?? explorationMark(place.data);
     if (said) return said;
   }
+  return null;
+}
+
+/**
+ * The way a group explores its place: the database's answer where there is one (`known`), else the same rule here: the
+ * nearest answer up the chain (`saidWayOf`). With no answer, a place whose nearest Area is played as a dungeon is Dungeon and any other is Wilderness.
+ * Only where the place isn't known does the method answer: one stepped by turns is Dungeon; Point to point, or a mode for
+ * point-to-point Areas, is not.
+ */
+export function wayOfExploring({ chain, choices, known, method }: ExploredPlace): WayOfExploring {
+  if (known) return known;
+  const said = saidWayOf({ chain, choices });
+  if (said) return said;
   if (chain.length > 0) return chainAreaOf(chain)?.mode === 'dungeon' ? 'dungeon' : 'wilderness';
   return method.pace === 'turn' && !isPointToPoint(method) && method.forArea !== 'pointToPoint' ? 'dungeon' : 'wilderness';
 }

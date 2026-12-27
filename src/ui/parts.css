@@ -2629,6 +2629,36 @@ details[open] > summary > .disclosure::before {
   }
 }
 
+/* Variant pairs (#2296, with "joined" or "even"; approved 2026-12-27): on a phone the four choices stand two by two, the
+   lines between them the row's own. A joined row whose words still do not fit is its list, as any other. */
+@media (max-width: 699px) {
+  .button-row--pairs:not(.button-row--list) {
+    --pairs-line: var(--line-hair) solid var(--control);
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: var(--radius-card);
+  }
+
+  .button-row--joined.button-row--pairs:not(.button-row--list) {
+    --pairs-line: var(--line-hair) solid var(--selected-edge);
+  }
+
+  .button-row--pairs:not(.button-row--list) > button:nth-child(n) {
+    min-inline-size: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .button-row--pairs:not(.button-row--list) > button:nth-child(even) {
+    border-inline-start: var(--pairs-line);
+  }
+
+  .button-row--pairs:not(.button-row--list) > button:nth-child(n + 3) {
+    border-block-start: var(--pairs-line);
+  }
+}
+
 /* A row of things for sale (cs-21, picture creation/final 21-F5): the name in the link style, what it is and its weight
    with the price at the right of that line, and the two-coins Buy at the row's end; the rows ruled between. */
 .stock-row {

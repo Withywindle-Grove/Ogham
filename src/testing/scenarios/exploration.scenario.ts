@@ -217,6 +217,39 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: "from point to point another way of exploring changes the place's way and the expedition's method in one request, one Undo puts both back, and a player reads the method alone, never the way; where the place has that way already the method alone changes, with its own Undo",
+    mirrors: mirrors('public.choose_exploration, public.change_expedition_method'),
+    async run(ctx) {
+      const campaign = await ctx.build.campaign();
+      await ctx.build.character(campaign, { owner: 'playerA' });
+      const trip = await ctx.as('gm', startExpedition, { campaignId: campaign.id, mode: 'app:point-to-point', place: 'The Eel Weir' });
+      const [visit] = await ctx.stored('group_places', { campaign_id: campaign.id });
+      const place = { id: String(visit!.place_id), campaignId: campaign.id };
+      const now = async () => {
+        const choice = (await ctx.stored('exploration_choices', { campaign_id: campaign.id })).find((c) => !c.undone);
+        return [(await ctx.stored('expeditions', { id: trip.id }))[0]!.mode, choice?.way ?? null];
+      };
+      const leave = (way: WayOfExploring) => ctx.as('gm', chooseExploration, { place, way, method: { expeditionId: trip.id, mode: 'wilderness' } });
+      expect(await now(), `as started (${ctx.side})`).toEqual(['app:point-to-point', null]);
+
+      const choice = await leave('waterborne');
+      expect(await now(), `both changed (${ctx.side})`).toEqual(['wilderness', 'waterborne']);
+      const written = async () => (await ctx.stored('events', { campaign_id: campaign.id, type: 'exploration.choose' })).filter((e) => !e.reverts_event_id);
+      expect([(await written()).map((e) => e.target_table).sort(), new Set((await written()).map((e) => e.request_id)).size], `one request (${ctx.side})`).toEqual([['expeditions', 'exploration_choices'], 1]);
+      const theirs = (await logRead(ctx, 'playerA', campaign.id)).events.filter((e) => e.type === 'exploration.choose');
+      expect([theirs.map((e) => e.targetTable), leaksIn(readText(theirs), ['waterborne', String(choice), place.id])], `a player reads the method, as with a change of it alone (${ctx.side})`).toEqual([['expeditions'], []]);
+      await ctx.undo('gm', { campaignId: campaign.id, eventId: await newestChoice(ctx, { campaign }, choice) });
+      expect(await now(), `one Undo puts both back (${ctx.side})`).toEqual(['app:point-to-point', null]);
+
+      // The place's way stands already: the method alone changes, and its line undoes it.
+      await ctx.as('gm', chooseExploration, { place, way: 'waterborne' });
+      await leave('waterborne');
+      expect(await now(), `the method alone (${ctx.side})`).toEqual(['wilderness', 'waterborne']);
+      await ctx.undo('gm', { campaignId: campaign.id, eventId: await newestLine(ctx, { campaignId: campaign.id, table: 'expeditions', id: trip.id }, 'exploration.choose') });
+      expect(await now(), `back to point to point (${ctx.side})`).toEqual(['app:point-to-point', 'waterborne']);
+    },
+  },
+  {
     says: "of the Region's Encounters and Resting switches the narrowest set one counts, either way round; off, the check in play never comes due, and the place's own check keeps its own toggle; each has Undo",
     mirrors: mirrors('public.set_place_rule_switch'),
     async run(ctx) {

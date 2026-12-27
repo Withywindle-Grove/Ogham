@@ -96,6 +96,18 @@ describe('a class given known by a patch (pp-13)', () => {
     expect(tab(powers)).toEqual([false, true]);
   });
 
+  // Purpose (#2332): the powers class that rolls its first power at creation has the tab from level 1, though its picks
+  // start at level 2. The class decides it, as for a caster with slots and an empty book: a character whose roll is not
+  // there yet has the tab too ("Nothing ready"). The caster of minor spells has none, and with no roll neither has it.
+  it('gives the powers class its Magic tab at level 1 when its first power is rolled at creation', () => {
+    const known = { byLevel: [{ level: 2, count: 2 }], listLevel: 0, listId: 'reed-charms' };
+    const at1 = (spellcasting: Record<string, unknown>) => hasSpells({ klass: { ...warden().data, spellcasting }, filled: {} } as never, { prepared: [] }, 1);
+    const firstSpells = { rollTable: 'first-charm' };
+    expect(at1({ listId: 'reed-charms', known, firstSpells })).toBe(true);
+    expect(at1({ listId: 'reed-charms', known })).toBe(false);
+    expect(at1({ known, firstSpells })).toBe(false);
+  });
+
   // Purpose: no casting status, even when the patch also writes gear that stops casting: the class has nothing to stop.
   it('gets no casting status from gear', () => {
     const blocked = patched({ byLevel: [{ level: 1, count: 2 }], listLevel: 0, listId: 'reed-charms' });
