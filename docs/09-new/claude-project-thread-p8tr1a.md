@@ -2,3 +2,4 @@
 - 2026-12-27 — [ui] In a town, every action tile and each Move on in the Shops and Services lists has the accent fill: two exceptions to one accent button on a screen (twn-6, twn-19) — "add color to the tiles themselves as they are action tiles"; "Move on should be red" (Francis, 26 December).
 - 2026-12-27 — [process] The paused branch `town-settlement` is not merged. A new integration branch starts from `main`, and the parts `specs/town.md` names are copied over — a trial merge gives 314 conflicts, and its migration would undo #1589's leak fix (Claude, technical).
 - 2026-12-27 — [expedition] In a town, a price is paid with any coins of that worth, and the app gives change (twn-34) — Francis: "Yes, pay with any coins".
+- 2026-12-27 — [expedition] While the lifestyle rule is on, a room of the chosen quality or a poorer one is free, and a better one costs its normal price (twn-35) — Francis: "Free at that quality or poorer".

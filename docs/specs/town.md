@@ -3,7 +3,7 @@ status: DRAFT, written 2026-12-27 by a thread that followed `/to-spec` (a model 
 loop: the town
 parent: none yet (filed when Francis approves the spec)
 replaces: `docs/specs/town-settlement.md` (parent #1136), whole. Nothing is built from that file any more
-rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-34). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
+rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-35). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
 mockups: the approved pictures M27 to M109, tablet, light. They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
 base: `main` once the Player, Pack and Magic tabs are on it (PR 2193, branch `pack-tab`). Where this spec names a file, it names the `pack-tab` version at de9ce353e
 order: the three tabs go live; then the architecture review; then this build. The review may move code, so behaviour comes first here, and files stand only in "What is built today" and "What stays of the paused branch"
@@ -264,7 +264,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - The campaign's option decides if the row is there for players. The GM's switch on the pop-up (M100, M101) and the option in the setting rules are one setting.
 - A player picks one of four (M99); the pick stands until it is changed. The price is taken at each dawn in a town, in place of a room by the day. With too little coin, the notice of a room not paid is used.
 - The GM sees by circles who lives how. A player sees only their own pick.
-- **Rooms while the rule is on:** ⚑ 2, below.
+- **Rooms while the rule is on** (twn-35): a character with a lifestyle takes a room of that quality, or a poorer one, for nothing. A better room costs its own price, on top of the lifestyle's. So the app still knows where they sleep. A character with no lifestyle picked pays for a room as usual (ours).
 
 ### TWN13: time and encounters (MT8)
 
@@ -401,7 +401,7 @@ The four seams are those of the older spec, which Francis agreed on 2026-12-11 (
 ### Questions for Francis (⚑)
 
 1. **Which coins pay.** Answered (Francis, 2026-12-27: "Yes, pay with any coins"): twn-34, in TWN8.
-2. **Rooms while the lifestyle rule is on.** The rule says that one sum a day replaces rooms and meals. Recommended: a character with a lifestyle takes a room of that quality, or a poorer one, for nothing, and a better one at its price. So the app still knows where they sleep.
+2. **Rooms while the lifestyle rule is on.** Answered (Francis, 2026-12-27: "Free at that quality or poorer"): twn-35, in TWN12.
 3. **Old parts with no place in the new design.** Routine activities; Add service; places marked Closed; the settlement rules as a book, and About; the morning summary. Recommended: drop them. The eye hides a place, the card holds the book's words, and the log tells what the dawn took.
 
 ### Claude's readings to check
