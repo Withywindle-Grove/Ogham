@@ -140,9 +140,9 @@ Some rules are enforced by hooks, because written instructions alone aren't foll
 3. Ask Claude to change any line inside an existing test: the edit is blocked, and the message says to commit the failing test as `it.fails` / `test.fails` first, then remove `.fails` alone.
 4. Delete the branch (`git checkout main`, then `git branch -D fix-guard-try`).
 
-### The GitHub check trial (three loops: the Player tab, #1899, the Scene, #1918, and the Magic tab)
+### The GitHub check trial (the Player tab, #1899, the Scene, #1918, its speed, #2298, and the Magic tab)
 
-Chosen by Francis on 23 December 2026 ("Try it on the Player tab", then "Yes, for the Scene too"; the Magic tab on 25 December, on a decision card; retro of Scene advance, finding 4). Before each commit one cloud machine ran the full check in about 24 minutes; GitHub runs the same parts side by side in 5 to 8.
+Chosen by Francis on 23 December 2026 ("Try it on the Player tab", then "Yes, for the Scene too"; the Magic tab on 25 December, on a decision card; retro of Scene advance, finding 4). Before each commit one cloud machine ran the full check in about 24 minutes; GitHub runs the same parts side by side in 5 to 8. On 25 December, 16:16 UTC, he gave a standing yes to such checks on GitHub for any loop, until he says otherwise. Under it `scene-speed` joined on 27 December; its ticket branches have the Scene's names, `scene-<number>`, and all that is said of `scene-build` below holds for it too, here and in the five runs.
 
 **Where it applies.** Only on a branch named `player-tab-<ticket number>`, `scene-<ticket number>` or `magic-tab-<ticket number>`, with or without `-<words>` after it, in a cloud session (`CLAUDE_CODE_REMOTE` is `true`, not Windows). Every other branch, `player-tab`, `scene-build` and `magic-tab` themselves, each session on the PC and `main` keep the full check before each commit. So does a ticket of these loops that fixes a fault: its branch is `fix-<n>-…`, for the test-first guards (one already open on 23 December 2026 keeps its name and stays in the trial). The switch is `TRIAL_LOOPS` in `scripts/github-check.mjs`: take a loop's line out to end the trial there, after its open ticket branches are merged. Below, `player-tab` stands for `scene-build` and `magic-tab` too, and so do the repeats: The five runs on GitHub.
 
