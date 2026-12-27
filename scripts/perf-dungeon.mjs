@@ -61,7 +61,7 @@ const REACH_MS = 10_000;
  * come at once: first it waits for the change to reach a device (its first request to the database, watched from
  * before the change), or REACH_MS for none to.
  */
-async function settled(devices, quiet, what, change) {
+export async function settled(devices, quiet, what, change) {
   // Handled at once: a change that throws must not leave the watch to reject unhandled (the run's tear-down follows).
   const reached = Promise.any(devices.map(({ page }) => page.waitForRequest((request) => /\/rest\/v1\//.test(request.url()), { timeout: REACH_MS }))).catch(() => undefined);
   await change();

@@ -1,8 +1,26 @@
 // One screen's slice in the campaign store (src/core/campaignStore.ts): its content, its read and its waits. Kept in a
 // file of its own so the store stays within cs-10's 400 lines (review of PR 1381, finding 2 added `watchShown`).
-import type { ScreenState, StoreReader } from './campaignStore.ts';
+import type { Db } from './supabase.ts';
 import type { AskAgain } from './storeAskAgain.ts';
 import type { Predictions, ReadWaits } from './storeHeld.ts';
+
+/** A read's answer: the value, its tick and what the device copy keeps when not the value; 'refused'; null (none). */
+export type StoreAnswer<T> = { value: T; tick: number; kept?: unknown } | 'refused' | null;
+
+/** A screen's read function, under the reader's own rights; `fromKept` makes its value again from a copy's `kept`. */
+export type StoreReader<T> = ((db: Db, campaignId: string) => Promise<StoreAnswer<T>>) & { fromKept?: (kept: unknown, campaignId: string) => T | null };
+
+/** What a screen shows of its slice. The same object until the slice changes (useSyncExternalStore's snapshot). */
+export interface ScreenState<T> {
+  /** 'unread' before the first answer (and after a clear); 'read' while it holds content; 'refused' once emptied. */
+  status: 'unread' | 'read' | 'refused';
+  value: T | null;
+  /** The newest read got no answer: `value`, if any, is the last one read. */
+  failed: boolean;
+}
+
+/** A slice before its first answer. */
+export const UNREAD: ScreenState<never> = Object.freeze({ status: 'unread', value: null, failed: false });
 
 export interface Slice {
   screen: string;
