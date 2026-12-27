@@ -37,7 +37,7 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 | `docs/plans/` | history: the plans of earlier work (none new from 2026-11-28) |
 | `docs/gates/` | history: closed gate lists |
 | `docs/health/`, `docs/reviews/` | project review reports; review reports |
-| `docs/archive/` | history: old pieces nothing live cites (`README.md`) |
+| `docs/archive/` | history: old pieces, cited only as history (`README.md`) |
 | `docs/agents/` | where tickets live (`issue-tracker.md`) and where the domain lives (`domain.md`) |
 | `docs/generated/` | command and visibility references; never edited by hand |
 | `REVIEW.md` | what a review checks, and what counts as Important |

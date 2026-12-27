@@ -1,6 +1,6 @@
 # docs/archive/ — history, read only
 
-Old pieces that nothing live cites. Never edit one; never cite one as a rule. The specs (`docs/01` to `08`) say what is true now.
+Old pieces, cited only as history. Never edit one; never cite one as a rule. The specs (`docs/01` to `08`) say what is true now.
 
 | Piece | What it is | Last live |
 |---|---|---|

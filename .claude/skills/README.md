@@ -33,7 +33,7 @@ The other six (`tdd`, `code-review`, `writing-for-agents`, `codebase-design`, `d
 - **Left out of each:** its `agents/openai.yaml` (for another tool).
 - **Changed here:**
   - `to-spec`, `to-tickets`, `implement-spec`, `code-review`: the line that sends the reader to the setup skill now points at `docs/agents/issue-tracker.md`.
-  - `to-spec`, `to-tickets`: the project's own rules, each with its retro or ticket in brackets (the frame list and the "What goes" list among them). Keep every one.
+  - `to-spec`, `to-tickets`: the project's own rules (the frame list and the "What goes" list among them), most with a retro or a ticket in brackets. Before an update, compare the whole file with the source and keep every rule.
   - `code-review`, `retro`: the standards file is named as `docs/12-coding-standards.md`.
   - `code-review`: its two sub-agents are the `reviewer` agent, and the Standards one also runs the Bugs and Rules passes of `REVIEW.md` (the project's copy replaces the built-in review, which looked for bugs).
   - `implement-spec`: an implementer is the `builder` agent, within the seat limits.
