@@ -418,6 +418,15 @@ function anyListLevel(id: string, lists: readonly SpellEntry[], spells: readonly
 /** The given ids of a `firstSpells` block, blanks and repeats left out. */
 const givenIds = (first: Record<string, unknown>) => (Array.isArray(first.given) ? first.given.map(String) : []).filter((id, i, all) => id.trim() && all.indexOf(id) === i);
 
+/** Whether a class's `firstSpells` holds any at creation: spells given, a pick, or a roll. */
+export function hasFirstSpells(casting: Record<string, unknown>): boolean {
+  const first = isRecord(casting.firstSpells) ? casting.firstSpells : {};
+  return givenIds(first).length > 0 || pickCount(first) > 0 || rollTableIds(first.rollTable).length > 0;
+}
+
+/** How many a `firstSpells` block lets the player pick (`choose`, a whole number); 0 without one. */
+const pickCount = ({ choose }: Record<string, unknown>): number => (typeof choose === 'number' && Number.isInteger(choose) && choose > 0 ? choose : 0);
+
 /**
  * The rows of a class's `learnByLevel` (an older `knownByLevel` read the same way, 07) from level 2 up to the starting
  * level, and never below the level the class starts casting at: one per level, counts on the same level added up.
@@ -541,8 +550,7 @@ export function firstSpellsPlan(
   const given = classPart ? givenIds(classPart.first).map((id) => choice(id)) : [];
   // Pick N from the class list's first level (the lowest level above the cantrips), the given ones left out.
   const firstLevel = Math.min(...[...byLevel.keys()].filter((l) => l >= 1), Infinity);
-  const raw = classPart?.first.choose;
-  const count = typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : 0;
+  const count = classPart ? pickCount(classPart.first) : 0;
   const choose = count > 0 ? pickPlan(count, (byLevel.get(firstLevel) ?? []).filter((id) => !given.some((g) => g.id === id)).map((id) => choice(id, firstLevel))) : null;
 
   // The class's rolls first, then the kindred's (cs-2: added to the class's).
