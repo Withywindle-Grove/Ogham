@@ -16,7 +16,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
-import { couldNotRead, loadPackPlaces, loadReadablePlaceEntry, loadPlaceLines, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
+import { couldNotRead, loadPackPlaces, readableEntryAtHand, loadPlaceLines, type GroupPlace, type Place } from '../modules/expedition/placePlay.ts';
 import { placeOf, placesInTown, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { changedPlace, entryOf, leftoversOf, packTownPlaces, shownOf, thingsToDoOf, townPlaceName, townPlacesOf, type TownPlace, type TownRules } from '../modules/expedition/town.ts';
 import { loadShopPlaces, openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
@@ -101,7 +101,7 @@ function useTownList(db: Db, campaignId: string, place: Place, rules: TownRules 
 
 /** A pack's place in town made in the campaign (place.fromPack), or why not: null when it is made (or was already). */
 async function makePackPlace(db: Db, user: CurrentUser, campaignId: string, packId: string, entry: TownPlace, regionalTables: Record<string, unknown> | undefined): Promise<{ ok: false; message: string } | null> {
-  const found = await loadReadablePlaceEntry(db, packId, entry.key.slice('place:'.length));
+  const found = await readableEntryAtHand(db, { userId: user.id, campaignId }, packId, entry.key.slice('place:'.length));
   if (!found) return { ok: false, message: `Couldn't read ${townPlaceName(entry)} from its pack. Check your connection and try again.` };
   const made = await runCommand(registry, db, user, placeFromPack, { campaignId, entry: found, regionalTables });
   return made.ok ? null : made;

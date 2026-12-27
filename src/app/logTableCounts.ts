@@ -49,6 +49,22 @@ const ADDED_TO = new Set(['inventory_lines', 'purses', 'actors']);
 /** Whether a line can change that note: an add, a move, or an Undo in a table that holds one. */
 export const addsHeard = (event: LoggedChange | undefined): boolean => (event?.reverts ? ADDED_TO.has(event.targetTable ?? '') : ADDS.has(event?.type ?? ''));
 
+// What the GM's list of ways on is worked out from (`loadMoveOn`, moveOnWays.ts; #2314): where the groups stand, the
+// ways' and doors' states, the rules switched, who is in which group, and the packs.
+const TRAVEL_TABLES = new Set(['group_places', 'places', 'expeditions', 'way_states', 'way_reveals', 'door_states', 'place_rule_switches', 'party_group_members', 'campaign_packs', 'campaign_pack_secrets', 'packs', 'library_entries', 'library_entry_secrets']);
+/**
+ * Whether a line can change that list; `keys`: whether the list names a lock's key and who carries it. A character's
+ * row counts when it is new, or when its name or whether it is in play changed, never for its hit points. A line that
+ * names no table, or none (lines may have been missed), can.
+ */
+export function changesTravel(event: LoggedChange | null, keys: boolean): boolean {
+  const table = event?.targetTable;
+  if (!table || TRAVEL_TABLES.has(table)) return true;
+  if (table === 'inventory_lines') return keys;
+  if (table !== 'actors') return false;
+  return !event.before || !event.after || ['name', 'approval', 'status', 'kind'].some((column) => column in event.after!);
+}
+
 export type TableVersions = Record<keyof typeof TABLE_VERSIONS, number>;
 export const TABLE_VERSION_NAMES = Object.keys(TABLE_VERSIONS) as (keyof TableVersions)[];
 

@@ -169,7 +169,7 @@ import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
 import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { Icon as UiIcon } from '../ui/icons.tsx';
 import { StartExpedition, type StartPick } from './StartExpedition.tsx';
-import { loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
+import { readableEntryAtHand, type Place } from '../modules/expedition/placePlay.ts';
 import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, regionAllows, type ChainEntry, type PlaceCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
@@ -1964,7 +1964,7 @@ export function SceneTime({
       // A far end the campaign hasn't made yet is made from the pack first (place.fromPack, its own line).
       let placeId = request.to.placeId;
       if (!placeId) {
-        const entry = request.to.entry ?? (await loadReadablePlaceEntry(db, request.to.packId, request.to.entryId));
+        const entry = request.to.entry ?? (await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, request.to.packId, request.to.entryId));
         if (!entry) {
           refusal.failed(PLACE_GONE);
           return false;
@@ -2968,7 +2968,7 @@ export function SceneTime({
   // expeditions, so it is not asked (mc-24). In town and in downtime.
   async function depart({ place: picked, words: where, mode: startMode, exploration: way }: StartPick) {
     if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return refusal.refuse(`A place's name is at most ${PLACE_NAME_MAX} characters.`);
-    const entry = picked.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
+    const entry = picked.kind === 'pack' ? await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, picked.place.packId, picked.place.entryId) : null;
     if (picked.kind === 'pack' && !entry) return refusal.failed(PLACE_GONE);
     // A second tap while a command runs (act would answer null, busy) leaves the hold to the call that set it.
     if (busy.current) return;

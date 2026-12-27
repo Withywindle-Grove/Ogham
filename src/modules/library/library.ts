@@ -269,6 +269,7 @@ export const editPackEntry = defineCommand({
     if (!keep) return failed("Couldn't read the pack. Nothing was changed; try again.");
     const { error, status } = await db.rpc('import_pack', { ...toArgs(updated, keep), replace_pack_id: input.packId });
     if (error) return saveFailed(error, status, entries, "Couldn't save the change. Nothing was changed; try again.");
+    packWasUpdated();
     return ok(input.packEntryId);
   },
 });
@@ -291,7 +292,11 @@ export const deletePack = defineCommand({
   describe: packDeleteSentence,
   target: (input: { packId: string; ownerUserId: string }) => ({ ownerUserId: input.ownerUserId }),
   allowed: (user, target) => target.ownerUserId === user.id,
-  run: async (db, _user, input) => fromWrite(await db.from('packs').delete().eq('id', input.packId).select('id')),
+  run: async (db, _user, input) => {
+    const deleted = fromWrite(await db.from('packs').delete().eq('id', input.packId).select('id'));
+    if (deleted.ok) packWasUpdated();
+    return deleted;
+  },
 });
 
 /** What an Update did: the pack, the id its Undo names it by (`undoes`), and what it left alone. */

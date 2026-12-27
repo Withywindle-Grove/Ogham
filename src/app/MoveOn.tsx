@@ -63,7 +63,7 @@ export function moveRequestOf(read: MoveOnRead, destinationId: string, key: stri
 }
 
 /**
- * The GM's Travel for the expedition under way, read afresh each time it opens (and when the log changes).
+ * The GM's Travel for the expedition under way, at hand when it opens where the page read it ahead, else read then (and read again when the log changes).
  * A tap on a way makes the move at once (sl-9: no second step; the strip's toast carries its Undo), and Yes on a way
  * whose obstacle the GM decides makes it after the question; No closes the sheet and moves nothing (nothing
  * is logged in this cut: what a No records is 4b's). While the party is split, a move is not sent: `onBlocked` gets the refusal's words.
@@ -77,6 +77,7 @@ export function MoveOnWiring({
   campaignId,
   expeditionId,
   version = 0,
+  readWays,
   group,
   mode,
   units,
@@ -94,6 +95,8 @@ export function MoveOnWiring({
   expeditionId: string;
   /** The log's version: a change elsewhere reads the ways again. */
   version?: number;
+  /** The ways on, at hand or read now (`useTravelAhead`, #2314); absent: read here as the sheet opens. */
+  readWays?: () => Promise<MoveOnRead | null>;
   onClose: () => void;
   /** The page's group. */
   group: number;
@@ -127,12 +130,12 @@ export function MoveOnWiring({
   useEffect(() => {
     let current = true;
     // From the GM's Scene's slice where it holds Move on's rows (FB-3, #1369): the ways' reads start at once, checked.
-    void loadMoveOnChecked(db, campaignId, expeditionId, gmSceneMoveOnRows(db, user.id, campaignId)).then((found) => current && setRead(found ?? 'unread'));
+    void (readWays ?? (() => loadMoveOnChecked(db, campaignId, expeditionId, gmSceneMoveOnRows(db, user.id, campaignId))))().then((found) => current && setRead(found ?? 'unread'));
     void loadSceneSuggestions(db, campaignId).then((found) => current && setSuggestions(found));
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, expeditionId, version, opened]);
+  }, [db, user.id, campaignId, expeditionId, version, opened, readWays]);
   useEffect(() => {
     if (read !== 'unread') return;
     show({ text: MOVE_ON_UNREAD, error: true });
