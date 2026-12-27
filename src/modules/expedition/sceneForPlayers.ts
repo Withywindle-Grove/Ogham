@@ -331,12 +331,12 @@ function sceneOver(whole: unknown, now: unknown, moved: { sent: unknown } | null
 }
 /**
  * The pieces made of the small read's parts alone that a screen reads something beside: the time (the campaign's settings
- * and the pictures: PartyGroups.tsx) and the finds' reader (the log's lines: packFinds.ts). A new piece like them, of
- * those parts alone, goes here too.
+ * and the pictures: PartyGroups.tsx, MarchingOrder.tsx), the lights (the settings: LightSection.tsx) and the finds' reader
+ * (the log's lines: packFinds.ts). A new piece like them, of those parts alone, goes here too.
  */
 function keepSmall(shown: PlayersScene, value: PlayersScene): void {
   value.time = shown.time;
-  if (shown.shared && value.shared) value.shared.finds = shown.shared.finds;
+  if (shown.shared && value.shared) [value.shared.finds, value.shared.lights] = [shown.shared.finds, shown.shared.lights];
 }
 
 /** What a change brings first to a player's Scene (public.scene_now_for_players, public.scene_ways_for_players). */

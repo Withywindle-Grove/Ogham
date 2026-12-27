@@ -9,7 +9,7 @@
 //   5. The answer's heading, and no shared part when the answer has none (someone named: the GM's view as a player).
 //   6. What the player was shown of a magic item is laid over its line (#1953).
 //   7. A whole answer takes from the small one of the same tick the pieces that a screen reads something beside, and only
-//      those: the time and the finds' reader, which hold no part that the small one leaves out (#2318).
+//      those: the time, the lights and the finds' reader, which hold no part that the small one leaves out (#2318).
 import { describe, expect, it } from 'vitest';
 import { findsStoredOf } from '../characters/findsSeen.ts';
 import { carriersOf, inventoryOf } from '../inventory/inventory.ts';
@@ -93,7 +93,7 @@ describe("the shared readers' parts (P3b)", () => {
   });
 
   // Purpose 7.
-  it('takes the time and the finds’ reader from the small answer of the same tick, and nothing else', () => {
+  it('takes the time, the lights and the finds’ reader from the small answer of the same tick, and nothing else', () => {
     const small = { messages: [], stashes: [], actors: [actor('wren', 'Wren')], purses: [{ id: 'purse-wren', actor_id: 'wren' }], scene_time: { clock: { seconds: 600 } } };
     const answer = (more: Record<string, unknown>) => playersSceneOf({ role: 'player', campaign: {}, parts: { ...small, ...more } }, 'c1', 0);
     const [shown, whole] = [answer({}), answer({ inventory_lines: [lineRow('l1', 'Reed rope')], campaign_ways_on: [] })];
@@ -102,9 +102,11 @@ describe("the shared readers' parts (P3b)", () => {
     expect(shown.time).not.toBeNull();
     expect(shown.time).toEqual(time);
     expect(shown.shared!.finds('wren')).toEqual(finds);
+    expect(shown.shared!.lights).toEqual(whole.shared!.lights);
     readSceneForPlayers.first.keep(shown, whole);
     expect(whole.time).toBe(shown.time);
     expect(whole.shared!.finds).toBe(shown.shared!.finds);
+    expect(whole.shared!.lights).toBe(shown.shared!.lights);
     expect(whole.shared!.inventory!.lines.map((l) => l.name)).toEqual(['Reed rope']);
     expect(whole.shared!.carriers).not.toBe(shown.shared!.carriers);
   });

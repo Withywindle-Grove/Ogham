@@ -160,15 +160,17 @@ export function useCharacterLight({
   const storedLines = stored?.lines;
   const lines = useMemo(() => (onStore ? (storedLines ?? []).filter((l) => l.actorId === carrier.id) : ownLines), [onStore, storedLines, ownLines, carrier.id]);
 
-  // On the store, only the campaign's settings are read here, again with each answer (they are outside it, pa-9).
+  // On the store, only the campaign's settings are read here, again with each answer (they are outside it, pa-9): keyed on
+  // the lights, so the whole answer that follows a small one of the same tick reads them no second time (#2318).
+  const storedLights = stored?.lights;
   useEffect(() => {
-    if (!onStore || !stored) return;
+    if (!storedLights) return;
     let current = true;
     void loadCampaignSettings(db, carrier.campaignId).then((found) => current && setSettings(found));
     return () => {
       current = false;
     };
-  }, [db, carrier.campaignId, onStore, stored, version]);
+  }, [db, carrier.campaignId, storedLights, version]);
 
   useEffect(() => {
     if (onStore) return;

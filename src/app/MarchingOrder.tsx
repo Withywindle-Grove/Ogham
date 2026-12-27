@@ -163,16 +163,18 @@ export function MarchingOrder({
   const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : gmOnStore ? 0 : logVersion + version, statusStored);
 
   // On the store, the settings are read beside it, again with each of its values, and the order is drawn from their
-  // last read: a move shown at once draws at once (review S1 and S2 of the device copy loop).
+  // last read: a move shown at once draws at once (review S1 and S2 of the device copy loop). Keyed on the time, so the
+  // whole answer that follows a small one of the same tick reads them no second time (#2318).
   const [settingsAside, setSettingsAside] = useState<Awaited<ReturnType<typeof loadCampaignSettings>> | undefined>(undefined);
+  const sharedRead = storeShared !== null;
   useEffect(() => {
-    if (!onStore || !storeTime || !storeShared) return;
+    if (!onStore || !storeTime || !sharedRead) return;
     let current = true;
     void loadCampaignSettings(db, campaign.id).then((found) => current && setSettingsAside(found));
     return () => {
       current = false;
     };
-  }, [db, campaign.id, onStore, storeTime, storeShared]);
+  }, [db, campaign.id, onStore, storeTime, sharedRead]);
   useEffect(() => {
     if (onStore && (!storeTime || !storeShared || settingsAside === undefined)) return;
     let current = true;

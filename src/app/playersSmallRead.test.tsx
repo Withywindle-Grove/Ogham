@@ -5,6 +5,8 @@
 //      answers; the ways on are "not read yet" and never the old place's. The whole answer then changes nothing.
 //   2. The GM shows a row of the place, then hides it: it comes, and it goes, before the whole read answers (hard rule 5).
 //   3. A small read that gets no answer leaves the page as it was, and the whole read brings the change.
+//   4. What the page reads beside the store (the campaign's settings) is read once for a change, with the small answer, and
+//      not again when the whole one comes.
 // The steps of the store are src/core/storeFirst.test.ts's, and what the real database sends is
 // supabase/tests/speed-2318-scene-now.test.ts's and speed-2336-skip-when-unchanged.test.ts's.
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -152,6 +154,21 @@ describe("the players' Scene from the small first read (#2318)", () => {
     await waitFor(() => expect(screen.queryByText(WORDS)).toBeNull());
     await answerWhole();
     expect(screen.queryByText(WORDS)).toBeNull();
+  });
+
+  // Purpose 4: found by the request counter, which read them twice for one item given.
+  it('#2318:reads the campaign’s settings once for a change, not again with the whole answer', async () => {
+    await openScene();
+    const from = vi.spyOn(world.db, 'from');
+    const settingsRead = () => from.mock.calls.filter(([table]) => (table as string) === 'campaigns').length;
+    wholeHeld = [];
+    await act(() => eye(true));
+    await screen.findByText(WORDS);
+    await waitFor(() => expect(wholeHeld).toHaveLength(1), { timeout: 4000 });
+    const before = settingsRead();
+    expect(before).toBeGreaterThan(0);
+    await answerWhole();
+    expect(settingsRead()).toBe(before);
   });
 
   // Purpose 3.
