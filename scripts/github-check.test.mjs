@@ -38,11 +38,10 @@ describe('where the trial applies', () => {
     }
   });
 
-  // Purpose: the trial covers three loops at most, the Player tab, the Scene and the Magic tab, each with its own
-  // numbered ticket branches and no other loop's (scene-advance, scene-pack). Another loop needs Francis's word, and an
-  // edit here.
-  it('names the Player tab, the Scene and the Magic tab at most', () => {
-    const tickets = { 'player-tab': 'player-tab-1833-page', 'scene-build': 'scene-1742-tiles', 'magic-tab': 'magic-tab-1002-cast-statuses' };
+  // Purpose: the trial covers four loops at most, the Player tab, the Scene, the Scene's speed and the Magic tab, each
+  // with its numbered ticket branches and no other loop's (scene-advance, scene-pack). Another loop needs an edit here.
+  it('names the Player tab, the Scene, its speed and the Magic tab at most', () => {
+    const tickets = { 'player-tab': 'player-tab-1833-page', 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses' };
     for (const loop of Object.keys(TRIAL_LOOPS)) {
       expect(Object.keys(tickets)).toContain(loop);
       expect(branchRole(loop)).toBe('loop');
