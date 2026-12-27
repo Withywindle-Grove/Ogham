@@ -155,12 +155,6 @@
 }
 
 
-/* Scene's few recent lines: plain text, no actions. */
-.log--recent .log__line {
-  margin: 0;
-  padding: var(--space-2) 0;
-}
-
 /* "About…" under the note box: quiet until wanted; the choice shows as a chip (ruled 2026-10-24). */
 .log__about {
   display: flex;

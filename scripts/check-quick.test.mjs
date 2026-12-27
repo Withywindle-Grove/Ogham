@@ -1,12 +1,12 @@
 // Tests for the quick check (scripts/check-quick.mjs): what eslint and the tests get, the order it runs them in, and
 // its verdict, which comes last. The end-to-end runs need a POSIX shell: skipped on Windows (CI runs them on Linux).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { argChars, changedPaths, chunkPaths, pathChars, coveringDbTests, directTests, notRun, pickFiles, testBudget, verdict, widelyImported } from './check-quick.mjs';
+import { argChars, changedPaths, chunkPaths, pathChars, coveringDbTests, directTests, notRun, pickFiles, SCANS_BY_NAME, scanTests, testBudget, verdict, widelyImported } from './check-quick.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 describe('the quick check keeps its tests within a budget', () => {
@@ -149,6 +149,28 @@ describe('the quick check runs the tests that import a changed file first', () =
   });
 });
 
+describe('the quick check finds the tests that scan the code (#2232)', () => {
+  // Each way to list files counts, and so does a test named for what its text does not say; any other test does not.
+  it('picks them by their text, or by name', () => {
+    // Each word is split here, so that this file is not taken for a scan itself.
+    const tests = [
+      { path: 'src/ui/marsh.test.ts', text: `import.meta.${'glob'}('../**/*.css')` },
+      { path: 'scripts/moss.test.mjs', text: `readdir${'Sync'}('docs')` },
+      { path: 'scripts/fen.test.mjs', text: `glob${'Sync'}('src/**')` },
+      { path: 'scripts/reed.test.mjs', text: `git('ls-${'files'}')` },
+      { path: 'src/ui/lamp.test.ts', text: 'import { lamp } from "./lamp";' },
+      ...SCANS_BY_NAME.map((path) => ({ path, text: '' })),
+    ];
+    const byText = ['scripts/fen.test.mjs', 'scripts/moss.test.mjs', 'scripts/reed.test.mjs', 'src/ui/marsh.test.ts'];
+    expect(scanTests(tests)).toEqual([...byText, ...SCANS_BY_NAME].sort());
+  });
+
+  // A renamed file would leave its name in the list with nothing behind it.
+  it('names only tests that exist', () => {
+    for (const path of SCANS_BY_NAME) expect(existsSync(path), path).toBe(true);
+  });
+});
+
 describe('the quick check says how many related test files did not run', () => {
   // The reporter writes the total and each file that ended; the difference is what the budget cut off.
   it('counts the files the reporter did not see end', () => {
@@ -241,6 +263,27 @@ describe.skipIf(process.platform === 'win32')('the quick check, run end to end',
     expect(direct).toBeGreaterThanOrEqual(0);
     expect(related).toBeGreaterThan(direct);
     expect(calls[related]).toContain('--exclude **/src/c.test.ts');
+  });
+
+  // A test that scans the code imports none of it, so a change no test imports still starts it; it is found by its text,
+  // with no list to edit, and the related run leaves it out (#2232).
+  it('always runs the tests that scan the code, before the related tests', () => {
+    const { result, last, calls } = runQuickCheck({}, (repo) => {
+      writeFileSync(join(repo, 'src', 'noBogs.test.ts'), `const files = import.meta.${'glob'}('./**/*.ts');\n`);
+      writeFileSync(join(repo, 'src', 'quiet.test.ts'), 'export {};\n');
+      execFileSync('git', ['add', '.'], { cwd: repo, env: withoutGitVariables(process.env) });
+      execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'a scan', '--', 'src/noBogs.test.ts', 'src/quiet.test.ts'], {
+        cwd: repo,
+        env: withoutGitVariables(process.env),
+      });
+    });
+    expect(result.status).toBe(0);
+    const scan = calls.findIndex((call) => call === 'vitest run --maxWorkers=1 src/noBogs.test.ts');
+    const related = calls.findIndex((call) => call.startsWith('vitest related'));
+    expect(scan).toBeGreaterThanOrEqual(0);
+    expect(related).toBeGreaterThan(scan);
+    expect(calls[related]).toContain('--exclude **/src/noBogs.test.ts');
+    expect(last).toContain('1 that scan the code');
   });
 
   // Purpose: in a merge being made, --merge gives lint and the unit tests only the files the merge brings, while the

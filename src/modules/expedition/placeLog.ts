@@ -237,9 +237,14 @@ export const regionSwitchSentence: LogSentence = (entry, { by }) => {
   return by(`turned ${row.which === 'resting' ? 'resting' : 'encounters'} ${row.value === true ? 'on' : 'off'} for ${place}`);
 };
 
-/** The GM's way of exploring for a place (scn-12, M4 of the Scene build): the GM's line alone. */
+/**
+ * The GM's way of exploring for a place (scn-12, M4 of the Scene build): the GM's line alone. Where the place had that way
+ * already and only the expedition's method changed with it (from Point to point, #2296), the method is what it says.
+ */
 export const chooseWaySentence: LogSentence = (entry, { by, names, named }) => {
   const row = entry.events.find((e) => e.targetTable === 'exploration_choices')?.after ?? changeOf(entry).after;
+  const mode = entry.events.find((e) => e.targetTable === 'expeditions')?.after?.mode;
+  if (typeof mode === 'string' && !entry.events.some((e) => e.targetTable === 'exploration_choices')) return by(METHOD_WORDS.gmChanged(names.modeNames?.get(mode) ?? null));
   const place = named(names.placeNames ?? new Map(), row.place_id, 'a place');
   return by(typeof row.way === 'string' ? `set the way of exploring ${place} to ${WAY_NAMES[row.way as WayOfExploring] ?? row.way}` : `set the way of exploring ${place} back to the book's`);
 };

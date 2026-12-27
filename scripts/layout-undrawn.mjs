@@ -20,7 +20,8 @@ import { withoutGitVariables } from './git-test-env.mjs';
 
 const RECORDER = new URL('./layout-undrawn-record.mjs', import.meta.url).href;
 const SPEC = /\.spec\.ts(?::\d+)?$/;
-const DRAWN = /^src\/(?!testing\/|gallery\/).*(?<!\.test)\.tsx$/;
+/** The files whose lines count: a .tsx file under src/ that a player's or the GM's screen draws (pr-text:scan reads it too). */
+export const DRAWN = /^src\/(?!testing\/|gallery\/).*(?<!\.test)\.tsx$/;
 /** A line that draws nothing by itself: blank, a comment, an import, or brackets and closing tags alone. */
 const NOTHING = /^\s*(?:\/\/|\/\*|\*|\{\/\*|import\b|(?:<\/[\w.]*>|[\s()[\]{}<>/;,])*$)/;
 
@@ -130,7 +131,7 @@ function undrawnLines(added, records) {
 }
 
 /** What the list cannot show, printed under it every time. */
-const CANNOT_SEE = [
+export const CANNOT_SEE = [
   'This list cannot see:',
   '- a change in a style sheet (.css) alone, or in a .ts file;',
   '- a line that was only removed;',
@@ -139,13 +140,17 @@ const CANNOT_SEE = [
   '- whether a line that ran is in a picture: a test may run it and save no screenshot of it.',
 ].join('\n');
 
+/** How each listed line is answered; pr-text:scan refuses any other answer (#2291). */
+const ANSWERS =
+  'Under "### Undrawn lines" in pr-text.md, answer each line "drawn: layout-screens/<name>.png" or "not visible: <reason>". A failed read, a refusal and an empty state are visible.';
+
 /** The printed list. */
 function report({ undrawn, total, moved }) {
   const lines = undrawn.map(({ file, line, text, loaded }) => {
     const short = text.length > 110 ? `${text.slice(0, 110)}…` : text;
     return `${file}:${line} ${loaded ? '' : '(no page loaded this file) '}${short}`;
   });
-  if (lines.length > 0) lines.push('');
+  if (lines.length > 0) lines.push('', ANSWERS, '');
   lines.push(`${undrawn.length} of ${total} added lines never ran in these layout specs.`);
   const counts = Object.entries(moved).map(([file, count]) => `${file} ${count}`);
   if (counts.length > 0) lines.push(`Moved lines that never ran, not listed (look for one on another screen, or behind a new condition): ${counts.join(', ')}.`);

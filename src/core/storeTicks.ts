@@ -7,16 +7,16 @@ import { readsChanged } from './readFetch.ts';
 import type { Db } from './supabase.ts';
 
 /** Listens on the campaign's ticks (both its own row and the person's, which share its campaign id); `joined`: it hears them now. */
-function watchTicks(db: Db, campaignId: string, ticked: (upTo: number) => void, joined: () => void): () => void {
+function watchTicks(db: Db, campaignId: string, ticked: (upTo: number, committedAt?: string) => void, joined: () => void): () => void {
   const channel = db
     .channel(`ticks-${campaignId}-${crypto.randomUUID()}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'campaign_ticks', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown> }) => {
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'campaign_ticks', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown>; commit_timestamp?: string }) => {
       // Reads sent from now on join no read already out (readFetch.ts).
       readsChanged();
       const row = payload?.new;
       const personal = typeof row?.user_id === 'string';
       const tick = typeof row?.tick === 'number' ? row.tick : Number.NaN;
-      ticked(personal || !Number.isFinite(tick) ? Infinity : tick);
+      ticked(personal || !Number.isFinite(tick) ? Infinity : tick, payload?.commit_timestamp);
     })
     .subscribe((status) => {
       if (status === 'SUBSCRIBED') joined();
@@ -27,10 +27,10 @@ function watchTicks(db: Db, campaignId: string, ticked: (upTo: number) => void, 
 }
 
 /**
- * Hears the campaign's ticks (`ticked`, up to a tick; Infinity: any), and the device coming back (`back`), when a paused
+ * Hears the campaign's ticks (`ticked`, up to a tick, Infinity: any; and when its change was committed), and the device coming back (`back`), when a paused
  * connection heard nothing meanwhile: the ticks are listened to afresh just after, once per return (comingBack.ts).
  * Gives back the function that stops both.
  */
-export function listenToCampaign(db: Db, campaignId: string, ticked: (upTo: number) => void, back: () => void): () => void {
+export function listenToCampaign(db: Db, campaignId: string, ticked: (upTo: number, committedAt?: string) => void, back: () => void): () => void {
   return listenAcrossReturns((joined) => watchTicks(db, campaignId, ticked, joined), back);
 }

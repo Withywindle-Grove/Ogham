@@ -918,7 +918,9 @@ describe("Buy it's toast (TC13 piece C)", () => {
     await player.click(within(sheet).getByRole('button', { name: 'Spend 1 heron' }));
     await waitFor(() => expect(purse()).toEqual({ heron: 999 }));
     expect(events('purse.spend')).toHaveLength(1);
-    expect(await screen.findByText('Wren spent 1 heron: Coil of rope')).toBeTruthy();
+    // A spend has no toast (92-7): the log says it.
+    await openTab(player, 'Log');
+    expect(await within(await screen.findByRole('dialog', { name: 'Log' })).findByText('Wren spent 1 heron: Coil of rope')).toBeTruthy();
     // The purchase is still in the pack: the payment is a line of its own.
     expect(rope()).toBeTruthy();
   });

@@ -82,7 +82,7 @@ export function visitReads(tables: Record<string, Row[]>) {
 
   // A place is shown to a visit when a piece of it is shown on that visit (December dec-7 piece 3; scene_town's rule), or
   // it is a town and open.
-  // mirrors: private.visit_shown from 20261226021641_scene_2098_town_opens.sql
+  // mirrors: private.visit_shown from 20270102000005_speed_2310_players_scene_plans.sql
   const visitShown = (visit: unknown): boolean => pieceShownOn(visit) || tables.group_places!.some((gp) => gp.id === visit && isTown(gp.place_id) && townOpen(gp));
 
   return { isTown, townOpen, visitShown };

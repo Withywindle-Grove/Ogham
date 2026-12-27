@@ -3,8 +3,8 @@
 // longer shows a saved order's lines, though their events stay stored (hard rule 4). Every name invented (hard rule 2).
 // Purposes, in plain words:
 //   1. Using, saving or deleting a saved order, and the Undo of one, is left out of the log; any other line stays.
-//   2. On the Scene's "Recently" lines, a saved order used and then undone shows no line, while a hand move still
-//      shows; the events are all still stored.
+//   2. In the open log, a saved order used and then undone shows no line, while a hand move still shows; the events are
+//      all still stored.
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -40,7 +40,7 @@ describe('saved marching orders are left out of the log (FB-9)', () => {
   });
 
   // Purpose 2.
-  it('shows no line for a saved order used and undone on the Scene, but still the hand move', async () => {
+  it('shows no line for a saved order used and undone in the open log, but still the hand move', async () => {
     const world = createFakeDb();
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
@@ -64,7 +64,7 @@ describe('saved marching orders are left out of the log (FB-9)', () => {
     expect(used.ok).toBe(true);
     await undoLatest(registry, world.db, user, campaign, 'marching.usePreset', used.ok ? (used.target ?? null) : null);
 
-    render(<LogView db={world.db} user={user} campaignId={campaign} recent={10} />);
+    render(<LogView db={world.db} user={user} campaignId={campaign} />);
     const list = await screen.findByRole('list');
     const words = [...list.querySelectorAll('.log__line')].map((line) => line.textContent ?? '');
     expect(words.some((line) => /moved/i.test(line))).toBe(true);

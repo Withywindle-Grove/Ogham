@@ -5,7 +5,7 @@
 // checked by the function-lineage check:
 // mirrors: private.exploration_chain from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
 // mirrors: private.exploration_choice_of from 20261226021548_m4_1663_region_switches_and_way.sql
-// mirrors: private.way_of_place from 20261226021548_m4_1663_region_switches_and_way.sql
+// mirrors: private.way_of_place from 20270102000005_speed_2310_players_scene_plans.sql
 // mirrors: public.choose_exploration from 20261226021548_m4_1663_region_switches_and_way.sql
 // mirrors: public.group_exploration from 20261226021548_m4_1663_region_switches_and_way.sql
 import type { ChainPlace } from '../../modules/expedition/areas.ts';

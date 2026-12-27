@@ -1,10 +1,11 @@
 // A class with powers and no spell slots (specs/magic-tab.md, MGT6, #1998; mgt-66; page 104, frames 104-A8 and
-// 104-Q17): its powers are its picks of `spellcasting.known`, always ready, each with the limit its pack gives. Pure.
+// 104-Q17): its powers are its picks of `spellcasting.known` and those it gets at creation (`firstSpells`,
+// #2332), always ready, each with the limit its pack gives. Pure.
 //   powersGroupOf  the class's powers at a level, or null: whether such a character has the Magic tab
 //   powersOf       the powers a character holds, as the Magic tab lists them, each with its limit
 //   spentPowers    the powers used today, as the night's rest gives them back
 import { castKey } from './magicState.ts';
-import { cantripGroupOf, classSpellList, forClass, type CantripGroup, type SpellEntry } from './firstSpells.ts';
+import { cantripGroupOf, classSpellList, forClass, hasFirstSpells, type CantripGroup, type SpellEntry } from './firstSpells.ts';
 import type { TabCantrips, UsesPower } from './magicView.ts';
 import type { CharacterPlay } from './playState.ts';
 import { powerLimitOf, powerStarted, type PowerLimit } from '../library/magicTabFields.ts';
@@ -19,13 +20,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 /**
  * The powers of a class with no spell slots at `level`: null for a class with slots, one with minor spells only (pp-13),
- * one whose picks are prepared each day, and before the level at which it has its first power.
+ * one whose picks are prepared each day, and before the level at which it has its first power. Its first power is its
+ * first pick (`known.byLevel`), or one from creation (`firstSpells`; #2332), with no pick yet: `size` is then 0.
  */
 export function powersGroupOf(klass: Klass, level: number, choices: Choices): CantripGroup | null {
   if (!klass || !isPowersClass(klass) || !isRecord(klass.spellcasting)) return null;
   const from = klass.spellcasting.fromLevel;
   const group = typeof from === 'number' && from > level ? null : cantripGroupOf(klass.spellcasting, level, choices);
-  return group?.ready === 'always' && group.size > 0 ? group : null;
+  return group?.ready === 'always' && (group.size > 0 || hasFirstSpells(klass.spellcasting)) ? group : null;
 }
 
 /** Who holds the powers, and the setting they are read from. */

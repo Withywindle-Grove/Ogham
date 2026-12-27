@@ -3,7 +3,9 @@
 // approved 2026-12-21), in the whole app on the stand-in database. Invented places and words only (hard rule 2). In plain
 // words:
 //   * the row stands last in ⋯ during an expedition, also where the pack marks the way, the way as it is beside it, and
-//     opens three ways, the one now chosen;
+//     opens four choices, the one now chosen;
+//   * Point to point (#2296) is the expedition's method: its tap changes that alone, and from it another choice changes the
+//     method and the place's way in one request, or says what was not changed; a split party has the three ways alone;
 //   * one tap sets the way and closes the pop-up, with no toast; the page's own tiles follow it at once;
 //   * the pack's own way ends the GM's choice; the way it already is writes nothing; Undo in the log puts it back;
 //   * in a split party it is the place of the group shown;
@@ -14,8 +16,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { forgetPackPlaces, setPlace } from '../modules/expedition/placePlay.ts';
+import { METHOD_NOT_CHANGED } from '../modules/expedition/exploration.ts';
+import { POINT_TO_POINT_ID } from '../modules/expedition/modes.ts';
 import type { WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { stepTable, type StepTable } from '../testing/stepWorlds.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -29,10 +34,18 @@ vi.mock('./services.ts', async () => {
   return { db: null, missingSettings: [], registry: createAppRegistry() };
 });
 
+/** Whether the read of the places a place sits in fails. */
+const chain = vi.hoisted(() => ({ fails: false }));
+vi.mock('../modules/expedition/placeRules.ts', async (load) => {
+  const real = await load<typeof import('../modules/expedition/placeRules.ts')>();
+  return { ...real, loadPlaceChain: (...asked: Parameters<typeof real.loadPlaceChain>) => (chain.fails ? Promise.resolve(null) : real.loadPlaceChain(...asked)) };
+});
+
 const registry = createAppRegistry();
 let world: FakeWorld;
 beforeEach(() => {
   world = createFakeDb();
+  chain.fails = false;
   forgetCampaignSetting();
   forgetPackPlaces();
   localStorage.clear();
@@ -54,7 +67,12 @@ function table(split = false): StepTable {
   entry('rulesSet', {
     id: 'fen-rules',
     name: 'Fen rules',
-    exploration: { modes: [{ id: 'delve', name: 'Delving', forArea: 'dungeon', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], movement: { kind: 'perStep', formula: 'speed', unit: 'ft' } }] },
+    exploration: {
+      modes: [
+        { id: 'delve', name: 'Delving', forArea: 'dungeon', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], movement: { kind: 'perStep', formula: 'speed', unit: 'ft' } },
+        { id: 'trek', name: 'Trekking', step: { value: 1, unit: 'day' }, procedure: [], checks: [] },
+      ],
+    },
   });
   for (const place of Object.values(PLACES)) entry('location', place);
   world.signInAs(t.gm);
@@ -106,7 +124,7 @@ async function waysAt(user: User, way: string, name?: string) {
 const turnTiles = () => screen.queryByRole('group', { name: 'The turn' });
 
 describe('the Exploration row (#1680)', () => {
-  // Purpose (scn-12; 97-G46, 97-G47): the row stands where the pack marks the way; its pop-up has the three ways, the
+  // Purpose (scn-12; 97-G46, 97-G47): the row stands where the pack marks the way; its pop-up has the four choices, the
   // pack's chosen; one tap on another sets it, closes the pop-up and says nothing else, and the dungeon's tiles leave the
   // page. The pack's own way then ends the choice, and the tiles are back.
   it('sets another way than the pack’s in one tap, and the pack’s own way ends it', async () => {
@@ -120,7 +138,7 @@ describe('the Exploration row (#1680)', () => {
     expect(last.parentElement!.lastElementChild).toBe(last);
     await user.keyboard('{Escape}');
     let ways = await waysAt(user, 'Dungeon');
-    expect(within(ways.getByRole('group', { name: 'Way of exploring' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dungeon', 'Wilderness', 'Waterborne']);
+    expect(within(ways.getByRole('group', { name: 'Way of exploring' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dungeon', 'Point to point', 'Wilderness', 'Waterborne']);
     await user.click(ways.getByRole('button', { name: 'Wilderness' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(turnTiles()).toBeNull());
@@ -145,6 +163,79 @@ describe('the Exploration row (#1680)', () => {
     expect([choices(), world.tables.events.length]).toEqual([[], before]);
   });
 
+  const methodNow = () => world.tables.expeditions[0]!.mode;
+  const lines = (type: string) => world.tables.events.filter((e) => e.type === type && !e.reverts_event_id);
+
+  // Purpose (#2296): Point to point is the expedition's method: a tap changes that alone, the menu's row says it, and the
+  // place's own way, which light, rest and an encounter's distance follow (SB1), stays. From it, another choice changes both in one request, and one Undo in the
+  // log puts both back.
+  it('changes the method alone for Point to point, and the method and the place’s way from it', async () => {
+    const t = table();
+    await setOut(t, { 1: 'hall' });
+    const user = await openScene();
+    await user.click((await waysAt(user, 'Dungeon')).getByRole('button', { name: 'Point to point' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(methodNow()).toBe(POINT_TO_POINT_ID));
+    expect([choices(), lines('expedition.method').length]).toEqual([[], 1]);
+    let ways = await waysAt(user, 'Point to point');
+    expect(await world.db.rpc('group_exploration', { campaign: t.campaign })).toMatchObject({ data: [{ group_number: 1, way: 'dungeon' }] });
+    await user.click(ways.getByRole('button', { name: /^Close/ }));
+    expect((await row(user)).textContent).toMatch(/^Exploration\s*Point to point$/);
+    await user.keyboard('{Escape}');
+
+    ways = await waysAt(user, 'Point to point');
+    await user.click(ways.getByRole('button', { name: 'Wilderness' }));
+    await waitFor(() => expect(methodNow()).toBe('trek'));
+    await waysAt(user, 'Wilderness');
+    expect(choices()).toEqual(['wilderness']);
+    expect(new Set(lines('exploration.choose').map((e) => e.request_id)).size).toBe(1);
+    expect(document.querySelector('.toast')).toBeNull();
+    expect((await undoNewestFromLog(world, t.user, t.campaign, 'exploration.choose')).ok).toBe(true);
+    expect([methodNow(), world.tables.exploration_choices.every((c) => c.undone)]).toEqual([POINT_TO_POINT_ID, true]);
+  });
+
+  // Purpose (#2296; review): in a place that stands in a town, Wilderness from Point to point brings back the town's own
+  // mode, by the part of the day, and not the setting's mode by the day. While the places it sits in couldn't be read the
+  // tap says so and changes nothing, never a guess; the next tap reads them again.
+  it('goes back to the town’s own mode from Point to point in a town, once the town is read', async () => {
+    const t = table();
+    const rules = world.tables.library_entries.find((e) => e.pack_entry_id === 'fen-rules')!.data as { exploration: { modes: object[] } };
+    rules.exploration.modes.push({ id: 'market', name: 'Market day', step: { value: 1, unit: 'partOfDay' }, procedure: [], checks: [] });
+    const town = { id: 'lantern-town', name: 'Lantern Town', type: 'location', settlement: { size: 'small', population: null } };
+    world.tables.library_entries.push({ id: 'entry-lantern-town', pack_id: 'pack-fen', kind: 'location', pack_entry_id: town.id, name: town.name, data: town });
+    Object.assign(world.tables.library_entries.find((e) => e.pack_entry_id === PLACES.marsh.id)!.data as object, { parentId: town.id });
+    await setOut(t, { 1: 'marsh' });
+    world.tables.expeditions[0]!.mode = POINT_TO_POINT_ID;
+    chain.fails = true;
+    const user = await openScene();
+    await screen.findByRole('heading', { name: 'Reed bank' });
+    await user.click(await row(user));
+    const unread = await screen.findByRole('dialog', { name: NO_WAY_YET.notRead.title });
+    chain.fails = false;
+    await user.click(within(unread).getAllByRole('button')[0]!);
+    await waitFor(async () => {
+      await user.click(await row(user));
+      expect(screen.queryByRole('dialog', { name: 'Exploration' })).not.toBeNull();
+    });
+    await user.click(within(screen.getByRole('dialog', { name: 'Exploration' })).getByRole('button', { name: 'Wilderness' }));
+    await waitFor(() => expect(methodNow()).toBe('market'));
+  });
+
+  // Purpose (#2296): a half-done change is never left without a word: the place has its way, the method was refused.
+  it('says so when the way changed and the method did not', async () => {
+    const t = table();
+    await setOut(t, { 1: 'hall' });
+    const user = await openScene();
+    await user.click((await waysAt(user, 'Dungeon')).getByRole('button', { name: 'Point to point' }));
+    const ways = await waysAt(user, 'Point to point');
+    const real = world.db.rpc.bind(world.db);
+    const rpc = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => (name === 'change_expedition_method' ? Promise.resolve({ data: null, error: { message: 'no answer' } }) : real(name as never, args))) as never);
+    await user.click(ways.getByRole('button', { name: 'Wilderness' }));
+    expect(await screen.findByText(METHOD_NOT_CHANGED)).toBeTruthy();
+    expect([methodNow(), choices()]).toEqual([POINT_TO_POINT_ID, ['wilderness']]);
+    rpc.mockRestore();
+  });
+
   // Purpose (92-7): with no toast, the log's line has the Undo, and the page follows it back.
   it('is undone from the log', async () => {
     const t = table();
@@ -160,19 +251,22 @@ describe('the Exploration row (#1680)', () => {
     await waitFor(() => expect(turnTiles()).not.toBeNull());
   });
 
-  // Purpose (SB2, "A split party shows one group"): the way is the shown group's place's; the other group's stays.
-  it('is the shown group’s in a split party', async () => {
+  // Purpose (SB2, "A split party shows one group"): the way is the shown group's place's; the other group's stays. The
+  // method is the whole party's, so Point to point is not offered, also while it is the method (#2296).
+  it('is the shown group’s in a split party, with the three ways alone', async () => {
     const t = table(true);
     await setOut(t, { 1: 'hall', 2: 'marsh' });
+    world.tables.expeditions[0]!.mode = POINT_TO_POINT_ID;
     const user = await openScene();
     await user.click(await screen.findByRole('button', { name: /^Group 2/ }));
     const ways = await waysAt(user, 'Waterborne', 'Exploration, Group 2');
+    expect(within(ways.getByRole('group', { name: 'Way of exploring' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dungeon', 'Wilderness', 'Waterborne']);
     await user.click(ways.getByRole('button', { name: 'Wilderness' }));
     await waysAt(user, 'Wilderness', 'Exploration, Group 2');
     await user.click(screen.getByRole('button', { name: /^Close/ }));
     await user.click(screen.getByRole('button', { name: /^Group 1/ }));
     await waysAt(user, 'Dungeon', 'Exploration, Group 1');
-    expect(choices()).toEqual(['wilderness']);
+    expect([choices(), world.tables.expeditions[0]!.mode]).toEqual([['wilderness'], POINT_TO_POINT_ID]);
   });
 
   // Purpose (never a dead button): with no expedition, and with a party at no place yet, the row's tap says why.

@@ -10,6 +10,8 @@
 //   3. A power with none left has a grey Use, and its pop-up says why.
 //   4. Long names, a word that cannot break, 999 uses and 0 left stay inside the screen, with larger text too.
 //   5. A class with its own kind of magic that a pack gives an activity has Arcana before Spellcasting.
+//   6. A level 1 character whose class rolls its first power at creation has the tab, with that power and a Use that
+//      works (#2332).
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks (contrast with them) find nothing.
 // Each run saves its picture (`layout-screens/1998-<frame>-<width>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -27,7 +29,7 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 type Scheme = (typeof SCHEMES)[number];
 
-async function openMagic(page: Page, scheme: Scheme, powers: 'frame' | 'messy' | 'lamp', larger = false) {
+async function openMagic(page: Page, scheme: Scheme, powers: 'frame' | 'messy' | 'lamp' | 'rolled', larger = false) {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=player&magic=1&magicTab=1&embers=none&powers=${powers}`);
@@ -177,6 +179,18 @@ for (const width of [1180, 375] as const) {
         await waitForSettled(page, 'the pop-up from Use');
         await sound(page);
         await save(page, 'none-left', scheme, false);
+      });
+
+      test(`6. at level 1, the power rolled at creation (${width}, ${scheme})`, async ({ page }) => {
+        await openMagic(page, scheme, 'rolled');
+        await expect(page.locator('.prepared-spell')).toHaveCount(1);
+        await pageStands(page, ['Spellcasting'], []);
+        await sound(page);
+        await save(page, 'rolled-level-1', scheme);
+        // Use works at level 1: its one use is spent, so the button then says why it cannot.
+        const use = page.getByRole('button', { name: 'Use Call the eels' });
+        await use.click();
+        await expect(use).toHaveAttribute('aria-disabled', 'true');
       });
 
       test(`4. larger text, with long names (${width}, ${scheme})`, async ({ page }) => {

@@ -1,11 +1,14 @@
 // Start expedition, the GM's sheet (scene-build SB2, scn-9; #1695; page 97, frames 97-G55 and 97-H17, approved
 // 2026-12-22; on a marked place no Way of exploring row; no title, #1745). It asks Where, and the way of exploring only
-// where neither the place nor one above it has the pack's mark; that row starts on the way the place is explored now, so
-// Start needs no answer to it. The way is not shown, and Start says so, until the campaign's rules, the packs' places and
-// the GM's earlier choices are read (#1227). "Who goes" comes with the settlement loop (SM2).
+// where neither the place nor one above it has the pack's mark. That row has four choices and no words before it (#2296,
+// approved 2026-12-27); it starts on what the place says (`startWayOf`), so Start needs no answer to it. The row is not
+// shown, and Start says so, until the campaign's rules, the packs' places, the GM's earlier choices and, where they decide,
+// the place's ways on are read (#1227): never a guess. "Who goes" comes with the settlement loop (SM2).
 import { useCallback, useEffect, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
+import { EXPLORING_CHOICES, type ExploringChoice } from '../modules/expedition/exploringChoice.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
+import { hasWayOn } from '../modules/expedition/moveOnWays.ts';
 import { loadPackPlaces, type Place } from '../modules/expedition/placePlay.ts';
 import { keyedName, placeOf, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { departAreaName } from '../modules/expedition/sceneTop.ts';
@@ -20,19 +23,13 @@ import './StartExpedition.css';
 
 export const START_EXPEDITION = 'Start expedition';
 
-const WAYS: { value: WayOfExploring; label: string }[] = [
-  { value: 'dungeon', label: 'Dungeon' },
-  { value: 'wilderness', label: 'Wilderness' },
-  { value: 'waterborne', label: 'Waterborne' },
-];
-
 /** What Start starts: "unnamed" is never picked here. */
 export interface StartPick {
   place: Exclude<PickedPlace, { kind: 'unnamed' }>;
   /** The place's words, as the toast and the heading say them. */
   words: string;
   mode: Mode;
-  /** The GM's tap on Way of exploring, kept for the place in the same request; null with no tap, or where the pack's mark covers it. */
+  /** The GM's tap on a way of exploring, kept for the place in the same request; null with no tap, for Point to point (the mode says it), or where the pack's mark covers it. */
   exploration: WayOfExploring | null;
 }
 
@@ -55,7 +52,10 @@ export function StartExpedition({ db, campaignId, modes, recent, onReadRules, on
   const [read, setRead] = useState<Read | null | 'failed'>(null);
   const [place, setPlace] = useState<StartPick['place'] | null>(null);
   /** The GM's own tap on the row; a place picked after it starts the row again. */
-  const [tapped, setTapped] = useState<WayOfExploring | null>(null);
+  const [tapped, setTapped] = useState<ExploringChoice | null>(null);
+  /** Whether the place `of` has a way on; null: it couldn't be read. */
+  const [waysOn, setWaysOn] = useState<{ of: string; has: boolean | null } | null>(null);
+  const [tries, setTries] = useState(0);
   const [picking, setPicking] = useState(false);
   const blocked = useBlockedSheet();
 
@@ -76,15 +76,32 @@ export function StartExpedition({ db, campaignId, modes, recent, onReadRules, on
   const from = !place || place.kind === 'other' ? undefined : place.kind === 'pack' ? place.place : place.place.pack ? placeOf(places, place.place.pack.packId, place.place.pack.entryId) : undefined;
   const shown = !place ? null : from ? { name: keyedName(from.key, from.name), area: departAreaName(places, from) } : { name: place.kind === 'other' ? place.name : place.place.name, area: null };
   const start = place && known && modes ? startWayOf(place.kind === 'pack' ? { pack: place.place } : place.kind === 'place' ? { placeId: place.place.id } : { typed: place.name }, places, known.ways) : null;
-  const way = start && (tapped ?? start.way);
+  // Where the place's ways on decide, they are read for it; the row waits for them.
+  const leaving = start?.waysOn ?? null;
+  const leavingKey = leaving && JSON.stringify([leaving.packId, leaving.entryId, leaving.placeId]);
+  useEffect(() => {
+    if (!leavingKey) return;
+    const [packId, entryId, placeId] = JSON.parse(leavingKey) as [string, string, string | null];
+    let live = true;
+    void hasWayOn(db, campaignId, { packId, entryId, placeId })
+      .catch(() => null)
+      .then((has) => live && setWaysOn({ of: leavingKey, has }));
+    return () => {
+      live = false;
+    };
+  }, [db, campaignId, leavingKey, tries]);
+  const found = leavingKey && waysOn?.of === leavingKey ? waysOn : null;
+  const failed = read === 'failed' || found?.has === null;
+  const startsOn = !start ? null : !leaving ? start.way : found?.has ? 'pointToPoint' : found?.has === false ? start.way : null;
+  const way = startsOn && (tapped ?? startsOn);
 
   const begin = (button: Element) => {
     if (!place) return blocked.explain('Pick a Location first', 'An expedition starts at a Location.', button);
     if (!start || !way || !modes) {
       if (!modes) onReadRules();
-      return blocked.explain("Can't start yet", read === 'failed' ? "The places couldn't be read. Try again above." : `The campaign's ${modes ? 'places' : 'rules'} aren't read yet. Try again in a moment.`, button);
+      return blocked.explain("Can't start yet", failed ? "The places couldn't be read. Try again above." : `The campaign's ${modes ? 'places' : 'rules'} aren't read yet. Try again in a moment.`, button);
     }
-    onStart({ place, words: from ? wordsFor(places, from) : shown!.name, mode: startModeOf(modes, { ...start, way }), exploration: start.marked ? null : tapped });
+    onStart({ place, words: from ? wordsFor(places, from) : shown!.name, mode: startModeOf(modes, { ...start, way }), exploration: start.marked || tapped === 'pointToPoint' ? null : tapped });
   };
 
   return (
@@ -109,13 +126,16 @@ export function StartExpedition({ db, campaignId, modes, recent, onReadRules, on
                 </span>
                 <Icon name="chevron" size={20} />
               </button>
-              {read === 'failed' && (
+              {failed && (
                 <Note tone="warning">
                   The places couldn't be read. Check your connection.{' '}
                   <button
                     type="button"
                     className="button-secondary button-secondary--small"
                     onClick={() => {
+                      setWaysOn(null);
+                      setTries((n) => n + 1);
+                      if (read !== 'failed') return;
                       setRead(null);
                       void load().then(setRead);
                     }}
@@ -124,14 +144,7 @@ export function StartExpedition({ db, campaignId, modes, recent, onReadRules, on
                   </button>
                 </Note>
               )}
-              {start && !start.marked && (
-                <div className="start-expedition__way">
-                  <span className="label" aria-hidden="true">
-                    Way of exploring
-                  </span>
-                  <ButtonRow joined label="Way of exploring" options={WAYS} value={way} onChange={setTapped} />
-                </div>
-              )}
+              {way && !start?.marked && <ButtonRow joined pairs label="Way of exploring" options={EXPLORING_CHOICES} value={way} onChange={setTapped} />}
             </div>
             <ActionBar stacked>
               <button type="button" className="button-primary" onClick={(event) => begin(event.currentTarget)}>
