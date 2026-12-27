@@ -138,6 +138,7 @@ export function GiveSheet({
             <PersonRow
               key={p.actorId}
               name={p.name}
+              line={p.kind === 'hireling' ? 'Hireling' : undefined}
               dashed={rankOf(p) > 0}
               mark={
                 p.kind === 'animal' && !p.portraitAssetId ? (
