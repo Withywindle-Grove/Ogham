@@ -3,7 +3,7 @@ status: DRAFT, written 2026-12-27 by a thread that followed `/to-spec` (a model 
 loop: the town
 parent: none yet (filed when Francis approves the spec)
 replaces: `docs/specs/town-settlement.md` (parent #1136), whole. Nothing is built from that file any more
-rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-35). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
+rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-36). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
 mockups: the approved pictures M27 to M109, tablet, light. They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
 base: `main` once the Player, Pack and Magic tabs are on it (PR 2193, branch `pack-tab`). Where this spec names a file, it names the `pack-tab` version at de9ce353e
 order: the three tabs go live; then the architecture review; then this build. The review may move code, so behaviour comes first here, and files stand only in "What is built today" and "What stays of the paused branch"
@@ -393,16 +393,16 @@ The four seams are those of the older spec, which Francis agreed on 2026-12-11 (
 - Hiring, applicants and wages. Loans. Haggling and reaction rolls. Games with stakes. Reputation. Property and strongholds. The settlement generator.
 - Market days, parades and other things by the calendar; a guard's arrival times as a timer. The book's words say them, and the GM runs them.
 - A drop or a rename of any column, `campaigns.mode` included.
-- The older parts of the first design in ⚑ 3, if Francis agrees.
+- Five parts of the first design, dropped (twn-36): routine activities; Add service; places marked Closed; the settlement rules as a book, with About; the morning summary. The eye hides a place, the card holds the book's words, and the log tells what the dawn took.
 - The pack work: it is done on the PC, never in this repository.
 
 ## Further Notes
 
-### Questions for Francis (⚑)
+### Questions for Francis (all answered)
 
 1. **Which coins pay.** Answered (Francis, 2026-12-27: "Yes, pay with any coins"): twn-34, in TWN8.
 2. **Rooms while the lifestyle rule is on.** Answered (Francis, 2026-12-27: "Free at that quality or poorer"): twn-35, in TWN12.
-3. **Old parts with no place in the new design.** Routine activities; Add service; places marked Closed; the settlement rules as a book, and About; the morning summary. Recommended: drop them. The eye hides a place, the card holds the book's words, and the log tells what the dawn took.
+3. **Old parts with no place in the new design.** Answered (Francis, 2026-12-27: "Yes, drop all five"): twn-36, in Out of Scope.
 
 ### Claude's readings to check
 
@@ -423,7 +423,7 @@ All eight are closed on GitHub, and their work is on the paused branch only. Thi
 | #1462 STL26 | the level gate between expeditions | **Keep** |
 | #1464 STL27 | fewer reads of where everyone is | **Close:** its code goes with the tab. Its rule becomes a test |
 
-**The 19 open tickets** (#1144 to #1161, #1235): close them all when this spec is approved, and point each at this file. Their work, where it lives on, gets new tickets: #1147 in TWN5; #1151 and #1152 in TWN7 and TWN8, without the message to a person; #1155 to #1157 in TWN11; #1158 and #1159 in TWN10; #1160 in TWN13; #1235 in TWN14; #1145 in TWN13. Nothing lives on of #1144, #1146, #1148 to #1150, #1153, #1154 and #1161, if ⚑ 3 is a yes. #1642 closes with TWN8. PR 1165 and parent #1136 close last.
+**The 19 open tickets** (#1144 to #1161, #1235): close them all when this spec is approved, and point each at this file. Their work, where it lives on, gets new tickets: #1147 in TWN5; #1151 and #1152 in TWN7 and TWN8, without the message to a person; #1155 to #1157 in TWN11; #1158 and #1159 in TWN10; #1160 in TWN13; #1235 in TWN14; #1145 in TWN13. Nothing lives on of #1144, #1146, #1148 to #1150, #1153, #1154 and #1161 (twn-36). #1642 closes with TWN8. PR 1165 and parent #1136 close last.
 
 ### The pack work (PC only)
 
