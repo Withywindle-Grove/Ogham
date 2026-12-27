@@ -52,7 +52,7 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 
 | When | You say |
 |---|---|
-| The mockup and the draft rulings are ready | "Sitting A is next. You will see the mockup and the rulings. You decide: approve the mockup, and rule on each ⚑." |
+| The mockup and the draft rulings are ready | "Sitting A is next. You will see the mockup, what goes or moves from the screen of today, and the rulings. You decide: approve the mockup, and rule on each ⚑." A thing that a builder finds missing from the "What goes" list later is a ⚑ for Francis too (`docs/06-screens-and-design.md`, Before a redraw) |
 | Sitting A is done; the rulings are pushed | "Sitting A is done and the rulings are pushed. Type /to-spec in this session." |
 | The spec file is committed | "The spec is written: `docs/specs/<name>.md`. Type /to-tickets in this session." |
 | The tickets are filed, and the scout's parts are in the spec | "Sitting B is next. You will see the spec's plain-language part, the ticket list and any part the scout did not find. You decide: does the spec say what you want, is a ticket missing or too much, and each ⚑ for a part not found?" |

@@ -12,7 +12,7 @@
 
 ### The standard look
 
-One look for each part, on every screen (std-1 to std-17, `design/rulings/design-standard-2026-12-27.md`). **It wins over any other line of this document that describes an older look** (EB Garamond, Atkinson, square buttons, double or dotted lines, a button at its own width). A row in Components may still describe such a look: that is what the page has today, until its redraw. No page changes without its own approved drawing.
+One look for each part, on every screen (std-1 to std-17, `design/rulings/design-standard-2026-12-27.md`; the parts as drawn: page 105, prt-1 to prt-11, `design/rulings/shared-parts-2026-12-27.md`). **It wins over any other line of this document that describes an older look** (EB Garamond, Atkinson, square buttons, double or dotted lines, a button at its own width). A row in Components may still describe such a look: that is what the page has today, until its redraw. No page changes without its own approved drawing, except by the shared parts of page 105, which change on every page at once (prt-10). What keeps its own look for now: prt-9.
 
 | Part | The one look | Ruling |
 |---|---|---|
@@ -22,20 +22,28 @@ One look for each part, on every screen (std-1 to std-17, `design/rulings/design
 | Section heading | Bitter bold, 20 px, ink; 24 px above it, 8 px below | std-4, std-13 |
 | Small name on a tile | Alegreya Sans SC, 16 px, ink, the first letter a capital | std-4 |
 | Button | Round ends; the icon at the left of the words | std-1 |
-| Buttons at a pop-up's foot | They fill the row at one height, 56 px: one is full width, two are halves, three are thirds; the main one at the right. Where words do not fit, a list at full width, the main one last | std-6, std-12 |
+| Buttons at a pop-up's foot | They fill the row at one height, 56 px: one is full width, two are halves, three are thirds; the main one at the right. The words are 20 px; where they do not fit, 16 px for the whole foot, then a list at full width, the main one last | std-6, std-12, prt-6 |
+| Back, in a pop-up or a full screen | The arrow and the word, 16 px, ink, at the left of the first row | prt-7 |
 | Pop-up's title | Red (`--book-label`), Bitter bold, 24 px. None where it would repeat what was tapped | std-5 |
 | Pop-up's ✕ | At the top right. Only the first row makes room for it | std-2 |
 | Row of choices | Joined, one pill cut into parts; the picked part has `--selected`, a `--selected-edge` line and bold words. Where three or four parts do not fit, two rows; more, a list | std-7, std-12 |
 | Row to pick in a pop-up (Give, Where) | A raised white tile; the picked one has the same picked look, with no glow | std-16 |
-| On/off or yes/no setting | A toggle. A question that needs an answer keeps its two buttons | std-8 |
-| − and + | Joined in one pill, the number between them. In the hit points box the number stays at the left | std-9 |
+| On/off or yes/no setting | A toggle. A question that needs an answer keeps its two buttons; a setting with no answer yet stays a row of two, no part picked | std-8, prt-4 |
+| − and + | Joined in one pill, the number between them. In the hit points box the number stays at the left. The pill's edge and lines: `--pill-line` (not built) | std-9, prt-8 |
 | Line between rows | Thin and solid, `--rule`. No double line, no dotted line. The dotted line under words that open something stays (pw-5, ff-9) | std-10 |
 | Error | The band: `--warning` words, 16 px, on `--surface`, a 4 px line at the left, spoken at once (`role="alert"`). A warning that is not an error keeps its sign | std-11 |
 | Empty line | 16 px, `--muted`, at the left where the first row would stand | Claude |
 | Icon | 20 px in a button or a row, 24 px alone, larger only on a tile | Claude |
 | The Log's icon | The scroll with a quill (`scroll-quill`). The open book only opens a rule | std-17 |
 
-**Before a redraw** (std-14): list what the page of today shows and does. If the drawing drops or moves anything, show that to Francis with the drawing. If nothing goes, say so in one line.
+**Before a redraw: the "What goes" list** (std-14, #2290). A drawing or a spec that redraws or removes a built screen, or a part of one, needs this list. The design sitting makes it. This is the rule's one home; the design and ticket files point here.
+
+- **What it holds:** each thing that a person can read or do on the screen of today, for the GM and for a player. Each choice inside a menu or a control is a line of its own, by its own name. Each pop-up, sheet and menu that the screen opens counts as part of it. So does each thing that shows only in some state, setting or pack; its line says when it shows.
+- **Beside each line:** stays, moves to (where), or goes.
+- **Its source:** the running screen and its code, never memory and never the old drawing. One running campaign does not show everything: find the rest in the code.
+- **Francis sees each line that goes or moves**, with the drawing, before he approves it. The words say what a person can no longer do, or where they now do it ("The GM can no longer pick Point to point"), not only a part's name. If nothing goes or moves, one line says so.
+- **The ruling file holds** the whole list and his answer. The spec copies the list, and each line has a home in the ticket breakdown.
+- **The ticket that removes an old part checks the list first.** A thing that is not on the list goes to the driver, not out of the app.
 
 ### Future medieval: a direction for later work (fm-1; not built)
 

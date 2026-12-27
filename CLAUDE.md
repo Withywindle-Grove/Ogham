@@ -26,7 +26,7 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 | `docs/10-open-questions.md` | things still to decide (⚑) |
 | `docs/11-modelling-gaps.md` | rules and data shapes the app or the pack format cannot yet express |
 | `docs/12-coding-standards.md` | the judgement rules a reviewer checks code against; the automated checks |
-| `docs/testing.md` ▲ | testing rules, how to run the checks, hooks, CI; the closed gate checklists (history) |
+| `docs/testing.md` ▲ | testing rules, how to run the checks, hooks, CI |
 | `docs/pack-checker.md` | the pack checker's checks, one line each |
 | `docs/design/r1/` | the R1 design of record (see its `README.md`); where it and the written docs differ, the docs win |
 | `docs/design/rulings/` | one file per sitting of rulings; `process-loop-2026-11-27.md` is the build loop |
@@ -37,7 +37,7 @@ The specs in `docs/` are the **single source of truth**. Read the section the ta
 | `docs/plans/` | history: the plans of earlier work (none new from 2026-11-28) |
 | `docs/gates/` | history: closed gate lists |
 | `docs/health/`, `docs/reviews/` | project review reports; review reports |
-| `docs/archive/` | history: old pieces nothing live cites (`README.md`) |
+| `docs/archive/` | history: old pieces, cited only as history (`README.md`) |
 | `docs/agents/` | where tickets live (`issue-tracker.md`) and where the domain lives (`domain.md`) |
 | `docs/generated/` | command and visibility references; never edited by hand |
 | `REVIEW.md` | what a review checks, and what counts as Important |
