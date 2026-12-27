@@ -112,8 +112,25 @@ async function draw() {
   return screen.findByRole('dialog', { name: /Hidden here/ });
 }
 
+/** Holds each `reveal_way` until its gate in the answer is called; with `refuse`, it then answers with those words. */
+function holdReveals(refuse?: string): (() => void)[] {
+  const gates: (() => void)[] = [];
+  const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+  vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+    if (name !== 'reveal_way') return real(name, args);
+    const gate = new Promise<void>((open) => gates.push(open));
+    const answer = () => (refuse ? { data: null, error: { code: 'P0001', message: refuse } } : real(name, args));
+    const call = { setHeader: () => call, abortSignal: () => call, then: (done?: (v: unknown) => unknown, failed?: (e: unknown) => unknown) => gate.then(answer).then(done, failed) };
+    return call;
+  }) as never);
+  return gates;
+}
+
 beforeEach(() => tower());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('what is hidden here (82-3)', () => {
   // Purpose (#1133 B, I2; Francis, 2026-12-17: "eye shut"): the button that opens it is a stacked button with the
@@ -175,6 +192,36 @@ describe('what is hidden here (82-3)', () => {
     expect(document.querySelector('.toast')).toBeNull();
     await userEvent.click(within(sheet).getByRole('switch', { name: 'Show players: A secret door' }));
     await waitFor(() => expect(world.tables.way_reveals.filter((w) => !w.undone && w.shown === true)).toEqual([]));
+  });
+
+  // Purpose (#2315): with the answer held back the way's eye already stands open, a second tap closes it at once, and the
+  // last tap is what the database keeps.
+  it('turns the way’s eye at each tap, before the database has answered', async () => {
+    const sheet = await draw();
+    const eye = await within(sheet).findByRole('switch', { name: 'Show players: A secret door' });
+    const asked = holdReveals();
+    await userEvent.click(eye);
+    expect(eye.getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(eye);
+    expect(eye.getAttribute('aria-checked')).toBe('false');
+    await act(async () => asked.shift()!());
+    await waitFor(() => expect(asked).toHaveLength(1));
+    expect(eye.getAttribute('aria-checked')).toBe('false');
+    await act(async () => asked.shift()!());
+    await waitFor(() => expect(world.tables.way_reveals.filter((w) => !w.undone).map((w) => w.shown)).toEqual([false]));
+    expect(eye.getAttribute('aria-checked')).toBe('false');
+  });
+
+  // Purpose (#2315): a reveal the database refuses closes the way's eye again and says why.
+  it('closes the way’s eye again at a refusal and says why', async () => {
+    const sheet = await draw();
+    const eye = await within(sheet).findByRole('switch', { name: 'Show players: A secret door' });
+    const asked = holdReveals('The door is stuck.');
+    await userEvent.click(eye);
+    expect(eye.getAttribute('aria-checked')).toBe('true');
+    await act(async () => asked.shift()!());
+    expect(await screen.findByText('The door is stuck.')).toBeTruthy();
+    expect(eye.getAttribute('aria-checked')).toBe('false');
   });
 
   // Purpose (DT3; page 92 part 2): a hazard's eye shows its look to the group as the piece eye does, with no toast (the
