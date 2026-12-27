@@ -16,6 +16,7 @@
 // starts with what was shown at the end of its last visit (place.backAt, one line with Undo, written by Where now?
 // as its own request so the log line and its Undo are its own). place.show / place.hide (the whole place, M5 step
 // 11) are retired: unregistered, their logged_commands rows deleted; events.ts keeps their words for old lines.
+import { forgetPlaceEntries, keptPlaceEntry } from './placeEntriesKept.ts';
 import { defineCommand, failed, fromError, fromWrite, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { taggedDb } from '../../core/eventTags.ts';
 import { fileLinks } from '../../core/files.ts';
@@ -266,9 +267,10 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
 /** By `<user id>:<campaign id>`; `stale`: the campaign's rules changed since, so the next opening reads it again. */
 const packPlacesCache = new Map<string, { places: PackPlace[]; stale: boolean }>();
 let forgets = 0;
-/** The campaign's rules changed: its kept lists are read again, for everyone signed in on this device. Without a campaign, every list goes. */
+/** The campaign's rules changed: its kept lists and place entries are read again, for everyone signed in on this device. Without a campaign, all of them go. */
 export function forgetPackPlaces(campaignId?: string): void {
   forgets += 1;
+  forgetPlaceEntries(campaignId);
   if (campaignId === undefined) packPlacesCache.clear();
   for (const [key, kept] of packPlacesCache) if (key.endsWith(`:${campaignId}`)) kept.stale = true;
 }
@@ -318,6 +320,26 @@ export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string
  */
 export async function loadReadablePlaceEntry(db: Db, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
   const whole = await loadPackPlaceEntry(db, packId, entryId);
+  return whole && readablePlaceEntry(whole);
+}
+
+/** Who reads a pack's place entry, and for which campaign: what a kept entry is kept under. */
+export interface EntryReader {
+  userId: string;
+  campaignId: string;
+}
+
+/**
+ * `loadPackPlaceEntry`'s answer, read once and kept for this person and campaign (#2299): the GM's page after a move
+ * has the entry the move read. Forgotten when the campaign's rules change (`forgetPackPlaces`). None found: not kept.
+ */
+export function placeEntryAtHand(db: Db, { userId, campaignId }: EntryReader, packId: string, entryId: string): Promise<WholePlaceEntry | null> {
+  return keptPlaceEntry(db, { userId, campaignId, packId, entryId }, () => loadPackPlaceEntry(db, packId, entryId));
+}
+
+/** `loadReadablePlaceEntry`'s answer from the kept entry: what a move makes a place from. */
+export async function readableEntryAtHand(db: Db, reader: EntryReader, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
+  const whole = await placeEntryAtHand(db, reader, packId, entryId);
   return whole && readablePlaceEntry(whole);
 }
 

@@ -40,7 +40,7 @@ import type { Mode } from '../modules/expedition/modes.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
-import { couldNotRead, isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
+import { couldNotRead, isSettlement, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, placeEntryAtHand, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
 import { loadPlaceChain, type ChainEntry, type PlaceRule } from '../modules/expedition/placeRules.ts';
 import { ancestorsOf, keyedName, placeOf, placesInside, type PackPlace } from '../modules/expedition/placeTree.ts';
@@ -78,6 +78,7 @@ import { LeadText, PlaceWatchBox } from './PlaceFacts.tsx';
 import { openedTable, PlaceTableSheet, type OpenedTable, type RowFoes } from './PlaceTableSheet.tsx';
 import { WhoSlippedSheet } from './WhoSlippedSheet.tsx';
 import { bookReader, useCardLines } from './placeLinesAtHand.ts';
+import { useRulesEpoch } from './campaignSetting.ts';
 import { entryToMeet, foesToMeet, meetablesAt, type Meetable } from './placeMeet.ts';
 import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
@@ -270,6 +271,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const between = expeditionId === null;
   const notYet = () => blocked.explain(NOT_SHOWN_YET.title, NOT_SHOWN_YET.why);
 
+  // The kept entries were forgotten (a pack changed, attached or removed): the place's words are read again (#2299).
+  const rulesEpoch = useRulesEpoch(campaign.id);
   // The place read ahead: its pack entry, and its page (the campaign's place for it, else composed from the pack).
   const aheadKey = reading ? `${reading.packId}/${reading.entryId}` : '';
   const [aheadTry, setAheadTry] = useState(0);
@@ -278,7 +281,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     if (!reading) return;
     let live = true;
     void (async () => {
-      const found = await loadPackPlaceEntry(db, reading.packId, reading.entryId);
+      const found = await placeEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, reading.packId, reading.entryId);
       // The page is composed from what players may read, as a place made from it is; the card shows the GM the whole entry.
       const page = found ? await loadReadAhead(db, campaign.id, readablePlaceEntry(found)) : null;
       if (live) setAhead({ key: `${aheadKey}#${aheadTry}`, entry: found, page });
@@ -286,8 +289,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and entry; a try reads it again
-  }, [db, campaign.id, aheadKey, aheadTry]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and entry; a try, or a change of the rules, reads it again
+  }, [db, user.id, campaign.id, aheadKey, aheadTry, rulesEpoch]);
   const aheadNow = reading && ahead?.key === `${aheadKey}#${aheadTry}` ? ahead : null;
 
   // A read of the pack's lines, tables or watch that failed says so with Try again (#969): each try reads them again.
@@ -308,12 +311,12 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   useEffect(() => {
     if (!packKey || !place?.pack) return;
     let live = true;
-    void loadPackPlaceEntry(db, place.pack.packId, place.pack.entryId).then((found) => live && setEntry({ key: packKey, entry: found }));
+    void placeEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, place.pack.packId, place.pack.entryId).then((found) => live && setEntry({ key: packKey, entry: found }));
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and entry; a try reads it again
-  }, [db, packKey, packTry]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and entry; a try, or a change of the rules, reads it again
+  }, [db, user.id, campaign.id, packKey, packTry, rulesEpoch]);
   const readEntry = entry?.key === packKey ? entry.entry : null;
   const facts = readEntry ? readPlaceFacts(readEntry.data) : null;
 

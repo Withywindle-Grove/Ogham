@@ -1,7 +1,7 @@
 // The campaign's entries as the GM's place page reads them (`useCardLines`), and one entry of them by its ref as a detail
 // row (`bookReader`, `BookDetail`): what a box of the book's words, a fact's link and the encounter panel open. Each is
 // named from the pack entry, never by its id. All the GM's: read on the GM's device, and never sent.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { isNamedKind, type HandLine } from '../modules/expedition/pieceNames.ts';
 import { isAttached, refFromWords, settingEntryOf, settingRefOf, withOwnHp } from '../modules/expedition/settingEntries.ts';
@@ -16,7 +16,7 @@ import { startsUnidentified } from '../modules/characters/play.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { BookDetail } from './BookDetail.tsx';
-import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
+import { loadCampaignPacksAndEntries, useRulesEpoch } from './campaignSetting.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 
 /** A pack entry and the pack's own ways of laying it out, as the campaign's setting rules hold them. */
@@ -190,24 +190,34 @@ export function linkDetailsOf(read: AtHandRead): LinkDetails {
 }
 
 /**
- * What a box of the book's words opens, read on this device from the campaign's entries (the kept copy, so offline too), again whenever
- * the log moves, with the reader of a link's book entry (`linkDetail`). Null while the first read runs or when it fails:
- * a tap then says so.
+ * What a box of the book's words opens, read on this device from the campaign's entries (the kept copy, so offline too), with
+ * the reader of a link's book entry (`linkDetail`). Read again only when the campaign's rules or packs change (the rules
+ * epoch): a line of the log about anything else leaves the same object, so the book is not worked out again (#2299).
+ * Null while the first read runs or when it fails: a tap then says so, and the next line of the log reads again.
  */
 export function useCardLines(db: Db, campaignId: string): { linkDetail: LinkDetails; read: AtHandRead } | null {
   const userId = useLogUserId();
   const version = useLogVersion();
+  const epoch = useRulesEpoch(campaignId);
   const [read, setRead] = useState<AtHandRead | null>(null);
+  // What the list in hand was read for: only a read that worked is written here, so a failed one is tried again.
+  const inHand = useRef<string | null>(null);
   useEffect(() => {
+    const readFor = JSON.stringify([userId, campaignId, epoch]);
+    if (inHand.current === readFor) return;
     let live = true;
     void loadCampaignPacksAndEntries(db, userId, campaignId).then(
-      (rows) => live && rows && setRead({ packs: rows.packs, entries: withRulesSetsInForce(rows.packs, rows.entries) }),
+      (rows) => {
+        if (!live || !rows) return;
+        inHand.current = readFor;
+        setRead({ packs: rows.packs, entries: withRulesSetsInForce(rows.packs, rows.entries) });
+      },
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [db, userId, campaignId, version]);
+  }, [db, userId, campaignId, version, epoch]);
   // The same read serves the Link in text's pop-ups (pw-5): no second load, and each entry built once per read.
   const details = useMemo(() => (read ? linkDetailsOf(read) : null), [read]);
   // `read` too: who the party can meet there is read from the same entries (EN5, placeMeet.ts).
