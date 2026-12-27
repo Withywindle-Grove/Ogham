@@ -591,12 +591,13 @@ describe('the redraw job in check.yml', () => {
   });
 
   // Purpose: the shards the redraw job fetches (its download loop) and judges (--count) are exactly the shards the
-  // layout-shard matrix runs and Playwright splits the tests into, so no shard's failure goes unjudged.
+  // layout-shard matrix runs and scripts/layout-parts.mjs shares the tests out to, so no shard's failure goes unjudged.
   it('fetches and judges exactly the shards the layout-shard matrix runs', () => {
     const shardJob = workflow.slice(workflow.indexOf('\n  layout-shard:\n'), workflow.indexOf('\n  layout:\n'));
     const matrix = shardJob.match(/\n {8}shard: \[([\d, ]+)\]\n/)[1].split(',').map((n) => Number(n.trim()));
     expect(matrix).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    expect(shardJob).toContain(`--shard=\${{ matrix.shard }}/${matrix.length}`);
+    // Each shard runs its own part (#2341); scripts/layout-parts.test.mjs holds the number of parts to this matrix.
+    expect(shardJob).toContain('node scripts/layout-parts.mjs --part ${{ matrix.shard }}');
     expect(shardJob).toContain(`name: layout shard \${{ matrix.shard }}/${matrix.length}\n`);
     const fetched = job.match(/\n {10}for n in ([\d ]+); do\n {12}gh run download/)[1].split(' ').map(Number);
     expect(fetched).toEqual(matrix);
