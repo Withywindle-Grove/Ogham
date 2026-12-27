@@ -6,8 +6,8 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 3. ⚑ Symbol family details: small-icon version of the main mark; ogham strokes checked against a scholarly chart; finalised in the style release.
 5. ⚑ Inscription-style display face for the wordmark and loading screen (yes or no).
 
-**Rest in a settlement** (`specs/town-settlement.md`, SM12; ts-61)
-- ⚑ What interrupts the waking hours of a full day of rest in a settlement (a visit, a custom action, an encounter). The order is ruled: a day of rest, a full sleep, healed on waking (ts-62). The process flow comes before any screen.
+**Rest in a settlement** (`specs/town.md`, Open places; ts-61)
+- ⚑ Does leaving the inn end a full day of rest in a settlement? Drawn as yes; Francis has the card (27 December 2026). A purchase, food or talk in the inn does not end it, and the GM can end it, for example after a fight (Claude's reading). The order is ruled: a day of rest, a full sleep, healed on waking (ts-62).
 
 **Icons** (`06`, Components, Rule book)
 - ⚑ **Another icon for the Log.** The open book now means "opens the rule" in the whole app (Francis, 2026-12-22 16:26 UTC; `06`, Components, Rule book), and the Log has the same icon. Needs a picture with a few icons to pick from.
