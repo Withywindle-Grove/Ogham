@@ -73,7 +73,8 @@
 
 /* The head stays in view (FX2-7): when the words scroll inside the card, its name and ✕ stay at its top, on the card's
    colour, over the words. It reaches up through the card's top padding (and fills it again), so where it stands
-   unscrolled is unchanged. */
+   unscrolled is unchanged. Its colour goes on 12 px past each side, as the foot's does, so the shadow of a raised tile
+   that scrolls under it does not show beside it (#2325). */
 .dialog:not(.dialog--preview) > .dialog__head {
   position: sticky;
   top: calc(0px - var(--dialog-pad));
@@ -81,6 +82,9 @@
   margin-block-start: calc(0px - var(--dialog-pad));
   padding-block-start: calc(var(--dialog-pad) - var(--space-2));
   background: var(--dialog-ground);
+  box-shadow:
+    var(--space-3) 0 var(--dialog-ground),
+    calc(0px - var(--space-3)) 0 var(--dialog-ground);
 }
 
 /* Variant "Untitled": no title; the note's words begin on the ✕'s line and take the width the ✕ leaves. The words
@@ -113,6 +117,9 @@
   margin-block-end: calc(0px - var(--dialog-pad-end));
   padding-block-end: var(--dialog-pad-end);
   background: var(--dialog-ground);
+  box-shadow:
+    var(--space-3) 0 var(--dialog-ground),
+    calc(0px - var(--space-3)) 0 var(--dialog-ground);
 }
 
 /* Words longer than the card (`.dialog--overflows`, Dialog.tsx measures it): the foot has a hair rule over it, as 72-B3
