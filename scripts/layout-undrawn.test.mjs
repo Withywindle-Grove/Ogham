@@ -96,6 +96,7 @@ describe('the added lines no layout test draws', () => {
     const { code, listed, text } = undrawn([[pageRecord(CARD, AFTER, [LIT])]]);
     expect(listed).toEqual([`${CARD}:6 return <p className="lantern lantern--lit">The lantern burns</p>;`]);
     expect(text).toContain('1 of 3 added lines never ran');
+    expect(text).toContain('answer each line "drawn: layout-screens/<name>.png" or "not visible: <reason>"');
     expect(code).toBe(0);
   });
 
