@@ -1,10 +1,10 @@
 ---
-status: APPROVED by Francis 2026-12-27 01:08 UTC (card). Added after his yes, from the drawings that came later: Rest here and the full day of rest, M131 to M137, and three readings (a deposit's own day, both healings, spells in a town). He has approved their pictures since, but for M137 (Open places). The 44 tickets are filed: #2241 to #2284 (Francis, 2026-12-27 03:49 UTC)
+status: APPROVED by Francis 2026-12-27 01:08 UTC (card). Added after his yes, from the drawings that came later: Rest here and the full day of rest, M131 to M137, and three readings (a deposit's own day, both healings, spells in a town). He has approved their pictures since. The 44 tickets are filed: #2241 to #2284 (Francis, 2026-12-27 03:49 UTC)
 loop: the town
 parent: #2238
 replaces: `docs/specs/town-settlement.md` (parent #1136), whole. Nothing is built from that file any more
 rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-41). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
-mockups: the approved pictures M27 to M109, tablet, light. Of M110 to M137, Francis has approved M124 to M136 (2026-12-27, 01:16 to 01:41 UTC); M110 to M123 and M137 are drawn and wait for his yes (Open places). They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
+mockups: the approved pictures M27 to M109, tablet, light. And M110 to M137, approved by Francis on cards, 2026-12-27, 01:16 to 12:08 UTC. They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. What is not drawn: "Open places", below
 base: `main` once the Player, Pack and Magic tabs are on it (PR 2193, branch `pack-tab`). Where this spec names a file, it names the `pack-tab` version at de9ce353e
 order: the three tabs go live; then the architecture review; then this build. The review may move code, so behaviour comes first here, and files stand only in "What is built today" and "What stays of the paused branch"
 migrations: MT1 to MT8 below, eight groups; a ticket that changes the database has a file of its own. Each is tested on a local database and takes its stamp from the coordinator. None drops, renames or deletes data
@@ -246,7 +246,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 
 - One pop-up, two tabs (M79, M80). Change coins is there only where the setting says yes (ts-58). Stored coins is there only where the setting has a stored place. With neither, there is no money changer row.
 - **Change:** a number, a coin, the coin to change into; then "You give", "The fee" and "You get". What does not divide comes back in the next smaller coins. The fee is rounded up, and is at least 1 smallest coin (ts-60).
-- **Stored:** the sum for each coin, the day of the first deposit still there, the fee to take it out now, and the day from which there is no fee. Each deposit keeps its own day for the fee; the oldest leaves first (ours; not yet checked against the book's words).
+- **Stored:** the sum for each coin, the day of the first deposit still there, the fee to take it out now, and the day from which there is no fee. ⚑ OPEN: does each deposit keep its own day for the fee? Claude's reading is yes, and the oldest leaves first. It is not checked against the book's words, and Francis has not ruled on it.
 - **Deposit** (M135) starts at 0 and has no fee. **Withdraw** (M136) starts at all of that coin; the fee line shows only while a fee is due. One kind of coin for each tap. More than there is: "You have 64gp.", and no coin moves. The rate and the time come from the pack.
 - Stored coins belong to one character, in one town. They carry no weight and do not count in the purse.
 
@@ -374,10 +374,9 @@ The unmerged branches `stl6-settlement-tiles` and `stl9-character-time` go whole
 
 All of them are now drawn: private notes repository, `scratch/settlement-review/SCREENS-3.md`, with the pictures in `model-town/screens-3/`. They hold a published book's words, so they never come here.
 
-- **OPEN: M110 to M123 and M137, tablet: drawn, not yet approved by Francis.** He sees them one at a time. M124 to M136 are approved (2026-12-27, 01:16 to 01:41 UTC). No such screen is built before his yes. A ticket for one says so.
-  - M110 to M123: empty, loading, not read, offline, and refused.
-  - M137: the way of exploring, drawn again with four choices and no words before them (twn-39, twn-41).
-  - Approved: M124 to M129, the full day of rest; M130, Who; M131 to M134, an item left at a service; M135 and M136, Deposit and Withdraw.
+- **Settled: M110 to M137, tablet.** Francis approved all of them on cards (2026-12-27, 01:16 to 12:08 UTC).
+  - M110 to M123: empty, loading, not read, offline, and refused. M124 to M129: the full day of rest. M130: Who. M131 to M134: an item left at a service. M135, M136: Deposit and Withdraw. M137: the way of exploring.
+- **OPEN: the day of a second deposit** (TWN10). The book is checked on the PC first; the ticket on stored coins waits for it.
 - **Settled: what ends a full day of rest.** Only the GM (twn-37; Francis, 2026-12-27).
 - **Settled: the phone.** Claude decided the layouts; SCREENS-3.md, part 4, lists the choices to check at sitting C.
 - **Settled: the dark theme.** It is the app's own. Words on the accent use `--on-accent`. The choice Now or Later (M43, M52) takes the selected fill, not black.

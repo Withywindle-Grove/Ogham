@@ -1,5 +1,5 @@
 - 2026-12-27 — [expedition] Only the GM ends a full day of rest in a town. A resting character can walk around and still heals at dawn; the map gives no warning and the player has no button to stop (twn-37) — Francis: "No, only the GM ends it".
 - 2026-12-27 — [expedition] After a full day of rest in a town, the night's healing and the day's healing both count; the waking screen M128 is approved (twn-38) — Francis: "Yes, both count".
 - 2026-12-27 — [expedition] When an expedition starts in a town, the row for the way of exploring has four choices, Point to point among them. It is stored as the expedition's method, and plays as a point-to-point Area plays today until it is designed (twn-39) — Francis: "Missing point to point".
-- 2026-12-27 — [expedition] In a town, the GM's answer on an item left at a service is hidden from the player until the ready day (twn-40); the pictures M124 to M136 are approved — Francis, cards: "Yes, as drawn".
+- 2026-12-27 — [expedition] In a town, the GM's answer on an item left at a service is hidden from the player until the ready day (twn-40); all the town's pictures, M110 to M137, are approved — Francis, cards: "Yes, as drawn".
 - 2026-12-27 — [ui] In a town's Start expedition, no words stand before the row for the way of exploring (twn-41) — Francis: "Remove “way of exploring”".
