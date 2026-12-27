@@ -60,9 +60,9 @@ async function open(who: string, gm: boolean) {
   world.signInAs(who);
   forgetCampaignSetting();
   const user = userEvent.setup();
-  // The GM's Scene has no "Recently" since #1671 (scene-build SB3): the newest log lines are read from the log itself.
+  // No Scene shows log lines (scene-build SB3; #1671, #2312): the log stands beside the app, as this person reads it.
   const campaign = String(world.tables.campaigns[0]!.id);
-  render(<><Root db={world.db} />{gm && <LogView db={world.db} user={{ id: who, roles: { [campaign]: 'gm' } }} campaignId={campaign} recent={5} />}</>);
+  render(<><Root db={world.db} /><LogView db={world.db} user={{ id: who, roles: { [campaign]: gm ? 'gm' : 'player' } }} campaignId={campaign} /></>);
   await user.click(await screen.findByRole('button', { name: /The Long Fen Road/ }));
   if (!gm) await openTab(user, 'Scene');
   // The GM's band names the place (or the mode) and the count, or "No session yet" (st-1, st-2); players keep the strip's.
@@ -79,7 +79,7 @@ const toast = async (text: string | RegExp) =>
   })) as HTMLElement;
 const undoOn = async (text: string | RegExp) => within(await toast(text)).getByRole('button', { name: 'Undo' });
 const travelCard = async () => within(await screen.findByRole('region', { name: "The party's travel" }));
-const recent = () => screen.getByRole('region', { name: 'Recently' }).textContent ?? '';
+const logWords = () => screen.getByRole('region', { name: 'Log' }).textContent ?? '';
 const live = (rows: Record<string, unknown>[]) => rows.filter((r) => r.undone !== true);
 /** How many actions of a command were logged (one action's changes share a request id). */
 const actions = (type: string) => new Set(world.tables.events.filter((e) => e.type === type && !e.reverts_event_id).map((e) => e.request_id)).size;
@@ -166,8 +166,8 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   expect(actions('travel.move')).toBe(2);
   // The log: the day's start and the move. (Gate findings, not asserted: the undone move reads "undid a change to
   // something", and the count reads "1 points".)
-  await waitFor(() => expect(recent()).toMatch(/You started day 1 for the party: 12 points\./));
-  await waitFor(() => expect(recent()).toMatch(/You moved the party into Heron Rise, 1 point/));
+  await waitFor(() => expect(logWords()).toMatch(/You started day 1 for the party: 12 points\./));
+  await waitFor(() => expect(logWords()).toMatch(/You moved the party into Heron Rise, 1 point/));
 
   // 20. Sam cuts reeds in the sedge (the pack allows it there): two leagues, and the bundles go into Reed's pack. Undo
   // takes them back and gives the leagues back; Sam cuts again.
@@ -203,8 +203,8 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await timeOption(user, 'Camp');
   // No toast: the camp's card shows the camp (92-7; #1342).
   await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
-  await waitFor(() => expect(recent()).toMatch(/Sam did Cut reeds \(Reed\), 2 points, \d Reed bundle → Reed’s pack\./));
-  await waitFor(() => expect(recent()).toMatch(/Sam undid an activity\./));
+  await waitFor(() => expect(logWords()).toMatch(/Sam did Cut reeds \(Reed\), 2 points, \d Reed bundle → Reed’s pack\./));
+  await waitFor(() => expect(logWords()).toMatch(/Sam undid an activity\./));
   await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
   expect(live(world.tables.camps)[0]).toMatchObject({ day: 0, group_number: 1, applied_at: null });
 
@@ -347,7 +347,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await user.click((await travelCard()).getByRole('button', { name: 'Force march' }));
   await toast('Forced march, +6 points, rest due this evening');
   // Jo's log never says the party is lost.
-  await waitFor(() => expect(recent()).not.toMatch(/lost/));
+  await waitFor(() => expect(logWords()).not.toMatch(/lost/));
   await waitFor(() => expect(travelRow()).toMatchObject({ total: 18, forced: 1, pending_owed: 5 }));
   expect(screen.queryByRole('region', { name: /^(Rest due|Elect a caller)$/ })).toBeNull();
 
@@ -358,9 +358,9 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await timeOption(user, 'Camp');
   // No toast: the camp's card shows the camp (92-7; #1342).
   await waitFor(() => expect(live(world.tables.camps).filter((c) => c.day === 1)).toHaveLength(1));
-  await waitFor(() => expect(recent()).toContain('Jo forced the march with the party: +6 points, rest due this evening.'));
-  await waitFor(() => expect(recent()).toContain('You moved the party on: entering Black Mere, 11 more tomorrow.'));
-  await waitFor(() => expect(recent()).toContain('You marked the party lost.'));
+  await waitFor(() => expect(logWords()).toContain('Jo forced the march with the party: +6 points, rest due this evening.'));
+  await waitFor(() => expect(logWords()).toContain('You moved the party on: entering Black Mere, 11 more tomorrow.'));
+  await waitFor(() => expect(logWords()).toContain('You marked the party lost.'));
   await waitFor(() => expect(live(world.tables.camps).filter((c) => c.day === 1)).toHaveLength(1));
   for (const [who, name, watch] of [[sam, 'Reed', '1st'], [jo, 'Moss', '2nd']] as const) {
     user = await open(who, false);
@@ -447,8 +447,8 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   // No toast: the Lost card goes (92-7; #1342).
   await waitFor(() => expect(live(world.tables.group_lost)[0]!.found_day).toBe(2));
   await waitFor(() => expect(screen.queryByRole('group', { name: 'Lost' })).toBeNull());
-  await waitFor(() => expect(recent()).toContain('Rest, rested: everyone, next rest due day 8'));
-  await waitFor(() => expect(recent()).toContain('You rolled 1–3 for a hit: Fen prowlers: Bog lurkers (1d4).'));
+  await waitFor(() => expect(logWords()).toContain('Rest, rested: everyone, next rest due day 8'));
+  await waitFor(() => expect(logWords()).toContain('You rolled 1–3 for a hit: Fen prowlers: Bog lurkers (1d4).'));
 
   // 40. End expedition: the summary; the waiting encounter no longer shows.
   await user.click((await timeMenu()).getByRole('button', { name: 'End expedition' }));
@@ -612,7 +612,7 @@ it("the Encounter sheet follows a move's Undo, and offers the terrain's table", 
   await waitFor(() => expect(live(world.tables.travel_groups)[0]).toMatchObject({ terrain_id: 'sedge' }));
   await user.click(await undoOn(/^Moved into Sedge meadow/));
   await waitFor(() => expect(live(world.tables.travel_groups)[0]).toMatchObject({ terrain_id: 'bog' }));
-  await waitFor(() => expect(recent()).toMatch(/undid/));
+  await waitFor(() => expect(logWords()).toMatch(/undid/));
   sheet = await encounterSheet();
   expect(await sheet.findByText(/^2 in 6, /)).toBeTruthy();
 }, 60000);
