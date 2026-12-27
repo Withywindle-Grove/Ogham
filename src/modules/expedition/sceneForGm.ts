@@ -12,7 +12,7 @@ import { toRequest, type Request } from '../requests/requests.ts';
 import type { TimeUnits } from './clock.ts';
 import { encounterCardsOf, metCardsOf, type EncounterCard, type MetCard } from './encounterPlay.ts';
 import type { MoveOnFrom } from './wayStates.ts';
-import { toPlace, type Place } from './placePlay.ts';
+import { groupPlacesOf, readMeeting, toPlace, type GroupPlace, type Place } from './placePlay.ts';
 import { toRuleSwitch, type RuleSwitch } from './placeRules.ts';
 import { readScene, type SceneState, type StartPlace } from './play.ts';
 import { rechargeItemsOf, type RechargeItem } from './recharging.ts';
@@ -61,6 +61,13 @@ export interface GmPlace {
   trip: string | null;
   /** Where the expedition under way started; null when none was given or none is under way. */
   startPlace: StartPlace | null;
+  /**
+   * loadGroupPlaces for the newest expedition, under way or ended (then loadLastPlaces): each group's place, its notes
+   * and its pieces with their eyes (#2300). Null: an answer from before the read had them, kept on the device.
+   */
+  groupPlaces: Map<number, GroupPlace> | null;
+  /** loadMeeting: which groups share a place (#2300). Null as `groupPlaces`. */
+  meeting: Map<number, number> | null;
   /** loadRecentPlaceRows: the places named or picked before, newest first, eight. */
   recentRows: Place[];
   /** loadRegionNow: the region of the first group's place in the newest expedition; null when none is known. */
@@ -136,6 +143,8 @@ export function gmPlaceOf(parts: Record<string, unknown>, campaign: Record<strin
     time,
     trip: time?.scene.expedition?.id ?? null,
     startPlace: start ? { name: String(start.name), mode: String(start.mode) } : null,
+    groupPlaces: [parts.place_notes, parts.place_pieces, parts.piece_shows].every(Array.isArray) ?groupPlacesOf({ visits, places, notes: rowsOf(parts.place_notes), pieces: rowsOf(parts.place_pieces), shows: rowsOf(parts.piece_shows) }) : null,
+    meeting: Array.isArray(parts.groups_meeting) ? readMeeting(rowsOf(parts.groups_meeting) as { group_number: unknown; meets: unknown }[]) : null,
     recentRows: rowsOf(parts.recent_places).map((row) => toPlace(row, null)),
     regionNow: regionOf(visits, places),
     moveOnFrom: { visits, places, wayStates: rowsOf(parts.way_states) },

@@ -387,43 +387,24 @@ export async function loadRegionNow(db: Db, campaignId: string, expeditionId: st
   return place.error ? null : text(place.data?.region_id) || null;
 }
 
-/**
- * Each group's current place in the expedition under way, by group number (only the groups the reader may read:
- * the GM every group, a player their own). Its place comes with it when the reader may see it (the GM always; a
- * player only while it's shown to them). Null if it couldn't be loaded.
- */
-export async function loadGroupPlaces(db: Db, campaignId: string, expeditionId: string): Promise<Map<number, GroupPlace> | null> {
-  const rows = await db
-    .from('group_places')
-    .select('id, campaign_id, expedition_id, group_number, place_id, shown, created_at')
-    .eq('campaign_id', campaignId)
-    .eq('expedition_id', expeditionId)
-    .eq('undone', false)
-    .eq('moved_on', false)
-    .order('created_at', { ascending: false });
-  if (rows.error) return null;
+type Rows = readonly Record<string, unknown>[];
+
+/** Each group's visit now: its newest of these rows, the newest arrival first. */
+function newestVisits(visits: Rows): Map<number, Record<string, unknown>> {
+  const at = (row: Record<string, unknown>) => String(row.created_at);
   const current = new Map<number, Record<string, unknown>>();
-  for (const row of rows.data ?? []) if (!current.has(row.group_number)) current.set(row.group_number, row);
-  const ids = [...new Set([...current.values()].map((r) => r.place_id).filter((id): id is string => typeof id === 'string'))];
-  const visits = [...current.values()].map((r) => String(r.id));
-  const [places, notes, pieces, shows] = ids.length
-    ? await Promise.all([
-        db.from('places').select(PLACE_COLUMNS).in('id', ids),
-        db.from('place_notes').select('id, traps, puzzles, encounters, treasure, doors, version').in('id', ids),
-        db
-          .from('place_pieces')
-          .select('id, place_id, kind, body, lead, position, gm_value, gm_trigger, gm_stat_line, version, created_at, asset_id')
-          .in('place_id', ids)
-          .eq('undone', false)
-          .order('position')
-          .order('created_at'),
-        db.from('piece_shows').select('group_place_id, piece_id, shown, shown_at').in('group_place_id', visits).eq('undone', false),
-      ])
-    : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
-  if (places.error || pieces.error || shows.error) return null;
-  const showOf = new Map((shows.data ?? []).map((s) => [`${String(s.group_place_id)}:${String(s.piece_id)}`, s]));
+  for (const row of [...visits].sort((a, b) => (at(a) === at(b) ? 0 : at(a) < at(b) ? 1 : -1))) if (!current.has(Number(row.group_number))) current.set(Number(row.group_number), row);
+  return current;
+}
+
+/**
+ * Each group's current place, from the rows of its visits, their places, the GM's notes, the pieces (in his order) and
+ * their shows. Pure: `loadGroupPlaces` and the GM's Scene's one read (`gmPlaceOf`, #2300) share it.
+ */
+export function groupPlacesOf({ visits, places, notes, pieces, shows }: { visits: Rows; places: Rows; notes: Rows; pieces: Rows; shows: Rows }): Map<number, GroupPlace> {
+  const showOf = new Map(shows.map((s) => [`${String(s.group_place_id)}:${String(s.piece_id)}`, s]));
   const piecesOf = (placeId: string, visit: string): Piece[] =>
-    (pieces.data ?? [])
+    pieces
       .filter((p) => p.place_id === placeId && p.kind !== 'picture')
       .map((p) => {
         const show = showOf.get(`${visit}:${String(p.id)}`);
@@ -440,15 +421,15 @@ export async function loadGroupPlaces(db: Db, campaignId: string, expeditionId: 
       });
   // The place's picture piece (the newest, should there be more than one), with this visit's show.
   const pictureOf = (placeId: string, visit: string): PicturePiece | null => {
-    const p = (pieces.data ?? []).filter((x) => x.place_id === placeId && x.kind === 'picture' && typeof x.asset_id === 'string').at(-1);
+    const p = pieces.filter((x) => x.place_id === placeId && x.kind === 'picture' && typeof x.asset_id === 'string').at(-1);
     if (!p) return null;
     const show = showOf.get(`${visit}:${String(p.id)}`);
     return { id: String(p.id), assetId: String(p.asset_id), shown: show?.shown === true, shownAt: show?.shown === true ? String(show.shown_at) : null };
   };
-  const notesOf = new Map((notes.data ?? []).map((n) => [String(n.id), n as Record<string, unknown>]));
-  const placeOf = new Map((places.data ?? []).map((p) => [String(p.id), toPlace(p as Record<string, unknown>, notesOf.get(String(p.id)) ?? null)]));
+  const notesOf = new Map(notes.map((n) => [String(n.id), n as Record<string, unknown>]));
+  const placeOf = new Map(places.map((p) => [String(p.id), toPlace(p as Record<string, unknown>, notesOf.get(String(p.id)) ?? null)]));
   return new Map(
-    [...current.entries()].map(([group, row]) => {
+    [...newestVisits(visits).entries()].map(([group, row]) => {
       const placeId = typeof row.place_id === 'string' ? row.place_id : null;
       return [
         group,
@@ -466,6 +447,42 @@ export async function loadGroupPlaces(db: Db, campaignId: string, expeditionId: 
       ];
     }),
   );
+}
+
+/**
+ * Each group's current place in the expedition under way, by group number (only the groups the reader may read:
+ * the GM every group, a player their own). Its place comes with it when the reader may see it (the GM always; a
+ * player only while it's shown to them). Null if it couldn't be loaded.
+ */
+export async function loadGroupPlaces(db: Db, campaignId: string, expeditionId: string): Promise<Map<number, GroupPlace> | null> {
+  const rows = await db
+    .from('group_places')
+    .select('id, campaign_id, expedition_id, group_number, place_id, shown, created_at')
+    .eq('campaign_id', campaignId)
+    .eq('expedition_id', expeditionId)
+    .eq('undone', false)
+    .eq('moved_on', false)
+    .order('created_at', { ascending: false });
+  if (rows.error) return null;
+  const current = newestVisits(rows.data ?? []);
+  const ids = [...new Set([...current.values()].map((r) => r.place_id).filter((id): id is string => typeof id === 'string'))];
+  const visits = [...current.values()].map((r) => String(r.id));
+  const [places, notes, pieces, shows] = ids.length
+    ? await Promise.all([
+        db.from('places').select(PLACE_COLUMNS).in('id', ids),
+        db.from('place_notes').select('id, traps, puzzles, encounters, treasure, doors, version').in('id', ids),
+        db
+          .from('place_pieces')
+          .select('id, place_id, kind, body, lead, position, gm_value, gm_trigger, gm_stat_line, version, created_at, asset_id')
+          .in('place_id', ids)
+          .eq('undone', false)
+          .order('position')
+          .order('created_at'),
+        db.from('piece_shows').select('group_place_id, piece_id, shown, shown_at').in('group_place_id', visits).eq('undone', false),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
+  if (places.error || pieces.error || shows.error) return null;
+  return groupPlacesOf({ visits: rows.data ?? [], places: places.data ?? [], notes: notes.data ?? [], pieces: pieces.data ?? [], shows: shows.data ?? [] });
 }
 
 /** What a group's players see of their place: its name and the shown pieces, in the order shown. */
