@@ -23,6 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { catFile, sqlFilesByRef } from './git-objects.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 export const MIGRATIONS = 'supabase/migrations/';
@@ -51,6 +52,24 @@ export function migrationsOn(ref, cwd) {
     .map((line) => line.slice(MIGRATIONS.length));
 }
 
+/**
+ * The objects touched (objectsTouched) by the migrations of [ref, file] pairs, read in two git calls: a function of ref
+ * and file, for those pairs. A file many branches hold with the same words is read and parsed once.
+ */
+function touchedReader(pairs, cwd) {
+  const nameOf = (ref, file) => `${ref}:${MIGRATIONS}${file}`;
+  const names = [...new Set(pairs.map(([ref, file]) => nameOf(ref, file)))];
+  const found = catFile('--batch-check', names, cwd);
+  const idOf = new Map(names.map((name, i) => [name, found[i]?.oid]));
+  const ids = [...new Set([...idOf.values()].filter(Boolean))];
+  const touched = new Map(catFile('--batch', ids, cwd).map(({ oid, content }) => [oid, objectsTouched(content.toString('utf8'))]));
+  return (ref, file) => {
+    const objects = touched.get(idOf.get(nameOf(ref, file)));
+    if (!objects) throw new Error(`cannot read ${file} on ${ref}`);
+    return objects;
+  };
+}
+
 /** The remote branches as the last fetch left them (refs/remotes/origin/*, origin/HEAD left out), as full ref names. */
 export function remoteBranches(cwd) {
   return git(['for-each-ref', '--format=%(refname)', 'refs/remotes/origin'], cwd)
@@ -65,12 +84,15 @@ export function remoteBranches(cwd) {
  */
 export function pendingMigrations({ cwd = process.cwd(), before } = {}) {
   const refs = remoteBranches(cwd).filter((ref) => ref !== 'refs/remotes/origin/main');
-  const onMain = new Set(migrationsOn('refs/remotes/origin/main', cwd));
+  const main = 'refs/remotes/origin/main';
+  git(['rev-parse', '--verify', '--quiet', main], cwd); // stops here with no main: every migration would read as pending
+  const held = sqlFilesByRef([main, ...refs], MIGRATIONS, cwd);
+  const onMain = held.get(main);
   const limit = before === undefined ? undefined : timestampOf(before);
   const pending = [];
   for (const ref of refs) {
     const branch = ref.slice('refs/remotes/origin/'.length);
-    for (const file of migrationsOn(ref, cwd)) {
+    for (const file of held.get(ref).keys()) {
       if (onMain.has(file)) continue;
       const timestamp = timestampOf(file);
       if (limit !== undefined && compareTimestamps(timestamp, limit) >= 0) continue;
@@ -132,17 +154,17 @@ export function overlaps(pending, { cwd = process.cwd() } = {}) {
   const main = 'refs/remotes/origin/main';
   const onMain = migrationsOn(main, cwd).map((file) => ({ file, timestamp: timestampOf(file) }));
   const newest = onMain.reduce((top, m) => (compareTimestamps(m.timestamp, top) > 0 ? m.timestamp : top), '');
-  const touchedOnMain = new Map();
-  const touched = (file) => {
-    if (!touchedOnMain.has(file)) touchedOnMain.set(file, objectsTouched(sqlOn(main, file, cwd)));
-    return touchedOnMain.get(file);
-  };
+  const older = pending.filter(({ timestamp }) => compareTimestamps(timestamp, newest) < 0);
+  const oldest = older.reduce((low, m) => (compareTimestamps(m.timestamp, low) < 0 ? m.timestamp : low), newest);
+  const laterOnMain = onMain.filter((m) => compareTimestamps(m.timestamp, oldest) > 0);
+  const refOf = (branch) => `refs/remotes/origin/${branch}`;
+  const touched = touchedReader([...older.map(({ branch, file }) => [refOf(branch), file]), ...laterOnMain.map(({ file }) => [main, file])], cwd);
+  const onMainTouched = new Map(laterOnMain.map(({ file }) => [file, new Set(touched(main, file))]));
   const found = [];
-  for (const { file, timestamp, branch } of pending) {
-    if (compareTimestamps(timestamp, newest) >= 0) continue;
-    const mine = objectsTouched(sqlOn(`refs/remotes/origin/${branch}`, file, cwd));
-    for (const later of onMain.filter((m) => compareTimestamps(m.timestamp, timestamp) > 0)) {
-      const theirs = new Set(touched(later.file));
+  for (const { file, timestamp, branch } of older) {
+    const mine = touched(refOf(branch), file);
+    for (const later of laterOnMain.filter((m) => compareTimestamps(m.timestamp, timestamp) > 0)) {
+      const theirs = onMainTouched.get(later.file);
       for (const object of mine) if (theirs.has(object)) found.push({ file, branch, object, later: later.file });
     }
   }
@@ -185,20 +207,25 @@ export function sharedObjects(pending, { cwd = process.cwd() } = {}) {
     files.get(file).branches.push(branch);
   }
   const byObject = new Map();
+  const refOf = (entry) => `refs/remotes/origin/${entry.branches[0]}`;
+  const touched = touchedReader([...files.values()].map((entry) => [refOf(entry), entry.file]), cwd);
   for (const entry of files.values()) {
-    const sql = sqlOn(`refs/remotes/origin/${entry.branches[0]}`, entry.file, cwd);
-    for (const object of objectsTouched(sql).filter((name) => SHARED_KINDS.test(name))) {
+    for (const object of touched(refOf(entry), entry.file).filter((name) => SHARED_KINDS.test(name))) {
       if (!byObject.has(object)) byObject.set(object, []);
       byObject.get(object).push(entry);
     }
   }
   const found = [];
+  const onTop = new Map();
+  const ask = askedOnce(cwd);
   for (const [object, entries] of [...byObject].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     const sorted = entries.sort((a, b) => compareTimestamps(timestampOf(a.file), timestampOf(b.file)) || (a.file < b.file ? -1 : 1));
     for (let i = 0; i < sorted.length; i++) {
       for (let j = i + 1; j < sorted.length; j++) {
         const [first, second] = [sorted[i], sorted[j]];
-        if (writtenOnTop(first, second, cwd)) continue;
+        const pair = `${first.file} ${second.file}`;
+        if (!onTop.has(pair)) onTop.set(pair, writtenOnTop(first, second, ask));
+        if (onTop.get(pair)) continue;
         found.push({ object, first, second });
       }
     }
@@ -206,14 +233,25 @@ export function sharedObjects(pending, { cwd = process.cwd() } = {}) {
   return found;
 }
 
+/** addedIn and isAncestor with each answer kept, so a file or a pair of commits met again asks git nothing. */
+function askedOnce(cwd) {
+  const answers = new Map();
+  const once = (fn) => (a, b) => {
+    const key = `${fn.name} ${a} ${b}`;
+    if (!answers.has(key)) answers.set(key, fn(a, b, cwd));
+    return answers.get(key);
+  };
+  return { addedIn: once(addedIn), isAncestor: once(isAncestor) };
+}
+
 /** Whether `second` was written on top of `first`: on some branch holding both, its commit descends from first's. */
-function writtenOnTop(first, second, cwd) {
+function writtenOnTop(first, second, ask) {
   for (const branch of second.branches) {
     if (!first.branches.includes(branch)) continue;
     const ref = `refs/remotes/origin/${branch}`;
-    const earlier = addedIn(ref, first.file, cwd);
-    const later = addedIn(ref, second.file, cwd);
-    if (earlier && later && isAncestor(earlier, later, cwd)) return true;
+    const earlier = ask.addedIn(ref, first.file);
+    const later = ask.addedIn(ref, second.file);
+    if (earlier && later && ask.isAncestor(earlier, later)) return true;
   }
   return false;
 }
@@ -249,8 +287,10 @@ export function touching(pending, object, { cwd = process.cwd() } = {}) {
     files.get(file).branches.push(branch);
   }
   const found = [];
+  const refOf = (entry) => `refs/remotes/origin/${entry.branches[0]}`;
+  const read = touchedReader([...files.values()].map((entry) => [refOf(entry), entry.file]), cwd);
   for (const entry of files.values()) {
-    const touched = objectsTouched(sqlOn(`refs/remotes/origin/${entry.branches[0]}`, entry.file, cwd)).filter(matches);
+    const touched = read(refOf(entry), entry.file).filter(matches);
     if (touched.length > 0) found.push({ ...entry, touched });
   }
   return found;

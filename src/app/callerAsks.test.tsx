@@ -123,7 +123,7 @@ function scene(t: Table) {
             <SceneTime db={world.db} user={t.user} campaign={campaign} />
             <Page />
             <WaitingForYou db={world.db as unknown as Db} user={t.user} campaign={campaign} onChanged={() => undefined} />
-            <CallerAsks db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} group={1} />
+            <CallerAsks db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} group={1} onNoTime={() => Promise.reject(new Error('these ways have a time'))} />
           </SceneMoveProvider>
         </SceneWaitingProvider>
       </CampaignLog>

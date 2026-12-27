@@ -38,6 +38,15 @@ describe('a class with powers and no slots', () => {
     expect([2, 3].map((level) => powersGroupOf(klass({ fromLevel: 3 }), level, {})?.size ?? null)).toEqual([null, 2]);
   });
 
+  // Purpose (#2332): a class that gets its first power at creation (rolled, given or picked there) has powers from level
+  // 1, though its picks start at level 2. An empty `firstSpells` gives none, and the class's `fromLevel` still holds.
+  it('from creation, where the class gets its first power there', () => {
+    const at1 = (firstSpells: unknown, casting: Record<string, unknown> = {}) => powersGroupOf(klass({ firstSpells, ...casting }), 1, {});
+    for (const first of [{ rollTable: 'first-knack' }, { rollTable: ['first-knack'] }, { given: ['call-the-eels'] }, { choose: 1 }]) expect(at1(first), JSON.stringify(first)).toMatchObject({ level: 1, ready: 'always' });
+    for (const none of [undefined, {}, { given: [], note: 'None yet.' }, { choose: 0 }, { choose: 0.5 }, { rollTable: [] }]) expect(at1(none), JSON.stringify(none)).toBeNull();
+    expect(at1({ rollTable: 'first-knack' }, { fromLevel: 2 })).toBeNull();
+  });
+
   // Purpose: picks that are prepared each day (`memorise` a number) are ready spells, not powers.
   it('not where the picks are prepared each day', () => {
     expect(powersGroupOf(klass({ known: { ...known, memorise: 2 } }), 2, {})).toBeNull();
@@ -54,6 +63,16 @@ describe('the powers a character holds', () => {
     expect(held.book).toEqual(['call-the-eels', 'read-the-mud', 'reed-breath']);
     expect([...held.limits!]).toEqual([['call-the-eels', { times: 2, per: 'day' }], ['read-the-mud', null], ['reed-breath', { times: 1, per: 'rest' }]]);
     expect(powersOf(from(1), ['call-the-eels'])).toBeNull();
+  });
+
+  // Purpose (#2332): a power rolled at creation is held at level 1 with its limit, and a rest gives back its use. Before
+  // the roll is there, the character has the group with nothing in it, so the tab says "Nothing ready".
+  it('the one rolled at creation, at level 1', () => {
+    const rolled = from(1, { klass: klass({ firstSpells: { rollTable: 'first-knack' } }) });
+    expect(powersOf(rolled, [])!.book).toEqual([]);
+    const held = powersOf(rolled, ['call-the-eels'])!;
+    expect([held.book, [...held.limits!]]).toEqual([['call-the-eels'], [['call-the-eels', { times: 2, per: 'day' }]]]);
+    expect(spentPowers(rolled, { '1:call-the-eels': 1 }).map((p) => p.name)).toEqual(['Call the eels']);
   });
 
   // Purpose: a power whose first use is at a later level does not show before it, and then has its level's uses.

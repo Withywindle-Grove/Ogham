@@ -69,6 +69,8 @@ export interface MethodNow {
   current: string;
   modes: readonly Mode[];
   methods: readonly Pick<Mode, 'id' | 'name'>[];
+  /** The campaign's rules aren't read yet, so `modes` are the app's plain ones. */
+  rulesUnread?: true;
 }
 
 /** A crossing's change, as the step and the move need it: the method's id and name, and the Area that plays it. */

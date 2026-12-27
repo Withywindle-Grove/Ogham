@@ -11,7 +11,7 @@ import { FALLBACK_MODES, pointToPoint } from './modes.ts';
 import { wayMoveOf } from './moveOnRows.ts';
 import { loadReadablePlaceEntry } from './placePlay.ts';
 import { farEntryOf, loadMoveOnChecked } from './moveOnOpen.ts';
-import { loadMoveOn, moveBlocked, openRoutes, moveTime, SPLIT_PARTY_WORDS, stepUnitHere, stepUnitOfWays, waysFrom, type MoveOnRead } from './moveOnWays.ts';
+import { hasWayOn, loadMoveOn, moveBlocked, openRoutes, moveTime, SPLIT_PARTY_WORDS, stepUnitHere, stepUnitOfWays, waysFrom, type MoveOnRead } from './moveOnWays.ts';
 import { travelRowsOf } from './travelRows.ts';
 
 const route = (id: string, from: string, to: string, extra: Partial<Route> = {}): Route => ({ id, from, to, hidden: false, oneWay: false, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }], ...extra });
@@ -401,6 +401,30 @@ describe('the GM’s read', () => {
     expect(await towerWords()).toBe('10 minutes');
     opened.undone = true;
     expect(await towerWords()).toMatch(/^not open/);
+  });
+
+  // Purpose (#2296): before an expedition starts, a place has a way on where Travel would list one from it: also a way with
+  // no time and one hidden from the players, and for a place the campaign has not made yet; not a one-way link that leads
+  // here, not a way that waits for the GM, and nothing is said where the ways can't be read.
+  it('knows whether a place the party is not at has a way on', async () => {
+    const t = await mere();
+    const db = t.world.db as unknown as Db;
+    const from = (entryId: string, placeId: string | null = null, on: Db = db) => hasWayOn(on, t.campaign, { packId: 'pack-mere', entryId, placeId });
+    expect(await from('jetty', 'place-jetty')).toBe(true);
+    expect(await from('cave')).toBe(true);
+    expect(await from('tower')).toBe(true);
+    expect(await from('weir')).toBe(false);
+    const add = (id: string, data: Record<string, unknown>) => t.world.tables.library_entries.push({ id: `entry-route-${id}`, pack_id: 'pack-mere', kind: 'route', pack_entry_id: id, name: id, data: { id, ...data } });
+    add('islet-weir', { from: 'islet', to: 'weir', oneWay: true });
+    expect(await from('weir')).toBe(false);
+    add('weir-tower', { from: 'weir', to: 'tower', onlyAfter: {} });
+    expect(await from('weir')).toBe(false);
+    add('weir-cave', { from: 'weir', to: 'cave' });
+    expect(await from('weir')).toBe(true);
+    const noAnswer: Record<string, unknown> = { then: (done: (value: unknown) => void) => done({ data: null, error: { message: 'no answer' } }) };
+    for (const step of ['select', 'eq']) noAnswer[step] = () => noAnswer;
+    const failing = new Proxy(t.world.db, { get: (of, key) => (key === 'from' ? (table: string) => (table === 'way_states' ? noAnswer : of.from(table as never)) : Reflect.get(of, key)) }) as unknown as Db;
+    expect(await from('weir', null, failing)).toBeNull();
   });
 
   // Purpose: the read counts the party's groups, so Move on knows the party is split before it sends anything. A group

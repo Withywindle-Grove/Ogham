@@ -26,8 +26,8 @@
 //      the owner did not change.
 //  14. Keyboard focus (audit fix 3): a door on the Players row puts focus on the view's heading, the character's name;
 //      Enter on a row's ⋯ puts it on the menu's first item, and Escape puts it back on ⋯.
-//  15. In the GM's view of a player's Scene the "Recently" log lines are left out (⚑ 52, ruled 2026-11-24); the view of
-//      the GM's own character keeps them, as his own Scene does.
+//  15. The GM's view of a Scene shows no "Recently" log lines: not a player's (⚑ 52, ruled 2026-11-24), nor his own
+//      character's (#2312: they left every Scene).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { currentTab, openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -375,11 +375,13 @@ describe('keyboard focus in the view (audit fix 3)', () => {
 });
 
 describe("the view's Scene (⚑ 52)", () => {
-  it("leaves out the Recently log lines in the view of a player's Scene; the view of the GM's own character keeps them", async () => {
+  it("shows no Recently log lines in the view of the GM's own character's Scene, nor of a player's", async () => {
     world.addCharacter(campaign, 'Ash');
     const user = await openPlayers();
     await user.click(screen.getByRole('button', { name: "Open Ash’s scene" }));
-    expect(await screen.findByRole('region', { name: 'Recently' })).toBeTruthy();
+    expect(await currentTab(user)).toBe('Scene');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('region', { name: 'Recently' })).toBeNull();
     await user.click(screen.getByRole('button', { name: '‹ Players' }));
     await user.click(await screen.findByRole('button', { name: "Open Wren’s scene" }));
     expect(await currentTab(user)).toBe('Scene');

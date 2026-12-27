@@ -1,11 +1,16 @@
 // Tests for the function-lineage check (scripts/check-function-lineage.mjs, rvw-7).
-import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkLineage, checkMirrors, readMarkers, readMigrations, readSources } from './check-function-lineage.mjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { checkLineage, checkMirrors, readMarkers, readMigrations, readSources, run } from './check-function-lineage.mjs';
+import { withoutGitVariables } from './git-test-env.mjs';
 
 const CUT = '20260101000000_cutoff.sql';
 const OLD = '20250101000000_old.sql';
+const NEW = '20260201000000_new.sql';
 const def = (fn) => `create or replace function ${fn}(a int) returns int as $$ select 1 $$ language sql;\n`;
 const f = (name, sql) => ({ name, sql });
 
@@ -34,7 +39,7 @@ describe('the function-lineage check', () => {
     expect(msg).toContain(`newest version is in ${mid}`);
   });
 
-  it('needs a marker for each watched function when a migration defines two', () => {
+  it('needs a marker for each function when a migration defines two', () => {
     const both = def('private.undo_body') + def('public.undo_request');
     const files = [f(OLD, both), f('20260201000000_new.sql', '-- builds on: private.undo_body from ' + OLD + '\n' + both)];
     const problems = checkLineage(files, CUT);
@@ -47,14 +52,230 @@ describe('the function-lineage check', () => {
     expect(checkLineage(files, CUT)).toEqual([]);
   });
 
-  it('needs nothing for a function that is not watched, or a near-miss name', () => {
-    const files = [f(OLD, def('public.other_fn') + def('public.undo_request_said')), f('20260201000000_new.sql', def('public.other_fn') + def('public.undo_request_said'))];
+  // Purpose: every function in public and private is watched, not a list of four; the message gives the line to add.
+  it('fails for any function replaced without the marker, and gives the line to add', () => {
+    const files = [f(OLD, def('public.lantern_words')), f(NEW, def('public.lantern_words'))];
+    const problems = checkLineage(files, CUT);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(`add the line "-- builds on: public.lantern_words from ${OLD}"`);
+  });
+
+  // Purpose: a function made for the first time has no earlier version to name, also when its name starts like another's.
+  it('needs nothing for a first definition, or a name that only starts the same', () => {
+    const files = [f(OLD, def('private.lantern_words')), f(NEW, def('private.lantern_words_said') + def('public.lantern_words'))];
     expect(checkLineage(files, CUT)).toEqual([]);
+  });
+
+  // Purpose: the four functions watched from the start keep their older cut-off, so their files after it stay checked.
+  it('still checks the first four functions between the old cut-off and the new one', () => {
+    const mid = '20261201000000_mid.sql';
+    const files = [f(OLD, def('private.undo_body') + def('private.lantern_words')), f(mid, def('private.undo_body') + def('private.lantern_words'))];
+    const problems = checkLineage(files);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(`${mid} rewrites private.undo_body`);
+  });
+
+  // Purpose: two forms of one function are two functions: each marker names its form, and its own newest file.
+  it('tells two forms of one function apart', () => {
+    const mid = '20250601000000_mid.sql';
+    const one = 'create function private.lantern_words(campaign uuid) returns int as $$ select 1 $$ language sql;\n';
+    const two = "create or replace function private.lantern_words(campaign uuid, words text default 'a, b)') returns int as $$ select 1 $$ language sql;\n";
+    const lines = (a, b) => `-- builds on: private.lantern_words(uuid) from ${a}\n-- builds on: private.lantern_words(uuid, text) from ${b}\n`;
+    const old = [f(OLD, one + two), f(mid, two)];
+    expect(checkLineage([...old, f(NEW, lines(OLD, mid) + one + two)], CUT)).toEqual([]);
+    const [wrong, ...rest] = checkLineage([...old, f(NEW, lines(OLD, OLD) + one + two)], CUT);
+    expect(rest).toEqual([]);
+    expect(wrong).toContain(`"-- builds on: private.lantern_words(uuid, text) from ${mid}"`);
+    const [bare] = checkLineage([...old, f(NEW, `-- builds on: private.lantern_words from ${mid}\n${two}`)], CUT);
+    expect(bare).toContain('does not say which form');
+  });
+
+  // Purpose: a new form beside a form that stays is a first definition: it replaces nothing.
+  it('needs nothing for a second form made beside the first', () => {
+    const files = [f(OLD, def('private.lantern_words')), f(NEW, 'create function private.lantern_words(a int, b text) returns int as $$ select 1 $$ language sql;')];
+    expect(checkLineage(files, CUT)).toEqual([]);
+  });
+
+  // Purpose: one form written two ways (names, defaults, sizes, "out" arguments, other spellings of a type) is one
+  // form, so a copy cannot pass as a first definition.
+  it('reads one form through other spellings of its arguments', () => {
+    const first = 'create function private.lantern_words(a int4, b timestamp with time zone, c varchar(20)[], row_at public.actors) returns int';
+    const again = 'CREATE OR REPLACE FUNCTION private.lantern_words(\n  in x integer = 3, -- the count, of oil\n  y timestamptz default now(), z character varying[], actors, out n int) returns int';
+    const [msg] = checkLineage([f(OLD, first), f(NEW, again)], CUT);
+    expect(msg).toContain(`newest version is in ${OLD}`);
+  });
+
+  // Purpose: a function dropped and made again counts as replaced, in one file or two, and also when its arguments
+  // change: a copy with one more argument can lose a fix the same way.
+  it('needs the marker when a function is dropped and made again', () => {
+    const more = 'create function private.lantern_words(a int, b text) returns int as $$ select 1 $$ language sql;\n';
+    const drop = 'drop function if exists public.other_words(uuid), private.lantern_words(int);\n';
+    const start = f(OLD, def('private.lantern_words'));
+    const line = `-- builds on: private.lantern_words from ${OLD}\n`;
+    for (const made of [def('private.lantern_words'), more]) {
+      expect(checkLineage([start, f(NEW, drop + made)], CUT), made).toHaveLength(1);
+      expect(checkLineage([start, f(NEW, line + drop + made)], CUT), made).toEqual([]);
+      const apart = [start, f('20250601000000_drop.sql', 'drop function private.lantern_words;')];
+      expect(checkLineage([...apart, f(NEW, made)], CUT), made).toHaveLength(1);
+      expect(checkLineage([...apart, f(NEW, line + made)], CUT), made).toEqual([]);
+    }
+  });
+
+  // Purpose: quotes round a name change nothing, in the function and in the marker.
+  it('reads quoted and unquoted names as one', () => {
+    const files = (line) => [f(OLD, def('private.lantern_words')), f(NEW, line + def('"private"."lantern_words"'))];
+    expect(checkLineage(files(''), CUT)).toHaveLength(1);
+    expect(checkLineage(files(`-- builds on: private.lantern_words from ${OLD}\n`), CUT)).toEqual([]);
+    expect(checkLineage(files(`-- builds on: "private"."lantern_words" from ${OLD}\n`), CUT)).toEqual([]);
+  });
+
+  // Purpose: a comment is no definition, and quoted text that looks like a comment's start hides none.
+  it('reads past comments, and past quoted text that looks like one', () => {
+    const start = f(OLD, def('private.lantern_words'));
+    const inComments = '-- create function private.lantern_words(a int)\n/* drop function private.lantern_words(int); */ select 1;\n';
+    expect(checkLineage([start, f(NEW, inComments)], CUT)).toEqual([]);
+    expect(checkLineage([start, f(NEW, "select 'image/*';\n" + def('private.lantern_words') + "select '*/';\n")], CUT)).toHaveLength(1);
+  });
+
+  // Purpose: the town branch's fault. A file main does not have, stamped before a file of main's that replaces the
+  // same function, would lose to it or undo it: it fails whatever its stamp, and main's own file is not blamed.
+  it('fails a file main does not have when a later file of main replaces the same function', () => {
+    const late = '20250601000000_late.sql';
+    const newer = (sql) => [f(OLD, def('private.lantern_words')), f(late, `-- builds on: private.lantern_words from ${OLD}\n${def('private.lantern_words')}`), f(NEW, sql)];
+    const onMain = new Set([OLD, NEW]);
+    for (const sql of [`-- builds on: private.lantern_words from ${OLD}\n${def('private.lantern_words')}`, 'drop function private.lantern_words(int);']) {
+      const problems = checkLineage(newer(sql), CUT, onMain);
+      expect(problems, sql).toHaveLength(1);
+      expect(problems[0]).toContain(`${late} rewrites private.lantern_words, but ${NEW}, already on main`);
+    }
+    // Main's file was built on the late one: nothing is lost.
+    expect(checkLineage(newer(`-- builds on: private.lantern_words from ${late}\n${def('private.lantern_words')}`), CUT, onMain)).toEqual([]);
+  });
+
+  // Purpose: a file that reached the test project is never renamed, so a new migration rebuilt on main's version clears
+  // the alarm; one that names another file does not.
+  it('lets a new migration built on main\'s version put an overruled file right', () => {
+    const late = '20250601000000_late.sql';
+    const forward = (from) => f('20260301000000_forward.sql', `-- builds on: private.lantern_words from ${from}\n${def('private.lantern_words')}`);
+    const files = [f(OLD, def('private.lantern_words')), f(late, def('private.lantern_words')), f(NEW, `-- builds on: private.lantern_words from ${OLD}\n${def('private.lantern_words')}`)];
+    const onMain = new Set([OLD, NEW]);
+    expect(checkLineage([...files, forward(NEW)], CUT, onMain)).toEqual([]);
+    expect(checkLineage([...files, forward(OLD)], CUT, onMain)).toHaveLength(2);
+    expect(checkLineage(files, CUT, onMain)[0]).toContain(`in a new migration with the line "-- builds on: private.lantern_words from ${NEW}"`);
+  });
+
+  // Purpose: main and a branch both change a function's arguments from the same old version: the branch's file loses
+  // main's fix, though the form it drops is gone already. The same when it makes that dropped form again.
+  it('fails a form built on a version an earlier file already dropped, and names the newest of any form', () => {
+    const wide = (type) => `create function private.lantern_words(a int, b ${type}) returns int as $$ select 1 $$ language sql;\n`;
+    const drop = 'drop function if exists private.lantern_words(int);\n';
+    const start = [f(OLD, def('private.lantern_words')), f('20250601000000_mid.sql', drop + wide('text'))];
+    for (const sql of [drop + wide('jsonb'), def('private.lantern_words')]) {
+      const [msg, ...rest] = checkLineage([...start, f(NEW, `-- builds on: private.lantern_words(int) from ${OLD}\n${sql}`)], CUT);
+      expect(rest, sql).toEqual([]);
+      expect(msg, sql).toContain('newest version is in 20250601000000_mid.sql');
+    }
+  });
+
+  // Purpose: a form that is still there is replaced by itself, not by another form the same file drops; and of two
+  // dropped forms the newer one counts.
+  it('picks the form that is replaced: the same one first, else the newest one dropped', () => {
+    const mid = '20250601000000_mid.sql';
+    const form = (args) => `create or replace function private.lantern_words(${args}) returns int as $$ select 1 $$ language sql;\n`;
+    const start = [f(OLD, form('a int') + form('a text')), f(mid, form('a text'))];
+    const same = '-- builds on: private.lantern_words(int) from ' + OLD + '\ndrop function private.lantern_words(text);\n' + form('a int');
+    expect(checkLineage([...start, f(NEW, same)], CUT)).toEqual([]);
+    const [msg] = checkLineage([...start, f(NEW, 'drop function private.lantern_words(int), private.lantern_words(text);\n' + form('a uuid'))], CUT);
+    expect(msg).toContain(`newest version is in ${mid}`);
+  });
+
+  // Purpose: a marker that names the form is read before one that names none.
+  it('reads the marker that names the form first', () => {
+    const mid = '20250601000000_mid.sql';
+    const files = (named, bare) => [f(OLD, def('private.lantern_words')), f(mid, def('private.lantern_words')),
+      f(NEW, `-- builds on: private.lantern_words from ${bare}\n-- builds on: private.lantern_words(int) from ${named}\n${def('private.lantern_words')}`)];
+    expect(checkLineage(files(mid, OLD), CUT)).toEqual([]);
+    expect(checkLineage(files(OLD, mid), CUT)).toHaveLength(1);
+  });
+
+  // Purpose: a name with no schema is one in public, so it is no way past the check.
+  it('reads a name with no schema as one in public', () => {
+    const [msg] = checkLineage([f(OLD, def('public.lantern_words')), f(NEW, def('lantern_words'))], CUT);
+    expect(msg).toContain('rewrites public.lantern_words');
+  });
+
+  // Purpose: a file already on main looks new when origin/main was not fetched: the message says how to find out,
+  // before it asks for a line in a file nobody may edit.
+  it('says to fetch main first, for a file checked only because main lacks it', () => {
+    const late = '20250601000000_late.sql';
+    const [msg] = checkLineage([f(OLD, def('private.lantern_words')), f(late, def('private.lantern_words'))], CUT, new Set([OLD]));
+    expect(msg).toContain('git fetch origin main');
+  });
+
+  // Purpose: a file main does not have needs its marker also when its stamp is before the cut-off.
+  it('checks a file main does not have, though its stamp is before the cut-off', () => {
+    const late = '20250601000000_late.sql';
+    const files = [f(OLD, def('private.lantern_words')), f(late, def('private.lantern_words'))];
+    expect(checkLineage(files, CUT)).toEqual([]);
+    expect(checkLineage(files, CUT, new Set([OLD, late]))).toEqual([]);
+    const [msg] = checkLineage(files, CUT, new Set([OLD]));
+    expect(msg).toContain(`${late} rewrites private.lantern_words but has no "-- builds on:" marker`);
   });
 
   it('the real migrations pass', () => {
     const dir = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'supabase', 'migrations');
     expect(checkLineage(readMigrations(dir))).toEqual([]);
+  });
+});
+
+describe('the run on a repository', () => {
+  const env = withoutGitVariables(process.env, {
+    GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.invalid', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.invalid',
+  });
+  const late = '20250601000000_late.sql';
+  let repo;
+  const git = (...args) => execFileSync('git', args, { cwd: repo, env });
+  const write = (name, sql) => writeFileSync(join(repo, 'supabase/migrations', name), sql);
+  const result = () => {
+    const said = [];
+    const code = run({ cwd: repo, log: (line) => said.push(line), error: (line) => said.push(line) });
+    return { code, said: said.join('\n') };
+  };
+
+  // Main holds one migration; the working tree has one more, stamped before the cut-off, with no marker.
+  beforeEach(() => {
+    repo = mkdtempSync(join(tmpdir(), 'function-lineage-'));
+    mkdirSync(join(repo, 'supabase/migrations'), { recursive: true });
+    mkdirSync(join(repo, 'src/testing'), { recursive: true });
+    write(OLD, def('private.lantern_words'));
+    git('init', '-q', '-b', 'main');
+    git('add', '.');
+    git('commit', '-q', '-m', 'main');
+    write(late, def('private.lantern_words'));
+  });
+  afterEach(() => rmSync(repo, { recursive: true, force: true }));
+
+  // Purpose: main is read from origin/main on a person's machine, and from the check's own ref on GitHub.
+  it.each(['refs/remotes/origin/main', 'refs/lineage/main'])('checks a file %s lacks, whatever its stamp', (ref) => {
+    git('update-ref', ref, 'HEAD');
+    const { code, said } = result();
+    expect(code).toBe(1);
+    expect(said).toContain(`${late} rewrites private.lantern_words`);
+  });
+
+  // Purpose: with no main to read, the check says what it leaves out and passes.
+  it('says so when there is no main to compare with', () => {
+    const { code, said } = result();
+    expect(code).toBe(0);
+    expect(said).toContain('no origin/main here');
+  });
+
+  // Purpose: the ref the check reads on GitHub is the one the static part of check.yml fetches, before the check runs.
+  it('has its ref fetched by check.yml before the static part runs', () => {
+    const workflow = readFileSync(fileURLToPath(new URL('../.github/workflows/check.yml', import.meta.url)), 'utf8');
+    const fetched = workflow.indexOf('origin +refs/heads/main:refs/lineage/main');
+    expect(fetched).toBeGreaterThan(-1);
+    expect(fetched).toBeLessThan(workflow.indexOf('- run: ${{ matrix.run }}'));
   });
 });
 
