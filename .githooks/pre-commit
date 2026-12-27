@@ -9,7 +9,8 @@
 #    After a full check (or a known tree), the tree is recorded, and commit-msg adds the trailer.
 #    A trial on three loops' ticket branches, in the cloud only (scripts/github-check.mjs names the loops and is the
 #    switch; docs/testing.md, The GitHub check trial): the quick check runs here, and the full check is a GitHub run on
-#    the pushed commit. Such a commit gets no trailer; a merge of it whose tree is its own skips the full check only
+#    the pushed commit. It refuses first when the folder differs from what is staged (scripts/staged-only.mjs, #1927).
+#    Such a commit gets no trailer; a merge of it whose tree is its own skips the full check only
 #    when that exact commit's GitHub run is green.
 # Between them, on a fix- branch: a commit that adds a test without .fails and changes src/ is refused
 # (scripts/guard-fix-commit.mjs; the failing test lands first, bq-6).
@@ -39,6 +40,9 @@ elif node scripts/checked-tree.mjs known || node scripts/github-check.mjs known;
   unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES
 elif node scripts/github-check.mjs quick; then
   CHECKED_TREE=
+  # The quick check reads the folder, so what is not in the commit must not be there (#1927). Before the unset below:
+  # GIT_INDEX_FILE names the index being committed.
+  node scripts/staged-only.mjs || { echo "Nothing was committed: the folder and the commit differ, see above."; exit 1; }
   # scripts/check-slot.sh repeats this line at the end of the run.
   echo "No Checked-tree trailer for this commit: it gets the quick check only (the GitHub check trial). Push it, then start its full check on GitHub (docs/testing.md, The GitHub check trial)."
   unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES

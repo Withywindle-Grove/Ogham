@@ -3,8 +3,9 @@
 // (committed, staged, unstaged and new), group by group under a 4 GB heap as `npm run lint` (scripts/lint.mjs); the changed test files and the test files that import a changed file
 // directly, with no time budget (but a changed file that more than 40 test files import directly, such as
 // src/testing/fakeDb.ts, gives its importers to the budgeted step instead: about 400 took 28 minutes; retro of
-// encounter loop B, finding 5); then `vitest related` on the changed source and test files, on one worker and
-// within a time budget (OGHAM_QUICK_TEST_SECS, default 150): a change to a widely used file can pull in hundreds of
+// encounter loop B, finding 5); then the tests that scan the code by a pattern, which import nothing they read, so no
+// import finds them (#2232: they alone made 10 of 28 red code checks on GitHub); then `vitest related` on the changed
+// source and test files, on one worker and within a time budget (OGHAM_QUICK_TEST_SECS, default 150): a change to a widely used file can pull in hundreds of
 // test files, and those are left to the full check. It runs outside the check slot, so it can run while a full check
 // holds it (docs/testing.md, "The quick check"; docs/09-decisions-log.md, [process], 27 Nov). It is not the full
 // check: commit through the hook. It lists the database tests that import a changed file: it runs none of them,
@@ -182,6 +183,16 @@ export function verdict({ tests, secs, done, missed = null, budget = 150, unstar
   return `check:quick: passed in part in ${secs} s (${done}): ${count}${more} (the ${budget} s budget ran out). The full check runs them.`;
 }
 
+/** A test that reads the code by a pattern: it finds its files itself, so a new one needs no list. */
+const SCANS = /\bimport\.meta\.glob\b|\breaddirSync\b|\bglobSync\b|\bls-files\b/;
+/** Tests that read a fixed file, or start a script that scans: no pattern in their text says so. */
+export const SCANS_BY_NAME = ['src/ui/sheetFit.test.ts', 'scripts/layout-hidden-names.test.mjs'];
+
+/** The unit test files in `tests` ({ path, text }) that scan the code, whatever changed. Returns their paths, sorted. */
+export function scanTests(tests) {
+  return tests.filter(({ path, text }) => SCANS.test(text) || SCANS_BY_NAME.includes(path)).map(({ path }) => path).sort();
+}
+
 /** The code files under `dir` whose repo-relative path matches `keep`, with their text. */
 function filesWithText(dir, keep) {
   if (!existsSync(dir)) return [];
@@ -301,6 +312,10 @@ async function main({ merge = false } = {}) {
   for (const { part, name } of inParts(directName, direct, pathChars(limit, directArgs))) {
     if (!step(name, 'npx', [...directArgs, ...part])) fail('the tests that import a changed file');
   }
+  const scans = scanTests(unitTests).filter((path) => !direct.includes(path));
+  for (const { part, name } of inParts(`tests that scan the code (${scans.length} files, no time limit)`, scans, pathChars(limit, directArgs))) {
+    if (!step(name, 'npx', [...directArgs, ...part])) fail('the tests that scan the code');
+  }
   let tests = 'passed';
   let missed = null;
   let unstarted = 0;
@@ -312,9 +327,10 @@ async function main({ merge = false } = {}) {
     // named on the command line replaces them all, so each is named again; relative, as the config names its own, so a
     // folder with a space in its path does not split the argument under Windows' shell.
     const reporters = [...vitestDefaults.reporters, './scripts/slow-tests.mjs', './scripts/check-quick-reporter.mjs'];
-    // The tests already run are left out; when their list alone would fill half a command line, they run again instead.
-    const excluded = direct.map((path) => `**/${path}`);
-    const skip = excluded.join(' ').length > limit / 2 ? [] : excluded.flatMap((pattern) => ['--exclude', pattern]);
+    // The tests already run are left out, as many as fill half a command line; the rest of them run again.
+    const excluded = [...direct, ...scans].map((path) => `**/${path}`);
+    const [fits = []] = chunkPaths(excluded, limit / 2);
+    const skip = fits.flatMap((pattern) => ['--exclude', pattern]);
     const fixed = ['vitest', 'related', '--run', '--maxWorkers=1', '--passWithNoTests', ...reporters.map((r) => `--reporter=${r}`), ...skip];
     const parts = inParts(`the other tests related to ${related.length} changed files`, related, pathChars(limit, fixed));
     const testsStarted = Date.now();
@@ -344,7 +360,7 @@ async function main({ merge = false } = {}) {
   }
   const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
   const wideWords = deferred > 0 ? `, ${plural(deferred, 'test file')} of ${plural(wide.length, 'widely imported file')} left to the budgeted step` : '';
-  const done = `types, lint on ${lint.length} files, ${direct.length} test files that import a changed file${wideWords}, tests related to ${related.length} files`;
+  const done = `types, lint on ${lint.length} files, ${direct.length} test files that import a changed file${wideWords}, ${scans.length} that scan the code, tests related to ${related.length} files`;
   console.log(`\n${verdict({ tests, secs: secs(), done, missed, budget, unstarted })}`);
 }
 
