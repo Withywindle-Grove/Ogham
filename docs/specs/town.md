@@ -1,10 +1,10 @@
 ---
-status: APPROVED by Francis 2026-12-27 01:08 UTC (card). Added after his yes, from the drawings that came later: Rest here and the full day of rest, M131 to M137, and three readings (a deposit's own day, both healings, spells in a town). Their pictures still need his yes (Open places). No ticket is filed yet
+status: APPROVED by Francis 2026-12-27 01:08 UTC (card). Added after his yes, from the drawings that came later: Rest here and the full day of rest, M131 to M137, and three readings (a deposit's own day, both healings, spells in a town). He has approved their pictures since, but for M137 (Open places). No ticket is filed yet
 loop: the town
 parent: #2238
 replaces: `docs/specs/town-settlement.md` (parent #1136), whole. Nothing is built from that file any more
-rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-38). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
-mockups: the approved pictures M27 to M109, tablet, light. M110 to M137 are drawn; Francis has approved only M128 of them (2026-12-27 01:16 UTC; Open places). They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
+rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-40). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
+mockups: the approved pictures M27 to M109, tablet, light. Of M110 to M137, Francis has approved M124 to M136 (2026-12-27, 01:16 to 01:41 UTC); M110 to M123 and M137 are drawn and wait for his yes (Open places). They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
 base: `main` once the Player, Pack and Magic tabs are on it (PR 2193, branch `pack-tab`). Where this spec names a file, it names the `pack-tab` version at de9ce353e
 order: the three tabs go live; then the architecture review; then this build. The review may move code, so behaviour comes first here, and files stand only in "What is built today" and "What stays of the paused branch"
 migrations: eight, MT1 to MT8 below. Each is tested on a local database and takes its stamp from the coordinator. None drops, renames or deletes data
@@ -239,7 +239,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - A service row (M77) has the price, its unit, and Pay. Pay takes the coins at once, with Undo. A tap on the name opens its words. Ask for another service works as Ask for another item.
 - **On an item** (M78): Pay first asks which item. The item leaves the pack and stays at the place. It keeps its owner, its state and what is hidden about it. Its weight does not count while it is there.
 - The GM gets a notice with the player, the service and the item. It opens M134: the book's words, the days, the answer in the GM's own words, Save. The answer can come later. Not available gives back the coins and the item.
-- The item then stands first in that service's list for its owner: "Waiting for the GM", then "Ready day 17" (M131), then "Ready" and Collect (M132). Collect opens M133: the answer, if there is one, and Collect. The item goes back in the pack and keeps the answer with it, with Undo. The player cannot read the answer before that.
+- The item then stands first in that service's list for its owner: "Waiting for the GM", then "Ready day 17" (M131), then "Ready" and Collect (M132). From the ready day on, Collect or a tap on the item's name opens M133: the answer, if there is one, and Collect. The item goes back in the pack and keeps the answer with it, with Undo. The player cannot read the answer before the ready day (twn-40).
 - A character who left the town finds the item there on the next visit.
 
 ### TWN10: the money changer (MT6)
@@ -286,6 +286,8 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 
 - Region, area, location, one column after another (M70 to M72), with a search. The circles are all picked at the start. Start with nobody picked says "Pick who goes first."
 - **Fast travel** (M73): the clock moves by the travel time, and the party stands at the place. If that is a settlement, it arrives (TWN6). Off: the expedition starts, and the place's own way of exploring leads (scn-2). Where the pack marks no way of exploring, the sheet asks for it (scn-9; M137: a row over the circles, shown once a place is picked, with Wilderness ticked at the start; it stays with Fast travel on). A player's Suggest never has the row.
+  - The row has four choices: Dungeon, Point to point, Wilderness, Waterborne (twn-39). In the code Point to point is a method of the expedition, not a way of exploring. So Start stores the method for it, as it does today for an Area that the pack marks `pointToPoint`, and stores no way: light, rest and an encounter's distance follow the place's default (ours). For the other three, Start stores the way, as today.
+  - Until point to point is designed, that choice plays as such an Area plays today (`scene-build.md`, SB10): Travel lists the ways on, a tap moves the party and the clock at once, and with no ways the sheet has "Somewhere else".
 - **A player's sheet** (M74) lists only places that player knows. Suggest sends it as the Scene's suggestions go; in a town there is no caller, so it goes to the GM.
 - Those who are not picked stay where they are and keep the town's page. The clock is one for all (ts-8). Its dawns count for them too.
 - **The GM, with an expedition open and characters in a town:** the page chooses between the groups as it does for a split party today. The town is one group there (ours). Each town's characters are one group.
@@ -303,7 +305,7 @@ The database decides; the screen never filters (hard rule 5). Each row is one re
 | L5 | "You know of no shops here." | If there are none, or if they are hidden | A town with none and a town with a hidden one give the same answer, byte for byte |
 | L6 | A shop that is open to them: its open makes, items, stock as in or out, prices | A hidden make; the chance; the share before Sell; "the GM changed this" | A hidden make: no chip, item, price or order names it, for a player at the counter |
 | L7 | An item's details, as the pack shows it to players | A magic or cursed item's own facts and true name | An unidentified ring in Sell, in "which item" and among the items left behind: only its face |
-| L8 | Their own asks, offers, orders, purchases, sales, services and items left | The GM's answer on an item before it is collected. Another player's: no count, no line, no notice, no "sold out by Wenna" | Wenna buys, asks, orders and sells: Briar's Scene, log, notices and store hold nothing of it |
+| L8 | Their own asks, offers, orders, purchases, sales, services and items left | The GM's answer on an item before its ready day. Another player's: no count, no line, no notice, no "sold out by Wenna" | Wenna buys, asks, orders and sells: Briar's Scene, log, notices and store hold nothing of it |
 | L9 | Their own stored coins, lifestyle, room, rest and what is owed | Another character's, but for the room they share | Wenna stores 40 coins: no read of Briar's names a sum, a day or a place |
 | L10 | In a room they share: who else is in it and who paid | Who sleeps in any other room | Three rooms taken: Briar reads the circles of one |
 | L11 | On arrival: the town's name for players, the date, the art; the region if it is known | The town's words, its places, its size as a number, a map used as art | A town with a players' name: the arrival never sends its own name. No arrival is sent before the party is there |
@@ -372,10 +374,10 @@ The unmerged branches `stl6-settlement-tiles` and `stl9-character-time` go whole
 
 All of them are now drawn: private notes repository, `scratch/settlement-review/SCREENS-3.md`, with the pictures in `model-town/screens-3/`. They hold a published book's words, so they never come here.
 
-- **OPEN: M110 to M137, tablet: drawn, and not yet approved by Francis, but for M128 (approved 2026-12-27 01:16 UTC).** He sees them one at a time. No such screen is built before his yes. A ticket for one says so.
+- **OPEN: M110 to M123 and M137, tablet: drawn, not yet approved by Francis.** He sees them one at a time. M124 to M136 are approved (2026-12-27, 01:16 to 01:41 UTC). No such screen is built before his yes. A ticket for one says so.
   - M110 to M123: empty, loading, not read, offline, and refused.
-  - M124 to M129: the full day of rest.
-  - M130: Who. M131 to M134: an item left at a service. M135, M136: Deposit and Withdraw. M137: the way of exploring.
+  - M137: the way of exploring, drawn again with four choices (twn-39).
+  - Approved: M124 to M129, the full day of rest; M130, Who; M131 to M134, an item left at a service; M135 and M136, Deposit and Withdraw.
 - **Settled: what ends a full day of rest.** Only the GM (twn-37; Francis, 2026-12-27).
 - **Settled: the phone.** Claude decided the layouts; SCREENS-3.md, part 4, lists the choices to check at sitting C.
 - **Settled: the dark theme.** It is the app's own. Words on the accent use `--on-accent`. The choice Now or Later (M43, M52) takes the selected fill, not black.
