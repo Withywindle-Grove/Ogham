@@ -1,5 +1,6 @@
 #!/bin/bash
-# Tome: Ogham's safety rules for cloud sessions (rec 3, 7 Dec 2026). v5.
+# Tome: Ogham's safety rules for cloud sessions (rec 3, 7 Dec 2026). v6.
+# v6 (27 Dec 2026, #2294): adds guard-stop-slot.mjs, a Stop hook: a turn does not end while a run it started is in the check slot.
 # v5 (19 Dec 2026, retro of the takeover, 11 Dec 2026, finding 1): the checks of the script below, now on top of v4.
 # v4 (16 Dec 2026, retro of Magic 9a, finding 2): adds guard-slot-background.mjs, which blocks a commit or merge through
 # scripts/check-slot.sh in a foreground Bash call.
@@ -42,6 +43,9 @@ cat > "$H/.claude/settings.json" <<EOF
   "hooks": {
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": "[ -f \$CLAUDE_PROJECT_DIR/scripts/context-warn.mjs ] || $G context-warn.mjs" }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "[ -f \$CLAUDE_PROJECT_DIR/scripts/guard-stop-slot.mjs ] || $G guard-stop-slot.mjs", "timeout": 10 }] }
     ],
     "PreToolUse": [
       { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$G guard-db-push.mjs" }] },

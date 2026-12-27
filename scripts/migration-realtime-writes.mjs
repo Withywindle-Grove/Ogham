@@ -135,7 +135,7 @@ export function fileProblems(file, text, tables) {
 }
 
 /** Whether the ref exists in the repository at cwd. */
-function hasRef(ref, cwd) {
+export function hasRef(ref, cwd) {
   try {
     git(['rev-parse', '--verify', '--quiet', ref], cwd);
     return true;

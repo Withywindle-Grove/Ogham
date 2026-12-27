@@ -14,17 +14,30 @@
 // heading that names a frame id no ⚑ or Open flags line names (retro of the Scene loop, finding 3). And a "Screens
 // affected" line that screens:affected marked as adding what a tap shows (a tip, a toast, a glow) but that says "no
 // visible change": a state a tap opens is a visible change (retro of the level-up loop, finding 1).
+// And under an "Undrawn lines" heading (the list of `npm run layout:undrawn`) an answer that is neither
+// "drawn: <picture>" nor "not visible: <reason>" (#2291; retro of the Magic, Player and Pack tabs, finding 2: "a unit
+// test covers it" passed, and six states a person can see had no picture).
+// Two checks read the folder the command runs in, not only the text, so pr-text:post does not run them: a ticket's
+// status with no "Undrawn lines" section on a branch that changes a .tsx file under src/ (#2291), and a name on the
+// "Gallery pictures expected to change:" line with no approved picture (#2295: scripts/ci-redraws.mjs refuses the whole
+// redraw for it, after a labelled run of an hour).
 //
-// Usage: npm run pr-text:scan -- <file>
+// Usage: npm run pr-text:scan -- <file> [--other-branch]
+// --other-branch: the text is another branch's (the driver, before he posts a ticket's status), so the files this folder
+// changes say nothing about it and the missing section is not looked for.
 // The list is the private-names scan's own (scripts/check-names.mjs): GRIMOIRE_NAMES, else the denylist file.
 // With no list at hand, the path check still runs and a warning says the names were not checked; in a cloud session
 // (CLAUDE_CODE_REMOTE set) it fails instead, since the notes repository can be cloned beside Ogham there.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findDenylist, findNames, parseDenylist } from './check-names.mjs';
-import { ANNOUNCE_LINE } from './ci-redraws.mjs';
+import { ANNOUNCE_LINE, announcedPictures } from './ci-redraws.mjs';
+import { diffBase } from './diff-base.mjs';
 import { frameIds, isMarkedFrame, loadPages } from './frame-ids.mjs';
+import { withoutGitVariables } from './git-test-env.mjs';
+import { CANNOT_SEE, DRAWN } from './layout-undrawn.mjs';
 import { ADDS_MARK, SECTION as SCREENS_SECTION } from './screens-affected.mjs';
 
 /** What counts as a local path: a Linux home or temp folder, a Windows drive path, a Windows user folder. */
@@ -58,6 +71,11 @@ export const ADVICE = {
   'built picture name': 'post the picture under its layout-screens name (layout-screens/<the name the test gave it>.png)',
   'screen without picture': 'name the picture (layout-screens/<name>.png) or write "no visible change" (npm run screens:affected)',
   'visible change called none': 'this screen gains what a tap shows (a tip, a toast, a glow): take its picture into layout-screens/',
+  'undrawn line without answer':
+    'answer "drawn: layout-screens/<name>.png" or "not visible: <reason>"; a test is no reason, and a failed read, a refusal and an empty state are visible ("None." when layout:undrawn listed no line)',
+  'no undrawn section': 'this branch changes a .tsx file under src/: run npm run layout:undrawn and answer its list under "### Undrawn lines" ("None: <why>" when no line is yours; for another branch\'s text, add --other-branch to the scan)',
+  'picture not approved yet':
+    'a name on this line must exist in tests/layout/gallery-baselines/; a new picture is committed by hand and left off the line',
   'departure without flag': 'a departure from a frame is a ⚑ for Francis: add an Open flags (or ⚑) line naming the same frame id',
 };
 
@@ -149,6 +167,123 @@ export function findUnflaggedDepartures(text, isFrame = markedOnItsPage()) {
   return departures.filter(({ ids }) => ids.some((id) => !flagged.has(id))).map(({ line }) => ({ line, kind: 'departure without flag' }));
 }
 
+const UNDRAWN_HEADING = /\bundrawn lines\b/i;
+const DRAWN_ANSWER = /(?<![\w-])drawn\**:[\s`*"[(]*(?:[\w./-]*\/)?[\w.-]+\.(?:png|jpe?g|webp)\b/i;
+/** A reason needs words, and "a unit test covers it" is none: a test shows that a line runs, not that nobody sees it. */
+const NOT_VISIBLE_ANSWER = /\bnot visible\**:[\s*`"(]*(?!(?:(?:an?|the|its|one|another)\s+)?(?:[\w-]+\s+)?tests?\b)\w/i;
+const undrawnAnswered = (text) => DRAWN_ANSWER.test(text) || NOT_VISIBLE_ANSWER.test(text);
+/** A line pasted as layout:undrawn prints it: `<file>:<line> <text>`, or its count of moved lines. */
+const UNDRAWN_LISTED = /^\s*`?src\/\S+\.tsx:\d+|^Moved lines that never ran/;
+/** Any other line that names a changed line, and a table's row that does. */
+const UNDRAWN_NAMED = /\.tsx`?:\d+/;
+const TABLE_ROW = /^\s*\|/;
+/** The tool's own words under its list, which hold bullets and answer nothing. */
+const TOOL_WORDS = new Set(CANNOT_SEE.split('\n'));
+const NONE = /^(?:[-*+]\s+)?(?:\*\*)?none(?:[.:,(]|\s*$)/i;
+
+/**
+ * The lines under an "Undrawn lines" heading that hold no answer in one of the two forms. A bullet, a numbered item or a
+ * table's row answers for itself, a bullet's indented words included; lines pasted as the tool prints them share the
+ * next answer below them, and the tool's closing words are passed over. A section that holds no
+ * answer at all, and does not open with "None.", is reported at its heading. Returns { line, kind } entries.
+ */
+export function findUndrawnProblems(text) {
+  const hits = [];
+  let section = null;
+  const report = (line) => hits.push({ line, kind: 'undrawn line without answer' });
+  const closeBullet = () => {
+    if (!section?.bullet) return;
+    const { line, words } = section.bullet;
+    section.bullet = null;
+    if (undrawnAnswered(words)) {
+      section.answered = true;
+      section.listed = [];
+    } else {
+      section.reported = true;
+      report(line);
+    }
+  };
+  const closeSection = () => {
+    if (!section) return;
+    closeBullet();
+    if (section.listed.length > 0) section.listed.forEach(report);
+    else if (!section.answered && !section.reported) report(section.line);
+    section = null;
+  };
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (/^\s*>/.test(line)) return;
+    if (HEADING.test(line)) {
+      closeSection();
+      if (UNDRAWN_HEADING.test(line)) section = { line: index + 1, bullet: null, listed: [], answered: false, reported: false, started: false };
+      return;
+    }
+    if (!section || line.trim() === '' || /^\s*```/.test(line) || TOOL_WORDS.has(line.trim())) return;
+    const first = !section.started;
+    section.started = true;
+    if (first && NONE.test(line)) section.answered = true;
+    else if (/^(?:[-*+]|\d+[.)])\s/.test(line)) {
+      closeBullet();
+      section.bullet = { line: index + 1, words: line };
+    } else if (section.bullet && /^\s/.test(line) && !(UNDRAWN_LISTED.test(line) && undrawnAnswered(section.bullet.words))) section.bullet.words += ` ${line.trim()}`;
+    else {
+      closeBullet();
+      if (undrawnAnswered(line)) {
+        section.answered = true;
+        section.listed = [];
+      } else if (TABLE_ROW.test(line) && UNDRAWN_NAMED.test(line)) {
+        section.reported = true;
+        report(index + 1);
+      } else if (UNDRAWN_LISTED.test(line) || UNDRAWN_NAMED.test(line)) section.listed.push(index + 1);
+    }
+  });
+  closeSection();
+  return hits.sort((a, b) => a.line - b.line);
+}
+
+/** The heading that makes a text a ticket's status report (.claude/agents/builder.md, Status report). */
+const BUILT_HEADING = /\bwhat(?:['’]s| is) built\b/i;
+
+/**
+ * The problems only the folder can show (the text's own are scanText's). `changed` lists the files the branch changes,
+ * `approved` says whether a gallery picture has an approved one. Returns { line, kind } entries in line order.
+ */
+export function findFolderProblems(text, { changed, approved }) {
+  const hits = [];
+  const lines = text.split(/\r?\n/);
+  const headings = lines.filter((line) => HEADING.test(line));
+  const status = lines.findIndex((line) => HEADING.test(line) && BUILT_HEADING.test(line));
+  if (status >= 0 && changed.some((file) => DRAWN.test(file)) && !headings.some((line) => UNDRAWN_HEADING.test(line))) {
+    hits.push({ line: status + 1, kind: 'no undrawn section' });
+  }
+  lines.forEach((line, index) => {
+    if ([...announcedPictures(line)].some((name) => !approved(name))) hits.push({ line: index + 1, kind: 'picture not approved yet' });
+  });
+  return hits.sort((a, b) => a.line - b.line);
+}
+
+/** The files the branch at `cwd` changes against its base (scripts/diff-base.mjs), uncommitted and new ones included. */
+function changedFiles(cwd) {
+  const git = (...args) =>
+    execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }).trim();
+  const base = git('merge-base', 'HEAD', diffBase({ cwd }));
+  return [git('diff', '--name-only', base, '--', 'src'), git('ls-files', '--others', '--exclude-standard', '--', 'src')].join('\n').split('\n').filter(Boolean);
+}
+
+const BASELINES = 'tests/layout/gallery-baselines';
+
+/** findFolderProblems for the folder at `cwd`; with no git history or no approved pictures there, that check is said and left out. */
+function folderProblems(text, cwd, warn, otherBranch) {
+  let changed = [];
+  try {
+    if (!otherBranch) changed = changedFiles(cwd);
+  } catch {
+    warn('WARNING: git could not say what this branch changes, so a missing "Undrawn lines" section was not looked for.');
+  }
+  const pictures = existsSync(join(cwd, BASELINES));
+  if (!pictures && announcedPictures(text).size > 0) warn(`WARNING: no ${BASELINES}/ here, so the announced pictures were not checked.`);
+  return findFolderProblems(text, { changed, approved: (name) => !pictures || existsSync(join(cwd, BASELINES, name)) });
+}
+
 /** Whether an id is a frame its mockup page marks; the pages are read once, on first use. */
 function markedOnItsPage() {
   let pages;
@@ -189,14 +324,15 @@ export const BODY_WIDE_KINDS = new Set(['local path', 'private name', 'second ga
 
 /**
  * Scans a text. Returns the problems as { line, kind } entries in line order: "local path", "private name", "no
- * picture", "second gallery line", "second footer", "untagged Not done", "built picture name" or "screen without
- * picture".
+ * picture", "second gallery line", "second footer", "untagged Not done", "built picture name", "screen without
+ * picture" or "undrawn line without answer".
  */
 export function scanText(text, names) {
   const problems = [
     ...findLocalPaths(text).map(({ line }) => ({ line, kind: 'local path' })),
     ...findNames(text, names).map(({ line }) => ({ line, kind: 'private name' })),
     ...findPaperworkErrors(text),
+    ...findUndrawnProblems(text),
   ];
   return problems.sort((a, b) => a.line - b.line);
 }
@@ -219,9 +355,10 @@ export function formatProblem(file, { line, kind }) {
 }
 
 function main(argv) {
-  const file = argv[0];
+  const otherBranch = argv.includes('--other-branch');
+  const file = argv.find((arg) => arg !== '--other-branch');
   if (!file || !existsSync(file)) {
-    console.error('Usage: npm run pr-text:scan -- <file>   (the file must exist)');
+    console.error('Usage: npm run pr-text:scan -- <file> [--other-branch]   (the file must exist)');
     return 2;
   }
   const { names, error, warning } = loadNames();
@@ -230,7 +367,8 @@ function main(argv) {
     return 1;
   }
   if (warning) console.warn(warning);
-  const problems = scanText(readFileSync(file, 'utf8'), names);
+  const text = readFileSync(file, 'utf8');
+  const problems = [...scanText(text, names), ...folderProblems(text, process.cwd(), console.warn, otherBranch)].sort((a, b) => a.line - b.line);
   for (const problem of problems) console.error(formatProblem(file, problem));
   if (problems.length > 0) {
     console.error('Fix these before posting.');

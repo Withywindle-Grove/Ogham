@@ -418,6 +418,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The function-lineage check asks which migrations main lacks (#2305). A ref of its own, not origin/main: the
+      # stamp-order and realtime-writes checks would begin to compare with it.
+      - if: matrix.part == 'static'
+        run: git fetch --no-tags --quiet --depth=1 origin +refs/heads/main:refs/lineage/main
       - run: ${{ matrix.run }}
 
   # A required check: it sums up the parts above, and does a docs-only change's one check itself. It runs even when the
