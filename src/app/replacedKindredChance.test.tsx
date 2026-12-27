@@ -4,7 +4,7 @@
 //   In the party's figures over a rule (97-G69), such a class has its own chance, or the base, never the kindred's
 //   better one; an ordinary class, and one that says it keeps the kindred's traits, still have the kindred's. The same
 //   for an action's own chance and for a skill of the rules.
-//   On the Player tab's Skills list the same rule holds, and a chance the class gives is never said to be the
+//   In the Player tab's Skills book the same rule holds, and a chance the class gives is never said to be the
 //   kindred's, though the two are equal.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -77,16 +77,18 @@ function fen() {
   return { gm, sam, campaign, add };
 }
 
-/** The words of the Skills list, Hark its one skill, for a mire-born of this class. */
-async function harkRow(classRef: string) {
+/** The words of Hark's page in the Skills book, for a mire-born of this class. */
+async function harkPage(classRef: string) {
   const { sam, campaign, add } = fen();
   world.addMember(campaign, sam, 'player', add('Wren', classRef).id);
   world.signInAs(sam);
   render(<Root db={world.db} />);
   await userEvent.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  const skills = await screen.findByRole('region', { name: 'Skills' });
-  await within(skills).findByText('Hark');
-  return skills.textContent;
+  await userEvent.click(await screen.findByRole('button', { name: 'Character' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Skills' }));
+  const book = within(await screen.findByRole('dialog', { name: 'Skills' }));
+  await userEvent.click(await book.findByRole('button', { name: 'Hark' }));
+  return (await book.findByRole('article', { name: 'Hark' })).textContent;
 }
 
 describe('a kindred’s chance, and a class that replaces its traits (cs-4)', () => {
@@ -104,17 +106,18 @@ describe('a kindred’s chance, and a class that replaces its traits (cs-4)', ()
     ]);
   });
 
-  it.each(['reed-hand', 'mire-guide'])('keeps the kindred’s chance in the Skills list for a class that keeps its traits (%s)', async (classRef) => {
-    expect(await harkRow(classRef)).toMatch(/Hark.*(race|kindred).*2-in-8/i);
+  // 2 in 8 is 25%, and 1 in 8 is 13% (rounded).
+  it.each(['reed-hand', 'mire-guide'])('keeps the kindred’s chance in the Skills book for a class that keeps its traits (%s)', async (classRef) => {
+    expect(await harkPage(classRef)).toMatch(/25% or lower/);
   });
 
-  it('gives such a class the base chance in the Skills list', async () => {
-    expect(await harkRow('mire-digger')).toMatch(/1-in-8/);
+  it('gives such a class the base chance in the Skills book', async () => {
+    expect(await harkPage('mire-digger')).toMatch(/13% or lower/);
   });
 
   it('never says a class’s own chance is the kindred’s', async () => {
-    const row = await harkRow('mire-listener');
-    expect(row).toMatch(/2-in-8/);
-    expect(row).not.toMatch(/race|kindred/i);
+    const page = await harkPage('mire-listener');
+    expect(page).toMatch(/25% or lower/);
+    expect(page).not.toMatch(/race|kindred/i);
   });
 });

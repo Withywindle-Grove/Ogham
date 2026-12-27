@@ -84,14 +84,14 @@ function turningNotes(where, ability) {
   return notes;
 }
 
-/** A spell's `reversed: { name, range?, duration? }` (a5-7) and `conjures: [{ statBlockId, count?, note? }]` (a5-5). */
+/** A spell's `reversed: { name, range?, duration?, text? }` (a5-7; its `text` is pack-magic-tab.mjs's) and `conjures: [{ statBlockId, count?, note? }]` (a5-5). */
 function spellNotes(file) {
   const notes = [];
   for (const spell of entriesOf(file, 'spells')) {
     const where = `spells: "${label(spell)}"`;
     const reversed = spell.reversed;
     if (reversed !== undefined && reversed !== null) {
-      if (!isObject(reversed)) notes.push(`${where}: reversed should be { name, range?, duration? }, the reversed form's own figures.`);
+      if (!isObject(reversed)) notes.push(`${where}: reversed should be { name, range?, duration?, text? }, the reversed form's own figures and words.`);
       else {
         if (!isText(reversed.name)) notes.push(`${where}: reversed needs a name.`);
         for (const key of ['range', 'duration']) if (reversed[key] !== undefined && !isText(reversed[key]) && !isObject(reversed[key])) notes.push(`${where}: reversed.${key} should be written as the spell's own ${key} is.`);

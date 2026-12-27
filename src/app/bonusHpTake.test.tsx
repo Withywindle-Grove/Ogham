@@ -66,7 +66,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -470,17 +470,17 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
 describe('on the Player tab and in the GM’s view (pp-33)', () => {
   const fenPack = pack;
   async function openBark(user: ReturnType<typeof userEvent.setup>) {
-    const details = await screen.findByRole('region', { name: 'Details' });
-    const fold = within(details).getByRole('button', { name: 'Details' });
-    if (fold.getAttribute('aria-expanded') !== 'true') await user.click(fold);
-    await user.click(await within(details).findByRole('button', { name: /: Bark hide.*\. Open$/ }));
-    return within(await screen.findByRole('dialog', { name: 'Bark hide' }));
+    await user.click(await screen.findByRole('button', { name: 'Character' }));
+    await user.click(screen.getByRole('button', { name: 'Abilities' }));
+    const book = within(await screen.findByRole('dialog', { name: 'Abilities' }));
+    await user.click(book.getByRole('button', { name: 'Bark hide' }));
+    return book;
   }
   const vitals = () => within(screen.getByRole('region', { name: 'Vitals' }));
 
-  // Purposes 2 and 5 on the Player tab: the ask takes the entry's place, Back opens the entry again, and once taken the
-  // Vitals' box shows the band, with no toast; the log's Undo takes it away again.
-  it('takes them from the Player tab: the ask in the entry’s place, the band in Vitals with no toast, the log’s Undo', async () => {
+  // Purposes 2 and 5 on the Player tab: the ask opens over the Abilities book, Back comes back to the page, and once
+  // taken the Vitals' box shows the band, with no toast; the log's Undo takes it away again.
+  it('takes them from the Player tab: the ask over the ability’s page, the band in Vitals with no toast, the log’s Undo', async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     const brannoch = await addP1Character(world, { gm, sam, fenPack, head: 'bonushp' });
@@ -489,12 +489,12 @@ describe('on the Player tab and in the GM’s view (pp-33)', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
     await screen.findByRole('region', { name: 'Vitals' });
-    let entry = await openBark(user);
+    const entry = await openBark(user);
     await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
     let ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
-    expect(screen.queryByRole('dialog', { name: 'Bark hide' })).toBeNull();
     await user.click(ask.getByRole('button', { name: 'Back' }));
-    entry = within(await screen.findByRole('dialog', { name: 'Bark hide' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Take bonus hit points' })).toBeNull());
+    expect(entry.getByRole('heading', { name: 'Bark hide' })).toBeTruthy();
     await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
     ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
     await user.click(ask.getByRole('button', { name: 'Take 5 bonus hit points' }));

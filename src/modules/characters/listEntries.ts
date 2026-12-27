@@ -110,10 +110,10 @@ function withCounts(headings: EntryHeading[], counts: EntryHeading[]): EntryHead
 }
 
 /** "Fen rules · p. 12": the pack's short name and the entry's page. */
-const sourceOf = (ctx: EntryContext, entry: ListedEntry) => packAndPage(ctx.packName(entry.packId), text(entry.data.source), ctx.packTitles?.(entry.packId));
+export const sourceOf = (ctx: EntryContext, entry: Pick<ListedEntry, 'data' | 'packId'>) => packAndPage(ctx.packName(entry.packId), text(entry.data.source), ctx.packTitles?.(entry.packId));
 
 /** An entry's spread to open (FX2-11a), or nothing: its after-level text is not shown without one (B5). */
-const spreadOf = (ctx: EntryContext, entry: ListedEntry): Pick<ValueEntry, 'spread'> => {
+export const spreadOf = (ctx: EntryContext, entry: Pick<ListedEntry, 'data' | 'packId'>): Pick<ValueEntry, 'spread'> => {
   const spread = readSpread(entry.data);
   const blocks = spread ? spreadBlocks(spread, tablesOf(ctx.all, entry.packId ?? null)) : [];
   if (!spread || blocks.length === 0) return {};
@@ -167,6 +167,19 @@ export function languageEntries(ctx: EntryContext, fieldKey: string, value: unkn
 }
 
 /**
+ * What a field fed by a trait list holds: the field's own step (a per-race list by the character's race), the list's
+ * entry in the setting, and each entry picked, once, with its name. An entry with a second choice (#2107) counts once
+ * for each choice, named with it ("Bane (bog lurkers)"); a list rolled more than once (pf-16) holds several. Null for
+ * a field no list feeds.
+ */
+export function picksOf(ctx: EntryContext, field: FieldDefinition, words: string, fieldDefs: readonly FieldDefinition[]) {
+  const step = traitSteps(fieldDefs, traitListsOf(ctx.all), { layout: layoutHints(ctx.all), raceId: idsOfRef(ctx.all, 'race', ctx.raceRef) }).find((s) => s.field.key === field.key);
+  if (!step) return null;
+  const picked = [...new Map(traitPicksOf(step, words).flatMap((p) => ('entryId' in p ? [[traitPickWords(step.list, p), p] as const] : []))).entries()];
+  return { step, list: ctx.all.find((e) => e.kind === 'traitList' && e.packEntryId === step.list.id), picked };
+}
+
+/**
  * The entries a sheet field's value opens (ct3-11): a race or class field (by its key), the alignment, each language,
  * or a trait list's entry (a field fed by a list, a per-race list by the character's race). Empty when the value
  * isn't from a pack list.
@@ -190,14 +203,10 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
     return entry ? [entry] : [];
   }
   if (key === 'languages') return languageEntries(ctx, field.key, words);
-  // A trait list's entry: the field's own step (a per-race list by the character's race), the entry by id or name.
-  const step = traitSteps(fieldDefs, traitListsOf(ctx.all), { layout: layoutHints(ctx.all), raceId: idsOfRef(ctx.all, 'race', ctx.raceRef) }).find((s) => s.field.key === field.key);
-  if (!step) return [];
-  // A list rolled more than once (pf-16) holds several picks: each entry picked, once; an entry with a second choice
-  // (#2107) once for each choice, named with it ("Bane (bog lurkers)").
-  const picked = [...new Map(traitPicksOf(step, words).flatMap((p) => ('entryId' in p ? [[traitPickWords(step.list, p), p] as const] : []))).entries()];
+  const found = picksOf(ctx, field, words, fieldDefs);
+  if (!found) return [];
+  const { step, list, picked } = found;
   const itemName = (id: string) => resolveReplaced(ctx.all, 'item', id)?.name;
-  const list = ctx.all.find((e) => e.kind === 'traitList' && e.packEntryId === step.list.id);
   return picked.flatMap(([name, pick]) => {
     const entry = step.list.entries.find((e) => e.id === pick.entryId);
     if (!entry) return [];
@@ -242,5 +251,17 @@ export function traitEntry(trait: Trait, packName = '', counts?: CountsContext):
     ...(trait.roll ? { roll: trait.roll } : {}),
     // A kindred's trait only: a class ability never carries it (`traitsOf`; M7's).
     ...(trait.grantsTempHp ? { grantsTempHp: { grant: trait.grantsTempHp, sourceId: trait.key } } : {}),
+  };
+}
+
+/**
+ * The same trait as a page of the new Player tab's Abilities (#1838; 99-P10, 99-P11): where it is from stands in the
+ * source line ("Fen rules, Lantern Warden, p. 18"), and the level it starts at is the page's own line.
+ */
+export function traitPage(trait: Trait, packName: string, counts: CountsContext): ValueEntry {
+  return {
+    ...traitEntry(trait, packName),
+    meta: join(packName, trait.sourceName, trait.source),
+    headings: [...countsHeading(trait, counts), ...(trait.kind === 'disadvantage' ? [{ label: 'Kind', text: 'A drawback' }] : [])],
   };
 }

@@ -6,8 +6,9 @@
 //      overview stays open and its load doesn't move; nothing opens in place; nothing runs past the screen, nothing is
 //      under 14 px, and it passes the accessibility check. Escape closes the Encumbrance pop-up alone and focus is back on
 //      the burden.
-//   2. In creation's Gear step (?gear=1, a kit taken), the same tap opens the same pop-up in the same form, and the
-//      step under it doesn't move; Escape closes it and focus is back on the burden.
+//   2. In creation's Gear step (?gear=1, a kit taken), the same tap opens Load to read (#1885; page 100, 100-P24): the
+//      levels and every thing by weight, with no minus, and the step under it doesn't move; Escape closes it and focus is
+//      back on the burden.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -97,7 +98,7 @@ for (const size of [
       await expect(tier).toBeFocused();
     });
 
-    test(`Creation's Gear step: the burden opens the same pop-up and the step doesn't move (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`Creation's Gear step: the burden opens Load to read and the step doesn't move (${size.name}, ${scheme})`, async ({ page }) => {
       await setUp(page, size.width, size.height, scheme, '/layout.html?as=new&gear=1');
       await toGear(page);
       const tier = page.locator('.gear-tally__load .pack__tier');
@@ -106,7 +107,11 @@ for (const size of [
       await tier.scrollIntoViewIfNeeded();
       const load = await placeOf(page.locator('.gear-tally__load'));
       await tier.click();
-      const dialog = await expectBurden(page);
+      const dialog = page.getByRole('dialog', { name: 'Load', exact: true });
+      await expect(dialog.locator('.load-level')).toHaveCount(3);
+      await expect(dialog.locator('.load-level--mine')).toHaveCount(1);
+      expect(await dialog.locator('.load-things .thing-row').count()).toBeGreaterThan(1);
+      await expect(dialog.locator('.load-things button')).toHaveCount(0);
       expect(await placeOf(page.locator('.gear-tally__load'))).toEqual(load);
       expect(await smallestText(dialog)).toBeGreaterThanOrEqual(14);
       expect(await layoutProblems(page)).toEqual([]);

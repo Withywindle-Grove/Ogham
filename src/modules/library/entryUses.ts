@@ -5,6 +5,7 @@
 // each and as what. It reads only stored ids (04: a character's classes, kindred, spell book and prepared spells,
 // creation's patron, list fields fed by a trait list, held items' source entry; a pack link's option choices; a
 // place's pack link), which the GM's own reads already give; nothing here reaches a player's device.
+import { spellsKnown } from '../characters/spellBook.ts';
 import type { Choices } from './optionGate.ts';
 
 /** What a character or campaign uses an entry as. */
@@ -32,7 +33,7 @@ export interface UsesCharacter {
   classes: unknown;
   /** actors.race_ref. */
   raceRef: string | null;
-  /** actors.spell_book: spell ids. */
+  /** actors.spell_book as stored, either shape (`spellsKnown` reads it: every spell of every book). */
   spellBook: unknown;
   /** The character_play row's `prepared` and `chosen` ([{ spell, level }]), or null without one. */
   play: { prepared: unknown; chosen: unknown } | null;
@@ -63,14 +64,13 @@ export interface UsesCampaign {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const records = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
-const ids = (value: unknown) => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
 
 /** Each stored id a character holds, keyed as the entries are, with what it is used as. */
 function characterKeys(character: UsesCharacter, campaign: UsesCampaign, packId: string | null): { key: string; as: UseAs; detail?: string; pick?: string }[] {
   const keys: { key: string; as: UseAs; detail?: string; pick?: string }[] = [];
   if (text(character.raceRef)) keys.push({ key: `race/${text(character.raceRef)}`, as: 'kindred' });
   for (const c of records(character.classes)) if (text(c.classRef)) keys.push({ key: `class/${text(c.classRef)}`, as: 'class' });
-  const spells = [...ids(character.spellBook), ...records(character.play?.prepared).map((s) => text(s.spell)), ...records(character.play?.chosen).map((s) => text(s.spell))];
+  const spells = [...spellsKnown(character.spellBook).map(text), ...records(character.play?.prepared).map((s) => text(s.spell)), ...records(character.play?.chosen).map((s) => text(s.spell))];
   for (const spell of spells) if (spell) keys.push({ key: `spell/${spell}`, as: 'spell' });
   const patron = isRecord(character.creation) && isRecord(character.creation.patron) ? text(character.creation.patron.id) : '';
   if (patron) keys.push({ key: `patron/${patron}`, as: 'patron' });

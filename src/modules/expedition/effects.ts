@@ -4,6 +4,7 @@
 // on the hour track. Pure.
 import { workOut } from '../library/formula.ts';
 import { toSeconds, unitName, type TimeUnits } from './clock.ts';
+import { plainTrimmed } from '../library/linkMarks.ts';
 
 export type Lasting =
   | { kind: 'timed'; seconds: number }
@@ -39,7 +40,7 @@ export function readDuration(duration: unknown, units: TimeUnits, level = 1, spe
   if (duration === 'concentration') return { kind: 'concentration' };
   if (duration === 'until broken' || duration === 'untilBroken') return { kind: 'untilBroken' };
   if (duration === 'permanent') return { kind: 'permanent' };
-  if (typeof duration === 'string') return duration.trim() ? { kind: 'words', text: duration.trim().slice(0, 200) } : null;
+  if (typeof duration === 'string') return duration.trim() ? { kind: 'words', text: plainTrimmed(duration).slice(0, 200) } : null;
   if (typeof duration !== 'object' || duration === null) return null;
   const d = duration as { value?: unknown; formula?: unknown; roll?: unknown; unit?: unknown };
   if (typeof d.unit !== 'string') return null;

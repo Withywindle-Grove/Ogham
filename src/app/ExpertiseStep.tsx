@@ -10,8 +10,11 @@
 // The figures and rules are the pure module's (src/modules/characters/expertise.ts).
 import { useState, type ReactNode } from 'react';
 import { atItsBest, classSkillCodes, mayTakeBack, pointsAllowed, pointsRule, pointsSpent, pointsToBest, readExpertise, skillDirection, skillFigure, type Direction, type Expertise, type PointsRule } from '../modules/characters/expertise.ts';
+import { plainTrimmed as text } from '../modules/library/linkMarks.ts';
+import { readWordsOrBlocks } from '../modules/library/ruleText.ts';
 import { skillOdds } from '../modules/characters/skillOdds.ts';
-import { classSkillScale } from '../modules/library/skillChance.ts';
+import { skillPercent } from '../modules/characters/skillPercent.ts';
+import { classSkillScale, successChance } from '../modules/library/skillChance.ts';
 import { CreationStep, EntryPanel } from '../ui/creation.tsx';
 import { DieGlyph, type DieSize } from '../ui/dice.tsx';
 import { Stepper } from '../ui/parts.tsx';
@@ -20,7 +23,6 @@ import { useCreationSplit } from './useWide.ts';
 import './ExpertiseStep.css';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /** One class skill as the step shows it. */
 export interface ExpertiseSkill {
@@ -82,7 +84,7 @@ export function expertiseSetup(klass: Record<string, unknown> | null | undefined
       return {
         code,
         name: text(def?.name) || text(names[code]) || code,
-        text: text(def?.notes) || text(words[code]),
+        text: readWordsOrBlocks(def?.notes).words || readWordsOrBlocks(words[code]).words,
         direction: skillDirection(klass, code, rulesSets),
         // As the Player screen reads it (play.ts skillsOf): a class's own skill on its die in `skills.dice`, if any (F11).
         die: def ? (def.die ?? skills.die) : classSkillScale(skills, code).die,
@@ -95,6 +97,11 @@ export function expertiseSetup(klass: Record<string, unknown> | null | undefined
 /** A skill's figure in the pack's style ("2-in-6", "5+") with this many points on it. */
 export function figureWords(rule: PointsRule, skill: ExpertiseSkill, points: number): string {
   return skillOdds(skillFigure(rule, skill.direction, points), skill.die, skill.rollMode).shown;
+}
+
+/** The same as a percent ("33%"), as the new Player tab shows a skill (#1844). */
+export function figurePercent(rule: PointsRule, skill: ExpertiseSkill, points: number): string {
+  return skillPercent({ chance: successChance(skillFigure(rule, skill.direction, points), skill), shown: figureWords(rule, skill, points) });
 }
 
 /** Where one skill starts and its best, in the pack's style: { base: "1-in-6", best: "4-in-6" }. */
@@ -139,9 +146,9 @@ export function expertiseReviewLine(setup: ExpertiseSetup, expertise: Expertise,
 }
 
 /** The toast after Done (ex-5): "Expertise: Work locks 3-in-6." naming each skill that changed. */
-export function doneWords(setup: ExpertiseSetup, saved: Expertise, now: Expertise): string {
+export function doneWords(setup: ExpertiseSetup, saved: Expertise, now: Expertise, figure = figureWords): string {
   const changed = setup.skills.filter((s) => (saved[s.code] ?? 0) !== (now[s.code] ?? 0));
-  return `${setup.rule.name}: ${changed.map((s) => `${s.name} ${figureWords(setup.rule, s, now[s.code] ?? 0)}`).join(', ')}.`;
+  return `${setup.rule.name}: ${changed.map((s) => `${s.name} ${figure(setup.rule, s, now[s.code] ?? 0)}`).join(', ')}.`;
 }
 
 /** Points with the empty ones left out (a skill with no points has no key, 04). */
@@ -155,6 +162,14 @@ export const sameExpertise = (a: Expertise, b: Expertise) => {
   const y = cleanExpertise(b);
   return Object.keys(x).length === Object.keys(y).length && Object.entries(x).every(([code, n]) => y[code] === n);
 };
+
+/** Why a point can't go on the skill (`by` 1) or come off it (-1); null when it can (ex-3; X2, X3). */
+export function stepRefusal(rule: PointsRule, skill: ExpertiseSkill, points: Expertise, { left, allowed }: { left: number; allowed: number }, by: 1 | -1, figure = figureWords): string | null {
+  const on = points[skill.code] ?? 0;
+  if (by < 0) return on <= 0 ? `${skill.name} has no points to take back.` : null;
+  if (atItsBest(rule, skill.direction, on)) return `${skill.name} is at its best: ${figure(rule, skill, on)}.`;
+  return left < 1 ? `All ${pointWords(allowed)} spent: take one back first.` : null;
+}
 
 /** The props of the expertise picker's body: the points in, the done callback out. */
 export type ExpertisePickerProps = {
@@ -218,19 +233,18 @@ export function useExpertisePicker({ setup, level, saved, chosen, who, title, so
   };
 
   function raise(skill: ExpertiseSkill) {
-    const on = points[skill.code] ?? 0;
     // Every limit says why (ex-3; X2, X3), and nothing changes.
-    if (atItsBest(rule, skill.direction, on)) return refuse(`${skill.name} is at its best: ${figureWords(rule, skill, on)}.`);
-    if (left < 1) return refuse(`All ${pointWords(allowed)} spent: take one back first.`);
-    setPoints({ ...points, [skill.code]: on + 1 });
+    const why = stepRefusal(rule, skill, points, { left, allowed }, 1);
+    if (why) return refuse(why);
+    setPoints({ ...points, [skill.code]: (points[skill.code] ?? 0) + 1 });
   }
 
   function lower(skill: ExpertiseSkill) {
-    const on = points[skill.code] ?? 0;
-    if (on <= 0) return refuse(`${skill.name} has no points to take back.`);
+    const why = stepRefusal(rule, skill, points, { left, allowed }, -1);
+    if (why) return refuse(why);
     // After approval a point spent before is the GM's to move (ex-2, ex-5).
     if (!mayTakeBack(who, readExpertise(saved), points, skill.code)) return refuse('Spent before: ask your GM to move it.');
-    setPoints({ ...points, [skill.code]: on - 1 });
+    setPoints({ ...points, [skill.code]: (points[skill.code] ?? 0) - 1 });
   }
 
   async function done() {

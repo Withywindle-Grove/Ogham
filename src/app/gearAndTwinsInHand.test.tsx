@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Gear in hand, and a magic twin follows its base (pp-5, pp-6; ticket #621; spec player-pack-loop, seam 2): the Player
-// screen's At hand over an invented setting read by the setting reader. Invented rules and names only (hard rule 2).
+// tab's pinned rows over an invented setting read by the setting reader. Invented rules and names only (hard rule 2).
 // Purposes:
 //   A torch with a weapon block goes in hand for a class whose list lacks it (its category, "gear", holds no "weapon"),
 //   and its attack line shows once it is in hand.
@@ -46,7 +46,7 @@ const ENTRIES: Record<string, unknown>[] = [
   { id: 'marsh-bow', kind: 'item', name: 'Marsh bow', category: 'weapon', slot: 'hand', hands: 2, weapon: { damage: '1d6' }, weaponTags: ['Reed-bow', 'Missile'] },
 ];
 
-/** A line Wren carries, pinned At hand, not in hand: its pack id, its category and what the pack gives it. */
+/** A line Wren carries, pinned, not in hand: its pack id, its category and what the pack gives it. */
 const line = (name: string, entryId: string, category: string, data: Record<string, unknown>) => ({ name, entryId, category, data });
 
 /** Wren, a Mire-kin Lantern Warden, carrying the given lines, signed in as Wren's player. */
@@ -74,11 +74,11 @@ function wardenWorld(lines: ReturnType<typeof line>[]) {
   world.signInAs(sam);
 }
 
-async function openAtHand() {
+async function openPinned() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  return { user, atHand: within(await screen.findByRole('region', { name: 'At hand' })) };
+  return { user, pinned: within(await screen.findByRole('region', { name: 'Pinned' })) };
 }
 
 const equipped = (entryId: string) => world.tables.inventory_lines.find((l) => l.source_entry_id === entryId)?.equipped;
@@ -86,8 +86,8 @@ const equipped = (entryId: string) => world.tables.inventory_lines.find((l) => l
 describe('gear in hand, and a magic twin follows its base (pp-5, pp-6)', () => {
   it('a torch with a weapon block goes in hand though the class list lacks it, and its attack line shows', async () => {
     wardenWorld([line('Pitch torch', 'pitch-torch', 'gear', { slot: 'hand', hands: 1, weapon: { damage: '1d4' }, weaponTags: ['Melee'] })]);
-    const { user, atHand } = await openAtHand();
-    await user.click(await atHand.findByRole('button', { name: 'Wield Pitch torch' }));
+    const { user, pinned } = await openPinned();
+    await user.click(await pinned.findByRole('button', { name: 'Wield Pitch torch' }));
     // In hand shows on the row: no toast (page 92 part 2, 92-7).
     await waitFor(() => expect(equipped('pitch-torch')).toBe(true));
     expect(screen.queryByRole('dialog', { name: /can't use Pitch torch/ })).toBeNull();
@@ -97,15 +97,15 @@ describe('gear in hand, and a magic twin follows its base (pp-5, pp-6)', () => {
 
   it('a magic twin passes the class list that names only its base', async () => {
     wardenWorld([line('Moon knife', 'moon-knife', 'magic-weapon', { slot: 'hand', hands: 1, baseId: 'knife', weapon: { damage: '1d4' }, weaponTags: ['Melee', 'Silver'] })]);
-    const { user, atHand } = await openAtHand();
-    await user.click(await atHand.findByRole('button', { name: 'Wield Moon knife' }));
+    const { user, pinned } = await openPinned();
+    await user.click(await pinned.findByRole('button', { name: 'Wield Moon knife' }));
     await waitFor(() => expect(equipped('moon-knife')).toBe(true));
   });
 
   it("a magic twin is refused where the kindred's limit refuses its base", async () => {
     wardenWorld([line('Bright pike', 'bright-pike', 'magic-weapon', { slot: 'hand', hands: 2, baseId: 'great-pike', weapon: { damage: '1d10' }, weaponTags: ['Melee'] })]);
-    const { user, atHand } = await openAtHand();
-    await user.click(await atHand.findByRole('button', { name: 'Wield Bright pike' }));
+    const { user, pinned } = await openPinned();
+    await user.click(await pinned.findByRole('button', { name: 'Wield Bright pike' }));
     const popup = await screen.findByRole('dialog', { name: "Mire-kin can't use Bright pike" });
     expect(popup.textContent).toContain('Small: no great pikes.');
     expect(equipped('bright-pike')).toBe(false);
@@ -113,8 +113,8 @@ describe('gear in hand, and a magic twin follows its base (pp-5, pp-6)', () => {
 
   it("a weapon rule for the base's category reaches the twin", async () => {
     wardenWorld([line('Bow of mist', 'bow-of-mist', 'magic-weapon', { slot: 'hand', hands: 2, baseId: 'marsh-bow', weapon: { damage: '1d6' }, weaponTags: ['Missile'] })]);
-    const { user, atHand } = await openAtHand();
-    await user.click(await atHand.findByRole('button', { name: 'Wield Bow of mist' }));
+    const { user, pinned } = await openPinned();
+    await user.click(await pinned.findByRole('button', { name: 'Wield Bow of mist' }));
     await waitFor(() => expect(equipped('bow-of-mist')).toBe(true));
   });
 });

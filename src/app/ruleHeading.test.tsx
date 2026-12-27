@@ -118,8 +118,8 @@ describe("the full sheet's section heading", () => {
 
 // The class's note on its skills (plan test-feedback-2026-11-19 row A8; ps-7, plan dec-13 row C5; frames P1 and P2 of
 // december/14, approved ps-9 2026-11-14: the Skills heading with no line under it). On the invented fixture pack.
-//   Purpose: on the Player tab a class with a skills note shows no line under "Skills"; the full sheet's own page still
-//   shows it (06, Skills block).
+//   Purpose: a class with a skills note shows no line on the Player tab or in its Skills book; the full sheet's own page
+//   still shows it (06, Skills block).
 describe("the class's skills note under the Skills heading", () => {
   const fenPack = JSON.parse(fixture) as Record<string, Record<string, unknown>[]>;
   const NOTE = 'Wardens hark best at night, when the reeds are still.';
@@ -130,7 +130,7 @@ describe("the class's skills note under the Skills heading", () => {
     forgetCampaignSetting();
     sessionStorage.clear();
     localStorage.clear();
-    window.history.replaceState(null, '', '/');
+    window.history.replaceState(null, '', '/?new=player');
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
@@ -164,19 +164,19 @@ describe("the class's skills note under the Skills heading", () => {
     world.signInAs(sam);
   }
 
-  it('shows no line under "Skills" on the Player tab, and keeps it on the full sheet’s own page', async () => {
+  it('shows no line on the Player tab or in its Skills book, and keeps it on the full sheet’s own page', async () => {
     noteWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await screen.findByRole('region', { name: 'Vitals' });
-    // The Player tab: the Skills heading and its rows, with no note under the heading.
-    expect(screen.getByRole('heading', { name: 'Skills' })).toBeTruthy();
-    const onTab = screen.getByRole('region', { name: 'Skills' });
-    expect(within(onTab).getByRole('button', { name: /^Hark/ })).toBeTruthy();
-    expect(within(onTab).queryByText(NOTE)).toBeNull();
-    expect(onTab.querySelector('p')).toBeNull();
+    // The Player tab's Skills book: the names, with no note over them.
+    await user.click(await screen.findByRole('button', { name: 'Character' }));
+    await user.click(screen.getByRole('button', { name: 'Skills' }));
+    const book = within(await screen.findByRole('dialog', { name: 'Skills' }));
+    expect(book.getByRole('button', { name: 'Hark' })).toBeTruthy();
     expect(screen.queryByText(NOTE)).toBeNull();
+    await user.click(book.getByRole('button', { name: 'Close' }));
     // The full sheet's own page: the note under the heading, as 06's Skills block has it.
     await openFullSheetFromMenu(user);
     await screen.findByRole('region', { name: 'Level' });
@@ -205,7 +205,7 @@ describe('the save notes (l5b-6)', () => {
     forgetCampaignSetting();
     sessionStorage.clear();
     localStorage.clear();
-    window.history.replaceState(null, '', '/');
+    window.history.replaceState(null, '', '/?new=player');
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
@@ -281,14 +281,6 @@ describe('the save notes (l5b-6)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
   }
 
-  it("on the Player tab: the ⓘ opens the general rule once; a save's sheet opens with its own line and not the rule", async () => {
-    const { sam } = saveWorld(WITH_RULE);
-    const user = await openPlayerTab(sam);
-    await checkTheRule(user);
-    await checkMireSheet(user, false);
-    expect(rollWordsOutsideRollRows(document.body)).toEqual([]);
-  });
-
   it("on the full sheet's own page: the same ⓘ, the same pop-up, the same sheet", async () => {
     const { sam } = saveWorld(WITH_RULE);
     const user = await openPlayerTab(sam);
@@ -313,22 +305,6 @@ describe('the save notes (l5b-6)', () => {
     const user = await openPlayerTab(sam);
     expect(screen.queryByRole('button', { name: 'About saves' })).toBeNull();
     await checkMireSheet(user, true);
-  });
-
-  it('with a roll line and no general rule: no ⓘ (ruling 10), so no modifier line is ever shown as the rule', async () => {
-    // The fixture's rules set carries save modifiers, so the sheet's lines are not empty.
-    expect((fenPack.rulesSets![0]!.saveModifiers as unknown[]).length).toBeGreaterThan(0);
-    const { sam } = saveWorld({ rolls: OVER, saveCategories: [{ key: 'mire', name: 'Mire' }] });
-    const user = await openPlayerTab(sam);
-    const saves = screen.getByRole('region', { name: 'Saves' });
-    expect(within(saves).getByText(ROLL)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'About saves' })).toBeNull();
-    expect(saves.querySelector('.rule-heading__line')).toBeNull();
-    // A save the pack gives no line has none: the sheet starts with its roll line.
-    await user.click(within(saves).getByRole('button', { name: /Mire/ }));
-    const sheet = screen.getByRole('dialog', { name: 'Mire' });
-    expect(sheet.querySelector('.breakdown-sheet__lead')).toBeNull();
-    expect(sheet.querySelector('.breakdown-sheet')!.firstElementChild?.classList.contains('roll-row')).toBe(true);
   });
 });
 

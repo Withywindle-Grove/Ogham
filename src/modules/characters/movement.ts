@@ -2,13 +2,17 @@
 // exploring, in a fight, overland — from the same speed travel uses (the load's, `loadSpeed` in the inventory
 // module), else the character's own; every other movement figure folds under Speed, one tap away. No raw
 // "Movement: <mode>" boxes. Pure; every name and number comes from the pack.
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { evaluate, parseExpression } from '../library/expression.ts';
 import { ownSpeed, showFilled, wasRoundedDown, wholeDown, type Filled } from '../library/fills.ts';
 import { plainName } from './explain.ts';
+import { isTypedOverFill } from './typedFigures.ts';
 import { possessive } from '../../core/nameWords.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+/** A breakdown line's figures from 1,000 up with their comma, as the tile writes them (99-Q2). */
+export const withCommas = (line: string): string => line.replace(/(?<![\d.,])\d{4,}(?!\d)/g, (figure) => figure.replace(/\B(?=(\d{3})+$)/g, ','));
 
 /** One movement figure: its fill name ("movement.exploration"), the pack's word for it, its value and its breakdown. */
 export interface MovementRow {
@@ -145,7 +149,8 @@ export function movementOf(input: {
   const more = [...figures.keys()].filter((mode) => !used.has(mode)).map((mode) => modeRow(mode, plainName(mode)));
   // Speed's breakdown lists the folded figures (sr-1: "Running 120 · Swimming 20 · …", one tap away).
   if (more.length > 0) rows[0] = { ...rows[0]!, lines: [...rows[0]!.lines, ...more.map((m) => `${m.label}: ${m.value}.`)] };
-  return { speed: figureSpeed, unit: handSpeed === null && typeof input.load?.speed === 'number' ? (input.load.unit ?? '') : '', rows, more };
+  const said = (row: MovementRow) => ({ ...row, lines: row.lines.map(withCommas) });
+  return { speed: figureSpeed, unit: handSpeed === null && typeof input.load?.speed === 'number' ? (input.load.unit ?? '') : '', rows: rows.map(said), more: more.map(said) };
 }
 
 /** Whether a field holds a movement figure: its fill is `movement` or `movement.<mode>` (the Movement section's own). */
@@ -153,20 +158,23 @@ export const isMovementFill = (fill: string | null | undefined) => /^movement(\.
 
 const blank = (value: unknown) => value === undefined || value === null || value === '' || value === false;
 
+/** A figure that counts as typed by hand only with its mark: a speed (mv-2), a save, a skill or the title (#1846). */
+const isMarkedFill = (fill: string | null | undefined) => isMovementFill(fill) || isTypedOverFill(fill);
+
 /**
- * The sheet's one-field edit of a field (mv-2): the mark its save sends (`true`: a speed typed by hand), and the one its
- * Undo sends: the mark as it was before, so a filled speed put back by Undo is filled again. Not a speed: no mark.
+ * The sheet's one-field edit of a field (mv-2): the mark its save sends (`true`: a figure typed by hand), and the one its
+ * Undo sends: the mark as it was before, so a filled figure put back by Undo is filled again. Any other field: no mark.
  */
-export function speedEditMarks(fill: string | null | undefined, wasMarked: boolean): { save?: boolean; undo?: boolean } {
-  return isMovementFill(fill) ? { save: true, undo: wasMarked } : {};
+export function handEditMarks(fill: string | null | undefined, wasMarked: boolean): { save?: boolean; undo?: boolean } {
+  return isMarkedFill(fill) ? { save: true, undo: wasMarked } : {};
 }
 
 /**
- * The edited fields after a save that sends every field (creation, the draft and sent-back editor; mv-2): a speed
- * field whose value differs from what the screen gave it (`given`: the fill, else nothing) is marked as typed by
+ * The edited fields after a save that sends every field (creation, the draft and sent-back editor; mv-2): a marked
+ * figure's field (isMarkedFill) whose value differs from what the screen gave it (`given`: the fill, else nothing) is marked as typed by
  * hand; one left as given keeps its mark as it was; an emptied one loses it. Other fields' marks stay as they are.
  */
-export function speedMarks(
+export function handMarks(
   fields: readonly { key: string; fill: string | null }[],
   edited: readonly string[],
   values: Readonly<Record<string, unknown>>,
@@ -174,7 +182,7 @@ export function speedMarks(
 ): string[] {
   const out = [...edited];
   for (const field of fields) {
-    if (!isMovementFill(field.fill)) continue;
+    if (!isMarkedFill(field.fill)) continue;
     const value = values[field.key];
     const at = out.indexOf(field.key);
     if (blank(value)) {

@@ -55,7 +55,7 @@ beforeEach(() => {
   usePackStore(memoryPackStore());
   world = createFakeDb();
   localStorage.removeItem('grimoire.packOpen');
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
@@ -129,8 +129,8 @@ describe('a forget after the store’s answer is drawn (purposes 1 and 2)', () =
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     await storeSettled();
     await raiseLoadThenSendHeld();
-    // The Pack tab's load line (85-A1) reads "300 of 1,500 coins’ weight, …" in one line.
-    expect(await screen.findByText(/^300 of 1,500 coins’ weight/)).toBeTruthy();
+    // The load's tile (100-P1) says the load and the most a character may carry.
+    expect(await screen.findByText(/^300 of 1,500/)).toBeTruthy();
   });
 });
 

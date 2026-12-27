@@ -18,7 +18,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import type { TreasureToGive } from './EncounterPanel.tsx';
 import { foesOnCard, foesXpAskOf, type FoesXpAsk } from './foesXpAsk.ts';
-import { PackScreen } from './PackScreen.tsx';
+import { WhosePack } from './packPage/WhosePack.tsx';
 import { EYES_UNREAD } from './PlaceBook.tsx';
 import { ResolveEncounter, type ResolveEncounterProps } from './ResolveEncounter.tsx';
 import { NOT_REOPENED, REOPEN_UNREAD } from './useEncounterTreasure.tsx';
@@ -493,6 +493,20 @@ describe("Resolve encounter on the GM's Scene", () => {
     expect(screen.queryByRole('dialog', { name: 'Resolve encounter' })).toBeNull();
   });
 
+  // Purpose (#1879, #1870): the encounter's treasure is offered to no dead character.
+  it('offers the encounter’s treasure to no dead character', async () => {
+    const { user, resolve } = await answered([{ text: 'A shell comb' }]);
+    const osk = world.addCharacter(String(world.tables.waiting_encounters[0]!.campaign_id), 'Osk', {});
+    Object.assign(world.tables.actors.find((a) => a.id === osk)!, { status: 'dead' });
+    await resolve();
+    await user.click(await dialog().findByRole('button', { name: 'Add 70 XP' }));
+    await waitFor(() => expect(tab()).toBe('Treasure'));
+    await user.click(await dialog().findByRole('button', { name: 'Give a shell comb' }));
+    const give = within(await screen.findByRole('dialog', { name: 'Give a shell comb' }));
+    expect(give.getByRole('radio', { name: 'Wren' })).toBeTruthy();
+    expect(give.queryByRole('radio', { name: 'Osk' })).toBeNull();
+  });
+
   // Purpose (final review of the Scene, N8): the last thing given ends the encounter, and only a waiting encounter shows its
   // treasure, so the give's Undo brings both back: the comb is offered in Resolve again, whoever it went to, and the
   // XP that went in stays in.
@@ -734,9 +748,10 @@ describe("Resolve encounter on the GM's Scene", () => {
     cleanup();
     render(
       <ToastHost>
-        <PackScreen db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } } as CurrentUser} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} carrierId={null} />
+        <WhosePack db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } } as CurrentUser} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} onChanged={() => undefined} onPlayer={() => undefined} />
       </ToastHost>,
     );
+    await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Party Stash' }));
     await user.click(await screen.findByRole('button', { name: /^A shell comb/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'A shell comb' }));
     await user.click(await sheet.findByRole('switch', { name: 'Show players: Calm' }));

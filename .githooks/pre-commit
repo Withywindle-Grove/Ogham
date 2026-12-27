@@ -59,7 +59,7 @@ fi
 #    A merge whose tree already passed the full check (the known tree above) repeats only the test files it changes,
 #    5 times, or none: the related run took 28 minutes on a one-word merge (dungeon turn retro, finding 3). Any merge
 #    that brings a new tree still repeats its related tests (the race guard).
-#    On the Scene and the Magic tab, scripts/github-repeats.mjs may leave these runs to GitHub, five side by side (#1913; docs/testing.md,
+#    On the Scene and the Magic, Player and Pack tabs, scripts/github-repeats.mjs may leave these runs to GitHub, five side by side (#1913; docs/testing.md,
 #    The five runs on GitHub): a cloud ticket branch leaves them out, and the loop's own branch takes it without them only
 #    when they are green on that exact commit. No answer from the script means the related tests run here.
 #    A merge that owes no repeats gets the trailer `Repeats-settled: <tree>` (scripts/checked-tree.mjs).

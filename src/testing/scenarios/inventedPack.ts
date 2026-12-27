@@ -9,6 +9,7 @@
 //   - "ring-09", a third ring in "magic-ring" with charges of its own: their dice and unit are secret (#1995).
 //   - "ring-10", a fourth ring in "magic-ring" with parts its face leaves out: what it does in a line, how it recharges, and
 //     a part the app has no word for are secret (#2047).
+//   - "scroll-01", a scroll that starts unidentified: players see a "Damp scroll"; the spells it holds are secret (#2139).
 //   - "lantern-01", a plain item: a "Hooded lantern" (SC-2).
 //   - "magic-ring", a magic category: "Rings of power", one is a "Ring of power".
 // `SECRETS` lists the words no player's read may hold while each is hidden.
@@ -66,6 +67,9 @@ export const SLEEPING_BITTERN_RING = {
 /** The same kind of ring with no charges of its own: only how it recharges names its dice (#2047). */
 export const WADING_CRAKE_RING = { id: 'ring-11', name: 'Ring of the wading crake', category: 'magic-ring', appearsAs: 'Mud-brown band', recharge: { amount: '6d13', every: 'day' } };
 
+/** A scroll that starts unidentified: players learn the spells it holds only once it is known (#2139). */
+export const HUSHED_MIRE_SCROLL = { id: 'scroll-01', name: 'Scroll of the hushed mire', category: 'gear', appearsAs: 'Damp scroll', startsUnidentified: true, stack: 10, spells: ['mire-hush', 'fen-lamp'] };
+
 /** A plain item: nothing about it starts hidden. */
 export const HOODED_LANTERN = { id: 'lantern-01', name: 'Hooded lantern', category: 'light' };
 
@@ -76,6 +80,7 @@ export const SECRETS = {
   warblerRing: ['Ring of the reed warbler', 'reed warbler', 'Ring of power', 'Rings of power', 'magic-ring'],
   eelCharges: ['7d9+2', 'swell'],
   bitternRing: ['sleeping bittern', 'footfall', '3d11+2', 'bittern-crown'],
+  mireScroll: ['hushed mire', 'mire-hush', 'fen-lamp'],
 } as const;
 
 /** The pack file, as the GM's device would read it. */
@@ -85,7 +90,7 @@ export const INVENTED_PACK = {
   meta: { name: 'Heronmere Oddments', version: '1.0.0' },
   rulesSets: [{ id: 'heronmere-rules', name: 'Heronmere rules', itemCategories: [MAGIC_RING] }],
   conditions: [HERON_FEVER, SOAKED],
-  items: [STILLED_HERON_RING, REED_WARBLER_RING, BITTERN_ARROWS, TURNING_EEL_RING, SLEEPING_BITTERN_RING, WADING_CRAKE_RING, HOODED_LANTERN],
+  items: [STILLED_HERON_RING, REED_WARBLER_RING, BITTERN_ARROWS, TURNING_EEL_RING, SLEEPING_BITTERN_RING, WADING_CRAKE_RING, HUSHED_MIRE_SCROLL, HOODED_LANTERN],
 };
 
 /** The invented pack read as the app reads a file; throws if the app would refuse it. */

@@ -41,7 +41,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');

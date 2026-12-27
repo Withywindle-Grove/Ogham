@@ -4,6 +4,7 @@
 // item, the stock table, the weapon skills step) both draw it, so the four screens read alike. The description and the
 // source stay with each caller, which knows how to write them.
 import type { Line } from '../modules/library/describe.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { ItemFields } from '../modules/library/itemFields.ts';
 import './ItemFields.css';
 
@@ -11,7 +12,7 @@ function BookLine({ line }: { line: Line }) {
   return (
     <p className="book-line item-fields__line">
       <span className="book-label">{line.label}</span>
-      {line.value ? ` ${line.value}` : ''}
+      {line.value ? ` ${plainLinks(line.value)}` : ''}
     </p>
   );
 }

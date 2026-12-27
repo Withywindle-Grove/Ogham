@@ -1,18 +1,18 @@
-// The Magic rules sheet in the component gallery (loop 9a, RC-3 #981; page 84, frame 84-G1, approved 2026-12-10): the
-// sheet drawn in the page (`preview`), from an invented chapter, two columns on a tablet and the contents alone on a
-// phone; messy data in it: a 47-character heading, a pack with a long name, words before the first heading, a table.
-// "Open Magic rules" opens the real sheet at its turning section, for the layout check (tests/layout/magic-rules.spec.ts).
-import { useState, type ReactElement, type ReactNode } from 'react';
+// The magic rules in the component gallery (specs/magic-tab.md, MGT13; page 104, frames 104-G1 and Q18, approved
+// 2026-12-23): the open book drawn in the page (`preview`), from an invented chapter: two pages on a tablet, the
+// contents alone on a phone; messy data in it: a 47-character heading, a sub-heading, a pack with a long name, words
+// before the first heading, a table. The layout checks open the app's own screen, not this one.
+import type { ReactElement, ReactNode } from 'react';
 import { MagicRulesSheet } from '../app/MagicRulesSheet.tsx';
-import { chapterSection, magicChapter } from '../modules/characters/magicChapter.ts';
+import { magicChapter } from '../modules/characters/magicChapter.ts';
 
 // A long heading (47 characters), wrapping in the contents and over its words.
-export const LONG_HEADING = 'Lanterns, wards and the turning of the restless';
+const LONG_HEADING = 'Lanterns, wards and the turning of the restless';
 
 const SETTING = { packId: 'saltmere', name: 'Saltmere Fen', shortName: 'Saltmere', kind: 'setting' as const, sourceTitles: { '': 'Saltmere Fen' } }; // words: names
 const ZINE = { packId: 'fen-zine', name: 'The Fen zine of odd and borrowed hedge-magic, issue 999', shortName: 'Zine', kind: 'homebrew' as const };
 
-export const GALLERY_CHAPTER = magicChapter(
+const GALLERY_CHAPTER = magicChapter(
   [ZINE, SETTING],
   [
     {
@@ -33,7 +33,7 @@ export const GALLERY_CHAPTER = magicChapter(
               { h: LONG_HEADING },
               { p: 'A warden raises the lantern and calls. Roll a twenty-sided die and read the table.' },
               { table: { title: 'The restless turned', columns: ['Level', '1 HD', '2 HD'], rows: [['1', '7', '9'], ['2', '5', '7']] } },
-              { h: 'Lost and captured books' },
+              { h: 'Lost and captured books', sub: true },
               { p: 'A caster without a book cannot memorise new spells.' },
             ],
           },
@@ -47,20 +47,13 @@ export const GALLERY_CHAPTER = magicChapter(
 const nothing = () => {};
 
 export function MagicRulesSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {
-  const [open, setOpen] = useState(false);
   return (
     <>
-      <Specimen name="Magic rules, opened at Memorising spells (84-G1)">
+      <Specimen name="Magic rules, opened at Memorising spells (104-G1)">
         <MagicRulesSheet chapter={GALLERY_CHAPTER} at={GALLERY_CHAPTER[0]!.sections[1]!.id} onClose={nothing} preview />
       </Specimen>
       <Specimen name="Magic rules, no magic rules in any pack">
         <MagicRulesSheet chapter={[]} onClose={nothing} preview />
-      </Specimen>
-      <Specimen name="Magic rules, the real sheet at its turning section">
-        <button type="button" className="button-secondary" onClick={() => setOpen(true)}>
-          Open Magic rules
-        </button>
-        {open && <MagicRulesSheet chapter={GALLERY_CHAPTER} at={chapterSection(GALLERY_CHAPTER, 'turning')} onClose={() => setOpen(false)} />}
       </Specimen>
     </>
   );

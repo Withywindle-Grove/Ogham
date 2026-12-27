@@ -68,7 +68,8 @@ import { AdjustTile, ApprovalFold, BookTable, CreationStep, EntryPanel, PickRow,
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { groupChoice, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { offeredPatronApproval, patronClosedEntry, patronClosedPickLine, patronEntry, patronFitTo, patronNotOpen, patronRowLine, patronsFor } from '../modules/characters/patrons.ts';
+import { patronWordsOf, patronsWordOf } from '../modules/library/magicTabFields.ts';
+import { aOrAn, offeredPatronApproval, patronClosedEntry, patronClosedPickLine, patronEntry, patronFitTo, patronNotOpen, patronRowLine, patronsFor } from '../modules/characters/patrons.ts';
 import { useCreationSplit } from './useWide.ts';
 
 export interface GuidedChoice {
@@ -850,7 +851,7 @@ export function GuidedCreation({
         setPatronClass(was.patronClass);
         setStep('class');
       };
-      const say = () => (cleared ? toast({ text: 'Class changed. Your patron was cleared.', onUndo: undo }) : pickedToast(c.name, !!fitOf(c).problem, undo));
+      const say = () => (cleared ? toast({ text: `Class changed. Your ${patronsWordOf(setting, patronsOffered(setting, was.patronClass ?? '', alignmentNames).filter((o) => !was.patronId || o.patron.id === was.patronId).map((o) => o.patron)).said} was cleared.`, onUndo: undo }) : pickedToast(c.name, !!fitOf(c).problem, undo));
       if (reopensKindred(c)) return reopenKindred(c);
       if (patronStepShown(setting, c.packEntryId, alignmentNames)) {
         // The Patron step comes straight after Class (pt-10).
@@ -979,11 +980,13 @@ export function GuidedCreation({
     const closed = offered.filter(shut);
     const fitTo = patronFitOf(setting, klass.packEntryId, alignmentNames);
     const klassWord = klass.name.toLowerCase();
+    // The patrons' own word (MGT12): a class whose patrons are all circles reads "Circle".
+    const words = patronsWordOf(setting, offered.map((o) => o.patron));
     const narrows = offered.some((o) => !shut(o) && o.patron.alignments.length > 0);
     // A closed patron kept from before (review of #665, nit 1): its row keeps Picked ✓ (to take it off) with the ▲ line,
     // and Next holds with the line Send to the GM uses, as a kept closed alignment holds Who they are.
     const anyOpen = offered.some((o) => o.fit !== 'closed');
-    const keptClosed = pickedOffer?.fit === 'closed' ? patronClosedPickLine(klassWord, pickedOffer.patron.name, offered.some((o) => o !== pickedOffer && o.fit !== 'closed')) : null;
+    const keptClosed = pickedOffer?.fit === 'closed' ? patronClosedPickLine(klassWord, pickedOffer.patron.name, offered.some((o) => o !== pickedOffer && o.fit !== 'closed'), words.said) : null;
     /** On from the Patron step: Adjust scores when the class leaves a trade, else Who they are. */
     // Change Patron from the review (a redo opened here): straight back, the scores and trades untouched.
     const onward = (later = patronLater) => (adjustStepExists(adjust, klass, keys, afterRace, label) && !(!finishOnPick && opened0.step === 'patron') ? setStep('adjust') : finish(trades, later));
@@ -1022,15 +1025,15 @@ export function GuidedCreation({
       klass: (classId: string) => entryByRef(everyClass, 'class', classId)?.name,
     };
     // The ⓘ entry as #636 built it (picture 15; Francis, 2026-11-12: it stays as built).
-    const entryOf = (p: (typeof offered)[number]['patron']) => patronEntry(p, names, setting.packs.find((pk) => pk.packId === p.packId)?.name ?? '');
+    const entryOf = (p: (typeof offered)[number]['patron']) => patronEntry(p, { ...names, words: patronWordsOf(setting, p) }, setting.packs.find((pk) => pk.packId === p.packId)?.name ?? '');
     const entry = open ? entryOf(open.patron) : null;
     return withTip(
       <CreationStep
         onLeave={leaveHere}
-        title={STEP_TITLES.patron}
+        title={words.tile}
         counter={counter}
         // One sentence under the count (14-01), because it carries a consequence: only when a patron here does narrow it.
-        why={narrows ? 'Your patron sets or narrows your alignment.' : null}
+        why={narrows ? `Your ${words.said} sets or narrows your alignment.` : null}
         help={null}
         onBack={back(() => setStep('class'))}
         // Decide later (the lead's ruling A): the patron goes on the To finish list; it can't reach approval without one.
@@ -1044,17 +1047,17 @@ export function GuidedCreation({
                 },
               }
         }
-        hint={keptClosed ?? (picked ? `${picked.name} picked${pickedOffer && special(pickedOffer) ? '. Your GM decides on the review' : ''}` : patronLater ? 'Put off: on your To finish list' : 'No patron yet')}
+        hint={keptClosed ?? (picked ? `${picked.name} picked${pickedOffer && special(pickedOffer) ? '. Your GM decides on the review' : ''}` : patronLater ? 'Put off: on your To finish list' : `No ${words.said} yet`)}
         stop={!!keptClosed}
         // Nothing open to pick (every patron closed, a kept one taken off): on, with no pop-up asking for one.
         onNext={() => (keptClosed ? refuse(keptClosed) : picked || patronLater || !anyOpen ? onward() : setPatronAsk(true))}
       >
         {/* Every patron needs the GM's approval (14-07): their rows under one line, no fold. */}
-        <div role="group" aria-label="Patrons">
+        <div role="group" aria-label={`${words.tile}s`}>
           {/* Closed patrons fold after the rest, as closed alignment rows do (cw-8; retest 2, 2026-11-07). */}
           {free.length === 0 ? (
             <>
-              {gm.length > 0 && <p className="creation-group__line">Every patron here needs the GM’s approval.</p>}
+              {gm.length > 0 && <p className="creation-group__line">{`Every ${words.said} here needs the GM’s approval.`}</p>}
               {gm.map(row)}
               <ApprovalFold key="patron-closed" count={closed.length} more={gm.length > 0}>
                 {closed.map(row)}
@@ -1093,6 +1096,7 @@ export function GuidedCreation({
           // Next with none picked (14-05): why the step can't be passed, and the two ways out.
           <PatronFirstDialog
             className={klass.name}
+            said={words.said}
             classStep={stepTitle(setting.rulesSets, 'class', STEP_TITLES.class)}
             onBack={() => {
               setPatronAsk(false);
@@ -1320,10 +1324,10 @@ export const NO_CLASS_OPEN = 'No class is open to this pick.';
  * One sentence why, and the two ways out as buttons, the accent outermost: back to the class step (as the pack names
  * it), or choose a patron. A dialog with buttons has no X.
  */
-export function PatronFirstDialog({ className, classStep, onBack, onChoose, preview = false }: { className: string; classStep: string; onBack: () => void; onChoose: () => void; preview?: boolean }) {
+export function PatronFirstDialog({ className, said, classStep, onBack, onChoose, preview = false }: { className: string; said: string; classStep: string; onBack: () => void; onChoose: () => void; preview?: boolean }) {
   return (
-    <Dialog label="Pick a patron first" onClose={onChoose} preview={preview} noClose>
-      <p className="reading">{`${aClass(className)} follows a patron.`}</p>
+    <Dialog label={`Pick ${aOrAn(said)} first`} onClose={onChoose} preview={preview} noClose>
+      <p className="reading">{`${aClass(className)} follows ${aOrAn(said)}.`}</p>
       <div className="dialog__actions">
         {/* #1133 R3-14 (Francis, 2026-12-19): back to the class takes the back icon; Choose a patron has none that fits. */}
         <button type="button" className="button-secondary" onClick={onBack}>
@@ -1331,7 +1335,7 @@ export function PatronFirstDialog({ className, classStep, onBack, onChoose, prev
           {`Back to ${classStep}`}
         </button>
         <button type="button" className="button-primary" onClick={onChoose}>
-          Choose a patron
+          {`Choose ${aOrAn(said)}`}
         </button>
       </div>
     </Dialog>

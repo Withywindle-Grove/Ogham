@@ -9,6 +9,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { figureTable, type ActionCharacter, type ActionFigure, type FigureGroup } from '../modules/characters/actionFigures.ts';
+import { loadFieldDefinitions } from '../modules/characters/fields.ts';
 import { loadShareActors } from '../modules/characters/partyXp.ts';
 import type { RuleAction } from '../modules/library/ruleActions.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -34,8 +35,9 @@ export interface PartyRead {
 
 /** The party's sheets, worked out on the campaign's setting. Null when they can't be read, one missing included. */
 async function loadPartyCharacters(db: Db, campaignId: string, setting: CampaignSetting, people: readonly PartyMemberShown[]): Promise<ActionCharacter[] | null> {
-  const rows = await loadShareActors(db, campaignId);
-  if (!rows) return null;
+  // The fields say which figure a value is typed over (#1846).
+  const [rows, fieldDefs] = await Promise.all([loadShareActors(db, campaignId), loadFieldDefinitions(db, campaignId)]);
+  if (!rows || !fieldDefs) return null;
   const found = people.flatMap((p): ActionCharacter[] => {
     const row = rows.find((r) => r.id === p.id);
     if (!row) return [];
@@ -43,8 +45,9 @@ async function loadPartyCharacters(db: Db, campaignId: string, setting: Campaign
     const level = typeof row.level === 'number' ? row.level : 1;
     const classRef = typeof first?.classRef === 'string' ? first.classRef : null;
     const raceRef = typeof row.race_ref === 'string' ? row.race_ref : null;
-    const { klass, race, chanceRaceRef, filled, bests } = characterFigures(setting, { level, fields: row.fields, creation: row.creation, classRef, raceRef, expertise: row.expertise }, []);
-    return [{ level, classRef, raceRef: chanceRaceRef, klass, race, filled, bests }];
+    const editedFields = Array.isArray(row.edited_fields) ? row.edited_fields.map(String) : [];
+    const { klass, race, chanceRaceRef, filled, typed, bests } = characterFigures(setting, { level, fields: row.fields, creation: row.creation, classRef, raceRef, expertise: row.expertise, editedFields }, fieldDefs);
+    return [{ level, classRef, raceRef: chanceRaceRef, klass, race, filled, typed, bests }];
   });
   return found.length === people.length ? found : null;
 }

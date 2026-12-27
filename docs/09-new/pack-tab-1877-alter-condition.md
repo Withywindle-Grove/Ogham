@@ -1,0 +1,3 @@
+- 2026-12-26 — [ui] Marking a thing with a condition and taking one off each have a toast with Undo (#1877; departs from 92-7, which gives none where the row shows it) — the ticket asks for Undo on each; the pop-up stays open.
+- 2026-12-26 — [ui] In the list of Alter condition a tap on a condition opens its whole rule too, as in the pop-up (#1877, reading of PKT6 by Claude) — a long rule is cut at three lines in a row, and a player reads it before the plus.
+- 2026-12-26 — [items] When part of a stack is marked, the pop-up goes to the marked part; when a mended thing joins its stack, it goes to the stack (#1877, technical, Claude's) — the line that the pop-up showed is no longer the thing that the player marked.

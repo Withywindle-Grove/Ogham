@@ -7,7 +7,8 @@
 //      name ends in "…" and keeps room (at least 90 px at 375). On the Scene, a tap on Notices or the "!" opens its
 //      pop-up, the whole screen on a phone, inside the window on its side (the Wide pop-up as built).
 //   2. 92-P5r: ≡ opens the drawer, and Reference is the first row of As the GM; it opens the reference.
-//   3. 92-P5: the player's row on a phone is ≡, the character's name, the "!" then ✉ (#1335's, unchanged here).
+//   3. The player's row on a phone, on the new Player tab (page 99, 99-Q2; `?new=player`), is ≡, Notices, the clock, ⋯
+//      then the "!"; it has no ✉: Messages is a row of ≡'s drawer.
 //   4. Nothing scrolls sideways, no target under 44 px, nothing too small, and axe finds no serious problem, light and
 //      dark.
 // Named pictures go to test-results/layout-screens for sitting C (1336-92-P5…). Every name is invented (hard rule 2).
@@ -127,19 +128,26 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('dialog', { name: 'Reference' })).toBeVisible();
     });
 
-    // Purpose 3 and 4: the player's phone row is ≡, the name, the "!" then ✉ (#1335), each 44 px.
-    test("the player's row: ≡, the name, the \"!\", ✉", async ({ page }) => {
-      await page.goto('/layout.html?as=player');
+    // Purpose 3 and 4: the player's phone row is ≡, Notices, the clock, ⋯ then the "!" (99-Q2), each button 44 px;
+    // Messages is in the drawer.
+    test("the player's row: ≡, Notices, the clock, ⋯, the \"!\"; Messages in the drawer", async ({ page }) => {
+      await page.goto('/layout.html?as=player&new=player');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       const top = row(page);
       const menu = await box(top.getByRole('button', { name: 'Menu' }));
+      const notices = await box(top.getByRole('button', { name: /^Notices/ }));
+      const clock = await box(top.getByRole('img', { name: 'Night, 00:00' }));
+      const options = await box(top.getByRole('button', { name: 'Character options' }));
       const urgent = await box(top.getByRole('button', { name: /^Urgent, / }));
-      const messages = await box(top.getByRole('button', { name: /^Messages/ }));
-      expect(urgent.x).toBeGreaterThan(menu.x + menu.width);
-      expect(messages.x).toBeGreaterThanOrEqual(urgent.x + urgent.width);
-      for (const b of [menu, urgent, messages]) expect(b.height).toBeGreaterThanOrEqual(43.5);
+      const parts = [menu, notices, clock, options, urgent];
+      for (let i = 1; i < parts.length; i++) expect(parts[i]!.x, `part ${i} right of part ${i - 1}`).toBeGreaterThanOrEqual(parts[i - 1]!.x + parts[i - 1]!.width - 0.5);
+      for (const b of [menu, notices, options, urgent]) expect(b.height).toBeGreaterThanOrEqual(43.5);
+      await expect(top.getByRole('button', { name: /^Messages/ })).toHaveCount(0);
       await page.screenshot({ path: `test-results/layout-screens/1336-92-P5-player-375-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
+      await top.getByRole('button', { name: 'Menu' }).click();
+      const messages = await box(page.getByRole('dialog').getByRole('button', { name: /^Messages/ }));
+      expect(messages.height).toBeGreaterThanOrEqual(43.5);
     });
   });
 }

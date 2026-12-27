@@ -1,0 +1,3 @@
+- 2026-12-25 — [ui] The pages of Details are worked out in one place, `detailPages`, which the Details book and the tiles pinned at the right both read, so a tile's words are its page's and its tap opens the book at that page. It replaces `detailsByKey`; the keys of #1837 stay, and two are new: `who:name` and `who:party` — technical (Claude, #1839)
+- 2026-12-25 — [ui] One reader sets out a whole entry in an open book: `BookEntry` (`src/app/playerPage/BookEntry.tsx`). Details uses it, and Reference uses it from #1840 — technical (Claude, #1839)
+- 2026-12-25 — [ui] A table among the book's blocks keeps its long words whole and moves in its own box. Before, a wide table on an open book's page broke one column's figures letter by letter — technical (Claude, #1839)

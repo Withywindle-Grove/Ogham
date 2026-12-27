@@ -1,7 +1,7 @@
 // The find card's hosts off the Pack tab (K18c and K18d of docs/specs/scene-pack.md, pieces E and G; page 45, approved
 // 2026-11-26; page 51, approved 2026-11-28): "Got it" as both write it, and the card on every other tab of the Player
 // screen, which keeps the reader's scroll position as it arrives (p45-19).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, createRef, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { markFindsSeen } from '../modules/characters/findsSeen.ts';
@@ -75,6 +75,44 @@ function scrollerOf(el: Element): Element | null {
   return document.scrollingElement;
 }
 
+/** Where the first row after the card stood on the screen, and what scrolls it. */
+interface Stood {
+  el: Element;
+  top: number;
+  scroller: Element;
+}
+
+/**
+ * The card's host, which keeps the first row after it (the tab's own content) where it stood when the card arrives,
+ * grows or goes (p45-19). A class, for React's one step that runs before a draw changes the page
+ * (`getSnapshotBeforeUpdate`; #1849). Noted any earlier, the place is out of date once the reader has scrolled, and the
+ * hold undid her scroll. Noted any later, WebKit has already cut the scroll: it lays the page out while the card's rows
+ * are swapped, when the page is shorter for a moment.
+ */
+class CardHold extends Component<{ children: ReactNode }> {
+  private readonly host = createRef<HTMLDivElement>();
+
+  override getSnapshotBeforeUpdate(): Stood | null {
+    const el = boxAfter(this.host.current);
+    const scroller = el && scrolledDown(el) ? scrollerOf(el) : null;
+    return el && scroller ? { el, top: el.getBoundingClientRect().top, scroller } : null;
+  }
+
+  override componentDidUpdate(_props: unknown, _state: unknown, was: Stood | null) {
+    if (!was || was.el !== boxAfter(this.host.current)) return;
+    const moved = was.el.getBoundingClientRect().top - was.top;
+    if (moved !== 0) was.scroller.scrollTop += moved;
+  }
+
+  override render() {
+    return (
+      <div className="find-card-host" ref={this.host}>
+        {this.props.children}
+      </div>
+    );
+  }
+}
+
 /**
  * The find card on every tab but the Scene and the Pack (K18c; FD1b, FD1c B, 51-1 A, 51-2 A): the Player screen's one
  * read (`usePackFinds`) drawn as K18b's card, in its own status region kept on the page while nothing is new, so it
@@ -98,31 +136,9 @@ export function useTabFindCard({
   onOpenPack: () => void;
 }): ReactNode {
   const { gotIt, offlineBox, tip } = useFindsGotIt(db, user, onSeen);
-  const box = useRef<HTMLDivElement | null>(null);
-  // The first row after the card with a box (the tab's own content) and where it stood, noted after each draw and each scroll; when the
-  // card changes, that row is put back where it was. The browser's own anchoring (where it has it) may have done it
-  // already; this moves only what is left, as the Pack's hold does (`anchorIn`).
-  const anchor = useRef<{ el: Element; top: number } | null>(null);
-  const note = useCallback(() => {
-    const el = boxAfter(box.current);
-    anchor.current = el ? { el, top: el.getBoundingClientRect().top } : null;
-  }, []);
-  useLayoutEffect(() => {
-    const was = anchor.current;
-    if (was?.el.isConnected && was.el === boxAfter(box.current) && scrolledDown(was.el)) {
-      const moved = was.el.getBoundingClientRect().top - was.top;
-      const scroller = scrollerOf(was.el);
-      if (moved !== 0 && scroller) scroller.scrollTop += moved;
-    }
-    note();
-  });
-  useEffect(() => {
-    window.addEventListener('scroll', note, { passive: true, capture: true });
-    return () => window.removeEventListener('scroll', note, { capture: true });
-  }, [note]);
   if (!finds) return tip;
   return (
-    <div className="find-card-host" ref={box}>
+    <CardHold>
       {tip}
       <FindCard
         entries={finds.entries}
@@ -131,6 +147,6 @@ export function useTabFindCard({
         onMore={onOpenPack}
         offlineBox={offlineBox}
       />
-    </div>
+    </CardHold>
   );
 }

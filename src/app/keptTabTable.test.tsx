@@ -288,16 +288,6 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
     hidden: async () => undefined,
   },
   {
-    name: 'a fold opened before the hide: Details (kept open on this device, so a fresh draw opens it too)',
-    before: async (user) => {
-      const fold = screen.getByRole('button', { name: 'Details' });
-      await user.click(fold);
-      await settle();
-      expect(fold.getAttribute('aria-expanded')).toBe('true');
-    },
-    hidden: async () => undefined,
-  },
-  {
     name: 'the tablet turns from upright to landscape',
     hidden: () => turnTo(LANDSCAPE),
     // Failed before #1187: the hidden Player tab kept its upright slots, and letting them go on its return took the
@@ -354,12 +344,13 @@ keptTabTable(/^Player\b/, /^Pack\b/, [
   {
     name: 'the bar’s Notices is still there and still answers after the Party Stash opens and closes',
     setUp: () => {
+      window.history.replaceState(null, '', '/?new=pack');
       askMaxHp();
     },
     hidden: async (user) => {
       await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
-      await screen.findByRole('region', { name: 'Party Stash' });
-      await user.click(screen.getByRole('button', { name: /’s pack$/ }));
+      const stash = await screen.findByRole('dialog', { name: 'Party Stash' });
+      await user.click(within(stash).getByRole('button', { name: 'Close' }));
       await screen.findByRole('button', { name: /^Party Stash/ });
       await waitFor(() => expect(barNotices()).toBeTruthy(), { timeout: 2000 });
       await tapNotices(user);

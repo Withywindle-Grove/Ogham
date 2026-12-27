@@ -1,7 +1,7 @@
 // The magic chapter, as data (magicChapter.ts; loop 9a, spec magic-tab-read-and-cast, The readers, the magic chapter;
 // mt-9, 84-G1). Invented packs only (hard rule 2): the Saltmere setting, the Fen zine, a homebrew.
 import { describe, expect, it } from 'vitest';
-import { chapterSection, magicChapter } from './magicChapter.ts';
+import { chapterFor, chapterSection, chapterStart, magicChapter } from './magicChapter.ts';
 
 const SETTING = { packId: 'saltmere', name: 'Saltmere Fen', shortName: 'Saltmere', kind: 'setting' as const };
 const ZINE = { packId: 'fen-zine', name: 'The Fen zine', shortName: 'Zine', kind: 'homebrew' as const };
@@ -14,6 +14,67 @@ const SETTING_RULES = rules(
   'saltmere',
   blocks({ h: 'Memorising spells' }, { lead: 'Rest and time', text: 'A caster memorises after a night of sleep.' }, { h: 'Casting spells' }, { p: 'A caster speaks and gestures.' }, { h: 'Turning the restless' }, { p: 'A warden raises the lantern.' }),
 );
+
+describe('the chapter as one kind of caster reads it (104-G1, G2; #1292, #1453)', () => {
+  const marked = (sections: unknown[], ...list: unknown[]) => magicChapter([SETTING], [rules('saltmere', { sections, text: { blocks: list } })]);
+  const DIVINE = [{ heading: 'Divine magic', castingTypes: ['divine'] }];
+  const read = (chapter: ReturnType<typeof magicChapter>, kind: string | null) => chapterFor(chapter, kind).flatMap((pack) => pack.sections.map((s) => [s.title, s.opens]));
+  const TWO = marked(DIVINE, { h: 'Casting' }, { p: 'a' }, { h: 'Divine magic' }, { p: 'b' }, { h: 'Prayer', sub: true }, { p: 'c' }, { h: 'Research' }, { p: 'd' });
+
+  // Purpose: a sub-heading is marked as one, and its link marks are plain words; one with no heading before it is a heading.
+  it('sub-headings nest, and titles are plain words', () => {
+    const [pack] = marked([], { h: 'First', sub: true }, { p: 'a' }, { h: 'The [[table:reeds|Reeds]]', sub: true }, { p: 'b' });
+    expect(pack!.sections.map((s) => [s.title, s.sub])).toEqual([
+      ['First', false],
+      ['The Reeds', true],
+    ]);
+  });
+
+  // Purpose: a section marked for the other kind goes with the sub-headings under it; its own kind, and a class with
+  // no kind, read all of it.
+  it('leaves out a section marked for the other kind, with its sub-headings', () => {
+    expect(read(TWO, 'arcane').map(([title]) => title)).toEqual(['Casting', 'Research']);
+    expect(read(TWO, 'divine').map(([title]) => title)).toEqual(['Casting', 'Divine magic', 'Prayer', 'Research']);
+    expect(read(TWO, null)).toHaveLength(4);
+  });
+
+  // Purpose: a heading with no words opens its first sub-heading with words; an older pack that marks no sub-headings
+  // opens the next heading with words; one with nothing to open is left out, never a blank page.
+  it('a heading with no words opens the first words under it', () => {
+    expect(read(marked([], { h: 'Magic' }, { h: 'Empty', sub: true }, { h: 'Prayer', sub: true }, { p: 'c' }), null)).toEqual([
+      ['Magic', 'saltmere:2'],
+      ['Prayer', 'saltmere:2'],
+    ]);
+    expect(read(marked([], { h: 'Magic' }, { h: 'Prayer' }, { p: 'c' }), null)).toEqual([
+      ['Magic', 'saltmere:1'],
+      ['Prayer', 'saltmere:1'],
+    ]);
+    expect(read(marked([], { h: 'Prayer' }, { p: 'c' }, { h: 'Magic' }), null).map(([title]) => title)).toEqual(['Prayer']);
+    expect(read(marked([], { h: 'Magic' }, { h: 'Empty', sub: true }, { h: 'Next' }, { p: 'd' }), null).map(([title]) => title)).toEqual(['Next']);
+  });
+
+  // Purpose: a heading with no words never opens a section this caster does not read.
+  it('a heading with no words passes over the other kind’s section', () => {
+    expect(read(marked(DIVINE, { h: 'Magic' }, { h: 'Divine magic' }, { p: 'b' }, { h: 'Research' }, { p: 'd' }), 'arcane')).toEqual([
+      ['Magic', 'saltmere:2'],
+      ['Research', 'saltmere:2'],
+    ]);
+  });
+
+  // Purpose: a pack with nothing for this caster is left out.
+  it('leaves out a pack with nothing to read', () => {
+    expect(chapterFor(marked(DIVINE, { h: 'Divine magic' }, { p: 'b' }), 'arcane')).toEqual([]);
+  });
+
+  // Purpose: the book starts at the first section marked for the caster's kind, not at the first one; with none, or no
+  // kind, at the first; with no section, nowhere.
+  it('starts at the caster’s own section', () => {
+    expect(chapterStart(TWO, 'divine')).toBe('saltmere:1');
+    expect(chapterStart(TWO, 'arcane')).toBe('saltmere:0');
+    expect(chapterStart(TWO, null)).toBe('saltmere:0');
+    expect(chapterStart([], 'divine')).toBeNull();
+  });
+});
 
 describe('the magic chapter (84-G1)', () => {
   // Purpose: the setting's chapter comes first whatever the stack's order, its headings as sections in the pack's
@@ -37,7 +98,7 @@ describe('the magic chapter (84-G1)', () => {
     const [pack] = magicChapter([SETTING], [rules('saltmere', blocks({ p: 'Magic is rare in the fen.' }, { h: 'Casting spells' }, { p: 'Speak and gesture.' }))]);
     expect(pack!.sections.map((s) => s.title)).toEqual([null, 'Casting spells']);
     const [plain] = magicChapter([SETTING], [rules('saltmere', { text: 'Magic is rare in the fen.' })]);
-    expect(plain!.sections).toEqual([{ id: 'saltmere:0', title: null, blocks: [{ kind: 'p', text: 'Magic is rare in the fen.' }], source: null }]);
+    expect(plain!.sections).toEqual([{ id: 'saltmere:0', title: null, sub: false, casters: [], blocks: [{ kind: 'p', text: 'Magic is rare in the fen.' }], source: null }]);
   });
 
   // Purpose: a magic section written as rule text itself (no `text` key) reads the same way.
@@ -71,14 +132,13 @@ describe('the magic chapter (84-G1)', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  // Purpose: the chapter's page goes under each of its sections as the setting's source line, the pack's book title
-  // read from its sources map; a section that ends with its own source block keeps that one alone.
+  // Purpose: the chapter's page goes under each of its sections as book and page (104-G1), the pack's book title read from its sources map; a section that ends with its own source block keeps that one alone.
   it('the source line', () => {
     const [pack] = magicChapter(
       [{ ...SETTING, sourceTitles: { '': 'Saltmere Fen' } }],
       [rules('saltmere', { source: 'p. 6', text: { blocks: [{ h: 'Spells' }, { p: 'One.' }, { h: 'Research' }, { p: 'Two.' }, { source: 'Saltmere Fen, p. 9' }] } })],
     );
-    expect(pack!.sections.map((s) => s.source)).toEqual(['From your setting: Saltmere Fen, p. 6', null]);
+    expect(pack!.sections.map((s) => s.source)).toEqual(['Saltmere Fen, p. 6', null]);
     expect(pack!.sections[1]!.blocks.at(-1)).toEqual({ kind: 'source', text: 'Saltmere Fen, p. 9' });
   });
 

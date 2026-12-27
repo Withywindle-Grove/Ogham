@@ -1,0 +1,2 @@
+- 2026-12-25 — [ui] The Experience pop-up of the Player tab's new page shows the character's last share only, and the party's last share-out by its day and place, without a total: page 99 draws two shares and a total, and the reads the page has hold neither — technical (Claude, #1842)
+- 2026-12-25 — [ui] On the level tile a level the GM gave is gold, so its tap opens the level-up preview at once; the GM's reason stays behind the banner. While a training runs, its pop-up has the experience row too — technical (Claude, #1842)

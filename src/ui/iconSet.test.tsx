@@ -271,6 +271,39 @@ describe('the icon set (ds-6)', () => {
     unmount();
   });
 
+  // Purpose (MGT4, #2131; page 104, approved 2026-12-24): the Magic tab's icons and the symbols on its books are in the
+  // table, each with the author whose folder holds it in the set's repository, each resolving to its own path.
+  it('holds the Magic tab’s icons and its books’ symbols, each with its author, resolving', () => {
+    const picked = {
+      'secret-book': 'Delapouite', pentacle: 'Skoll', 'fire-shrine': 'Delapouite', oni: 'Delapouite', dolmen: 'Delapouite', erlenmeyer: 'Lorc', 'wizard-staff': 'Lorc',
+      eel: 'Delapouite', footprint: 'Lorc', heron: 'Caro Asercion', lungs: 'Delapouite', 'rope-coil': 'Delapouite', 'lantern-flame': 'Lorc',
+      'shambling-zombie': 'Delapouite', 'candle-flame': 'Lorc', drowning: 'Lorc',
+      'linden-leaf': 'Lorc', flame: 'Carl Olsen', mountains: 'Lorc', 'third-eye': 'Lorc', 'book-key': 'Sbed', 'book-open': 'Lorc',
+    } as const;
+    for (const [name, author] of Object.entries(picked) as [keyof typeof picked, string][]) {
+      expect(ICON_SET[name].author.name, name).toBe(author);
+      const { container, unmount } = render(<Icon name={name} />);
+      expect(container.querySelector('path')!.getAttribute('d'), name).toBe(ICON_SET[name].d);
+      unmount();
+    }
+  });
+
+  // Purpose (MGT4; mgt-39): the golden calf is the app's own drawing: it draws filled in the text colour, and neither
+  // the set's table nor the Credits made from it names it.
+  it('draws the calf filled, and leaves it out of the set', () => {
+    const { container } = render(<Icon name="calf" />);
+    expect(container.querySelector('svg > g')!.getAttribute('fill')).toBe('currentColor');
+    expect(container.querySelectorAll('path')).toHaveLength(3);
+    expect(isSetIconName('calf')).toBe(false);
+  });
+
+  // Purpose (MGT4): the set's key joins as `book-key`, so the app's own key (the big map's Key) keeps its line drawing.
+  it('keeps the app’s own key a line icon beside the books’ key', () => {
+    expect(isSetIconName('key')).toBe(false);
+    const { container } = render(<Icon name="key" />);
+    expect(container.querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 24 24');
+  });
+
   // Purpose: the Credits' plain names say what each picture shows (the Studio's names, via the lead, 2026-11-14).
   it('gives the renamed icons their plain names', () => {
     expect(Object.fromEntries((['run', 'trail', 'night-vision', 'cancel', 'awareness', 'confirmed', 'magic-palm', 'spell-book', 'open-palm', 'open-chest'] as const).map((n) => [n, ICON_SET[n].plain]))).toEqual({

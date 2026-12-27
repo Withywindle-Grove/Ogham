@@ -33,7 +33,7 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
   sessionStorage.clear();
   localStorage.removeItem('grimoire.lastPlace');
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
 });
 
 afterEach(() => {
@@ -301,8 +301,8 @@ describe('Decide later from To finish keeps the spell rolled (fix of #663)', () 
 // invented fixture pack, whose rules set gives "Spell ward" (the LORE modifier plus the kindred's bonus), with no sheet
 // field that claims it, so nothing but the Abilities list could show it.
 //   Purpose: a save-modifier fill is not a row of Abilities, on the Player tab or the full sheet.
-//   Purpose: every figure's sheet the character sheet opens ends with its source line: on the Player tab (level,
-//   movement) and on the full sheet (title, armour class, attack, level, movement, experience bonus). The Player tab's
+//   Purpose: every figure's sheet the character sheet opens ends with its source line: on the Player tab
+//   (movement) and on the full sheet (title, armour class, attack, level, movement, experience bonus). The Player tab's
 //   own Armour class and Attack sheets (PlayerVitals.tsx) gained theirs with row H2, tested below.
 describe("a save's modifier, and a figure's source line", () => {
   const fenPack = JSON.parse(fenFixture) as Record<string, Record<string, unknown>[]>;
@@ -374,8 +374,7 @@ describe("a save's modifier, and a figure's source line", () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await screen.findByRole('region', { name: 'Vitals' });
-    // The Player tab's figures that open a figure's sheet: the level, and the movement (a mode of the rules set's).
-    expect(await lastLineOf(user, /^Lantern Warden, level 1, 120 experience: how it's worked out/)).toBe(SOURCE);
+    // The Player tab's own figure's sheet: the movement (a mode of the rules set's). Its level tile opens Experience (ptb-26).
     expect(await lastLineOf(user, /^Movement 30.*: how it's worked out/)).toBe(SOURCE);
     // The full sheet's own: the title, armour class, attack, level, movement and the experience bonus.
     await openFullSheetFromMenu(user);

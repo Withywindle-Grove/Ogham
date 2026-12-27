@@ -1,6 +1,6 @@
 // Campaign-level commands: profile, campaign settings, invites, membership and companies.
 // Permission rules mirror the database's access rules (supabase/migrations, docs/03-roles-permissions.md).
-import { defineCommand, failed, fromWrite, isGm, isMember, notAllowed, ok, type CommandRegistry, type CommandResult, type CurrentUser } from './commands.ts';
+import { defineCommand, failed, fromError, fromWrite, isGm, isMember, notAllowed, ok, type CommandRegistry, type CommandResult, type CurrentUser } from './commands.ts';
 import { partyLowest } from './campaignSettings.ts';
 import type { Json } from './database.types.ts';
 import type { Db } from './supabase.ts';
@@ -158,8 +158,15 @@ export const redeemInvite = defineCommand({
   },
 });
 
+/**
+ * Who a member plays. While the party is on an expedition, a player's switch is a request to the GM (#1827): the
+ * database decides which it is, and `waiting` says so. The present character then stays until the GM's Yes or the end
+ * of the expedition (src/modules/characters/characterSwitch.ts).
+ */
 export const setActiveCharacter = defineCommand({
   name: 'member.setActiveCharacter',
+  // A request it sent: Undo marks it undone. The database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: {
     campaignId: string;
     character: { id: string; ownerUserId: string | null; approval: string; archived: boolean } | null;
@@ -172,15 +179,11 @@ export const setActiveCharacter = defineCommand({
   // Only your own approved characters can be active (never a waiting, sent-back or archived one).
   allowed: (user, target) =>
     isMember(user, target.campaignId) && (target.clearing || (target.ownerUserId === user.id && target.approved)),
-  run: async (db, user, input) =>
-    fromWrite(
-      await db
-        .from('members')
-        .update({ active_actor_id: input.character?.id ?? null })
-        .eq('campaign_id', input.campaignId)
-        .eq('user_id', user.id)
-        .select('id, active_actor_id'),
-    ),
+  run: async (db, _user, input): Promise<CommandResult<{ waiting: boolean }>> => {
+    // The generated types say `string`: the database takes a null too, for none.
+    const { data, error } = await db.rpc('switch_character', { campaign: input.campaignId, actor: (input.character?.id ?? null) as string });
+    return error ? fromError(error) : ok({ waiting: data.length > 0 });
+  },
 });
 
 const NO_COMPANY_NAME = 'Give the party a name.';

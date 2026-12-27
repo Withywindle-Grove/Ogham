@@ -19,6 +19,7 @@ import { STORED_LISTS } from './storedLists.ts';
 import { replacedBy } from './replaces.ts';
 import { FORBIDDEN_STEPS } from './patchPath.ts';
 import { KEPT_PARTS, keptPartNotes, readChangelog, type ChangelogEntry } from './keptParts.ts';
+import { readDowntime } from './packDowntime.ts';
 
 /** The kinds of entry a pack can hold, and the part of the file each comes from. */
 export const PACK_PARTS = {
@@ -235,6 +236,8 @@ export interface ReadPack {
   parts?: SupplementPart[];
   /** The pack's groups (sp-10, sp-11), when the file has a `groups` list; absent for a pack without one, which reads as before. */
   groups?: SupplementGroup[];
+  /** The pack's top-level `downtime` section (packDowntime.ts), kept with the pack as parts are; absent without one. */
+  downtime?: Record<string, unknown>;
   /** The art its stat blocks and people name (PF6), kept with the pack by the import; absent when none is named. */
   art?: PackArt[];
   /** Things worth knowing that didn't stop anything (e.g. a mismatched version, an unknown part). */
@@ -365,13 +368,15 @@ export function readPackJson(fileText: string): ReadResult {
   // Its groups and pick lists (sp-10, sp-11): read on their own, not as entries.
   const groups = file.groups === undefined ? undefined : readGroups(file.groups);
   if (groups) warnings.push(...groups.notes);
+  const downtime = readDowntime(file.downtime);
+  warnings.push(...downtime.notes);
   // An adventure's timeline and premades (07 §10, §11; #374): read and checked, left out of the library, one note each.
   warnings.push(...keptPartNotes(file));
   const changelog = readChangelog(meta.changelog);
   warnings.push(...changelog.notes);
 
   for (const [key, value] of Object.entries(file)) {
-    if (key === 'format' || key === 'formatVersion' || key === 'meta' || key === 'parts' || key === 'groups') continue;
+    if (key === 'format' || key === 'formatVersion' || key === 'meta' || key === 'parts' || key === 'groups' || key === 'downtime') continue;
     if ((KEPT_PARTS as readonly string[]).includes(key)) continue;
     if (!Object.hasOwn(PACK_PARTS, key)) {
       warnings.push(unknownPart(key));
@@ -658,6 +663,7 @@ export function readPackJson(fileText: string): ReadResult {
       },
       ...(parts ? { parts: parts.parts } : {}),
       ...(groups ? { groups: groups.groups } : {}),
+      ...(downtime.downtime ? { downtime: downtime.downtime } : {}),
       entries,
       ...(art.length > 0 ? { art } : {}),
       counts,

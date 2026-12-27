@@ -1,27 +1,27 @@
 // The save notes (l5b-6; spec town-rest, piece M; frames 42-29, 42-28's third picture and 42-19 of december/42,
 // approved 2026-11-25), in a real browser, on the shared P1-like character with the save notes
-// (layout.html?as=player&p1=savenotes: the rules set above gives a general rule for saves, and Fever its own line).
+// (layout.html?as=player&new=player&p1=savenotes: the rules set above gives a general rule for saves, and Fever its own
+// line). On the new Player tab the general rule is behind the book at the Saves heading (99-P1, approved 2026-12-22).
 // Purposes, in plain words:
-//   1. The Saves roll line ends with an ⓘ, a 44 px target 8 px or more from the line's words and from the tiles, inside
-//      the screen. On a phone (375 px) the line wraps under "Saves" and the ⓘ stays at its end, beside its last words;
-//      at 1,024 px and 1,180 px they sit beside "Saves", one row (1,024 px took its own row while a tab column took
-//      room; mpd-1, #1168).
-//   2. The ⓘ opens one pop-up in the book's format, "Saves" with the roll line, the general rule and the source;
-//      ✕ closes it and focus is back on the ⓘ.
+//   1. The Saves heading's row ends with the book, a 44 px target 8 px or more from the line's words, level with them,
+//      over the tiles and inside the screen, at 375, 1,024 and 1,180 px.
+//   2. The book opens one pop-up in the book's format, "Saves" with the roll line, the general rule and the source;
+//      ✕ closes it and focus is back on the book.
 //   3. Fever's sheet opens with Fever's own line, and no save's sheet says the general rule.
 //   4. Light and dark, and nothing runs past the screen, no target under 44 px, no text under 14 px (layoutProblems).
-//   5. Without a general rule (p1=1) there is no ⓘ, and the Scores heading is unchanged.
+//   5. Without a general rule (p1=1) there is no book, and the Scores heading has none either.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
 import { P1_FEVER_NOTE, P1_SAVE_RULE } from '../../src/testing/layoutP1Character.ts';
 
+const LINE = 'd20, the number or higher';
 const ROLL = "Roll d20: your save's number or higher succeeds.";
 
 async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark', p1 = 'savenotes') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height });
-  await page.goto(`/layout.html?as=player&p1=${p1}`);
+  await page.goto(`/layout.html?as=player&new=player&p1=${p1}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.getByRole('heading', { name: 'Saves', exact: true })).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
@@ -29,54 +29,40 @@ async function openPlayer(page: Page, width: number, height: number, scheme: 'li
 }
 
 for (const size of [
-  { width: 375, height: 812, scheme: 'light', place: 'wrapped' },
-  { width: 375, height: 812, scheme: 'dark', place: 'wrapped' },
-  // With no tab column (mpd-1, #1168) the 1024 px right column holds the line beside "Saves" too.
-  { width: 1024, height: 768, scheme: 'light', place: 'one row' },
-  { width: 1180, height: 820, scheme: 'dark', place: 'one row' },
+  { width: 375, height: 812, scheme: 'light' },
+  { width: 375, height: 812, scheme: 'dark' },
+  { width: 1024, height: 768, scheme: 'light' },
+  { width: 1180, height: 820, scheme: 'dark' },
 ] as const) {
-  test(`the Saves line's ⓘ, its pop-up and a save's own line (${size.width} px, ${size.scheme})`, async ({ page }) => {
+  test(`the book at Saves, its pop-up and a save's own line (${size.width} px, ${size.scheme})`, async ({ page }) => {
     await openPlayer(page, size.width, size.height, size.scheme);
-    const heading = page.getByRole('heading', { name: 'Saves', exact: true });
     const saves = page.getByRole('region', { name: 'Saves' });
-    const line = saves.locator('.rule-heading__line');
-    const words = line.locator('.roll-row--heading .roll-row__words');
-    const info = saves.getByRole('button', { name: 'About saves' });
-    await expect(words).toHaveText(ROLL);
-    const [h, w, i, tiles] = await Promise.all([heading.boundingBox(), words.boundingBox(), info.boundingBox(), saves.locator('.save-tiles').boundingBox()]);
+    const words = saves.locator('.page-figures__line');
+    const rule = saves.getByRole('button', { name: 'Saves rule' });
+    await expect(words).toHaveText(LINE);
+    const [w, b, tiles] = await Promise.all([words.boundingBox(), rule.boundingBox(), saves.locator('.save-tiles').boundingBox()]);
     // A 44 px target, inside the screen.
-    expect(Math.round(i!.width)).toBeGreaterThanOrEqual(44);
-    expect(Math.round(i!.height)).toBeGreaterThanOrEqual(44);
-    expect(i!.x + i!.width).toBeLessThanOrEqual(size.width + 0.5);
-    // At the line's end: after its words, 8 px or more from them, level with them; 8 px or more above the tiles.
-    expect(i!.x).toBeGreaterThanOrEqual(w!.x + w!.width + 8 - 0.5);
-    expect(i!.y).toBeLessThan(w!.y + w!.height);
-    expect(i!.y + i!.height).toBeGreaterThan(w!.y);
-    expect(tiles!.y).toBeGreaterThanOrEqual(i!.y + i!.height + 8 - 0.5);
-    const lineHeight = await words.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
-    if (size.place === 'wrapped') {
-      // Under "Saves", the words on two lines or more, the ⓘ beside them.
-      expect(w!.y).toBeGreaterThanOrEqual(h!.y + h!.height - 0.5);
-      expect(w!.height).toBeGreaterThan(lineHeight * 1.5);
-    } else {
-      // Beside "Saves", on the same row.
-      expect(w!.x).toBeGreaterThanOrEqual(h!.x + h!.width);
-      expect(Math.abs(w!.y + w!.height / 2 - (h!.y + h!.height / 2))).toBeLessThanOrEqual(8);
-    }
+    expect(Math.round(b!.width)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(b!.height)).toBeGreaterThanOrEqual(44);
+    expect(b!.x + b!.width).toBeLessThanOrEqual(size.width + 0.5);
+    // At the row's end: after its words, 8 px or more from them, level with them, over the tiles.
+    expect(b!.x).toBeGreaterThanOrEqual(w!.x + w!.width + 8 - 0.5);
+    expect(Math.abs(b!.y + b!.height / 2 - (w!.y + w!.height / 2))).toBeLessThanOrEqual(8);
+    expect(tiles!.y).toBeGreaterThanOrEqual(b!.y + b!.height - 0.5);
     expect(await layoutProblems(page)).toEqual([]);
 
-    // The pop-up: the book's format, the roll line, the rule, the source; ✕, focus back on the ⓘ.
-    await info.click();
+    // The pop-up: the book's format, the roll line, the rule, the source; ✕, focus back on the book.
+    await rule.click();
     const pop = page.getByRole('dialog', { name: 'Saves' });
     await expect(pop).toBeVisible();
     await expect(pop).toHaveClass(/dialog--book/);
-    await expect(pop.locator('.roll-row')).toHaveText(ROLL);
+    await expect(pop.getByText(ROLL)).toBeVisible();
     await expect(pop.getByText(P1_SAVE_RULE)).toBeVisible();
     await expect(pop.getByText(/^From your setting: /)).toBeVisible();
     expect(await layoutProblems(page)).toEqual([]);
     await pop.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(pop).toHaveCount(0);
-    await expect(info).toBeFocused();
+    await expect(rule).toBeFocused();
 
     // Fever's sheet: its own line first, no general rule; Mire's: no line of its own.
     await saves.getByRole('button', { name: /^Fever/ }).click();
@@ -87,14 +73,16 @@ for (const size of [
     await fever.getByRole('button', { name: 'Close', exact: true }).click();
     await saves.getByRole('button', { name: /^Mire/ }).click();
     const mire = page.getByRole('dialog', { name: 'Mire' });
+    await expect(mire).toBeVisible();
     await expect(mire.locator('.breakdown-sheet__lead')).toHaveCount(0);
     await expect(mire.getByText(P1_SAVE_RULE)).toHaveCount(0);
   });
 }
 
-test('without a general rule there is no ⓘ, and the Scores heading has none (375 px)', async ({ page }) => {
+test('without a general rule there is no book at Saves, and the Scores heading has none (375 px)', async ({ page }) => {
   await openPlayer(page, 375, 812, 'light', '1');
-  await expect(page.getByRole('region', { name: 'Saves' }).locator('.roll-row--heading')).toHaveText(ROLL);
-  await expect(page.getByRole('button', { name: 'About saves' })).toHaveCount(0);
-  await expect(page.locator('.rule-heading__line')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Saves' }).locator('.page-figures__line')).toHaveText(LINE);
+  await expect(page.getByRole('button', { name: 'Saves rule' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Scores rule' })).toHaveCount(0);
+  await expect(page.locator('.page-figures__head .rule-book')).toHaveCount(0);
 });

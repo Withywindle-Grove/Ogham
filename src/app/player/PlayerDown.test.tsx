@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// "Down" as a Status ring in the Player tab's head (#165; pss-7, psb-1, psb-2; ⚑ 1 of #165 ruled B, 2026-11-28: no tap
-// until M6 builds the death panel). Purposes, in plain words:
-//   At the rules' `death.at` the head shows a "Down" ring, first among the rings; it is a status, not a button.
+// "Down" as a Status ring in the Player tab's head (#165; pss-7, psb-1, psb-2). From #1848 on the new Player tab, where
+// the ring has a tap (ptb-16; what it opens: playerPage/DownRule.test.tsx). Purposes, in plain words:
+//   At the rules' `death.at` the head shows a "Down" ring, first among the rings; it is a button, as the others are.
 //   Taking damage down to `death.at` brings the ring at once; healing above it takes the ring away.
 //   With no `death.at` in the rules, 0 hit points shows no Down ring.
 //   With many statuses, Down counts among the rings in view and the "+N": four in view, on a phone and on a tablet.
@@ -39,7 +39,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   windowOf(375);
 });
 
@@ -79,20 +79,19 @@ async function openPlayer(t: ReturnType<typeof table>): Promise<User> {
 }
 
 const head = () => document.querySelector<HTMLElement>('.player-head')!;
-const downRing = () => within(head()).queryByRole('img', { name: 'Down' });
+const DOWN = { name: 'Down. Details' };
+const downRing = () => within(head()).queryByRole('button', DOWN);
 const ringsInView = () => head().querySelectorAll('.status-ring-row > .status-ring').length;
 const damage = (user: User) => user.click(screen.getByRole('button', { name: 'Take 1 damage' }));
 const heal = (user: User) => user.click(screen.getByRole('button', { name: 'Heal 1' }));
 
 describe('Down in the head', () => {
-  it('at death.at the head shows a Down ring, first, a status and not a button', async () => {
+  it('at death.at the head shows a Down ring, first, a button with no words beside it', async () => {
     await openPlayer(table({ current: 0, downAt: 0, statuses: ['Soaked'] }));
-    const ring = await within(head()).findByRole('img', { name: 'Down' });
+    const ring = await within(head()).findByRole('button', DOWN);
     const row = within(head()).getByRole('group', { name: 'Statuses' });
     expect(row.querySelector('.status-ring')).toBe(ring);
-    expect(ring.tagName).not.toBe('BUTTON');
-    expect(ring.closest('button')).toBeNull();
-    // gms-1: no words beside a ring; "Down" is the ring's spoken name, the skull's ring in the harm tone.
+    // gms-1: no words beside a ring; "Down" is in the ring's spoken name, the skull's ring in the harm tone.
     expect(ring.textContent).toBe('');
     expect(ring.querySelector('.status-ring__mark')?.getAttribute('data-tone')).toBe('harm');
     expect(ring.querySelector('.status-ring__track--endless')).not.toBeNull();
@@ -103,7 +102,7 @@ describe('Down in the head', () => {
 
   it('Down alone, with no other status, still shows', async () => {
     await openPlayer(table({ current: -2, downAt: 0 }));
-    expect(await within(head()).findByRole('img', { name: 'Down' })).toBeTruthy();
+    expect(await within(head()).findByRole('button', DOWN)).toBeTruthy();
     expect(ringsInView()).toBe(1);
   });
 
@@ -132,16 +131,16 @@ describe('Down in the head', () => {
 
   it('on a phone with six statuses, Down and three more in view, then "+3"', async () => {
     await openPlayer(table({ current: 0, downAt: 0, statuses: ['Muddy boots', 'Reed-cut', 'Mist-dazed', 'Soaked', 'Watchful', 'Heartened'] }));
-    expect(await within(head()).findByRole('img', { name: 'Down' })).toBeTruthy();
+    expect(await within(head()).findByRole('button', DOWN)).toBeTruthy();
     expect(ringsInView()).toBe(4);
-    expect(head().querySelector('.status-ring')?.getAttribute('aria-label')).toBe('Down');
+    expect(head().querySelector('.status-ring')?.getAttribute('aria-label')).toBe(DOWN.name);
     expect(within(head()).getByRole('button', { name: '3 more: see every status' }).textContent).toBe('+3');
   });
 
   it('on a tablet with six statuses, Down and three more in view, then "+3"', async () => {
     windowOf(1366);
     await openPlayer(table({ current: 0, downAt: 0, statuses: ['Muddy boots', 'Reed-cut', 'Mist-dazed', 'Soaked', 'Watchful', 'Heartened'] }));
-    expect(await within(head()).findByRole('img', { name: 'Down' })).toBeTruthy();
+    expect(await within(head()).findByRole('button', DOWN)).toBeTruthy();
     expect(ringsInView()).toBe(4);
     expect(within(head()).getByRole('button', { name: '3 more: see every status' })).toBeTruthy();
   });
@@ -149,7 +148,7 @@ describe('Down in the head', () => {
   it('three statuses and Down on a tablet: all four in view, no "+N"', async () => {
     windowOf(1366);
     await openPlayer(table({ current: 0, downAt: 0, statuses: ['Muddy boots', 'Reed-cut', 'Soaked'] }));
-    expect(await within(head()).findByRole('img', { name: 'Down' })).toBeTruthy();
+    expect(await within(head()).findByRole('button', DOWN)).toBeTruthy();
     expect(ringsInView()).toBe(4);
     expect(within(head()).queryByRole('button', { name: /more: see every status/ })).toBeNull();
   });

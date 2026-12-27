@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
-// The Move to sheet's main button when nothing can be chosen yet (#1133, review finding 2 of PR 1261): no "…" in a
-// button's words (Francis, 11 Dec 2026), so it reads "Put in" alone until a place is chosen. And its stacked foot
-// (#1535; page 96): Not now above the main button, in one foot that ends the sheet. The Give sheet: GiveSheet.test.tsx.
-// Invented items only (hard rule 2).
+// Drop's sheet for a stack: how many, and its stacked foot (#1535; page 96): Not now above the main button, in one foot
+// that ends the sheet. Its "Put in" choice left with #1850. The Give sheet: GiveSheet.test.tsx. Invented items only
+// (hard rule 2).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { MoveSheet } from './ItemMoves.tsx';
@@ -43,62 +42,27 @@ const line = (name: string, extra: Partial<InventoryLine> = {}): InventoryLine =
   ...extra,
 });
 
-function sheet(action: 'put' | 'drop', item: InventoryLine, lines: InventoryLine[]) {
-  render(
-    <ToastHost>
-      <MoveSheet action={action} line={item} lines={lines} mode="slot" busy={false} onClose={() => undefined} onConfirm={() => undefined} />
-    </ToastHost>,
-  );
-}
-
-beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-describe('the move sheets with nothing chosen (#1133)', () => {
-  // Purpose: with every container full, no place is chosen, and the main button reads "Put in" with no "…".
-  it('Move to: every container full, the main button reads "Put in"', () => {
-    const sack = line('Reed sack', { details: { container: { capacitySlots: 1 } } });
-    const inside = line('Bog lantern', { containerLineId: sack.id });
-    const item = line('Lantern Warden badge');
-    sheet('put', item, [sack, inside, item]);
-    expect(screen.getAllByRole('button', { name: 'Put in' }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /…/ })).toBeNull();
-  });
-
-  // Purpose: with room in a container, the main button names it, as before.
-  it('Move to: a container with room is chosen, and the button names it', () => {
-    const sack = line('Reed sack', { details: { container: { capacitySlots: 2 } } });
-    const item = line('Lantern Warden badge');
-    sheet('put', item, [sack, item]);
-    expect(screen.getAllByRole('button', { name: 'Put in Reed sack' }).length).toBeGreaterThan(0);
-  });
-
-});
-
-describe('the stacked foot (page 96, #1535)', () => {
-  // Purpose: Move to has one main button, naming the container, in one foot at the sheet's end, with Not now above it:
-  // no top button and no phone bar of its own (96-1B, 96-P1). The Give sheet's foot is 97-G27's (GiveSheet.test.tsx).
-  it('Move to: Not now, then the main button that names the container, in one foot that ends the sheet', () => {
-    const sack = line('Reed sack', { details: { container: { capacitySlots: 2 } } });
-    const item = line('Lantern Warden badge');
-    sheet('put', item, [sack, item]);
-    const dialog = screen.getByRole('dialog');
+describe('Drop on a stack: how many', () => {
+  // Purpose: Drop starts at the whole stack and its button says the number; one fewer drops that many, in one foot that
+  // ends the sheet, with Not now above the main button (96-1B, 96-P1) and no way to move the stack from here (#1850).
+  it('names the number dropped, in one foot, and answers with the number chosen', () => {
+    const dropped = vi.fn();
+    render(
+      <ToastHost>
+        <MoveSheet line={line('Bog torches', { stack: 6, qty: 4 })} busy={false} onClose={() => undefined} onConfirm={dropped} />
+      </ToastHost>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Drop Bog torches' });
     const foot = dialog.lastElementChild!;
     expect(foot.classList.contains('action-bar--stacked')).toBe(true);
-    expect([...foot.children].map((b) => b.textContent)).toEqual(['Not now', 'Put in Reed sack']);
-    expect(foot.children[0]!.classList.contains('button-secondary')).toBe(true);
+    expect([...foot.children].map((b) => b.textContent)).toEqual(['Not now', 'Drop 4']);
     expect(foot.children[1]!.classList.contains('button-primary')).toBe(true);
-    expect(dialog.querySelector('.top-action, .bottom-action, .action-bar')).toBeNull();
-  });
-
-  // Purpose: a blocked tap still explains why (the reasons are unchanged): every container full, the main button in
-  // the foot opens "Choose where it goes."
-  it('a tap on the main button with nothing chosen still says why', () => {
-    const sack = line('Reed sack', { details: { container: { capacitySlots: 1 } } });
-    const inside = line('Bog lantern', { containerLineId: sack.id });
-    const item = line('Lantern Warden badge');
-    sheet('put', item, [sack, inside, item]);
-    fireEvent.click(screen.getByRole('button', { name: 'Put in' }));
-    expect(screen.getByText('Choose where it goes.')).toBeTruthy();
+    expect(dialog.textContent).not.toMatch(/Move to|Put in/);
+    fireEvent.click(screen.getByRole('button', { name: 'Less how many' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Drop 3' }));
+    expect(dropped).toHaveBeenCalledExactlyOnceWith(3);
   });
 });
+

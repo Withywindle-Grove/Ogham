@@ -497,43 +497,9 @@ describe('weapon skills on the sheet', () => {
   });
 });
 
-describe('weapon skills in the Player screen’s foot (dec-13 C12)', () => {
-  afterEach(() => {
-    delete (window as { matchMedia?: unknown }).matchMedia;
-  });
-
-  it('on a tablet the picks are a Weapon skills row with a chevron and the picks in its line; it opens the pack’s rule', async () => {
-    // Purpose: P1 draws the weapon skills as a summary row under "Full character sheet"; the rule behind ⓘ is one tap away.
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
-    window.matchMedia = ((query: string) => {
-      const min = /min-width:\s*(\d+)px/.exec(query);
-      const max = /max-width:\s*(\d+)px/.exec(query);
-      const matches = (!min || 1024 >= Number(min[1])) && (!max || 1024 <= Number(max[1])) && Boolean(min || max);
-      return { matches, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false };
-    }) as typeof window.matchMedia;
-    const { me, campaign } = weaponWorld({ start: 2, gainEvery: 6, specialise: true });
-    const id = world.addCharacter(campaign, 'Reed', { ownerId: me });
-    Object.assign(world.tables.actors.find((a) => a.id === id)!, { level: 4, classes: [{ classRef: 'lantern-warden', level: 4, xp: 0 }], weapon_skills: [{ itemId: 'reed-spear', specialised: true }, { itemId: 'eel-knife' }] });
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
-    const row = await screen.findByRole('button', { name: 'Weapon skills, Reed spear, specialised, Eel knife' });
-    expect(row.querySelector('.list-row__chevron')).not.toBeNull();
-    expect(row.textContent).toContain('Reed spear, specialised, Eel knife');
-    await user.click(row);
-    expect(await screen.findByRole('dialog', { name: 'Weapon skills' })).toBeTruthy();
-  });
-
-  it('on a tablet a pick outside the class says its cost in the row’s line and in its pop-up (as-8)', async () => {
-    // Purpose: the as-8 ruling has a weapon outside the class say its −2 in place; the Player screen's row must not drop it.
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
-    window.matchMedia = ((query: string) => {
-      const min = /min-width:\s*(\d+)px/.exec(query);
-      const max = /max-width:\s*(\d+)px/.exec(query);
-      const matches = (!min || 1024 >= Number(min[1])) && (!max || 1024 <= Number(max[1])) && Boolean(min || max);
-      return { matches, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false };
-    }) as typeof window.matchMedia;
+describe('the rule behind the weapon skills line', () => {
+  it('a pick outside the class says its cost on the full sheet’s line, and the pop-up behind ⓘ has the setting’s rule (as-8)', async () => {
+    // Purpose: as-8 has a weapon outside the class say its −2 in place, and only that one; the rule itself is a tap away.
     const { me, campaign } = weaponWorld({ start: 3, gainEvery: 6, specialise: true, restricted: true });
     const id = world.addCharacter(campaign, 'Reed', { ownerId: me });
     Object.assign(world.tables.actors.find((a) => a.id === id)!, { level: 4, classes: [{ classRef: 'lantern-warden', level: 4, xp: 0 }], weapon_skills: [{ itemId: 'reed-spear' }, { itemId: 'bog-sling', specialised: true }] });
@@ -541,11 +507,12 @@ describe('weapon skills in the Player screen’s foot (dec-13 C12)', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
-    const row = await screen.findByRole('button', { name: /^Weapon skills, Reed spear, Bog sling/ });
-    expect(row.textContent).toContain('Reed spear, Bog sling, specialised (not your class’s weapon, usable at −2 to hit)');
-    await user.click(row);
+    await openFullSheetFromMenu(user);
+    const line = await screen.findByRole('region', { name: 'Weapon skills' });
+    expect(line.textContent).toContain('Bog sling, specialised (not your class’s weapon, usable at −2 to hit)');
+    expect(line.textContent).not.toMatch(/Reed spear[^,]* \(not your class/);
+    await user.click(within(line).getByRole('button', { name: /weapon skills/i }));
     const popUp = await screen.findByRole('dialog', { name: 'Weapon skills' });
-    expect(popUp.textContent).toContain('Bog sling (not your class’s weapon, usable at −2 to hit).');
-    expect(popUp.textContent).not.toContain('Reed spear (not your class');
+    expect(popUp.textContent).toContain("A weapon you haven't picked: -2 to hit.");
   });
 });

@@ -129,7 +129,7 @@ describe('the readers a sheet uses, with a renamed kindred or class', () => {
     const setting = [...all, patron];
     expect(patronNeededIn(setting, 'reed-warden', {}, [])).toBe(true);
     expect(patronNeededIn(setting, 'reed-warden', creation, [])).toBe(false);
-    expect(patronProblemIn(setting, 'reed-warden', creation, [])).toBeNull();
+    expect(patronProblemIn(setting, 'reed-warden', creation, [], [])).toBeNull();
     expect(creation.patron.id).toBe('lantern-warden');
   });
 

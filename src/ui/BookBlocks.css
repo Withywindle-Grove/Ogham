@@ -2,3 +2,11 @@
 .book-box > * {
   margin: 0;
 }
+
+/* A table on an open book's page (OpenBook.css): its long words stay whole, so a wide one keeps its columns' room and
+   moves in its own box, where the page's own words may break anywhere. The words that are said and not shown stay inside
+   it, so the page does not grow by them. */
+.open-book__words .book-table {
+  position: relative;
+  overflow-wrap: break-word;
+}

@@ -2,8 +2,10 @@
 // GM's fields and creation. Moved word for word from core's describeEntry, with the one value only these lines use
 // (the review note's "Allowed: "). Who did it, the character's name, a party's, a field's, and the words for a
 // character's changed columns are LogWords'.
-import type { LogSentence } from '../../core/events.ts';
+import type { LogNames, LogSentence } from '../../core/events.ts';
 import { possessive } from '../../core/nameWords.ts';
+import { castOn } from '../expedition/castLog.ts';
+import type { PinKind } from './playState.ts';
 
 /** The review note an approval writes when it allowed exceptions (final drafts D): "Allowed: Croak and Starting coin 190". */
 export const ALLOWED_PREFIX = 'Allowed: ';
@@ -78,8 +80,9 @@ export const chooseSpellsSentence: LogSentence = ({ main }, { by, character }) =
 export const sameAsYesterdaySentence: LogSentence = (_entry, { by, character }) =>
   by(`chose the same spells as yesterday for ${possessive(character())} next rest`);
 
-/** A cast or its Undo: which spell, and for whom. */
-export const castSentence: LogSentence = (entry, { by, character, names, named }) => {
+/** A cast or its Undo: which spell, for whom, and on whom its status went. */
+export const castSentence: LogSentence = (entry, words) => {
+  const { by, character, names, named, listWords } = words;
   const { main } = entry;
   // A cast that lights the caster's light (MG6) changes the light in the same request, and the light ranks first:
   // the play row's event says which spell, and for whom.
@@ -94,14 +97,29 @@ export const castSentence: LogSentence = (entry, { by, character, names, named }
   const spellId = changed && at > 0 ? changed.slice(at + 1) : '';
   const level = changed && at > 0 ? changed.slice(0, at) : '';
   const spell = (spellId && names.spells?.get(spellId)) || (level ? `a level ${level} spell` : 'a spell');
-  return main.type === 'character.castSpell' ? by(`cast ${spell} for ${caster}`) : by(`took back a cast of ${spell} for ${caster}`);
+  const people = castOn(entry, words);
+  const on = people.length > 0 ? `, on ${listWords(people)}` : '';
+  return main.type === 'character.castSpell' ? by(`cast ${spell} for ${caster}${on}`) : by(`took back a cast of ${spell} for ${caster}`);
 };
+
+/** What a pin of each kind is called when the log has no name for it (a skill's code and a section's id are no names). */
+const PIN_WORDS: Record<PinKind, string> = { spell: 'a spell', trait: 'a trait', skill: 'a skill', detail: 'a detail', reference: 'a rule' };
+
+/** The pin's own name, null without one: an ability's or a trait's key is its name; a spell's is the pack's, looked up. */
+const pinName = (p: { kind?: unknown; key?: unknown } | undefined, names: LogNames): string | null => {
+  if (typeof p?.key !== 'string' || !p.key) return null;
+  if (p.kind === 'trait') return p.key;
+  return (p.kind === 'spell' && names.spells?.get(p.key)) || null;
+};
+// Read off PIN_WORDS, not playState's `isPinKind`: playState takes its log lines from here, so a value from there is a cycle.
+const pinWords = (p: { kind?: unknown; key?: unknown } | undefined, names: LogNames): string =>
+  pinName(p, names) ?? Object.entries(PIN_WORDS).find(([kind]) => kind === p?.kind)?.[1] ?? 'a pin';
 
 export const pinSentence: LogSentence = ({ main }, { by, character, names }) => {
   const before = main.before ?? {};
   const after = main.after ?? {};
-  // A spell pinned to At hand, an ability or a trait pinned to the Player tab's list (pin-2, euf-2), or unpinned: the
-  // one entry that came or went. An ability's or a trait's key is its name.
+  // A spell pinned to At hand, a thing of another kind pinned to the Player tab (pin-2, euf-2, ptb-2), or unpinned: the
+  // one entry that came or went.
   const list = (row: Record<string, unknown>) => (Array.isArray(row.pins) ? (row.pins as { kind?: unknown; key?: unknown }[]) : []);
   const id = (p: { kind?: unknown; key?: unknown }) => `${String(p.kind)}:${String(p.key)}`;
   const was = new Set(list(before).map(id));
@@ -109,13 +127,8 @@ export const pinSentence: LogSentence = ({ main }, { by, character, names }) => 
   const added = list(after).find((p) => !was.has(id(p)));
   const gone = list(before).find((p) => !now.has(id(p)));
   const entry = added ?? gone;
-  const named =
-    entry?.kind === 'trait'
-      ? typeof entry.key === 'string' && entry.key
-        ? entry.key
-        : 'a trait'
-      : ((typeof entry?.key === 'string' ? names.spells?.get(entry.key) : undefined) ?? 'a spell');
-  if (entry?.kind === 'trait') return added ? by(`pinned ${named} for ${character()}`) : by(`unpinned ${named} for ${character()}`);
+  const named = entry ? pinWords(entry, names) : 'a spell';
+  if (entry && entry.kind !== 'spell') return added ? by(`pinned ${named} for ${character()}`) : by(`unpinned ${named} for ${character()}`);
   return added ? by(`pinned ${named} to At hand for ${character()}`) : by(`unpinned ${named} from ${possessive(character())} At hand`);
 };
 
@@ -125,17 +138,17 @@ export const movePinSentence: LogSentence = ({ main }, words) => {
   const after = main.after ?? {};
   // A pin moved in the player's order (euf-4; the detailed log), named as the command was given it. A move of one
   // pin by two places or more shifts that pin alone by more than one, so it is the one named. Moved by one place, it
-  // and its neighbour simply swap and the stored lists can't tell which was moved: both are named.
+  // and its neighbour simply swap and the stored lists can't tell which was moved: both are named, when both have a name.
   const list = (row: Record<string, unknown>) => (Array.isArray(row.pins) ? (row.pins as { kind?: unknown; key?: unknown }[]) : []);
   const id = (p: { kind?: unknown; key?: unknown }) => `${String(p.kind)}:${String(p.key)}`;
-  const nameOf = (p: { key?: unknown }) => (typeof p.key === 'string' && p.key ? p.key : 'a pin');
   const beforeIds = list(before).map(id);
   const shifts = list(after)
     .map((p, i) => ({ p, by: beforeIds.indexOf(id(p)) - i }))
     .filter((s) => s.by !== 0);
   const far = shifts.filter((s) => Math.abs(s.by) > 1);
-  if (far.length === 1) return words.by(`moved ${nameOf(far[0]!.p)} ${far[0]!.by > 0 ? 'up' : 'down'} in ${possessive(character())} pins`);
-  if (shifts.length === 2) return words.by(`swapped ${nameOf(shifts[0]!.p)} and ${nameOf(shifts[1]!.p)} in ${possessive(character())} pins`);
+  if (far.length === 1) return words.by(`moved ${pinWords(far[0]!.p, words.names)} ${far[0]!.by > 0 ? 'up' : 'down'} in ${possessive(character())} pins`);
+  const swapped = shifts.length === 2 ? shifts.map((s) => pinName(s.p, words.names)) : [];
+  if (swapped[0] && swapped[1]) return words.by(`swapped ${swapped[0]} and ${swapped[1]} in ${possessive(character())} pins`);
   return words.by(`changed the order of ${possessive(character())} pins`);
 };
 
@@ -208,6 +221,33 @@ export const assignCompanySentence: LogSentence = ({ main }, { by, character, co
 
 // M5b step 0c (creation rebuilt): the spell book, and Ask the GM to allow a race or class.
 export const spellBookSentence: LogSentence = (_entry, { by, character }) => by(`set ${possessive(character())} spell book`);
+
+// The GM's changes to a character's books (MGT2, #996). A book's change holds only what changed, so its line names the
+// character where the line has it (a book added, a spell new to the character or gone from it) and else says "a spell
+// book". Never a spell's name: the line holds its id alone.
+const bookNamed = (value: unknown) => (typeof value === 'string' && value ? ` “${value}”` : '');
+export const SPELL_BOOKS_WORDS = {
+  add: ({ main }, { by, names, named }) => by(`gave ${named(names.characters, typeof main.after?.actor_id === 'string' ? main.after.actor_id : null, 'a character')} a spell book${bookNamed(main.after?.name)}`),
+  rename: ({ main }, { by }) => by(`renamed the spell book${bookNamed(main.before?.name)} to${bookNamed(main.after?.name)}`),
+  mark: ({ main }, { by }) => by(main.after?.state === 'lost' ? 'marked a spell book lost' : main.after?.state === 'destroyed' ? 'marked a spell book destroyed' : 'marked a spell book found'),
+  putSpell: ({ main }, { by, character }) => by(`put a spell in ${main.targetTable === 'actors' ? `${possessive(character())} spell book` : 'a spell book'}`),
+  takeSpell: ({ main }, { by, character }) => by(`took a spell out of ${main.targetTable === 'actors' ? `${possessive(character())} spell book` : 'a spell book'}`),
+  /**
+   * A copy (#2140), by the lines its reader has: another player reads neither a kept failure nor the books (hard rule 5),
+   * so their line of a failed copy says only that the thing was used up.
+   */
+  copy: (entry, { by, character, item }) => {
+    const on = (table: string) => entry.events.find((e) => e.targetTable === table);
+    const used = on('inventory_lines');
+    const usedWords = used ? `used up ${item({ ...used.before, ...used.after }, used.targetId)}` : null;
+    const did = on('actors') ? `copied a spell into ${possessive(character())} spell book` : on('spell_books') ? 'copied a spell into a spell book' : on('spell_failures') ? 'failed to copy a spell' : null;
+    return by([did, usedWords].filter(Boolean).join(', and ') || 'copied a spell');
+  },
+  /** The Undo of a copy that failed; null for any other line. */
+  copyUndone: (entry, { by }) => (entry.events.some((e) => e.targetTable === 'spell_failures') ? by('undid a failed copy of a spell') : null),
+  /** The Undo of any of them on a book alone; null for any other line. */
+  undone: ({ main }, { by }) => (main.targetTable !== 'spell_books' ? null : by(main.after?.undone === true ? 'undid adding a spell book' : 'undid a change to a spell book')),
+} satisfies Record<string, LogSentence>;
 
 // Change › on Scores, Race or Class after the draft exists (follow-up C, cf-7): the row's change names what moved.
 export const redoSentence: LogSentence = ({ main }, { by, character }) => {

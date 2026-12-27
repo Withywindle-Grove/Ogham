@@ -1,46 +1,12 @@
-/* The item's sheet and the container's sheet (LR-7, #1028; page 85, frames 85-B1 and 85-B2, approved 2026-12-10): the
-   container's Holds line over its fill bar, its things, Move to's label over its buttons three a row, and the leaving
-   fill's row. The groups are the shared ButtonGroup's (rows of three); the sheet sets their drawn size here. */
-.pack__holds,
-.pack__inside,
-.pack__move-to {
+/* The sheet of a thing that waits for the GM (85-B1, 85-B2): a bag's Holds line over its fill bar, the facts, the words. */
+.pack__holds {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.pack__move-to,
-.pack__leaving {
-  margin-top: var(--space-2);
-}
-
-/* A container's things as the Pack tab's rows (LR-7b, #1263; 85-B2): flush with the sheet (not a sheet list's indent),
-   in the tab's list's faces and rules (`.pack-tab-list`, PackScreen.css), as the tab sets them since fix round B. */
-.pack__inside .pack__rows {
-  padding-inline-start: 0;
-}
-
-.pack__sheet--thing .pack__inside .pack__row-main {
-  align-content: center;
-  min-height: calc(var(--tap) + var(--space-2));
-  padding: var(--space-1) 0;
-}
-
-/* No rule over its things' group (85-B2: the label, then the rows), and no rule drawn by a list with nothing in it. */
-.pack__sheet--thing .pack__inside .pack__group {
-  border-top: none;
-  padding-top: 0;
-}
-
 .pack__sheet--thing .row-list:empty {
   display: none;
-}
-
-/* A thing's count in the container's list: the tab's regular weight and size (main's 14 px; 85-A1 and 85-B2 draw 16 px,
-   kept at 14 px by ruling 16 of sitting C), not the name's bold. */
-.pack__sheet--thing .pack-tab-list .pack__qty {
-  font-size: var(--text-14);
-  font-weight: var(--weight-book-text);
 }
 
 /* The thing's own words upright on the Pack tab's sheet (85-B1), where 72-B4's pop-up set them in italic, and in the
@@ -50,8 +16,7 @@
   font-family: var(--font-folio-body);
 }
 
-/* On a tablet a thing's sheet is the wide card (85-B1, 85-B2: 720 px), so Move to keeps its rows of three; on a phone
-   it stays the sheet from the bottom. */
+/* On a tablet a thing's sheet is the wide card (85-B1, 85-B2: 720 px); on a phone it stays the sheet from the bottom. */
 @media (min-width: 700px) {
   .dialog--centred:has(> .pack__sheet--thing) {
     inline-size: min(var(--popup-width-max), 100%);
@@ -73,18 +38,6 @@
   font-weight: var(--weight-bold);
 }
 
-/* Its section labels ("Move to", "In it, 3 things") in bold ink, in sentence case, in the body sans at 14 px, as drawn
-   (85-B1's `.lab2`). The book's faces repoint `--font-body`, so the folio's own face is named. */
-.pack__sheet--thing :is(.pack__move-to, .pack__inside) > .label {
-  font-family: var(--font-folio-body);
-  font-weight: var(--weight-bold);
-  font-size: var(--text-14);
-  font-variant: normal;
-  letter-spacing: normal;
-  color: var(--ink);
-  text-transform: none;
-}
-
 /* The facts line (85-B1's `.bline`; ruling 7b of sitting C on PR 1053): in the body face at 16 px, each label bold in
    the accent; each fact, its label and figure, kept together, the facts a space apart and wrapping as a whole fact; no
    middle dot between them (words rule 11). A container's Holds line, which stands for it (85-B2), takes the same face.
@@ -104,21 +57,6 @@
 
 :is(.pack__facts, .pack__sheet--thing .pack__holds > .book-line) .book-label {
   font-family: var(--font-folio-body);
-}
-
-/* The leaving row as 85-B1 and 85-B2 draw it (ruling 7b): its buttons in the folio's heading face at 20 px, 44 px tall.
-   Move to is radio rows (ff-7; RadioRows.css). */
-.pack__sheet--thing .button-group--threes > .button-secondary {
-  font-family: var(--font-folio-heading);
-  font-weight: var(--weight-folio-heading);
-  font-size: var(--text-20);
-}
-
-/* The leaving row's buttons share its whole width, equal parts (F-070: Give to and Drop half each), on every width. */
-.pack__leaving .button-group--threes:not(.button-group--list) {
-  grid-template-columns: none;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
 }
 
 .pack__fact {

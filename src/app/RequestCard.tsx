@@ -62,7 +62,7 @@ import { useSticky } from './stickyState.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { GmBuyCard, GmSellCard, GmStayCard, GmTownActivityCard, PricedAnswerCard, waitsForReply, type TradeView } from './TownRequestCards.tsx';
 import { replyRequest, undoBuy, readBuyPrompt, readSellPrompt, readStayPrompt, readTownActivityPrompt } from '../modules/requests/townRequests.ts';
-import { loadCarriers, loadInventory } from '../modules/inventory/inventory.ts';
+import { living, loadCarriers, loadInventory } from '../modules/inventory/inventory.ts';
 import { denominationsOf, readCost } from '../modules/inventory/coinWords.ts';
 import { loadPurse } from '../modules/inventory/purse.ts';
 import { purchaseToast } from './purchaseToast.ts';
@@ -190,7 +190,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
           onSpend: (spend) =>
             buyer &&
             purse &&
-            spendSheet.open({ carrier: buyer, recipients: (carriers ?? []).filter((c) => c !== buyer), denominations, coins: purse, spend: { coins: spend, whatFor: what }, onChanged: () => reread() }),
+            spendSheet.open({ carrier: buyer, recipients: living(carriers ?? []).filter((c) => c !== buyer), denominations, coins: purse, spend: { coins: spend, whatFor: what }, onChanged: () => reread() }),
           onUndo: () => void undoPurchase(),
         }),
       );

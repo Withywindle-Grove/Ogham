@@ -1,0 +1,3 @@
+- 2026-12-25 — [ui] hr10-1's unavailable look is built for two buttons only, the grey plus and the full book of Copy a spell; `src/ui/noDisabledButtons.test.tsx` names that one file (#999) — 104-D6 is the first approved picture of it.
+- 2026-12-25 — [ui] The Copy a spell tile shows only where the class's `spellcasting.scrollCopy` is in the pack (#999, Claude's reading) — the format has no field that says that a class can't copy.
+- 2026-12-25 — [ui] A spell with more than one reason not to be copied says the first of: known, failed before, off the class's list, too high (#999, Claude's) — the spec names the reasons and no order.

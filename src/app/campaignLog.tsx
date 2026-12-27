@@ -17,7 +17,7 @@ import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
 import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
-import { allUp, FIRST_VERSIONS, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
+import { addsHeard, allUp, FIRST_VERSIONS, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
 import { heardShareOf, type HeardShare } from './heardShares.ts';
 import { LogView } from './LogView.tsx';
 import './campaignLog.css';
@@ -47,6 +47,7 @@ type CampaignLogValue = {
   version: number;
   tableVersions: TableVersions;
   heardShares: readonly HeardShare[];
+  heardTakeBacks: readonly string[];
   /** The share-outs whose "+N XP" this visit has shown (review of #1049 delta, Important 4): once per visit, not per mount. */
   shownShares: Set<string>;
   changed: () => void;
@@ -58,6 +59,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
   const [version, setVersion] = useState(0);
   const [tableVersions, setTableVersions] = useState(FIRST_VERSIONS);
   const [heardShares, setHeardShares] = useState<readonly HeardShare[]>([]);
+  const [heardTakeBacks, setHeardTakeBacks] = useState<readonly string[]>([]);
   const [shownShares] = useState(() => new Set<string>());
   const userId = user.id;
   // The GM reads every item of the campaign's packs: a find changes nothing in the GM's rules.
@@ -95,6 +97,9 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         if (rules) forgetCampaignSetting(campaignId);
         else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
         if (event?.targetTable) bumpTables(event.targetTable);
+        if (addsHeard(event)) bumpTable('added');
+        const tookBack = event?.type === 'added.takeBack' ? event.requestId : undefined;
+        if (tookBack) setHeardTakeBacks((heard) => (heard.includes(tookBack) ? heard : [...heard.slice(-19), tookBack]));
         const share = heardShareOf(event);
         if (share) setHeardShares((heard) => [...heard.slice(-19), share]);
         // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
@@ -138,8 +143,8 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     };
   }, [db, userId, campaignId, player]);
   const value = useMemo(
-    () => ({ db, user, campaignId, version, tableVersions, heardShares, shownShares, changed }),
-    [db, user, campaignId, version, tableVersions, heardShares, shownShares, changed],
+    () => ({ db, user, campaignId, version, tableVersions, heardShares, heardTakeBacks, shownShares, changed }),
+    [db, user, campaignId, version, tableVersions, heardShares, heardTakeBacks, shownShares, changed],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -226,6 +231,16 @@ export function useHeardShares(): readonly HeardShare[] {
   return useContext(Context)?.heardShares ?? NO_SHARES;
 }
 const NO_SHARES: readonly HeardShare[] = [];
+
+/** The GM's take-backs of what a player added that this screen has heard of since it opened, by their request, newest last (#1843). */
+export const useHeardTakeBacks = (): readonly string[] => useContext(Context)?.heardTakeBacks ?? NO_REQUESTS;
+const NO_REQUESTS: readonly string[] = [];
+
+/** Goes up by one after a log line that can change the GM's note on what a player added (`addsHeard`), or on coming back. */
+export const useAddedVersion = (): number => useVersionOf('added');
+
+/** Goes up by one after a log line about a request to switch characters (from any device), or on coming back. */
+export const useSwitchesVersion = (): number => useVersionOf('switches');
 
 /** The share-outs whose "+N XP" has been shown this visit (kept beside `useHeardShares`); null outside a campaign. */
 export function useShownShares(): Set<string> | null {

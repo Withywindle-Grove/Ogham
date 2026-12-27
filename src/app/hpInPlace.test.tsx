@@ -47,7 +47,7 @@ beforeEach(() => {
   localStorage.clear();
   URL.createObjectURL = vi.fn(() => 'blob:preview');
   URL.revokeObjectURL = vi.fn();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
 });
 
 afterEach(cleanup);

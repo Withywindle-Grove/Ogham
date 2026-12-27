@@ -4,6 +4,7 @@
 // app offers two plain fallbacks, Dungeon (turn by turn) and Wilderness (day by day), with the clock, lights and
 // reminders but no checks. Beside them, whatever the packs say, the app offers one method of its own, point to point
 // (p2p-6, ruled 2026-11-18): `pointToPoint`, `methodsOf`, and `modeById` for an expedition started in it. Pure.
+import { plainWords } from '../library/linkMarks.ts';
 import { optionSpecOn, specText } from '../library/optionGate.ts';
 import type { Choices } from '../library/options.ts';
 import { isPartOfDay, type Amount } from './clock.ts';
@@ -320,8 +321,8 @@ const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(va
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v.length > 0) : []);
 const stringMap = (value: unknown): Record<string, string> =>
   isRecord(value) ? Object.fromEntries(Object.entries(value).filter((e): e is [string, string] => typeof e[1] === 'string')) : {};
-/** Free text: `note`, with `notes` read as an alias (G-07). */
-const noteOf = (data: Record<string, unknown>) => text(data.note) ?? text(data.notes);
+/** Free text: `note`, with `notes` read as an alias (G-07), its links as their words: no screen of these draws a tap (#2203). */
+const noteOf = (data: Record<string, unknown>) => plainWords(data.note) ?? plainWords(data.notes);
 
 export function amountOf(value: unknown): Amount | null {
   if (!isRecord(value)) return null;
@@ -543,17 +544,18 @@ export function readWeather(value: unknown): Weather | null {
   const tags = isRecord(value.tags)
     ? Object.fromEntries(
         Object.entries(value.tags).flatMap(([id, tag]) =>
-          isRecord(tag) ? [[id, { name: text(tag.name) ?? id, note: noteOf(tag) ?? text(tag.effect), budget: int(tag.budget), warn: text(tag.warn), icon: weatherIconWord(tag.icon) }] as const] : [],
+          isRecord(tag) ? [[id, { name: text(tag.name) ?? id, note: noteOf(tag) ?? plainWords(tag.effect), budget: int(tag.budget), warn: text(tag.warn), icon: weatherIconWord(tag.icon) }] as const] : [],
         ),
       )
     : {};
   return { tables, rollEvery: amountOf(value.rollEvery) ?? { value: 1, unit: 'day' }, onlyWithOption: optionSpecOf(value), tags };
 }
 
+/** A mode's rest. Its note keeps its links: `RestRule` draws them as taps. */
 function readRest(value: unknown): Rest | null {
   if (!isRecord(value)) return null;
   const every = amountOf(value.every);
-  return every && every.value > 0 ? { every, length: amountOf(value.length), condition: text(value.condition), note: noteOf(value), ...sourceOf(value) } : null;
+  return every && every.value > 0 ? { every, length: amountOf(value.length), condition: text(value.condition), note: text(value.note) ?? text(value.notes), ...sourceOf(value) } : null;
 }
 
 function readCamp(value: unknown): Camp | null {

@@ -1,5 +1,5 @@
-// A creature's or a person's picture (PF6 of spec pack-format-for-the-scene, G-312; 07 §9, `imageId`): a stat block's or
-// a person's `imageId` names one of the pack's `images` of `type: "art"` and `visibility: "revealable"`, with its `file`
+// A creature's, a person's or a patron's picture (PF6 of spec pack-format-for-the-scene, G-312; 07 §9, `imageId`; a
+// patron's since #1738): a stat block's, a person's or a patron's `imageId` names one of the pack's `images` of `type: "art"` and `visibility: "revealable"`, with its `file`
 // and `alt`. The import keeps that picture with the pack, as it keeps a map's (packImport.ts, savePackPictures: made
 // smaller, art up to 1600 px, in `pack-files` at <pack id>/<image id>), and keeps the image's `alt` and `title` on the
 // entry beside `imageId` (`imageAlt`, `imageTitle`), so the sheet needs no second entry. Art that nothing names is not
@@ -15,6 +15,7 @@ import { packPicturePath } from '../../core/files.ts';
 import { ID } from './entryId.ts';
 import type { PackEntry } from './packFile.ts';
 import { BLOCK_MARKERS, isRuleTextBlocks, PICTURE_MARKER } from './ruleText.ts';
+import { plainTrimmed } from './linkMarks.ts';
 
 /** One picture a stat block, a person or a place's text names, as the import keeps it. */
 export interface PackArt {
@@ -30,7 +31,7 @@ export interface PackArt {
 }
 
 /** The parts whose entries may name a picture, and the word for one of them. */
-const NAMING_PARTS = { statBlocks: 'statBlock', npcs: 'npc' } as const;
+const NAMING_PARTS = { statBlocks: 'statBlock', npcs: 'npc', patrons: 'patron' } as const;
 const NAMING_KINDS: readonly string[] = Object.values(NAMING_PARTS);
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -58,7 +59,7 @@ function whyNotKept(image: Record<string, unknown>, types: readonly string[]): s
 const asArt = (image: Record<string, unknown>): PackArt => ({ id: words(image.id), type: words(image.type) as PackArt['type'], file: words(image.file), alt: words(image.alt), title: words(image.title) });
 
 /**
- * The pictures the pack's stat blocks and people name, each once, in the images' order; and what was off, one line each
+ * The pictures the pack's stat blocks, people and patrons name, each once, in the images' order; and what was off, one line each
  * in the checker's words (`statBlocks: "<id>": imageId …`). Only an image of type art, revealable, with a file and an
  * alt is kept. Never throws on odd input.
  */
@@ -121,7 +122,7 @@ export function bookPictureAt(place: Record<string, unknown>, block: unknown): {
   if (!id) return null;
   const kept = listOf(place.bookPictures).filter(isObject).find((p) => p.id === id);
   const type = BOOK_PICTURE_TYPES.find((one) => one === kept?.type);
-  const alt = words(kept?.alt);
+  const alt = plainTrimmed(kept?.alt);
   return { id, kept: type && alt && ID.test(id) ? { id, type, alt, title: words(kept?.title) } : null };
 }
 
@@ -158,7 +159,7 @@ export function keptPictures(file: unknown): PackArt[] {
 }
 
 /** The keys the import adds to an entry for its pictures, by kind: never the file's own, and never written back. */
-const ADDED_KEYS: Readonly<Record<string, readonly string[]>> = { statBlock: ['imageAlt', 'imageTitle'], npc: ['imageAlt', 'imageTitle'], location: ['bookPictures'] };
+const ADDED_KEYS: Readonly<Record<string, readonly string[]>> = { statBlock: ['imageAlt', 'imageTitle'], npc: ['imageAlt', 'imageTitle'], patron: ['imageAlt', 'imageTitle'], location: ['bookPictures'] };
 
 /** An entry's data without what the import adds for its pictures; the data as it is when it has none of it. */
 export function withoutArtWords(kind: string, data: Record<string, unknown>): Record<string, unknown> {
@@ -178,7 +179,7 @@ export function withBookPictures(entries: PackEntry[], { byPlace }: Pick<BookPic
 }
 
 /**
- * The entries with each named picture's `alt` and `title` kept beside the stat block's or person's `imageId`. The words
+ * The entries with each named picture's `alt` and `title` kept beside the stat block's, person's or patron's `imageId`. The words
  * are the import's alone: any the file wrote are dropped, or `pictureOf` would give a path for a picture not kept as
  * art (a GM's map, which sits in the same folder of `pack-files`; hard rule 5).
  */
@@ -193,7 +194,7 @@ export function withArtWords(entries: PackEntry[], art: readonly PackArt[]): Pac
   });
 }
 
-/** A stat block's or a person's picture: where it is kept, its alt and its title. */
+/** A stat block's, a person's or a patron's picture: where it is kept, its alt and its title. */
 export interface EntryPicture {
   /** In the bucket `pack-files`: <pack id>/<image id>. */
   path: string;
@@ -203,14 +204,14 @@ export interface EntryPicture {
 }
 
 /**
- * The picture of a stat block or a person in a pack (PF6's one reader): its path, alt and title, or null when the entry
+ * The picture of a stat block, a person or a patron in a pack (PF6's one reader): its path, alt and title, or null when the entry
  * names none the import kept (no `imageId`, or no `imageAlt` because the image was not art the players may see). An id that
  * isn't in the pattern of one (a slash) is none either: the path stays in the pack's folder, as the database checks it.
  */
 export function pictureOf(entry: Pick<PackEntry, 'kind' | 'data'>, packId: string): EntryPicture | null {
   if (!NAMING_KINDS.includes(entry.kind) || !isObject(entry.data)) return null;
   const id = words(entry.data.imageId);
-  const alt = words(entry.data.imageAlt);
+  const alt = plainTrimmed(entry.data.imageAlt);
   if (!ID.test(id) || !alt) return null;
   return { path: packPicturePath(packId, id), alt, title: words(entry.data.imageTitle) };
 }

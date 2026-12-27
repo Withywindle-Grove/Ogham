@@ -2,12 +2,12 @@
 // of the app, 11 Dec 2026: "general rule, move button icons to the left of the text"; the button group's shape, frame
 // 79-4 G2, approved 2026-12-09). In a real browser, at 1180 and 375 px, in light and dark. Purposes, in plain words:
 //   * every stacked button on these screens draws its icon at the left of its word, the icon level with the word, the
-//     word on one line (unless its row's own rule lets it wrap, as the purse's accent), the button still a
-//     44 px tap and 88 px wide at least, nothing cut, nothing scrolling sideways: the gallery's stacked buttons, a
-//     sheet's foot and the At hand rows' actions; the shop's Buy on creation's Gear step (the players' place card has
-//     no button of its own since #1688); the Player tab's At hand (Attack, Refill,
-//     Wield, Quiver, Grip, Use); a burnt-out light's tile holds no stacked button since the light tile (lsc-4), only
-//     its ring, inside the tile;
+//     word on one line (unless its row's own rule lets it wrap), the button still a
+//     44 px tap and 88 px wide at least, nothing cut, nothing scrolling sideways: the gallery's stacked buttons and a
+//     sheet's foot; the shop's Buy on creation's Gear step (the players' place card has
+//     no button of its own since #1688); the new Player tab's pinned rows (Wield, Use) and a thing's pop-up there (a
+//     bow's Wield, Give, Drop; a wand's Use a charge; page 99, 99-P2, P18, P21); a burnt-out light's tile holds no
+//     stacked button since the light tile (lsc-4), only its ring, inside the tile;
 //   * each screen saves its picture as test-results/layout-screens/icon-left-<screen>-<width>-<scheme>.png, to set
 //     beside the same picture drawn before the change.
 // The review of #1130 (fix round 1) adds, in plain words:
@@ -15,8 +15,8 @@
 //     and its name only);
 //   * (I2, the lit light's Use at 88 px on its tile, went with the tile's Use, lsc-4);
 //   * the screens with stacked buttons in a fixed-width place carry the icon left, nothing cut, nothing sideways: the
-//     GM's encounter panel (Reroll and Resolve encounter, before and after a reveal), Make camp's sheet, the picture pop-up's foot, the
-//     reminder card's answers, and the purse's accent that wraps (I3; Treasure here's foot is in giveSheet1672.spec.ts);
+//     GM's encounter panel (Reroll and Resolve encounter, before and after a reveal), Make camp's sheet, the picture pop-up's foot and
+//     the reminder card's answers (I3; Treasure here's foot is in giveSheet1672.spec.ts);
 //   * Start downtime · Not yet, as the list, are each the row's width (nit 1).
 // The second review of #1130 (fix round 2) adds, in plain words:
 //   * widened from a phone to a tablet, Start downtime · Not yet stand side by side again (nit 4);
@@ -26,7 +26,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { departStart, openDepart, timeOption } from './depart.ts';
 import { stepTile } from './gmTiles.ts';
-import { expectTab, openTab } from './playerTabs.ts';
+import { expectTab } from './playerTabs.ts';
 import { layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -141,11 +141,10 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.goto(`/gallery.html?theme=${scheme}`);
         await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
-        const sections = { 'gallery-stacked': '#stacked-button', 'gallery-sheet-foot': '#sheet-foot', 'gallery-at-hand': '#at-hand-actions' } as const;
+        const sections = { 'gallery-stacked': '#stacked-button', 'gallery-sheet-foot': '#sheet-foot' } as const;
         for (const [screen, id] of Object.entries(sections)) await page.locator(id).screenshot({ path: shotPath(screen, size.width, scheme) });
         await expectIconLeft(page.locator('#stacked-button'), 5);
         await expectIconLeft(page.locator('#sheet-foot'), 6);
-        await expectIconLeft(page.locator('#at-hand-actions'), 4);
         await noSideways(page);
       });
 
@@ -164,24 +163,36 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose: the Player tab's At hand buttons (Attack, Refill, Wield, Quiver, Grip, Use) carry the icon left.
-      test('the Player tab’s At hand', async ({ page }) => {
-        await page.goto('/layout.html?as=player&p1=modes');
+      // Purpose: the Player tab's pinned rows (Wield, Use) carry the icon left, and so do the buttons of a pinned bow's and
+      // a wand's pop-up (99-P18, P21), where the actions that At hand's rows had now stand.
+      test('the Player tab’s pinned rows and a thing’s pop-up', async ({ page }) => {
+        await page.goto('/layout.html?as=player&new=player&p1=modes');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-        await expect(page.getByRole('region', { name: 'At hand' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Wield Heron bow' })).toBeVisible();
+        const pinned = page.getByRole('region', { name: 'Pinned' });
+        await expect(pinned.getByRole('button', { name: 'Wield Heron bow' })).toBeVisible();
         await settle(page);
-        await page.screenshot({ path: shotPath('player-at-hand', size.width, scheme), fullPage: true });
-        await expectIconLeft(page.locator('body'), 6);
+        await page.screenshot({ path: shotPath('player-pinned', size.width, scheme), fullPage: true });
+        await expectIconLeft(pinned, 4);
         await noSideways(page);
         expect(await layoutProblems(page)).toEqual([]);
+        for (const name of ['Heron bow', 'Heron wand']) {
+          await pinned.locator('.hand-row__open').filter({ hasText: name }).click();
+          const popup = page.getByRole('dialog', { name });
+          await expect(popup).toBeVisible();
+          await settle(page);
+          await page.screenshot({ path: shotPath(`player-popup-${name === 'Heron bow' ? 'bow' : 'wand'}`, size.width, scheme) });
+          await expectIconLeft(popup, 3);
+          await noSideways(page);
+          await page.keyboard.press('Escape');
+          await expect(popup).toHaveCount(0);
+        }
       });
 
       // Purpose: a burnt-out light's tile holds no stacked button since the light tile (lsc-4; page 91, 91-L2b): Refill
       // and Light another went to the ring's pop-up. Its one button, the ring, lies wholly inside the tile (I1's point,
       // a tile's clip would hide a cut), and every stacked button left on the page still carries its icon left.
       test('the Player tab’s burnt-out light: only its ring, inside the tile', async ({ page }) => {
-        await page.goto('/layout.html?as=player&p1=burnt');
+        await page.goto('/layout.html?as=player&new=player&p1=burnt');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
         const tile = page.locator('.player-tiles__light');
         await expect(tile.getByText('Burnt out', { exact: true })).toBeVisible();
@@ -198,9 +209,9 @@ for (const scheme of ['light', 'dark'] as const) {
         );
         expect(inTile.map((b) => b.words)).toEqual(['Light Storm lantern', 'Storm lantern']);
         for (const b of inTile) expect(b.inside, `"${b.words}" inside the light's tile`).toBe(true);
-        // The page's three stacked buttons (the weapon's Attack, the knife's Wield, Steady flame's Use), so the check
-        // cannot pass on none (delta review of PR 1349, nit 5).
-        await expectIconLeft(page.locator('body'), 3);
+        // The page's one stacked button (the knife's Wield), so the check cannot pass on none (delta review of PR 1349,
+        // nit 5). The weapon's Attack went (its block taps), and Steady flame's Use stands only when pinned (ptb-22).
+        await expectIconLeft(page.locator('body'), 1);
         await noSideways(page);
         expect(await layoutProblems(page)).toEqual([]);
       });
@@ -337,29 +348,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await due.screenshot({ path: shotPath('reminder-answers', size.width, scheme) });
         await expectIconLeft(due, 2);
         await noSideways(page);
-      });
-
-      // Purpose (I3): the purse's accent naming two long coins wraps inside its button, its icon still at the left.
-      test('the purse’s accent that wraps', async ({ page }) => {
-        await page.goto('/layout.html?as=player&stash=1&coin=messy');
-        await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-        await openTab(page, 'Pack');
-        await page.getByRole('button', { name: /^Party Stash/ }).click();
-        await page.getByRole('region', { name: 'Party Stash' }).getByRole('button', { name: /^Coin: / }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Take' }).click();
-        const sheet = page.getByRole('dialog');
-        await sheet.getByRole('textbox', { name: 'Moon-silver crowns of the Old Causeway' }).fill('1');
-        await sheet.getByRole('textbox', { name: 'Heron marks' }).fill('999');
-        const go = sheet.locator('.purse-sheet__go');
-        await expect(go).toBeVisible();
-        await settle(page);
-        await page.screenshot({ path: shotPath('purse-accent', size.width, scheme) });
-        await expectIconLeft(sheet.locator('.purse-sheet__go').locator('xpath=..'), 1);
-        const [card, box] = [(await sheet.boundingBox())!, (await go.boundingBox())!];
-        expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
-        await noSideways(page);
-      });
-    });
+      });    });
   }
 }
 

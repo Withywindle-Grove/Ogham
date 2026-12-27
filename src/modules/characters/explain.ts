@@ -1,6 +1,7 @@
 // Tap HP, AC, attack or Level on the sheet for how each is worked out (ruled 2026-10-26, extending CS-8), and an
 // ability's modifiers in plain words. Pure: built from what the setting fills in, the class, the race and the XP
 // table. Rules-agnostic: every name and number comes from the pack.
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { raceClassLimit } from '../library/classLimits.ts';
 import { CantRun, evaluate, ExpressionError, parseExpression } from '../library/expression.ts';
 import { showFilled, wasRoundedDown, type Filled } from '../library/fills.ts';
@@ -14,7 +15,6 @@ import { possessive } from '../../core/nameWords.ts';
 type Value = Filled[string];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /** "openDoors" → "Open doors"; "hp" → "Hit points"; "ac" → "Armour class" (long names where people read, N23). */
 export function plainName(key: string): string {
@@ -290,7 +290,7 @@ export function explainFigure(name: string, input: Explaining, ctx: FigureContex
       if (field && extra !== null && extra !== 0) lines.push(`${signed(extra)} from ${input.raceName ?? 'your race'}.`);
       if (lines.length > 0) lines.push(`${ctx.label(name)} ${shown} in all.`);
     }
-    if (isRecord(mod) && typeof mod.notes === 'string' && mod.notes.trim()) lines.push(mod.notes.trim());
+    if (isRecord(mod) && text(mod.notes)) lines.push(text(mod.notes));
   } else if (head === 'movement') {
     const speed = num(input.filled['movement.speed']);
     const raceSpeed = num(input.race?.speed);

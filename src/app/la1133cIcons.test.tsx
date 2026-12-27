@@ -13,7 +13,6 @@ import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
 import type { Db } from '../core/supabase.ts';
 import { GiveSheet } from './GiveSheet.tsx';
-import { PackFoot } from './PackParts.tsx';
 
 afterEach(cleanup);
 
@@ -70,14 +69,6 @@ describe('the wear warning (#1133 C-30)', () => {
     expect(firstIcon(within(dialog).getByRole('button', { name: 'Swap for the Bog-iron coat' }))).toBe(drawn('refresh'));
     expect(setPath(within(dialog).getByRole('button', { name: 'Do it anyway' }))).toBe(ICON_SET['check-mark'].d);
     expect(setPath(within(dialog).getByRole('button', { name: 'Keep things as they are' }))).toBe(ICON_SET.cancel.d);
-  });
-});
-
-describe("the Pack's foot (#1133 C-32)", () => {
-  // Purpose: Add item carries the plus at the left of its words, beside Make an item's quill.
-  it('Add item carries the plus', () => {
-    render(<PackFoot onAdd={nothing} onMake={nothing} />);
-    expect(firstIcon(screen.getByRole('button', { name: 'Add item' }))).toBe(drawn('plus'));
   });
 });
 

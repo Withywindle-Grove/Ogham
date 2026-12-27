@@ -538,6 +538,22 @@ describe("a skill's own words, from the pack (R3-13, G-210)", () => {
     expect(textOf(klass)).toEqual({ hark: 'Hearing what waits behind a door.', wade: null, snare: null });
   });
 
+  it("a skill's words in blocks are kept as blocks, with their words as its text", () => {
+    // Purpose: the Player tab's Skills sets the book's labels and lists out (99-P8), and every other reader still has
+    // words; the rules set's own come before the class's (#1838).
+    const blocks = (p: string) => ({ blocks: [{ p }, { lead: 'By night', text: 'Only with a lantern.' }] });
+    const sets = [{ skills: [{ id: 'hark', name: 'Hark', die: 'd6', default: 1, notes: blocks('Hearing a door.') }] }];
+    const klass = { skills: { names: { snare: 'Set a snare', hark: 'Hark' }, notes: { snare: blocks('Catching small game.'), hark: 'The class’s words.' }, byLevel: [{ level: 1, snare: 2 }] } };
+    const read = skillsOf({ 'skills.hark': 1, 'skills.snare': 2 }, klass, {}, sets);
+    const byCode = (code: string) => read.find((s) => s.code === code)!;
+    const kept = (p: string) => ({ blocks: [{ kind: 'p', text: p }, { kind: 'lead', lead: 'By night', text: 'Only with a lantern.' }] });
+    expect(byCode('hark').textBlocks).toEqual(kept('Hearing a door.'));
+    expect(byCode('snare').textBlocks).toEqual(kept('Catching small game.'));
+    expect(byCode('snare').text).toContain('Catching small game.');
+    expect(byCode('snare').text).toContain('Only with a lantern.');
+    expect(skillsOf({ 'skills.hark': 1 }, null, {}, rulesSets)[0]).not.toHaveProperty('textBlocks');
+  });
+
   it("the class's line on its skills: skills.note, else a string skills.notes, else nothing", () => {
     // Purpose: the Skills list's muted top line reads `note`, takes an older string `notes` as it, and never a map.
     expect(classSkillsNote({ skills: { note: 'Learnt young.', notes: { snare: 'Catching small game.' } } })).toBe('Learnt young.');

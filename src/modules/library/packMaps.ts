@@ -20,6 +20,7 @@ import { keptPictures } from './packArt.ts';
 import { samePath } from './packBundle.ts';
 import type { PackEntry } from './packFile.ts';
 import { sourceWords } from './sourceTitles.ts';
+import { plainTrimmed } from './linkMarks.ts';
 
 /** The types an image may have (07 §9). */
 export const IMAGE_TYPES = ['map', 'handout', 'art', 'crop'] as const;
@@ -224,7 +225,7 @@ export function readStoredMap(entry: { packEntryId: string; name: string; data: 
     id: entry.packEntryId,
     file: words(data.file),
     title: words(data.title) || words(entry.name) || entry.packEntryId,
-    alt: words(data.alt),
+    alt: plainTrimmed(data.alt),
     locationIds: Array.isArray(data.locationIds) ? data.locationIds.map(words).filter(Boolean) : [],
     source: sourceWords(data.source),
   };

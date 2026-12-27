@@ -13,7 +13,7 @@ import type { Db } from '../core/supabase.ts';
 import { acDirection } from '../modules/characters/play.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { loadLineDays, type ApproveEdits, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { checkMake, madeByWords, madeEdits, madeFacts, valuesOfLine, type MakeRules, type MakeValues } from '../modules/inventory/makeItem.ts';
+import { checkMake, madeByWords, madeEdits, madeFacts, namedQualities, valuesOfLine, type MakeRules, type MakeValues } from '../modules/inventory/makeItem.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList, SkeletonRows, StackedButton, WarningLine, WarningSign } from '../ui/parts.tsx';
@@ -27,10 +27,10 @@ import './MakeItemSheet.css';
 export async function loadMadeRules(db: Db, userId: string, campaignId: string): Promise<MakeRules | null> {
   const [setting, settings] = await Promise.all([loadCampaignSetting(db, userId, campaignId), loadCampaignSettings(db, campaignId)]);
   if (!setting || !settings) return null;
-  return { mode: encumbranceModeOf(settings), denominations: denominationsOf(setting.rulesSets), ascending: acDirection(setting.rulesSets, acStyleOf(setting)) === 'ascending', categories: setting.itemCategories };
+  return { mode: encumbranceModeOf(settings), denominations: denominationsOf(setting.rulesSets), ascending: acDirection(setting.rulesSets, acStyleOf(setting)) === 'ascending', categories: setting.itemCategories, named: namedQualities(setting.rulesSets) };
 }
 
-/** Offline, a made thing's Approve and Send back wait, as Send (`PackAddItem`) and Divide do (MG-3; spec 10b, Offline). */
+/** Offline, a made thing's Approve and Send back wait, as Send (Add item) and Divide do (MG-3; spec 10b, Offline). */
 export const MADE_OFFLINE_TITLE = 'You’re offline';
 export const APPROVE_OFFLINE_WHY = 'Approving it waits until you’re back.';
 export const SEND_BACK_OFFLINE_WHY = 'Sending it back waits until you’re back.';

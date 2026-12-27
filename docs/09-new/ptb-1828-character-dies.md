@@ -1,0 +1,2 @@
+- 2026-12-25 — [sheet] Dies is a database function of its own (`public.character_dies`), not a plain update from the app — the move of a dead character's things to the Party stash (pkb-27, #1870) goes inside it later, as one logged change with one Undo (#1828)
+- 2026-12-25 — [perm] `character.die` takes any approved character that is not archived, a hireling too; a character already dead is refused in words, and a request sent again counts once — a second line would give Undo the status "dead" to put back (#1828)

@@ -3,16 +3,16 @@
 // (`spellList`), written through the creation command with the step's other picks, and carried onto the made
 // character. One reader of a character's list: every reader of the class's list for a character (first spells, the
 // Magic tab, Prepare, the play state) reads the class as the character casts it (`classAsCast`).
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 import type { FirstSpellsPicks, FirstSpellsPlan, SpellChoice } from './firstSpells.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /** The creation record's key for the picked list. */
 const KEY = 'spellList';
 
 /** Every list id a class names: its `spellcasting.listId`, one id or a list (blanks and repeats left out). */
-function listIdsOf(klass: Record<string, unknown> | null | undefined): string[] {
+export function listIdsOf(klass: Record<string, unknown> | null | undefined): string[] {
   const casting = klass && isRecord(klass.spellcasting) ? klass.spellcasting : null;
   if (!casting) return [];
   const raw: unknown[] = Array.isArray(casting.listId) ? casting.listId : [casting.listId];

@@ -143,6 +143,8 @@ describe('undoing a drop', () => {
     expect(await line(ropes.id)).toEqual([]);
 
     const oneOff = await add(world.playerA, { ...rope, name: 'Odd lure' });
+    // As a one-off of before #1825 waits.
+    must(await world.admin.from('inventory_lines').update({ approval: 'pending' }).eq('id', oneOff.id).select('id'));
     expect(await as(world.gm, declineItem, { line: oneOff })).toMatchObject({ ok: true });
     const declined = must(await world.gm.db.from('events').select('id').eq('target_id', oneOff.id).is('after', null))[0]!.id as string;
     expect(await undo(world.playerA, declined, world.gm)).toMatchObject({ ok: false });

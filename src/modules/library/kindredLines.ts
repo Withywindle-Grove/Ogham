@@ -24,6 +24,7 @@ import { readOptions, type Choices } from './options.ts';
 import type { PackEntry } from './packFile.ts';
 import { traitNoteWords } from './ruleText.ts';
 import type { PackAllowing } from './settingChapters.ts';
+import { plainLinks, plainTrimmed } from './linkMarks.ts';
 
 /** A kindred as the pack wrote it: its id, its name, its fields (byOption and optionalAbilities unread). */
 export interface KindredInput {
@@ -279,9 +280,8 @@ export function kindredsAllowedAt(packs: readonly (PackAllowing & { entries: rea
  */
 export function abilityWords(data: Record<string, unknown>): string {
   const note = traitNoteWords(data.note);
-  if (note) return note;
-  const plain = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-  return plain(data.blurb) || plain(data.summary);
+  if (note) return plainLinks(note);
+  return plainTrimmed(data.blurb) || plainTrimmed(data.summary);
 }
 
 /** A rule row's line, ready to draw (ka-1, ka-3, ka-7): its words, its pop-up's title, and what it gives (each ability with its fields). */

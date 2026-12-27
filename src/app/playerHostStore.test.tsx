@@ -147,8 +147,7 @@ describe("the Player screen's host and the status book on the campaign store (P3
     const reads = countReads();
     const user = await open();
     expect(reads.handOvers()).toBe(0);
-    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
-    await user.click(screen.getByRole('button', { name: 'Your characters' }));
+    await openMenuItem(user, 'Your characters');
     expect(await screen.findByText(/Playing, level/)).toBeTruthy();
     expect(screen.getByText("Level 1, waiting for your GM's approval.")).toBeTruthy();
     expect(screen.getAllByText('The Sluice Gate Company').length).toBeGreaterThan(0);

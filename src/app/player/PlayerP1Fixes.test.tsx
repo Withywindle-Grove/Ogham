@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // The Player screen brought to frame P1 of december/14 (Francis's approval of 19 Nov 2026, with its fixes; plan dec-13,
 // rows C10, C15 and the ten fixes of `dec13-fix-p1-departures`). Against the shared P1-like character (Brannoch, as the
-// layout page's ?p1=1 makes him). Invented names only. Purposes:
+// layout page's ?p1=1 makes him). Invented names only. On the Player tab of page 99 (#1848). 5, 6, 7, 8, 9 and
+// row P3 were of the parts that left with the old page (#1850). Purposes:
 //   0. The sample's weapon in hand reads a small to-hit sum ("d20 +3"), not the class's 18 read as a bonus ("+20").
 //   2. The armour class and attack tiles are labelled in whole words, "Armour class" and "Attack", and the Player
 //      screen's tile labels are drawn in plain case (no small capitals).
@@ -10,28 +11,14 @@
 //   3a. A score with a change waiting for the GM keeps its modifier under it, and the tile says nothing of the change
 //      (page M1, frame M1g: his fix of 19 Nov 2026); the notices box says it (row C1).
 //   3b. The full sheet's own page shows the same "+0" (one block, built once).
-//   4. In the top row the Log comes before Messages (P1's order).
-//   5. The Movement card reads the fight's figure and the speed in two boxes, each with its unit (lsc-5, frame 91-P).
-//   6. The load's line says "coins’ weight", and its card is left-aligned and upright (not italic, not centred).
-//   7. A pinned weapon not in hand shows its two rolls with their die glyphs ("d20 +3", "d4"), not "+20, 1d4".
-//   8. A trait with uses shows a plain ember beside its name; "1 of 1 left" is heard, not shown (lsc-6).
-//   9. On the Player tab at every width the full sheet's foot names a trait with uses too, as frames 91-F1 and 91-F2
-//      draw it (Francis, 18 Dec 2026), beside its own row above with Use (tried here on a landscape tablet; the
-//      layout spec lsc-embers-foot pictures 820 and 375).
-// Row P3 (page 28, approved 2026-11-20; pg28-3, ⚑ 26):
-//   P3a. A pinned ability without uses leaves its foot row's line; the row still opens every one, the pinned one marked
-//        with the star; it stands in the right column's list as a row, whose pop-up (its entry) moves it.
-//   P3b. With every one of a foot row's names pinned, the row stays and its line says where they went.
+//   4. The top row ends with ⋯ and the player's "!"; the Log is under ≡, after the tabs.
 // Row P4 (euf-2; page 26's fix 1, drawn on page 28's frame M4e):
-//   P4a. An ability's entry opened from the Player tab carries the Pin star beside ✕; a tap pins it (an ability with no
-//        uses, from the screen), and pinned it reads "Unpin" and stands in the right column's list.
+//   P4a. In the Player tab's Abilities book each name has its Pin star; a tap pins it (an ability with no uses), and
+//        pinned it reads "Unpin" and stands under the star line at the right.
 //   P4b. The full sheet's own page carries no star on an entry (pins are the Player tab's).
 // The review's nits of 19 Nov 2026 (P1 again):
 //   2a. The Attack tile signs its figure when the rules read the attack as a bonus ("+1"), and a screen reader hears it.
-//   5.  The sample says its speed as P1 does, in lsc-5's two boxes: "40" and "120", each "paces".
 //   6a. The tier's name keeps a 44 px wide target, short as it is.
-//   7a, 7b. A pinned weapon's and a pinned trait's star leads its name (P1's "★ Shortbow", "★ Horn charge").
-//   8a. A trait row's ember is the plain kind (lsc-6 replaced the ink pips).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { openSections } from '../../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -57,7 +44,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -73,8 +60,6 @@ const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { read
 const playerCss = fs.readFileSync('./src/app/PlayerScreen.css', 'utf8');
 const packCss = fs.readFileSync('./src/app/PackScreen.css', 'utf8');
 const tilesCss = fs.readFileSync('./src/app/player/PlayerTiles.css', 'utf8');
-const partsCss = fs.readFileSync('./src/ui/parts.css', 'utf8');
-
 /** A landscape tablet: the media queries for 1024 px and up match (two columns, the full sheet's foot beside). */
 function landscape() {
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -113,7 +98,7 @@ describe('the Player screen brought to frame P1', () => {
   it('reads a small to-hit sum on the weapon in hand, not the class figure read as a bonus', async () => {
     await brannoch();
     const block = await screen.findByRole('region', { name: 'Weapon in hand' });
-    const hit = [...block.querySelectorAll('.weapon-in-hand__roll')].map((r) => r.textContent)[0];
+    const hit = [...block.querySelectorAll('.weapon-tile__roll')].map((r) => r.textContent!.replace(/\s+/g, ' ').trim())[0];
     expect(hit).toBe('d20 +3 to hit');
   });
 
@@ -213,35 +198,14 @@ describe('the Player screen brought to frame P1', () => {
   });
 
   // Purpose 4.
-  // From mpa2 (#1168, mpd-1) a tablet's Menu bar holds Messages at its end; Log is the drawer's, after the tabs. Since
-  // notices-for-the-gm (92-11) the player's "!" stands just before Messages, and nothing else is there.
-  it('keeps only the "!" then Messages at the end of the Menu bar, and puts Log in the drawer after the tabs', async () => {
+  // On the new page (#1833, #1844; 99-P1) the bar ends with ⋯ and the player's "!" (92-11), and nothing else: Messages is
+  // under ≡ (playerPage/editBook.test.tsx), and so is Log, after the tabs (mpd-1).
+  it('keeps only ⋯ then the "!" at the end of the bar, and puts Log in the drawer after the tabs', async () => {
     const { user } = await brannoch();
     const names = [...document.querySelectorAll('.top-row__end button')].map((b) => b.getAttribute('aria-label'));
-    expect(names.map((n) => (n?.startsWith('Messages') ? 'Messages' : n))).toEqual(['Urgent, nothing waiting', 'Messages']);
+    expect(names).toEqual(['Character options', 'Urgent, nothing waiting']);
     const rows = (await openSections(user)).getAllByRole('button').map((b) => b.textContent);
     expect(rows.at(-1)).toBe('Log');
-  });
-
-  // Purpose 5. From lsc-5 (frame 91-P) the card holds two boxes, the fight's figure then the speed, each with "paces"
-  // (speedTile.test.tsx holds the rest); the speed is still named "Speed" to a screen reader.
-  it('reads the speed and the fight’s figure in two boxes, each with its unit', async () => {
-    await brannoch();
-    const speed = await screen.findByRole('button', { name: /^Speed 120.*: how it's worked out$/ });
-    expect([...speed.querySelectorAll('.sheet__speed-figure')].map((f) => f.textContent)).toEqual(['40', '120']);
-    expect([...speed.querySelectorAll('.sheet__speed-unit')].map((f) => f.textContent)).toEqual(['paces', 'paces']);
-  });
-
-  // Purpose 6, as the Load tile of 85-N (LR-4) says it: the load of the most, then the next level and where it starts.
-  it('says the load of the most with the next level, left-aligned and upright', async () => {
-    await brannoch();
-    const load = document.querySelector('.pack__load--once')!;
-    expect(load).not.toBeNull();
-    expect(load.querySelector('.auth__meta')!.textContent).toMatch(/^\d[\d,]* of 1,200(, \w[\w ]* at [\d,]+)?$/);
-    expect(ruleOf(packCss, '.pack__load--once')).toMatch(/align-items:\s*stretch/);
-    const tier = ruleOf(packCss, '.pack__load--once .pack__tier');
-    expect(tier).toMatch(/font-style:\s*normal/);
-    expect(tier).toMatch(/text-align:\s*start/);
   });
 
   // Purpose 6a: with no side padding, a short tier's name ("Light") still keeps a 44 px wide target.
@@ -249,151 +213,22 @@ describe('the Player screen brought to frame P1', () => {
     expect(ruleOf(packCss, '.pack__load--once .pack__tier')).toMatch(/min-inline-size:\s*var\(--tap\)/);
   });
 
-  // Purpose 7.
-  it('draws a pinned weapon’s rolls with their die glyphs, not "+20, 1d4"', async () => {
-    await brannoch();
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    const knife = within(atHand).getByRole('button', { name: /^Eel knife/ });
-    const rolls = [...knife.querySelectorAll('.roll-figures__roll')];
-    expect(rolls.map((r) => r.textContent)).toEqual(['d20 +3', 'd4']);
-    expect(rolls.map((r) => r.querySelector('svg.die-glyph') !== null)).toEqual([true, true]);
-    expect(knife.textContent).not.toMatch(/\+20|1d4/);
-  });
-
-  // Purpose 7a: the pinned knife's star leads its name, as P1 draws "★ Shortbow"; a screen reader still hears the name
-  // first, then "pinned".
-  it('puts a pinned weapon’s star before its name', async () => {
-    await brannoch();
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    const knife = within(atHand).getByRole('button', { name: /^Eel knife, pinned/ });
-    const name = knife.querySelector('.pack__name')!;
-    expect(name.firstElementChild?.classList.contains('pinned-mark')).toBe(true);
-    expect(knife.querySelector('.pack__sub .pinned-mark')).toBeNull();
-  });
-
-  // Purpose 7b: a pinned trait has its star before its name too (P1's "★ Horn charge"), and its uses as plain embers
-  // (lsc-6); since row P3 it is a block in the right column's list, not At hand.
-  it('puts a pinned trait’s star before its name', async () => {
-    const gm = world.addPerson('priya@lantern.example', 'Priya');
-    const sam = world.addPerson('sam@lantern.example', 'Sam');
-    const id = await addP1Character(world, { gm, sam, fenPack });
-    world.tables.character_play.find((p) => p.actor_id === id)!.pins = [{ kind: 'trait', key: 'Steady flame' }];
-    world.signInAs(sam);
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-    const list = await screen.findByRole('region', { name: 'Abilities and traits' });
-    const row = await within(list).findByRole('button', { name: /^Steady flame, pinned/ });
-    // The title holds one line (91-E1, option B): the star, the name, its embers, then any roll figure.
-    expect(row.querySelector('.list-row__title > .uses-title')!.firstElementChild?.classList.contains('pinned-mark')).toBe(true);
-    expect(row.querySelector('.list-row__sub .pinned-mark')).toBeNull();
-    expect(row.querySelector('.list-row__title .embers--plain')).not.toBeNull();
-  });
-
-  // Purpose 8 (lsc-6; 91-E1): a trait with uses shows a plain ember beside its name, and the words "1 of 1 left, back
-  // each day" leave the row: a screen reader hears them after the name.
-  it('shows a trait’s uses as an ember beside its name, the words heard only', async () => {
-    await brannoch();
-    const row = await screen.findByRole('button', { name: 'Steady flame, 1 of 1 left, back each day' });
-    const embers = row.querySelector('.list-row__title .embers')!;
-    expect(embers.querySelectorAll('.embers__ember')).toHaveLength(1);
-    expect(row.querySelector('.list-row__sub')).toBeNull();
-    expect(embers.getAttribute('aria-hidden')).toBe('true');
-  });
-
-  // Purpose 8a (lsc-6, replacing the ink pips): a trait row's ember is the plain kind, in verdigris green, never ink.
-  it('draws a trait row’s ember in the plain kind', async () => {
-    await brannoch();
-    const row = await screen.findByRole('button', { name: /^Steady flame/ });
-    expect(row.querySelector('.embers.embers--plain')).not.toBeNull();
-    expect(row.querySelector('.use-pips')).toBeNull();
-    // Set off from the name by a further space step (91-E2's gap), on top of the title's own gap.
-    expect(ruleOf(partsCss, '.uses-title > .embers')).toMatch(/margin-inline-start:\s*var\(--space-1\)/);
-  });
-
-  // Purpose 9.
-  it('names a trait with uses in the full sheet’s foot too, beside its own row with Use', async () => {
-    landscape();
-    await brannoch();
-    // The foot's Abilities row names the abilities without uses and Steady flame (with uses) too; Steady flame keeps
-    // its own row with Use above.
-    const abilities = await screen.findByRole('button', { name: /^Abilities/ });
-    expect(abilities.textContent).toMatch(/Oath of light/);
-    expect(abilities.textContent).toMatch(/Steady flame/);
-    expect(screen.getByRole('button', { name: 'Use Steady flame' })).toBeTruthy();
-  });
-
-  // Purpose P3a: a pinned ability without uses leaves its foot row's line, the row still opening it with the star; it is
-  // a row in the right column's list, and its entry moves it.
-  it('takes a pinned ability out of the foot row’s line and into the list, its entry moving it', async () => {
-    landscape();
-    const gm = world.addPerson('priya@lantern.example', 'Priya');
-    const sam = world.addPerson('sam@lantern.example', 'Sam');
-    const id = await addP1Character(world, { gm, sam, fenPack });
-    world.tables.character_play.find((p) => p.actor_id === id)!.pins = [
-      { kind: 'trait', key: 'Steady flame' },
-      { kind: 'trait', key: 'Oath of light' },
-    ];
-    world.signInAs(sam);
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-    const list = await screen.findByRole('region', { name: 'Abilities and traits' });
-    const row = await within(list).findByRole('button', { name: 'Oath of light, pinned' });
-    expect(row.closest('.pinned-box')?.classList.contains('pinned-box--block')).toBe(false);
-    // The foot's Abilities row no longer names it; it still opens it, with the star.
-    const abilities = await screen.findByRole('button', { name: /^Abilities/ });
-    expect(abilities.textContent).not.toMatch(/Oath of light/);
-    await user.click(abilities);
-    const opened = await screen.findByRole('dialog', { name: 'Abilities' });
-    expect(within(opened).getByRole('button', { name: /^Oath of light.*, pinned$/ })).toBeTruthy();
-    await user.click(within(opened).getByRole('button', { name: 'Close' }));
-    // Its own pop-up (the entry) ends with Move up, the last pinned one having no Move down.
-    await user.click(row);
-    const entry = await screen.findByRole('dialog', { name: 'Oath of light' });
-    expect(within(entry).queryByRole('button', { name: 'Move Oath of light down in At hand' })).toBeNull();
-    await user.click(within(entry).getByRole('button', { name: 'Move Oath of light up in At hand' }));
-    await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === id)!.pins).toEqual([
-      { kind: 'trait', key: 'Oath of light' },
-      { kind: 'trait', key: 'Steady flame' },
-    ]));
-  });
-
-  // Purpose P3b: with every name in a foot row pinned, the row stays and its line says where they went.
-  it('keeps a foot row whose every name is pinned, its line saying so', async () => {
-    landscape();
-    const gm = world.addPerson('priya@lantern.example', 'Priya');
-    const sam = world.addPerson('sam@lantern.example', 'Sam');
-    const id = await addP1Character(world, { gm, sam, fenPack });
-    world.signInAs(sam);
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-    const traitsRow = await screen.findByRole('button', { name: /^Traits/ });
-    const names = traitsRow.querySelector('.list-row__sub')!.textContent!.split(', ');
-    cleanup();
-    world.tables.character_play.find((p) => p.actor_id === id)!.pins = names.map((key) => ({ kind: 'trait', key }));
-    render(<Root db={world.db} />);
-    await userEvent.setup().click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
-    const after = await screen.findByRole('button', { name: /^Traits/ });
-    // Frame M4h's words exactly (the review's finding 6 on #23).
-    await vi.waitFor(() => expect(after.querySelector('.list-row__sub')?.textContent).toBe('All pinned: they are in the list above'));
-  });
-
-  // Purpose P4a: an ability's entry on the Player tab carries the star; a tap pins it with no toast, and pinned it reads "Unpin".
-  it('pins an ability without uses from its entry’s star, with no toast', async () => {
+  // Purpose P4a: in the Abilities book an ability's star pins it with no toast; pinned, the star reads "Unpin" and the
+  // ability stands on the page under the star line (ptb-2, ptb-24).
+  it('pins an ability without uses by its star in the book, with no toast', async () => {
     landscape();
     const { user } = await brannoch();
-    await user.click(await screen.findByRole('button', { name: /^Abilities/ }));
-    const list = await screen.findByRole('dialog', { name: 'Abilities' });
-    await user.click(within(list).getByRole('button', { name: /^Oath of light/ }));
-    const entry = await screen.findByRole('dialog', { name: 'Oath of light' });
-    const star = within(entry).getByRole('button', { name: 'Pin to top' });
+    await user.click(await screen.findByRole('button', { name: 'Character' }));
+    await user.click(screen.getByRole('button', { name: 'Abilities' }));
+    const book = within(await screen.findByRole('dialog', { name: 'Abilities' }));
+    const star = book.getByRole('button', { name: 'Pin Oath of light to top' });
     expect(star.getAttribute('aria-pressed')).toBe('false');
     await user.click(star);
     await vi.waitFor(() => expect(world.tables.character_play[0]!.pins).toEqual([{ kind: 'trait', key: 'Oath of light' }]));
-    await vi.waitFor(() => expect(within(screen.getByRole('dialog', { name: 'Oath of light' })).getByRole('button', { name: 'Unpin' }).getAttribute('aria-pressed')).toBe('true'));
-    expect(await within(screen.getByRole('region', { name: 'Abilities and traits' })).findByRole('button', { name: 'Oath of light, pinned' })).toBeTruthy();
+    expect((await book.findByRole('button', { name: 'Unpin Oath of light' })).getAttribute('aria-pressed')).toBe('true');
+    await user.click(book.getByRole('button', { name: 'Close' }));
+    const line = await screen.findByRole('heading', { name: 'Pinned' });
+    expect(within(line.nextElementSibling as HTMLElement).getByRole('button', { name: 'Oath of light' })).toBeTruthy();
     expect(screen.queryByText('Oath of light pinned to the top')).toBeNull();
   });
 

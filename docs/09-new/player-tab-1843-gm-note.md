@@ -1,0 +1,2 @@
+- 2026-12-25 — [ui] The GM's note on what a player added is read again only by a line that adds to it, an Undo, or the note's own ✕ and Undo (`addsHeard`), never by the tables such a line is on — a character's row changes with every hit point, and each would cost the GM's Scene a request (#1843)
+- 2026-12-25 — [ui] The player's toast at the GM's Undo is found from the log's own lines, by whether the player made the add, and the mark that a note was put away stays the GM's alone — the player learns what went, as the log tells them, and never that there was a note (#1843)

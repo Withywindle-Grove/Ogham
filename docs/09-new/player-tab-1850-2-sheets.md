@@ -1,0 +1,2 @@
+- 2026-12-26 — [ui] The full character sheet has its own page at every size, opened by the menu's row "Full character sheet"; a wide screen has the row too, because the sheet no longer stands beside the Player tab — technical (Claude, #1850)
+- 2026-12-26 — [items] A thing's sheet has no "Put in", "Hide from At hand" or "Show in At hand" row: Move to puts a thing in a container, and the Player tab shows a thing when it is pinned (ptb-1 to ptb-26). The command `inventory.atHand` stays registered, so an Undo of an older line still works — technical (Claude, #1850)

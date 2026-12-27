@@ -22,7 +22,8 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { undoChange } from '../../core/undo.ts';
-import { afterRest, castClosesFirstSpells, castSpell, chooseSpells, firstSpellsOpen, nextReady, readySpells, sameAsYesterday, setSpells, trimCasts, uncastSpell } from './magicState.ts';
+import { afterRest } from './afterRest.ts';
+import { castClosesFirstSpells, castSpell, chooseSpells, firstSpellsOpen, nextReady, readySpells, sameAsYesterday, setSpells, trimCasts, uncastSpell } from './magicState.ts';
 import { loadCharacterPlay } from './playState.ts';
 
 const registry = createAppRegistry();
@@ -89,15 +90,35 @@ describe('choosing for the next rest', () => {
 });
 
 describe('casting', () => {
-  it('4. a cast marks one casting of a spell ready twice; its undo gives that one back', async () => {
+  // Purpose: one cast spends one casting and answers the row it wrote, where its toast's Undo looks (#1005).
+  it('4. a cast marks one casting of a spell ready twice, and answers its row; its undo gives that one back', async () => {
     ready([{ spell: 'mire-lamp', level: 1 }, { spell: 'mire-lamp', level: 1 }]);
     const spell = { character: wren, spell: 'mire-lamp', level: 1, name: 'Mire lamp' };
-    expect(await runCommand(registry, world.db, as(sam), castSpell, spell)).toEqual({ ok: true, value: { '1:mire-lamp': 1 } });
+    expect(await runCommand(registry, world.db, as(sam), castSpell, spell)).toEqual({ ok: true, value: { '1:mire-lamp': 1 }, target: { table: 'character_play', id: wren.id } });
     expect(readySpells((await play())!)).toEqual([{ spell: 'mire-lamp', level: 1, times: 2, cast: 1 }]);
     expect(await runCommand(registry, world.db, as(sam), uncastSpell, spell)).toEqual({ ok: true, value: {} });
     expect(readySpells((await play())!)).toEqual([{ spell: 'mire-lamp', level: 1, times: 2, cast: 0 }]);
     expect(eventsOf('character.castSpell')).toHaveLength(1);
     expect(eventsOf('character.uncastSpell')).toHaveLength(1);
+  });
+
+  // Purpose (#1002): the call holds only what the spell's effect gives: people and condition together, figures with a
+  // timer, and nothing at all of the effect at a take-back.
+  it('4b. a cast sends whom its status goes on and how long; the take-back sends none of it', async () => {
+    const calls: Record<string, unknown>[] = [];
+    const db = { rpc: (_name: string, args: Record<string, unknown>) => (calls.push(args), Promise.resolve({ data: {}, error: null })) } as unknown as typeof world.db;
+    const effect = { targets: [ash.id], conditionId: 'warded', length: { timer: { seconds: 1200, unit: 'turn' }, untilRest: false, figures: { level: 3 } }, cumulative: false, concentration: true };
+    const spell = { character: wren, spell: 'mire-lamp', level: 1, name: 'Mire lamp' };
+    const send = (command: typeof castSpell, more: object) => command.run(db, as(sam), { ...spell, ...more }, undefined as never);
+    await send(castSpell, { effect });
+    await send(castSpell, { effect: { targets: [], conditionId: 'warded', length: { timer: null, untilRest: true, figures: { level: 3 } }, cumulative: null, concentration: false } });
+    await send(uncastSpell as typeof castSpell, { effect });
+    const plain = { actor: wren.id, spell: 'mire-lamp', spell_level: 1 };
+    expect(calls).toEqual([
+      { ...plain, change: 1, targets: [ash.id], condition_id: 'warded', timer_seconds: 1200, timer_unit: 'turn', length_figures: { level: 3 }, cumulative: false, concentration: true, spell_name: 'Mire lamp' },
+      { ...plain, change: 1, until_rest: true, concentration: false, spell_name: 'Mire lamp' },
+      { ...plain, change: -1 },
+    ]);
   });
 
   it('5. the last casting cast twice: the first succeeds, the second is refused in the spell’s name', async () => {
@@ -287,6 +308,11 @@ describe('the first spells (fsr-1 to fsr-7; page 46)', () => {
     expect(castClosesFirstSpells(open, 'marsh-glint', 0)).toBe(false);
     expect(castClosesFirstSpells(open, 'mire-lamp', 1)).toBe(true);
     expect(castClosesFirstSpells({ ...open, spellsCast: { '1:mire-lamp': 1 } }, 'mire-lamp', 1)).toBe(false);
+  });
+
+  // Purpose (#1998): a power above level 0 is never in the ready list, so its use doesn't say so either.
+  it("10n. a power's use doesn't say the first spells closed", () => {
+    expect(castClosesFirstSpells({ restedOnce: false, prepared: [], spellsCast: {} }, 'reed-breath', 1)).toBe(false);
   });
 
   // Purpose: after an always-ready glimmer's cast, the owner's next choice in Prepare is still ready at once (M3).

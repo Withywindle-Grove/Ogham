@@ -58,7 +58,6 @@ export function switchedOffWords(name: string, users: readonly string[]): string
   return [`Switched off ${name}.`, whoUsesWords(users)].filter(Boolean).join(' ');
 }
 
-const list = (value: unknown) => (Array.isArray(value) ? value : []);
 
 /**
  * The campaign's characters as the GM reads them, for `entryUses`: every character (a player's or the GM's own) not
@@ -85,7 +84,7 @@ export async function loadUsesWorld(db: Db, campaignId: string): Promise<UsesWor
           name: a.name,
           classes: a.classes,
           raceRef: a.race_ref,
-          spellBook: list(a.spell_book),
+          spellBook: a.spell_book,
           play: row ? { prepared: row.prepared, chosen: row.chosen } : null,
           creation: a.creation,
           fields: a.fields,

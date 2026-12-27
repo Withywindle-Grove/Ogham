@@ -1,0 +1,71 @@
+/* Add item on the new Pack tab (#1883; page 100, 100-P21, P22, Q21, Q22). */
+.pack-add__head {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-2) var(--space-1);
+}
+
+.pack-add__search {
+  position: relative;
+}
+
+.pack-add__search > svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-3);
+  margin-block: auto;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.pack-add__search > .field__input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--tap-step);
+  padding-inline-start: calc(var(--space-6) + var(--space-3));
+  font-family: var(--font-book-text);
+}
+
+/* The rows' names keep the edge of the search, clear of the ✕'s column. */
+.pack-add__list {
+  flex: none;
+}
+
+@media (min-width: 600px) {
+  .pack-add__list {
+    margin-inline-end: var(--tap);
+  }
+
+  .dialog__actions.pack-add__foot {
+    padding-inline-end: var(--tap);
+  }
+}
+
+/* The first row has no rule over it. */
+.pack-add__list > .thing-row:first-child {
+  border-block-start: 0;
+}
+
+.pack-add__none {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--muted);
+  font-family: var(--font-book-text);
+  overflow-wrap: anywhere;
+}
+
+.dialog__actions > .pack-add__custom {
+  margin-inline-end: auto;
+}
+
+.pack-add__make {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* On a phone the types take the ✕'s column too: they stand under it. */
+@media (max-width: 599px) {
+  .pack-add__head > .type-strip {
+    margin-inline-end: calc(0px - var(--tap) - var(--space-1));
+  }
+}

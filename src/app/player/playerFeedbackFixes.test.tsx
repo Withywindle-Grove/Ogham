@@ -80,13 +80,15 @@ describe("Francis's Player screen feedback, 29 Nov 2026 (items 2 and 4)", () => 
     const { user } = await brannoch(withThreeAttackFields(), (actor) => {
       actor.fields = { ...(actor.fields as Record<string, unknown>), thac0: 19, attackBonus: 0 };
     });
+    const vitals = screen.getByRole('region', { name: 'Vitals' });
+    await user.click(screen.getByRole('button', { name: 'Character' }));
     await user.click(screen.getByRole('button', { name: 'Details' }));
-    const details = screen.getByRole('region', { name: 'Details' });
-    const labels = [...details.querySelectorAll('.book-line > .book-label')].map((l) => l.textContent);
+    const contents = within(await screen.findByRole('dialog', { name: 'Details' })).getByRole('navigation', { name: 'Contents' });
+    const labels = [...contents.querySelectorAll('.open-book__entry')].map((l) => l.textContent);
     expect(labels.length).toBeGreaterThan(0);
     expect(labels.filter((l) => /attack|thac0/i.test(l ?? ''))).toEqual([]);
     // The Attack box still shows the figure.
-    expect(within(screen.getByRole('region', { name: 'Vitals' })).getByRole('button', { name: /^Attack / })).toBeTruthy();
+    expect(within(vitals).getByRole('button', { name: /^Attack /, hidden: true })).toBeTruthy();
   });
 
   // Purpose 2b.

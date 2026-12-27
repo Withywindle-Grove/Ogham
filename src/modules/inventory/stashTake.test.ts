@@ -8,7 +8,7 @@ import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { CarriedLoad } from './encumbrance.ts';
 import { moveItem, removeItem, type CarrierRef } from './inventory.ts';
-import { asksHowMany, readTake, takeLabel, takeLoadWords, takeRefusal, takeToast } from './stashTake.ts';
+import { takeLoadWords, takeToast } from './stashTake.ts';
 
 type Row = Record<string, unknown>;
 const registry = createAppRegistry();
@@ -132,33 +132,4 @@ describe('Take’s words (K12, frame PK4b)', () => {
     expect(takeToast('Wren', { name: 'Reed chest', details: {} }, 1, coinLoad(1263, true))).toEqual({ text: 'Wren took Reed chest.', warning: 'Over the limit: 1,263 of 1,200.' });
     expect(takeToast('Wren', { name: 'Iron pot', details: {} }, 1, { mode: 'none' })).toEqual({ text: 'Wren took Iron pot.', warning: null });
     expect(takeLoadWords({ mode: 'none' })).toBeNull();
-  });
-
-  // Purpose: a stack's accent names the amount typed, and plain "Take" until a count it can take is typed.
-  it('names the amount on the stack sheet’s accent', () => {
-    expect(takeLabel(torch, '2', 6)).toBe('Take 2 torches');
-    expect(takeLabel(torch, '1', 6)).toBe('Take 1 torch');
-    expect(takeLabel({ name: 'reed', details: {} }, '1', 6)).toBe('Take Reed ×1');
-    expect(takeLabel(torch, '', 6)).toBe('Take');
-    expect(takeLabel(torch, '7', 6)).toBe('Take');
-    expect(takeLabel({ name: 'Bead', details: {} }, '999', 999)).toBe('Take Bead ×999');
-  });
-
-  // Purpose: more than the stash has, 0, or something not a count is refused in words under the row, never guessed.
-  it('refuses too many, 0 and words, and takes a whole count from 1 to what the stash has', () => {
-    expect(takeRefusal('7', 6)).toBe('The stash has 6.');
-    expect(takeRefusal('1000', 999)).toBe('The stash has 999.');
-    expect(takeRefusal('0', 6)).toBe('Say how many: a whole number, 1 or more.');
-    expect(takeRefusal('two', 6)).toBe('Say how many: a whole number, 1 or more.');
-    expect(takeRefusal('', 6)).toBe('Say how many: a whole number, 1 or more.');
-    expect(takeRefusal(' 6 ', 6)).toBeNull();
-    expect(readTake('6', 6)).toBe(6);
-    expect(readTake('2.5', 6)).toBeNull();
-  });
-
-  // Purpose: a single thing is taken at once; only a row holding more than one asks how many (pk-3).
-  it('asks how many only of a row holding more than one', () => {
-    expect(asksHowMany({ qty: 1 })).toBe(false);
-    expect(asksHowMany({ qty: 6 })).toBe(true);
-  });
-});
+  });});

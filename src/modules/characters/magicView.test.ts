@@ -312,6 +312,16 @@ describe('the pinned spells At hand (Player sitting piece 2; pss-5, psb-5, psb-6
     expect(pinnedSpellBlocks([pin('marsh-light')], play, book())).toEqual([{ spell: 'marsh-light', ready: true, level: 1, times: 2, left: 0, castLevel: null }]);
   });
 
+  // Purpose (#1998): a pinned power is at will only where that power has no limit of its own; one with a limit shows it.
+  it('powers of a class with no slots: at will by each power, not by the class', () => {
+    const cantrips = { group: { level: 1, ready: 'always' as const, size: 2, usesPerDay: null }, book: ['hush', 'marsh-light'], limits: new Map([['hush', null], ['marsh-light', { times: 2, per: 'day' }]]) };
+    const play = { prepared: [], spellsCast: { [castKey(1, 'marsh-light')]: 1 } };
+    expect(pinnedSpellBlocks([pin('hush'), pin('marsh-light')], play, book(), cantrips)).toEqual([
+      { spell: 'hush', ready: true, level: 1, times: 1, left: 1, castLevel: 1, atWill: true },
+      { spell: 'marsh-light', ready: true, level: 1, times: 2, left: 1, castLevel: 1, usesPerDay: 2 },
+    ]);
+  });
+
   // Purpose: a pinned spell in the book but not ready today keeps its block, not ready (psb-5); one that has left the
   // book is ignored, and a trait pin is not a spell block.
   it('in the book, not ready: kept; gone from the book: ignored; traits: not here', () => {

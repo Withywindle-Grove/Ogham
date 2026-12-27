@@ -1,0 +1,135 @@
+/* A weapon and an item in the one pop-up of a thing (ItemPopUp.tsx; #1836; page 99, 99-P18, P21, Q10, Q11). Tokens only. */
+.item-popup__line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The way in use is filled with ink, square at its corners (99-P18), not the Button row's wash. */
+.item-popup__way > .button-row {
+  border-color: var(--ink);
+  border-radius: var(--radius);
+}
+
+.item-popup__way > .button-row.button-row--joined > button:nth-child(n) {
+  font-size: var(--text-16);
+  min-block-size: var(--tap);
+  border-color: var(--ink);
+  border-radius: 0;
+  font-weight: var(--weight-bold);
+}
+
+.item-popup__way > .button-row--joined > button[aria-pressed='true'] {
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--surface);
+}
+
+.item-popup__way > .button-row > button:focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
+/* The rolls side by side, the one with the longer sum wider; on a phone one under another. */
+.item-popup__rolls {
+  display: grid;
+  gap: var(--space-2);
+}
+
+@media (min-width: 600px) {
+  .item-popup__rolls {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+}
+
+.item-popup__roll {
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+}
+
+.item-popup__roll .breakdown__row {
+  padding-block: 0;
+  border: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.item-popup__roll .breakdown__row dd {
+  color: var(--ink);
+}
+
+.item-popup__figure {
+  margin: 0;
+  color: var(--muted);
+}
+
+.item-popup__figure b {
+  color: var(--ink);
+  font-size: var(--text-24);
+}
+
+.item-popup__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* A quality with words of its own: the book's red pointer, the name in bold (99-P18). */
+.item-popup__qualities {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-popup__qualities > li {
+  position: relative;
+  padding-inline-start: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.item-popup__qualities > li::before {
+  position: absolute;
+  inset-inline-start: var(--space-1);
+  color: var(--book-label);
+  content: '▸' / '';
+}
+
+/* How full a bag is, on the line under its name (100-P27): the words and the bar; past its most, red and bold. */
+.item-popup__holds {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.item-popup__holds b {
+  color: var(--ink);
+}
+
+.item-popup__bar {
+  inline-size: calc(var(--tap) * 2);
+}
+
+.item-popup__bar .load-bar__block {
+  block-size: 10px;
+  border: var(--line-hair) solid var(--control);
+  background: none;
+}
+
+.item-popup__holds--over,
+.item-popup__holds--over b {
+  color: var(--danger);
+  font-weight: var(--weight-bold);
+}
+
+.item-popup__holds--over .load-bar__block {
+  border-color: var(--danger);
+}
+
+.item-popup__holds--over .load-bar__fill {
+  background: var(--danger);
+}

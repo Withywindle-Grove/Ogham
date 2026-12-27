@@ -1,0 +1,158 @@
+// The new Player tab's right (#1837; docs/specs/player-tab.md, "The right"; page 99, 99-P3 to P7, P32, P33, Q3, Q4, Q19,
+// approved 2026-12-22), the app's own screen on the layout page (`?new=player&p1=…&pinned=…`, layoutPlayerPage.ts), at
+// five widths, in light and dark. What it checks, in plain words:
+//   1. The star line, then the pinned tiles two across, 48 px or more, then the three groups; with nothing pinned the
+//      groups alone.
+//   2. Each group opens its three tiles under the row, whole on the screen, clear of a phone's tab bar; only the groups'
+//      icons have colour, and no tile a wash.
+//   3. An unavailable tile is flat and edged, and its tap says why in the middle of a tablet.
+//   4. Long names, larger text, and each sheet a tile opens keep inside the screen: no sideways scroll, targets of 44 px,
+//      axe clean. Each is saved as a picture.
+//   5. Turning a tablet keeps the open group.
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+
+const SIZES = [
+  { width: 1440, height: 900 },
+  { width: 1180, height: 820 },
+  { width: 1024, height: 768 },
+  { width: 820, height: 1180 },
+  { width: 375, height: 812 },
+] as const;
+
+async function openPage(page: Page, query: string) {
+  await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
+  await page.goto(`/layout.html?as=player&new=player&${query}`);
+  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+  await expect(page.locator('.page-groups')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const save = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/${name}.png` });
+
+async function clean(page: Page) {
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await accessibilityProblems(page)).toEqual([]);
+}
+
+const group = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const boxes = (page: Page, selector: string) => page.locator(selector).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ x, y, width, height }) => ({ x: Math.round(x), y: Math.round(y), width, height })));
+
+/** A token's colour as the browser computes it. */
+const colourOf = (page: Page, token: string) =>
+  page.evaluate((name) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = `var(${name})`;
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  }, token);
+
+for (const scheme of ['light', 'dark'] as const) {
+  for (const size of SIZES) {
+    const at = `${size.width}-${scheme}`;
+    const phone = size.width < 600;
+
+    test.describe(`the Player tab's right (${size.width} px, ${scheme})`, () => {
+      test.use({ viewport: size, colorScheme: scheme, reducedMotion: 'reduce' });
+
+      // Purpose 1, 2: 99-P4 to P6 and 99-Q3, Q4: what is pinned, then each group open in turn.
+      test('the star line, the pinned tiles and each group open', async ({ page }) => {
+        await openPage(page, 'p1=skills&away=1&pinned=1');
+        const line = (await page.getByRole('heading', { name: 'Pinned' }).boundingBox())!;
+        const tiles = await boxes(page, '.pinned-tile');
+        expect(tiles).toHaveLength(5);
+        expect(tiles[0]!.y).toBeGreaterThanOrEqual(line.y + line.height);
+        expect([tiles[1]!.y, tiles[3]!.y]).toEqual([tiles[0]!.y, tiles[2]!.y]);
+        for (const t of tiles) expect(t.height).toBeGreaterThanOrEqual(48);
+        const groups = (await page.locator('.page-groups').boundingBox())!;
+        expect(groups.y).toBeGreaterThanOrEqual(tiles[4]!.y + tiles[4]!.height);
+        const tints = [];
+        for (const icon of await allOf(page.locator('.page-groups .raised-tile__icon > svg'), { atLeast: 3 })) tints.push(await icon.evaluate((el) => getComputedStyle(el).color));
+        expect(tints).toEqual([await colourOf(page, '--group-gold'), await colourOf(page, '--group-red'), await colourOf(page, '--group-blue')]);
+        const plain = await page.locator('.pinned-tile').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+        for (const name of ['Character', 'Domain', 'Rules']) {
+          await group(page, name).click();
+          const small = page.locator('.page-groups .open-tiles');
+          await expect(small).toHaveCount(1);
+          await expect(small).toBeInViewport({ ratio: 1 });
+          if (phone) {
+            const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+            const shown = (await small.boundingBox())!;
+            expect(shown.y + shown.height).toBeLessThanOrEqual(bar.y);
+          }
+          await expect(group(page, name)).toHaveCSS('background-color', plain);
+          for (const icon of await allOf(small.locator('.raised-tile__icon'), { atLeast: 3 })) await expect(icon).toHaveCSS('color', await colourOf(page, '--muted'));
+          await save(page, `player-right-${name.toLowerCase()}-${at}`);
+          await clean(page);
+        }
+      });
+
+      // Purpose 1, 3: 99-P3 and 99-Q19 with nothing pinned; 99-P32 and P33, a tap on a grey tile.
+      test('nothing pinned, and a tile with nothing behind it', async ({ page }) => {
+        await openPage(page, 'p1=1');
+        await expect(page.locator('.star-line, .pinned-tiles')).toHaveCount(0);
+        await group(page, 'Rules').click();
+        const magic = group(page, 'Magic');
+        await expect(magic).toHaveCSS('box-shadow', 'none');
+        await expect(magic).toHaveCSS('border-top-style', 'solid');
+        await expect(magic).toHaveCSS('color', await colourOf(page, '--muted'));
+        await save(page, `player-right-nothing-${at}`);
+        await clean(page);
+        // Playwright waits for a control that is not aria-disabled; the tap itself is an ordinary one.
+        await magic.click({ force: true });
+        const said = page.getByRole('dialog', { name: 'Magic' });
+        await expect(said).toContainText('Brannoch Fenward has no magic.');
+        if (!phone) {
+          const card = (await said.boundingBox())!;
+          expect(Math.abs(card.x + card.width / 2 - size.width / 2)).toBeLessThanOrEqual(2);
+        }
+        await save(page, `player-right-grey-${at}`);
+        await clean(page);
+      });
+
+      // Purpose 4: long names and long words, then the app's larger text.
+      test('long names, and larger text', async ({ page }) => {
+        await openPage(page, 'p1=skills&pinned=long');
+        await page.locator('.pinned-tiles').scrollIntoViewIfNeeded();
+        await group(page, 'Domain').click();
+        await save(page, `player-right-long-${at}`);
+        await clean(page);
+        await page.evaluate(() => localStorage.setItem('grimoire.textSize', 'larger'));
+        await openPage(page, 'p1=skills&pinned=long');
+        await group(page, 'Domain').click();
+        await save(page, `player-right-larger-${at}`);
+        // No word of a tile is cut or runs over the next one.
+        const spills = await page.locator('.pinned-tile, .page-groups .raised-tile').evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
+        expect(spills).toEqual([]);
+        await clean(page);
+      });
+
+      // Purpose 4: what each tile opens. (A pop-up opened from inside a book: playerPageDetails.spec.ts, its link.)
+      test('the sheets the tiles open', async ({ page }) => {
+        await openPage(page, 'p1=skills&pinned=1');
+        for (const [parent, name, dialog] of [['Character', 'Skills', 'Skills'], ['Character', 'Abilities', 'Abilities'], ['Character', 'Details', 'Details'], ['Domain', 'Purse', 'Purse'], ['Rules', 'Notes', 'Notes'], ['Rules', 'Reference', 'Reference']] as const) {
+          if ((await group(page, parent).getAttribute('aria-expanded')) === 'false') await group(page, parent).click();
+          await group(page, name).click();
+          await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
+          await save(page, `player-right-sheet-${name.toLowerCase()}-${at}`);
+          await clean(page);
+          await page.keyboard.press('Escape');
+          await expect(page.getByRole('dialog')).toHaveCount(0);
+        }
+      });
+    });
+  }
+}
+
+// Purpose 5: the page has one column when a tablet stands upright and two on its side; the open group stays open.
+test('turning the tablet keeps the open group', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await openPage(page, 'p1=1');
+  await group(page, 'Domain').click();
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(page.locator('.player-page__columns')).toHaveCount(0);
+  await expect(group(page, 'Purse')).toBeVisible();
+  await expect(group(page, 'Domain')).toHaveAttribute('aria-expanded', 'true');
+});

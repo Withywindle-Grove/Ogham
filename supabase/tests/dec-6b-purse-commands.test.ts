@@ -11,18 +11,19 @@
 //   4. Undo: a player undoes their own give to another player's character (a purse they can't read), and both purses
 //      come back; it is refused once the coin has moved on since, refused a second time, and refused to anyone else.
 //   5. The same request sent again changes nothing twice.
-//   6. A dead character's purse is open to another player's take; once the character is back in play, it isn't.
+//   6. A dead character's purse stays shut to another player's take, and a dead hireling's to its employer's; the GM takes
+//      from both (pkb-27, #1871).
 //   7. Devices still never write the purses table themselves.
 //   8. An archived character's purse is the GM's alone to change; the stash is "The stash" in a refusal; a purse holds
 //      at most 999,999,999 of a coin; a bad amount is refused in the lead's words (2026-11-13).
 //   9. The review of 2026-11-13: a request without its id is refused; a line is named by its function, never the
-//      header; Undo refuses an action that isn't exactly one give, take or spend, so it never makes coin; a take goes
-//      back only while its purse is still open (dead), not after; a give past the cap of a purse the giver can't read
-//      says only "That give didn't go through. Nothing changed."
+//      header; Undo refuses an action that isn't exactly one give, take or spend, so it never makes coin; a
+//      player's take from a dead character, made before #1871, goes back by the GM alone; a give past the cap of a
+//      purse the giver can't read says only "That give didn't go through. Nothing changed."
 //  10. The Fable review of 2026-11-13: an Undo files its reversals under its own id, so the reversal-lines trick makes
 //      no coin; a forged action is refused to the player and the GM; a player's and the GM's ordinary Undos work, and a
 //      player can't undo the GM's add or a reversal; the GM's moves log both sides; a repeated give or take changes
-//      nothing twice; a player can't call the GM's add; a hireling's purse is its employer's; Undo goes by the purses
+//      nothing twice; a player adds to their own character's purse alone (#1825); a hireling's purse is its employer's; Undo goes by the purses
 //      as they are now (archived, a receiver archived since, a character passed to another player).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { taggedDb } from '../../src/core/eventTags.ts';
@@ -192,15 +193,14 @@ describe('5. the same request again', () => {
 });
 
 describe('6. a dead character', () => {
-  it("opens its purse to another player's take, and closes again when it's back in play", async () => {
+  it("keeps its purse shut to another player's take; the GM takes from it", async () => {
     await setCoins({ actor: world.ashId }, { heron: 9 });
-    const take = (n: number) =>
-      tagged(world.playerA, 'purse.take').db.rpc('purse_take', { campaign: world.campaignId, from_actor: world.ashId, from_location: null, to_actor: world.wrenId, coins: { heron: n } }) as unknown as Promise<Answer>;
-    expect((await take(1)).error?.code).toBe('42501');
     must(await world.admin.from('actors').update({ status: 'dead' }).eq('id', world.ashId).select('id'));
-    expect((await take(4)).error).toBeNull();
-    must(await world.admin.from('actors').update({ status: 'active' }).eq('id', world.ashId).select('id'));
-    expect((await take(1)).error?.code).toBe('42501');
+    const take = (person: Person, n: number) =>
+      tagged(person, 'purse.take').db.rpc('purse_take', { campaign: world.campaignId, from_actor: world.ashId, from_location: null, to_actor: world.wrenId, coins: { heron: n } }) as unknown as Promise<Answer>;
+    expect((await take(world.playerA, 1)).error?.code).toBe('42501');
+    expect([await coinsOf(world.wrenId), await coinsOf(world.ashId)]).toEqual([{ heron: 30, bit: 4 }, { heron: 9 }]);
+    expect((await take(world.gm, 4)).error).toBeNull();
     expect([await coinsOf(world.wrenId), await coinsOf(world.ashId)]).toEqual([{ heron: 34, bit: 4 }, { heron: 5 }]);
   });
 });
@@ -271,23 +271,29 @@ describe('9. the review of 2026-11-13: no coin from nothing, the take back, the 
     expect(await coinsOf(world.wrenId)).toEqual({ heron: 28, bit: 4 });
   });
 
-  it("a player's take from a dead character goes back while it is still dead, and not once it is back in play", async () => {
-    await setCoins({ actor: world.ashId }, { heron: 9 });
+  // Purpose: a player's take from a dead character, made before #1871 ended them, is not that player's to undo, though the
+  // character is still dead; the GM's Undo puts it back. No request makes one now, so its two lines are written here as
+  // an old log holds them, beside the purses they left.
+  it("a player's old take from a dead character goes back by the GM alone", async () => {
     must(await world.admin.from('actors').update({ status: 'dead' }).eq('id', world.ashId).select('id'));
-    const wrenPurse = await purseIdOf(world.wrenId);
-    const take = async () => {
-      const { db, requestId } = tagged(world.playerA, 'purse.take');
-      expect((await db.rpc('purse_take', { campaign: world.campaignId, from_actor: world.ashId, from_location: null, to_actor: world.wrenId, coins: { heron: 4 } })).error).toBeNull();
-      return (await linesOf(requestId)).find((l) => l.target_id === wrenPurse)!;
+    await setCoins({ actor: world.ashId }, { heron: 5 });
+    await setCoins({ actor: world.wrenId }, { heron: 34, bit: 4 });
+    const [ashPurse, wrenPurse] = [await purseIdOf(world.ashId), await purseIdOf(world.wrenId)];
+    const old = {
+      campaign_id: world.campaignId, type: 'purse.take', level: 'simple', actor_user_id: world.playerA.id, target_table: 'purses', fiat: false,
+      audience: 'owner', reveal_at: 'now', request_id: crypto.randomUUID(),
     };
-    const first = await take();
-    expect(((await world.playerA.db.rpc('undo_request', { event_id: first.id })) as Answer).error).toBeNull();
-    expect([await coinsOf(world.ashId), await coinsOf(world.wrenId)]).toEqual([{ heron: 9 }, { heron: 30, bit: 4 }]);
-    const second = await take();
-    must(await world.admin.from('actors').update({ status: 'active' }).eq('id', world.ashId).select('id'));
-    const refused = (await world.playerA.db.rpc('undo_request', { event_id: second.id })) as Answer;
-    expect(refused.error?.message).toBe("That's changed since. Undo the later change first.");
+    must(
+      await world.admin.from('events').insert([
+        { ...old, target_id: ashPurse, before: { coins: { heron: 9 } }, after: { coins: { heron: 5 } }, owner_user_id: world.playerB.id, reason: `with:${world.wrenId}`, request_part: 1 },
+        { ...old, target_id: wrenPurse, before: { coins: { heron: 30, bit: 4 } }, after: { coins: { heron: 34, bit: 4 } }, owner_user_id: world.playerA.id, reason: `with:${world.ashId}`, request_part: 2 },
+      ]).select('id'),
+    );
+    const picked = (await linesOf(old.request_id)).find((l) => l.target_id === wrenPurse)!;
+    expect(((await world.playerA.db.rpc('undo_request', { event_id: picked.id })) as Answer).error?.message).toBe("That's changed since. Undo the later change first.");
     expect([await coinsOf(world.ashId), await coinsOf(world.wrenId)]).toEqual([{ heron: 5 }, { heron: 34, bit: 4 }]);
+    expect(((await world.gm.db.rpc('undo_request', { event_id: picked.id })) as Answer).error).toBeNull();
+    expect([await coinsOf(world.ashId), await coinsOf(world.wrenId)]).toEqual([{ heron: 9 }, { heron: 30, bit: 4 }]);
   });
 
   it("a give past the cap of a purse the giver can't read names no one; one they can read, pu-8's words", async () => {
@@ -452,12 +458,16 @@ describe("10. the Fable review of 2026-11-13: Undo can't make or lose coin, and 
     expect([await coinsOf(reed), await stashCoins()]).toEqual([{ heron: 8 }, {}]);
   });
 
-  it("a take from the player's own dead hireling can't be undone into it once the GM has archived it", async () => {
+  // Purpose: the coin of the player's own dead hireling is theirs to give, not to take (#1871), and a give out of it is
+  // not undone into its purse once the GM has archived it.
+  it("a give from the player's own dead hireling can't be undone into it once the GM has archived it; a take is refused", async () => {
     const pip = await pc(world.playerA, { kind: 'hireling', name: 'Pip the link-boy', status: 'dead' });
     const pipPurse = await purseIdOf(pip);
     await setCoins({ actor: pip }, { heron: 6 });
-    const { db, requestId } = tagged(world.playerA, 'purse.take');
-    expect((await db.rpc('purse_take', { campaign: world.campaignId, from_actor: pip, from_location: null, to_actor: world.wrenId, coins: { heron: 6 } })).error).toBeNull();
+    const taken = (await tagged(world.playerA, 'purse.take').db.rpc('purse_take', { campaign: world.campaignId, from_actor: pip, from_location: null, to_actor: world.wrenId, coins: { heron: 6 } })) as Answer;
+    expect(taken.error?.code).toBe('42501');
+    const { db, requestId } = tagged(world.playerA, 'purse.give');
+    expect((await db.rpc('purse_give', { campaign: world.campaignId, from_actor: pip, to_actor: world.wrenId, to_location: null, coins: { heron: 6 } })).error).toBeNull();
     must(await world.admin.from('actors').update({ status: 'archived' }).eq('id', pip).select('id'));
     expect((await undoAs(world.playerA, (await lineOn(requestId, pipPurse)).id)).error?.message).toBe("That's changed since. Undo the later change first.");
     expect([await coinsOf(pip), await coinsOf(world.wrenId)]).toEqual([{}, { heron: 36, bit: 4 }]);
@@ -473,10 +483,13 @@ describe("10. the Fable review of 2026-11-13: Undo can't make or lose coin, and 
     }
   });
 
-  it('a player calling the GM\'s add is refused', async () => {
-    const { error } = (await tagged(world.playerA, 'purse.add').db.rpc('purse_add', { campaign: world.campaignId, actor: world.wrenId, location: null, coins: { heron: 99 } })) as Answer;
-    expect(error?.code).toBe('42501');
-    expect(await coinsOf(world.wrenId)).toEqual({ heron: 30, bit: 4 });
+  it("a player's add goes into their own character's purse, and into nobody else's", async () => {
+    const addTo = (actor: string) => tagged(world.playerA, 'purse.add').db.rpc('purse_add', { campaign: world.campaignId, actor, location: null, coins: { heron: 99 } }) as unknown as Promise<Answer>;
+    const before = await coinsOf(world.ashId);
+    expect((await addTo(world.ashId)).error?.code).toBe('42501');
+    expect(await coinsOf(world.ashId)).toEqual(before);
+    expect((await addTo(world.wrenId)).error).toBeNull();
+    expect(await coinsOf(world.wrenId)).toEqual({ heron: 129, bit: 4 });
   });
 
   it("a hireling's purse is its employer's to spend and give to, not another player's", async () => {

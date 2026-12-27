@@ -2,14 +2,14 @@
 // The light's own pop-up gains Refill and Use a charge (LSC-2, #1322; lsc-3, answered as drawn; page 91, frame 91-R5,
 // approved 2026-12-17). Against the shared P1-like character (Brannoch, the storm lantern lit; `lituse`: the lantern
 // pinned with 2 charges; `lituseonly`: the same with no oil). Invented names only.
-// Purposes:
-//   A holder with refills sees "Refill (3 left)" as the pop-up's first row, above Give to and Drop.
+// The pop-up is the Player tab's one for a thing (PLT3; 99-P21): Give and Drop stand at its foot. Purposes:
+//   A holder with refills sees "Refill (3 left)" as the pop-up's one row, above Give and Drop.
 //   A tap on Refill closes the pop-up and refills the light (logged), with no toast (the log keeps the Undo).
 //   A lit light with charges shows "Use a charge (2 left)" next, after Refill.
 //   A tap on Use a charge closes the pop-up and uses one charge, with a toast with Undo (nothing on screen shows the
 //   count once the pop-up shuts); the log's Undo gives it back too.
-//   With only charges (no oil), only Use a charge shows; with neither, the pop-up is as built (Give to, Drop).
-//   The rows' counts are words: no embers in the pop-up.
+//   With only charges (no oil), only Use a charge shows; with neither, no row shows, and Give and Drop stay.
+//   The rows' counts are words: no embers in a row.
 //   The tile has no Refill or Use of its own (LSC-3, #1325, removed them): these rows are their one place.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -71,18 +71,24 @@ async function openPopup(user: ReturnType<typeof userEvent.setup>) {
   return screen.findByRole('dialog', { name: 'Storm lantern' });
 }
 
-/** The pop-up's quick rows, by their words, in order. */
-const quickRows = (dialog: HTMLElement) => [...dialog.querySelectorAll('.at-hand-popup .list-row--icon .list-row__title')].map((t) => t.textContent);
+/** The pop-up's rows by their words, then what stands at its foot, in order. */
+const quickRows = (dialog: HTMLElement) => {
+  const rows = [...dialog.querySelectorAll('.list-row--icon .list-row__title')];
+  const foot = within(dialog).getAllByRole('button', { name: /^(Give|Drop) Storm lantern$/ });
+  // The rows stand above the foot.
+  for (const row of rows) expect(row.compareDocumentPosition(foot[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  return [...rows, ...foot].map((t) => t.textContent);
+};
 
 const lantern = () => world.tables.inventory_lines.find((l) => l.id === 'line-p1-lantern')!;
 
 describe('the light’s own pop-up: Refill and Use a charge first (LSC-2, 91-R5)', () => {
-  it('shows Refill with the refills left first, above Give to and Drop, for a holder with refills', async () => {
+  it('shows Refill with the refills left first, above Give and Drop, for a holder with refills', async () => {
     const { user } = await brannoch();
     const dialog = await openPopup(user);
-    expect(quickRows(dialog)).toEqual(['Refill (3 left)', 'Give to', 'Drop']);
-    // Its icon, as the other rows have theirs.
-    expect(dialog.querySelectorAll('.list-row--icon .list-row__icon svg')).toHaveLength(3);
+    expect(quickRows(dialog)).toEqual(['Refill (3 left)', 'Give', 'Drop']);
+    // Its icon.
+    expect(dialog.querySelectorAll('.list-row--icon .list-row__icon svg')).toHaveLength(1);
   });
 
   // Purpose: a tap on Refill closes the pop-up and refills the light (logged), with no toast: the log keeps the Undo.
@@ -99,7 +105,7 @@ describe('the light’s own pop-up: Refill and Use a charge first (LSC-2, 91-R5)
   it('shows Use a charge with the charges left after Refill, for a lit light with charges', async () => {
     const { user } = await brannoch('lituse');
     const dialog = await openPopup(user);
-    expect(quickRows(dialog)).toEqual(['Refill (3 left)', 'Use a charge (2 left)', 'Give to', 'Drop']);
+    expect(quickRows(dialog)).toEqual(['Refill (3 left)', 'Use a charge (2 left)', 'Give', 'Drop']);
   });
 
   // Purpose: a tap on Use a charge closes the pop-up and uses one charge; the pop-up is gone and the tile shows no count,
@@ -124,10 +130,10 @@ describe('the light’s own pop-up: Refill and Use a charge first (LSC-2, 91-R5)
   it('shows only Use a charge for a lit light with charges and no refills', async () => {
     const { user } = await brannoch('lituseonly');
     const dialog = await openPopup(user);
-    expect(quickRows(dialog)).toEqual(['Use a charge (2 left)', 'Give to', 'Drop']);
+    expect(quickRows(dialog)).toEqual(['Use a charge (2 left)', 'Give', 'Drop']);
   });
 
-  it('keeps the pop-up as built for a lit light with neither refills nor charges', async () => {
+  it('shows no row, and Give and Drop, for a lit light with neither refills nor charges', async () => {
     const { user } = await brannoch(undefined, () => {
       world.tables.inventory_lines.splice(
         world.tables.inventory_lines.findIndex((l) => l.id === 'line-p1-oil'),
@@ -135,14 +141,14 @@ describe('the light’s own pop-up: Refill and Use a charge first (LSC-2, 91-R5)
       );
     });
     const dialog = await openPopup(user);
-    expect(quickRows(dialog)).toEqual(['Give to', 'Drop']);
+    expect(quickRows(dialog)).toEqual(['Give', 'Drop']);
   });
 
   it('gives the rows’ counts in words, with no embers, and the tile has no Refill or Use of its own (LSC-3, #1325)', async () => {
     const { user } = await brannoch('lituse');
     const dialog = await openPopup(user);
-    expect(dialog.querySelector('.embers')).toBeNull();
-    expect(dialog.querySelector('.embers__ember')).toBeNull();
+    expect(dialog.querySelectorAll('.list-row--icon')).toHaveLength(2);
+    expect(dialog.querySelector('.list-row--icon .embers')).toBeNull();
     // The tile's own buttons went with LSC-3 (lsc-3, lsc-4): these rows are their one place.
     expect(tile().queryByRole('button', { name: 'Refill' })).toBeNull();
     expect(tile().queryByRole('button', { name: 'Use a charge of Storm lantern' })).toBeNull();

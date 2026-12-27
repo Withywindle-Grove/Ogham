@@ -54,6 +54,10 @@ export const LOG_RECORD: LogRecordRow[] = [
   row('inventory.empty', playerReads, 'You emptied Grain sack (2 items now carried).',
     event('inventory.empty', 'inventory_lines', 'line-rope', { container_line_id: 'line-sack' }, { container_line_id: null }, bySam),
     event('inventory.empty', 'inventory_lines', 'line-lantern', { container_line_id: 'line-sack' }, { container_line_id: null }, bySam)),
+  row('inventory.markCondition', playerReads, 'You marked Hooded lantern “Bent”.',
+    event('inventory.markCondition', 'inventory_lines', 'line-lantern', { conditions: [] }, { conditions: [{ id: 'bent', name: 'Bent' }] }, bySam)),
+  row('inventory.endCondition', playerReads, 'You took “Bent” off Hooded lantern.',
+    event('inventory.endCondition', 'inventory_lines', 'line-lantern', { conditions: [{ id: 'bent', name: 'Bent' }] }, { conditions: [] }, bySam)),
 
   // The town switches, and carrying treasure.
   row('town.outDay', gmReads, 'You switched Out and about today on.',
@@ -248,6 +252,8 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('character.archive', 'actors', 'actor-moss', { status: 'active' }, { status: 'archived' })),
   row('character.restore', playerReads, 'Priya restored Moss.',
     event('character.restore', 'actors', 'actor-moss', { status: 'archived' }, { status: 'active' })),
+  row('character.die', playerReads, 'Moss has died.',
+    event('character.die', 'actors', 'actor-moss', { status: 'active' }, { status: 'dead' })),
   row('character.delete', gmReads, 'You deleted Sedge for good.',
     event('character.delete', 'actors', 'actor-sedge', { status: 'archived' }, { status: 'deleted' })),
   row('character.assignCompany', playerReads, 'You put Wren in Lantern Wardens.',

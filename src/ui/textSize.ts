@@ -37,6 +37,7 @@ export function getTextSize(deviceSize = devicePx()): TextSize {
 export function applyTextSize(size: TextSize): void {
   const scale = TEXT_SIZES.find((s) => s.value === size)?.scale ?? 1;
   document.documentElement.style.setProperty('--text-scale', String(scale));
+  document.documentElement.dataset.textSize = size;
 }
 
 export function setTextSize(size: TextSize): void {

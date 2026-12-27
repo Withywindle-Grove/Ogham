@@ -42,6 +42,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 | PKT10 | Add item and Custom item | A plus adds at once. | 100-P21 to P23, Q21 to Q23 |
 | PKT11 | Load | The bands, what changes the limit, every thing by weight. | 100-P24, P25, P29, Q24, Q25, Q29 |
 | PKT12 | Old parts go | The replaced parts leave; docs. | none: removal |
+| PKT13 | Custom item: modifiers and qualities | A made thing has the rules' modifiers and qualities, and a person's own. A person's own modifier changes figures. | the custom item's form and "Your own modifier", approved 2026-12-26, 17:33 UTC (#2229) |
 
 ## User Stories
 
@@ -129,6 +130,15 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 67. As a player, I want nobody to take from my Down character, or read its purse.
 68. As a party, we want the things of a dead character in the Party Stash.
 69. As a GM who marked the wrong character dead, I want Undo to put the things back.
+
+**Modifiers and qualities of a made thing** (PKT13)
+70. As a player, I want to give a thing I make the modifiers and qualities of the rules, so that it works as one from the book.
+71. As a player, I want to write a modifier of my own, with a name, words and what it changes, so that a strange find has its own rule.
+72. As a player, I want its numbers in my attack, damage, armour class, load and value at once, so that I add nothing in my head.
+73. As a player, I want each figure to name the modifier that changed it.
+74. As a player, I want a quality of my own with my own words.
+75. As a GM, I want the same form for what I give, and to find what I made in the lists again, with its modifiers and qualities.
+76. As a GM, I want nobody to read the modifiers of an unidentified thing before I tell all of it.
 
 ## Implementation Decisions
 
@@ -326,6 +336,41 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - Closed by this loop: #1740, #1413. #1407 (the stash's stored name) goes with PKT9 if it is still open. The tickets of the two older specs, #1037 to #1044, #1013 and #1014, were closed as replaced on 2026-12-22 (Francis's yes, 23:32 UTC).
 - Docs: 03 (the Down or dead rows, conditions, the GM's give), 04 (InventoryLine, Purse), 05 (Purses; Inventory and encumbrance), 06 (layouts, Components with their Code column), 07, 11, `docs/testing.md`'s checklist, `CHANGELOG.md`.
 
+### PKT13: modifiers and qualities of a made thing
+Added 2026-12-26 for #2229. **Francis's words**, 26 Dec: "Gm needs the ability to set modifiers description keywords etc just like adding a custom item in pack." (17:26 UTC); "Make sure custom modifiers and traits are possible" and "Yes here and in pack - make sure" (17:28); "Yes modifiers in same release" (17:42). He approved the two drawings (17:33). **"(reading)"** marks what is Claude's and not his.
+
+- **A modifier is a condition on the thing** (PKT1, PKT3; reading). There is no second list. The form offers the setting's conditions for things, and "Your own". A setting's own modifiers work as before.
+- **How it is stored.** The form writes a list in the new thing's item data. The database checks the list and moves it to the line's `conditions` in the same write, so there is one line in the log. The item data of a line never holds the list.
+
+  | Where | Shape |
+  |---|---|
+  | `item_data.modifiers`, on its way in and in a homebrew item | `{ "id", "name" }` for the setting's; `{ "custom": true, "name", "words", "effects" }` for one's own |
+  | `conditions`, on the line | `{ "id", "name" }`; `{ "id", "custom": true, "name", "words", "effects" }` |
+  | `effects` | only what changes something: `attack`, `damage`, `ac`, `weight` (added), `value` (times) |
+  | `item_data.qualities`, `weapon.qualities`, `armour.qualities` | names: the setting's, or a bare name of one's own |
+  | `item_data.ownQualities` | `[{ "name", "words" }]`: one's own with words |
+
+- **What each effect changes.** Attack, damage and armour class come from the drawing, as do weight and value; the details are readings.
+
+  | Effect | Whole number | It changes |
+  |---|---|---|
+  | Attack | −99 to 99 | The attack roll of that weapon, with a line by the modifier's name |
+  | Damage | −99 to 99 | The damage roll of that weapon, with a line by its name |
+  | Armour class | −99 to 99 | The wearer's armour class while the thing is worn or in hand, also when it is no armour. A plus is always better for the wearer, also where a low figure is the good one |
+  | Weight | −9999 to 9999 | Its weight in the unit of the mode, for each: the row, its bag, what fits, the load and its band, in the app and in the database. Never under 0. A Small thing has no weight until a modifier makes it heavier |
+  | Value | × 1 to 100 | The value on its sheet, and the XP of a treasure that has a price. Two modifiers multiply. A made thing's own value still counts in no total (B2) |
+
+- **Limits** (reading): a name of 1 to 60 characters, words up to 500, 20 modifiers and 20 qualities on a thing. A wrong one on a made thing refuses the thing and says why. A wrong one in an item of the lists is left out, so that the thing can still be had.
+- **Qualities change no figure by themselves**, but the rolls read "Melee" and "Missile", and "Two-handed" takes both hands (reading).
+- **Made armour with an armour class counts for its wearer** (reading). Before this ticket it had no place on the body, and its figure counted for nobody. Armour made before stays as it was until the GM's Edit saves it.
+- **Who may write one:** whoever may add the thing today. The GM anywhere; a player on that player's own character; any member in the Party Stash. It counts at once (#1825). Later, Alter condition puts one on or takes one off by its own rule (PKT1), and writes only a name and words (reading).
+- **What a player may see:** whoever reads the line reads its modifiers and qualities, a person's own words too. **An unidentified thing** says neither, in the pack, the log or the lists, until the GM has told all of it. Until then its modifiers count in no figure (reading). When the GM hides something of it again, they go again.
+- **It goes with the thing** by give, take, move, Divide and death, and comes back with the Undo of each. A thing with a modifier joins no stack.
+- **Undo.** The add is one change. An add has no Undo in the log today, for any thing; Drop is the way back, and its Undo brings the thing back with its modifiers.
+- **The GM's homebrew** keeps the modifiers and qualities. Each thing added from it has them. "Copy a list item" fills them in.
+- **Out of scope:** effects on a condition written in Alter condition; a setting's condition that changes weight or value (a later change of the pack format); a price for a modifier; the creation shop's weight sum, which does not count the modifiers of a homebrew item; a change to a thing's modifiers from the GM's Edit.
+- **Part A** is the data, the migration and the figures. **Part B** is the form and the pop-up.
+
 ### The migrations
 
 | # | Holds | Row |
@@ -334,6 +379,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 | KM2 | A dead character's things and coin go to the stash, inside `character.die`; Divide leaves out the dead. After #1828 | PKT2 |
 | KM3 | No take from, and no read of, a Down or dead character's purse by other players; the GM's `purse.give`; the read of one row of a thing's own table | PKT2, PKT5, PKT8 |
 | KM4 | The load's twin counts coin in slot mode and the score of `scoreLimit`. A change of a purse or of that score records the load's word again | PKT11 |
+| 20261230 / 000150 | A made thing's modifiers become its conditions; their weight counts in the load's twin | PKT13 |
 
 None drops, renames or deletes data. KM3 takes a right away; it removes no row. A new table has row-level security, is in the sandbox-copy lists, and is on the account-deletion path. A new logged command is in `logged_commands`, with its Undo and its permission cases. 
 
@@ -391,6 +437,7 @@ The pack checker has its own tests, as each format change does. Layout checks op
 | PKT10 | #1883, #1884 (Custom item) |
 | PKT11 | #1084, #1872 (KM4), #1885 |
 | PKT12 | #1887 |
+| PKT13 | #2229 |
 | Pack work | #1888, #1889 |
 
 ### Order and go-live
@@ -423,5 +470,6 @@ The pack checker has its own tests, as each format change does. Layout checks op
 - A condition on a stack asks how many, starting at one, and that part becomes a row of its own.
 - Everyone who is not dead shares in Divide, also a character whose player is absent.
 - Coin in slots rounds up, and counts as stowed.
+- PKT13 (#2229): each line there that says "(reading)"; the limits of each effect; an armour class modifier counts on any thing worn or in hand; two value modifiers multiply, and count in a treasure's XP; a Small thing made heavier weighs what the modifier adds; an unidentified thing's modifiers count in no figure until all is told.
 - What the stash showed of who put a thing in, and when, is in the log only.
 - The GM's note on a thing given ("From the drowned shrine") goes with the old Add item.

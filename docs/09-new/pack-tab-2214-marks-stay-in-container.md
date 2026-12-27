@@ -1,0 +1,1 @@
+- 2026-12-26 — [items] A part marked off a stack stays in the container its stack is in, on a character and in the Party stash, so it joins the stack there again when its last condition ends — technical (Claude, #2214), a fault of #1869 against PKT1; a part marked before the repair stays where it is

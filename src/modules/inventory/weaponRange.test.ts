@@ -1,7 +1,7 @@
 // A weapon's range on the Attack sheet (as-2, G-219 as ruled on #588), "two-handed" said once (as-3), and ammunition that
 // carries a `weapon` block for its magic bonus not counting as a weapon (mw-3's watch-out). Invented items only.
 import { describe, expect, it } from 'vitest';
-import { attackRange, attackRules, rangeBands, rangeHeading, rangeOf, weaponModesOf } from './weaponModes.ts';
+import { attackRange, attackRules, rangeBands, rangeHeading, rangeOf, rangeWords, weaponModesOf } from './weaponModes.ts';
 import { isWeapon } from './packView.ts';
 import { equipBlocks } from './equipWarnings.ts';
 import { isWeapon as isWeaponEntry } from '../characters/weaponSkills.ts';
@@ -49,6 +49,15 @@ describe('a weapon’s range (as-2, G-219)', () => {
     ]);
     const thrown = weaponModesOf(EEL_SPEAR)!.list[1]!.range!;
     expect(rangeBands(thrown).map((b) => b.reach)).toEqual(['up to 20', 'up to 40', 'up to 60']);
+  });
+
+  // Purpose: the pop-up's one line (#1836; 99-P18): where it starts, each reach, the outdoor unit, and only the bands that
+  // change the roll; bands that change nothing add no words.
+  it('says the whole range on one line, with the bands that change the roll', () => {
+    expect(rangeWords(rangeOf(REED_RANGE)!)).toBe('5 to 160, 320 or 480 feet (yards outdoors). Short +1 to hit, Long −1 to hit');
+    const paces = (...reaches: number[]) => rangeOf({ unit: 'paces', bands: reaches.map((upTo) => ({ name: 'Reach', upTo, toHit: 0 })) })!;
+    expect(rangeWords(paces(15, 35, 50))).toBe('15, 35 or 50 paces');
+    expect(rangeWords(paces(60))).toBe('60 paces');
   });
 
   it('ignores a range it can’t trust, so the quality’s text says it as before', () => {

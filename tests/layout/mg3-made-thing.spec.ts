@@ -4,10 +4,10 @@
 //   1. A tap on the made thing's card in Notices ("Made: …") opens its sheet: the name in the book's heading (in the
 //      accent, as the item sheet's), "Made by …, today. Waiting in Notices.", Type and Weight, its words, and Edit,
 //      Send back and Approve as one group of one height and width, 44 px targets, Approve the one accent.
-//   2. Edit turns the sheet into the make form, the same form the make sheet shows (MG-2's `MakeItemFields`).
+//   2. Edit turns the sheet into the make form (MG-2's `MakeItemFields`).
 //   3. A 45-letter name, 999 of them at 999 coins, wraps: nothing is cut off or scrolls sideways.
 //   4. Each passes the page's checks and axe finds no serious problem.
-//   5. From the GM's own view of Wren's pack (Players › Inventory, its waiting list), the made thing opens the same sheet
+//   5. From the GM's own view of Wren's pack (Players › Inventory, its row), the made thing opens the same sheet
 //      (#1456): the heading in the accent, as the item sheet's, and the same one group.
 // Named pictures go to test-results/layout-screens for sitting C. Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
@@ -50,15 +50,16 @@ async function headingIsTheItemSheets(sheet: ReturnType<Page['getByRole']>, name
   expect(colour).toBe(accent);
 }
 
-/** The GM's own view of Wren's pack (Players › Inventory › Whose pack), its waiting list, the made thing tapped (#1456). */
+/** The GM's own view of Wren's pack (Players › Inventory › Whose pack), the made thing's own row tapped (#1456, #1887). */
 async function openFromPack(page: Page, name: string) {
-  await page.goto('/layout.html?as=gm&madeUp=1');
+  await page.goto('/layout.html?as=gm&new=pack&madeUp=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Players');
   await page.getByRole('button', { name: 'Inventory' }).click();
   await page.getByRole('group', { name: 'Whose pack' }).getByRole('button', { name: /^Wren/ }).click();
-  await page.getByRole('button', { name: /waiting for the GM/ }).click();
-  await page.getByRole('dialog', { name: 'Waiting for the GM' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  const waits = page.locator('.pack-page .thing-row__open').filter({ hasText: name });
+  await expect(waits).toContainText('Waits for the GM');
+  await waits.click();
   const sheet = page.getByRole('dialog', { name: new RegExp(`^${name}`) });
   await expect(sheet.getByText(/Waiting in Notices\.$/)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

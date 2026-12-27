@@ -6,7 +6,7 @@
 // The campaign store's states (page 71, perf P8; rulings pst-3 to pst-7, pst-10 to pst-12): the server that did not
 // answer ("no-answer", at the top of a moved tab, over its last content or alone), the pill's sentence, and the screen
 // emptied because access was taken away.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { asOfWords } from '../campaignSetting.ts';
 import { CampaignMenuProvider } from '../shellMenu.tsx';
 import { CATCHING_UP_SAY, TopRow } from '../TopRow.tsx';
@@ -73,4 +73,22 @@ export function CampaignGone({ onGo, announce = true }: { onGo: () => void; /** 
     </section>
     </CampaignMenuProvider>
   );
+}
+
+/** The pill and its sentence (pst-6): open from a tap on the pill until any tap closes it, or the fresh data is in. */
+export function useCatchingUpSay(catchingUp: boolean): { pill: { open: boolean; onToggle: () => void } | undefined; sayShown: boolean } {
+  const [open, setOpen] = useState(false);
+  const sayShown = catchingUp && open;
+  // Closed once the fresh data is in (set while rendering, React's way to adjust state to what changed).
+  if (!catchingUp && open) setOpen(false);
+  useEffect(() => {
+    if (!sayShown) return;
+    const close = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('.offline-pill')) return;
+      setOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [sayShown]);
+  return { pill: catchingUp ? { open, onToggle: () => setOpen((was) => !was) } : undefined, sayShown };
 }

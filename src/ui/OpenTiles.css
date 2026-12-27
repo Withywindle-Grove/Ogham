@@ -1,0 +1,19 @@
+/* The small tiles of an open raised tile (99-P4, 99-Q4, 100-P2), on a phone clear of the tab bar when the page moves to show them. */
+.open-tiles {
+  scroll-margin-block: var(--space-3);
+}
+
+/* Their icons, a step under their own tile's. */
+.open-tiles .raised-tile__icon {
+  --icon-size: var(--tap);
+}
+
+@media (max-width: 599px) {
+  .open-tiles {
+    scroll-margin-block-end: calc(var(--tap) * 2);
+  }
+
+  .open-tiles .raised-tile__icon {
+    --icon-size: var(--tile-icon-phone);
+  }
+}

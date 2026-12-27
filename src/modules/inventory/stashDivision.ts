@@ -59,10 +59,18 @@ export function eachWords(shares: readonly CoinShare[], denominations: readonly 
   return parts.length > 0 ? `${listWords(parts)} each` : null;
 }
 
-/** "2 silver left over stays in the stash"; null when it all goes. */
-export function leftWords(shares: readonly CoinShare[], denominations: readonly Denomination[]): string | null {
-  const parts = shares.filter((s) => s.left > 0).map((s) => amount(denominations, s.key, s.left));
-  return parts.length > 0 ? `${listWords(parts)} left over stays in the stash` : null;
+/** What each gets on Divide (100-P20): "6 herons, 2 bits"; null when no coin goes round. */
+export function eachGets(shares: readonly CoinShare[], denominations: readonly Denomination[]): string | null {
+  const parts = shares.filter((s) => s.each > 0).map((s) => amount(denominations, s.key, s.each));
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
+/** What stays there (100-P20): "7 herons and 4 bits stay.", "1 heron stays."; null when it all goes. */
+export function whatStays(shares: readonly CoinShare[], denominations: readonly Denomination[]): string | null {
+  const left = shares.filter((s) => s.left > 0);
+  if (left.length === 0) return null;
+  const one = left.length === 1 && left[0]!.left === 1;
+  return `${listWords(left.map((s) => amount(denominations, s.key, s.left)))} ${one ? 'stays' : 'stay'}.`;
 }
 
 /** The toast (spec, Divide): "Divided: 103 gold and 7 silver each, 3 things given."; the part with nothing left out. */

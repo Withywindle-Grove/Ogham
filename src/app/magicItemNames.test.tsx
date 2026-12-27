@@ -73,7 +73,7 @@ beforeEach(async () => {
   forgetPackPlaces();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
@@ -152,18 +152,18 @@ describe('what players call a magic item', () => {
     world.tables.inventory_lines.find((l) => l.name === FACE)!.pinned = true;
     const user = await openAsSam();
     await everyScreen(user, FACE, REAL);
-    expect(document.querySelectorAll('.pack__name .spark')).toHaveLength(property ? 1 : 0);
+    expect(document.querySelectorAll('.pack-page .thing-row .spark')).toHaveLength(property ? 1 : 0);
     // Put in the stash: its toast, the stash's screen, and the log.
     await user.click(screen.getByRole('button', { name: new RegExp(`^${FACE}`) }));
     const sheet = await screen.findByRole('dialog', { name: FACE });
     expect(within(sheet).queryByText('Its edge never dulls.') !== null).toBe(property);
     expect(sheet.innerHTML).not.toContain('Its holder can never swim.');
-    await user.click(within(sheet).getByRole('button', { name: 'Give to' }));
+    await user.click(within(sheet).getByRole('button', { name: `Give ${FACE}` }));
     await user.click(await screen.findByRole('button', { name: 'Send to party stash' }));
     const toast = await screen.findByText(new RegExp(`${FACE}.*stash|stash.*${FACE}`, 'i'));
     expect(toast.textContent).not.toContain(REAL);
     await user.click(await screen.findByRole('button', { name: /^Party Stash/ }));
-    expect(await within(await screen.findByRole('region', { name: 'Party Stash' })).findByRole('button', { name: `Take ${FACE}` })).toBeTruthy();
+    expect(await within(await screen.findByRole('dialog', { name: 'Party Stash' })).findByRole('button', { name: new RegExp(`^Take .*${FACE}`) })).toBeTruthy();
     expect(said()).not.toContain(REAL);
     const log = (await world.db.from('events').select('*').eq('campaign_id', campaign)) as unknown as { data: unknown[] };
     expect(JSON.stringify(log.data)).toContain(FACE);
@@ -197,7 +197,7 @@ describe('what players call a magic item', () => {
     }) as never);
     await openTab(user, /^Pack\b/);
     await settle();
-    const row = () => document.querySelector('.player__tab:not([hidden]) .pack__name')!;
+    const row = () => document.querySelector('.player__tab:not([hidden]) .pack-page .thing-row')!;
     expect(row().textContent).toContain(FACE);
     await showRow('');
     await waitFor(() => expect(row().textContent).toContain(REAL));

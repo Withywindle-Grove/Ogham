@@ -17,7 +17,7 @@ export const DamageStepper = ({ name, value, onChange }: { name: string; value: 
   <LimitStepper label={`hit points ${name} loses`} value={value} min={0} max={DAMAGE_MAX} onChange={onChange} atLeast={{ title: 'It stops at 0.' }} atMost={{ title: `It stops at ${DAMAGE_MAX}.` }} />
 );
 
-export function PickedPeople({ db, campaignId, people, isPicked, onPick, beside, under }: {
+export function PickedPeople({ db, campaignId, people, isPicked, onPick, beside, under, line, label = 'Who was here', pairs = false }: {
   db: Db;
   campaignId: string;
   people: readonly GroupPerson[];
@@ -27,19 +27,30 @@ export function PickedPeople({ db, campaignId, people, isPicked, onPick, beside,
   beside?: (person: GroupPerson) => ReactNode;
   /** Under a picked person's name. */
   under?: (person: GroupPerson) => ReactNode;
+  /** Words under a person's name, picked or not (104-H1: "Warded, 2 turns left"). */
+  line?: (person: GroupPerson) => string | null;
+  /** The list's spoken name. */
+  label?: string;
+  /** Variant **pairs** (#1005; 104-H1, Q22): two columns on a phone too, and a picked tile keeps its ground and glows. */
+  pairs?: boolean;
 }) {
   const letters = circleInitials(people);
   return (
-    <ul className="picked-people" aria-label="Who was here">
+    <ul className={pairs ? 'picked-people picked-people--pairs' : 'picked-people'} aria-label={label}>
       {people.map((p) => {
         const picked = isPicked(p.id);
+        const words = line?.(p);
         return (
           <li key={p.id} className={`picked-people__person${picked ? ' picked-people__person--picked' : ''}${p.kind === 'pc' ? '' : ' picked-people__person--with'}`}>
             <button type="button" className="picked-people__pick" aria-pressed={picked} onClick={() => onPick(p.id)}>
               <span aria-hidden="true">
                 <Portrait db={db} campaignId={campaignId} assetId={p.portraitAssetId} name={p.name} size="small" initials={letters.get(p.id) ?? ''} />
               </span>
-              <span className="picked-people__name">{p.name}</span>
+              <span className="picked-people__name">
+                {p.name}
+                {words && <span className="visually-hidden">, </span>}
+                {words && <span className="picked-people__line">{words}</span>}
+              </span>
             </button>
             {picked && beside?.(p)}
             {picked && under && <div className="picked-people__under">{under(p)}</div>}

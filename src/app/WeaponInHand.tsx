@@ -2,7 +2,9 @@
 // the weapon's name, the roll to hit and the damage, each its die's glyph, the die and what the line adds in bold, and a
 // small muted word ("d20 +2 to hit", "d8 +1 damage"). The sum is the Attack sheet's own (weaponRolls' `adds`), never added
 // again here. The block itself is ItemRow's `inHand` variant ("the weapon in hand", 06's inventory).
+import type { ReactNode } from 'react';
 import type { AttackRoll } from '../modules/characters/play.ts';
+import { Icon } from '../ui/icons.tsx';
 import { DieGlyph, dieOf, type DieSize } from '../ui/dice.tsx';
 import './WeaponInHand.css';
 
@@ -10,11 +12,13 @@ export interface RollFace {
   die: DieSize | null;
   /** The die without a leading 1, then the sum, signed with the true minus: "d20 +2", "d8", "2d4 −1". */
   figure: string;
-  /** "to hit" or "damage", with the kind when the weapon has both ("to hit, in melee"); empty for a to-hit read from a target. */
+  /** "to hit" or "damage", with the kind when the weapon has both ("to hit, in melee") and what a condition does to the whole damage ("damage, halved"); empty for a to-hit read from a target. */
   label: string;
 }
 
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
+/** What a condition on the weapon does to the whole damage (PKT6): ", halved". */
+const limited = (roll: AttackRoll) => (roll.limits ? `, ${roll.limits}` : '');
 const WHICH = { melee: ', in melee', missile: ', as a missile' } as const;
 
 /**
@@ -26,13 +30,14 @@ export function rollFace(roll: AttackRoll): RollFace {
   const dice = roll.dice.replace(/^1(?=d\d)/i, '');
   const adds = roll.roll === 'hit' || roll.adds !== 0 ? ` ${signed(roll.adds)}` : '';
   const which = roll.which ? WHICH[roll.which] : '';
-  const label = roll.roll === 'damage' ? `damage${which}` : roll.againstTarget ? '' : `to hit${which}`;
+  const label = roll.roll === 'damage' ? `damage${which}${limited(roll)}` : roll.againstTarget ? '' : `to hit${which}`;
   return { die: dieOf(roll.dice), figure: `${dice}${adds}`, label };
 }
 
 /**
  * The roll lines' short variant (frame P1's At hand: a weapon pinned but not in hand reads "d20 +0  d6" under its
- * name): each roll its die's glyph and its figure, side by side on one line, without the words. Spans only, as it sits
+ * name): each roll its die's glyph and its figure, side by side on one line, without the words, but with what a condition
+ * does to the whole damage ("d6, halved"), or the figure would be wrong. Spans only, as it sits
  * inside the row's button; the Attack sheet keeps the words and any note.
  */
 export function RollFigures({ rolls }: { rolls: readonly AttackRoll[] }) {
@@ -46,6 +51,7 @@ export function RollFigures({ rolls }: { rolls: readonly AttackRoll[] }) {
           <span key={`${at}:${r.line}`} className="roll-figures__roll">
             {face.die && <DieGlyph die={face.die} size={16} />}
             {face.figure}
+            {limited(r)}
           </span>
         );
       })}
@@ -92,5 +98,40 @@ export function FaceLines({ faces, stacked = false }: { faces: readonly { key: s
         ))}
       </ul>
     </div>
+  );
+}
+
+/** The rolls in words, as a pinned weapon's quiet line says them ("d20 +3 to hit, d4 damage"; 99-P2). */
+export const rollWords = (rolls: readonly AttackRoll[]): string => rolls.map((r) => faceWords(rollFace(r))).join(', ');
+
+/** One face in words: the figure, then its small word where it has one ("d6 +2 turns"). */
+export const faceWords = (face: RollFace): string => [face.figure, face.label].filter(Boolean).join(' ');
+
+/**
+ * The weapon in hand on the new Player tab (#1835; page 99, 99-P1, Q2): one tile with the ink edge, the sword, the name
+ * and the rolls at its right (under the name on a phone). The whole tile is one tap, which opens the weapon's pop-up; it
+ * has no button of its own. `line` is a quiet line, only where there is something to say.
+ */
+export function WeaponTile({ name, rolls, line = null, onOpen }: { name: ReactNode; rolls: readonly AttackRoll[]; line?: ReactNode; onOpen: () => void }) {
+  return (
+    <button type="button" className="weapon-tile" aria-haspopup="dialog" onClick={onOpen}>
+      <span className="weapon-tile__icon">
+        <Icon name="broadsword" size={32} />
+      </span>
+      <span className="weapon-tile__words">
+        <span className="weapon-tile__name">{name}</span>{' '}
+        {line && <span className="weapon-tile__line">{line} </span>}
+      </span>
+      <span className="weapon-tile__rolls">
+        {rolls.map((r, at) => {
+          const face = rollFace(r);
+          return (
+            <span key={`${at}:${r.line}`} className="weapon-tile__roll">
+              <b>{face.figure}</b> {face.label}{' '}
+            </span>
+          );
+        })}
+      </span>
+    </button>
   );
 }

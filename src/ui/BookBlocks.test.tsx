@@ -95,6 +95,17 @@ describe('an ability in blocks, in the book format (72-B2)', () => {
     expect(container.textContent).not.toContain('[[');
   });
 
+  // Purpose 3: a lead-in's own words carry a link too (104-F1, a prayer's name), and are its label without a reader.
+  it('carries a link in a bold lead-in', () => {
+    const text = blocksOf({ blocks: [{ lead: '[[item:storm-lantern|Storm lantern]]:', text: 'Lit at dusk.' }] });
+    const { rerender, container } = render(<BookBlocks text={text} links={onlyItems()} />);
+    expect(container.querySelector('.book-label')!.contains(screen.getByRole('link', { name: 'Storm lantern' }))).toBe(true);
+    expect(container.textContent).toBe('Storm lantern: Lit at dusk.');
+    rerender(<BookBlocks text={text} />);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(container.textContent).toBe('Storm lantern: Lit at dusk.');
+  });
+
   // Purpose 4: plain words are one paragraph, as before, with their link.
   it('keeps an ability in plain words as one paragraph, its link a tap', () => {
     openQuell({ lead: 'Lifts a [[item:storm-lantern|storm lantern]] against the dark.', links: onlyItems() });

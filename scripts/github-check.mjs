@@ -35,9 +35,12 @@ export const SCENE_TICKET = /^scene-\d+(-|$)/;
 /** The Magic tab's, in the same way: `magic-tab-<number>` or `magic-tab-<number>-<words>`. */
 export const MAGIC_TICKET = /^magic-tab-\d+(-|$)/;
 
+/** The Player tab's, in the same way: `player-tab-<number>` or `player-tab-<number>-<words>`. */
+export const PLAYER_TICKET = /^player-tab-\d+(-|$)/;
+
 /** The trial's one switch: each loop's integration branch, with the names of its ticket branches. {} is off. */
 export const TRIAL_LOOPS = {
-  'player-tab': /^player-tab-\d+(-|$)/,
+  'player-tab': PLAYER_TICKET,
   'scene-build': SCENE_TICKET,
   'magic-tab': MAGIC_TICKET,
 };

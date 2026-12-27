@@ -6,10 +6,8 @@
 //      or more on the pop-up's ground, and has no "Got it" and no foot (onp-5): its ✕ closes it.
 //   2. A pop-up you act in (Hit points) has the same red heading and keeps Set and Cancel, with no "Got it".
 //   3. A status's pop-up sets "Source" as the book's labelled line and has no "Only the GM changes the time left.".
-//   4. The Quiver has the red heading and its kind's name in the book's bold, with no "Got it"; the name starts at the
-//      row's left and the button ends at its right (M2o), not both centred in the middle of the row.
-//   5. On the tablet, the foot's Abilities or Traits row opens its list as a pop-up to read, with no foot.
 // Each: nothing runs past the screen, no target under 44 px, no text under 14 px (layoutProblems).
+// (4 and 5 were opened from the old page's At hand list and its lists of traits, gone with #1850.)
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
@@ -101,42 +99,5 @@ for (const size of [
       expect(await layoutProblems(page)).toEqual([]);
       await dialog.screenshot({ path: `test-results/layout-screens/tf-c8-status-${size.width}-${scheme}.png` });
     });
-
-    test(`the Quiver: the red heading, the kind in the book's bold, no Got it (${size.name}, ${scheme})`, async ({ page }) => {
-      await openPlayer(page, size.width, size.height, scheme, 'modes');
-      const atHand = page.getByRole('region', { name: 'At hand' });
-      await atHand.getByRole('button', { name: 'Quiver of Heron bow' }).click();
-      const quiver = page.getByRole('dialog', { name: 'Quiver' });
-      await expect(quiver).toBeVisible();
-      expect((await heading(quiver)).book).toBe(true);
-      expect(Number(await quiver.locator('.pick-row__name').first().evaluate((el) => getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(700);
-      const ends = await quiver.locator('.pick-row').first().evaluate((row) => {
-        const r = row.getBoundingClientRect();
-        const name = row.querySelector('.pick-row__name')!.getBoundingClientRect();
-        const pick = row.querySelector('.pick-row__pick')!.getBoundingClientRect();
-        return { left: name.left - r.left, right: r.right - pick.right };
-      });
-      expect(ends.left).toBeLessThan(2);
-      expect(ends.right).toBeLessThan(2);
-      await expect(quiver.getByRole('button', { name: 'Got it' })).toHaveCount(0);
-      expect(await layoutProblems(page)).toEqual([]);
-      await quiver.screenshot({ path: `test-results/layout-screens/tf-c8-quiver-${size.width}-${scheme}.png` });
-    });
   }
-}
-
-for (const scheme of ['light', 'dark'] as const) {
-  test(`on a tablet, the foot's list row opens a pop-up to read, closed by its ✕ (${scheme})`, async ({ page }) => {
-    await openPlayer(page, 1180, 820, scheme);
-    const row = page.locator('.player__right .list-row').filter({ hasText: /^(Abilities|Traits)/ }).first();
-    await row.scrollIntoViewIfNeeded();
-    const name = (await row.locator('.list-row__title').textContent())!.trim();
-    await row.click();
-    const dialog = page.getByRole('dialog', { name });
-    await expect(dialog).toBeVisible();
-    expect((await heading(dialog)).book).toBe(true);
-    await closedByItsX(dialog);
-    expect(await layoutProblems(page)).toEqual([]);
-    await dialog.screenshot({ path: `test-results/layout-screens/tf-c8-list-1180-${scheme}.png` });
-  });
 }

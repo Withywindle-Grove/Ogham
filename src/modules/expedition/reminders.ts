@@ -8,6 +8,7 @@ import { toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Chance } from './modes.ts';
 import { amountOf, chanceOf } from './modes.ts';
 import type { Schedule } from './schedule.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 
 /** A reminder the GM made (one row of `reminders`). */
 export interface ReminderSpec {
@@ -110,7 +111,7 @@ export function hookSchedules(
     return [
       {
         id: `hook:${id}`,
-        name: fillMessage(hook.message, names) || id,
+        name: plainLinks(fillMessage(hook.message, names)) || id,
         kind: 'reminder' as const,
         anchor: ctx.startedAt ?? 0,
         interval,

@@ -12,6 +12,7 @@ import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import { Dialog } from './Dialog.tsx';
 import { DiceWords } from './dice.tsx';
 import { Icon, StatusIcon, StepIcon } from './icons.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import './MoveOnParts.css';
 
 /** An obstacle on a way, as the GM's sheet shows it (mc-41, mc-41a): its name, its extra time and the book's note. */
@@ -43,7 +44,7 @@ export function ObstacleBlock({ obstacle }: { obstacle: ObstacleView }) {
   return (
     <div className="obstacle-block" role="group" aria-label={heading}>
       <p className="obstacle-block__head">{heading}</p>
-      {words && <p className="obstacle-block__words">{words}</p>}
+      {words && <p className="obstacle-block__words">{plainLinks(words)}</p>}
     </div>
   );
 }
@@ -72,8 +73,8 @@ function LockedBlock({ obstacle, lock }: { obstacle: ObstacleView; lock: NonNull
       </p>
       {obstacle.extra && <p className="obstacle-block__words">{obstacle.extra}</p>}
       {lock.key && <KeyLine keyName={lock.key} carriers={lock.carriers} />}
-      {lock.note && <p className="obstacle-block__words">{lock.note}</p>}
-      {obstacle.note && <p className="obstacle-block__words">{obstacle.note}</p>}
+      {lock.note && <p className="obstacle-block__words">{plainLinks(lock.note)}</p>}
+      {obstacle.note && <p className="obstacle-block__words">{plainLinks(obstacle.note)}</p>}
     </div>
   );
 }

@@ -25,6 +25,7 @@ import type { TurnClock } from './placeKnowledge.ts';
 import type { WayOfExploring } from './wayOfExploring.ts';
 import { campaignRow, resetInStep } from './townPlay.ts';
 import { advanceSentence, endDowntimeSentence, endExpeditionSentence, endSessionSentence, fullRestSentence, methodSentence, partOfDaySentence, passDowntimeSentence, safePathsSentence, safePlaceSentence, seasonNotNowSentence, sessionNumberSentence, setTimeSentence, startDowntimeSentence, startExpeditionSentence, startSessionSentence, startTimeSentence } from './clockLog.ts';
+import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
 
 /** What one advance (or several summed up) brought: the engine's result. */
 export type ProcedureSummary = ProcedureAdvance | ProcedureSummaryOf;
@@ -1008,10 +1009,11 @@ export function restRefills(characters: readonly Rester[]): Record<string, strin
 export function healingText(rulesSets: readonly Record<string, unknown>[]): string | null {
   for (const rules of [...rulesSets].reverse()) {
     const healing = rules.healing;
-    if (typeof healing === 'string' && healing.trim()) return healing.trim();
+    const said = plainTrimmed(healing);
+    if (said) return said;
     if (isRecord(healing)) {
       const lines = Object.values(healing).filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
-      if (lines.length > 0) return lines.join(' ');
+      if (lines.length > 0) return plainLinks(lines.join(' '));
     }
   }
   return null;

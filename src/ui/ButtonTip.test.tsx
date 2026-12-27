@@ -6,8 +6,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useBlockedSheet } from './BlockedSheet.tsx';
-import { ButtonTip, tipPlace } from './ButtonTip.tsx';
+import { ButtonTip } from './ButtonTip.tsx';
 import { tappedButton } from './onScreen.ts';
+import { tipPlace } from './useAnchored.ts';
 
 afterEach(() => {
   cleanup();

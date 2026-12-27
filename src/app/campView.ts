@@ -14,6 +14,7 @@ import { isMinorCaster } from '../modules/library/minorCaster.ts';
 import type { Choices } from '../modules/library/options.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entryByRef } from '../modules/library/stack.ts';
+import { plainWords } from '../modules/library/linkMarks.ts';
 
 export interface CampFireType {
   typeId: string;
@@ -49,10 +50,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 function hungerOf(rulesSets: readonly Record<string, unknown>[], gm: boolean): string | null {
   for (const rules of [...rulesSets].reverse()) {
     const hunger = rules.hunger;
-    if (typeof hunger === 'string' && hunger.trim()) return hunger;
+    const said = plainWords(hunger);
+    if (said) return said;
     if (isRecord(hunger)) {
       if (hunger.gmOnly === true && !gm) return null;
-      for (const key of ['note', 'notes', 'text', 'summary']) if (typeof hunger[key] === 'string' && (hunger[key] as string).trim()) return hunger[key] as string;
+      const words = ['note', 'notes', 'text', 'summary'].map((key) => plainWords(hunger[key])).find((w) => w !== null);
+      if (words) return words;
     }
   }
   return null;

@@ -1,18 +1,15 @@
 // The stand-in database's purses (December step 6, piece a). It must read a purse the way
-// supabase/migrations/20261111160000_dec_6a_purse_data.sql does (supabase/tests/dec-6a-purse-data.test.ts proves the
-// real rule), so the screens' tests stand on the same ground. Invented names and coins only.
+// supabase/migrations/20261111160000_dec_6a_purse_data.sql and …_pt_1871_who_reads_coin.sql do (supabase/tests/
+// dec-6a-purse-data.test.ts proves the real rule), so the screens' tests stand on the same ground. Invented names and
+// coins only.
 //   Purpose:
 //   1. A purse is read by its owner and the GM; another player and an outsider read nothing of it.
 //   2. The Party stash's coin is read by every member, and by nobody outside the campaign.
-//   3. A Down or dead character's purse opens to the other players and closes again when the character recovers.
-//      Its Down mark reads a chosen optional rule through the rule's rename, as the database does (#470), and with no
-//      choice stored the rule's default (#486).
+//   3. A Down or dead character's purse stays its player's and the GM's (pkb-27, #1871).
 //   4. A hireling's purse is read by its employer; the GM doesn't read the purse of another person's draft.
 //   5. Nobody writes a purse from a device.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeDb, type FakeWorld } from './fakeDb.ts';
-import { OPTION_DEFAULT_CASES } from './optionDefaultCases.ts';
-import { RENAMED_CHOICE_CASES } from './renamedChoiceCases.ts';
 
 type Row = Record<string, unknown>;
 type Answer = { data: Row[] | null; error: { message: string; code?: string } | null };
@@ -33,12 +30,6 @@ const purses = async (as: string) => {
 const coinsOf = async (as: string, actorId: string) => (await purses(as)).find((p) => p.actor_id === actorId)?.coins ?? null;
 const stashCoins = async (as: string) => (await purses(as)).find((p) => p.location_id !== null)?.coins ?? null;
 const actor = (id: string) => world.tables.actors.find((a) => a.id === id)!;
-/** An invented rules set attached to the campaign, saying the HP at which a character is Down. */
-const attachRules = (data: Row, optionChoices: Row = {}) => {
-  world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, name: 'Fen sample', kind: 'setting', campaign_id: null });
-  world.tables.library_entries.push({ id: 'entry-fen-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules', data });
-  world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', priority: 0, option_choices: optionChoices });
-};
 
 beforeEach(async () => {
   world = createFakeDb();
@@ -84,62 +75,19 @@ describe('who reads a purse', () => {
 });
 
 describe('a Down or dead character', () => {
-  it('at the Down mark its purse opens to the other players, and closes again when it recovers', async () => {
-    attachRules({ death: { at: 0 } });
-    expect(await coinsOf(sam, moss)).toBeNull();
-    actor(moss).hp_current = 0;
-    expect(await coinsOf(sam, moss)).toEqual({ gp: 3 });
-    expect(await coinsOf(odo, moss)).toBeNull();
-    actor(moss).hp_current = 1;
-    expect(await coinsOf(sam, moss)).toBeNull();
-  });
-
-  it("with no Down mark in the setting, 0 HP doesn't open it", async () => {
-    actor(moss).hp_current = 0;
-    expect(await coinsOf(sam, moss)).toBeNull();
-    attachRules({ name: 'No death rule' });
-    expect(await coinsOf(sam, moss)).toBeNull();
-  });
-
-  it('reads the Down mark with the chosen optional rule applied', async () => {
-    attachRules({ death: { at: 0 }, byOption: { 'grim=on': { death: { at: -3 } } } }, { grim: 'on' });
-    actor(moss).hp_current = 0;
-    expect(await coinsOf(sam, moss)).toBeNull();
-    actor(moss).hp_current = -3;
-    expect(await coinsOf(sam, moss)).toEqual({ gp: 3 });
-  });
-
-  it.each(RENAMED_CHOICE_CASES)('reads the Down mark through a renamed optional rule: $name', async ({ replaces, others = [], choices, reads }) => {
-    attachRules({ death: { at: 0 }, byOption: { 'lamp-oil=on': { death: { at: -3 } }, 'lamp-oil=off': { death: { at: -6 } } } }, choices);
-    for (const o of [{ id: 'lamp-oil', replaces }, ...others]) {
-      world.tables.library_entries.push({ id: `entry-${o.id}`, pack_id: 'pack-fen', kind: 'option', pack_entry_id: o.id, name: o.id, data: o });
-    }
-    // The mark itself, so that a choice of "off" reads otherwise than no choice: shut a point above it, open at it.
-    const mark = reads === 'on' ? -3 : reads === 'off' ? -6 : 0;
-    actor(moss).hp_current = mark + 1;
-    expect(await coinsOf(sam, moss)).toBeNull();
-    actor(moss).hp_current = mark;
-    expect(await coinsOf(sam, moss)).toEqual({ gp: 3 });
-  });
-
-  it.each(OPTION_DEFAULT_CASES)("reads the Down mark with an optional rule's default: $name", async ({ packs, rulesIn = 0, on }) => {
-    packs.forEach(({ option, choices = {} }, i) => {
-      const pack_id = `pack-fen-${i}`;
-      world.tables.packs.push({ id: pack_id, owner_user_id: gm, name: `Fen sample ${i}`, kind: 'setting', campaign_id: null });
-      world.tables.campaign_packs.push({ id: `link-fen-${i}`, campaign_id: campaign, pack_id, priority: i, option_choices: choices });
-      if (i === rulesIn) world.tables.library_entries.push({ id: 'entry-fen-rules', pack_id, kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules', data: { death: { at: 0 }, byOption: { 'lamp-oil=on': { death: { at: -3 } } } } });
-      if (option) world.tables.library_entries.push({ id: `entry-oil-${i}`, pack_id, kind: 'option', pack_entry_id: 'lamp-oil', name: 'Lamp oil', data: { replaces: ['lantern-oil'], ...option } });
-    });
-    actor(moss).hp_current = -1;
-    expect(await coinsOf(sam, moss)).toEqual(on ? null : { gp: 3 });
-  });
-
-  it('a dead character is open to the others; an archived one is not', async () => {
-    actor(moss).status = 'dead';
-    expect(await coinsOf(sam, moss)).toEqual({ gp: 3 });
-    actor(moss).status = 'archived';
-    expect(await coinsOf(sam, moss)).toBeNull();
-    expect(await coinsOf(tess, moss)).toEqual({ gp: 3 });
+  // Purpose: the state of a character opens its purse to nobody: only its player and the GM read it, in each state.
+  it.each([
+    { state: 'at the Down mark', row: { hp_current: 0 } },
+    { state: 'under the Down mark', row: { hp_current: -4 } },
+    { state: 'dead', row: { status: 'dead' } },
+    { state: 'archived', row: { status: 'archived' } },
+  ])('$state: its player and the GM read its purse, another player and an outsider nothing', async ({ row }) => {
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, name: 'Fen sample', kind: 'setting', campaign_id: null });
+    world.tables.library_entries.push({ id: 'entry-fen-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules', data: { death: { at: 0 } } });
+    world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', priority: 0, option_choices: {} });
+    Object.assign(actor(moss), row);
+    expect([await coinsOf(tess, moss), await coinsOf(gm, moss)]).toEqual([{ gp: 3 }, { gp: 3 }]);
+    expect([await coinsOf(sam, moss), await coinsOf(odo, moss)]).toEqual([null, null]);
   });
 });
 

@@ -8,7 +8,7 @@
 //      brings the coin and both words back (the new line never blocks Undo).
 //   3. Armour mode: the coins are in the treasure load whatever the GM's switch says, and coin alone turns the treasure
 //      move on (FB-13, #1411); the GM's switch still wins when set.
-//   4. The Party stash's coin is nobody's load; slot mode and no tracking count no coin.
+//   4. The Party stash's coin is nobody's load; slot mode without `coinsPerSlot` (#1872) and no tracking count no coin.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadCampaignSetting } from '../../src/app/campaignSetting.ts';
 import { speedFromTier } from '../../src/app/travelView.ts';
@@ -214,7 +214,7 @@ describe('4. what never counts', () => {
     expect(await keptOf(id)).toBe('Laden'); // 100 carried and the one coin that is now their own
   });
 
-  it('slot mode counts no coin, and no tracking keeps no word for it', async () => {
+  it('slot mode without `coinsPerSlot` counts no coin, and no tracking keeps no word for it', async () => {
     await setMode('slot');
     const slotted = await newCharacter('Snipe');
     await add(slotted, { heron: 2500 });

@@ -3,6 +3,8 @@
 // heading is the book's sub-heading, a lead-in a labelled line, a table the Book table, a list the book's list, and a
 // link the reader can open the Link in text. No look of its own: each part is the one the entry's other lines use. The
 // blocks have no box round them, so the card spaces them as it spaces its own lines.
+// A lead-in that ends as a sentence ("A lost book.") is a special case, and one with no stop ("When") a label: the open
+// book draws the two apart (`book-line--case`; 104-G1).
 import { Fragment } from 'react';
 import { blocksOfRead, type TableOf } from '../modules/expedition/placeRules.ts';
 import { plainLinks, type LinkMark } from '../modules/library/linkMarks.ts';
@@ -33,7 +35,11 @@ const wordsColumns = (rows: readonly (readonly string[])[]): number[] => {
   return Array.from({ length: count }, (_, m) => m).filter((m) => rows.some((row) => plainLinks(row[m] ?? '').length > ONE_LINE));
 };
 
-function Table({ title, columns, rows, links }: { title: string; columns: readonly string[]; rows: readonly (readonly string[])[]; links: BookLinks | undefined }) {
+type TableBlock = Extract<RuleBlock, { kind: 'table' }>;
+
+function Table({ table, links, ownRow }: { table: TableBlock; links: BookLinks | undefined; ownRow: ((table: TableBlock) => number | null) | undefined }) {
+  const { title, columns, rows } = table;
+  const own = ownRow?.(table) ?? null;
   return (
     <BookTable
       title={plainLinks(title) || 'Table'}
@@ -42,20 +48,27 @@ function Table({ title, columns, rows, links }: { title: string; columns: readon
       head={columns.map(plainLinks)}
       rows={rows.map((row) => row.map((cell, m) => <BookWords key={m} text={cell} links={links} />))}
       wordsColumn={wordsColumns(rows)}
+      {...(own !== null ? { marked: own, markedSpoken: ', your level' } : {})}
     />
   );
 }
 
-/** A text's blocks, in the pack's order, every one drawn (mc-34). `tableOf`: the tables the reader's setting holds. */
-export function BookBlocks({ text, tableOf, links }: { text: RuleTextBlocks; tableOf?: TableOf; links?: BookLinks }) {
+/**
+ * A text's blocks, in the pack's order, every one drawn (mc-34). `tableOf`: the tables the reader's setting holds.
+ * `ownRow`: the row of a table that is the character's own level's, drawn bold (`ownLevelRow`); null for none.
+ */
+export function BookBlocks({ text, tableOf, links, ownRow }: { text: RuleTextBlocks; tableOf?: TableOf; links?: BookLinks; ownRow?: (table: TableBlock) => number | null }) {
   const drawn = (block: RuleBlock) => {
     switch (block.kind) {
       case 'h':
         return <h3 className="book-subhead">{plainLinks(block.text)}</h3>;
       case 'lead':
         return (
-          <p className="book-line">
-            <span className="book-label">{plainLinks(block.lead)}</span> <BookWords text={block.text} links={links} />
+          <p className={/[.!?]$/.test(plainLinks(block.lead).trim()) ? 'book-line book-line--case' : 'book-line'}>
+            <span className="book-label">
+              <BookWords text={block.lead} links={links} />
+            </span>{' '}
+            <BookWords text={block.text} links={links} />
           </p>
         );
       case 'p':
@@ -78,11 +91,11 @@ export function BookBlocks({ text, tableOf, links }: { text: RuleTextBlocks; tab
         );
       }
       case 'table':
-        return <Table title={block.title} columns={block.columns} rows={block.rows} links={links} />;
+        return <Table table={block} links={links} ownRow={ownRow} />;
       case 'tableRef': {
         // A table the setting holds, drawn where the text names it (pp-9); one it lacks draws nothing.
         const [found] = blocksOfRead({ blocks: [block] }, tableOf);
-        return found?.kind === 'table' ? <Table title={found.title} columns={found.columns} rows={found.rows} links={undefined} /> : null;
+        return found?.kind === 'table' ? <Table table={{ ...found, die: null }} links={undefined} ownRow={ownRow} /> : null;
       }
       case 'box':
         // A box left with nothing to draw and no title draws nothing, as the shared reader has it.

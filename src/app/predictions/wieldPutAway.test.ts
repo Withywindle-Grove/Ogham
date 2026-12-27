@@ -13,7 +13,9 @@
 //      back at once.
 //   5. Equip anyway tapped while a tap on a line it puts away waits: its put-away's versions are taken at send time, so
 //      nothing is refused and only the spear is in hand (#1078).
-// The reed spear takes two hands, so Wield puts away every other weapon in hand (fx3-11).
+//   6. With two things in hand and a third for one hand, both commands refuse until one is picked (#1876), and nothing is
+//      written; with the pick, only that one is put away, in the same request, and one Undo brings it back.
+// The reed spear takes two hands (but in 6), so Wield puts away every other weapon in hand (fx3-11).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { campaignStore, clearCampaignStores } from '../../core/campaignStore.ts';
 import { createRegistry, runCommand, type CurrentUser } from '../../core/commands.ts';
@@ -148,5 +150,24 @@ describe('Wield at once with a put-away (#1064)', () => {
     expect(await axe).toMatchObject({ ok: true });
     expect(await spear).toMatchObject({ ok: true });
     expect(inHand()).toEqual(['spear']);
+  });
+
+  // Purpose 6.
+  it.each([equipItem, equipAnyway])('refuses $name with both hands full until one is picked, then puts only that one away', async (command) => {
+    stored('spear').item_data = {};
+    stored('axe').equipped = true;
+    const input = { line: line('spear', 1), equipped: true, lines: storedLines() };
+    const before = world.tables.events.length;
+    expect(await runCommand(registry, db(), sam, command as typeof equipItem, input)).toMatchObject({ ok: false, message: 'Both hands full. Which do you replace?' });
+    expect(world.tables.events).toHaveLength(before);
+    expect(inHand()).toEqual(['knife', 'axe']);
+    expect(await runCommand(registry, db(), sam, command as typeof equipItem, { ...input, replace: 'knife' })).toMatchObject({ ok: true });
+    expect(inHand()).toEqual(['axe', 'spear']);
+    const made = world.tables.events.slice(before);
+    expect(made).toHaveLength(2);
+    expect(new Set(made.map((e) => e.request_id)).size).toBe(1);
+    const event = made.find((e) => e.type === command.name)!;
+    expect(await runCommand(registry, db(), sam, undoChange, { campaignId: campaign, eventId: event.id as string, authorUserId: sam.id })).toMatchObject({ ok: true });
+    expect(inHand()).toEqual(['knife', 'axe']);
   });
 });

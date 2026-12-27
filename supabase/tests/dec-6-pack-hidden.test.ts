@@ -15,15 +15,15 @@
 //      dec-6b-purse-commands.test.ts, "4. undo": "is refused once the coin has moved on since".
 //   5. Another player can't undo someone else's give (a write rule): dec-6b-purse-commands.test.ts, "4. undo": "a player
 //      undoes their own give to another player's character…" ("Someone else can't undo it", refused 42501).
-//   6. A Down or dead character's purse: read while Down or dead, closed on recovery (dec-6a-purse-data.test.ts, "3. a
-//      Down or dead character", all five); taken from while dead, closed once back in play (dec-6b-purse-commands.test.ts,
-//      "6. a dead character", and "a player's take from a dead character goes back while it is still dead…").
+//   6. A Down or dead character's purse: read by its player and the GM alone (dec-6a-purse-data.test.ts, "3. a Down or
+//      dead character"); no player takes from it (dec-6b-purse-commands.test.ts, "6. a dead character"); every read that
+//      sends coin, and the log (pt-1871-who-reads-coin.test.ts).
 //   9. A place's Treasure piece and its value: players read no piece row and scene_pieces sends a shown piece's kind and
 //      words alone (m5b-place-pieces.test.ts, "a player gets only the shown pieces of their group's place…"); the
 //      show and hide lines are the GM's ("the lines are the GM's alone…").
 //
 // Added here:
-//   6. A Down (not dead) character's purse is open to another player's take while Down, and closed once recovered.
+//   6. A Down (not dead) character's purse is shut to another player's take (pkb-27, #1871).
 //      The pack half (taking from a Down or dead character's pack) is not built: a test to do, row K23.
 //   9. A treasure piece's value never reaches a player by the roads not yet pinned: known_places_campaign (a shown
 //      treasure) and the log line written when the piece is made.
@@ -87,27 +87,23 @@ beforeEach(async () => {
   await setActor(world.ashId, { status: 'active', hp_current: 5 });
 });
 
-describe('6. a Down or dead character (2026-10-29): the open half and the closing half', () => {
+describe('6. a Down or dead character', () => {
   afterAll(async () => {
     await setRules(null);
   });
 
-  // Purpose: while a character is Down (at or under the setting's Down mark, not dead), another player may take from
-  // its purse; once it recovers, the purse closes again and the take is refused.
-  it("a Down character's purse is open to another player's take, and closed once it recovers", async () => {
+  // Purpose: while a character is Down (at or under the setting's Down mark, not dead), another player's take from its
+  // purse is refused as when it is well (pkb-27, #1871).
+  it("a Down character's purse is shut to another player's take, as a well one's is", async () => {
     await setRules({ death: { at: 0 } });
     await setCoins(world.ashId, { heron: 9 });
     const take = (n: number) =>
       tagged(world.playerA, 'purse.take').rpc('purse_take', { campaign: world.campaignId, from_actor: world.ashId, from_location: null, to_actor: world.wrenId, coins: { heron: n } }) as unknown as Promise<Answer>;
-    // Not Down yet: refused.
     expect((await take(1)).error?.code).toBe('42501');
-    // Down (0 HP at a Down mark of 0): open.
+    // Down: 0 HP at a Down mark of 0.
     await setActor(world.ashId, { hp_current: 0 });
-    expect((await take(4)).error).toBeNull();
-    // Recovered: closed again.
-    await setActor(world.ashId, { hp_current: 1 });
-    expect((await take(1)).error?.code).toBe('42501');
-    expect([await coinsOf(world.wrenId), await coinsOf(world.ashId)]).toEqual([{ heron: 14 }, { heron: 5 }]);
+    expect((await take(4)).error?.code).toBe('42501');
+    expect([await coinsOf(world.wrenId), await coinsOf(world.ashId)]).toEqual([{ heron: 10 }, { heron: 9 }]);
   });
 
   // The pack half is not built: may_change_carrier (20261023120000_m4_inventory.sql, unchanged since) lets a player

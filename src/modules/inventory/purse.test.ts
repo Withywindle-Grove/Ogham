@@ -8,7 +8,7 @@
 //   4. A purse never goes below zero: the change is refused in the approved words, "<Name> has 30 herons.", with the
 //      setting's coin name, and nothing moves.
 //   5. Undo puts coin back as a reversing line; once the coin has moved on since, Undo is refused with its reason.
-//   6. A dead character's purse can be taken from by another player; a living one's can't.
+//   6. No player takes from another player's character, dead or alive; the GM does (pkb-27, #1871).
 //   7. An amount is whole numbers of 1 or more, refused before anything is sent.
 //   8. An archived character's purse follows its pack: only the GM changes it (the lead, 2026-11-13).
 //   9. The stash's refusal reads "The stash has 0 bits."; a purse holds at most 999,999,999 of a coin, in the lead's words.
@@ -16,7 +16,9 @@
 //      line never names a purse the reader can't read.
 //  11. The review of 2026-11-13: allowed agrees with the database (waiting characters, others' drafts); a request
 //      without its id is refused and a line is named by its function; a give past an unreadable cap names no one;
-//      a take goes back only while its purse is still open.
+//      a take from a character's purse, made before #1871, goes back by the GM alone.
+//  12. The GM gives from a character's purse too, to another character or the stash, never from another person's draft;
+//      the GM's Undo puts both purses back (pkb-28, #1871).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type Command, type CurrentUser } from '../../core/commands.ts';
@@ -24,7 +26,7 @@ import { describeEntry, groupEntries, loadLog, loadLogNames } from '../../core/e
 import { taggedDb } from '../../core/eventTags.ts';
 import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
-import { addCoin, AMOUNT, coinAmountIn, giveCoin, isAmount, removeCoin, shortWords, spendCoin, takeCoin, tooMuchWords, type PurseRef, type TakeFrom } from './purse.ts';
+import { addCoin, AMOUNT, coinAmountIn, giveCoin, isAmount, removeCoin, shortWords, spendCoin, takeCoin, tooMuchWords, type PurseRef } from './purse.ts';
 
 type Row = Record<string, unknown>;
 
@@ -41,7 +43,6 @@ let stash: PurseRef;
 const names = { heron: 'herons', bit: 'bits' };
 const coinsOf = (ref: PurseRef) =>
   world.tables.purses.find((p) => (ref.actorId ? p.actor_id === ref.actorId : p.location_id === ref.locationId))?.coins;
-const from = (ref: PurseRef, downOrDead = false): TakeFrom => ({ ...ref, downOrDead });
 async function as<I, T, O>(user: CurrentUser, command: Command<I, T, O>, input: I) {
   world.signInAs(user.id);
   return runCommand(registry, world.db, user, command, input);
@@ -107,7 +108,7 @@ describe('a player spends, gives and takes', () => {
   it('puts coin in the stash, and another player takes it out', async () => {
     expect((await as(sam, giveCoin, { from: wren, to: stash, coins: { heron: 10 } })).ok).toBe(true);
     expect(coinsOf(stash)).toEqual({ heron: 10 });
-    expect((await as(tess, takeCoin, { from: from(stash), to: moss, coins: { heron: 10 } })).ok).toBe(true);
+    expect((await as(tess, takeCoin, { from: stash, to: moss, coins: { heron: 10 } })).ok).toBe(true);
     expect(coinsOf(stash)).toEqual({});
     expect(coinsOf(moss)).toEqual({ heron: 10 });
     // The stash's line is everyone's; Moss's line is Tess's.
@@ -132,7 +133,7 @@ describe('a player spends, gives and takes', () => {
 
   it("can't touch another player's purse", async () => {
     expect(await as(tess, spendCoin, { from: wren, coins: { heron: 1 } })).toMatchObject({ ok: false, reason: 'not-allowed' });
-    expect(await as(tess, takeCoin, { from: from(wren), to: moss, coins: { heron: 1 } })).toMatchObject({ ok: false, reason: 'not-allowed' });
+    expect(await as(tess, takeCoin, { from: wren, to: moss, coins: { heron: 1 } })).toMatchObject({ ok: false, reason: 'not-allowed' });
     expect(coinsOf(wren)).toEqual({ heron: 30, bit: 4 });
   });
 
@@ -170,12 +171,45 @@ describe('undo', () => {
 });
 
 describe('a dead character', () => {
-  it("opens its purse to another player's take; a living one's stays shut", async () => {
+  it("keeps its purse shut to another player's take, in the app and in the database; the GM takes from it", async () => {
     await as(gm, addCoin, { to: wren, coins: { heron: 12 } });
-    expect(await as(tess, takeCoin, { from: from(wren), to: moss, coins: { heron: 2 } })).toMatchObject({ ok: false, reason: 'not-allowed' });
     world.tables.actors.find((a) => a.id === wren.actorId)!.status = 'dead';
-    expect((await as(tess, takeCoin, { from: from(wren, true), to: moss, coins: { heron: 12 } })).ok).toBe(true);
+    expect(await as(tess, takeCoin, { from: wren, to: moss, coins: { heron: 2 } })).toMatchObject({ ok: false, reason: 'not-allowed' });
+    // The database refuses it too, when asked without the app's check.
+    world.signInAs(tess.id);
+    expect((await takeCoin.run(taggedDb(world.db, { type: 'purse.take', level: 'simple', requestId: crypto.randomUUID() }), tess, { from: wren, to: moss, coins: { heron: 2 } })).ok).toBe(false);
+    expect(coinsOf(wren)).toEqual({ heron: 12 });
+    expect((await as(gm, takeCoin, { from: wren, to: moss, coins: { heron: 12 } })).ok).toBe(true);
     expect([coinsOf(wren), coinsOf(moss)]).toEqual([{}, { heron: 12 }]);
+  });
+});
+
+describe("the GM gives from a character's purse (pkb-28, #1871)", () => {
+  beforeEach(async () => {
+    await as(gm, addCoin, { to: wren, coins: { heron: 12 } });
+  });
+
+  // Purpose: the GM's give moves the coin to another character or the stash, and one Undo puts both back.
+  it('to another character and to the stash, each undone whole', async () => {
+    for (const to of [moss, stash]) {
+      expect((await as(gm, giveCoin, { from: wren, to, coins: { heron: 5 } })).ok).toBe(true);
+      expect([coinsOf(wren), coinsOf(to)]).toEqual([{ heron: 7 }, { heron: 5 }]);
+      expect((await undo(gm, newestBy(gm))).ok).toBe(true);
+      expect([coinsOf(wren), coinsOf(to)]).toEqual([{ heron: 12 }, {}]);
+    }
+  });
+
+  // Purpose: the purses the GM may change today, and no more: an archived character's, but never another person's draft.
+  it("from an archived character's purse, never from another person's draft", async () => {
+    const wrenRow = world.tables.actors.find((a) => a.id === wren.actorId)!;
+    wrenRow.status = 'archived';
+    expect((await as(gm, giveCoin, { from: { ...wren, archived: true }, to: moss, coins: { heron: 5 } })).ok).toBe(true);
+    Object.assign(wrenRow, { status: 'active', approval: 'draft' });
+    const draft = { ...wren, approval: 'draft' };
+    expect(await as(gm, giveCoin, { from: draft, to: moss, coins: { heron: 5 } })).toMatchObject({ ok: false, reason: 'not-allowed' });
+    world.signInAs(gm.id);
+    expect((await giveCoin.run(taggedDb(world.db, { type: 'purse.give', level: 'simple', requestId: crypto.randomUUID() }), gm, { from: draft, to: moss, coins: { heron: 5 } })).ok).toBe(false);
+    expect([coinsOf(wren), coinsOf(moss)]).toEqual([{ heron: 7 }, { heron: 5 }]);
   });
 });
 
@@ -200,7 +234,7 @@ describe('the refusal words', () => {
     expect(shortWords('Wren', 30, 'heron', names)).toBe('Wren has 30 herons.');
     expect(tooMuchWords('Wren', 'heron', names)).toBe("Wren can't hold more than 999,999,999 herons.");
     expect(await as(sam, spendCoin, { from: stash, coins: { bit: 1 }, names })).toMatchObject({ ok: false });
-    expect(await as(sam, takeCoin, { from: from(stash), to: wren, coins: { bit: 1 }, names })).toMatchObject({ message: 'The stash has 0 bits.' });
+    expect(await as(sam, takeCoin, { from: stash, to: wren, coins: { bit: 1 }, names })).toMatchObject({ message: 'The stash has 0 bits.' });
     await as(gm, addCoin, { to: wren, coins: { heron: 999_999_999 } });
     expect(await as(gm, addCoin, { to: wren, coins: { heron: 1 } })).toMatchObject({ message: "Wren can't hold more than 999,999,999 heron." });
     expect(await as(sam, spendCoin, { from: wren, coins: { heron: 0 } })).toMatchObject({ message: AMOUNT });
@@ -240,7 +274,7 @@ describe('the log lines (approved words, plan dec-6-purse; the coin by its key u
     await as(gm, addCoin, { to: wren, coins: { heron: 30 } });
     await as(sam, giveCoin, { from: wren, to: stash, coins: { heron: 10 } });
     expect(await newestLine(sam)).toBe('Wren put 10 heron in the stash');
-    await as(tess, takeCoin, { from: from(stash), to: moss, coins: { heron: 10 } });
+    await as(tess, takeCoin, { from: stash, to: moss, coins: { heron: 10 } });
     expect(await newestLine(tess)).toBe('Moss took 10 heron from the stash');
     expect(await newestLine(gm)).toBe('Moss took 10 heron from the stash');
   });
@@ -253,7 +287,7 @@ describe('the log lines (approved words, plan dec-6-purse; the coin by its key u
     expect(await newestLine(gm)).toBe('Wren gave Moss 5 heron');
   });
 
-  it('the GM\'s take, the GM at the stash, and a take from a dead character, in the approved words', async () => {
+  it("the GM's take, the GM at the stash, and the GM's give from a character, in the approved words", async () => {
     await as(gm, addCoin, { to: wren, coins: { heron: 30 } });
     await as(gm, removeCoin, { from: wren, coins: { heron: 10 } });
     expect(await newestLine(sam)).toBe('Your GM took 10 heron from Wren');
@@ -261,10 +295,9 @@ describe('the log lines (approved words, plan dec-6-purse; the coin by its key u
     expect(await newestLine(tess)).toBe('Your GM put 20 heron in the stash');
     await as(gm, removeCoin, { from: stash, coins: { heron: 10 } });
     expect(await newestLine(tess)).toBe('Your GM took 10 heron from the stash');
-    world.tables.actors.find((a) => a.id === wren.actorId)!.status = 'dead';
-    await as(tess, takeCoin, { from: from(wren, true), to: moss, coins: { heron: 10 } });
-    expect(await newestLine(tess)).toBe('Moss took 10 heron from Wren');
-    expect(await newestLine(sam)).toBe('Moss took 10 heron from Wren');
+    await as(gm, giveCoin, { from: wren, to: moss, coins: { heron: 10 } });
+    expect(await newestLine(tess)).toBe('Your GM moved 10 heron from Wren to Moss.');
+    expect(await newestLine(sam)).toBe('Your GM moved 10 heron from Wren to Moss.');
   });
 
   // Purpose (#229, sb4-14): the GM reads "You" for her own coin lines that are not finds ("You gave Wren 40 heron",
@@ -276,7 +309,7 @@ describe('the log lines (approved words, plan dec-6-purse; the coin by its key u
     await as(gm, addCoin, { to: stash, coins: { heron: 20 } });
     expect(await newestLine(gm)).toBe('You put 20 heron in the stash');
     expect(await newestLine(tess)).toBe('Your GM put 20 heron in the stash');
-    await as(gm, takeCoin, { from: from(stash), to: moss, coins: { heron: 10 } });
+    await as(gm, takeCoin, { from: stash, to: moss, coins: { heron: 10 } });
     expect(await newestLine(gm)).toBe('You gave Moss 10 heron from the stash.');
     expect(await newestLine(tess)).toBe('Your GM gave Moss 10 heron from the stash.');
   });
@@ -297,8 +330,8 @@ describe('the app agrees with the database (review, 2026-11-13)', () => {
     expect(registry.can(sam, 'purse.give', giveCoin.target({ from: wren, to: moss, coins: { heron: 1 } }))).toBe(true);
     expect(registry.can(gm, 'purse.add', addCoin.target({ to: draft, coins: { heron: 1 } }))).toBe(false);
     expect(registry.can(gm, 'purse.remove', removeCoin.target({ from: draft, coins: { heron: 1 } }))).toBe(false);
-    expect(registry.can(gm, 'purse.take', takeCoin.target({ from: from(draft), to: moss, coins: { heron: 1 } }))).toBe(false);
-    expect(registry.can(sam, 'purse.take', takeCoin.target({ from: from(stash), to: { ...wren, approval: 'pending' }, coins: { heron: 1 } }))).toBe(false);
+    expect(registry.can(gm, 'purse.take', takeCoin.target({ from: draft, to: moss, coins: { heron: 1 } }))).toBe(false);
+    expect(registry.can(sam, 'purse.take', takeCoin.target({ from: stash, to: { ...wren, approval: 'pending' }, coins: { heron: 1 } }))).toBe(false);
     // Not even its own player spends from a draft or a waiting character's purse (the Fable check, 2026-11-13).
     expect(registry.can(sam, 'purse.spend', spendCoin.target({ from: draft, coins: { heron: 1 } }))).toBe(false);
   });
@@ -350,18 +383,18 @@ describe('the app agrees with the database (review, 2026-11-13)', () => {
     expect(coinsOf(wren)).toEqual({});
   });
 
-  // Purpose: a player's take from a dead character goes back while it is still dead, and not once it is back in play.
-  it('Undo of a take from a dead character: allowed while still dead, refused after', async () => {
+  // Purpose: a player's take from a dead character, made before #1871 ended them, is no longer that player's to undo
+  // (the purse is not theirs to read); the GM still puts it back. No command makes one now, so the GM's own take is
+  // rewritten as the player's, as an old log holds it.
+  it('Undo of an old take from a dead character: refused to the player who took, allowed to the GM', async () => {
     await as(gm, addCoin, { to: wren, coins: { heron: 12 } });
-    const wrenRow = world.tables.actors.find((a) => a.id === wren.actorId)!;
-    wrenRow.status = 'dead';
-    await as(tess, takeCoin, { from: from(wren, true), to: moss, coins: { heron: 4 } });
-    expect((await undo(tess, newestBy(tess))).ok).toBe(true);
-    expect([coinsOf(wren), coinsOf(moss)]).toEqual([{ heron: 12 }, {}]);
-    await as(tess, takeCoin, { from: from(wren, true), to: moss, coins: { heron: 4 } });
+    world.tables.actors.find((a) => a.id === wren.actorId)!.status = 'dead';
+    await as(gm, takeCoin, { from: wren, to: moss, coins: { heron: 4 } });
+    for (const line of world.tables.events.filter((e) => e.type === 'purse.take')) line.actor_user_id = tess.id;
     const take = newestBy(tess);
-    wrenRow.status = 'active';
     expect(await undo(tess, take)).toMatchObject({ ok: false, message: "That's changed since. Undo the later change first." });
     expect([coinsOf(wren), coinsOf(moss)]).toEqual([{ heron: 8 }, { heron: 4 }]);
+    expect((await undo(gm, take)).ok).toBe(true);
+    expect([coinsOf(wren), coinsOf(moss)]).toEqual([{ heron: 12 }, {}]);
   });
 });

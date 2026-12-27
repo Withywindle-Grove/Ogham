@@ -2,10 +2,9 @@
 // Every worked-out figure tappable wherever it appears (PR J; ruling bq-2, docs/design/rulings/m5b-builder-questions-
 // 2026-11-03.md), on the invented fixture pack scripts/fixtures/m5b-creation.fixture.json (the stalker's own skills
 // added here, as in sheetCombat.test.tsx). Every name and number is invented.
-//   The Player screen's skill pop-up has the full sheet's breakdown for the same skill, word for word.
 //   The Player screen's save pop-up has the full sheet's breakdown for the same save, word for word.
 //   Hit points keep their own tap on the Player screen (the damage pad), not a breakdown.
-//   At hand's weapon row opens the item's sheet; its Attack row opens the figure's breakdown (sq-4, plan m5b-players-screens-standard C).
+// A weapon's figures are itemPopUpPage.test.tsx's.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,7 +28,7 @@ beforeEach(() => {
   forgetFileLinks();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -93,21 +92,7 @@ function fenWorld(style: string) {
     classes: [{ classRef: 'mire-stalker', level: 1, xp: 0 }],
   });
   world.tables.members.find((m) => m.user_id === me && m.campaign_id === campaign)!.active_actor_id = tam;
-  return { campaign, tam };
 }
-
-/** A weapon in Tam's hand: the fixture's reed spear, as a line of the pack. */
-function spearInHand(campaign: string, tam: string) {
-  const spear = pack.items!.find((i) => i.id === 'reed-spear')!;
-  world.tables.inventory_lines.push({
-    id: 'line-reed-spear', campaign_id: campaign, actor_id: tam, location_id: null, library_entry_id: null, name: 'Reed spear', category: 'weapon',
-    weight_coin: 30, slots: 1, stack: 1, qty: 1, container_line_id: null, equipped: true, how_got: 'bought', cost: '', notes: '',
-    item_data: { slot: 'hand', weapon: spear.weapon, weaponTags: spear.weaponTags }, source_pack_id: null, source_entry_id: null,
-    charges_left: null, charges_hidden: false, charges_used: 0, spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false,
-    approval: 'approved', per_units: 1, version: 1, created_at: '2026-10-23T10:00:00Z',
-  });
-}
-
 
 /**
  * A pop-up's breakdown: its plain lines (the breakdown sheet's figure first, plan m5b-players-screens-standard B),
@@ -142,21 +127,6 @@ async function toSheet(user: User) {
 }
 
 describe('every worked-out figure tappable wherever it appears (bq-2)', () => {
-  it("the Player screen's skill pop-up has the full sheet's breakdown for the same skill", async () => {
-    // Purpose: a skill opens the same breakdown on the Player screen as on the full sheet (the rules, the class, the
-    // kindred, which counts), not only its odds.
-    fenWorld('descending-sum');
-    const user = await openPlayer();
-    const skills = within(await screen.findByRole('region', { name: 'Skills' }));
-    const hark = skills.getAllByRole('button').find((b) => b.querySelector('.list-row__title')?.textContent === 'Hark')!;
-    const playerLines = await readPopUp(user, hark, 'Hark');
-    await toSheet(user);
-    const sheetLines = await readPopUp(user, screen.getByRole('button', { name: /^Hark, .+ 5 or more on d6: where it comes from$/ }), 'Hark');
-    // More than the odds: the parts the number comes from.
-    expect(sheetLines.length).toBeGreaterThan(1);
-    expect(playerLines).toEqual(sheetLines);
-  });
-
   it("the Player screen's save pop-up has the full sheet's breakdown for the same save", async () => {
     // Purpose: a save opens the same sheet on the Player screen as on the full sheet: the figure, then "Modifiers" with
     // what really changes it (sv-2b; #784's review: the fixture's Spell ward is the kindred's +2 while Lore gives 0, so
@@ -185,48 +155,5 @@ describe('every worked-out figure tappable wherever it appears (bq-2)', () => {
     await user.click(await screen.findByRole('button', { name: /^Hit points 5 of 6/ }));
     expect(await screen.findByRole('dialog', { name: 'Hit points' })).toBeTruthy();
     expect(screen.getByLabelText('Current HP (max 6)')).toBeTruthy();
-  });
-
-  it("the weapon in hand's name opens its At hand pop-up, whose rolls show where the figure comes from", async () => {
-    // Purpose: sq-4 as the At hand pop-up keeps it (tfh-1, 2026-11-19; page M2, frame M2l): on the Player tab the weapon's
-    // name opens its pop-up, which holds the same rolls as the Attack view (as-1: the class at this level, the score's
-    // modifier, the weapon's die, each its own figure), agreeing with the block's roll lines; no Attack row to open.
-    const { campaign, tam } = fenWorld('ascending');
-    spearInHand(campaign, tam);
-    const user = await openPlayer();
-    // The weapon in hand is its own block above At hand (dec-13 C14).
-    const atHand = within(await screen.findByRole('region', { name: 'Weapon in hand' }));
-    await user.click(atHand.getByRole('button', { name: /^Reed spear/ }));
-    const card = await screen.findByRole('dialog', { name: 'Reed spear' });
-    const sheet = within(card);
-    expect(sheet.getByRole('button', { name: 'Hide from At hand' })).toBeTruthy();
-    expect(sheet.queryByRole('button', { name: /^Attack/ })).toBeNull();
-    const rows = Array.from(card.querySelectorAll('.breakdown__row')).map((r) => [r.querySelector('dt')!.textContent, r.querySelector('dd')!.textContent]);
-    expect(rows[0]).toEqual(['Mire Stalker, level 1', '+1']);
-    expect(rows).toContainEqual(['Reed spear', '1d6']);
-    // The block's roll lines are the rolls': the first to-hit line's sum, and the die (dec-13 C14).
-    const first = card.querySelector('.roll-row')!.textContent ?? '';
-    const sum = /^Roll 1d20(?: ([+−]) (\d+))? to hit/.exec(first);
-    expect(sum).not.toBeNull();
-    const rolls = [...document.querySelectorAll('.weapon-in-hand__roll')].map((r) => r.textContent);
-    expect(rolls).toEqual([`d20 ${sum![2] ? `${sum![1] === '−' ? '−' : '+'}${sum![2]}` : '+0'} to hit`, 'd6 damage']);
-  });
-
-  it("At hand's Attack opens the Attack sheet with the same parts and their sources and the rules, and no fight rules line", async () => {
-    // Purpose: ah-1 as reordered by as-1: Attack is a sheet until M6, holding every to-hit and damage part with its own
-    // figure (the class at this level, the score, the weapon's die); it ends with its rows, with no line that rolling
-    // comes later (tfw-3, 2026-11-19).
-    const { campaign, tam } = fenWorld('ascending');
-    spearInHand(campaign, tam);
-    const user = await openPlayer();
-    const atHand = within(await screen.findByRole('region', { name: 'Weapon in hand' }));
-    await user.click(atHand.getByRole('button', { name: 'Attack with Reed spear' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Reed spear' });
-    const rows = Array.from(sheet.querySelectorAll('.breakdown__row')).map((r) => [r.querySelector('dt')!.textContent, r.querySelector('dd')!.textContent]);
-    expect(rows[0]).toEqual(['Mire Stalker, level 1', '+1']);
-    expect(rows).toContainEqual(['Reed spear', '1d6']);
-    expect(within(sheet).queryByText(/fight rules/)).toBeNull();
-    // A weapon without modes spends nothing here: no Fire one.
-    expect(within(sheet).queryByRole('button', { name: /one, .* left after/ })).toBeNull();
   });
 });

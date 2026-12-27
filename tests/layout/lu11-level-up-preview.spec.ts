@@ -1,7 +1,7 @@
 // LU11 (#833; the level-up loop, Seam 4; frames 75-E1, 75-E2, 75-E3, 75-RA and 75-P2 of
 // docs/design/mockups/december/75-level-up-loop-sitting-a.html, approved 2026-12-08): the level-up preview, a whole-screen
-// sheet opened from the level notice's Level up (`layout.html?as=player&p1=1&levelUp=preview|previewset|previewmessy`,
-// src/testing/layoutHarness.tsx). Tablet 1180 × 820, the PC 1440 × 900 and a phone 375 × 812, light and dark;
+// sheet opened from the new Player tab's level tile (page 99, 99-P26;
+// `layout.html?as=player&new=player&p1=1&levelUp=preview|previewset|previewmessy`, src/testing/layoutHarness.tsx). Tablet 1180 × 820, the PC 1440 × 900 and a phone 375 × 812, light and dark;
 // `previewmessy`: a long-named ability and 12 What changes rows.
 // It saves pictures in test-results/layout-screens for sitting C to set beside the frames; not compared pixel by pixel.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -18,26 +18,16 @@ const SIZES = [
 
 const shot = (width: number) => (width === 375 ? '375' : String(width));
 
-/** Opens the Player tab with the level notice, its pop-up, then Level up: the preview's sheet. */
+/** Opens the new Player tab, then its gold level tile (99-P26; #1842): the preview's sheet. */
 async function openPreview(page: Page, width: number, height: number, scheme: Scheme, flag: string): Promise<Locator> {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.setViewportSize({ width, height });
-  await page.goto(`/layout.html?as=player&p1=1&levelUp=${flag}`);
+  await page.goto(`/layout.html?as=player&new=player&p1=1&levelUp=${flag}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.locator('.player-level')).toBeVisible();
+  const tile = page.locator('.player-page .level-tile');
+  await expect(tile).toContainText('Level up');
   await page.evaluate(() => document.fonts.ready);
-  // Where the notices open: the box on a phone, the bar's Notices on a tablet and a PC (as buttonGroup1121a.spec.ts).
-  const box = page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
-  await expect(box).toBeVisible();
-  if (((await box.textContent()) ?? '').includes('Ready for level 4')) {
-    await box.click();
-  } else {
-    await box.click();
-    const sheet = page.getByRole('dialog', { name: 'Notices' });
-    for (let i = 0; i < 10 && !(await sheet.getByText('Ready for level 4', { exact: true }).isVisible()); i++) await sheet.getByRole('button', { name: 'Next' }).click();
-    await sheet.getByRole('button', { name: 'Level up', exact: true }).click();
-  }
-  await page.getByRole('dialog', { name: 'Ready for level 4' }).getByRole('button', { name: 'Level up' }).click();
+  await tile.click();
   const sheet = page.getByRole('dialog', { name: /reaches level 4/ });
   await expect(sheet).toBeVisible();
   return sheet;

@@ -1,0 +1,81 @@
+/* The one pop-up of a thing (ThingPopUp.tsx; #1836; page 99, 99-P18 to P21; page 100, 100-P26). Tokens only. */
+.thing-popup__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.thing-popup__icon--spell {
+  color: var(--info);
+}
+
+.thing-popup__icon--power {
+  color: var(--light-glow);
+}
+
+.thing-popup__icon--weapon {
+  color: var(--ink);
+}
+
+/* What is left now, and an item's own button at the right of it (100-P26); too little room, and the button goes under
+   the words, still at the right. */
+.thing-popup__now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.thing-popup__left {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* A long word on a button wraps rather than push the pop-up wider. */
+.thing-popup__foot .stacked-button {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.thing-popup__foot .stacked-button > svg {
+  flex: none;
+}
+
+/* Under the places, equal parts of the whole width (100-P5). */
+.thing-popup__foot--whole > .stacked-group {
+  inline-size: 100%;
+}
+
+/* Alter condition beside the group: a third each (100-P9). The group has two thirds, its own gap in them. */
+.dialog__actions.thing-popup__foot--whole:has(> .stacked-button + .stacked-group) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc((200% - var(--gap)) / 3);
+  justify-content: stretch;
+  justify-items: stretch;
+  gap: var(--gap);
+}
+
+.thing-popup__foot--whole .stacked-button {
+  min-block-size: calc(var(--tap) + var(--space-3));
+  font-size: var(--text-16);
+}
+
+/* A phone: the foot's buttons share the whole width (99-Q10). */
+@media (max-width: 599px) {
+  .thing-popup__foot > .stacked-group {
+    inline-size: 100%;
+  }
+
+  /* Alter condition has a line of its own over the others (100-Q5), also where the pop-up's own rule stacks a foot. */
+  .dialog__actions.thing-popup__foot--whole:has(> .stacked-button + .stacked-group) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dialog__actions.thing-popup__foot--whole > .stacked-button + .stacked-group {
+    grid-auto-flow: column;
+  }
+}

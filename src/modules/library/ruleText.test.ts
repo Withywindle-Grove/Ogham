@@ -62,6 +62,24 @@ describe('the reader (pf-18a, one reader)', () => {
     });
   });
 
+  // Purpose (#1292): a heading marked as a sub-heading is read as one; false is a heading; another value is named and
+  // the heading kept.
+  it('reads a sub-heading', () => {
+    expect(readRuleText({ blocks: [{ h: 'Reeds', sub: true }, { h: 'Fen', sub: false }] })).toEqual({
+      value: {
+        blocks: [
+          { kind: 'h', text: 'Reeds', sub: true },
+          { kind: 'h', text: 'Fen' },
+        ],
+      },
+      leftOut: [],
+    });
+    const odd = readRuleText({ blocks: [{ h: 'Reeds', sub: 'yes' }] });
+    expect(odd.value).toEqual({ blocks: [{ kind: 'h', text: 'Reeds' }] });
+    expect(odd.leftOut).toHaveLength(1);
+    expect(odd.leftOut[0]).toContain('sub');
+  });
+
   // Purpose: a plain string stays exactly the string it was, marks and spaces included; no text (absent or null, as
   // before this reader) reads as none with nothing said; no blocks reads as none too.
   it('keeps a plain string as it is, and reads no text, null and no blocks as none', () => {

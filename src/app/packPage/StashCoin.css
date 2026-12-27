@@ -1,0 +1,17 @@
+/* Take under the stash's coin (#1881; page 100, 100-P19, Q19): at the right, on a phone the whole width. Tokens only. */
+.stash-coin__take {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.stash-coin__take > .button-primary {
+  min-block-size: var(--tap-hp);
+  min-inline-size: calc(var(--space-8) * 3);
+  font-size: var(--text-20);
+}
+
+@media (max-width: 699px) {
+  .stash-coin__take > .button-primary {
+    flex: 1;
+  }
+}

@@ -36,7 +36,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -107,7 +107,9 @@ async function openSheet(name: 'Equipment rules' | 'Equipment lists'): Promise<U
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await openTab(user, 'Pack');
   await screen.findByRole('heading', { name: 'Wren’s pack' });
-  await user.click(await screen.findByRole('button', { name }));
+  await user.click(await screen.findByRole('button', { name: 'Equipment' }));
+  const opens = within(await screen.findByRole('group', { name: 'Equipment' }));
+  await user.click(opens.getByRole('button', { name: name === 'Equipment rules' ? 'Rules' : 'Lists' }));
   await screen.findByRole('dialog', { name });
   return user;
 }

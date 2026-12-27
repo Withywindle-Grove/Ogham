@@ -57,7 +57,7 @@ describe('#1133 group c: icons left of the words (rule 3)', () => {
 
   // Purpose: the patron pop-up's way back draws the back icon; Choose a patron has none that fits (R3-14).
   it('the patron pop-up: Back to the class step draws the back icon; Choose a patron none', () => {
-    render(<PatronFirstDialog className="Bog Warden" classStep="Class" onBack={noop} onChoose={noop} />);
+    render(<PatronFirstDialog className="Bog Warden" said="patron"classStep="Class" onBack={noop} onChoose={noop} />);
     expect(hasIcon(screen.getByRole('button', { name: 'Back to Class' }))).toBe(true);
     expect(hasIcon(screen.getByRole('button', { name: 'Choose a patron' }))).toBe(false);
   });

@@ -7,6 +7,7 @@ import { byOptionKeyOn, entryOptionSpec, mergeOver, optionSpecOn, requiresOf, sp
 import type { PackEntry } from './packFile.ts';
 import { oldIdsByEntry } from './renamedChoices.ts';
 import { sourceWords } from './sourceTitles.ts';
+import { plainLinks, plainTrimmed } from './linkMarks.ts';
 
 export interface OptionalRule {
   id: string;
@@ -95,7 +96,7 @@ export function readOptions(entries: PackEntry[]): OptionalRule[] {
         .map((choice) => ({
           id: String(choice.id ?? ''),
           name: String(choice.name ?? choice.id ?? ''),
-          notes: String(choice.notes ?? ''),
+          notes: plainLinks(String(choice.notes ?? '')),
           ...(typeof choice.short === 'string' && choice.short.trim() ? { short: choice.short.trim() } : {}),
         }))
         .filter((choice) => choice.id);
@@ -115,7 +116,7 @@ export function readOptions(entries: PackEntry[]): OptionalRule[] {
           choices,
           defaultChoice: choices.some((c) => c.id === declared) ? declared : fallback,
           changeLater: later === 'warn' ? 'warn' : later === 'never' || later === 'lock' ? 'lock' : 'allow',
-          notes: String(data.notes ?? ''),
+          notes: plainLinks(String(data.notes ?? '')),
           category: typeof data.category === 'string' ? data.category : '',
           source: sourceWords(data.source),
           ruleKey: typeof data.ruleKey === 'string' ? data.ruleKey.trim() : '',
@@ -140,7 +141,7 @@ export function readPresets(entries: readonly PackEntry[]): OptionPreset[] {
       const id = typeof preset.id === 'string' ? preset.id.trim() : '';
       if (!id || out.some((p) => p.id === id)) continue;
       const name = typeof preset.name === 'string' && preset.name.trim() ? preset.name.trim() : id;
-      out.push({ id, name, notes: typeof preset.notes === 'string' ? preset.notes.trim() : '' });
+      out.push({ id, name, notes: plainTrimmed(preset.notes) });
     }
   }
   return out;

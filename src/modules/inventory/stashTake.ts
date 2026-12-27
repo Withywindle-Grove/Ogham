@@ -1,9 +1,6 @@
-// Take from the party stash (K12, built on K28's words; pk-2, pk-3; mockup pack/08 frame PK4b, approved 2026-11-14,
-// ap-6). Take is today's inventory.move to the taker, landing loose (pk-2); its Undo is the latest inventory.move's, as
-// for any move. Words only, so the screen and its tests say the same:
-//   the toast, in the log line's words with what it did to the taker's load: "Wren took Silver ewer. Load 413 of 1,200
-//   coins’ weight."; over the limit the taker is told, never blocked: "Over the limit: 1,263 of 1,200." under it;
-//   a stack's sheet: the accent naming the amount ("Take 2 torches") and its refusals under the row.
+// A take from the Party Stash in words (K12, pk-2; pack/08 frame PK4b, approved 2026-11-14): the toast, in the log line's
+// words with what it did to the taker's load ("Wren took Silver ewer. Load 413 of 1,200 coins’ weight."); over the limit
+// the taker is told, never blocked ("Over the limit: 1,263 of 1,200.").
 import type { CarriedLoad } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
 import { countWords, shownName } from './packView.ts';
@@ -42,30 +39,10 @@ export function takeToast(taker: string, line: Pick<InventoryLine, 'name' | 'det
   return { text: said ? `${text} ${said}` : text, warning: null };
 }
 
-/** How many a stack's box asks for: a whole number from 1 to what the stash has, or null. */
+/** How many a stack's box asks for (Give's too): a whole number from 1 to what there is, or null. */
 export function readTake(typed: string, has: number): number | null {
   const text = typed.trim();
   if (!/^\d+$/.test(text)) return null;
   const n = Number(text);
   return n >= 1 && n <= has ? n : null;
 }
-
-/** The stack sheet's accent, naming the amount (as coin's does, pu-5): "Take 2 torches", "Take 1 torch"; "Take" before a count. */
-export function takeLabel(line: Pick<InventoryLine, 'name' | 'details'>, typed: string, has: number): string {
-  const n = readTake(typed, has);
-  if (n === null) return 'Take';
-  if (n > 1) return `Take ${countWords(line, n)}`;
-  const one = typeof line.details.unitName === 'string' && line.details.unitName.trim() ? line.details.unitName.trim() : null;
-  return one ? `Take 1 ${one}` : `Take ${shownName(line.name)} ×1`;
-}
-
-/** Why the box can't be taken, said under the row (the button stays a button): too many, or not a count. */
-export function takeRefusal(typed: string, has: number): string | null {
-  if (readTake(typed, has) !== null) return null;
-  const text = typed.trim();
-  if (/^\d+$/.test(text) && Number(text) > has) return `The stash has ${num(has)}.`;
-  return 'Say how many: a whole number, 1 or more.';
-}
-
-/** A row is a stack the sheet asks about when it holds more than one; a single thing is taken at once (pk-3). */
-export const asksHowMany = (line: Pick<InventoryLine, 'qty'>) => line.qty > 1;

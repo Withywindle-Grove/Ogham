@@ -3,7 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Value } from '../modules/library/expression.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
-import { asItem, equipCheckWith, type EquipContext } from './EquipWarning.tsx';
+import { workOutAc } from '../modules/characters/play.ts';
+import { blankMake, checkMake, madeEdits, type MakeValues } from '../modules/inventory/makeItem.ts';
+import { arrivingMarks, NO_OWN_EFFECTS, type OwnEffects } from '../modules/inventory/thingConditions.ts';
+import { asItem, equipCheckWith, wornGearOf, type EquipContext } from './EquipWarning.tsx';
 
 const items: Record<string, Value> = {
   'quilted-coat': { id: 'quilted-coat', name: 'Quilted coat', slot: 'armour', armourType: 'quilted' },
@@ -46,6 +49,55 @@ describe('equip checks on magic armour with a base to choose', () => {
   // Purpose: without the setting's items (no context lookup), the line is read as before: "chosen" passes.
   it('asItem without a lookup leaves the line as it is', () => {
     expect(asItem(mistMail('iron-scale'))).not.toHaveProperty('chosenBase');
+  });
+});
+
+describe('made armour on its wearer (#2229)', () => {
+  const ac = (details: Record<string, unknown>) => {
+    const coat = { id: 'line-1', name: 'Reed coat', version: 1, equipped: true, details } as unknown as InventoryLine;
+    return workOutAc({ rulesSets: [{ attack: { style: 'ascending', unarmouredAC: 10 } }], chosenStyle: null, worn: wornGearOf([coat], null), filled: {}, abilityName: (k) => k }).value;
+  };
+  const formOf = (over: Partial<MakeValues>) => {
+    const made = checkMake({ ...blankMake('Reed coat'), type: 'armour', ...over }, { mode: 'coin', denominations: [], ascending: true, categories: new Map(), named: [] });
+    if (!made.ok) throw new Error(made.problem);
+    return made;
+  };
+
+  // Purpose: armour made on the form, with no modifier, gives its armour class to its wearer; made with no figure, it
+  // changes nothing.
+  it('gives the armour class typed on the form', () => {
+    expect(ac(formOf({ armourClass: '13' }).item.details!)).toBe(13);
+    expect(ac(formOf({}).item.details!)).toBe(10);
+  });
+
+  // Purpose: armour made before this keeps the figures it gave (none) until the GM's Edit saves it, and counts from then on.
+  it('leaves armour made before as it was, until the GM edits it', () => {
+    const before = { armour: { aac: 13 } };
+    expect(ac(before)).toBe(10);
+    expect(ac(madeEdits({ weightCoin: 1, slots: null, details: before }, formOf({ armourClass: '13' }), { mode: 'coin' }).details!)).toBe(13);
+  });
+});
+
+describe('a person’s own modifier on worn gear (#2229)', () => {
+  // Purpose: made armour counts for armour class once it is worn, and its modifier with it, by both names; a worn or held
+  // thing that is no armour counts for its modifier alone; one with another effect does not. Fails if only stored.
+  it('changes armour class, of made armour and of any worn thing', () => {
+    const worn = (effects: Partial<OwnEffects>, over: Partial<MakeValues>) => {
+      const modifiers = [{ kind: 'custom' as const, name: 'Keen', words: '', effects: { ...NO_OWN_EFFECTS, ...effects } }];
+      const made = checkMake({ ...blankMake(), ...over, modifiers }, { mode: 'coin', denominations: [], ascending: over.armourClass !== '6', categories: new Map(), named: [] });
+      if (!made.ok) throw new Error(made.problem);
+      return { ...made.item, id: made.item.name, version: 1, equipped: true, conditions: arrivingMarks(made.item.details!) } as unknown as InventoryLine;
+    };
+    const ac = (lines: InventoryLine[], style = 'ascending') =>
+      workOutAc({ rulesSets: [{ attack: { style, unarmouredAC: 10 } }], chosenStyle: null, worn: wornGearOf(lines, null), filled: {}, abilityName: (k) => k });
+    const coat = worn({ ac: 2 }, { name: 'Reed coat', type: 'armour', armourClass: '13' });
+    expect(ac([coat])).toMatchObject({ value: 15, lines: ['Reed coat: 13', 'Reed coat, Keen: +2'] });
+    const withRing = ac([coat, worn({ ac: 1 }, { name: 'Bone ring' })]);
+    expect(withRing.value).toBe(16);
+    expect(withRing.lines).toContain('Bone ring, Keen: +1');
+    expect(ac([coat, worn({ attack: 5 }, { name: 'Bone ring' })]).value).toBe(15);
+    // Where a low armour class is the good one, a plus still helps its wearer.
+    expect(ac([worn({ ac: 2 }, { name: 'Reed coat', type: 'armour', armourClass: '6' })], 'descending').value).toBe(4);
   });
 });
 

@@ -1,5 +1,5 @@
 // Row H3 of docs/plans/test-feedback-2026-11-19.md (item 29; fb-6 of 20 Nov): the Player tab on a landscape tablet or a
-// desktop window. Two checks:
+// desktop window, on the new page (`new=player`; page 99, 99-P1, approved 2026-12-22). Three checks:
 // 1. From mpa2 (#1168, ruling mpd-1) the left rail is gone: the ≡ Menu bar opens a drawer with the tabs. Item 29's aim
 //    is kept: the drawer does not scroll at these sizes, and every row in it is on screen and is what a tap at its
 //    centre lands on.
@@ -13,6 +13,9 @@ import { allOf } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 const P1_CAMPAIGN = /The Storm Lantern Road/;
+/** The new page's two columns (page 99): the play column at the left, and the right one. */
+const LEFT = '.player-page__columns > .player-page__column:first-child';
+const RIGHT = '.player-page__columns > .player-page__column:last-child';
 
 /** Opens the P1-like character (Brannoch Fenward, with his class's figures) at a size, at a text size. */
 async function openPlayer(page: Page, size: { width: number; height: number }, larger: boolean) {
@@ -20,9 +23,9 @@ async function openPlayer(page: Page, size: { width: number; height: number }, l
   await page.addInitScript((big) => {
     if (big) localStorage.setItem('grimoire.textSize', 'larger');
   }, larger);
-  await page.goto('/layout.html?as=player&p1=1');
+  await page.goto('/layout.html?as=player&new=player&new=pack&p1=1');
   await page.getByRole('button', { name: P1_CAMPAIGN }).click();
-  await expect(page.locator('.player-level')).toBeVisible();
+  await expect(page.locator('.player-page__level .level-tile')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('.top-row--menu-bar')).toBeVisible();
 }
@@ -68,8 +71,8 @@ for (const size of COLUMN_SIZES) {
   // The play column is as tall as what is in it: no scroll of its own and no stuck place, so nothing clips its boxes.
   test(`the play column neither scrolls inside itself nor sticks (${size.name}, ${size.width}×${size.height})`, async ({ page }) => {
     await openPlayer(page, size, size.larger);
-    await expect(page.locator('.player__pane--play .hp-box')).toBeVisible();
-    const style = await page.locator('.player--wide > .player__pane--play').evaluate((el) => {
+    await expect(page.locator(`${LEFT} .hp-box`)).toBeVisible();
+    const style = await page.locator(LEFT).evaluate((el) => {
       const s = getComputedStyle(el);
       return { position: s.position, overflowY: s.overflowY, maxHeight: s.maxHeight, whole: el.scrollHeight <= el.clientHeight + 1 };
     });
@@ -80,8 +83,8 @@ for (const size of COLUMN_SIZES) {
 // A wheel over the play column on a short window moves the page, and both columns go up together.
 test('a wheel over the play column scrolls the page and both columns (short-window, 1024×500)', async ({ page }) => {
   await openPlayer(page, { width: 1024, height: 500 }, true);
-  const left = page.locator('.player--wide > .player__pane--play');
-  const right = page.locator('.player--wide > .player__right');
+  const left = page.locator(LEFT);
+  const right = page.locator(RIGHT);
   const leftBefore = (await left.boundingBox())!;
   const rightBefore = (await right.boundingBox())!;
   await page.mouse.move(leftBefore.x + leftBefore.width / 2, 300);
@@ -91,14 +94,14 @@ test('a wheel over the play column scrolls the page and both columns (short-wind
   // columns' places in the same frame.
   const settled = () =>
     page.evaluate(
-      () =>
+      (columns) =>
         new Promise<{ moved: number; left: number; right: number }>((done) => {
           let last = -1;
           const look = () => {
             const y = window.scrollY;
             if (y === last) {
               const top = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().top;
-              done({ moved: y, left: top('.player--wide > .player__pane--play'), right: top('.player--wide > .player__right') });
+              done({ moved: y, left: top(columns.left), right: top(columns.right) });
               return;
             }
             last = y;
@@ -106,6 +109,7 @@ test('a wheel over the play column scrolls the page and both columns (short-wind
           };
           look();
         }),
+      { left: LEFT, right: RIGHT },
     );
   const after = await settled();
   expect(Math.abs(leftBefore.y - after.left - after.moved)).toBeLessThanOrEqual(1);
@@ -120,11 +124,11 @@ test('sideways, a tab change opens the new tab at the top of the page (1180×600
   await page.evaluate(() => window.scrollTo(0, 300));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await openTab(page, 'Pack');
-  await expect(page.getByRole('group', { name: 'Pack at a glance' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Worn and in hand' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await page.evaluate(() => window.scrollTo(0, 200));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await openTab(page, 'Player');
-  await expect(page.locator('.player__pane--play .hp-box')).toBeVisible();
+  await expect(page.locator(`${LEFT} .hp-box`)).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });

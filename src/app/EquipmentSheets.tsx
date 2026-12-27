@@ -9,7 +9,7 @@
 //     a J2 group, then one book table a type with the columns its items carry (`equipmentLists`); a row opens the
 //     item's entry to read, with no Move to. "You have N" where the character has it.
 //   - Its picking variant (`onPick`; MG-2, #1032, 85-D1's "Copy from an item in the lists"): the same lists, titled
-//     "Copy from an item in the lists"; a row's tap hands its item back to the make sheet in place of opening it.
+//     "Copy from an item in the lists"; a row's tap hands its item back to Custom item in place of opening it.
 import { useId, useMemo, useState } from 'react';
 import { countOf, packChoices } from '../modules/inventory/addItemTable.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';

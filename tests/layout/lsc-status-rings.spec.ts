@@ -1,13 +1,13 @@
 // LSC-1 (#1321; spec docs/specs/light-speed-charge.md, "The status rings (lsc-7)", seam 3): the status row's rings line
 // up at the top, against page 91's frames 91-P, 91-Pd, 91-P1024, 91-P1024d, 91-PP, 91-PPd
 // (docs/design/mockups/december/91-light-speed-charge-sitting-a.html, approved 2026-12-17), on the P1 test character's
-// head (`layout.html?as=player&p1=1`). Since SB25 (gms-1; #1797; page 97, frame 97-G76) the rings are 84 px with no
+// head on the new Player tab (page 99; `layout.html?as=player&new=player&p1=1`). Since SB25 (gms-1; #1797; page 97, frame 97-G76) the rings are 84 px with no
 // names, and the GM's + ends the row. Purposes, each a test below, at 1180 × 820, 1024 × 768 and 375 × 812, light and
 // dark:
 //   1. 97-G76 (97-Q40 on a phone), for a player: the rings alone, 84 px, every top on one line (within 1 px), no +; on a
 //      phone three to a line.
-//   2. 97-G76 (97-H60), for the GM: the same rings and the + at the row's end, on the last ring's line: 78 px and all 16 px
-//      apart, on a phone 52 px and 8 px apart (#1952).
+//   2. 97-G76 (97-H60), for the GM: the same rings and the + at the row's end, on the last ring's line: 78 px and all 12 px
+//      apart (99-P1, 99-G1; 16 px on the page before), on a phone 52 px and 8 px apart (#1952).
 //   3. The crowded head (`p1=messy`, nine statuses; 97-H61): four rings and "+5", on a phone on two lines; "+N" and the +
 //      stand on the middle of the last line.
 //   4. A caster whose coat stops the casting (`p1=spells&nocast=1`): the casting ring leads, 84 px, its words spoken only.
@@ -27,7 +27,7 @@ const SCHEMES = ['light', 'dark'] as const;
 const shot = (name: string) => `test-results/layout-screens/${name}.png`;
 
 async function openHead(page: Page, head: string) {
-  await page.goto(`/layout.html?as=player&p1=${head}`);
+  await page.goto(`/layout.html?as=player&new=player&p1=${head}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.locator('.player-head .status-ring').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -35,7 +35,7 @@ async function openHead(page: Page, head: string) {
 
 /** The GM's view of the same head: the character's circle on the Scene opens it (gms-2). */
 async function openGmHead(page: Page, head: string) {
-  await page.goto(`/layout.html?as=gm&p1=${head}`);
+  await page.goto(`/layout.html?as=gm&new=player&p1=${head}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await page.getByRole('button', { name: /^Brannoch Fenward.*Open their character$/ }).first().click();
   await expect(page.locator('.player-head .status-ring-add')).toBeVisible();
@@ -78,8 +78,9 @@ for (const size of SIZES) {
         const marks = await boxesOf(page, '.status-ring__mark');
         expect(marks).toHaveLength(3);
         const add = (await boxesOf(page, '.status-ring-add'))[0]!;
-        // 97-G76's sizes; a phone's smaller + and closer rings keep the four on its one line (97-H60).
-        const [across, apart] = size.name === 'phone' ? [52, 8] : [78, 16];
+        // 97-G76's sizes, 12 px apart as page 99 draws them; a phone's smaller + and closer rings keep the four on its one
+        // line (97-H60).
+        const [across, apart] = size.name === 'phone' ? [52, 8] : [78, 12];
         expect([Math.round(add.width), Math.round(add.height)]).toEqual([across, across]);
         expect(add.right).toBeLessThanOrEqual(size.width);
         const last = marks[marks.length - 1]!;

@@ -1,0 +1,3 @@
+- 2026-12-25 — [items] Two conditions that halve a thing's damage halve it once, not twice; of two least damages the higher counts — reading (Claude, #1878) of "Several add up" in `specs/pack-tab.md`, PKT6; for Francis's check at the loop's end
+- 2026-12-25 — [items] The damage is worked out in this order: add everything, halve and round up, then the least — reading (Claude, #1878): "No damage goes under `minDamage`" holds only when the least comes last
+- 2026-12-25 — [items] A condition on ammunition does not change the figures of the weapon that fires it — reading (Claude, #1878): the spec speaks of the thing's own figures, and ammunition has none; for Francis's check at the loop's end

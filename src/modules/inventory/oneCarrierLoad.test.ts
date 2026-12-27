@@ -1,6 +1,6 @@
 // The guard (spec carrier-load, seam 2; ca-5): no screen works out a carrier's load itself. The inventory module is the
 // one place that sums a load (`carrierLoad`, C-D1); `carriedLoad` is its inner rule, called only inside the module and
-// by the gallery's two specimen pages, which draw fixed loads, not a carrier's (C-D3). Read from the source with the
+// by the gallery's one specimen page, which draws fixed loads, not a carrier's (C-D3). Read from the source with the
 // TypeScript parser, so a comment can't trip it and a renamed import can't slip past.
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
 
 const MODULE = '/src/modules/inventory/';
-const SPECIMENS = ['/src/gallery/PackLoadSpecimens.tsx', '/src/gallery/PackStandardSpecimens.tsx'];
+const SPECIMENS = ['/src/gallery/PackLoadSpecimens.tsx'];
 
 /** Whether an identifier named `name` appears anywhere under `node` (a property, a variable, a destructured field). */
 function mentions(node: ts.Node, name: string): boolean {
@@ -41,7 +41,7 @@ const sources = Object.keys(import.meta.glob(['/src/**/*.{ts,tsx}', '!/src/**/*.
 
 describe('one carried load (seam 2, ca-5)', () => {
   // Purpose: every screen asks the inventory module for a carrier's load; none sums one or picks the lines that count.
-  it('no file outside the inventory module works out a load, and only the two specimen pages call carriedLoad', () => {
+  it('no file outside the inventory module works out a load, and only the specimen page calls carriedLoad', () => {
     expect(sources.length).toBeGreaterThan(100);
     expect(sources.flatMap(([path, text]) => loadsOutsideTheModule(path, text))).toEqual([]);
   });
@@ -60,8 +60,8 @@ describe('one carried load (seam 2, ca-5)', () => {
     expect(loadsOutsideTheModule('/src/app/Planted.tsx', planted)).toEqual(['/src/app/Planted.tsx:1 filters lines by approval and isSeparate']);
   });
 
-  // Purpose: the module itself, the gallery's specimens, a comment and an unrelated filter stay allowed.
-  it('leaves the module, the two specimen pages, comments and other filters alone', () => {
+  // Purpose: the module itself, the gallery's specimen page, a comment and an unrelated filter stay allowed.
+  it('leaves the module, the specimen page, comments and other filters alone', () => {
     const call = "import { carriedLoad } from './encumbrance.ts';\nexport const load = carriedLoad([], rules, 'slot');\n";
     expect(loadsOutsideTheModule('/src/modules/inventory/Planted.ts', call)).toEqual([]);
     expect(loadsOutsideTheModule('/src/gallery/PackLoadSpecimens.tsx', call)).toEqual([]);

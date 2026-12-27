@@ -289,14 +289,16 @@ test.describe('a sub screen at a tablet (1180×820)', () => {
   test.use({ viewport: { width: 1180, height: 820 } });
 
   test('9. with no expedition, the GM’s stash keeps its top row as on main: the empty slot under it pads 8 px', async ({ page }) => {
-    // The stash's own top row (‹ Players) is not the Menu bar, so it stays as on main (PR 1182 delta review 4).
-    await page.goto('/layout.html?as=gm');
+    // Whose pack's own top row (‹ Players) is not the Menu bar, so it stays as on main (PR 1182 delta review 4). The
+    // stash stands over that page as a pop-up (#1881).
+    await page.goto('/layout.html?as=gm&new=pack');
     await page.getByRole('button', { name: /The Drowned Marches/ }).click();
     await bar(page).getByRole('button', { name: 'Menu' }).click();
     await drawerOf(page).getByRole('region', { name: 'Sections' }).getByRole('button', { name: /^Players/ }).click();
     await expect(drawerOf(page)).toBeHidden();
     await page.getByRole('button', { name: 'Inventory' }).click();
-    await expect(page.getByRole('button', { name: /Silver ewer/ })).toBeVisible();
+    await page.getByRole('group', { name: 'Whose pack' }).getByRole('button', { name: 'Party Stash' }).click();
+    await expect(page.getByRole('dialog', { name: 'Party Stash' }).getByRole('button', { name: /^Silver ewer/ })).toBeVisible();
     await expect(page.locator('.top-row__below .time-strip')).toHaveCount(0);
     expect(await emptySlot(page)).toEqual({ shown: true, height: 8 });
   });

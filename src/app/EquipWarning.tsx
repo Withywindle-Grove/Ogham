@@ -3,7 +3,7 @@
 // pop-up), then the setting's equip hooks; any warnings pop up with "Do it anyway" (logged as an override), the
 // hook's one-tap offer (swap, or stow what's in the way), and "Keep things as they are".
 import { useEffect, useMemo, useState } from 'react';
-import { loadCharacterSheet, type SheetCharacter } from '../core/characterSheet.ts';
+import { loadCharacterSheet } from '../core/characterSheet.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Value } from '../modules/library/expression.ts';
 import { blockWords, castingStatus, castingStoppedBy, equipBlocksApart, equipWarnings, type CastingStop, type EquipBlock, type EquipWarning } from '../modules/inventory/equipWarnings.ts';
@@ -12,8 +12,10 @@ import { StatusSymbol } from '../ui/parts.tsx';
 import { StatusRing } from '../ui/StatusRing.tsx';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { baseArmourChoices, wornForAc, type WornGear } from '../modules/characters/play.ts';
+import { effectsOnThing, thingConditionsOf } from '../modules/inventory/thingConditions.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { lineInPlay } from './lineInPlay.ts';
+import type { EquipSheet } from './storedPack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { scoresOf } from './fromSetting.ts';
 import { raceDataAsPlayed } from '../modules/characters/creation.ts';
@@ -74,12 +76,6 @@ export function weaponRulesIn(setting: Pick<CampaignSetting, 'rulesSets'>): Valu
   return rules.length > 0 ? rules : null;
 }
 
-/**
- * What the equip checks read of a character's sheet: the sheet (`loadCharacterSheet`), or a character of a player's own
- * screen (`MyCharacter`, from the campaign store's host, perf P3f), which carries the same six from the same row.
- */
-export type EquipSheet = Pick<SheetCharacter, 'name' | 'level' | 'fields' | 'creation' | 'classRef' | 'raceRef'>;
-
 /** Reads what equip checks need for one character; null when the setting or the sheet can't be read. */
 export async function loadEquipContext(db: Db, userId: string, campaignId: string, actorId: string, storedPlay?: CharacterPlay, storedSheet?: EquipSheet | null): Promise<EquipContext | null> {
   // `storedPlay`, `storedSheet`: the play row (perf P3b) and the sheet (the Player tab's, perf P4; on a player's other
@@ -131,6 +127,9 @@ export function equipCheckWith(context: EquipContext | null, line: EquipLine, li
   // Class rules are checked above; a hook repeating them (allows(…)) would only say it again.
   return { blocked, blocks, stopsCasting, warnings: found.warnings.filter((w) => !hookUsesAllows(context.hooks, w.id)), skipped: found.skipped, equipped };
 }
+
+/** Whether a thing may go on without a question: the class may use it, and the setting warns of nothing (Add item, #1883). */
+export const goesOnUnasked = (check: EquipCheck): boolean => check.blocked.length === 0 && check.warnings.length === 0;
 
 const hookUsesAllows = (hooks: readonly Record<string, unknown>[], id: string) =>
   hooks.some((h) => String(h.id ?? '') === id && typeof h.test === 'string' && /\ballows\s*\(/.test(h.test));
@@ -235,9 +234,11 @@ export function EquipWarningCard({
  * too, so a ring's or cloak's bonus the pack added counts (review of #596).
  */
 export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<CampaignSetting, 'patches' | 'all'> | null): WornGear[] {
+  const conditions = thingConditionsOf(setting?.all ?? []);
   return lines.flatMap((l) => {
     const now = lineInPlay(setting, l);
-    if (!wornForAc(now.details)) return [];
+    const marked = effectsOnThing(l.conditions, conditions);
+    if (!wornForAc(now.details) && !marked.some((c) => c.ac !== 0)) return [];
     return [
       {
         name: l.name,
@@ -249,6 +250,7 @@ export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<Campai
         told: l.revealedFields ?? [],
         baseArmourId: l.baseArmourId,
         line: { id: l.id, version: l.version },
+        conditions: marked,
         ...(now.lines.length > 0 ? { patched: { before: now.armourBefore, lines: now.lines } } : {}),
       },
     ];

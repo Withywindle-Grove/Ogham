@@ -7,6 +7,7 @@ import type { InventoryLine } from './inventory.ts';
 import { countWords } from './packView.ts';
 import type { UseVerb } from '../../core/useWords.ts';
 import { withThe } from '../../core/nameWords.ts';
+import { ownQualitiesOf } from '../library/itemFields.ts';
 import { APP_THROWN_ID } from '../../core/appGrip.ts';
 import { appGrips, bothKinds, gripKind, gripNames, oneKind, withThrownGrip, type GripKind } from './gripKinds.ts';
 
@@ -106,6 +107,19 @@ export function rangeBands(range: WeaponRange): { name: string; reach: string; e
     reach: i === 0 && range.from !== null ? `${range.from} to ${b.upTo}` : `up to ${b.upTo}`,
     effect: `${b.toHit < 0 ? '−' : '+'}${Math.abs(b.toHit)} to hit`,
   }));
+}
+
+/**
+ * The range on one line, for the Player tab's pop-up (99-P18): "15, 35 or 50 paces"; the wilderness's unit beside it
+ * where it differs; then what each band does to the roll, where any does: "5 to 160 or 320 feet (yards outdoors). Short
+ * +1 to hit, Long −1 to hit".
+ */
+export function rangeWords(range: WeaponRange): string {
+  const reaches = range.bands.map((b, i) => (i === 0 && range.from !== null ? `${range.from} to ${b.upTo}` : String(b.upTo)));
+  const far = reaches.length > 1 ? `${reaches.slice(0, -1).join(', ')} or ${reaches.at(-1)}` : reaches[0];
+  const unit = range.wildernessUnit ? `${range.unit} (${range.wildernessUnit} outdoors)` : range.unit;
+  const changes = rangeBands(range).filter((_, i) => range.bands[i]!.toHit !== 0);
+  return `${far} ${unit}${changes.length > 0 ? `. ${changes.map((b) => `${b.name} ${b.effect}`).join(', ')}` : ''}`;
 }
 
 export interface WeaponModes {
@@ -356,7 +370,8 @@ export function inflictedBy(
 }
 
 /**
- * The rules that bear on an attack (ah-1), in order: the weapon's qualities in this mode, two-handed, the mode's note,
+ * The rules that bear on an attack (ah-1), in order: the weapon's qualities in this mode, the bare names of a person's own
+ * (one with words has its own line, #2229), two-handed, the mode's note,
  * then what the screen adds (the class's weapon rule, a patch's change). Each a short phrase.
  */
 export function attackRules(item: Record<string, unknown>, mode: WeaponMode | null, extra: readonly (string | null | undefined)[] = []): string[] {
@@ -365,5 +380,6 @@ export function attackRules(item: Record<string, unknown>, mode: WeaponMode | nu
   // One comma list (Design on #569): "Missile, two-handed, counts as bone"; the sheet heads it "Qualities:". The app's own
   // "two-handed" only when no quality already says it, whatever its case (as-3).
   const saysTwoHanded = qualities.some((q) => /\btwo[-\s]?handed\b/i.test(q));
-  return [...qualities, item.hands === 2 && !saysTwoHanded ? 'two-handed' : null, mode?.note ?? null, ...extra].filter((r): r is string => typeof r === 'string' && r.trim() !== '');
+  const own = ownQualitiesOf(item).filter((q) => !q.words).map((q) => q.name);
+  return [...qualities, ...own, item.hands === 2 && !saysTwoHanded ? 'two-handed' : null, mode?.note ?? null, ...extra].filter((r): r is string => typeof r === 'string' && r.trim() !== '');
 }

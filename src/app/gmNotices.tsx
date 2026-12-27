@@ -5,14 +5,14 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { SetIconName } from '../ui/iconSet.ts';
-import { Icon } from '../ui/icons.tsx';
+import { Icon, type IconName } from '../ui/icons.tsx';
 import '../ui/RaisedTile.css';
 import './PlayersNotices.css';
 
 export interface GmNotice {
   /** Its own name within its source, the same for as long as it says the same thing. */
   id: string;
-  icon: SetIconName;
+  icon: IconName | SetIconName;
   /** The whole line, a short sentence: "Party will travel to the fish market." */
   words: string;
   /** ✕. Left out, the tile has none (a running vote: 97-G52). */
@@ -28,7 +28,7 @@ export interface GmNotice {
 }
 
 /** Which tile stands first, by its source; one not named here comes after these. SB2's own order. */
-const ORDER = ['rest', 'vote', 'suggestion', 'timer', 'night'];
+const ORDER = ['rest', 'vote', 'suggestion', 'timer', 'night', 'switch'];
 
 /** What a tile draws. Its acts are read at the tap, and its parts are the source's own, drawn into the tile's places. */
 interface Shown extends Pick<GmNotice, 'id' | 'icon' | 'words' | 'closeWords'> {

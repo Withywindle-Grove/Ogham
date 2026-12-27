@@ -1,0 +1,1 @@
+- 2026-12-25 — [ui] The new Divide opens from today's stash with `?new=divide`, or with `?new=pack` (#1882, technical, Claude's) — the new Pack page has no way to the stash yet, so `?new=pack` alone could not show it. #1881 takes the word `divide` away.

@@ -1,0 +1,48 @@
+/* The strip of type tiles (#1883; page 100, 100-P21, 100-Q21). The padding keeps the tiles' shadow inside the scroll. */
+.type-strip {
+  display: flex;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: calc(0px - var(--space-1));
+  padding: var(--space-1);
+  overflow-x: auto;
+}
+
+.type-strip__tile {
+  display: flex;
+  flex: 1 0 calc(var(--tap) + var(--space-6));
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-block-size: var(--tile-height-phone);
+  padding: var(--space-2) var(--space-1);
+  border: var(--line-selected) solid transparent;
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-size: var(--text-14);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+  text-align: center;
+  cursor: pointer;
+}
+
+.type-strip__tile > svg {
+  color: var(--muted);
+}
+
+.type-strip__tile[aria-pressed='true'] {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+}
+
+/* A phone shows up to eight in rows of four (100-Q21); a column with a long word is wider, so no word is broken. */
+@media (max-width: 599px) {
+  .type-strip:not(.type-strip--many) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(min-content, 1fr));
+  }
+}

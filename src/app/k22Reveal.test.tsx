@@ -35,7 +35,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
-import { whereOf, whoseAndWhere } from './RevealPopup.tsx';
+import { whereOf } from './RevealPopup.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -127,7 +127,7 @@ beforeEach(() => {
   forgetFileLinks();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
   campaign = world.addCampaign('The Reed Marches', gm);
@@ -155,8 +155,6 @@ afterEach(() => {
 
 type User = ReturnType<typeof userEvent.setup>;
 const ring = () => world.tables.inventory_lines.find((l) => l.id === 'line-ring')!;
-/** A character's pack as a carrier, by name. */
-const holderOf = (name: string) => ({ campaignId: 'c', actorId: 'a', locationId: null, ownerUserId: 'u', archived: false, name });
 /** The log's Undo (the door LogView uses) on the newest log line of one type: `undoChange` on that line's id. */
 async function logUndoOfType(type: string) {
   const line = [...world.tables.events].reverse().find((e) => e.type === type && !e.reverts_event_id)!;
@@ -312,18 +310,6 @@ describe('MG-5: the GM’s eye rows (85-F2), where the Reveal pop-up was', () =>
     expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
   });
 
-  // Purpose (85-F2, "Wenna Rook, worn."; review of PR 1060, finding 6): under the name, over the eye rows, the sheet
-  // says whose it is and where: Wren's, carried loose; once worn, worn; in the Party Stash, the stash.
-  it('says whose it is and where above the eye rows', async () => {
-    const user = await openInView();
-    await openRing(user);
-    expect(screen.getByText('Wren, carried.')).toBeTruthy();
-    expect(whoseAndWhere(holderOf('Wenna Rook'), { equipped: true, details: { slot: 'ring' } }, null)).toBe('Wenna Rook, worn.');
-    expect(whoseAndWhere(holderOf('Wren'), { equipped: true, details: { slot: 'hand' } }, null)).toBe('Wren, in hand.');
-    expect(whoseAndWhere(holderOf('Wren'), { equipped: false, details: {} }, 'Backpack')).toBe('Wren, in the Backpack.');
-    expect(whoseAndWhere({ ...holderOf('Party Stash'), actorId: null, locationId: 'stash' }, { equipped: false, details: {} }, null)).toBe('In the Party Stash.');
-  });
-
   // Purpose (85-F2, pick 6, 92-6, 92-7): a tap on a shut eye tells that fact at once, with no toast: its eye and the
   // spark's open; a second tap shuts it again (B3), the spark staying told (B5); the log's Undo of a tell, the other
   // door, takes it back too: the ring is unidentified again either way. (The true name: the stand-in database lays a
@@ -387,9 +373,8 @@ describe('MG-5: the GM’s eye rows (85-F2), where the Reveal pop-up was', () =>
     expect(rows().getByText('Not set yet')).toBeTruthy();
     await user.click(eye('Its charges'));
     // The pop-up from the tapped eye (92-8).
-    const why = await screen.findByRole('status');
-    expect(why.textContent).toContain('Set its charges first');
-    expect(why.textContent).toContain(CHARGES_WHY);
+    const why = (await screen.findByText(/Set its charges first/)).closest('[role="status"]');
+    expect(why?.textContent).toContain(CHARGES_WHY);
     expect(ring().revealed_fields ?? []).toEqual([]);
   });
 
@@ -435,7 +420,7 @@ describe('MG-5: the GM’s eye rows (85-F2), where the Reveal pop-up was', () =>
     const user = await openOutside();
     for (const row of [/^Ring of the Drowned Bell/, /^Ash wand/]) {
       await user.click(await screen.findByRole('button', { name: row }));
-      const sheet = screen.getAllByRole('region').at(-1)!;
+      const sheet = await screen.findByRole('dialog', { name: row });
       expect(within(sheet).queryAllByRole('button', { name: /^Reveal/ })).toEqual([]);
       await user.click(screen.getByRole('button', { name: 'Close' }));
     }
@@ -447,7 +432,7 @@ describe("K22e: the player's side, and the GM's line as facts are told", () => {
   async function samsSheet() {
     const user = await openAsSam();
     await user.click(await screen.findByRole('button', { name: /^(Bronze ring|Ring of the Drowned Bell)/ }));
-    return screen.getAllByRole('region').at(-1)!;
+    return screen.findByRole('dialog');
   }
 
   it('the untold ring shows its face, look and "What you notice", and none of the truth', async () => {
@@ -517,7 +502,7 @@ describe("K22e: the player's side, and the GM's line as facts are told", () => {
   it('outside the view the GM’s own Pack reads the true name, with "Players see: Bronze ring" on the sheet', async () => {
     const user = await openOutside();
     await user.click(await screen.findByRole('button', { name: /^Ring of the Drowned Bell/ }));
-    const sheet = screen.getByRole('region', { name: 'Ring of the Drowned Bell' });
+    const sheet = screen.getByRole('dialog', { name: 'Ring of the Drowned Bell' });
     expect(within(sheet).getByText('Players see: Bronze ring')).toBeTruthy();
     expect(sheet.textContent).not.toContain('What you notice');
   });

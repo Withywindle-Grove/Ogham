@@ -1,0 +1,1 @@
+- 2026-12-25 — [items] A thing's pop-up asks the read behind Draw only when the thing's entry names a table (`refs.tableId`), or when the entry can't be read on this device; in the GM's view as the player it asks only once the true name is told — Why: no request for the things that have no table, and the view shows no Draw that the player lacks — Claude (technical) — #1886

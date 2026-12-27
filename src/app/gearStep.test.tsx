@@ -6,7 +6,7 @@
 //   The load tier follows the campaign's encumbrance rule: the coin tiers in coin mode, the slot tiers in slot mode,
 //   nothing when the load isn't tracked.
 //   Back keeps the money typed; Decide later puts Gear on the To finish list.
-//   A tap on the burden opens its levels in a pop-up, "Encumbrance" (fx2-15), as on the Player tab (d5-19, 2026-11-20): nothing
+//   A tap on the burden opens Load to read (#1885) in a pop-up, as on the Player tab (d5-19, 2026-11-20): nothing
 //   opens in place under the bar, and closing it returns focus to the burden.
 //   Starting coin (cw-11) starts at the pack's usual; untouched, Next keeps it as "the usual, not rolled" and records no
 //   roll; stepped or typed, it was rolled and the roll is recorded; cleared, the purse starts at 0 (ruled 2026-11-02).
@@ -230,9 +230,10 @@ describe('Gear (cr-14)', () => {
   });
 
   // Purpose (#1016; sc-3, sc-4): the count screen's In hand follows the two-hands rule: a third weapon bought into the
-  // hands puts the others away, the toast says so, and each way back (the toast's Undo, Undo last, the log's Undo of
-  // the put-on) brings back what was in hand. A second weapon that fits puts nothing away.
-  it.each(['the toast’s Undo', 'Undo last', 'the log’s Undo'] as const)('a third weapon bought In hand puts the others away, and %s brings them back', async (door) => {
+  // hands asks which of the two goes before anything is bought (#1876), only that one is put away, the toast says so, and
+  // each way back (the toast's Undo, Undo last, the log's Undo of the put-on) brings back what was in hand. A second
+  // weapon that fits puts nothing away.
+  it.each(['the toast’s Undo', 'Undo last', 'the log’s Undo'] as const)('a third weapon bought In hand replaces the one picked, and %s brings it back', async (door) => {
     const { campaign, me } = fenWorld();
     for (const [id, name] of [['bog-dart', 'Bog dart'], ['eel-dart', 'Eel dart']] as const)
       world.tables.library_entries.push({ id: `entry-item-${id}`, pack_id: 'pack-fen', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'weapon', slot: 'hand', stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } } });
@@ -244,18 +245,22 @@ describe('Gear (cr-14)', () => {
     const inHand = () => world.tables.inventory_lines.filter((l) => l.actor_id === tam().id && l.equipped && (l.item_data as { slot?: string }).slot === 'hand').map((l) => l.name);
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
     await user.type(screen.getByLabelText('Search items'), 'dart');
-    const buyInHand = async (name: string, left: string) => {
+    const buyInHand = async (name: string) => {
       await user.click(await screen.findByRole('button', { name: `Buy ${name}, 1 gp` }));
       await user.click(await screen.findByRole('radio', { name: 'In hand' }));
       await user.click(screen.getByRole('button', { name: 'Buy 1' }));
-      await waitFor(() => expect(shopLeft()).toBe(left));
     };
-    await buyInHand('Bog dart', '77 gp to spend');
+    await buyInHand('Bog dart');
+    await waitFor(() => expect(shopLeft()).toBe('77 gp to spend'));
     await waitFor(() => expect(inHand()).toEqual(['Reed spear', 'Bog dart']));
     expect(screen.queryByText(/put away/)).toBeNull();
-    await buyInHand('Eel dart', '76 gp to spend');
-    await waitFor(() => expect(inHand()).toEqual(['Eel dart']));
-    const said = await screen.findByText('Bought Eel dart for 1 gp. Eel dart in hand; Reed spear and Bog dart put away');
+    await buyInHand('Eel dart');
+    const question = await screen.findByRole('dialog', { name: 'Both hands full. Which do you replace?' });
+    expect(shopLeft()).toBe('77 gp to spend');
+    await user.click(within(question).getByRole('button', { name: 'Reed spear' }));
+    await waitFor(() => expect(shopLeft()).toBe('76 gp to spend'));
+    await waitFor(() => expect(inHand()).toEqual(['Bog dart', 'Eel dart']));
+    const said = await screen.findByText('Bought Eel dart for 1 gp. Eel dart in hand; Reed spear put away');
     if (door === 'the toast’s Undo') await user.click(within(said.closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
     else if (door === 'Undo last') {
       await user.click(screen.getByRole('button', { name: 'Done shopping' }));
@@ -444,9 +449,9 @@ describe('Gear (cr-14)', () => {
     }
   });
 
-  // Purpose: in the Gear step a tap on the burden opens its levels in a pop-up, not in place (d5-19), and closing it
-  // returns focus to the burden.
-  it('a tap on the burden opens its levels in a pop-up, nothing in place (d5-19)', async () => {
+  // Purpose: in the Gear step a tap on the burden opens Load to read (#1885), with no minus, not in place (d5-19), and
+  // closing it returns focus to the burden.
+  it('a tap on the burden opens Load to read in a pop-up, nothing in place (d5-19)', async () => {
     fenWorld();
     const user = openApp();
     await toGear(user);
@@ -455,11 +460,12 @@ describe('Gear (cr-14)', () => {
     const tier = await screen.findByRole('button', { name: /^Encumbrance: Light, speed 125,/ });
     expect(tier.getAttribute('aria-haspopup')).toBe('dialog');
     await user.click(tier);
-    const dialog = screen.getByRole('dialog', { name: 'Encumbrance' });
-    expect(within(dialog).getByRole('region', { name: 'Encumbrance by weight' })).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Load' });
+    expect(within(dialog).getByRole('list', { name: 'Levels' })).toBeTruthy();
+    expect(within(within(dialog).getByRole('list', { name: 'What you carry, heaviest first' })).queryAllByRole('button')).toEqual([]);
     expect(document.querySelector('.pack__explain')).toBeNull();
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', { name: 'Encumbrance' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Load' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Gear' })).toBeTruthy();
     expect(document.activeElement).toBe(tier);
   });

@@ -2,7 +2,7 @@
 // A count names its unit (G-233, piece C of docs/specs/dec5-gaps.md; page 49, approved 2026-11-28 with findings 2 and
 // 3), on the Player screen and the item's sheet, through the real app on the stand-in database. Invented names only
 // (hard rule 2). Purposes:
-//   At hand's row says "2 of 3 portions"; its button still shows "Use" and is read aloud "Use a portion of Rum bottle".
+//   The pinned row says "2 of 3 portions"; its button still shows "Use" and is read aloud "Use a portion of Rum bottle".
 //   Use gives no toast (the shown count goes down: 92-T).
 //   With none left, Use says "Rum bottle has no portions left."
 //   A hidden count reads "Portions: ?"; a vowel unit takes "an" ("Use an ounce of Lamp oil can").
@@ -27,7 +27,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player&new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -57,26 +57,27 @@ async function openPlayer() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await screen.findByRole('region', { name: 'At hand' });
+  await screen.findByRole('region', { name: 'Pinned' });
   return user;
 }
 
-const atHand = () => within(screen.getByRole('region', { name: 'At hand' }));
+/** What the player pinned, at the left of the Player tab. */
+const pinned = () => within(screen.getByRole('region', { name: 'Pinned' }));
 const RUM = { initial: 3, unit: 'portion' };
 
 describe('a count names its unit (G-233, page 49)', () => {
-  // Purpose: At hand reads "2 of 3 portions", the button reads "Use" aloud as "Use a portion of Rum bottle", and a tap
+  // Purpose: the pinned row reads "2 of 3 portions", the button reads "Use" aloud as "Use a portion of Rum bottle", and a tap
   // shows the lowered count with no toast.
-  it('At hand: "2 of 3 portions", the button "Use" read aloud "Use a portion of Rum bottle", and no toast after it', async () => {
+  it('the pinned row: "2 of 3 portions", the button "Use" read aloud "Use a portion of Rum bottle", and no toast after it', async () => {
     const { line } = countedWorld('Rum bottle', RUM);
     const user = await openPlayer();
-    expect(await atHand().findByText('2 of 3 portions')).toBeTruthy();
-    const use = atHand().getByRole('button', { name: 'Use a portion of Rum bottle' });
+    expect(await pinned().findByText('2 of 3 portions')).toBeTruthy();
+    const use = pinned().getByRole('button', { name: 'Use a portion of Rum bottle' });
     expect(use.textContent).toMatch(/^Use/);
     expect(use.textContent).not.toMatch(/a portion/);
     await user.click(use);
     await waitFor(() => expect(line().charges_left).toBe(1));
-    expect(await atHand().findByText('1 of 3 portions')).toBeTruthy();
+    expect(await pinned().findByText('1 of 3 portions')).toBeTruthy();
     expect(screen.queryByText('Used a portion of Rum bottle.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
@@ -84,31 +85,31 @@ describe('a count names its unit (G-233, page 49)', () => {
   it('with none left: "Rum bottle has no portions left."', async () => {
     countedWorld('Rum bottle', RUM, { charges_left: 0 });
     const user = await openPlayer();
-    await user.click(await atHand().findByRole('button', { name: 'Use a portion of Rum bottle' }));
+    await user.click(await pinned().findByRole('button', { name: 'Use a portion of Rum bottle' }));
     expect(await screen.findByText('Rum bottle has no portions left.')).toBeTruthy();
   });
 
   it('a hidden count reads "Portions: ?"', async () => {
     countedWorld('Rum bottle', RUM, { charges_left: null, charges_hidden: true });
     await openPlayer();
-    expect(await atHand().findByText('Portions: ?')).toBeTruthy();
+    expect(await pinned().findByText('Portions: ?')).toBeTruthy();
   });
 
   it('a unit starting with a vowel takes "an"; a full count of 1 reads "1 dose left"', async () => {
     countedWorld('Lamp oil can', { initial: 4, unit: 'ounce' });
     await openPlayer();
-    expect(await atHand().findByRole('button', { name: 'Use an ounce of Lamp oil can' })).toBeTruthy();
-    expect(atHand().getByText('2 of 4 ounces')).toBeTruthy();
+    expect(await pinned().findByRole('button', { name: 'Use an ounce of Lamp oil can' })).toBeTruthy();
+    expect(pinned().getByText('2 of 4 ounces')).toBeTruthy();
     cleanup();
     world = createFakeDb();
     forgetCampaignSetting();
     countedWorld('Salve tin', { initial: 1, unit: 'dose' }, { charges_left: 1 });
     await openPlayer();
-    expect(await atHand().findByText('1 dose left')).toBeTruthy();
+    expect(await pinned().findByText('1 dose left')).toBeTruthy();
   });
 
-  // Purpose: the item's sheet labels the count "Portions: 2 of 3 left"; "Use a portion" lowers it with no toast.
-  it('the item’s sheet: "Portions: 2 of 3 left" and "Use a portion", with no toast', async () => {
+  // Purpose: the thing's pop-up on the Pack tab says "2 of 3 portions"; "Use a portion" lowers it with no toast.
+  it('the thing’s pop-up: "2 of 3 portions" and "Use a portion", with no toast', async () => {
     const { line } = countedWorld('Rum bottle', RUM);
     const user = await openPlayer();
     await openTab(user, 'Pack');
@@ -116,8 +117,8 @@ describe('a count names its unit (G-233, page 49)', () => {
     const rows = await screen.findAllByRole('button', { name: /^Rum bottle/ });
     await user.click(rows[rows.length - 1]!);
     const sheet = await screen.findByRole('dialog', { name: 'Rum bottle' });
-    expect(within(sheet).getByRole('group', { name: 'Portions' }).textContent).toBe('Portions: 2 of 3 left');
-    await user.click(within(sheet).getByRole('button', { name: 'Use a portion' }));
+    expect(within(sheet).getByText('2 of 3 portions')).toBeTruthy();
+    await user.click(within(sheet).getByRole('button', { name: 'Use a portion of Rum bottle' }));
     await waitFor(() => expect(line().charges_left).toBe(1));
     expect(screen.queryByText('Used a portion of Rum bottle.')).toBeNull();
   });
@@ -125,7 +126,7 @@ describe('a count names its unit (G-233, page 49)', () => {
   it('a line whose copy names no unit keeps "charges" (dg-8)', async () => {
     countedWorld('Rum bottle', { initial: '2d4' });
     await openPlayer();
-    expect(await atHand().findByText('2 charges left')).toBeTruthy();
-    expect(atHand().getByRole('button', { name: 'Use a charge of Rum bottle' })).toBeTruthy();
+    expect(await pinned().findByText('2 charges left')).toBeTruthy();
+    expect(pinned().getByRole('button', { name: 'Use a charge of Rum bottle' })).toBeTruthy();
   });
 });

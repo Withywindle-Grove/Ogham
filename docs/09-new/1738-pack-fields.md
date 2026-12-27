@@ -1,0 +1,3 @@
+- 2026-12-25 — [packs] A `patronKinds[].disfavour.ruleId` names a reference panel (`gmReference`) that players can read (#1738; technical, Claude's) — A panel is the rules text in a pack that has its own id.
+- 2026-12-25 — [packs] A top-level `downtime` is kept in the pack's extra meta, with no migration; an activity with `gmOnly` or `progress.secret` is left out and named (#1738) — Every campaign member can read the extra meta, and the app cannot yet hide a part of it (hard rule 5).
+- 2026-12-25 — [packs] A downtime activity shows to a caster that it names by `classes` or by `castingTypes`; a `usage.byLevel` row is `{ level, times }` (#1738) — The spec gives the fields and not these two shapes.

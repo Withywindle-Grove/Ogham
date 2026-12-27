@@ -160,10 +160,35 @@ export interface CameBack {
   of: number;
   name: string;
   by: string;
+  /** The Undo of a death (#1870): the things and the coin the stash no longer had, and which characters took them. */
+  notBack?: { name: string; qty: number; of: number; who: string[] }[];
+  coins?: { coin: string; qty: number; who: string[] }[];
 }
 
-/** "12 of 17 Reed arrows came back · Ash used 5"; null when all of it came back (nothing to say). */
-export function cameBackText(back: CameBack | null, words?: string): string | null {
+/** The most things one toast names. */
+const NAMED_AT_MOST = 4;
+
+/** "Reed spear and 12 herons did not come back. Wren took them."; one pair of sentences for each taker. */
+function notBackText(back: CameBack, coinAmount: (key: string, n: number) => string): string {
+  const missing = [
+    ...(back.notBack ?? []).map((t) => ({ what: t.of > 1 ? `${t.name} ×${t.qty}` : t.name, one: t.qty === 1, who: listed(t.who) })),
+    ...(back.coins ?? []).map((c) => ({ what: coinAmount(c.coin, c.qty), one: c.qty === 1, who: listed(c.who) })),
+  ];
+  const named = missing.slice(0, NAMED_AT_MOST);
+  const more = missing.length - named.length;
+  const said = [...new Set(named.map((m) => m.who))].map((who) => {
+    const theirs = named.filter((m) => m.who === who);
+    return `${listed(theirs.map((m) => m.what))} did not come back.${who ? ` ${who} took ${theirs.length === 1 && theirs[0]!.one ? 'it' : 'them'}.` : ''}`;
+  });
+  if (more > 0) said.push(`${more} more ${more === 1 ? 'thing' : 'things'} did not come back.`);
+  return said.join(' ');
+}
+
+const listed = (words: readonly string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? ''));
+
+/** "12 of 17 Reed arrows came back · Ash used 5"; null when all of it came back (nothing to say). A death's names what did not. */
+export function cameBackText(back: CameBack | null, words?: string, coinAmount: (key: string, n: number) => string = (key, n) => `${n} ${key}`): string | null {
+  if (back?.notBack || back?.coins) return notBackText(back, coinAmount) || null;
   if (!back || back.left >= back.of) return null;
   return `${back.left} of ${back.of} ${words ?? back.name} came back, ${back.by || 'Someone'} used ${back.of - back.left}`;
 }
@@ -171,6 +196,7 @@ export function cameBackText(back: CameBack | null, words?: string): string | nu
 const asCameBack = (data: unknown): CameBack | null => {
   if (!data || typeof data !== 'object') return null;
   const d = data as Record<string, unknown>;
+  if (Array.isArray(d.notBack) && Array.isArray(d.coins)) return { left: 0, of: 0, name: '', by: '', notBack: d.notBack as CameBack['notBack'], coins: d.coins as CameBack['coins'] };
   return typeof d.left === 'number' && typeof d.of === 'number'
     ? { left: d.left, of: d.of, name: typeof d.name === 'string' ? d.name : '', by: typeof d.by === 'string' ? d.by : '' }
     : null;

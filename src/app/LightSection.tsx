@@ -443,6 +443,18 @@ function keptWords(option: LightOption, kept: number | null): string {
   return kept !== null ? leftWords(kept, option.unit) : leftWords(option.type.seconds, option.unit).replace(/ left$/, '');
 }
 
+/** The player's own light while it burns, else null: what a tap on Light puts out. The Scene tile's glow is the whole group's. */
+export function burning(own: CharacterLightView | null): CharacterLight | null {
+  const light = own?.light && own.light !== 'error' ? own.light : null;
+  return own && ['lit', 'low'].includes(lightState(light, own.now)) ? light : null;
+}
+
+/** One tap on the player's own light, on the Scene and on the Player page (SB17, #1692; #1834): lit, it goes out, with Undo in the toast; not lit, "Light which?". */
+export function tapOwnLight(own: CharacterLightView): void {
+  if (burning(own)) void own.douse(true);
+  else own.ring?.show('scene');
+}
+
 /**
  * At hand's light, the Player tab's light tile (lsc-1 to lsc-4, lsc-8; page 91, frames 91-P and 91-L2b): the 96 px
  * ring with the time left inside it, the light's name beside it, both centred in the tile's height, and a warning line
@@ -451,15 +463,17 @@ function keptWords(option: LightOption, kept: number | null): string {
  * `onOpenItem`; 91-R5), lighting another in the ring's. The ring glows while lit. A tap on it opens its pop-up
  * (`LightRingSheet`; 91-R1 to 91-R4, 91-R6), the one `LightRingHost` draws where the light is read (lsc-b1); with no
  * `ring` on the view (the gallery), the tile draws it itself. A light a cast lit (MG6; page 68) opens its spell's entry
- * from its name.
+ * from its name. `oneTap` (the Player page, 99-P1): the ring acts at once, as the Scene's Light does (`tapOwnLight`).
  */
 export function LightInAtHand({
   view,
+  oneTap = false,
   onOpenItem = null,
   onOpenSpell = null,
   casts = [],
 }: {
   view: CharacterLightView;
+  oneTap?: boolean;
   /**
    * The light spells the character can cast now (#1326), for the tile's own pop-up only (no `ring` on the view); the
    * screen's pop-up takes them from `LightRingHost`.
@@ -539,7 +553,7 @@ export function LightInAtHand({
   return (
     <div className="light-block light-block--at-hand light-block--tile">
       <div className="light-block__row">
-        <LightRing label={label} onTap={view.ring ? () => view.ring!.show() : () => setOwnOpen(true)} lit={lit} fraction={fraction} endless={endless} figure={time.figure} word={time.word} />
+        <LightRing label={label} onTap={!view.ring ? () => setOwnOpen(true) : oneTap ? () => tapOwnLight(view) : () => view.ring!.show()} acts={oneTap && lit} lit={lit} fraction={fraction} endless={endless} figure={time.figure} word={time.word} />
         <div className="light-block__body">
           {name}
           {said && <span className="visually-hidden">{said}</span>}

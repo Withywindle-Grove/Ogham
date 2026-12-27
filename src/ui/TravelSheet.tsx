@@ -7,6 +7,7 @@ import { Dialog, SheetScope } from './Dialog.tsx';
 import { Icon, StepIcon } from './icons.tsx';
 import { WayBody, type WayMove } from './MoveOnParts.tsx';
 import { StackedButton } from './parts.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import './TravelSheet.css';
 
 /** The way a suggestion asks for (SB16): its row glows, with the circle and the name of who asks. */
@@ -31,7 +32,7 @@ export function TravelRowLine({ icon, name, words, asked = null, tone, action, o
       <span className="travel-row__text">
         <span className="travel-row__name">{name}</span>
         {words && ' '}
-        {words && <span className="travel-row__words">{`– ${words}`}</span>}
+        {words && <span className="travel-row__words">{`– ${plainLinks(words)}`}</span>}
         {asked && <span className="visually-hidden">{`, asked by ${asked.by}`}</span>}
       </span>
       {asked && (

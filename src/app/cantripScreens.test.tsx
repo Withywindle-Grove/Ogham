@@ -3,18 +3,19 @@
 // 68-D1 to 68-D3). Rendered on the stand-in database with the real commands. Invented names only (hard rule 2): the Fen
 // Rules, Wren a Lantern Warden, "Glimmers" the list's word for level 0, Spark of the Fen and Reed whistle glimmers.
 // Purposes:
-//   An always-ready caster sees "Glimmers, at will" first, before the spell levels, every book glimmer a row with Cast
-//   (read aloud "Cast <spell>"), and Prepare has no glimmer group.
-//   A prepared caster sees "Glimmers, 3 a day" with the chosen glimmers, a cast one crossed out saying "Cast".
+//   (The Magic tab is one list since #2141, mgt-44: page 68's groups live on as the list's order and each row's line.)
+//   An always-ready caster sees every book glimmer first, before the spell levels, its line saying "at will" and its row
+//   with Cast (read aloud "Cast <spell>") and no ember, and Prepare has no glimmer group.
+//   A prepared caster sees the chosen glimmers first, each once, with an ember a casting; a cast one stays, grey.
 //   Prepare puts a prepared caster's glimmers first, "Glimmers, 3 a day. 2 chosen"; + saves through chooseSpells, the
 //   foot counts the glimmer places still empty, and a full group answers + with "Glimmers are full".
 //   Same as yesterday fills the glimmer group too, with no toast, and the log's Undo gives the choice before back.
-//   An always-ready caster with no glimmer in the book shows no group; a prepared one says "No glimmers to choose: none
-//   in your book." in Prepare.
-//   Twelve glimmers fold after 8 behind "4 more", which opens the rest in place.
-//   Cast on an always-ready glimmer (MG3, 68-A4): no toast, logged, and the row never crossed out; with uses a day the
-//   row has that many dots, read "2 of 3 left today", Cast hollows one, the last use crosses the row out, the log's
-//   Undo fills the dot again, and the caster's rest fills them all (SB-4).
+//   An always-ready caster with no glimmer in the book shows no glimmer row; a prepared one says "No glimmers to choose:
+//   none in your book." in Prepare.
+//   Twelve glimmers all show: nothing folds.
+//   Cast on an always-ready glimmer (MG3, 68-A4): no toast, logged, and the row never grey; with uses a day the row has
+//   that many embers, read "2 of 3 left today", Cast turns one cold, the last use turns the row grey, the log's Undo
+//   lights the ember again, and the caster's rest lights them all (SB-4).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -129,8 +130,12 @@ async function toTheMagicTab(person: string) {
 }
 
 const play = () => world.tables.character_play[0]!;
-const spellsSection = () => screen.getByRole('heading', { name: 'Spells' }).closest('section')!;
-const levelHeadings = () => within(spellsSection()).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+const list = () => within(screen.getByRole('region', { name: 'Spells' }));
+/** Each row's spoken name, in the list's order. */
+const rowNames = () => list().getAllByRole('listitem').map((row) => row.querySelector('.prepared-spell__open')!.getAttribute('aria-label'));
+/** A row that looks unavailable: its Cast says so, and still answers. */
+const isGrey = (name: string) => list().getByRole('button', { name: `Cast ${name}` }).getAttribute('aria-disabled') === 'true';
+const MIRE_LAMP = 'Mire lamp, 1 of 1 left today, Level 1, 6 turns, 30 paces';
 
 async function openPrepare(user: ReturnType<typeof userEvent.setup>) {
   // Next rest's button opens Prepare (RC-6: it takes the Prepare row's place; "Memorise" or "Pray").
@@ -139,14 +144,13 @@ async function openPrepare(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('always ready (68-A1 to 68-A3)', () => {
-  it('shows "Glimmers, at will" first, a row a book glimmer with Cast; Prepare has no glimmer group', async () => {
+  it('shows the book’s glimmers first, "at will" and with no ember, each with Cast; Prepare has no glimmer group', async () => {
     const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Spark of the Fen', 'Reed whistle'], prepared: [{ spell: 'mire-lamp', level: 1 }] });
-    expect(levelHeadings()).toEqual(['Glimmers, at will', 'Level 1, 2 a day']);
-    const group = within(screen.getByRole('region', { name: 'Glimmers, at will' }));
-    expect(group.getByRole('button', { name: 'Cast Spark of the Fen' })).toBeTruthy();
-    expect(group.getByRole('button', { name: 'Cast Reed whistle' })).toBeTruthy();
-    // At will: nothing is crossed out.
-    expect(group.queryByRole('button', { name: /, cast$/ })).toBeNull();
+    expect(rowNames()).toEqual(['Spark of the Fen, Glimmer, at will, Instant, Touch', 'Reed whistle, Glimmer, at will, Instant, Touch', MIRE_LAMP]);
+    expect(isGrey('Spark of the Fen')).toBe(false);
+    expect(isGrey('Reed whistle')).toBe(false);
+    // Only Mire lamp has an ember: a glimmer at will never runs out.
+    expect(document.querySelectorAll('.prepared-spells .embers')).toHaveLength(1);
 
     const prepare = await openPrepare(user);
     expect(prepare.queryByText(/^Glimmers,/)).toBeNull();
@@ -155,45 +159,37 @@ describe('always ready (68-A1 to 68-A3)', () => {
 
   it('a pack that says nothing is always ready too (mg-8)', async () => {
     await wrenOnTheMagicTab({ memorise: undefined, book: ['Spark of the Fen'] });
-    expect(screen.getByRole('region', { name: 'Glimmers, at will' })).toBeTruthy();
+    expect(rowNames()).toEqual(['Spark of the Fen, Glimmer, at will, Instant, Touch']);
   });
 
-  it('none in the book: no group at all (68-D2)', async () => {
+  it('none in the book: no glimmer row (68-D2)', async () => {
     await wrenOnTheMagicTab({ memorise: 'all', book: [], prepared: [{ spell: 'mire-lamp', level: 1 }] });
-    expect(levelHeadings()).toEqual(['Level 1, 2 a day']);
+    expect(rowNames()).toEqual([MIRE_LAMP]);
   });
 
-  it('twelve fold after 8 behind "4 more", which opens the rest (68-D1)', async () => {
-    const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: TWELVE });
-    const group = within(screen.getByRole('region', { name: 'Glimmers, at will' }));
-    expect(group.getAllByRole('button', { name: /^Cast / })).toHaveLength(8);
-    expect(group.queryByRole('button', { name: 'Cast Bog bell' })).toBeNull();
-    await user.click(group.getByRole('button', { name: '4 more' }));
-    expect(group.getAllByRole('button', { name: /^Cast / })).toHaveLength(12);
-    expect(group.queryByRole('button', { name: '4 more' })).toBeNull();
+  it('twelve all show, none folded away (mgt-44)', async () => {
+    await wrenOnTheMagicTab({ memorise: 'all', book: TWELVE });
+    expect(list().getAllByRole('button', { name: /^Cast / })).toHaveLength(12);
+    expect(list().queryByRole('button', { name: /more$/ })).toBeNull();
   });
 });
 
 describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
-  it('the tab shows "Glimmers, 3 a day" with the chosen ones, a cast one crossed out', async () => {
+  it('the tab shows the chosen ones first, one row whatever the times ready, a cast one grey in its place', async () => {
     await wrenOnTheMagicTab({
       memorise: 3,
       book: ['Spark of the Fen', 'Reed whistle', 'Mote of moss'],
       prepared: [{ spell: 'spark-of-the-fen', level: 0 }, { spell: 'spark-of-the-fen', level: 0 }, { spell: 'mote-of-moss', level: 0 }, { spell: 'mire-lamp', level: 1 }],
       cast: { '0:mote-of-moss': 1 },
     });
-    expect(levelHeadings()).toEqual(['Glimmers, 3 a day', 'Level 1, 2 a day']);
-    const group = within(screen.getByRole('region', { name: 'Glimmers, 3 a day' }));
-    expect(group.getByRole('button', { name: 'Cast Spark of the Fen' })).toBeTruthy();
-    expect(group.getByRole('button', { name: /^Spark of the Fen, 2 of 2 left/ })).toBeTruthy();
-    expect(group.getByRole('button', { name: 'Mote of moss, cast' })).toBeTruthy();
-    expect(group.queryByRole('button', { name: 'Cast Mote of moss' })).toBeNull();
-    expect(group.queryByText('Reed whistle')).toBeNull();
+    expect(rowNames()).toEqual(['Spark of the Fen, 2 of 2 left today, Glimmer, Instant, Touch', 'Mote of moss, 0 of 1 left today, Glimmer, Instant, Touch', MIRE_LAMP]);
+    expect(isGrey('Spark of the Fen')).toBe(false);
+    expect(isGrey('Mote of moss')).toBe(true);
   });
 
-  it('nothing chosen: no empty group on the tab', async () => {
+  it('nothing chosen: no glimmer on the tab', async () => {
     await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen'], prepared: [{ spell: 'mire-lamp', level: 1 }] });
-    expect(levelHeadings()).toEqual(['Level 1, 2 a day']);
+    expect(rowNames()).toEqual([MIRE_LAMP]);
   });
 
   it('Prepare: the group first, + saves through chooseSpells, the foot counts its places, full answers why', async () => {
@@ -436,47 +432,44 @@ describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
 });
 
 describe('casting an always-ready glimmer (68-A4; MG3)', () => {
-  // Purpose: an at-will cast gives no toast, is logged, and the row is never crossed out; the log's Undo reverses it.
-  it('at will: no toast, logged, the row never crossed out, and the log’s Undo reverses it', async () => {
+  // Purpose: an at-will cast gives no toast, is logged, and the row never turns grey; the log's Undo reverses it.
+  it('at will: no toast, logged, the row never grey, and the log’s Undo reverses it', async () => {
     const { user, me, campaign } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Spark of the Fen'] });
-    const group = () => within(screen.getByRole('region', { name: 'Glimmers, at will' }));
-    await user.click(group().getByRole('button', { name: 'Cast Spark of the Fen' }));
+    await user.click(list().getByRole('button', { name: 'Cast Spark of the Fen' }));
     await waitFor(() => expect(world.tables.events.filter((e) => e.type === 'character.castSpell')).toHaveLength(1));
     expect(screen.queryByText('Spark of the Fen cast')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
-    expect(group().getByRole('button', { name: 'Cast Spark of the Fen' })).toBeTruthy();
-    expect(group().queryByRole('button', { name: /, cast$/ })).toBeNull();
+    expect(isGrey('Spark of the Fen')).toBe(false);
 
     expect((await undoNewestFromLog(world, { id: me, roles: { [campaign]: 'player' } }, campaign, 'character.castSpell')).ok).toBe(true);
-    expect(group().getByRole('button', { name: 'Cast Spark of the Fen' })).toBeTruthy();
+    expect(isGrey('Spark of the Fen')).toBe(false);
   });
 
-  // Purpose (sitting C, M4): a pack that gives its glimmers uses a day heads the group "Glimmers, 2 a day", in the
-  // words the other levels use, never "at will", and every glimmer shows its dots.
-  it('uses a day: headed "2 a day"; the dots, Cast hollows one, the last use crosses out, the log’s Undo fills it again', async () => {
+  // Purpose (sitting C, M4): where a pack gives its glimmers uses a day, a row never says "at will", and every glimmer
+  // shows its embers.
+  it('uses a day: never "at will"; the embers, Cast turns one cold, the last use turns the row grey, the log’s Undo lights it again', async () => {
     const { user, me, campaign } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 2 });
-    expect(screen.queryByRole('region', { name: 'Glimmers, at will' })).toBeNull();
-    const group = () => within(screen.getByRole('region', { name: 'Glimmers, 2 a day' }));
-    expect(group().getByRole('button', { name: /^Reed whistle, 2 of 2 left today/ })).toBeTruthy();
-    await user.click(group().getByRole('button', { name: 'Cast Reed whistle' }));
-    expect(await group().findByRole('button', { name: /^Reed whistle, 1 of 2 left today/ })).toBeTruthy();
-    await user.click(group().getByRole('button', { name: 'Cast Reed whistle' }));
-    expect(await group().findByRole('button', { name: 'Reed whistle, cast' })).toBeTruthy();
-    expect(group().queryByRole('button', { name: 'Cast Reed whistle' })).toBeNull();
+    expect(rowNames()).toEqual(['Reed whistle, 2 of 2 left today, Glimmer, Instant, Touch']);
+    await user.click(list().getByRole('button', { name: 'Cast Reed whistle' }));
+    expect(await list().findByRole('button', { name: /^Reed whistle, 1 of 2 left today/ })).toBeTruthy();
+    expect(isGrey('Reed whistle')).toBe(false);
+    await user.click(list().getByRole('button', { name: 'Cast Reed whistle' }));
+    expect(await list().findByRole('button', { name: /^Reed whistle, 0 of 2 left today/ })).toBeTruthy();
+    expect(isGrey('Reed whistle')).toBe(true);
     expect(play().spells_cast).toEqual({ '0:reed-whistle': 2 });
 
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect((await undoNewestFromLog(world, { id: me, roles: { [campaign]: 'player' } }, campaign, 'character.castSpell')).ok).toBe(true);
-    expect(await group().findByRole('button', { name: /^Reed whistle, 1 of 2 left today/ })).toBeTruthy();
+    expect(await list().findByRole('button', { name: /^Reed whistle, 1 of 2 left today/ })).toBeTruthy();
   });
 
-  // Purpose (magic loop review, finding 2): a glimmer pinned At hand reads as the Magic tab reads it: ready, its uses a
+  // Purpose (magic loop review, finding 2): a glimmer pinned to the Player tab reads as the Magic tab reads it: ready, its uses a
   // day counted ("Ready, 2 of 2 left", never "Not ready today"); its Cast spends one, and with none left says why.
-  it('a pinned glimmer At hand: ready with its uses a day; Cast spends one', async () => {
+  it('a pinned glimmer on the Player tab: ready with its uses a day; Cast spends one', async () => {
     const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 2, pins: [{ kind: 'spell', key: 'reed-whistle' }] });
     await openTab(user, 'Player');
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    const block = () => within(atHand).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
+    const pinned = await screen.findByRole('region', { name: 'Pinned' });
+    const block = () => within(pinned).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
     await waitFor(() => expect(block().textContent).toContain('Ready, 2 of 2 left'));
     await user.click(within(block()).getByRole('button', { name: 'Cast Reed whistle' }));
     await waitFor(() => expect(block().textContent).toContain('Ready, 1 of 2 left'));
@@ -488,13 +481,13 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
     expect(play().spells_cast).toEqual({ '0:reed-whistle': 2 });
   });
 
-  // Purpose (sitting C, M6): a glimmer pinned At hand with no uses a day reads "At will", the tab's word, with no count
+  // Purpose (sitting C, M6): a glimmer pinned to the Player tab with no uses a day reads "At will", the tab's word, with no count
   // (never "Ready, 1 of 1 left"), and its Cast still casts, with no toast.
-  it('a pinned glimmer with no uses a day reads "At will" At hand, no count', async () => {
+  it('a pinned glimmer with no uses a day reads "At will" on the Player tab, no count', async () => {
     const { user } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], pins: [{ kind: 'spell', key: 'reed-whistle' }] });
     await openTab(user, 'Player');
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    const block = () => within(atHand).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
+    const pinned = await screen.findByRole('region', { name: 'Pinned' });
+    const block = () => within(pinned).getByRole('button', { name: /^Reed whistle/ }).closest('li')!;
     await waitFor(() => expect(block().textContent).toContain('At will'));
     expect(block().textContent).not.toMatch(/left|Ready/);
     await user.click(within(block()).getByRole('button', { name: 'Cast Reed whistle' }));
@@ -504,9 +497,9 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
     expect(block().textContent).not.toMatch(/left|Ready/);
   });
 
-  it("the caster's rest fills the dots again (SB-4)", async () => {
+  it("the caster's rest lights the embers again (SB-4)", async () => {
     const { gm, me, campaign, wren } = await wrenOnTheMagicTab({ memorise: 'all', book: ['Reed whistle'], usesPerDay: 1, cast: { '0:reed-whistle': 1 } });
-    expect(within(screen.getByRole('region', { name: 'Glimmers, 1 a day' })).getByRole('button', { name: 'Reed whistle, cast' })).toBeTruthy();
+    expect(isGrey('Reed whistle')).toBe(true);
 
     // The GM's night rest, Wren on ✓ (as NightRest.test.tsx applies it).
     const registry = createAppRegistry();
@@ -525,6 +518,7 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
 
     cleanup();
     await toTheMagicTab(me);
-    expect(within(screen.getByRole('region', { name: 'Glimmers, 1 a day' })).getByRole('button', { name: /^Reed whistle, 1 of 1 left today/ })).toBeTruthy();
+    expect(list().getByRole('button', { name: /^Reed whistle, 1 of 1 left today/ })).toBeTruthy();
+    expect(isGrey('Reed whistle')).toBe(false);
   });
 });

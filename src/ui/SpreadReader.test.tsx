@@ -109,6 +109,28 @@ describe('the spread on one page (#2118)', () => {
     expect(dialog.textContent).not.toContain('[[');
   });
 
+  // Purpose (#2195): a link in a bold start or a heading is a tap where the reader can open it, else its label; a
+  // table's title and heads are always the label; none shows raw, in the lines the spread opens with or below them.
+  it('reads a link in a bold start, a heading and a table', async () => {
+    const blocks: RuleBlock[] = [
+      { kind: 'lead', lead: '[[item:reed-token|Reed token]]', text: 'Given at the first lamp.' },
+      { kind: 'lead', lead: 'Oath', text: 'Sworn to the [[rule:lamp|lamp]].' },
+      { kind: 'h', text: 'The [[item:storm-lantern|storm lantern]]' },
+      { kind: 'lead', lead: 'Under [[rule:oath|oath]]', text: 'No lamp goes out.' },
+      { ...table(['[[rule:levels|Level]]', 'Experience'], [['1', '0'], ['[[rule:levels|2]]', '1,600']]), title: 'The [[rule:climb|climb]]' },
+    ];
+    const onOpen = vi.fn();
+    const dialog = open({ blocks, level: 2, links: { canOpen: (link) => link.kind === 'item', onOpen } });
+    expect(dialog.innerHTML).not.toContain('[[');
+    expect(within(dialog).getByRole('heading', { name: 'The storm lantern' })).toBeTruthy();
+    expect(within(dialog).getByRole('region', { name: 'The climb' })).toBeTruthy();
+    expect(dialog.textContent).toContain('Under oath');
+    expect(dialog.querySelector('tr.book-table__marked')?.textContent).toContain('1,600');
+    await userEvent.click(within(dialog).getByRole('link', { name: 'Reed token' }));
+    await userEvent.click(within(dialog).getByRole('link', { name: 'storm lantern' }));
+    expect(onOpen.mock.calls.map(([link]) => link.id)).toEqual(['reed-token', 'storm-lantern']);
+  });
+
   // Purpose: with no links given (creation), every link is its label.
   it('shows every link as its label without links', () => {
     const dialog = open();

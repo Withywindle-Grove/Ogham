@@ -1,8 +1,8 @@
 // One table of cases for an optional rule's choice with its default (tickets #471, #486 and #529; cs-36), shared by the
 // readers' tests so they cannot drift: the app and the database, for weather that names the option itself, for a rules
-// set the option switches on and for the load tiers (supabase/tests/weather-default-471.test.ts); the app's load tiers
-// alone (src/app/optionDefaultLoad.test.ts); and the fake database's Down mark (src/testing/fakeDb.purses.test.ts). In
-// each, "lamp-oil" has the choices on and off, and was "lantern-oil" before.
+// set the option switches on and for the load tiers (supabase/tests/weather-default-471.test.ts); and the app's load
+// tiers alone (src/app/optionDefaultLoad.test.ts). In each, "lamp-oil" has the choices on and off, and was
+// "lantern-oil" before.
 
 /** One of the campaign's packs: its own "lamp-oil" (absent: it has none), and the choices stored on its link. */
 export interface OptionDefaultPack {

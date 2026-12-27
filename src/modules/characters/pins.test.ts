@@ -4,7 +4,7 @@
 //   2. Unpinning takes the entry out of the list and removes no row; Undo from the log puts it back.
 //   2c. A pin given a place (a toast's Undo of an unpin) goes back there; a place past the end puts it last.
 //   3. Pinning the same thing twice changes nothing: one entry, no second event.
-//   4. An empty key and a kind that isn't spell or trait are refused, and nothing is written.
+//   4. An empty key, a key too long and an unknown kind are refused, and nothing is written.
 //   5. A 25th pin is refused with a reason; unpinning one makes room.
 //   6. Another player, an outsider and (for a draft) even the owner can't pin; the GM can; a refusal writes no event.
 //   7. A pin whose spell or trait the character no longer has is ignored by the reader, never an error; a stored
@@ -20,11 +20,17 @@
 //   16b. Pinning one already pinned, even with a place, changes nothing (a move is its own command).
 //   16c. With nothing pinned yet (no play row, as an outsider also sees it), a move is refused and writes nothing.
 //   17. The list's own order is the order shown: an ability without uses and traits with uses come out in the pins' order.
+//   #1824 (three more kinds; the shared scenarios, src/testing/scenarios/pins.scenario.ts, hold the rest):
+//   18. The reader keeps a pin of each of the five kinds, and never fails on a list the database refuses.
+//   19. The command takes a key the database takes and refuses one it doesn't: 320 bytes at most.
+//   20. A move finds a pin by its kind and key together; one not pinned is refused, and an id or a code is never shown.
+//   21. A list read by a screen that knows only spells and traits leaves the other kinds out, never an error.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
+import { LONGEST_OLD_KEY, LONGEST_SECTION_KEY, ONE_OF_EACH, PIN_LIST_CASES } from '../../testing/pinCases.ts';
 import { movePin, pinToAtHand } from './pins.ts';
 import { livePins, loadCharacterPlay, PIN_LIMIT, pinnedTraits, readPins, type LimitedAbility } from './playState.ts';
 
@@ -110,10 +116,10 @@ describe('pinning a spell or a trait', () => {
     expect(eventsOf()).toHaveLength(1);
   });
 
-  it('4. an empty key and an unknown kind are refused and nothing is written', async () => {
+  it('4. an empty key, a key too long and an unknown kind are refused and nothing is written', async () => {
     expect(await pin(sam, 'spell', '   ')).toMatchObject({ ok: false, reason: 'failed' });
     expect(await runCommand(registry, world.db, as(sam), pinToAtHand, { character: wren, kind: 'item' as never, key: 'x', pinned: true })).toMatchObject({ ok: false, reason: 'failed' });
-    expect(await pin(sam, 'trait', 'x'.repeat(81))).toMatchObject({ ok: false, reason: 'failed' });
+    expect(await pin(sam, 'trait', 'x'.repeat(321))).toMatchObject({ ok: false, reason: 'failed' });
     expect(world.tables.character_play).toHaveLength(0);
     expect(eventsOf()).toHaveLength(0);
   });
@@ -202,10 +208,44 @@ describe('pinned traits leave their list (C8, the screen half)', () => {
   });
 });
 
+describe('#1824: a skill, a detail and a section of Reference', () => {
+  it('18. reads a pin of each kind, and reads every list without failing', () => {
+    expect(readPins(ONE_OF_EACH)).toEqual(ONE_OF_EACH);
+    for (const { what, stored, taken, read: reads } of PIN_LIST_CASES) {
+      const read = readPins(stored);
+      if (taken) expect(read, what).toEqual(reads ?? stored);
+      else expect(Array.isArray(read), what).toBe(true);
+    }
+    expect(readPins([{ kind: 'constructor', key: 'a' }, { kind: 'Skill', key: 'a' }])).toEqual([]);
+  });
+
+  it('19. takes a key of 320 bytes, by any script, and refuses one longer', async () => {
+    const put = (kind: 'trait' | 'reference', key: string) => runCommand(registry, world.db, as(sam), pinToAtHand, { character: wren, kind, key, pinned: true });
+    expect((await put('reference', LONGEST_SECTION_KEY)).ok).toBe(true);
+    expect((await put('trait', LONGEST_OLD_KEY)).ok).toBe(true);
+    for (const key of [`${LONGEST_SECTION_KEY}s`, `${LONGEST_OLD_KEY}a`]) expect(await put('trait', key)).toMatchObject({ ok: false, message: 'That name is too long to pin.' });
+    expect(await pins()).toHaveLength(2);
+  });
+
+  it('20. a move finds the pin by its kind, and a refusal never shows an id or a code', async () => {
+    for (const kind of ['trait', 'detail', 'skill'] as const) await runCommand(registry, world.db, as(sam), pinToAtHand, { character: wren, kind, key: 'listening', pinned: true });
+    expect(await runCommand(registry, world.db, as(sam), movePin, { character: wren, kind: 'skill', key: 'listening', at: 0 })).toMatchObject({ ok: true });
+    expect((await pins())?.map((p) => p.kind)).toEqual(['skill', 'trait', 'detail']);
+    const missing = await runCommand(registry, world.db, as(sam), movePin, { character: wren, kind: 'reference', key: 'listening', at: 0 });
+    expect(missing).toMatchObject({ ok: false, message: "That isn't pinned." });
+  });
+
+  it('21. a reader of spells and traits leaves the other kinds out', () => {
+    const yes = () => true;
+    expect(livePins(ONE_OF_EACH, { spell: yes, trait: yes }).map((p) => p.kind)).toEqual(['spell', 'trait']);
+    expect(pinnedTraits([{ name: 'languages' }, { name: 'Night eyes' }], ONE_OF_EACH).pinned).toEqual([{ name: 'Night eyes' }]);
+  });
+});
+
 describe('row P2: pins reach every ability and trait, in the player’s order', () => {
   const put = (who: string, key: string, at?: number) =>
     runCommand(registry, world.db, as(who), pinToAtHand, { character: wren, kind: 'trait', key, pinned: true, ...(at === undefined ? {} : { at }) });
-  const move = (who: string, key: string, at: number) => runCommand(registry, world.db, as(who), movePin, { character: wren, key, at });
+  const move = (who: string, key: string, at: number) => runCommand(registry, world.db, as(who), movePin, { character: wren, kind: 'trait', key, at });
   const movesOf = () => world.tables.events.filter((e) => e.type === 'character.movePin');
 
   it('12. an ability or a trait without uses is pinned and unpinned by its name', async () => {

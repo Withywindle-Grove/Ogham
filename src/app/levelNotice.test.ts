@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { readGate, type LevelGate } from '../modules/library/levelUpRules.ts';
 import { levelGateOf, type LevelGateInput } from '../modules/characters/levelGate.ts';
-import { levelNoticeOf } from './levelNotice.ts';
+import { levelNoticeOf, waitingLevelOf } from './levelNotice.ts';
 
 const time = readGate({ kind: 'time', note: 'Wardens rise only between journeys.', source: 'p. 40' }) as LevelGate;
 const training = readGate({ kind: 'requirement', id: 'training', name: 'Training', note: 'No warden rises a level untrained.', source: 'p. 44', weeks: { set: 3 }, alone: { weeksTimes: 2, costTimes: 1 } }) as LevelGate;
@@ -104,5 +104,47 @@ describe('the level notice (LU9)', () => {
     expect(n.accent).toBe('level-up');
     // Past the start already: no line about the XP rising.
     expect(notice({ xp: 7000, given: [{ level: 4, reason: 'A milestone.', undone: false }] }).lead).toBe('No training needed for this one.');
+  });
+});
+
+describe('the level tile while a level waits (#1842; 99-P25, 99-P26)', () => {
+  const read = (input: Partial<LevelGateInput>) => levelGateOf({ ...base, ...input });
+  const tile = (input: Partial<LevelGateInput>) => waitingLevelOf(read(input)!);
+  const trained = (state: 'asked' | 'allowed', now: number) => ({ trainings: [{ level: 4, state, weeks: 3, startedClock: state === 'allowed' ? 0 : null, undone: false }], now, weekSeconds: 7 });
+
+  // Purpose: one point under the next level nothing waits; exactly enough and over it, the level does.
+  it('waits from exactly enough experience, not one point under', () => {
+    expect(read({ xp: 6399 })).toBeNull();
+    expect(tile({ xp: 6400 })).toEqual({ look: 'ready', figure: 'Level up', line: null });
+    expect(tile({ xp: 6457 })).toEqual({ look: 'ready', figure: 'Level up', line: null });
+  });
+
+  // Purpose: at the highest level nothing waits, whatever the experience.
+  it('never waits at the highest level', () => {
+    expect(read({ level: 4, xp: 999999 })).toBeNull();
+  });
+
+  // Purpose: blue names what is still needed, one thing or several, and only what is unmet.
+  it('names one need, several needs, and none that is met', () => {
+    expect(tile({ gates: [training] })).toEqual({ look: 'waits', figure: 'Level 4 waits', line: 'Still needed: training' });
+    expect(tile({ gates: [time, training] }).line).toBe('Still needed: downtime and training');
+    expect(tile({ gates: [time, training], phase: 'downtime' }).line).toBe('Still needed: training');
+  });
+
+  // Purpose: gold once every need is met, not only where the setting has none.
+  it('is ready once every need is met', () => {
+    expect(tile({ gates: [time], phase: 'downtime' }).look).toBe('ready');
+  });
+
+  // Purpose: a training under way is still blue and says its week; one the GM hasn't answered is still needed.
+  it('says the week of a training under way', () => {
+    expect(tile({ gates: [training], phase: 'downtime', ...trained('allowed', 0) })).toEqual({ look: 'waits', figure: 'Level 4 waits', line: 'Training, week 1 of 3' });
+    expect(tile({ gates: [training], phase: 'downtime', ...trained('allowed', 14) }).line).toBe('Training, week 3 of 3');
+    expect(tile({ gates: [training], phase: 'downtime', ...trained('asked', 0) }).line).toBe('Still needed: training');
+  });
+
+  // Purpose: a level the GM gave can be taken at once, so it is gold.
+  it('is ready for a level the GM gave', () => {
+    expect(tile({ xp: 6400, gates: [training], given: [{ level: 4, reason: 'At the keep’s door', undone: false }] }).look).toBe('ready');
   });
 });

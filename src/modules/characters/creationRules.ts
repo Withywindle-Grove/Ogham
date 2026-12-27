@@ -10,6 +10,7 @@
 //   fill: the only derived mark; creation never asks for a field that has one (cr-23).
 import { inRange, scoreRange } from '../library/fills.ts';
 import { traitNoteWords } from '../library/ruleText.ts';
+import { plainTrimmed } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -114,7 +115,7 @@ export function scoresRule(rulesSets: readonly Record<string, unknown>[]): Score
     const count = isRecord(raw.startOver.countAtMost) ? raw.startOver.countAtMost : null;
     const countAtMost = count && whole(count.count) !== null && whole(count.value) !== null ? { count: whole(count.count)!, value: whole(count.value)! } : null;
     const everyAtMost = whole(raw.startOver.everyAtMost);
-    if (countAtMost || everyAtMost !== null) startOver = { everyAtMost, countAtMost, option: text(raw.startOver.option) || null, note: text(raw.startOver.note) };
+    if (countAtMost || everyAtMost !== null) startOver = { everyAtMost, countAtMost, option: text(raw.startOver.option) || null, note: plainTrimmed(raw.startOver.note) };
   }
   return { dice, average, min, max, startOver };
 }
@@ -177,7 +178,7 @@ export function adjustmentRule(rulesSets: readonly Record<string, unknown>[]): A
   const classExceptions = (Array.isArray(raw.classExceptions) ? raw.classExceptions : [])
     .filter(isRecord)
     .flatMap((e) => (text(e.classId) ? [{ classId: text(e.classId), cannotLower: ids(e.cannotLower) }] : []));
-  return { lowerBy, raiseBy, lowerable, raise: 'prime', floor, cap: whole(raw.cap), classExceptions, note: text(raw.note), source: text(raw.source) };
+  return { lowerBy, raiseBy, lowerable, raise: 'prime', floor, cap: whole(raw.cap), classExceptions, note: plainTrimmed(raw.note), source: text(raw.source) };
 }
 
 // Languages ---------------------------------------------------------------------------------------------------------

@@ -1,8 +1,9 @@
 // LSC-2 (#1322; lsc-3, answered as drawn; page 91, frames 91-R5 and 91-RP's R5, approved 2026-12-17): the light's own
-// pop-up, opened from its name in the light tile, gains Refill and Use a charge as its first rows, in a real browser, on
-// the shared P1-like character (`layout.html?as=player&p1=lituse|lituselong`). Purposes:
-//   The rows read "Refill (3 left)", "Use a charge (2 left)", then Give to and Drop, each with its icon at the left and a
-//   44 px target; the rows stack with no overlap; the counts are words, with no embers.
+// pop-up, opened from its name in the light tile, has Refill and Use a charge first, in a real browser, on the shared
+// P1-like character's new Player tab, where it is the one pop-up of a thing (page 99, 99-Q10;
+// `layout.html?as=player&new=player&p1=lituse|lituselong`). Purposes:
+//   The buttons read "Refill (3 left)" and "Use a charge (2 left)", each with its icon, then Give and Drop at the foot,
+//   each a 44 px target with no overlap; the buttons' counts are words, and the charges' embers stand once, over them.
 //   At 1180 px (a tablet held sideways) it is the pop-up; at 375 px (a phone) the bottom sheet, its foot at the screen's.
 //   With 999 refills and 999 charges and a long name, the rows' words stay inside the pop-up.
 //   Nothing in it is under 14 px, nothing passes its edges, and the page never scrolls sideways.
@@ -20,7 +21,7 @@ const SIZES = [
 const LONG = 'Hooded lantern of the drowned bell';
 
 async function openPopup(page: Page, head: string, name: string) {
-  await page.goto(`/layout.html?as=player&p1=${head}`);
+  await page.goto(`/layout.html?as=player&new=player&p1=${head}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -46,11 +47,22 @@ async function fits(page: Page, dialog: Locator) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 }
 
-/** The rows' buttons: each 44 px tall at least, none over the one before (read in one go, as a sheet may still slide). */
-async function rowsStack(dialog: Locator) {
-  const boxes = await dialog.evaluate((root) => [...root.querySelectorAll('.at-hand-popup .list-row--icon button')].map((b) => b.getBoundingClientRect()).map((r) => ({ y: r.y, height: r.height })));
-  for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44 - 0.5);
-  for (const [a, b] of boxes.slice(1).map((b, i) => [boxes[i]!, b] as const)) expect(b.y).toBeGreaterThanOrEqual(a.y + a.height - 0.5);
+/** Refill, Use a charge, Give and Drop: each 44 px tall at least, no two over each other, the foot's under the others (read in one go, as a sheet may still slide). */
+async function actionsStand(dialog: Locator) {
+  const boxes = await dialog.evaluate((root) =>
+    [...root.querySelectorAll('[role="group"][aria-label="Item actions"] button, .thing-popup__foot button')].map((b) => {
+      const r = b.getBoundingClientRect();
+      return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, foot: b.closest('.thing-popup__foot') !== null };
+    }),
+  );
+  expect(boxes).toHaveLength(4);
+  for (const box of boxes) expect(box.bottom - box.y).toBeGreaterThanOrEqual(44 - 0.5);
+  boxes.forEach((a, i) => {
+    for (const b of boxes.slice(i + 1)) {
+      expect(a.right <= b.x + 0.5 || b.right <= a.x + 0.5 || a.bottom <= b.y + 0.5 || b.bottom <= a.y + 0.5).toBe(true);
+      if (b.foot && !a.foot) expect(b.y).toBeGreaterThanOrEqual(a.bottom - 0.5);
+    }
+  });
 }
 
 for (const size of SIZES) {
@@ -58,14 +70,16 @@ for (const size of SIZES) {
     test.describe(`${size.name} (${size.width} px), ${scheme}`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      test('the light’s pop-up has Refill and Use a charge first, with their icons, above Give to and Drop', async ({ page }) => {
+      test('the light’s pop-up has Refill and Use a charge first, with their icons, above Give and Drop at the foot', async ({ page }) => {
         const dialog = await openPopup(page, 'lituse', 'Storm lantern');
-        const rows = dialog.locator('.at-hand-popup .list-row--icon');
-        await expect(rows.locator('.list-row__title')).toHaveText(['Refill (3 left)', 'Use a charge (2 left)', 'Give to', 'Drop']);
-        await expect(rows.locator('.list-row__icon svg')).toHaveCount(4);
-        // The counts are words, as drawn: no embers here.
-        await expect(dialog.locator('.embers')).toHaveCount(0);
-        await rowsStack(dialog);
+        const actions = dialog.getByRole('group', { name: 'Item actions' }).getByRole('button');
+        await expect(actions).toHaveText(['Refill (3 left)', 'Use a charge (2 left)']);
+        await expect(actions.locator('svg')).toHaveCount(2);
+        await expect(dialog.locator('.thing-popup__foot button')).toHaveText(['Give', 'Drop']);
+        // The buttons' counts are words, as drawn; the charges' embers stand once, on the line over them (99-Q10).
+        await expect(actions.locator('.embers')).toHaveCount(0);
+        await expect(dialog.locator('.embers')).toHaveCount(1);
+        await actionsStand(dialog);
         await fits(page, dialog);
         if (size.width === 375) {
           // The bottom sheet: its foot at the screen's foot.
@@ -79,8 +93,9 @@ for (const size of SIZES) {
 
       test('999 refills, 999 charges and a long name keep the rows inside the pop-up', async ({ page }) => {
         const dialog = await openPopup(page, 'lituselong', LONG);
-        await expect(dialog.locator('.at-hand-popup .list-row--icon .list-row__title')).toHaveText(['Refill (999 left)', 'Use a charge (999 left)', 'Give to', 'Drop']);
-        await rowsStack(dialog);
+        await expect(dialog.getByRole('group', { name: 'Item actions' }).getByRole('button')).toHaveText(['Refill (999 left)', 'Use a charge (999 left)']);
+        await expect(dialog.locator('.thing-popup__foot button')).toHaveText(['Give', 'Drop']);
+        await actionsStand(dialog);
         await fits(page, dialog);
         await page.waitForTimeout(400);
         await page.screenshot({ path: `test-results/layout-screens/lsc-1322-light-popup-messy-${size.width}-${scheme}.png` });

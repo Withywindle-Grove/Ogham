@@ -19,7 +19,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
-import { GARB_SWAP_FAILED } from './patronGarbSwap.ts';
+import { garbSwapFailed } from './patronGarbSwap.ts';
 import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
@@ -946,7 +946,7 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await screen.findByRole('button', { name: 'Send to the GM' });
     // The failure alone, no patron line after it (tr-20).
     const again = await screen.findByText("Couldn't swap your patron's garb. Check your connection and try again.");
-    expect(again.closest('.toast__words')?.textContent).toBe(`Problem: ${GARB_SWAP_FAILED}`);
+    expect(again.closest('.toast__words')?.textContent).toBe(`Problem: ${garbSwapFailed('patron')}`);
     expect(screen.queryByText(/Scores saved/)).toBeNull();
     // Again, working.
     spy.mockRestore();
@@ -1087,10 +1087,79 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
   });
 });
 
+describe('the patron’s own words (MGT12, #2134; mgt-67)', () => {
+  const GOD = { id: 'god', name: 'God' };
+  const DEMON = { id: 'demon', name: 'Demon', word: 'demon', symbolItemId: 'ex-garb-heron-1', realmLabel: 'Pit' };
+  const CIRCLE = { id: 'circle', name: 'Circle', tile: 'Circle', word: 'circle', symbolItemId: 'ex-garb-heron-0', realmLabel: 'Water' };
+  /** The world with the setting's kinds of patron, each patron of the marsh chaplain given its own. */
+  function kindWorld(kinds: Record<string, string>) {
+    const made = fenWorld();
+    const rules = world.tables.library_entries.find((e) => e.kind === 'rulesSet')!;
+    rules.data = { ...(rules.data as Record<string, unknown>), patronKinds: [GOD, DEMON, CIRCLE] };
+    for (const e of world.tables.library_entries.filter((row) => row.kind === 'patron')) e.data = { ...(e.data as Record<string, unknown>), kind: kinds[String(e.pack_entry_id)] ?? 'god', realm: 'The low fen' };
+    return made;
+  }
+
+  // Purpose: a class whose patrons are all circles reads "Circle" through creation: the step's title, its lines, the
+  // pop-up that asks for one, and the review; "patron" is nowhere on it.
+  it('creation reads "Circle" where every patron offered is a circle', async () => {
+    kindWorld({ 'ex-patron-heron': 'circle', 'ex-patron-lantern-warden': 'circle' });
+    const user = openApp();
+    await pickClass(user);
+    await screen.findByRole('heading', { name: 'Circle' });
+    expect(screen.getByText('Your circle sets or narrows your alignment.')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('No circle yet');
+    expect(screen.getByRole('group', { name: 'Circles' })).toBeTruthy();
+    await next(user);
+    const popup = within(await screen.findByRole('dialog', { name: 'Pick a circle first' }));
+    expect(popup.getByText('A Marsh Chaplain follows a circle.')).toBeTruthy();
+    await user.click(popup.getByRole('button', { name: 'Choose a circle' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.body.textContent).not.toMatch(/patron/i);
+    await pick(user, 'The Still Heron');
+    await user.click(screen.getByRole('button', { name: 'Back to the step before' }));
+    await screen.findByRole('heading', { name: 'Class' });
+    await pick(user, 'Lantern Warden');
+    expect(await screen.findByText('Class changed. Your circle was cleared.')).toBeTruthy();
+  });
+
+  // Purpose: with a god and a circle offered together the step keeps the app's word, and each entry its own labels.
+  it('a mixed list keeps "Patron", and each entry its own labels', async () => {
+    kindWorld({ 'ex-patron-heron': 'circle' });
+    const user = openApp();
+    await pickClass(user);
+    await screen.findByRole('heading', { name: 'Patron' });
+    await user.click(patronList().querySelector<HTMLElement>('button[aria-label*="Heron"], button')!);
+    const entry = within(await screen.findByRole('dialog', { name: 'The Still Heron' }));
+    expect(entry.getByText('Reed-grey stole')).toBeTruthy();
+    expect(entry.getByText('Water')).toBeTruthy();
+    expect(entry.queryByText('Holy symbol')).toBeNull();
+  });
+
+  // Purpose: the sheet's section, its button and its symbol say the words of the character's own patron.
+  it.each([
+    ['god', 'Patron', 'Holy symbol'],
+    ['demon', 'Patron', 'Heron-bone clasp'],
+    ['circle', 'Circle', 'Reed-grey stole'],
+  ])('the sheet of a character who follows a %s reads "%s" and "%s"', async (kind, tile, symbol) => {
+    const { campaign, me } = kindWorld({ 'ex-patron-heron': kind });
+    const tam = world.addCharacter(campaign, 'Tam', { ownerId: me, approval: 'approved' });
+    Object.assign(world.tables.actors.find((a) => a.id === tam)!, { level: 1, hp_current: 6, hp_max: 6, notes: '', race_ref: 'bog-folk', fields: { MUS: 10, motto: 'Lights first' }, classes: [{ classRef: 'marsh-chaplain', level: 1, xp: 0 }], creation: { patron: { id: 'ex-patron-heron', name: 'The Still Heron' } } });
+    world.tables.members.find((m) => m.campaign_id === campaign && m.user_id === me)!.active_actor_id = tam;
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openFullSheetFromMenu(user);
+    await screen.findByText('Lights first');
+    const section = within(screen.getByRole('region', { name: tile }));
+    expect(section.getByRole('button', { name: `${tile} The Still Heron: open its entry` })).toBeTruthy();
+    expect(section.getByText(`${symbol}:`)).toBeTruthy();
+  });
+});
+
 describe('the garb swap’s error words (tr-19, tr-20, tr-23)', () => {
   // Purpose: the garb swap's error is the ruled sentence pair and stays inside the error toast's word limit (about 20).
   it('is the ruled words, 20 words or fewer', () => {
-    expect(GARB_SWAP_FAILED).toBe("Couldn't swap your patron's garb. Check your connection and try again.");
-    expect(GARB_SWAP_FAILED.split(/\s+/).length).toBeLessThanOrEqual(20);
+    expect(garbSwapFailed('patron')).toBe("Couldn't swap your patron's garb. Check your connection and try again.");
+    expect(garbSwapFailed('patron').split(/\s+/).length).toBeLessThanOrEqual(20);
   });
 });

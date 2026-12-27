@@ -83,6 +83,7 @@ import './CallsToAdventure.css';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { onScreen } from '../ui/onScreen.ts';
 import { sayFailed } from '../ui/onScreen.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /** The calls to adventure, reloaded whenever the log moves (a send, an Undo, a pack attached). */
 function useCalls(db: Db, campaignId: string, bump: number): Calls | null | 'error' {
@@ -564,7 +565,7 @@ function CallsSheetSteps({
       <Icon name="edit" size={22} />
     </button>
   );
-  const giver = hook.giver ? [hook.giver.role ? `${hook.giver.name}, ${hook.giver.role}` : hook.giver.name, hook.giver.place ? `at ${hook.giver.place}` : ''].filter(Boolean).join(', ') : '';
+  const giver = plainLinks(hook.giver ? [hook.giver.role ? `${hook.giver.name}, ${hook.giver.role}` : hook.giver.name, hook.giver.place ? `at ${hook.giver.place}` : ''].filter(Boolean).join(', ') : '');
   return (
     <Dialog label={hook.name} onClose={onClose} headAction={quill}>
       {tip}
