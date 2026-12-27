@@ -15,8 +15,9 @@ h1, h2 { color:#fff; margin:32px 0 8px; } h2 { font-size:24px; }
 .cap { margin:8px 0 4px; color:#fff; font-size:14px; }
 .fr { width:1180px; margin-block-end:8px; } .fr.phone { display:inline-block; width:375px; margin-inline-end:16px; vertical-align:top; }
 img { display:block; max-width:1180px; margin-block-end:8px; }
-/* The new shared parts, page 105. Every value is a token of src/ui/tokens.css (copied into .fr and .fr.dark by build.mjs).
-   One new token: --pill-line, the edge and the lines of a joined pill (light: --control; dark: stronger, 3:1 on the button fill). */
+/* The new shared parts, page 105. Spacing, type and colour are tokens of src/ui/tokens.css (copied into .fr and .fr.dark by build.mjs).
+   One new token: --pill-line, the edge and the lines of a joined pill (light: --control; dark: stronger, 3:1 on the button fill).
+   Raw widths and sizes here (72, 88, 104 px; the toggle's 52, 28, 22 px) are this drawing's own: the builder uses a token or the built size. */
 .fr { box-sizing: border-box; padding: var(--space-5); background: var(--page); color: var(--ink); font-family: var(--font-book-text); font-size: var(--text-16); line-height: var(--line-body); }
 .fr * { box-sizing: border-box; }
 .fr button, .fr input { margin: 0; color: inherit; font: inherit; }
@@ -135,11 +136,12 @@ img { display:block; max-width:1180px; margin-block-end:8px; }
 <li>The main button moves to the right (today Save or Set often stands at the left of Cancel).</li>
 <li>Hit points: the title “Hit points” goes, because it repeats the box that was tapped (std-5). The small name takes its line. Its spoken name stays.</li>
 <li>The ✓ in a picked rule choice goes. The picked part has the wash, the edge, bold words and <code>aria-pressed</code>.</li>
-<li>A row with more than four parts becomes a list. Today that is the six types of Make an item (<code>MakeItemSheet.tsx</code>, three by three): it stays as it is until its own drawing (prt-9).</li>
+<li>A row of choices stays one row while its words fit, whatever the count (prt-11). A row whose parts come from a pack or a map (<code>MagicBlock.tsx</code>, <code>GmDungeonMap.tsx</code>) becomes a list only where they do not fit.</li>
+<li>Not changed until their own drawing (prt-9): the six types of Make an item (<code>MakeItemSheet.tsx</code>), and the accent fill and ✓ of a chosen chip in the Equipment lists (ff-8), which only takes the round ends.</li>
 </ul>
 <table>
 <tr><th>Part</th><th>What it loses</th><th>What its users get</th></tr>
-<tr><td>Title (<code>Dialog.tsx</code>)</td><td><code>bookHeading</code>, <code>plainTitle</code>, <code>largeTitle</code>, the title side of <code>reading</code>, the red-title side of <code>BookPopUpScope</code></td><td>One red title, 24 px. Kept, because they say what is there and not how it looks: the first row in the title’s place (<code>firstRow</code>, <code>headRow</code> and <code>untitled</code> become one), the icon, the mark, the large figure, the line over the title</td></tr>
+<tr><td>Title (<code>Dialog.tsx</code>)</td><td><code>bookHeading</code>, <code>plainTitle</code>, <code>largeTitle</code>, the title side of <code>reading</code>, the red-title side of <code>BookPopUpScope</code></td><td>One red title, 24 px. Kept, because they say what is there and not how it looks: the first row in the title’s place (<code>firstRow</code>, <code>headRow</code> and <code>untitled</code> become one), the icon, the mark, the large figure, the line over the title. The navigation drawer and the short menu keep their own title</td></tr>
 <tr><td>Back</td><td>The square arrow of a full screen, and the 14 px grey Back</td><td>The arrow and the word Back, 16 px, ink, 44 px high</td></tr>
 <tr><td>Foot (<code>.dialog__actions</code>)</td><td>The variants stacked and pair, and the foot rules of <code>ThingPopUp</code>, <code>parts</code>, <code>MoveOnParts</code>, <code>EntrySheet</code>, <code>PurseSheet</code>, <code>SwitchedOffFlag</code>, <code>PlayerScreen</code>, <code>GmPatronParts</code>, <code>WhoSlippedSheet</code>, <code>CopySpell</code>, <code>WhoIsCaughtSheet</code>, <code>PackAdd</code>, <code>PartyStash</code></td><td>One foot, 1 to 3 equal parts. <b>Two stay different:</b> Failed and Copied touch each other (mgt-58), and a foot’s count of steps keeps its place (<code>move-sheet__count</code>)</td></tr>
 <tr><td>Row of choices (<code>ButtonRow</code>)</td><td><code>small</code>, <code>sides</code>, <code>even</code>, <code>grid</code>, <code>tick</code>, <code>joined</code>; the track and the tabs of <code>ButtonGroup</code></td><td>One joined row. <b>Kept:</b> <code>answers</code> (a tap acts at once, so no part looks picked) and <code>reaction</code> (the list with the range at the left)</td></tr>

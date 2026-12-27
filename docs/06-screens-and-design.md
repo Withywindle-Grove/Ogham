@@ -12,7 +12,7 @@
 
 ### The standard look
 
-One look for each part, on every screen (std-1 to std-17, `design/rulings/design-standard-2026-12-27.md`; the parts as drawn: page 105, prt-1 to prt-9, `design/rulings/shared-parts-2026-12-27.md`). **It wins over any other line of this document that describes an older look** (EB Garamond, Atkinson, square buttons, double or dotted lines, a button at its own width). A row in Components may still describe such a look: that is what the page has today, until its redraw. No page changes without its own approved drawing.
+One look for each part, on every screen (std-1 to std-17, `design/rulings/design-standard-2026-12-27.md`; the parts as drawn: page 105, prt-1 to prt-11, `design/rulings/shared-parts-2026-12-27.md`). **It wins over any other line of this document that describes an older look** (EB Garamond, Atkinson, square buttons, double or dotted lines, a button at its own width). A row in Components may still describe such a look: that is what the page has today, until its redraw. No page changes without its own approved drawing, except by the shared parts of page 105, which change on every page at once (prt-10). What keeps its own look for now: prt-9.
 
 | Part | The one look | Ruling |
 |---|---|---|
@@ -23,7 +23,7 @@ One look for each part, on every screen (std-1 to std-17, `design/rulings/design
 | Small name on a tile | Alegreya Sans SC, 16 px, ink, the first letter a capital | std-4 |
 | Button | Round ends; the icon at the left of the words | std-1 |
 | Buttons at a pop-up's foot | They fill the row at one height, 56 px: one is full width, two are halves, three are thirds; the main one at the right. The words are 20 px; where they do not fit, 16 px for the whole foot, then a list at full width, the main one last | std-6, std-12, prt-6 |
-| Back, one step inside a pop-up | The arrow and the word, 16 px, ink, at the left of the first row | prt-7 |
+| Back, in a pop-up or a full screen | The arrow and the word, 16 px, ink, at the left of the first row | prt-7 |
 | Pop-up's title | Red (`--book-label`), Bitter bold, 24 px. None where it would repeat what was tapped | std-5 |
 | Pop-up's ✕ | At the top right. Only the first row makes room for it | std-2 |
 | Row of choices | Joined, one pill cut into parts; the picked part has `--selected`, a `--selected-edge` line and bold words. Where three or four parts do not fit, two rows; more, a list | std-7, std-12 |
