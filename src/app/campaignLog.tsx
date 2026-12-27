@@ -20,6 +20,7 @@ import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeIt
 import { addsHeard, allUp, FIRST_VERSIONS, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
 import { heardShareOf, type HeardShare } from './heardShares.ts';
 import { LogView } from './LogView.tsx';
+import { rowsAlone } from './rowsAlone.ts';
 import './campaignLog.css';
 
 // Log entries about these tables change the campaign's setting rules (the kept copy is forgotten; the next read checks
@@ -82,6 +83,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       timer = setTimeout(() => setVersion((v) => v + 1), SETTLE);
     };
     let heardLines: string[] = [];
+    const alone = rowsAlone(changed, SETTLE);
     const listen = (joined: () => void) => {
       // Both channels are in: the log's and the rows'.
       const waitFor = new Set(['log', 'rows']);
@@ -89,6 +91,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         if (waitFor.delete(channel) && waitFor.size === 0) joined();
       };
       const stopLog = watchLog(db, campaignId, (event) => {
+        alone.line();
         // Heard on both the old and the new channel while they change over on a return: taken once
         // (the last 50 lines are remembered).
         if (event?.id && heardLines.includes(event.id)) return;
@@ -110,7 +113,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       // What reaches players without a log line of theirs (M5 step 11): a place shown or hidden, a burnt message.
       const heardRow = (table: string) => {
         bumpTables(table);
-        bump();
+        if (player || !alone.row(table)) bump();
       };
       const stopRows = watchRows(db, campaignId, LIVE_ROWS, heardRow, () => ready('rows'));
       const stopTimer = player ? watchRows(db, campaignId, TIMER_ROWS, () => bumpTable('timer'), undefined, 'UPDATE') : noop;
@@ -139,9 +142,10 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       stop();
       stopOwn();
       if (timer) clearTimeout(timer);
+      alone.stop();
       for (const waiting of tableTimers.values()) clearTimeout(waiting);
     };
-  }, [db, userId, campaignId, player]);
+  }, [db, userId, campaignId, player, changed]);
   const value = useMemo(
     () => ({ db, user, campaignId, version, tableVersions, heardShares, heardTakeBacks, shownShares, changed }),
     [db, user, campaignId, version, tableVersions, heardShares, heardTakeBacks, shownShares, changed],
