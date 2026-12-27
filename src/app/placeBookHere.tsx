@@ -34,6 +34,8 @@ export interface Standing {
   ahead: boolean;
   /** An expedition is under way. */
   underWay: boolean;
+  /** The party's move is shown and its answer is not in: nothing of the new place may be shown or changed yet (#2302). */
+  coming?: boolean;
   /** The eyes work wherever the reader stands (a town's page, #2246). Left out: only where the party is, on an expedition. */
   eyesAnywhere?: boolean;
 }
@@ -73,6 +75,8 @@ export const NOT_HERE = { title: "The party isn't here", why: "You're reading ah
  * write nothing (the database refuses a show while no expedition is under way). The words are a ⚑ for Francis.
  */
 export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party is in town. Move on works on an expedition: open ⋯ and tap Start expedition.' } as const;
+/** A tap at a place the party's move has shown before the database agreed (#2302): the strip's own words for a save under way. */
+export const STILL_SAVING = { title: 'Still saving…', why: '' } as const;
 export const NOT_SHOWN_YET = { title: 'Not shown yet', why: 'Players are shown things during an expedition: open ⋯ and tap Start expedition.' } as const;
 
 /** What is refused between expeditions, and the words that say so. Treasure still opens, and a sheet's buttons work. */
@@ -85,7 +89,8 @@ const BETWEEN: Partial<Record<BookDeed, Refusal>> = {
 };
 
 /** Why `deed` does nothing where the reader stands; null when it works. */
-export function refusedAt({ ahead, underWay, eyesAnywhere = false }: Standing, deed: BookDeed): Refusal | null {
+export function refusedAt({ ahead, underWay, coming = false, eyesAnywhere = false }: Standing, deed: BookDeed): Refusal | null {
+  if (coming) return STILL_SAVING;
   if (deed === 'eye' && eyesAnywhere) return null;
   const between = underWay ? null : (BETWEEN[deed] ?? null);
   // The database refuses a share between expeditions wherever the section belongs, so that is what is said first.
@@ -121,6 +126,15 @@ export interface PlaceReads {
   /** Counts the tries, for a page's own reads of the pack; `retry` reads the pack's parts again (#969). */
   tries: number;
   retry: () => void;
+}
+
+/** What a sheet's buttons and its picture's eye say in place of acting where the reader stands; null: they work. */
+export function sheetHeld(standing: Standing, explain: (title: string, why: string, button?: Element | null) => void): Pick<EntrySheetAt, 'held' | 'eyeHeld'> {
+  const heldFor = (deed: BookDeed) => {
+    const no = refusedAt(standing, deed);
+    return no && ((from: Element | null) => explain(no.title, no.why, from));
+  };
+  return { held: heldFor('use'), eyeHeld: heldFor('eye') };
 }
 
 const NO_CHAIN: ChainEntry[] = [];
@@ -259,7 +273,7 @@ export function useBookTaps({
   explain: (title: string, why: string, button?: Element | null) => void;
   onChanged: () => void;
 }): BookTaps {
-  const [creature, setCreature] = useState<{ words: EntryWords; at: EntrySheetAt; onFight: (button: Element) => void } | null>(null);
+  const [creature, setCreature] = useState<{ words: EntryWords; who: Meetable[] } | null>(null);
   const [bookEntry, setBookEntry] = useState<BookDetail | null>(null);
   const [openTable, setOpenTable] = useState<(OpenedTable & { ahead: boolean }) | null>(null);
   /** The rule whose box asks who it caught, at the place it was opened at. */
@@ -272,11 +286,8 @@ export function useBookTaps({
     if (no) say(no, standing.ahead ? null : button);
     return no !== null;
   };
-  /** What a sheet's buttons say in place of acting; null: they work. */
-  const heldFor = (deed: BookDeed) => {
-    const no = refusedAt(standing, deed);
-    return no && ((from: Element | null) => say(no, from));
-  };
+  // Where the reader stands now, not when a sheet opened: a move's answer lets its buttons go.
+  const sheetAt: EntrySheetAt = { db, user, campaignId, group, explain, ...sheetHeld(standing, explain) };
 
   /** Opens the encounter panel with them, wherever the card reads; false when it says why not. */
   const meetWho = (foes: Meetable[], button: Element | null): boolean => {
@@ -293,15 +304,14 @@ export function useBookTaps({
     const words = entryWordsOf(read, packs.card, kind, id);
     const who = entryToMeet(read, packs.card, cardData ?? {}, kind, id, box);
     if (!words) return explain(NOT_IN_PACKS, '', button);
-    const held = heldFor('use');
-    const at = { db, user, campaignId, group, explain, held, eyeHeld: heldFor('eye') };
-    const fight = (close: () => void) => (from: Element) => {
-      if (held) held(from);
-      else if (meetWho(who, from)) close();
-    };
-    if (kind === 'statBlock') return setCreature({ words, at, onFight: fight(() => setCreature(null)) });
+    if (kind === 'statBlock') return setCreature({ words, who });
     const piece = standing.ahead ? null : (pieces.find((p) => personIdOf(p) === id) ?? null);
-    person.open({ words, piece, at, onFight: fight(person.close) });
+    person.open({ words, piece, at: sheetAt, onFight: (from) => fight(who, from, person.close) });
+  };
+  /** A sheet's Fight: the panel opens with them and the sheet closes, unless it says why not. */
+  const fight = (who: Meetable[], from: Element, close: () => void) => {
+    if (sheetAt.held) sheetAt.held(from);
+    else if (meetWho(who, from)) close();
   };
 
   /** An item's own words, from the card's pack first; the pop-up from the box where no attached pack has it. */
@@ -351,8 +361,8 @@ export function useBookTaps({
   const sheets = (
     <>
       {bookEntry && <BookDetailPopUp detail={bookEntry} onClose={() => setBookEntry(null)} />}
-      {creature && <CreatureSheet {...creature} onClose={() => setCreature(null)} />}
-      {openTable && <PlaceTableSheet db={db} user={user} campaignId={campaignId} opened={openTable} held={openTable.ahead ? () => say(NOT_HERE) : null} onFoes={meetFoes} explain={explain} onClose={() => setOpenTable(null)} />}
+      {creature && <CreatureSheet words={creature.words} at={sheetAt} onFight={(from) => fight(creature.who, from, () => setCreature(null))} onClose={() => setCreature(null)} />}
+      {openTable && <PlaceTableSheet db={db} user={user} campaignId={campaignId} opened={openTable} held={openTable.ahead || standing.coming ? () => say(refusedAt(standing, 'use') ?? NOT_HERE) : null} onFoes={meetFoes} explain={explain} onClose={() => setOpenTable(null)} />}
       {hitting && hitting.placeId === place?.id && !refusedAt(standing, 'hit') && (
         <WhoSlippedSheet db={db} user={user} campaignId={campaignId} group={group} {...hitting} explain={explain} onDone={onChanged} onClose={() => setHitting(null)} />
       )}

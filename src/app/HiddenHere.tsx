@@ -41,6 +41,9 @@ export type HiddenHereState =
       searched: readonly string[];
     };
 
+/** What is read of the place: its hazards as its book has them, without the pieces the page holds (`withPieces`). */
+type ReadHere = Omit<Extract<HiddenHereState, { kind: 'read' }>, 'hazards'> & { hazards: Parameters<typeof withPieces>[0]; appearances: Parameters<typeof withPieces>[1] };
+
 /**
  * The pop-up as drawn (82-3), but with no title and no place over it (#1745): words in, taps out. `counter` the party's place ("1. Gate hall"); `onRoute` and
  * `onHazard` a tap on an eye (shown or hidden as it is now); `blockedHazard` the hazard whose eye was just tapped with
@@ -168,9 +171,8 @@ export function GmHiddenHere({
   const routeEyes = useEyeTaps(tip.explain);
   const logChanged = useLogChanged();
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<HiddenHereState>({ kind: 'reading' });
+  const [state, setState] = useState<Exclude<HiddenHereState, { kind: 'read' }> | ReadHere>({ kind: 'reading' });
   const [blocked, setBlocked] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const place = row.place;
   const pack = place?.pack ?? null;
 
@@ -199,14 +201,14 @@ export function GmHiddenHere({
       if (newest.current !== mine) return;
       setState(
         found
-          ? { kind: 'read', routes: found.routes, routeChance: searchChance(setting), hazards: withPieces(found.hazards, found.appearances, row.pieces), searched: searchedLines(found.searches, nameOf, stepAt) }
+          ? { kind: 'read', routes: found.routes, routeChance: searchChance(setting), hazards: found.hazards, appearances: found.appearances, searched: searchedLines(found.searches, nameOf, stepAt) }
           : { kind: 'failed' },
       );
     });
     return () => {
       newest.current++;
     };
-  }, [open, tick, db, campaignId, place, pack, setting, row.pieces, nameOf, stepAt]);
+  }, [open, tick, db, campaignId, place, pack, setting, nameOf, stepAt]);
 
   const changed = () => {
     onChanged();
@@ -225,24 +227,24 @@ export function GmHiddenHere({
     });
   }
 
+  // It turns at the tap (`place.showPiece` is shown at once; #2315); taps go one after the other, so the last one stays.
   async function toggleHazard(hazard: HiddenHazard) {
     if (!hazard.piece) return setBlocked(hazard.key);
-    if (busy) return;
     setBlocked(null);
-    setBusy(true);
     const command = hazard.piece.shown ? hidePiece : showPiece;
     const result = await runCommand(registry, db, user, command, {
       campaignId,
       row,
       piece: { id: hazard.piece.id },
     });
-    setBusy(false);
-    changed();
+    onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
     glow(hazard.key);
   }
 
-  const drawn: HiddenHereState = state.kind === 'read' ? { ...state, routes: state.routes.map((r) => ({ ...r, shown: routeEyes.asked.get(r.routeId) ?? r.shown })) } : state;
+  // The hazards' eyes are their pieces' on this visit as the page holds them now.
+  const drawn: HiddenHereState =
+    state.kind === 'read' ? { ...state, routes: state.routes.map((r) => ({ ...r, shown: routeEyes.asked.get(r.routeId) ?? r.shown })), hazards: withPieces(state.hazards, state.appearances, row.pieces) } : state;
   if (onlyWhereHidden && !(hides?.key === packKey && hides.any)) return null;
   return (
     <>

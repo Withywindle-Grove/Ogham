@@ -19,6 +19,7 @@ import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.t
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
 import { isSettlement, loadMeeting, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
+import { isComing } from '../modules/expedition/placeTaps.ts';
 import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/play.ts';
 import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
@@ -705,7 +706,7 @@ export function PartyGroups({
         marching={marchingOf(n, { callerApart: true })}
         turns={turns}
         townRules={townRules}
-        town={townOf(row)}
+        town={isComing(row) ? null : townOf(row)}
         day={controlsOf(n)}
         foot={gmFootOf()}
         dungeon={dungeon}

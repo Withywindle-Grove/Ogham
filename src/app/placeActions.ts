@@ -125,6 +125,7 @@ export function usePlaceActions({
       group,
       name: picked.kind === 'other' ? picked.name : '',
       placeId: picked.kind === 'place' ? picked.place.id : null,
+      place: picked.kind === 'place' ? picked.place : null,
       packEntry: entry,
       regionalTables,
     });

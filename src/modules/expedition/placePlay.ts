@@ -32,6 +32,7 @@ import { readTownState, type TownState } from './town.ts';
 import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { renamedLocationId } from './renamedPlaces.ts';
+import { groupMoved, pieceShown, placeToCome } from './placeTaps.ts';
 import { explorationMark } from './wayOfExploring.ts';
 import { addPieceSentence, backAtSentence, editPieceSentence, editPlaceSentence, hideAllSentence, pieceShowSentence, removePieceSentence, setPlaceSentence } from './placeLog.ts';
 
@@ -743,10 +744,12 @@ export const setPlace = defineCommand({
   // Undo marks the group's place it made undone (M5 step 11); the database lists it in public.undoable_makings.
   undo: ['making'],
   log: 'simple',
-  target: (input: { campaignId: string; group: number; name: string; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; group: number; name: string; placeId?: string | null; /** The place of `placeId`, to show at the tap (#2302). */ place?: Place | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // Shown at the tap (#2302) where this device knows the place; a typed name, or none, waits for the answer.
+  change: (input) => groupMoved('place.set', input.campaignId, input.group, input.packEntry ? placeToCome(input.campaignId, input.packEntry, input.regionalTables) : input.placeId ? (input.place ?? null) : null),
   wrote: (_input, moved: Moved) => (moved.id ? { table: 'group_places', id: moved.id } : null),
-  run: async (db, user, input): Promise<CommandResult<Moved>> => {
+  run: async (db, user, input, meta): Promise<CommandResult<Moved>> => {
     // A place picked from a pack (pull request 2): made (or found) in this same request, so the move is one line and
     // one Undo takes the place, its pieces and the move back together.
     const made = input.packEntry ? await makePlaceInRequest(db, input.campaignId, input.packEntry, input.regionalTables) : null;
@@ -756,6 +759,8 @@ export const setPlace = defineCommand({
       ? await db.rpc('set_group_place_at', { campaign: input.campaignId, group_no: input.group, place: placeId })
       : await db.rpc('set_group_place', { campaign: input.campaignId, group_no: input.group, place_name: input.name.trim() });
     if (error) return fromError(error);
+    // The group has moved: a failure of what follows is "may have changed" (RunMeta.landed), and no limit cancels it.
+    meta?.landed?.();
     // The group's waiting asks to move on close with the move (sl-1, SC1), as the GM's answer in a request of its own: a
     // player's device reads no line of this move, so a part of it would give the caller a line naming no place. Undo of
     // the move leaves them answered.
@@ -815,6 +820,8 @@ const pieceShowing = (name: string, show: boolean) =>
     log: 'verbose',
     target: (input: { campaignId: string; row: Pick<GroupPlace, 'id'>; piece: Pick<Piece, 'id'> }) => ({ campaignId: input.campaignId }),
     allowed: gmOnly,
+    // The eye turns at the tap (#2315).
+    change: (input) => pieceShown(name, input.campaignId, input.row.id, input.piece.id, show),
     wrote: (_input, showId: string | null) => (showId ? { table: 'piece_shows', id: showId } : null),
     run: async (db, _user, input): Promise<CommandResult<string | null>> => {
       const { data, error } = await db.rpc('show_place_piece', { visit: input.row.id, piece: input.piece.id, show_it: show });
