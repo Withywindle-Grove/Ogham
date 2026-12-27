@@ -41,6 +41,8 @@ async function openPlayerScene(page: Page) {
   await page.getByRole('button', { name: HARBOUR }).click();
   await openTab(page, 'Scene');
   await expect(page.getByRole('group', { name: 'Scene facts' })).toBeVisible();
+  // The harbour's Scene is short since its log lines went (#2312): room below it, as a longer place has, to scroll in.
+  await page.addStyleTag({ content: 'main { padding-bottom: 600px !important; }' });
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -65,13 +67,12 @@ for (const scheme of ['light', 'dark'] as const) {
     // Purpose (1): on a player's Scene the Menu bar slides away on a scroll down, comes back on a scroll up of about
     // 150 px (not on a shorter one), and is as built at the top.
     test("a player's Scene", async ({ page }) => {
-      // A window made short: at 820 px the page has little to scroll since the band went (#1670).
       await page.setViewportSize({ width: 1180, height: 620 });
       await openPlayerScene(page);
       await expect(row(page)).not.toHaveClass(/top-row--away/);
       await page.screenshot({ path: `test-results/layout-screens/tra-1-player-top-1180-${scheme}.png` });
       const max = await scrollDown(page);
-      // The harbour's Scene is long enough to scroll back 150 px and still be past the row.
+      // Long enough to scroll back 150 px and still be past the row.
       expect(max).toBeGreaterThanOrEqual(400);
       await page.screenshot({ path: `test-results/layout-screens/tra-2-player-away-1180-${scheme}.png` });
       // Away, the row's bar is still in the page for a screen reader and the Tab key: axe finds no serious problem.
