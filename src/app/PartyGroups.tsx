@@ -724,7 +724,7 @@ export function PartyGroups({
     const notNow = (tile: Element) => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN, tile);
     return (
       <BookFaces>
-        <ExploringOffer now={{ placeId: null, way: null, groupLabel: split ? groupName(n) : null }} />
+        <ExploringOffer now={{ placeId: null, way: null, expeditionId: null, settlement: null, groupLabel: split ? groupName(n) : null }} />
         <GmScenePage
           top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
           bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} party={callerPeople} onRegion={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}

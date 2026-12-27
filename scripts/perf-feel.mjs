@@ -22,7 +22,7 @@ import { departStart, openDepart } from '../tests/layout/depart.ts';
 import { openTab } from '../tests/layout/playerTabs.ts';
 import { readyToGive } from './perf-give.mjs';
 import { CAMPAIGN, checkPerfProject, envFromStatus, GIVEN_ITEM, perfRunSteps, PLACE, PerfStop } from './perf-run.mjs';
-import { openStep, turnTwo } from './perf-shown.mjs';
+import { openStep, seenAt, turnTwo } from './perf-shown.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -96,13 +96,11 @@ function stepOf(records, name, device, at, shownMs, until) {
   return row;
 }
 
+/** Ms from `at` to the time something was seen; null when it was not. */
+const since = (at, seen) => (seen === null ? null : seen - at);
+
 async function timeShown(locatorFn, page, at = Date.now(), timeout = 30_000) {
-  try {
-    await locatorFn(page).waitFor({ state: 'visible', timeout });
-    return Date.now() - at;
-  } catch {
-    return null;
-  }
+  return since(at, await seenAt(locatorFn(page), { timeout }));
 }
 
 const world = await perfRunSteps.buildWorld(project);
@@ -177,8 +175,7 @@ try {
       const turnShown = await Promise.all(devices.map(async ({ id, screen, page: p }) => {
         if (id === 'gm') return [id, await timeShown(turnTwo, p, turnAt)];
         if (screen === 'players-scene') {
-          const ok = await p.getByText(/(turn|day) 2/).first().waitFor({ timeout: 15_000 }).then(() => true, () => false);
-          return [id, ok ? Date.now() - turnAt : null];
+          return [id, await timeShown((x) => x.getByText(/(turn|day) 2/).first(), p, turnAt, 15_000)];
         }
         return [id, null];
       }));
@@ -192,8 +189,11 @@ try {
       const target = await readyToGive(packer, GIVEN_ITEM);
       const giveAt = mark('give');
       await target.click();
-      const goneMs = await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().waitFor({ state: 'detached', timeout: 30_000 }).then(() => Date.now() - giveAt, () => null);
-      const toastMs = await packer.getByText(new RegExp(`^Gave ${GIVEN_ITEM}`)).waitFor({ timeout: 30_000 }).then(() => Date.now() - giveAt, () => null);
+      // Both are watched from the tap, so neither waits for the other.
+      const [goneMs, toastMs] = await Promise.all([
+        seenAt(packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first(), { timeout: 30_000, gone: true }).then((seen) => since(giveAt, seen)),
+        timeShown((x) => x.getByText(new RegExp(`^Gave ${GIVEN_ITEM}`)), packer, giveAt),
+      ]);
       await quiet('the give');
       const giveEnd = Date.now();
       const gave = stepOf(records, '8 give an item (the giver)', 'pack-1', giveAt, goneMs, giveEnd);
@@ -210,7 +210,7 @@ try {
       stepOf(records, '9 warm start to Your campaigns', 'pack-1', warmAt, warmMs, Date.now());
       const reopenAt = mark('reopen');
       await packer.getByRole('button', { name: CAMPAIGN }).first().click();
-      await menu(packer).waitFor({ timeout: 30_000 });
+      if ((await seenAt(menu(packer), { timeout: 30_000 })) === null) throw new PerfStop('the campaign did not open again');
       await packer.waitForFunction(() => !document.body.innerText.includes('Opening…'), null, { timeout: 30_000 }).catch(() => undefined);
       const reopenMs = Date.now() - reopenAt;
       await quiet('reopen', 'pack-1');

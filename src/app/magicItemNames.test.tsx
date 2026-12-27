@@ -121,18 +121,14 @@ const said = () => document.body.innerHTML;
 async function everyScreen(user: User, name: string, never: string) {
   const says = async (where: string) => {
     await waitFor(() => expect(said(), where).toContain(name));
-    // The real name leaks from anywhere on the page. The face name still stands on the Scene, which stays on the page
-    // behind the other tabs, so for that one only the open tab and what lies over it are read.
-    const page = never === REAL ? said() : [...document.querySelectorAll('.player__tab:not([hidden]), [role="dialog"]')].map((el) => el.innerHTML).join('');
-    expect(page, where).toContain(name);
-    expect(page, where).not.toContain(never);
+    // Read whole, the tabs kept behind the open one included: only the log keeps the face name once the name is shown.
+    expect(said(), where).not.toContain(never);
   };
   await says('the Player tab');
   await openTab(user, 'Scene');
   await settle();
-  // The log's line on the Scene keeps the face name for good (it says what was handed over), so only the leak is held here.
-  expect(said(), 'the Scene').toContain(FACE);
-  expect(said(), 'the Scene').not.toContain(never === FACE ? 'Its holder can never swim.' : never);
+  await says('the Scene');
+  if (never === FACE) expect(said(), 'the Scene').not.toContain('Its holder can never swim.');
   await openTab(user, /^Pack\b/);
   await says('the Pack');
   await user.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));

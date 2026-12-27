@@ -2,7 +2,7 @@
 // campaign is open, hidden when another tab shows, so a tab change shows a drawn tab and draws nothing again.
 //   * Hidden, it is the `hidden` attribute: out of the tab order, the reading order and the axe check.
 //   * Hidden, it keeps what it drew last: its parts get no new props, so nothing in it draws or reads again. Its
-//     parts' own reads wait too (ui/tabShown.ts): the store's slices, the log's version, the Scene's log lines.
+//     parts' own reads wait too (ui/tabShown.ts): the store's slices, the log's version.
 //   * A pop-up open in it closes as it hides (Dialog), as it closed when the tab was unmounted.
 //   * Hidden, it lets its kept draw go when its layout changes (`drawAgainOn`, #1187): the tablet turned while it
 //     hid. It draws afresh when it shows.

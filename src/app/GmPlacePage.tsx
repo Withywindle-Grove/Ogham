@@ -39,6 +39,7 @@ import type { Db } from '../core/supabase.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { couldNotRead, isSettlement, loadPackPlaces, loadPlaceLines, loadStatBlockName, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
+import { chainInSettlement } from '../modules/expedition/areas.ts';
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
 import type { ChainEntry } from '../modules/expedition/placeRules.ts';
 import { isComing } from '../modules/expedition/placeTaps.ts';
@@ -89,7 +90,7 @@ import { NIGHT_WORDS } from './restWords.ts';
 import { checkDueFor, ExploringOffer, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup } from './gmScenePageNow.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
 import { GmHiddenHere } from './HiddenHere.tsx';
-import { NEXT_TURN_HELD, useSceneMover } from './sceneMove.tsx';
+import { NEXT_TURN_HELD, useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import './PlaceCard.css';
 import './GmPlacePage.css';
 import { onScreen, tappedButton } from '../ui/onScreen.ts';
@@ -252,7 +253,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   // The pack's words (placeBookHere.tsx): the party's place's entry and tables, the card's own place's chain, and the place
   // read ahead.
-  const reads = usePlaceReads({ db, userId: user.id, campaignId: campaign.id, party: place?.pack ?? null, reading });
+  const reads = usePlaceReads({ db, userId: user.id, campaignId: campaign.id, party: place?.pack ?? null, reading, again: !!useGmScenePage()?.exploringOpen });
   const aheadNow = reads.ahead;
   const readEntry = reads.entry;
   const facts = reads.facts;
@@ -311,6 +312,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // turn's parts stand on the page.
   const exploring = mode === null ? (way ?? null) : wayOfExploring({ chain: reads.partyChain, known: way, method: mode });
   const inTheDark = exploring === 'dungeon';
+  const atSettlement = isSettlement(place) || (place?.pack ? (reads.partyChainRead ? chainInSettlement(reads.partyChainRead) : null) : false);
   // A change from Hidden here: the Scene reads again.
   const changed = onChanged;
 
@@ -439,6 +441,26 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const strip = useGmScenePage()?.now ?? null;
   const night = strip?.nights.includes(group) === true;
   const travelOn = () => (night ? blocked.explain(NIGHT_WORDS.open, '') : coming ? stillSaving() : between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : place?.pack ? openTravel() : setElsewhere(true));
+  /** A way with no time (SB10), from Travel or from the caller's ask (`ask`, #2288): the lock first, then the party is there. */
+  const moveNoTime = async (to: MoveRequest['to'], openLock: () => Promise<boolean>, ask: string | null = null): Promise<boolean> => {
+    if (night) {
+      blocked.explain(NIGHT_WORDS.open, '');
+      return false;
+    }
+    if (coming) {
+      stillSaving();
+      return false;
+    }
+    const far = placeOf(packPlaces ?? [], to.packId, to.entryId);
+    if (!far) {
+      setMoveOpen(false);
+      blocked.explain(packPlaces ? "That place isn't in an attached pack any more." : 'Still reading the pack…', '');
+      return false;
+    }
+    if (!(await openLock())) return false;
+    setMoveOpen(false);
+    return actions.move({ kind: 'pack', place: far }, markRoom, ask);
+  };
   // The place's map (S13): the page's map tile. It waits for the pack's places, so a spot finds the map of the place it
   // is in.
   const mapPart = place && !coming && (!place.pack || packPlaces) && (
@@ -737,8 +759,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {/* What the players suggest (SB16, #1690): a line of the GM's notices. */}
       {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={travelOn} onRest={(length) => sceneMover()?.rest(group, length)} />}
       {/* The caller's ask (sl-1, #911; 81-3 C): an item of Notices, Move making the GM's move as built. */}
-      <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
-      <ExploringOffer now={coming || (!between && way === undefined) ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), groupLabel }} />
+      <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} onNoTime={moveNoTime} />
+      <ExploringOffer now={coming || (!between && way === undefined) ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), groupLabel, expeditionId, settlement: atSettlement }} />
       {hoards.sheets}
       {person.sheets}
       {taps.sheets}
@@ -756,19 +778,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           mode={exploring ?? 'wilderness'}
           units={units}
           callerNow={callerNow}
-          onNoTime={(to, openLock) => {
-            const far = placeOf(packPlaces ?? [], to.packId, to.entryId);
-            if (!far) {
-              setMoveOpen(false);
-              blocked.explain(packPlaces ? "That place isn't in an attached pack any more." : 'Still reading the pack…', '');
-              return;
-            }
-            void openLock().then((open) => {
-              if (!open) return;
-              setMoveOpen(false);
-              void actions.move({ kind: 'pack', place: far }, markRoom);
-            });
-          }}
+          onNoTime={(to, openLock) => void moveNoTime(to, openLock)}
           onBlocked={(words) => {
             // A refusal (92-8); Move on's sheet has closed, so the centred pop-up (#1344's carried line).
             setMoveOpen(false);

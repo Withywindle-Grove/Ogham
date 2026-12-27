@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { forgetOwnRequest, noteOwnRequest, ownWriteDone } from '../core/ownWrites.ts';
 import { setDoorState } from '../modules/expedition/dungeonTurn.ts';
 import { loadPlaceChain } from '../modules/expedition/placeRules.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -173,6 +174,21 @@ describe('Travel’s list at the tap', () => {
     await tap();
     await theIslet();
     expect(routeReads()).toBeGreaterThan(reads);
+  });
+
+  // Purpose: a command of this device that had no answer may still have shut a door: its late line drops the list, though
+  // the list was read after the command gave up.
+  it('is dropped by the late line of this device’s own command that had no answer', async () => {
+    page();
+    await quiet();
+    noteOwnRequest('lost');
+    forgetOwnRequest('lost');
+    act(() => ownWriteDone('lost'));
+    await tap();
+    await theIslet();
+    const reads = routeReads();
+    act(() => lineHeard(campaign, { targetTable: 'door_states', type: 'door.setState', requestId: 'lost' }));
+    await waitFor(() => expect(routeReads()).toBeGreaterThan(reads));
   });
 
   // Purpose: a line about something else costs no read of the ways, so the GM's other taps stay cheap.

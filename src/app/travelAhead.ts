@@ -4,7 +4,7 @@
 // GM's alone: the list holds what players may not read, in this page's memory, and goes with the page.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
-import { onOwnWrite } from '../core/ownWrites.ts';
+import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import { loadMoveOnChecked } from '../modules/expedition/moveOnOpen.ts';
 import type { MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import type { LocationsAtHand } from '../modules/expedition/placeRules.ts';
@@ -105,7 +105,8 @@ export function useTravelAhead({ db, userId, campaignId, expeditionId, placeId, 
         heardAt.set(id, Date.now());
         if (waiting.has(id)) waiting.set(id, Date.now() + LINES_REST);
       }
-      if (!(id && seen.has(id)) && changesTravel(event, keys)) drop();
+      // A command that failed or had no answer is not this page's own any more: its change came after the read.
+      if (!(id && seen.has(id) && isOwnRequest(id)) && changesTravel(event, keys)) drop();
       plan();
     });
     plan();

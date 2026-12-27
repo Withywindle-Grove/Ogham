@@ -18,7 +18,7 @@ import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
 import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
-import { addsHeard, allUp, FIRST_VERSIONS, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
+import { addsHeard, allUp, BY_COUNT_ALONE, FIRST_VERSIONS, ownCounts, peopleHeard, someUp, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
 import { heardShareOf, type HeardShare } from './heardShares.ts';
 import { LogView } from './LogView.tsx';
 import { rowsAlone } from './rowsAlone.ts';
@@ -74,10 +74,11 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     // A line about some tables (or a change of a row followed below), this device's own included (its command's answer says nothing of which table it wrote).
     const bumpTable = (name: keyof TableVersions) => {
       clearTimeout(tableTimers.get(name));
-      tableTimers.set(name, setTimeout(() => setTableVersions((v) => ({ ...v, [name]: v[name] + 1 })), SETTLE));
+      tableTimers.set(name, setTimeout(() => setTableVersions((v) => someUp(v, [name])), SETTLE));
     };
-    const bumpTables = (table: string) => {
-      for (const name of TABLE_VERSION_NAMES) if (TABLE_VERSIONS[name].has(table)) bumpTable(name);
+    const own = ownCounts();
+    const bumpTables = (table: string, requestId?: string) => {
+      for (const name of TABLE_VERSION_NAMES) if (TABLE_VERSIONS[name].has(table) && !own.heard(requestId, name)) bumpTable(name);
     };
     const bump = () => {
       if (timer) clearTimeout(timer);
@@ -85,11 +86,17 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     };
     let heardLines: string[] = [];
     const alone = rowsAlone(changed, SETTLE);
+    let returned = false; // A change between a return's reads and its new channels has no line here: read once more (`BY_COUNT_ALONE`).
     const listen = (joined: () => void) => {
       // Both channels are in: the log's and the rows'.
       const waitFor = new Set(['log', 'rows']);
       const ready = (channel: string) => {
-        if (waitFor.delete(channel) && waitFor.size === 0) joined();
+        if (!waitFor.delete(channel) || waitFor.size > 0) return;
+        joined();
+        if (player || !returned) return;
+        returned = false;
+        lineHeard(campaignId, null);
+        setTableVersions((v) => someUp(v, BY_COUNT_ALONE));
       };
       const stopLog = watchLog(db, campaignId, (event) => {
         alone.line();
@@ -101,7 +108,8 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
         else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
-        if (event?.targetTable) bumpTables(event.targetTable);
+        if (event?.targetTable) bumpTables(event.targetTable, event.requestId);
+        if (peopleHeard(event) && !own.heard(event?.requestId, 'people')) bumpTable('people');
         if (addsHeard(event)) bumpTable('added');
         const tookBack = event?.type === 'added.takeBack' ? event.requestId : undefined;
         if (tookBack) setHeardTakeBacks((heard) => (heard.includes(tookBack) ? heard : [...heard.slice(-19), tookBack]));
@@ -128,15 +136,18 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     // This device's own command has answered: reload at once, without the wait for its lines (ownWrites.ts). At once,
     // and not after the short wait of a log line: the reload then shares its requests with the tapped part's own
     // reload (readFetch.ts). Measured 2026-12-06, Next turn: 244 requests at once, 413 after the wait; 488 before.
-    // A change of the campaign's own row (its settings: the season, the caller) is read at once too (#2304).
-    const stopOwn = onOwnWrite((_id, table) => {
+    // What the GM changes of the campaign's own row, the hooks or the players is read at once too (`ownCounts`, #2304).
+    const stopOwn = onOwnWrite((id, table) => {
       setVersion((v) => v + 1);
-      if (table === 'campaigns') setTableVersions((v) => ({ ...v, campaign: v.campaign + 1 }));
+      const names = own.answered(id, table);
+      for (const name of names) clearTimeout(tableTimers.get(name));
+      setTableVersions((v) => (names.length > 0 ? someUp(v, names) : v));
     });
     // A phone or tablet pauses the live connection while the screen is locked or another app is in front, and
     // changes made meanwhile never arrive (A12, M4b gate 2026-10-25). Coming back (visible, focused, online):
     // reload what's on screen at once, and listen afresh just after, each once per return (comingBack.ts, #1602).
     const back = () => {
+      returned = true;
       lineHeard(campaignId, null);
       // The setting rules are kept unless what they were read under moved meanwhile (#815): then they are forgotten,
       // and the screens read again for them.

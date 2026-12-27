@@ -813,7 +813,9 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
       await openTab(page, 'Scene');
-      await expect(page.getByRole('heading', { name: 'Recently' })).toBeVisible();
+      await expect(page.locator('.players-page').getByRole('button', { name: /^Caller:|^No caller/ })).toBeVisible();
+      // No log lines at its foot (SB3, #2312).
+      await expect(page.getByRole('heading', { name: 'Recently' })).toHaveCount(0);
     },
   },
   {

@@ -17,6 +17,7 @@ import { createClient } from '@supabase/supabase-js';
 import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, tapMs } from './perf-count.mjs';
 import { doorsFails } from './perf-doors.mjs';
 import { dungeonLines, dungeonResult, dungeonTaps } from './perf-dungeon.mjs';
+import { othersFails, othersLines, othersResult, othersTap } from './perf-others.mjs';
 import { timeGmEncounter } from './perf-encounter.mjs';
 import { delayed, menu, openStep, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
@@ -287,10 +288,11 @@ async function drive({ devices, quiet }, home, world) {
   const reopenAt = Date.now();
   shown.push(...(await timeReopens(devices, quiet)));
 
+  const others = world ? await othersTap(devices, quiet, world) : null; // counted apart (scripts/perf-others.mjs)
   // The GM's encounter taps (ST4, #1204), timed only (scripts/perf-encounter.mjs).
   if (world) shown.push(...(await timeGmEncounter(gm, world, quiet, resolve(STOPPED_DIR))));
   const dungeon = world ? await dungeonTaps(devices, quiet, world, CAMPAIGN) : null; // last (scripts/perf-dungeon.mjs)
-  return { openAt, setupAt, turnAt, moveAt, reopenAt, shown, dungeon };
+  return { openAt, setupAt, turnAt, moveAt, reopenAt, shown, dungeon, others };
 }
 
 /**
@@ -298,11 +300,12 @@ async function drive({ devices, quiet }, home, world) {
  * device's own tap to the GM's set-up (not counted), Next turn from its tap to the move's, the move from its tap to the
  * screens opened again (not counted: they are timed only). `shown` carries the timed steps' measures (spd-2).
  */
-export function resultOf(records, { openAt, setupAt, turnAt, moveAt, reopenAt = Infinity, shown = null, dungeon = null }) {
+export function resultOf(records, { openAt, setupAt, turnAt, moveAt, reopenAt = Infinity, shown = null, dungeon = null, others = null }) {
   const ids = DEVICES.map((d) => d.id);
   const before = (end) => records.filter((r) => r.start < end);
   return {
     dungeon: dungeonResult(before, dungeon, ids),
+    others: othersResult(before, others, ids),
     shown,
     devices: DEVICES.map(({ id, screen, firstOpen }) => ({ id, screen, ...(firstOpen ? { firstOpen } : {}) })),
     phases: {
@@ -355,12 +358,12 @@ export async function run({ argv, env, log = console.log, steps = perfRunSteps }
         // The speed budgets hold on a local database only: on the test project times are reported only (ruling B8).
         const result = { ...resultOf(browsers.records, times), read, timeGated: project.local };
         const where = project.local ? 'a local Supabase' : 'the test project (times reported only, ruling B8)';
-        const report = `Seven devices on ${where}, ${args.browser}.\n\n${formatReport(result, MOVED_SCREENS)}${dungeonLines(result).map((line) => `\n${line}`).join('')}`;
+        const report = `Seven devices on ${where}, ${args.browser}.\n\n${formatReport(result, MOVED_SCREENS)}${[...othersLines(result), ...dungeonLines(result)].map((line) => `\n${line}`).join('')}`;
         writeFileSync(join(out, 'report.md'), `${report}\n`);
         writeFileSync(join(out, 'records.json'), `${JSON.stringify({ times, records: browsers.records }, null, 1)}\n`);
         log(report);
         log(`\nWritten to ${out}`);
-        return { result, fails: [...allFails(result, MOVED_SCREENS), ...doorsFails(result.dungeon?.doors)], out };
+        return { result, fails: [...allFails(result, MOVED_SCREENS), ...othersFails(result), ...doorsFails(result.dungeon?.doors)], out };
       } finally {
         await browsers.close();
       }

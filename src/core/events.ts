@@ -1,5 +1,6 @@
 // Reading the event log: loading entries a person may see (the database's rules decide), grouping everything
 // one action did into one line, and saying each line in plain words. Live updates come through Realtime.
+import { lineHeard } from './heardChanges.ts';
 import type { Db } from './supabase.ts';
 import type { LogLevel } from './eventTags.ts';
 import { readsChanged } from './readFetch.ts';
@@ -427,6 +428,8 @@ export interface LoggedChange {
   /** The line's own id: the same line can be heard twice, on two channels. */
   id?: string;
   targetTable?: string;
+  /** The row it is about. */
+  targetId?: string;
   /** The command that wrote it. */
   type?: string;
   /** Whether it is an Undo of another line. */
@@ -434,6 +437,8 @@ export interface LoggedChange {
   requestId?: string;
   before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
+  /** When its change was committed, as Realtime says it: the same words on every row of one change. */
+  committedAt?: string;
 }
 
 /**
@@ -443,20 +448,24 @@ export interface LoggedChange {
 export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChange) => void, onReady?: () => void): () => void {
   const channel = db
     .channel(`log-${campaignId}-${crypto.randomUUID()}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown> }) => {
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown>; commit_timestamp?: string }) => {
       // Reads sent from now on must see this change: none joins a read already in flight (readFetch.ts).
       readsChanged();
       const row = payload?.new;
       const values = (key: string) => (typeof row?.[key] === 'object' && row[key] !== null && !Array.isArray(row[key]) ? (row[key] as Record<string, unknown>) : null);
-      onNew({
+      const line: LoggedChange = {
         id: typeof row?.id === 'string' ? row.id : undefined,
         targetTable: typeof row?.target_table === 'string' ? row.target_table : undefined,
+        targetId: typeof row?.target_id === 'string' ? row.target_id : undefined,
         type: typeof row?.type === 'string' ? row.type : undefined,
         reverts: typeof row?.reverts_event_id === 'string',
         requestId: typeof row?.request_id === 'string' ? row.request_id : undefined,
         before: values('before'),
         after: values('after'),
-      });
+        committedAt: payload?.commit_timestamp,
+      };
+      lineHeard(db, campaignId, line);
+      onNew(line);
     })
     .subscribe((status) => {
       if (status === 'SUBSCRIBED') onReady?.();
