@@ -1,5 +1,5 @@
 ---
-status: APPROVED by Francis 2026-12-27 01:08 UTC (card). Added after his yes, from the drawings that came later: Rest here and the full day of rest, M131 to M137, and three readings (a deposit's own day, both healings, spells in a town). He has approved their pictures since, but for M137 (Open places). No ticket is filed yet
+status: APPROVED by Francis 2026-12-27 01:08 UTC (card). Added after his yes, from the drawings that came later: Rest here and the full day of rest, M131 to M137, and three readings (a deposit's own day, both healings, spells in a town). He has approved their pictures since, but for M137 (Open places). The 44 tickets are filed: #2241 to #2284 (Francis, 2026-12-27 03:49 UTC)
 loop: the town
 parent: #2238
 replaces: `docs/specs/town-settlement.md` (parent #1136), whole. Nothing is built from that file any more
@@ -7,7 +7,7 @@ rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-41). Still in fo
 mockups: the approved pictures M27 to M109, tablet, light. Of M110 to M137, Francis has approved M124 to M136 (2026-12-27, 01:16 to 01:41 UTC); M110 to M123 and M137 are drawn and wait for his yes (Open places). They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
 base: `main` once the Player, Pack and Magic tabs are on it (PR 2193, branch `pack-tab`). Where this spec names a file, it names the `pack-tab` version at de9ce353e
 order: the three tabs go live; then the architecture review; then this build. The review may move code, so behaviour comes first here, and files stand only in "What is built today" and "What stays of the paused branch"
-migrations: eight, MT1 to MT8 below. Each is tested on a local database and takes its stamp from the coordinator. None drops, renames or deletes data
+migrations: MT1 to MT8 below, eight groups; a ticket that changes the database has a file of its own. Each is tested on a local database and takes its stamp from the coordinator. None drops, renames or deletes data
 ---
 
 # Spec: the town
