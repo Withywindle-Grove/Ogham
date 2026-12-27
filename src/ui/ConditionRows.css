@@ -2,9 +2,6 @@
 .condition-rows {
   margin: 0;
   padding: 0 var(--space-3) 0 var(--space-1);
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
   list-style: none;
 }
 

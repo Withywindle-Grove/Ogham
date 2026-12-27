@@ -23,7 +23,7 @@ export function FigurePlace({ place }: { place: Ref<HTMLDivElement> }) {
 export function LightAndMovement({ light, movement }: { light: Ref<HTMLDivElement>; movement: Ref<HTMLDivElement> }) {
   return (
     <div className="player-page__light-movement">
-      <div className="player-tiles__light player-page__light" ref={light} />
+      <div className="tile-surface player-tiles__light player-page__light" ref={light} />
       <FigurePlace place={movement} />
     </div>
   );
@@ -48,7 +48,7 @@ function Movement({ heading, figure, unit, slowed, onOpen }: NonNullable<PageFig
   const number = /^\d/.test(figure);
   return (
     <section className="page-movement" aria-label={heading}>
-      <button type="button" className="page-tile" aria-label={`${heading} ${[figure, unit].filter(Boolean).join(' ')}${slowed ? `. ${slowed}` : ''}: how it's worked out`} onClick={onOpen}>
+      <button type="button" className="tile-surface page-tile" aria-label={`${heading} ${[figure, unit].filter(Boolean).join(' ')}${slowed ? `. ${slowed}` : ''}: how it's worked out`} onClick={onOpen}>
         <span className="page-tile__label">{heading}</span>
         <span className={number ? 'page-tile__figure' : 'page-tile__figure page-tile__figure--words'}>
           {figure}

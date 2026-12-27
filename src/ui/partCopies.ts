@@ -23,9 +23,9 @@ const uses = (rule: StyleRule, pattern: RegExp) => rule.declarations.some((d) =>
 
 const PARTS = {
   tile: {
-    homes: ['/src/ui/RaisedTile.css', TOKENS],
+    homes: ['/src/ui/tileSurface.css', TOKENS],
     isCopy: (rule) => uses(rule, /var\(\s*--shadow-tile\b/),
-    says: 'draws its own raised tile; use the shared one (src/ui/RaisedTile.css)',
+    says: 'draws its own raised tile; give it the class tile-surface (src/ui/tileSurface.css)',
   },
   foot: {
     homes: ['/src/ui/Dialog.css'],

@@ -67,7 +67,7 @@ export function OwnMark({ what, effects: asked = [], taken, onAdd, onClose }: {
       <div className="own-mark">
         <textarea className="field__input field__textarea own-mark__words" aria-label="What it does" placeholder="What it does" rows={2} value={words} onChange={(event) => setWords(event.target.value)} />
         {asked.length > 0 && (
-          <div className="own-mark__panel">
+          <div className="tile-surface own-mark__panel">
             {asked.map((key) => (
               <div key={key} className="own-mark__row">
                 <label htmlFor={`${id}-${key}`}>{EFFECT_WORDS[key]}</label>

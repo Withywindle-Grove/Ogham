@@ -225,7 +225,7 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
             <RaisedTile key={t.id} icon={<Icon name={TYPE_ICON[t.id]} />} word={t.name} selected={values.type === t.id} onClick={() => set({ type: t.id })} />
           ))}
         </div>
-        <div className="custom-item__panel">
+        <div className="tile-surface custom-item__panel">
           {asks.includes('damage') && (
             <Row id={`${id}-damage`} name="Damage">
               <input id={`${id}-damage`} className="field__input custom-item__box" autoComplete="off" maxLength={40} value={values.damage} onChange={(event) => set({ damage: event.target.value })} />

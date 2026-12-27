@@ -43,9 +43,6 @@
 .item-popup__roll {
   min-inline-size: 0;
   padding: var(--space-3);
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
 }
 
 .item-popup__roll .breakdown__row {
