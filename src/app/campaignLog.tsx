@@ -21,6 +21,7 @@ import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeIt
 import { addsHeard, allUp, FIRST_VERSIONS, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
 import { heardShareOf, type HeardShare } from './heardShares.ts';
 import { LogView } from './LogView.tsx';
+import { rowsAlone } from './rowsAlone.ts';
 import './campaignLog.css';
 
 // Log entries about these tables change the campaign's setting rules (the kept copy is forgotten; the next read checks
@@ -83,6 +84,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       timer = setTimeout(() => setVersion((v) => v + 1), SETTLE);
     };
     let heardLines: string[] = [];
+    const alone = rowsAlone(changed, SETTLE);
     const listen = (joined: () => void) => {
       // Both channels are in: the log's and the rows'.
       const waitFor = new Set(['log', 'rows']);
@@ -90,6 +92,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         if (waitFor.delete(channel) && waitFor.size === 0) joined();
       };
       const stopLog = watchLog(db, campaignId, (event) => {
+        alone.line();
         // Heard on both the old and the new channel while they change over on a return: taken once
         // (the last 50 lines are remembered).
         if (event?.id && heardLines.includes(event.id)) return;
@@ -112,7 +115,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       // What reaches players without a log line of theirs (M5 step 11): a place shown or hidden, a burnt message.
       const heardRow = (table: string) => {
         bumpTables(table);
-        bump();
+        if (player || !alone.row(table)) bump();
       };
       const stopRows = watchRows(db, campaignId, LIVE_ROWS, heardRow, () => ready('rows'));
       const stopTimer = player ? watchRows(db, campaignId, TIMER_ROWS, () => bumpTable('timer'), undefined, 'UPDATE') : noop;
@@ -142,9 +145,10 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       stop();
       stopOwn();
       if (timer) clearTimeout(timer);
+      alone.stop();
       for (const waiting of tableTimers.values()) clearTimeout(waiting);
     };
-  }, [db, userId, campaignId, player]);
+  }, [db, userId, campaignId, player, changed]);
   const value = useMemo(
     () => ({ db, user, campaignId, version, tableVersions, heardShares, heardTakeBacks, shownShares, changed }),
     [db, user, campaignId, version, tableVersions, heardShares, heardTakeBacks, shownShares, changed],
@@ -161,9 +165,7 @@ export function useLogVersion(): number {
 }
 
 /** Goes up by one after a log line about party XP (from any device), or on coming back to the page: when to read it again. */
-export function usePartyXpVersion(): number {
-  return useContext(Context)?.tableVersions.xp ?? 0;
-}
+export const usePartyXpVersion = (): number => useContext(Context)?.tableVersions.xp ?? 0;
 
 /** A kind of line's own count, held while the part is kept drawn but hidden. */
 const useVersionOf = (kind: keyof typeof FIRST_VERSIONS): number => useHeldWhileHidden(useContext(Context)?.tableVersions[kind] ?? 0);
@@ -175,14 +177,10 @@ export const useBookRowVersion = (): number => useVersionOf('bookRow');
 export const useMagicRowVersion = (): number => useVersionOf('magicRow');
 
 /** Goes up by one after a log line about a shown picture or a group's members (from any device of the GM's), or on coming back. */
-export function useBookPicturesVersion(): number {
-  return useHeldWhileHidden(useContext(Context)?.tableVersions.bookPictures ?? 0);
-}
+export const useBookPicturesVersion = (): number => useVersionOf('bookPictures');
 
 /** Goes up by one after a log line about what a dungeon's doors are worked out from (`TABLE_VERSIONS.doors`), or on coming back. */
-export function useDoorsVersion(): number {
-  return useContext(Context)?.tableVersions.doors ?? 0;
-}
+export const useDoorsVersion = (): number => useContext(Context)?.tableVersions.doors ?? 0;
 
 /** Goes up by one after a picture shown to a group, hidden or put away (from any device), or on coming back to the page. */
 export const usePicturesVersion = (): number => useVersionOf('pictures');
@@ -197,34 +195,22 @@ export const useNightsVersion = (): number => useVersionOf('nights');
  * Goes up by one after a log line about levels, trainings, mentors, requests or the campaign's time (from any device),
  * or on coming back to the page: when the level notice reads its gate's facts again (review of #1049, nit 3).
  */
-export function useLevelVersion(): number {
-  return useContext(Context)?.tableVersions.level ?? 0;
-}
+export const useLevelVersion = (): number => useContext(Context)?.tableVersions.level ?? 0;
 
 /** The same for the level's tile on the Scene (#1689), which a move of the clock alone never reads again. */
-export function useSceneLevelVersion(): number {
-  return useContext(Context)?.tableVersions.levelScene ?? 0;
-}
+export const useSceneLevelVersion = (): number => useContext(Context)?.tableVersions.levelScene ?? 0;
 
 /** Goes up by one after a log line about the player's notices (`TABLE_VERSIONS.notices`), or on coming back to the page. */
-export function useNoticesVersion(): number {
-  return useContext(Context)?.tableVersions.notices ?? 0;
-}
+export const useNoticesVersion = (): number => useContext(Context)?.tableVersions.notices ?? 0;
 
 /** Goes up by one after a trap changed, or that undone (`TABLE_VERSIONS.traps`), or on coming back to the page. */
-export function useTrapVersion(): number {
-  return useContext(Context)?.tableVersions.traps ?? 0;
-}
+export const useTrapVersion = (): number => useContext(Context)?.tableVersions.traps ?? 0;
 
 /** Goes up by one after a log line about a vote of the Scene (called, ended or undone), or on coming back to the page. */
-export function useVotesVersion(): number {
-  return useContext(Context)?.tableVersions.votes ?? 0;
-}
+export const useVotesVersion = (): number => useContext(Context)?.tableVersions.votes ?? 0;
 
 /** Goes up by one after the GM's timer changed (started, held, let go on, stopped), or on coming back to the page. */
-export function useTimerVersion(): number {
-  return useContext(Context)?.tableVersions.timer ?? 0;
-}
+export const useTimerVersion = (): number => useContext(Context)?.tableVersions.timer ?? 0;
 
 /**
  * The share-out records this screen has heard of since it opened, newest last (at most 20): each a log line's own row,
