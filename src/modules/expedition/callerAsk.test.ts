@@ -1,12 +1,13 @@
 // The GM's side of the caller's ask, pure (sl-1; SC1; #911; 81-3 C). Invented places and people. The tests, purpose first:
 //   - The ask's way, named by the players' route row id, is found as the GM's row and way button; a way not on from
-//     here, a way not open yet, or an unknown route finds none.
+//     here, a way not open yet, or an unknown route finds none. A way with no time has Travel's own row's key (#2288).
 //   - The card names the place as the GM's list does, and the players' read of it when the GM's read lacks it.
 //   - The card's words are 81-3 C's: the caller's first name, the place, the way in the line, its time.
 import { describe, expect, it } from 'vitest';
 import type { Route } from '../library/routes.ts';
 import { askedPlaceOf, askedWayOf, CALLER_ASK_WORDS, firstNameOf } from './callerAsk.ts';
-import type { FarEnd, WayFromHere } from './moveOnWays.ts';
+import type { FarEnd, MoveOnRead, WayFromHere } from './moveOnWays.ts';
+import { travelRowsOf } from './travelRows.ts';
 
 const route = (id: string, from: string, to: string, ways: Route['ways']): Route => ({ id, from, to, hidden: false, oneWay: false, ways });
 const ROW: Route['ways'] = [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }];
@@ -36,6 +37,33 @@ describe('the way an ask names', () => {
     expect(askedWayOf(read, { way: 'row-elsewhere|row', by: 'row' })).toBeNull();
     expect(askedWayOf(read, { way: 'row-loft|swim', by: 'swim' })).toBeNull();
     expect(askedWayOf(read, { way: 'row-gate|row', by: 'row' })).toBeNull();
+  });
+});
+
+describe('an ask for a way with no time (#2288)', () => {
+  const links: WayFromHere[] = [
+    { route: route('jetty-weir', 'jetty', 'weir', []), farEnd: 'weir', barrier: null },
+    { route: route('jetty-marsh', 'jetty', 'marsh', [{ by: 'walk', name: 'Walking', value: 1, unit: 'turn', mode: 'dungeon' }]), farEnd: 'marsh', barrier: null },
+    { route: route('jetty-vault', 'jetty', 'vault', []), farEnd: 'vault', barrier: null, closed: true },
+    ...ways,
+  ];
+  const rows = new Map([...routeRows, ['row-weir', 'jetty-weir'], ['row-marsh', 'jetty-marsh'], ['row-vault', 'jetty-vault'], ['row-gone', 'jetty-gone']]);
+  const whole = { ways: links, routeRows: rows, hereArea: null, hereChain: [], farEnds: new Map(), throughs: new Map() } as unknown as MoveOnRead;
+  const travel = travelRowsOf(whole, 'wilderness', { turn: 600, minute: 60, hour: 3600, day: 86400 });
+
+  // Purpose: the ask finds the way under the key Travel's row has, so Move moves and Travel marks the row; the same for a
+  // way timed for another way of exploring only, which Travel lists with no time here.
+  it('gives the key of Travel’s row, also where the way is timed for another way of exploring', () => {
+    for (const id of ['weir', 'marsh']) {
+      const asked = askedWayOf(whole, { way: `row-${id}|`, by: '' });
+      expect(asked).toEqual({ destinationId: id, key: `jetty-${id}|` });
+      expect(travel.find((r) => r.id === id)).toMatchObject({ key: asked!.key, words: 'no time given' });
+    }
+  });
+
+  // Purpose: a way not open yet, one not on from here, and one that has a time however the group explores still give nothing.
+  it('gives nothing for a way that is closed, not on from here, or always timed', () => {
+    for (const id of ['vault', 'gone', 'islet']) expect(askedWayOf(whole, { way: `row-${id}|`, by: '' })).toBeNull();
   });
 });
 

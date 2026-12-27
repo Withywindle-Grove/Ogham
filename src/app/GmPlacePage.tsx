@@ -40,6 +40,7 @@ import type { Mode } from '../modules/expedition/modes.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
+import { chainInSettlement } from '../modules/expedition/areas.ts';
 import { couldNotRead, isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
 import { loadPlaceChain, type ChainEntry, type PlaceRule } from '../modules/expedition/placeRules.ts';
@@ -96,7 +97,7 @@ import { NIGHT_WORDS } from './restWords.ts';
 import { checkDueFor, ExploringOffer, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup } from './gmScenePageNow.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
 import { GmHiddenHere } from './HiddenHere.tsx';
-import { NEXT_TURN_HELD, useSceneMover } from './sceneMove.tsx';
+import { NEXT_TURN_HELD, useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import './PlaceCard.css';
 import './GmPlacePage.css';
 import { onScreen, tappedButton } from '../ui/onScreen.ts';
@@ -376,21 +377,34 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // reading ahead shows the read place's Rules.
   const chainOf = reading ? { packId: reading.packId, entryId: reading.entryId } : place?.pack ? { packId: place.pack.packId, entryId: place.pack.entryId } : null;
   const chainKey = chainOf ? `${chainOf.packId}/${chainOf.entryId}` : '';
-  const [chains, setChains] = useState<Readonly<Record<string, ChainEntry[]>>>({});
+  const [chains, setChains] = useState<Readonly<Record<string, ChainEntry[] | null>>>({});
   useEffect(() => {
     if (!chainKey || !chainOf) return;
     let live = true;
-    void loadPlaceChain(db, chainOf.packId, chainOf.entryId).then((found) => live && setChains((had) => ({ ...had, [chainKey]: found ?? [] })));
+    void loadPlaceChain(db, chainOf.packId, chainOf.entryId).then((found) => live && setChains((had) => ({ ...had, [chainKey]: found })));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and entry
   }, [db, chainKey]);
+  // The party's own place too, for the ⋯ menu's Exploration row: while the card reads ahead, and again as its pop-up opens
+  // or shuts where the read failed (null).
+  const exploringOpen = !!useGmScenePage()?.exploringOpen;
+  useEffect(() => {
+    if (!place?.pack || chains[packKey] || (packKey === chainKey && chains[packKey] === undefined)) return;
+    let live = true;
+    void loadPlaceChain(db, place.pack.packId, place.pack.entryId).then((found) => live && setChains((had) => ({ ...had, [packKey]: found })));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the keys name the places; the pop-up's opening tries again
+  }, [db, packKey, chainKey, exploringOpen]);
   const placeChain = chains[chainKey] ?? NO_CHAIN;
   // The party's own place, whatever the card reads: in a Dungeon the Light tile takes the weather's place (SB6), and the
   // turn's parts stand on the page.
   const exploring = mode === null ? (way ?? null) : wayOfExploring({ chain: chains[packKey] ?? NO_CHAIN, known: way, method: mode });
   const inTheDark = exploring === 'dungeon';
+  const atSettlement = isSettlement(place) || (place?.pack ? (chains[packKey] ? chainInSettlement(chains[packKey]) : null) : false);
   // A change from Hidden here: the Scene reads again.
   const changed = onChanged;
 
@@ -499,6 +513,22 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const strip = useGmScenePage()?.now ?? null;
   const night = strip?.nights.includes(group) === true;
   const travelOn = () => (night ? blocked.explain(NIGHT_WORDS.open, '') : between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : place?.pack ? openTravel() : setElsewhere(true));
+  /** A way with no time (SB10), from Travel or from the caller's ask (`ask`, #2288): the lock first, then the party is there. */
+  const moveNoTime = async (to: MoveRequest['to'], openLock: () => Promise<boolean>, ask: string | null = null): Promise<boolean> => {
+    if (night) {
+      blocked.explain(NIGHT_WORDS.open, '');
+      return false;
+    }
+    const far = placeOf(packPlaces ?? [], to.packId, to.entryId);
+    if (!far) {
+      setMoveOpen(false);
+      blocked.explain(packPlaces ? "That place isn't in an attached pack any more." : 'Still reading the pack…', '');
+      return false;
+    }
+    if (!(await openLock())) return false;
+    setMoveOpen(false);
+    return actions.move({ kind: 'pack', place: far }, markRoom, ask);
+  };
   // The place's map (S13): the page's map tile. It waits for the pack's places, so a spot finds the map of the place it
   // is in.
   const mapPart = place && (!place.pack || packPlaces) && (
@@ -575,7 +605,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const openRegion = (tile: Element) => {
     if (!reading && !place?.pack) return blocked.explain(NO_REGION.title, NO_REGION.why, tile);
     if (placeChain.length > 0) return setRegionOpen(true);
-    blocked.explain(!chains[chainKey] ? 'Still reading the pack…' : cardEntry ? 'Couldn’t load this region.' : "This place isn't in an attached pack any more.", '', tile);
+    blocked.explain(chains[chainKey] === undefined ? 'Still reading the pack…' : cardEntry ? 'Couldn’t load this region.' : "This place isn't in an attached pack any more.", '', tile);
   };
   // What a box of the book's text opens until its own ticket (#1673 to #1675, #1678): what stands behind it today. Reading
   // ahead, a sheet that hands something out or starts an encounter says that the party isn't here; an entry still reads.
@@ -868,8 +898,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {/* What the players suggest (SB16, #1690): a line of the GM's notices. */}
       {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={travelOn} onRest={(length) => sceneMover()?.rest(group, length)} />}
       {/* The caller's ask (sl-1, #911; 81-3 C): an item of Notices, Move making the GM's move as built. */}
-      <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
-      <ExploringOffer now={!between && way === undefined ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), groupLabel }} />
+      <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} onNoTime={moveNoTime} />
+      <ExploringOffer now={!between && way === undefined ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), groupLabel, expeditionId, settlement: atSettlement }} />
       {hoards.sheets}
       {person.sheets}
       {creature && <CreatureSheet {...creature} onClose={() => setCreature(null)} />}
@@ -889,19 +919,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           mode={exploring ?? 'wilderness'}
           units={units}
           callerNow={callerNow}
-          onNoTime={(to, openLock) => {
-            const far = placeOf(packPlaces ?? [], to.packId, to.entryId);
-            if (!far) {
-              setMoveOpen(false);
-              blocked.explain(packPlaces ? "That place isn't in an attached pack any more." : 'Still reading the pack…', '');
-              return;
-            }
-            void openLock().then((open) => {
-              if (!open) return;
-              setMoveOpen(false);
-              void actions.move({ kind: 'pack', place: far }, markRoom);
-            });
-          }}
+          onNoTime={(to, openLock) => void moveNoTime(to, openLock)}
           onBlocked={(words) => {
             // A refusal (92-8); Move on's sheet has closed, so the centred pop-up (#1344's carried line).
             setMoveOpen(false);

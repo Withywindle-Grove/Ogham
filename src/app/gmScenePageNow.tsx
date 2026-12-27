@@ -47,6 +47,10 @@ export interface ExploringNow {
   way: WayOfExploring | null;
   /** "Group 2" when the party is split, else null. */
   groupLabel: string | null;
+  /** The expedition under way; null with none. */
+  expeditionId: string | null;
+  /** The group's place is a settlement or stands in one; null while its pack isn't read. */
+  settlement: boolean | null;
 }
 
 interface Shared {

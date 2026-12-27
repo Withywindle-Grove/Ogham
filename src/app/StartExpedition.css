@@ -1,12 +1,8 @@
 /* Start expedition (#1695; page 97, frames 97-G55 and 97-H17). Tokens only. */
-.start-expedition,
-.start-expedition__way {
+.start-expedition {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-}
-
-.start-expedition {
   gap: var(--space-5);
   margin-block-end: var(--space-4);
 }
@@ -16,10 +12,6 @@
   .dialog:has(> .start-expedition) {
     inline-size: min(var(--popup-width-max), 100%);
   }
-}
-
-.start-expedition__way {
-  gap: var(--space-2);
 }
 
 /* The label alone stands on the ✕'s line, close over its box. */

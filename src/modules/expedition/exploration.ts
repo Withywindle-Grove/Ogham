@@ -2,11 +2,14 @@
 // docs/specs/scene-build.md, SB1; scn-2, scn-12; …_m4_1663_region_switches_and_way.sql). Data and logic only: the ⋯ menu's
 // Exploration row and Start's come with their own tickets. The rule itself is `wayOfExploring`; the database works it out
 // for the players, whose devices read neither a place's marks nor the GM's choices.
-import { defineCommand, fromError, isGm, ok, type CommandResult } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, ok, type CommandResult } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { chooseWaySentence } from './placeLog.ts';
 import { readsAs } from './placePlay.ts';
 import { WAYS_OF_EXPLORING, wayOfExploring, type ExploredPlace, type WayOfExploring } from './wayOfExploring.ts';
+
+/** The second half of a change from Point to point was refused: the place has its way, the expedition its old method. */
+export const METHOD_NOT_CHANGED = 'The way is kept for this place, but the expedition still plays point to point. Pick the way again.';
 
 /** The choice's row, as the database answers it: null where the place had none and the GM picked the pack's own way. */
 export async function chooseWayInRequest(db: Db, placeId: string, way: WayOfExploring): Promise<CommandResult<string | null>> {
@@ -20,16 +23,22 @@ export async function chooseWayInRequest(db: Db, placeId: string, way: WayOfExpl
 /**
  * The GM's way of exploring for one of the campaign's places and the places inside it (scn-12). The database keeps
  * whether a pack's mark covered the place then; to pick the pack's own way ends the choice. At once, logged, with Undo.
+ * `method` (#2296): the expedition's method changes with it, from Point to point, in the same request: one line, one Undo.
  */
 export const chooseExploration = defineCommand({
   name: 'exploration.choose',
   describe: chooseWaySentence,
   // The first choice of a place makes its row; Undo marks it undone; the database lists it in public.undoable_makings.
   undo: ['making'],
-  target: (input: { place: { id: string; campaignId: string }; way: WayOfExploring }) => input.place,
+  target: (input: { place: { id: string; campaignId: string }; way: WayOfExploring; method?: { expeditionId: string; mode: string } }) => input.place,
   allowed: (user, place) => isGm(user, place.campaignId),
-  wrote: (_input, choiceId: string | null) => (choiceId ? { table: 'exploration_choices', id: choiceId } : null),
-  run: (db, _user, input) => chooseWayInRequest(db, input.place.id, input.way),
+  wrote: ({ method }, choiceId: string | null) => (choiceId ? { table: 'exploration_choices', id: choiceId } : method ? { table: 'expeditions', id: method.expeditionId } : null),
+  run: async (db, _user, { place, way, method }) => {
+    const chosen = await chooseWayInRequest(db, place.id, way);
+    if (!chosen.ok || !method) return chosen;
+    const changed = await db.rpc('change_expedition_method', { expedition: method.expeditionId, mode_id: method.mode });
+    return changed.error ? failed(METHOD_NOT_CHANGED) : chosen;
+  },
 });
 
 export const EXPLORATION_COMMANDS = [chooseExploration] as const;
