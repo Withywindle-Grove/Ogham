@@ -1796,6 +1796,8 @@ if (townFlag === 'town' || townFlag === 'downtime') {
       { id: 'i10-stack', name: 'The Sea Stack', type: 'location', parentId: 'i08-beach', key: '1' },
     ];
     for (const data of isle) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-isle', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+    // &startWays=1 (#2296): The Wreck has a way on, so Start expedition starts on Point to point there.
+    if (new URLSearchParams(window.location.search).get('startWays')) world.tables.library_entries.push({ id: 'entry-i11-row', pack_id: 'pack-isle', kind: 'route', pack_entry_id: 'i11-row', name: 'i11-row', data: { id: 'i11-row', from: 'i05-wreck', to: 'i06-breakwater' } });
   }
   // The Depart list as one view (sf-2; page 44, DP3), only with ?places=marches: the isle above, a second adventure of
   // one Area with a long name and thirteen Locations (one with no number, then 0 to 11), and a region pack with no

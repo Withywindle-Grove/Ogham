@@ -20,6 +20,7 @@ import { packHidesWay } from './packWays.ts';
 import { waysInPlay } from './placesInPlay.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
 import { loadRouteIds } from './renamedWays.ts';
+import type { PlaceToLeave } from './startWhere.ts';
 import { doorLetsThrough, doorStateOf, loadDoorStates } from './doors.ts';
 import { asRevealed, loadKeysHeld, loadWayReveals, loadWayStates, moveOnStart, wayStatesOf, type KeyHeld, type MoveOnFrom } from './wayStates.ts';
 
@@ -213,8 +214,22 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
  */
 export async function loadMoveOn(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom, asked?: string, atHand?: (packId: string) => LocationsAtHand | null): Promise<MoveOnRead | null> {
   const start = await moveOnStart(db, campaignId, expeditionId, from);
-  if (!start) return null;
-  const { visits, herePlace } = start;
+  return start && readWaysOn(db, campaignId, start, from, asked, atHand);
+}
+
+/**
+ * Whether a pack's place has a way on, for the GM who may start there (#2296): a way Travel would list for a party that
+ * stands there now, one not open yet left out. `placeId`: the campaign's place for it, null with none yet. Null when it
+ * can't be read.
+ */
+export async function hasWayOn(db: Db, campaignId: string, { packId, entryId, placeId }: PlaceToLeave): Promise<boolean | null> {
+  const id = placeId ?? '';
+  const read = await readWaysOn(db, campaignId, { visits: { data: [{ group_number: 1, place_id: id }] }, herePlace: { data: { id, name: '', pack_id: packId, pack_entry_id: entryId } } });
+  return read && read.ways.some((way) => !way.closed);
+}
+
+/** `loadMoveOn`'s read for a party known to stand at a pack's place (`start`). */
+async function readWaysOn(db: Db, campaignId: string, { visits, herePlace }: NonNullable<Awaited<ReturnType<typeof moveOnStart>>>, from?: MoveOnFrom, asked?: string, atHand?: (packId: string) => LocationsAtHand | null): Promise<MoveOnRead | null> {
   const packId = String(herePlace.data.pack_id);
   const herePlaceId = String(herePlace.data.id);
   const held = atHand?.(packId) ?? null;

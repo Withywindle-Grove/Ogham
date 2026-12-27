@@ -124,7 +124,7 @@ const sameCheck = (a: MoveCheck | null, b: MoveCheck | null) => JSON.stringify(a
 // The strip builds its method afresh each render: what a crossing reads of it (the ids, names, marks and paces) decides
 // whether it changed, so a new object with the same words never starts another render.
 const methodKey = (m: MethodNow | null) =>
-  m === null ? '' : JSON.stringify([m.current, m.methods.map((x) => [x.id, x.name]), m.modes.map((x) => [x.id, x.forArea ?? null, x.pace])]);
+  m === null ? '' : JSON.stringify([m.current, m.rulesUnread ?? false, m.methods.map((x) => [x.id, x.name]), m.modes.map((x) => [x.id, x.forArea ?? null, x.pace])]);
 const sameMethod = (a: MethodNow | null, b: MethodNow | null) => a === b || methodKey(a) === methodKey(b);
 
 export function SceneMoveProvider({ children }: { children: ReactNode }) {

@@ -8,6 +8,7 @@
 // count says it (page 92 part 2, 92-T: a card that is ready; nfg-7h). A refusal Move meets at once (no time strip, the
 // ways unread, a split party, the way gone) is the centred blocked pop-up: the card's Move gives no button (#1338's
 // departure 4). The caller's withdraw takes the item away (the log's reload).
+// A way with no time (#2288) goes to the page, as Travel's tap on one does, and the move answers the ask.
 // Mounted by the GM's place page, beside the time strip; the generic request card leaves `moveOn` out (WaitingForYou).
 import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -22,8 +23,8 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { CallerAskCard, ProposalSheet } from '../ui/MoveOnParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
-import { MOVE_ON_NO_STRIP, MOVE_ON_UNREAD, moveRequestOf } from './MoveOn.tsx';
-import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover } from './sceneMove.tsx';
+import { leaveLockOpen, MOVE_ON_NO_STRIP, MOVE_ON_UNREAD, moveRequestOf, takesNoTime } from './MoveOn.tsx';
+import { useSceneMoveCheck, useSceneMoveMethod, useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import { useWaitingAccentItem, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
@@ -51,7 +52,17 @@ async function loadAsk(db: Db, campaignId: string, expeditionId: string | null, 
   return { ask, who: (ask.actorId && names.get(ask.actorId)) || 'The caller', prompt, read };
 }
 
-export function CallerAsks({ db, user, campaignId, expeditionId, group }: { db: Db; user: CurrentUser; campaignId: string; expeditionId: string | null; group: number }) {
+export interface CallerAsksProps {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  expeditionId: string | null;
+  group: number;
+  /** Move on a way with no time: the page moves the party there, as MoveOnWiring's own `onNoTime`, and answers `ask` Yes. True once moved. */
+  onNoTime: (to: MoveRequest['to'], openLock: () => Promise<boolean>, ask: string) => Promise<boolean>;
+}
+
+export function CallerAsks({ db, user, campaignId, expeditionId, group, onNoTime }: CallerAsksProps) {
   const show = useToast();
   const blocked = useBlockedSheet();
   const refuse = (words: string) => blocked.explain(words, '');
@@ -66,12 +77,14 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group }: { db: 
   // Asks set aside with Not now (they still wait), and the ask whose lock question is open.
   const [aside, setAside] = useState<ReadonlySet<string>>(() => new Set());
   const [asking, setAsking] = useState<string | null>(null);
+  // A move is being sent, or made and the ask not read again yet: a second tap does nothing.
   const [moving, setMoving] = useState(false);
 
   useEffect(() => {
     let current = true;
     void loadAsk(db, campaignId, expeditionId, group).then((next) => {
       if (!current) return;
+      setMoving(false);
       setFound(next);
     });
     return () => {
@@ -83,14 +96,27 @@ export function CallerAsks({ db, user, campaignId, expeditionId, group }: { db: 
   const setAsideNow = (askId: string) => setAside((was) => new Set([...was, askId]));
 
   async function go(now: FoundAsk, destinationId: string, key: string) {
-    const strip = mover();
-    if (!strip) return refuse(MOVE_ON_NO_STRIP);
-    const request = now.read ? moveRequestOf(now.read, destinationId, key, method, check) : null;
+    if (!now.read) return refuse(MOVE_ON_UNREAD);
+    const { packId } = now.read.here;
+    const request = moveRequestOf(now.read, destinationId, key, method, check);
     if (!request) return refuse(CALLER_ASK_WORDS.gone);
+    const noTime = takesNoTime(request);
+    const strip = mover();
+    if (!noTime && !strip) return refuse(MOVE_ON_NO_STRIP);
     setMoving(true);
     // The ask's id goes with the move, which answers it Yes (fix line 1 of PR 1056's review).
-    await strip.move({ ...request, ask: now.ask.id });
-    setMoving(false);
+    if (noTime) setMoving(await onNoTime(request.to, () => openLock(packId, request.opens), now.ask.id));
+    else {
+      await strip!.move({ ...request, ask: now.ask.id });
+      setMoving(false);
+    }
+  }
+
+  /** The lock of a way with no time, left open first; a refusal says why, and nobody moves. */
+  async function openLock(packId: string, opens: MoveRequest['opens']): Promise<boolean> {
+    const refused = await leaveLockOpen(db, user, campaignId, packId, opens);
+    if (refused) show({ text: refused, error: true });
+    return !refused;
   }
 
   /** Move (81-3 C): the GM's move as built; a lock the GM decides asks first. */

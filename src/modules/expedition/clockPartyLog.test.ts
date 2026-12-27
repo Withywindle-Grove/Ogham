@@ -136,6 +136,14 @@ describe('expeditions, downtime and the town: the sentences no test read', () =>
     expect(say(event('expedition.method', 'expeditions', 'expedition-1', { mode: null }, { mode: 'mode-unknown' }))).toBe('You changed the exploration method.');
   });
 
+  // Purpose (#2296): from Point to point another way of exploring is one line, the place's way; where only the method
+  // changed (the place had that way already; all a player's device reads), the line says the method.
+  it('a way of exploring that changed the method too', () => {
+    const method = event('exploration.choose', 'expeditions', 'expedition-1', { mode: 'app:point-to-point' }, { mode: 'mode-unknown' });
+    expect(say(method, event('exploration.choose', 'exploration_choices', 'choice-1', null, { place_id: 'place-unknown', way: 'wilderness', over_mark: false }))).toBe('You set the way of exploring a place to Wilderness.');
+    expect(say(method)).toBe('You changed the exploration method.');
+  });
+
   // Purpose: the answer to In a safe place? taken back.
   it('the safe place answer taken back', () => {
     expect(say(event('expedition.safePlace', 'expeditions', 'expedition-1', { ended_safe: true }, { ended_safe: null }))).toBe('You took back the answer to In a safe place?.');

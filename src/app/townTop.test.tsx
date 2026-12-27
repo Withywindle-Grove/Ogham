@@ -314,7 +314,7 @@ describe("Start expedition's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
   });
 
   // Purpose (B7, SB2): a picked Location fills in Where (its name, its Area under it), ticked when the picker opens
-  // again; in an Area played point to point Start starts there point to point, whatever the way of exploring.
+  // again; in an Area played point to point Start starts there point to point, with no tap on the row.
   it('a picked Location starts point to point in an Area played so', async () => {
     const { gm, campaign } = table();
     withLocations(campaign, gm);
@@ -327,9 +327,24 @@ describe("Start expedition's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
     await user.click(where);
     expect((await screen.findByRole('button', { name: 'The Anchorage' })).getAttribute('aria-pressed')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'The Anchorage' }));
-    await startExpedition(user, undefined, 'Dungeon');
+    await startExpedition(user, undefined, null);
     expect(await screen.findByRole('heading', { name: /^Point to point, turn 1$/ })).toBeTruthy();
     expect(world.tables.expeditions.filter((x) => !x.undone).map((x) => x.mode)).toEqual(['app:point-to-point']);
+  });
+
+  // Purpose (#2296): the GM's tap on another choice wins over an Area played point to point: the expedition starts by
+  // the setting's own mode, and the tap is kept for the place.
+  it("a tap on Dungeon wins over an Area's point to point", async () => {
+    const { gm, campaign } = table();
+    withLocations(campaign, gm);
+    const user = await openGm(gm);
+    const sheet = await openDepart(user);
+    await user.click(sheet.getByRole('button', { name: 'Where: Pick a Location' }));
+    await user.click(await screen.findByRole('button', { name: 'The Anchorage' }));
+    await startExpedition(user, undefined, 'Dungeon');
+    await waitFor(() => expect(world.tables.expeditions.filter((x) => !x.undone)).toHaveLength(1));
+    expect(world.tables.expeditions.find((x) => !x.undone)!.mode).not.toBe('app:point-to-point');
+    expect(world.tables.exploration_choices.map((c) => c.way)).toEqual(['dungeon']);
   });
 
   // Purpose (p2p-6; B8's Departures 3 and 5): once under way point to point, the GM's step is one unit of the ways
@@ -342,7 +357,7 @@ describe("Start expedition's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
     const sheet = await openDepart(user);
     await user.click(sheet.getByRole('button', { name: 'Where: Pick a Location' }));
     await user.click(await screen.findByRole('button', { name: 'The Anchorage' }));
-    await startExpedition(user);
+    await startExpedition(user, undefined, null);
     await screen.findByRole('heading', { name: /^Point to point, / });
     const clock = () => Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds);
     const before = clock();

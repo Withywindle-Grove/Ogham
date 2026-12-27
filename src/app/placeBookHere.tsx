@@ -123,6 +123,8 @@ export interface PlaceReads {
   chainComing: boolean;
   /** The party's own place's, whatever the card reads. */
   partyChain: ChainEntry[];
+  /** The same; null while it is read or when it can't be (the ⋯ menu's Exploration row then can't tell a town). */
+  partyChainRead: ChainEntry[] | null;
   /** Counts the tries, for a page's own reads of the pack; `retry` reads the pack's parts again (#969). */
   tries: number;
   retry: () => void;
@@ -139,7 +141,7 @@ export function sheetHeld(standing: Standing, explain: (title: string, why: stri
 
 const NO_CHAIN: ChainEntry[] = [];
 
-export function usePlaceReads({ db, userId, campaignId, party, reading }: { db: Db; userId: string; campaignId: string; party: PackAt | null; reading: PackAt | null }): PlaceReads {
+export function usePlaceReads({ db, userId, campaignId, party, reading, again = false }: { db: Db; userId: string; campaignId: string; party: PackAt | null; reading: PackAt | null; /** The Exploration pop-up is open: as it opens or shuts, a chain of the party's place that failed is read again. */ again?: boolean }): PlaceReads {
   // The kept entries were forgotten (a pack changed, attached or removed): the place's words are read again (#2299).
   const rulesEpoch = useRulesEpoch(campaignId);
   // The place read ahead: its pack entry, and its page (the campaign's place for it, else composed from the pack).
@@ -193,16 +195,27 @@ export function usePlaceReads({ db, userId, campaignId, party, reading }: { db: 
   // reading ahead shows the read place's Rules.
   const chainOf = reading ?? party;
   const chainKey = chainOf ? `${chainOf.packId}/${chainOf.entryId}` : '';
-  const [chains, setChains] = useState<Readonly<Record<string, ChainEntry[]>>>({});
+  const [chains, setChains] = useState<Readonly<Record<string, ChainEntry[] | null>>>({});
   useEffect(() => {
     if (!chainOf) return;
     let live = true;
-    void loadPlaceChain(db, chainOf.packId, chainOf.entryId).then((found) => live && setChains((had) => ({ ...had, [chainKey]: found ?? [] })));
+    void loadPlaceChain(db, chainOf.packId, chainOf.entryId).then((found) => live && setChains((had) => ({ ...had, [chainKey]: found })));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and entry
   }, [db, chainKey]);
+  // The party's own place too, for the ⋯ menu's Exploration row: while the card reads ahead, and again as its pop-up opens
+  // or shuts where the read failed (null).
+  useEffect(() => {
+    if (!party || chains[partyKey] || (partyKey === chainKey && chains[partyKey] === undefined)) return;
+    let live = true;
+    void loadPlaceChain(db, party.packId, party.entryId).then((found) => live && setChains((had) => ({ ...had, [partyKey]: found })));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the keys name the places; the pop-up's opening tries again
+  }, [db, partyKey, chainKey, again]);
 
   return {
     entry,
@@ -212,8 +225,9 @@ export function usePlaceReads({ db, userId, campaignId, party, reading }: { db: 
     ahead: reading && ahead?.key === `${aheadKey}#${aheadTry}` ? ahead : null,
     retryAhead: () => setAheadTry((n) => n + 1),
     chain: chains[chainKey] ?? NO_CHAIN,
-    chainComing: !chains[chainKey],
+    chainComing: chains[chainKey] === undefined,
     partyChain: chains[partyKey] ?? NO_CHAIN,
+    partyChainRead: chains[partyKey] ?? null,
     tries,
     retry: () => setTries((n) => n + 1),
   };
