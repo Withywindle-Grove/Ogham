@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>December: page 105, the shared parts in the standard look</title>
+<title>December: page 105, the shared parts in the standard look. Approved by Francis 2026-12-27; phone by Claude 2026-12-27.</title>
 <style>
 @font-face { font-family:"Bitter"; font-weight:100 900; src:url("fonts/Bitter-wght.ttf"); }
 @font-face { font-family:"Alegreya Sans SC"; font-weight:700; src:url("fonts/AlegreyaSansSC-Bold.ttf"); }
@@ -129,13 +129,13 @@ img { display:block; max-width:1180px; margin-block-end:8px; }
 <body>
 <h1>Page 105: the shared parts in the standard look</h1>
 <div class="note">
-<p><b>What this is.</b> The look of each shared part, before it is built once for the whole app. The rules: <code>docs/06-screens-and-design.md</code>, The standard look (std-1 to std-17). All names are invented. Whose yes stands for each frame: <code>../index.md</code>.</p>
+<p><b>What this is.</b> The look of each shared part, before it is built once for the whole app. The rules: <code>docs/06-screens-and-design.md</code>, The standard look (std-1 to std-17). All names are invented. <b>Approved by Francis on 27 December 2026</b>, in five pictures; the phone by Claude. The rulings: <code>docs/design/rulings/shared-parts-2026-12-27.md</code>.</p>
 <p><b>Nothing that a person can do goes.</b> What changes place or leaves:</p>
 <ul>
 <li>The main button moves to the right (today Save or Set often stands at the left of Cancel).</li>
 <li>Hit points: the title “Hit points” goes, because it repeats the box that was tapped (std-5). The small name takes its line. Its spoken name stays.</li>
 <li>The ✓ in a picked rule choice goes. The picked part has the wash, the edge, bold words and <code>aria-pressed</code>.</li>
-<li>A row with more than four parts becomes a list. Today that is the six types of Make an item (<code>MakeItemSheet.tsx</code>, three by three): it needs a look when it is built.</li>
+<li>A row with more than four parts becomes a list. Today that is the six types of Make an item (<code>MakeItemSheet.tsx</code>, three by three): it stays as it is until its own drawing (prt-9).</li>
 </ul>
 <table>
 <tr><th>Part</th><th>What it loses</th><th>What its users get</th></tr>
@@ -150,7 +150,7 @@ img { display:block; max-width:1180px; margin-block-end:8px; }
 <p><b>Rules for the builder (Claude).</b> The words of a foot are 20 px. If they do not fit, the whole foot takes 16 px; if that does not fit, the list, main one last. A row of choices fills the width of its pop-up. Two rows for three or four parts that do not fit; then the list. New token <code>--pill-line</code>: <code>--control</code> in light, #958A78 in dark, because the line between − and + had 2.69:1 there. Round marks of one word and filter chips take the round ends too (std-1).</p>
 <p><b>Measured, light / dark.</b> Line on the button fill 3.07 / 3.58. Line on the pop-up 3.75 / 4.59. Picked edge on its wash 8.62 / 4.63. Danger words 6.68 / 5.00. Title 5.35 / 6.10. Error words 6.62 / 12.01. Every control on this page is 44 px or more, and no words are cut at 1180 and 375 px.</p>
 <p><b>Critique (Impeccable, by hand; no detector ran): 34 of 40.</b> System status 3, language 4, control 4, consistency 4, error prevention 3, recognition 3, efficiency 3, calm 4, error recovery 3, help 3. Corrected on the page: − and + shrank to 23 px beside a long figure on a phone; the lone + was not a circle; two lines in one foot button on a phone. Still true: (1) a number that can be typed looks like one that cannot, until it is tapped, as today; (2) a foot of three on a phone is 184 px high; (3) three equal buttons show no main one, as today on a thing.</p>
-<p><b>Audit at 375 px, for Claude’s approval of the phone.</b> No sideways scroll, no control under 44 px, words 14 px or more, light and dark. <b>Not checked:</b> Safari, a real phone, a screen reader, the PC width, larger text. The three real screens are the built app with a style laid over it, so small gaps there are not the drawing.</p>
+<p><b>Audit at 375 px (phone approved by Claude).</b> No sideways scroll, no control under 44 px, words 14 px or more, light and dark. <b>Not checked:</b> Safari, a real phone, a screen reader, the PC width, larger text. The three real screens are the built app with a style laid over it, so small gaps there are not the drawing.</p>
 
 </div>
 <h2>105-1 · <span>Buttons, and the round marks</span></h2>
