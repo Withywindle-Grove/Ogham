@@ -12,13 +12,13 @@
 
 ### The standard look
 
-One look for each part, on every screen (std-1 to std-14, `design/rulings/design-standard-2026-12-27.md`). **It wins over any other line of this document that describes an older look** (EB Garamond, Atkinson, square buttons, double or dotted lines, a button at its own width). A row in Components may still describe such a look: that is what the page has today, until its redraw. No page changes without its own approved drawing.
+One look for each part, on every screen (std-1 to std-15, `design/rulings/design-standard-2026-12-27.md`). **It wins over any other line of this document that describes an older look** (EB Garamond, Atkinson, square buttons, double or dotted lines, a button at its own width). A row in Components may still describe such a look: that is what the page has today, until its redraw. No page changes without its own approved drawing.
 
 | Part | The one look | Ruling |
 |---|---|---|
 | Typefaces | Bitter for words and numbers, with its plain zero; Alegreya Sans SC for the small name on a tile | ts-1, ts-2 |
 | Page | Raised white tiles: `--tile-fill`, `--radius-card`, `--shadow-tile`. No box inside a tile | std-3, std-13 |
-| A long list for reading (the Log) | ⚑ One tile with lines between the entries, or one tile for each entry | open |
+| A long list for reading (the Log) | One tile, with a line between the entries | std-15 |
 | Section heading | Bitter bold, 20 px, ink; 24 px above it, 8 px below | std-4, std-13 |
 | Small name on a tile | Alegreya Sans SC, 16 px, ink, the first letter a capital | std-4 |
 | Button | Round ends; the icon at the left of the words | std-1 |

@@ -28,6 +28,7 @@ Francis asked for one look, taken from what is built, "as a standard for the nex
 | std-9 | − and + are joined in one pill | card, "A. Joined" |
 | std-10 | Lines between rows are thin and solid | card, "A. Solid lines" |
 | std-11 | An error is words in a grey band with a line at the left (the built `form-error`), not the warning sign. A warning that is not an error keeps its sign (Claude) | card, "B. A band" |
+| std-15 | A long list for reading, like the Log, is one raised tile with a line between the entries, not a tile for each entry (asked after the audit) | card, "A. One tile, thin lines" |
 
 ## What the audit added (Claude)
 
@@ -44,6 +45,5 @@ Francis asked for one look, taken from what is built, "as a standard for the nex
 
 ## Open
 
-- ⚑ A long list for reading (the Log): one tile with lines between the entries, or one tile for each entry.
 - ⚑ The row to pick in a pop-up (Give, Where): white and raised, or flat grey as 97-G27 has it.
 - ⚑ The Log's new icon (`docs/10-open-questions.md`, Icons).
