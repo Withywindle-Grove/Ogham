@@ -18,7 +18,7 @@ import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
 import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
-import { addsHeard, allUp, FIRST_VERSIONS, ownCounts, peopleHeard, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
+import { addsHeard, allUp, BY_COUNT_ALONE, FIRST_VERSIONS, ownCounts, peopleHeard, someUp, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
 import { heardShareOf, type HeardShare } from './heardShares.ts';
 import { LogView } from './LogView.tsx';
 import { rowsAlone } from './rowsAlone.ts';
@@ -74,7 +74,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     // A line about some tables (or a change of a row followed below), this device's own included (its command's answer says nothing of which table it wrote).
     const bumpTable = (name: keyof TableVersions) => {
       clearTimeout(tableTimers.get(name));
-      tableTimers.set(name, setTimeout(() => setTableVersions((v) => ({ ...v, [name]: v[name] + 1 })), SETTLE));
+      tableTimers.set(name, setTimeout(() => setTableVersions((v) => someUp(v, [name])), SETTLE));
     };
     const own = ownCounts();
     const bumpTables = (table: string, requestId?: string) => {
@@ -86,11 +86,17 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     };
     let heardLines: string[] = [];
     const alone = rowsAlone(changed, SETTLE);
+    let returned = false; // A change between a return's reads and its new channels has no line here: read once more (`BY_COUNT_ALONE`).
     const listen = (joined: () => void) => {
       // Both channels are in: the log's and the rows'.
       const waitFor = new Set(['log', 'rows']);
       const ready = (channel: string) => {
-        if (waitFor.delete(channel) && waitFor.size === 0) joined();
+        if (!waitFor.delete(channel) || waitFor.size > 0) return;
+        joined();
+        if (player || !returned) return;
+        returned = false;
+        lineHeard(campaignId, null);
+        setTableVersions((v) => someUp(v, BY_COUNT_ALONE));
       };
       const stopLog = watchLog(db, campaignId, (event) => {
         alone.line();
@@ -135,12 +141,13 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       setVersion((v) => v + 1);
       const names = own.answered(id, table);
       for (const name of names) clearTimeout(tableTimers.get(name));
-      if (names.length > 0) setTableVersions((v) => ({ ...v, ...Object.fromEntries(names.map((name) => [name, v[name] + 1])) }));
+      setTableVersions((v) => (names.length > 0 ? someUp(v, names) : v));
     });
     // A phone or tablet pauses the live connection while the screen is locked or another app is in front, and
     // changes made meanwhile never arrive (A12, M4b gate 2026-10-25). Coming back (visible, focused, online):
     // reload what's on screen at once, and listen afresh just after, each once per return (comingBack.ts, #1602).
     const back = () => {
+      returned = true;
       lineHeard(campaignId, null);
       // The setting rules are kept unless what they were read under moved meanwhile (#815): then they are forgotten,
       // and the screens read again for them.

@@ -1,6 +1,7 @@
 // The campaign log's counts by table: which tables a log line must be about to move each count (`CampaignLog` keeps them;
 // campaignLog.tsx's hooks read them). Moved out of campaignLog.tsx, which was over 400 lines (cs-10).
 import type { LoggedChange } from '../core/events.ts';
+import { isOwnRequest } from '../core/ownWrites.ts';
 
 // Party XP's lines change only by a log line about them (the level-up loop, LU3 fix, #826): an xp.* command, a treasure
 // counted at a settlement, an Undo of one. The Player tab reads them again only then (`usePartyXpVersion`), not on
@@ -73,7 +74,11 @@ export function peopleHeard(event: LoggedChange | undefined): boolean {
 // The counts that a command of this device raises as it answers, before its lines come: what the GM just changed shows
 // at once. A command that does not say which row it wrote raises all but `campaign` (#2304).
 const AT_ONCE: readonly (keyof TableVersions)[] = ['campaign', 'calls', 'people'];
-/** `answered`: the counts to raise for a command's answer. `heard`: whether its line `requestId` finds the count raised already. */
+/**
+ * `answered`: the counts to raise for a command's answer. `heard`: whether its line `requestId` finds the count raised
+ * already. Never for a command that failed or had no answer (`forgetOwnRequest`): the page read before its change was
+ * in, so a line that still comes counts as anyone's.
+ */
 export function ownCounts() {
   const raised = new Map<string, readonly string[]>();
   return {
@@ -83,7 +88,7 @@ export function ownCounts() {
       if (raised.size > 50) raised.delete(raised.keys().next().value!);
       return names;
     },
-    heard: (requestId: string | undefined, name: string): boolean => raised.get(requestId ?? '')?.includes(name) ?? false,
+    heard: (requestId: string | undefined, name: string): boolean => isOwnRequest(requestId) && (raised.get(requestId ?? '')?.includes(name) ?? false),
   };
 }
 
@@ -104,10 +109,14 @@ export function changesTravel(event: LoggedChange | null, keys: boolean): boolea
 }
 
 export type TableVersions = Record<keyof typeof TABLE_VERSIONS, number>;
+/** What the GM's page reads by its count alone, at no other line (#2304, #2342): raised once more when the channels are in again after a return. */
+export const BY_COUNT_ALONE: readonly (keyof TableVersions)[] = ['campaign', 'marching', 'gridMoves', 'calls', 'people'];
 export const TABLE_VERSION_NAMES = Object.keys(TABLE_VERSIONS) as (keyof TableVersions)[];
 
 /** Every count, each as `of` gives it. */
 const each = (of: (name: keyof TableVersions) => number) => Object.fromEntries(TABLE_VERSION_NAMES.map((name) => [name, of(name)])) as TableVersions;
+/** These counts up by one. */
+export const someUp = (v: TableVersions, names: readonly (keyof TableVersions)[]): TableVersions => ({ ...v, ...Object.fromEntries(names.map((name) => [name, v[name] + 1])) });
 export const FIRST_VERSIONS = each(() => 0);
 /** Every count up by one: on coming back to the page, any of them may have moved. */
 export const allUp = (v: TableVersions): TableVersions => each((name) => v[name] + 1);

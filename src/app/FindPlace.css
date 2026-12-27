@@ -51,8 +51,8 @@
 
 /* "Back to the Scene" alone, a player's way back (97-P22), takes the row's width, where a lone button of a group keeps its
    own. */
-.button-group.read-ahead:has(> :only-child) > .button-secondary {
-  flex: 1 1 auto;
+.button-group.read-ahead > :only-child {
+  justify-self: stretch;
 }
 
 @media (max-width: 599px) {

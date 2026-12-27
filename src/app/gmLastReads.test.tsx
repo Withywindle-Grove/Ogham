@@ -7,12 +7,15 @@
 //   4. What the GM changes himself is read as his command answers, not with its line, and once.
 //   5. A read of the players that failed is sent again with the next line, whatever that line is about.
 //   6. Which lines count for the players: `peopleHeard`, column by column.
+//   7. A command of the GM's that had no answer: what it changed after all is read when its line comes.
+//   8. A change made while the live connection comes back after a return, which brings no line, is read too.
 // Invented names only.
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { encodeEventTag } from '../core/eventTags.ts';
+import { encodeEventTag, taggedDb } from '../core/eventTags.ts';
+import { forgetOwnRequest, noteOwnRequest, ownWriteDone } from '../core/ownWrites.ts';
 import { setPlace } from '../modules/expedition/placePlay.ts';
 import { sendHook }from '../modules/library/callsToAdventure.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -66,10 +69,11 @@ const settle = () => wait(700);
 const other = (type: string) => encodeEventTag({ type, level: 'simple', requestId: crypto.randomUUID() });
 const remind = () =>
   act(async () => void (await world.db.rpc('add_reminder' as never, { campaign, label: 'Marsh bells', kind: 'check', encounter_check: false, every_value: 2, every_unit: 'turn', is_public: false, chance: { die: 'd6', on: [1] } } as never).setHeader('x-grimoire-command', other('reminder.add'))));
-/** A plain change of a row: its line has no request id, so it is none of this page's own. */
-const change = (table: string, values: Record<string, unknown>, id: string) =>
+/** A plain change of a row: its line has no request id, so it is none of this page's own; `requestId` gives it one. */
+const change = (table: string, values: Record<string, unknown>, id: string, requestId?: string) =>
   act(async () => {
-    const done = await (world.db.from(table as never) as unknown as { update: (v: unknown) => { eq: (c: string, i: string) => Promise<{ error: unknown }> } }).update(values).eq('id', id);
+    const otherDevice = requestId ? taggedDb(world.db, { type: 'character.rename', level: 'simple', requestId }) : world.db;
+    const done = await (otherDevice.from(table as never) as unknown as { update: (v: unknown) => { eq: (c: string, i: string) => Promise<{ error: unknown }> } }).update(values).eq('id', id);
     expect(done.error).toBeNull();
   });
 
@@ -160,6 +164,34 @@ describe("the players on the GM's page are read only when they changed (#2342)",
     reads.clear();
     await remind();
     await waitFor(() => expect(reads.invites()).toBeGreaterThan(0), { timeout: 3000 });
+  });
+
+  // Purpose 7.
+  it('are read with the late line of the GM’s own command that had no answer', async () => {
+    const { reads } = await openScene();
+    const lost = crypto.randomUUID();
+    noteOwnRequest(lost);
+    forgetOwnRequest(lost);
+    act(() => ownWriteDone(lost, 'actors'));
+    await settle();
+    expect(reads.players()).toBeGreaterThan(0);
+    reads.clear();
+    await change('actors', { name: 'Wren of the Reeds' }, wren, lost);
+    await waitFor(() => expect(reads.players()).toBeGreaterThan(0), { timeout: 3000 });
+  });
+
+  // Purpose 8.
+  it('are read once more when the live connection is back after a return, for what changed in between', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    const { user, reads } = await openScene();
+    act(() => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(reads.players()).toBeGreaterThan(0), { timeout: 200 });
+    await wait(50);
+    // No line comes for it: the old channel is dead, the new one is not in yet.
+    world.tables.actors.find((a) => a.id === wren)!.name = 'Wren of the Reeds';
+    await wait(1000);
+    await user.click((await openSections(user)).getByRole('button', { name: /^Players/ }));
+    expect((await screen.findAllByText(/Wren of the Reeds/)).length).toBeGreaterThan(0);
   });
 
   // Purpose 6.

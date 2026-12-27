@@ -14,8 +14,6 @@ export const groupPlaceKey = (campaignId: string, group: number): string => `gro
 const COMING = 'coming:';
 /** The group is on its way there: the move's answer is not in yet. The one place that says it. */
 export const isComing = (visit: Pick<GroupPlace, 'id'> | null | undefined): boolean => !!visit && visit.id.startsWith(COMING);
-/** The campaign's own place, or a stand-in for one the move makes: nothing can be read of that one by its id. */
-export const isPlaceToCome = (place: Pick<Place, 'id'>): boolean => place.id.startsWith(COMING);
 
 /** place.set's and place.moveOn's change. */
 export interface GroupMovedChange {

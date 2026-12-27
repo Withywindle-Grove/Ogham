@@ -154,6 +154,19 @@ describe("a move on the GM's page, shown at the tap (#2302)", () => {
     expect(await screen.findByText(/The ferry is chained\./)).toBeTruthy();
   });
 
+  // Purpose 3, at a place the move makes first: its making is refused, or the move after it.
+  it.each(['make_place_from_pack', 'set_group_place_at'])('puts the old place back and says why when %s is refused for a place not made yet', async (step) => {
+    await table();
+    const move = hold(step);
+    await pick(SHED.name);
+    await heading(SHED.name);
+    await move.answer('The ferry is chained.');
+    await heading(HEATH);
+    expect(screen.queryByRole('heading', { name: SHED.name })).toBeNull();
+    expect(await screen.findByText(/The ferry is chained\./)).toBeTruthy();
+    expect(visits().map((v) => v.place_id)).toEqual([placeId(HEATH)]);
+  });
+
   // Purpose 4.
   it('keeps the new place when the Scene is read again before the move is in', async () => {
     await table();
