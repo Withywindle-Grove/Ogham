@@ -35,7 +35,14 @@ One look for each part, on every screen (std-1 to std-17, `design/rulings/design
 | Icon | 20 px in a button or a row, 24 px alone, larger only on a tile | Claude |
 | The Log's icon | The scroll with a quill (`scroll-quill`). The open book only opens a rule | std-17 |
 
-**Before a redraw** (std-14): list what the page of today shows and does. If the drawing drops or moves anything, show that to Francis with the drawing. If nothing goes, say so in one line.
+**Before a redraw: the "What goes" list** (std-14, #2290). A sitting that redraws or removes a built screen makes this list. This is the rule's one home; the design and ticket files point here.
+
+- **What it holds:** each thing that a person can read or do on the screen of today, for the GM and for a player. Each choice inside a menu or a control is a line of its own, by its own name.
+- **Beside each line:** stays, moves to (where), or goes.
+- **Its source:** the running screen and its code, never memory and never the old drawing.
+- **Francis sees each line that goes or moves**, with the drawing, before he approves it. The words say what a person can no longer do, or where they now do it ("The GM can no longer pick Point to point"), not only a part's name. If nothing goes or moves, one line says so.
+- **The ruling file holds** the whole list and his answer. The spec copies the list, and each line has a home in the ticket breakdown.
+- **The ticket that removes an old part checks the list first.** A thing that is not on the list goes to the driver, not out of the app.
 
 ### Future medieval: a direction for later work (fm-1; not built)
 
