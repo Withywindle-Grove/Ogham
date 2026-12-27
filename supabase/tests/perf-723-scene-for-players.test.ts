@@ -232,6 +232,28 @@ describe("the players' Scene in one read (P1)", () => {
     }
   });
 
+  // Purpose (#2310): a query plan kept between calls never gives one reader another's answer: Wren's player, the GM,
+  // Ash's player, the GM as each of them and somebody outside read in turn, ten times (the database may keep one plan
+  // for all after five calls in a connection), and each gets the answer of their own first read. Somebody outside is
+  // refused by the whole read, so they ask the four reads made fast there by themselves, and get no row each time.
+  it('#2310:gives each reader their own answer again when they read in turn', async () => {
+    const fast = ['campaign_ways_on', 'place_card_for_players', 'known_places_campaign', 'encounter_check_for_players'];
+    const outside = async () => Promise.all(fast.map(async (name) => must(await world.outsider.db.rpc(name, { campaign: campaignId })) as unknown[]));
+    const readers: (() => Promise<unknown>)[] = [
+      () => sceneOf(world.playerA),
+      () => sceneOf(world.gm),
+      () => sceneOf(world.playerB),
+      () => sceneOf(world.gm, world.playerA.id),
+      outside,
+      () => sceneOf(world.gm, world.playerB.id),
+    ];
+    expect(await outside()).toEqual(fast.map(() => []));
+    const first: unknown[] = [];
+    for (const read of readers) first.push(await read());
+    expect(new Set(first.map((answer) => JSON.stringify(answer))).size).toBe(readers.length);
+    for (let turn = 0; turn < 9; turn += 1) for (const [at, read] of readers.entries()) expect(await read(), `turn ${turn}, reader ${at}`).toEqual(first[at]);
+  });
+
   // Purpose: a player naming themselves reads as themselves (nobody is named).
   it('reads a player naming themselves as that player', async () => {
     const own = await sceneOf(world.playerA, world.playerA.id);

@@ -90,6 +90,7 @@ import { useCatchingUp, useNoAnswerAt, usePack, usePackSlicePurse, usePlayersSce
 import { useStashToast } from './stashToast.ts';
 import { useTakenBackToast } from './takenBackToast.tsx';
 import { findsCount } from '../modules/characters/findsSeen.ts';
+import { useOthersMayWait } from './othersChanges.ts';
 import { usePartyXp } from './usePartyXp.ts';
 import { useLastShare } from './useLastShare.ts';
 import { useLevelNotice } from './LevelNotice.tsx';
@@ -369,6 +370,9 @@ export function PlayerScreen({
   useEffect(() => {
     if (tab !== 'pack') setStashOpen(false);
   }, [tab, setStashOpen]);
+  // Another character's hit points, wield, count or cast may show later on these tabs, but not where another's things are
+  // open to look at (#2328).
+  useOthersMayWait(db, onStore ? user.id : null, campaign.id, tab !== 'scene' && !stashOpen);
   const toastMove = useToast();
   // The screen's one loading state (dec-13 C11): where each read the Player tab is drawn from stands. Until the first
   // open, the tab shows one "Opening…" and none of its parts, so nothing jumps under a finger as each arrives; after it,

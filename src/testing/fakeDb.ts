@@ -6936,7 +6936,7 @@ export function createFakeDb(): FakeWorld {
     // Each of the campaign's places is matched by the id its entry has now (…_renamed_place_reads_465.sql), and so are the
     // ids a route names (…_renamed_route_ends_465.sql).
     // `to_number` is the GM's own, null for a player and where the GM reads as one (sfm-3, #2045).
-    // mirrors: public.campaign_ways_on from 20261227000032_scene_review_ways_on_book_rows.sql
+    // mirrors: public.campaign_ways_on from 20270102000005_speed_2310_players_scene_plans.sql
     campaign_ways_on: ({ campaign, as_player }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       withGroupRows();
@@ -7056,7 +7056,7 @@ export function createFakeDb(): FakeWorld {
       return { data: rows, error: null };
     },
     // What we know: the places shown to the reader's groups across the campaign, the current expedition's first.
-    // mirrors: public.known_places_campaign from 20261226021639_scene_2019_return_visits.sql
+    // mirrors: public.known_places_campaign from 20270102000005_speed_2310_players_scene_plans.sql
     known_places_campaign: ({ campaign, as_player }) => {
       const rows: Row[] = [];
       const readsGroup = (group: number) =>
