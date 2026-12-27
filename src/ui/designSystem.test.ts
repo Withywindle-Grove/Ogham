@@ -376,6 +376,35 @@ describe('no new copy of a shared part', () => {
     expect(kindsIn('/* .bog { box-shadow: var(--shadow-tile); } */\n.bog { /* border: 1px dotted; */ color: var(--ink); }')).toEqual([]);
   });
 
+  // Purpose (#2324): a section heading, a small name and an error band of a page's own are found, each with the part to
+  // use; a button or a row's name in the same size, a thin warning edge and a rule that only places the shared line are not.
+  it('finds a heading, a small name and an error line of its own, and leaves what only looks near them', () => {
+    const css = [
+      '.bog__title { font-size: var(--text-20); font-weight: var(--weight-book-name); }',
+      '.bog__what { font-family: var(--font-book-descriptor); }',
+      '.bog__failed { border-left: 4px solid var(--warning); }',
+    ].join('\n');
+    expect(copyProblems(partCopies({ [file]: css }), [], [])).toEqual([
+      '/src/app/Bog.css:1 .bog__title draws its own section heading; use SectionHeading (src/ui/SectionHeading.tsx)',
+      '/src/app/Bog.css:2 .bog__what draws its own small name; use SmallName (src/ui/SmallName.tsx)',
+      '/src/app/Bog.css:3 .bog__failed draws its own error line; use ErrorLine (src/ui/ErrorLine.tsx), or the warning sign where it is no error',
+    ]);
+    const big = 'font-size: var(--text-20); font-weight: 700';
+    for (const [rule, kinds] of [
+      [`.bog h3 { ${big} }`, ['heading']],
+      [`.bog__head { ${big} }`, ['heading']],
+      ['.bog { font-variant: small-caps }', ['small name']],
+      ['.bog { border-inline-start: 4px solid var(--warning) }', ['error']],
+      ['.bog > .form-error { background: none }', ['error']],
+      [`.bog__name { ${big} }`, []],
+      [`.bog__go { ${big} }`, []],
+      ['.bog__title { font-size: var(--text-20) }', []],
+      ['.bog { border: 1px solid var(--warning) }', []],
+      ['.bog > .form-error { flex: 1; margin: 0 }', []],
+    ] as const)
+      expect(kindsIn(rule), rule).toEqual(kinds);
+  });
+
   // Purpose: a part's own home may hold it, and no other file.
   it("a part's home is no copy", () => {
     const homes = { '/src/ui/tileSurface.css': '.a { box-shadow: var(--shadow-tile); }','/src/ui/Dialog.css': '.dialog__actions { gap: 0; }', '/src/ui/tokens.css': ':root { --row-rule: 1px dotted red; --font-body: var(--font-folio-body); }' };

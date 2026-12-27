@@ -27,6 +27,7 @@ import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
 import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
 import { ButtonTipSpecimens } from './ButtonTipSpecimens.tsx';
+import { TextPartsSpecimens } from './TextPartsSpecimens.tsx';
 import { TileGridSpecimens } from './TileGridSpecimens.tsx';
 import { PackPicksSpecimens } from './PackPicksSpecimens.tsx';
 import { MenuBarSpecimens } from './MenuBarSpecimens.tsx';
@@ -1079,6 +1080,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (scene-build SB19, #1687; 97-G49, 97-G50, 97-P26); new pictures. */}
       <Section id="timers" title="The GM's timers: the sheet, the GM's tiles, a player's">
         <TimerSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (shared parts, #2324; 105-5, 105-5P); new pictures. */}
+      <Section id="text-parts" title="The section heading, the small name, the error line and the toggle">
+        <TextPartsSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
