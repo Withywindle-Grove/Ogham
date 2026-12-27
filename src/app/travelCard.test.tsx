@@ -249,6 +249,29 @@ describe('The travel card (M5b step 1)', () => {
     expect(await screen.findByRole('button', { name: /^Strides 9 of 9/ })).toBeTruthy();
   });
 
+  // Purpose (#2301): the GM's day of travel is read beside the page. When a later read of it fails, the card stays as it
+  // was and the page says so with Try again, which reads it again.
+  it('keeps the day of travel and shows Try again when its rows cannot be read again', async () => {
+    const { gm, campaign, wren } = table();
+    withRules(campaign, gm);
+    carry(campaign, { [wren]: 'Light' });
+    const user = await openScene(gm, true);
+    await startTrip(user);
+    expect(await screen.findByRole('button', { name: /^Strides 11 of 11/ })).toBeTruthy();
+
+    world.failTable('travel_groups', 'cut');
+    // The device comes back online, so the Scene is read again.
+    act(() => void window.dispatchEvent(new Event('online')));
+    const unread = "Couldn't load the party's groups. Check your connection and try again.";
+    expect(await screen.findByText(unread, {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Strides 11 of 11/ })).toBeTruthy();
+
+    world.failTable('travel_groups', null);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText(unread)).toBeNull());
+    expect(screen.getByRole('button', { name: /^Strides 11 of 11/ })).toBeTruthy();
+  });
+
   // Purpose: a move that costs more than what is left spends what is left, shows "Entering <place> · N more tomorrow"
   // on the card, and keeps the group where it was until the rest is paid; the player's Force march beside that line
   // draws its icon (#1133 C-12).

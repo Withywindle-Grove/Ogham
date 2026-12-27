@@ -121,6 +121,8 @@ export async function loadTurnTravellers(
   members: GroupOf,
   marchers: readonly Marcher[],
   viewer?: { userId: string; gm: boolean },
+  /** Each character's load tier, where the Scene's one read holds it (#2301): then not read here. */
+  loads?: ReadonlyMap<string, string>,
 ): Promise<Map<number, Traveller[]>> {
   const mode = encumbranceModeOf(settings);
   if (mode === 'none') {
@@ -128,7 +130,7 @@ export async function loadTurnTravellers(
     return groupTravellers(marchers, members, () => own);
   }
   const banded = mode === 'slot' ? await bandSpeeds(db, campaignId, setting.encumbrance, marchers, viewer) : null;
-  const tiers = banded ? null : await loadLoadTiers(db, marchers.map((m) => m.id));
+  const tiers = banded ? null : (loads ?? (await loadLoadTiers(db, marchers.map((m) => m.id))));
   return groupTravellers(marchers, members, (m) => (banded ? (banded.get(m.id) ?? null) : speedFromTier(setting.encumbrance, mode, tiers?.get(m.id) ?? null)));
 }
 

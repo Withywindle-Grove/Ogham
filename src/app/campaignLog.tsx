@@ -128,7 +128,11 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     // This device's own command has answered: reload at once, without the wait for its lines (ownWrites.ts). At once,
     // and not after the short wait of a log line: the reload then shares its requests with the tapped part's own
     // reload (readFetch.ts). Measured 2026-12-06, Next turn: 244 requests at once, 413 after the wait; 488 before.
-    const stopOwn = onOwnWrite(() => setVersion((v) => v + 1));
+    // A change of the campaign's own row (its settings: the season, the caller) is read at once too (#2304).
+    const stopOwn = onOwnWrite((_id, table) => {
+      setVersion((v) => v + 1);
+      if (table === 'campaigns') setTableVersions((v) => ({ ...v, campaign: v.campaign + 1 }));
+    });
     // A phone or tablet pauses the live connection while the screen is locked or another app is in front, and
     // changes made meanwhile never arrive (A12, M4b gate 2026-10-25). Coming back (visible, focused, online):
     // reload what's on screen at once, and listen afresh just after, each once per return (comingBack.ts, #1602).
@@ -167,8 +171,8 @@ export function useLogVersion(): number {
 /** Goes up by one after a log line about party XP (from any device), or on coming back to the page: when to read it again. */
 export const usePartyXpVersion = (): number => useContext(Context)?.tableVersions.xp ?? 0;
 
-/** A kind of line's own count, held while the part is kept drawn but hidden. */
-const useVersionOf = (kind: keyof typeof FIRST_VERSIONS): number => useHeldWhileHidden(useContext(Context)?.tableVersions[kind] ?? 0);
+/** A kind of line's own count (`TABLE_VERSIONS`; up on coming back too), held while the part is kept drawn but hidden. */
+export const useVersionOf = (kind: keyof typeof FIRST_VERSIONS): number => useHeldWhileHidden(useContext(Context)?.tableVersions[kind] ?? 0);
 
 /** Goes up by one after a log line about a place's shown book rows or a group's members (from any device), or on coming back. */
 export const useBookRowVersion = (): number => useVersionOf('bookRow');
