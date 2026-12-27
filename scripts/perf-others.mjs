@@ -1,12 +1,12 @@
 // Another player's own change in the request counter's run (#2328): after the counted phases, one player's hit points
 // go down, and the devices on the Player and Pack tabs must not read the whole Scene for it (they read it once, 20 to
-// 40 s later, for every such change). The players' Scenes read it at once, which shows that the change was heard.
-// Gated: no `scene_for_players` on those tabs within the tap. Used by scripts/perf-run.mjs.
+// 40 s later, for every such change). Their own small read, which does not wait, shows that they heard it. Gated: that
+// read, and no `scene_for_players`, on each of those tabs within the tap. Used by scripts/perf-run.mjs.
 import { readsWords, tally } from './perf-count.mjs';
 import { settled } from './perf-dungeon.mjs';
 
-/** The screens that let another character's change wait, and the read that waits. */
-const PATIENT_SCREENS = ['player-tab', 'pack-tab'];
+/** The screens that let another character's change wait, each with its own small read, which does not wait; and the read that waits. */
+const PATIENT_SCREENS = { 'player-tab': 'rpc player_tab_for_players', 'pack-tab': 'rpc pack_for_players' };
 const SCENE_READ = 'rpc scene_for_players';
 
 /** The hit points of the player on `scene-2` go down by one, tagged as the app's own command (src/core/eventTags.ts). */
@@ -33,29 +33,34 @@ export function othersResult(before, others, devices) {
   return tally(before(others.endAt), { at: others.at, devices });
 }
 
-const sceneReads = (others, id) => others.devices[id].reads[SCENE_READ] ?? 0;
+const readsOf = (others, id, name) => others.devices[id].reads[name] ?? 0;
 
-/** What fails the run, one line each: a Player or Pack tab that read the whole Scene, or a change that could not be made. */
+/**
+ * What fails the run, one line each: a Player or Pack tab that read the whole Scene, or that did not hear the change (it
+ * sent no read of its own, so its count proves nothing), or a change that could not be made.
+ */
 export function othersFails({ devices, others }) {
   if (!others) return [];
   if (others.error) return [`another player's hit points: not measured (${others.error})`];
   return devices
-    .filter(({ id, screen }) => PATIENT_SCREENS.includes(screen) && sceneReads(others, id) > 0)
-    .map(({ id, screen }) => `${id} (${screen}): ${sceneReads(others, id)} reads of the whole Scene on another player's hit points, target 0`);
+    .filter(({ screen }) => PATIENT_SCREENS[screen])
+    .flatMap(({ id, screen }) => {
+      const whole = readsOf(others, id, SCENE_READ);
+      if (whole > 0) return [`${id} (${screen}): ${whole} reads of the whole Scene on another player's hit points, target 0`];
+      return readsOf(others, id, PATIENT_SCREENS[screen]) > 0 ? [] : [`${id} (${screen}): did not hear another player's hit points (no ${PATIENT_SCREENS[screen]})`];
+    });
 }
 
-/** The report's lines: each device's requests and reads, whether a players' Scene heard the change, and the verdict. */
+/** The report's lines: each device's requests and reads, and the verdict. */
 export function othersLines(result) {
   const { devices, others } = result;
   if (!others) return [];
   const head = ['', "Another player's hit points (#2328; the Player and Pack tabs held at no read of the whole Scene):"];
   const fails = othersFails(result);
   if (others.error) return [...head, ...fails];
-  const heard = devices.some(({ id, screen }) => screen === 'players-scene' && sceneReads(others, id) > 0);
   return [
     ...head,
     ...devices.map(({ id, screen }) => `- ${id} (${screen}): ${others.devices[id].count} requests: ${readsWords(others.devices[id].reads)}`),
-    ...(heard ? [] : ["No players' Scene read it, so the change may not have been heard: this proves nothing."]),
     ...(fails.length ? fails : ['Passes.']),
   ];
 }

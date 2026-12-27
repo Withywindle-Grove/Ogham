@@ -18,14 +18,14 @@ const COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
 
 /**
  * The commands whose changes may wait. A command that also changes something a reader hears no line of would be explained
- * by its other line, so only those that change a sheet and nothing hidden are here.
+ * by its other line, so only those that change a sheet and nothing hidden are here. A typed count (`inventory.setQty`)
+ * is not: Party XP on the Player tab counts the treasure everyone carries.
  */
 const COMMANDS: ReadonlySet<string> = new Set([
   'character.setHp',
   'character.grantBonusHp',
   'inventory.equip',
   'inventory.equipAnyway',
-  'inventory.setQty',
   'inventory.pin',
   'inventory.atHand',
   'item.use',
@@ -52,7 +52,8 @@ export const othersMayWait =
     const columns = COLUMNS[table];
     // No `before`, or no `after`: a row that is new or gone.
     if (!shared || !columns || !targetId || line.reverts || !COMMANDS.has(type) || !before || !after) return false;
-    if (![...Object.keys(before), ...Object.keys(after)].every((column) => columns.has(column))) return false;
+    const changed = [...Object.keys(before), ...Object.keys(after)];
+    if (changed.length === 0 || !changed.every((column) => columns.has(column))) return false;
     if ('hp_current' in after && !(alive(before.hp_current) && alive(after.hp_current))) return false;
     const character = characterOf(table, targetId, shared);
     const owner = shared.carriers.find((carrier) => carrier.actorId !== null && carrier.actorId === character)?.ownerUserId;

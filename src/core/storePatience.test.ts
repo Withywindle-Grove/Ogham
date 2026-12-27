@@ -246,6 +246,19 @@ describe('what ends the wait (#2328)', () => {
     expect(read.sent()).toBe(2);
   });
 
+  // Purpose 5: an older tick heard again (two channels, on a return) does not hide the newest change that waits.
+  it('still reads at once for a late line of the newest change, after an older tick is heard again', async () => {
+    const { read } = await waiting();
+    tick(3, 'b');
+    line('b');
+    settle();
+    tick(2, 'a');
+    settle();
+    expect(read.sent()).toBe(1);
+    line('b', 'a gift', 'request b');
+    expect(read.sent()).toBe(2);
+  });
+
   // Purpose 6.
   it('sends nothing after the screen closes or the store is cleared', async () => {
     const closed = await waiting();

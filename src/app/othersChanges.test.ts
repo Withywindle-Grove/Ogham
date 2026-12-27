@@ -1,10 +1,11 @@
 // Which lines of the log a player's Player, Pack and Magic tabs may read later (#2328). Purpose, in plain words:
-//   1. Another player's hit points, bonus hit points, wield, count, mode, pins, ready spells, uses and casts may wait.
+//   1. Another player's hit points, bonus hit points, wield, use of one of a stack, mode, pins, ready spells, uses and
+//      casts may wait.
 //   2. The same change waits for nobody whose own character it is, in the Party Stash, or on a character or thing the
 //      reader's last answer does not hold (it may have been hidden).
 //   3. Hit points that reach 0 or less, or leave it, and any of a character with none set, are read at once.
-//   4. A row that is new or gone, any other column beside the allowed ones, any other table, any command not listed, a
-//      line with no command and an Undo are read at once.
+//   4. A row that is new or gone, any other column beside the allowed ones, any other table, any command not listed
+//      (a typed count is not), a line with no command or no values, and an Undo are read at once.
 // Invented names only.
 import { describe, expect, it } from 'vitest';
 import type { LoggedChange } from '../core/events.ts';
@@ -38,7 +39,6 @@ describe('a change of another character that may be read later (#2328)', () => {
     ['bonus hit points', line('character.grantBonusHp', 'actors', 'moss', { bonus_hp: null }, { bonus_hp: 4 })],
     ['a wield', wield()],
     ['one of a stack used', line('item.use', 'inventory_lines', 'her-spear', { qty: 4 }, { qty: 3 })],
-    ['a count', line('inventory.setQty', 'inventory_lines', 'her-spear', { qty: 4 }, { qty: 9 })],
     ['a mode', line('item.setMode', 'inventory_lines', 'her-spear', { mode_id: null }, { mode_id: 'thrown' })],
     ['a pin', line('inventory.pin', 'inventory_lines', 'her-spear', { pinned: false }, { pinned: true })],
     ['hidden from At hand', line('inventory.atHand', 'inventory_lines', 'her-spear', { at_hand_hidden: false }, { at_hand_hidden: true })],
@@ -79,6 +79,8 @@ describe('a change that is read at once (#2328)', () => {
   // Purpose 4.
   it.each([
     ['a new thing', line('inventory.setQty', 'inventory_lines', 'her-spear', null, { qty: 1 })],
+    ["a typed count (Party XP counts everyone's treasure)", line('inventory.setQty', 'inventory_lines', 'her-spear', { qty: 4 }, { qty: 9 })],
+    ['a line with no values', line('inventory.equip', 'inventory_lines', 'her-spear', {}, {})],
     ['a thing gone', line('item.use', 'inventory_lines', 'her-spear', { qty: 1 }, null)],
     ['a wield that also takes it out of a bag', line('inventory.equip', 'inventory_lines', 'her-spear', { equipped: false, container_line_id: 'bag' }, { equipped: true, container_line_id: null })],
     ['a gift', line('inventory.giveAway', 'inventory_lines', 'her-spear', { actor_id: 'moss' }, { actor_id: 'wren' })],

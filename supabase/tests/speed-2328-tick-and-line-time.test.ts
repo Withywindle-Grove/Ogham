@@ -9,7 +9,8 @@
 //   3. By the app's own rule, the first is explained and the two together are not.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
-import { runCommand } from '../../src/core/commands.ts';
+import { othersMayWait } from '../../src/app/othersChanges.ts';
+import { runCommand }from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { HeardChanges } from '../../src/core/heardChanges.ts';
 import type { Db } from '../../src/core/supabase.ts';
@@ -65,7 +66,15 @@ describe("a change's tick and its line, on another player's device", () => {
       const line = lines.find(({ row }) => row.type === 'character.setHp')!;
       expect(line.at).toBe(tick.at);
       expect(tick.at).toBeTruthy();
-      expect(line.row).toMatchObject({ target_table: 'actors', target_id: actor.id, before: { hp_current: actor.hp_current }, after: { hp_current: actor.hp_current - 1 }, request_id: expect.any(String) as string });
+      expect(line.row).toMatchObject({ target_table: 'actors', target_id: actor.id, request_id: expect.any(String) as string });
+      // No other column: one more would be read at once.
+      expect(line.row.before).toEqual({ hp_current: actor.hp_current });
+      expect(line.row.after).toEqual({ hp_current: actor.hp_current - 1 });
+      // The app's own rule, on the row as it was sent, for the other player and for its owner.
+      const scene = { shared: { inventory: null, carriers: [{ actorId: actor.id, ownerUserId: world.playerA.id }], host: { characters: [] } } };
+      const change = { targetTable: 'actors', targetId: actor.id, type: String(line.row.type), before: line.row.before as Row, after: line.row.after as Row };
+      expect(othersMayWait(world.playerB.id)(change, scene)).toBe(true);
+      expect(othersMayWait(world.playerA.id)(change, scene)).toBe(false);
 
       // Purpose 2.
       must(await world.admin.from('actor_secrets').upsert({ actor_id: actor.id, gm_notes: 'Owes the ferryman a favour.' } as never, { onConflict: 'actor_id' }).select());

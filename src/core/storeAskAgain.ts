@@ -41,7 +41,7 @@ export class AskAgain {
   /** Another character's changes, up to tick `upTo`, wait from the first of them: more of them do not move the wait. */
   waitForOthers(upTo: number): void {
     if (this.othersUpTo === null) this.askAfter(OTHERS_WAIT * (1 + Math.random()));
-    this.othersUpTo = upTo;
+    this.othersUpTo = Math.max(this.othersUpTo ?? upTo, upTo);
   }
 
   /** Forgets a waiting read, and starts from the first wait next time. */
