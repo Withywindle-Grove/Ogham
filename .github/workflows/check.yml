@@ -191,8 +191,8 @@ jobs:
   # Works out what the pull request (or, on main, the merge) changes. Every other job reads its answers.
   # kind: docs when every changed path is a docs or process file (scripts/docs-only.mjs: docs/ except
   # docs/generated/ and the docs code reads, top-level Markdown, Markdown under .claude/); else code.
-  # screens: something that can change what a screen looks like changed (app code, styles, the layout tests,
-  # the page, public files, dependencies or the build and browser settings).
+  # screens: something that can change what a screen looks like changed (app code, styles, the layout tests
+  # and how they are shared out, the page, public files, dependencies or the build and browser settings).
   # database: something the database tests can reach changed (anything except screen-only files: src/ui/,
   # src/gallery/, src/app/ screens (.tsx) and styles, CSS, tests/layout/, public/, the pages, the pack scripts,
   # and the CI files other than this one). The tests import src/core/, src/modules/, src/testing/ and three
@@ -326,7 +326,7 @@ jobs:
             echo "package.json changed only its scripts: not a screen change." | tee -a "$GITHUB_STEP_SUMMARY"
             screen_files=$(echo "$files" | grep -vx 'package.json' || true)
           fi
-          if [ -z "$files" ] || echo "$screen_files" | grep -qE '^(src/|tests/layout/|public/|index\.html|gallery\.html|package(-lock)?\.json|vite\.config\.|playwright\.config\.|tsconfig|\.nvmrc|\.github/)'; then
+          if [ -z "$files" ] || echo "$screen_files" | grep -qE '^(src/|tests/layout/|scripts/layout-part|public/|index\.html|gallery\.html|package(-lock)?\.json|vite\.config\.|playwright\.config\.|tsconfig|\.nvmrc|\.github/)'; then
             echo "screens=true" >> "$GITHUB_OUTPUT"
           else
             echo "No screen files changed: layout is skipped." | tee -a "$GITHUB_STEP_SUMMARY"
@@ -651,7 +651,8 @@ jobs:
   # Twelve shards (three from 2026-11-05, Francis: "let's try it"; twelve since 2026-12-04, when the slowest of six took 22
   # minutes; six from ci-layout-shards-6, 2026-11-21, because on
   # GitHub's machines a shard of three took 25 to 45 minutes and gallery tests timed out at 120 s, run 44878408726):
-  # Playwright splits the tests twelve ways (--shard=N/12), each shard on its own runner with its own dev server. They run only when layout_plan is run;
+  # scripts/layout-parts.mjs shares the spec files out by measured time (#2341; --shard=N/12 cut them by count, and one
+  # shard could reach the time limit), each shard on its own runner with its own dev server. They run only when layout_plan is run;
   # each keeps its gallery pictures and its screenshots under its own name (gallery-baselines-N, layout-screens-N),
   # since an artifact name can be used once per run.
   # The shards run inside Playwright's own ready-made image (2026-11-06): WebKit and its system libraries and fonts
@@ -687,9 +688,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Asks Playwright itself, once for each run (#2341), on the last shard: it runs whatever the other lists don't name.
+      - name: Is every test in exactly one part?
+        if: matrix.shard == 12
+        run: node scripts/layout-parts.mjs --check
       # Missing gallery pictures are made, not failed: they're kept below for Claude Code to commit once approved.
       # PR_BASE: a pull request into a held stack (any base but main) skips the gallery's picture comparison (ci-held-gallery).
-      - run: npm run test:layout -- --update-snapshots=missing --shard=${{ matrix.shard }}/12
+      # The part's list comes first, on its own line: when it fails, the step stops and never runs the whole suite instead.
+      - run: |
+          part=$(node scripts/layout-parts.mjs --part ${{ matrix.shard }})
+          npm run test:layout -- --update-snapshots=missing "$part"
         env:
           PR_BASE: ${{ github.base_ref }}
       - name: Keep the gallery pictures
