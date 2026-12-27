@@ -3,7 +3,7 @@ status: DRAFT, written 2026-12-27 by a thread that followed `/to-spec` (a model 
 loop: the town
 parent: none yet (filed when Francis approves the spec)
 replaces: `docs/specs/town-settlement.md` (parent #1136), whole. Nothing is built from that file any more
-rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-33). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
+rulings: `docs/design/rulings/town-2026-12-27.md` (twn-1 to twn-34). Still in force and read with them: ts-1, ts-4, ts-5, ts-8, ts-9, ts-17 to ts-19, ts-30, ts-41, ts-42, ts-43, ts-48, ts-51, ts-52, ts-54, ts-55, ts-57 to ts-62 (`town-settlement-a-2026-12-11.md`), sb-2, sb-3, sb-5 (`town-settlement-b-2026-12-11.md`), scn-8 to scn-10 (`scene-build.md`), tsn-6
 mockups: the approved pictures M27 to M109, tablet, light. They hold a published book's words, so they are NOT in this repository: private notes repository, `scratch/settlement-review/model-town/`. Approved by Francis from 2026-12-26 to 2026-12-27 00:28 UTC. A ticket names its picture by M number and the date. Still to draw: "Open places", below
 base: `main` once the Player, Pack and Magic tabs are on it (PR 2193, branch `pack-tab`). Where this spec names a file, it names the `pack-tab` version at de9ce353e
 order: the three tabs go live; then the architecture review; then this build. The review may move code, so behaviour comes first here, and files stand only in "What is built today" and "What stays of the paused branch"
@@ -222,7 +222,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 ### TWN8: buying, selling, asking (MT5)
 
 - **Buy** takes the price from the character's purse and puts the thing in the pack, in one request, with Undo. It lands where the Pack tab's Add item puts a thing. A bundle comes whole. The count goes from 1 to 99.
-- **Which coins pay:** ⚑ 1, below.
+- **Which coins pay** (twn-34): any coins of that worth, with change. The app takes the price's own coin first, then smaller ones, then larger ones. This holds wherever the town takes a price: a shop, a service, a room, a meal, the lifestyle and a fee. A price is 13gp; the purse holds 5gp and 90sp; the purchase goes through when those coins are worth 13gp or more in the setting's own rates.
 - **Too little coin:** Buy stays tappable, and says what is missing. Nothing changes.
 - **Undo** of a purchase puts back the coins and takes back the thing. It is refused once the thing was used, moved to another person or changed, as today.
 - **Sell** (M49) lists the character's own things. A thing with a price has "You get" and Sell; the shop's share is rounded down. A thing with a condition, with no price, not of the shop's trade, or whose share is less than one smallest coin has Ask. A thing with hidden facts sells as what the player sees it as; it always has Ask, and its row looks like any other row with Ask.
@@ -367,7 +367,7 @@ They are being drawn in the thread "Draw the town's missing screens". A ticket t
 
 - **OPEN: the phone** (Claude approves), **the dark theme**, and the empty, loading, offline and error states of each screen.
 - **OPEN: a full day of rest,** its healing, and what interrupts it (ts-61, ts-62; `docs/10-open-questions.md`). Rest here is built only when this is ruled.
-- **OPEN, not on that thread's list yet:** the Who step of an encounter; an item left at a service and its Collect; Deposit and Withdraw's "how many"; the way-of-exploring row in Start expedition. Each is small, and made of approved parts.
+- **OPEN, also on that thread's list:** the Who step of an encounter; an item left at a service and its Collect; Deposit and Withdraw's "how many"; the way-of-exploring row in Start expedition. Each is small, and made of approved parts.
 
 What must be true offline, drawn or not: the page opens from the device's copy. A tap that moves coins, things or people says that it needs a connection, and changes nothing.
 
@@ -400,7 +400,7 @@ The four seams are those of the older spec, which Francis agreed on 2026-12-11 (
 
 ### Questions for Francis (⚑)
 
-1. **Which coins pay.** A price is 13gp; the purse holds 5gp and 90sp. Recommended: the app pays with any coins of that worth and gives change. It takes the price's own coin first, then smaller ones, then larger ones.
+1. **Which coins pay.** Answered (Francis, 2026-12-27: "Yes, pay with any coins"): twn-34, in TWN8.
 2. **Rooms while the lifestyle rule is on.** The rule says that one sum a day replaces rooms and meals. Recommended: a character with a lifestyle takes a room of that quality, or a poorer one, for nothing, and a better one at its price. So the app still knows where they sleep.
 3. **Old parts with no place in the new design.** Routine activities; Add service; places marked Closed; the settlement rules as a book, and About; the morning summary. Recommended: drop them. The eye hides a place, the card holds the book's words, and the log tells what the dawn took.
 
