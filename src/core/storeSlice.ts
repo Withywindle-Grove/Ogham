@@ -1,6 +1,7 @@
 // One screen's slice in the campaign store (src/core/campaignStore.ts): its content, its read and its waits. Kept in a
 // file of its own so the store stays within cs-10's 400 lines (review of PR 1381, finding 2 added `watchShown`).
 import type { ScreenState, StoreReader } from './campaignStore.ts';
+import type { AskAgain } from './storeAskAgain.ts';
 import type { Predictions, ReadWaits } from './storeHeld.ts';
 
 export interface Slice {
@@ -15,6 +16,10 @@ export interface Slice {
   wakeRead: boolean;
   /** One more read is wanted after this one, up to this tick (Infinity: unknown); null: none. */
   again: number | null;
+  /** That one more read was asked for by a person or a wake: sent at once even after no answer. A change alone waits (#2317). */
+  againAtOnce: boolean;
+  /** Asks again by itself after no answer. */
+  askAgain: AskAgain;
   /** Ticks went unheard (nothing listened): read again when it is next shown; until a read then answers, from before. */
   stale: boolean;
   /** A read with last content on screen has been out for CATCHING_UP_AFTER (pst-3). */
