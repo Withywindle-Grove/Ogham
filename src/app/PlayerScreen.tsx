@@ -25,7 +25,6 @@ import { weaponDamageRule } from '../modules/characters/weaponDamage.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import { acStyleOf, attackStyleOption, characterFigures, titleOf } from './fromSetting.ts';
-import { LogView } from './LogView.tsx';
 import type { StoredPack } from './storedPack.ts';
 import { SpellLinksContext, type SpellLinks } from './spellLinks.ts';
 import { SpendSheetHost, useSpendSheetState } from './spendSheet.tsx';
@@ -105,9 +104,6 @@ type Tab = Exclude<PlayerTab, 'log'>;
  * PlayerScreen.css): no Menu bar there.
  */
 const SHORT = '(max-height: 500px)';
-
-// How many log lines Scene shows; the whole log opens from the top row.
-const RECENT_LINES = 5;
 
 /** The campaign's GMs from its members' rows (the stash's history names "Your GM" by them). Pure. */
 const gmUserIdsOf = (members: readonly { user_id: unknown; base_role: unknown }[]): Set<string> =>
@@ -1111,9 +1107,6 @@ export function PlayerScreen({
               </PlayersTimerContext.Provider>
             </PlayersVoteContext.Provider>
             </SceneHeaderProvider>
-            {/* In the GM's view of a player's Scene, no Recently lines: they would be his own log (⚑ 52, ruled 2026-11-24).
-                The view of his own character keeps them, as his own Scene does. */}
-            {!view?.player && <LogView db={db} user={user} campaignId={character.campaignId} recent={RECENT_LINES} />}
             </ScenePopUpScope.Provider>
           </KeptTab>
         )}

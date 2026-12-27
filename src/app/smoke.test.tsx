@@ -3412,7 +3412,7 @@ describe('the Player screen', () => {
     expect(screen.queryByRole('button', { name: /^AC / })).toBeNull();
   });
 
-  it('the tabs are Player, Scene, Pack; Scene shows a few recent log lines and no full-log link; Player brings the screen back', async () => {
+  it('the tabs are Player, Scene, Pack; Scene shows no log lines and no full-log link; Player brings the screen back', async () => {
     playing();
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -3421,7 +3421,9 @@ describe('the Player screen', () => {
     expect(sections.getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack', 'Log']);
 
     await user.click(sections.getByRole('button', { name: 'Scene' }));
-    expect(await screen.findByRole('heading', { name: 'Recently' })).toBeTruthy();
+    // The Scene's own content is in.
+    await waitFor(() => expect(document.querySelector('.players-page')).toBeTruthy());
+    expect(screen.queryByRole('heading', { name: 'Recently' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Full log/ })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: /Verbose/ })).toBeNull();
     await openTab(user, 'Pack');
