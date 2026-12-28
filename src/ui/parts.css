@@ -1134,6 +1134,12 @@
   color: var(--muted);
 }
 
+/* A row whose encounter was played and ended (#2368; F24): grey and struck through, its numbers too, and still a tap. */
+.option-row--resolved :is(.option-row__range, .option-row__name, .option-row__summary) {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 /* Not allowed: full contrast and no fill (never greyed: it isn't disabled), with the ▲ line: the label bold in the
    warning colour, the reason regular. */
 .option-row__not-allowed > strong,

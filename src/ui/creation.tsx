@@ -1643,6 +1643,7 @@ export interface BookTapRow {
   key: string;
   /** The die's numbers for it ("1", "2–3"). */
   range: string;
+  /** Its words, the book's marks with them (#2368): drawn in the book's style, said plain. */
   name: string;
   /** Its line under the name (a blurb, "Already yours: roll again"). */
   line?: string;
@@ -1665,6 +1666,8 @@ export interface BookTapRow {
    * row's wash or tick, so it is not taken for an answer. A picked row is drawn as picked.
    */
   found?: boolean;
+  /** Its encounter was played and ended (#2368): grey and struck through, and still a tap. */
+  resolved?: boolean;
 }
 
 /**
@@ -1708,10 +1711,11 @@ export function BookTapTable({ title, die, column, label, rows, multiple = false
  */
 export function BookTapCell({ row, rangeWidth, multiple }: { row: BookTapRow; rangeWidth: number | undefined; multiple: boolean }) {
   const { range } = row;
+  const name = plainLinks(row.name);
   const times = row.times ?? 0;
   // Taken more than once: one ✓ a time, the count read aloud only ("1–2 Eel knife, picked twice").
-  const spoken = times > 1 ? [`${range} ${row.name}, picked ${timesInWords(times)}`, row.line].filter(Boolean).join(', ') : undefined;
-  const option = <OptionRow compact range={range} rangeWidth={rangeWidth} name={row.name} summary={row.line ?? ''} notAllowed={row.warn} notAllowedLabel="" selected={row.picked} checks={Math.max(times, 1)} label={spoken} multiple={multiple} onPick={row.onPick} />;
+  const spoken = times > 1 ? [`${range} ${name}, picked ${timesInWords(times)}`, row.line].filter(Boolean).join(', ') : undefined;
+  const option = <OptionRow compact range={range} rangeWidth={rangeWidth} name={row.name} summary={row.line ?? ''} notAllowed={row.warn} notAllowedLabel="" selected={row.picked} checks={Math.max(times, 1)} label={spoken} multiple={multiple} resolved={row.resolved} onPick={row.onPick} />;
   const less = times >= 1 && row.onPutBack;
   const found = row.found && !row.picked;
   if (!row.onOpen && !less && !found) return option;
@@ -1719,12 +1723,12 @@ export function BookTapCell({ row, rangeWidth, multiple }: { row: BookTapRow; ra
     <div className={found ? 'book-tap-table__cell book-tap-table__cell--found' : 'book-tap-table__cell'}>
       {option}
       {less && (
-        <button type="button" className="button-secondary pick-row__less" aria-label={`Put back one ${range ? `${range}: ` : ''}${row.name}`} onClick={row.onPutBack}>
+        <button type="button" className="button-secondary pick-row__less" aria-label={`Put back one ${range ? `${range}: ` : ''}${name}`} onClick={row.onPutBack}>
           <Icon name="minus" size={20} />
         </button>
       )}
       {row.onOpen && (
-        <button type="button" className="book-tap-table__open" aria-label={`${row.name}: read it`} onClick={row.onOpen}>
+        <button type="button" className="book-tap-table__open" aria-label={`${name}: read it`} onClick={row.onOpen}>
           <Icon name="info" size={20} />
         </button>
       )}
