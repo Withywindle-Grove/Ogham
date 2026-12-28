@@ -114,7 +114,7 @@ export function ResolveEncounter({ ask, added, treasure, onAddXp, onEnd, onClose
 
   if (away) return null;
   return (
-    <Dialog label="Resolve encounter" firstRow={<ButtonRow sides label="What to settle" options={[...TABS]} value={tab} onChange={setPicked} />} onClose={onClose} preview={preview}>
+    <Dialog label="Resolve encounter" firstRow={<ButtonRow label="What to settle" options={[...TABS]} value={tab} onChange={setPicked} />} onClose={onClose} preview={preview}>
       <div className="resolve" data-toast-above>
         {tab === 'treasure' && (
           <>

@@ -173,8 +173,6 @@ export function SpellLevelsSheet({
                         <div className="spell-levels__way">
                           <ButtonRow
                             label={`Memorise ${name} as`}
-                            small
-                            sides
                             options={[
                               { value: 'normal', label: name },
                               { value: 'reversed', label: step.way.reversedName || `${name}, reversed` },

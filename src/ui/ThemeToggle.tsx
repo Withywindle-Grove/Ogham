@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { ButtonRow } from './parts.tsx';
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from './theme.ts';
-import './ThemeToggle.css';
 
 const OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: 'device', label: 'Device' },
@@ -16,20 +16,5 @@ export function ThemeToggle() {
     setChoice(next);
     setThemeChoice(next);
   };
-
-  return (
-    <div className="theme-toggle" role="group" aria-label="Theme">
-      {OPTIONS.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          className="theme-toggle__option"
-          aria-pressed={choice === option.value}
-          onClick={() => choose(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <ButtonRow label="Theme" options={OPTIONS} value={choice} onChange={choose} />;
 }

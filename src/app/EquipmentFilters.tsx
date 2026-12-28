@@ -1,15 +1,14 @@
 // The filters Add item and Equipment lists share (spec pack-tab-lists-and-rules, Add item and Equipment lists; page
 // 85, 85-C1, 85-G2, 85-G3, 85-P2, approved 2026-12-10): "All packs ▾" at the right end of the search row, which opens
-// the packs sheet, a tick a pack (pt-31, pt-44); and the type as a J2 group (pt-38): All, then each type the packs
+// the packs sheet, a tick a pack (pt-31, pt-44); and the type as a row of choices (105-3): All, then each type the packs
 // have. Built by LR-8 (#1029); Equipment lists (LR-9, #1030) reads the same three parts. Equipment lists' type is
 // wrapped chips on a tablet and a PC, one "Type: … ▾" picker on a phone (ff-8; F-074; page 94, 94-8B and 94-P4,
-// approved 2026-12-18; FB-8, #1374); Add item keeps the J2 group.
+// approved 2026-12-18; FB-8, #1374); Add item has the row.
 import { useId, useState } from 'react';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { Chip, ListRow, RowList } from '../ui/parts.tsx';
+import { ButtonRow, Chip, ListRow, RowList } from '../ui/parts.tsx';
 import { PickTick } from '../ui/creation.tsx';
 import { packsWords, type PackChoice } from '../modules/inventory/addItemTable.ts';
 import { usePhone } from './useWide.ts';
@@ -97,20 +96,19 @@ export function PacksSheet({
 type TypeChoice = { id: string | null; name: string };
 
 /**
- * The type, All first, then each type; `null` is All. `look` "track" is the J2 group (pt-38), the chosen one pressed
- * (Add item). `look` "chips" (Equipment lists; ff-8, 94-8B) is chips that wrap, every type in view, the chosen one
+ * The type, All first, then each type; `null` is All. `look` "row" is the row of choices (Add item). `look` "chips" (Equipment lists; ff-8, 94-8B) is chips that wrap, every type in view, the chosen one
  * filled in the accent with ✓; on a phone one picker, "Type: … ▾" (94-P4).
  */
 export function TypeGroup({
   types,
   type,
   onType,
-  look = 'track',
+  look = 'row',
 }: {
   types: readonly { id: string; name: string }[];
   type: string | null;
   onType: (type: string | null) => void;
-  look?: 'track' | 'chips';
+  look?: 'row' | 'chips';
 }) {
   const phone = usePhone();
   const all: TypeChoice[] = [{ id: null, name: 'All' }, ...types];
@@ -132,14 +130,8 @@ export function TypeGroup({
       </div>
     );
   return (
-    <div className="equipment-filters__types" role="group" aria-label="Type">
-      <ButtonGroup variant="track">
-        {all.map((t) => (
-          <button key={keyOf(t)} type="button" className="button-secondary button-secondary--small" aria-pressed={t.id === type} onClick={() => onType(t.id)}>
-            {t.name}
-          </button>
-        ))}
-      </ButtonGroup>
+    <div className="equipment-filters__types">
+      <ButtonRow label="Type" options={all.map((t) => ({ value: keyOf(t), label: t.name }))} value={type === null ? 'all' : `type:${type}`} onChange={(key) => onType(all.find((t) => keyOf(t) === key)?.id ?? null)} />
     </div>
   );
 }

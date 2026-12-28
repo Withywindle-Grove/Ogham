@@ -1856,7 +1856,8 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       const last = menu.getByRole('button').last();
       await last.evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
       const lastBox = (await last.boundingBox())!;
-      expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(size.height);
+      // Rounded as the menu's own end: WebKit scrolls by whole pixels, and the menu's height at Larger has a fraction.
+      expect(Math.round(lastBox.y + lastBox.height)).toBeLessThanOrEqual(size.height);
       expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThanOrEqual(1);
     });
 

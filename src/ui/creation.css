@@ -1694,16 +1694,6 @@ body:has(.creation-step__bar--app) .top-row {
   margin: 0;
 }
 
-/* The range bar (round 3): one line at every width, scrolling sideways when its bands don't fit (a phone). */
-.table-sheet__bar .button-row {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-}
-
-.table-sheet__bar .button-row > button {
-  flex: none;
-}
-
 /* The typed roll (round 3): "What you rolled", a box two taps wide (88 px, from the tap token) and Show, one line. */
 .table-typed {
   display: flex;

@@ -13,7 +13,6 @@ export const KNOWN_COPIES: ListedCopy[] = [
   { file: '/src/app/ItemSheet.css', kind: 'typeface', selector: ':is(.pack__facts, .pack__sheet--thing .pack__holds > .book-line) .book-label' },
   { file: '/src/app/PackScreen.css', kind: 'typeface', selector: '.packs-sheet__name' },
   { file: '/src/app/PackScreen.css', kind: 'typeface', selector: '.packs-sheet__count' },
-  { file: '/src/ui/StateRow.css', kind: 'typeface', selector: '.state-row__state' },
   { file: '/src/ui/StatusRing.css', kind: 'typeface', selector: '.status-ring__mark--secret .status-ring__letter' },
   { file: '/src/app/AboutThisApp.css', kind: 'line', selector: '.about__list--fonts' },
   { file: '/src/app/App.css', kind: 'line', selector: '.shell__header' },

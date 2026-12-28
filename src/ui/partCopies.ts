@@ -62,6 +62,12 @@ const PARTS = {
     isCopy: (rule) => uses(rule, /--font-book-descriptor\b/) || rule.declarations.some((d) => /^font(-variant(-caps)?)?$/.test(d.property) && /small-caps/.test(d.value)),
     says: 'draws its own small name; use SmallName (src/ui/SmallName.tsx)',
   },
+  choice: {
+    homes: ['/src/ui/ButtonRow.css'],
+    // A rule may still place the shared row or slide its parts (LevelTabs.css), but not draw it.
+    isCopy: (rule) => /\.button-row\b/.test(rule.selector.replace(/:has\([^)]*\)/g, '')) && rule.declarations.some((d) => /^(border|background|color|font|box-shadow)/.test(d.property)),
+    says: 'draws its own row of choices; use ButtonRow (src/ui/ButtonRow.tsx)',
+  },
   error: {
     homes: ['/src/ui/ErrorLine.css'],
     // The band is its line at the left; a rule may still place the shared line in a row (flex, margin).

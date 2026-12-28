@@ -288,8 +288,7 @@ export function NameTableSheet({
     <>
       <RollRow die={dieOf(table.die)}>{nameSheetRollWords(table)}</RollRow>
       {table.description && <p className="entry-panel__lead">{table.description}</p>}
-      {/* In creation the parts are the two-sided switch (cs-7, ds-1d). */}
-      {parts.length > 1 && <ButtonRow label="Parts of the name" options={parts.map((p, n) => ({ value: String(n), label: p.heading }))} value={String(at)} onChange={(v) => setTab(Number(v))} sides={book} />}
+      {parts.length > 1 && <ButtonRow label="Parts of the name" options={parts.map((p, n) => ({ value: String(n), label: p.heading }))} value={String(at)} onChange={(v) => setTab(Number(v))} />}
       {long ? (
         <LongRows label={part.heading} long={long} rowOf={drawRow} role="radiogroup" head={head} />
       ) : (

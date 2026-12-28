@@ -122,11 +122,13 @@ const at = async (dialog: string | RegExp) => within(await screen.findByRole('di
 async function opened(user: User) {
   await user.click(await name());
   const popUp = await at('Room trap: Loose planks');
-  await popUp.findByRole('radio', { checked: true });
+  await popUp.findByRole('button', { pressed: true });
   return popUp;
 }
-const now = (popUp: Awaited<ReturnType<typeof at>>) => popUp.getByRole('radio', { checked: true }).textContent;
-const tap = async (user: User, popUp: Awaited<ReturnType<typeof at>>, state: string) => user.click(popUp.getByRole('radio', { name: state }));
+/** The row of its states: one is pressed, the state it is in. */
+const states = (popUp: Awaited<ReturnType<typeof at>>) => within(popUp.getByRole('group', { name: 'The trap' })).getAllByRole('button');
+const now = (popUp: Awaited<ReturnType<typeof at>>) => popUp.getByRole('button', { pressed: true }).textContent;
+const tap = async (user: User, popUp: Awaited<ReturnType<typeof at>>, state: string) => user.click(popUp.getByRole('button', { name: state }));
 /** "Who is caught?" open from the armed trap, its people read. */
 async function asked(user: User) {
   await tap(user, await opened(user), 'Sprung');
@@ -218,24 +220,23 @@ describe('the trap’s pop-up (97-G71 to 97-G74)', () => {
     expect(popUp.getByText(/The third plank tips under a step/)).toBeTruthy();
     expect(popUp.getByText('The planks on either side are sound.')).toBeTruthy();
     expect(popUp.getByText('1–2').closest('p')!.textContent).toBe('Springs on 1–2 on d6');
-    expect(popUp.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Armed', 'Disarmed', 'Sprung']);
+    expect(states(popUp).map((b) => b.textContent)).toEqual(['Armed', 'Disarmed', 'Sprung']);
     expect(now(popUp)).toBe('Armed');
   });
 
-  // Purpose (keyboard): the row of states is one stop. Focus starts on the state it is in, never on the eye, where an
-  // Enter held from the trap's name would show the row; the arrow keys move without choosing.
-  it('starts on its state, and the arrow keys move without choosing', async () => {
+  // Purpose (keyboard): focus starts on the state it is in, never on the eye, where an Enter held from the trap's name
+  // would show the row; Tab moves to the next state without choosing it.
+  it('starts on its state, and Tab moves without choosing', async () => {
     const user = await atTheJetty();
     const popUp = await opened(user);
     const on = () => document.activeElement?.textContent;
     expect(on()).toBe('Armed');
     await user.keyboard('{Enter}');
-    await user.keyboard('{ArrowRight}');
+    await user.tab();
     expect(on()).toBe('Disarmed');
-    await user.keyboard('{ArrowLeft}{ArrowLeft}');
+    await user.tab();
     expect(on()).toBe('Sprung');
     expect([now(popUp), changes(), world.tables.place_row_shows]).toEqual(['Armed', [], []]);
-    expect(popUp.getAllByRole('radio').filter((r) => r.tabIndex === 0)).toHaveLength(1);
   });
 
   // Purpose: the chance is the trap's own: a trap with none has no such line.
@@ -243,7 +244,7 @@ describe('the trap’s pop-up (97-G71 to 97-G74)', () => {
     const user = await atTheJetty();
     await user.click(await name('Iron box'));
     const popUp = await at('Treasure trap: Iron box');
-    expect((await popUp.findByRole('radio', { checked: true })).textContent).toBe('Armed');
+    expect((await popUp.findByRole('button', { pressed: true })).textContent).toBe('Armed');
     expect(popUp.queryByText(/Springs on/)).toBeNull();
   });
 
@@ -280,7 +281,7 @@ describe('each tap on a state (SB24’s table)', () => {
   it('Armed to Disarmed disarms it and closes; Undo takes it back', async () => {
     const user = await atTheJetty();
     const popUp = await opened(user);
-    await user.dblClick(popUp.getByRole('radio', { name: 'Disarmed' }));
+    await user.dblClick(popUp.getByRole('button', { name: 'Disarmed' }));
     expect(await screen.findByText('Disarmed: Loose planks')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(changes()).toEqual([['planks', 'disarmed']]);
@@ -576,7 +577,7 @@ describe('where no trap can change (hard rule 10)', () => {
     await user.click(await within(ahead).findByRole('link', { name: 'Open the trap: Loose planks' }));
     const popUp = await at('Room trap: Loose planks');
     expect(popUp.getByText(/The third plank tips/)).toBeTruthy();
-    expect(popUp.queryByRole('radio', { checked: true })).toBeNull();
+    expect(popUp.queryByRole('button', { pressed: true })).toBeNull();
     await tap(user, popUp, 'Armed');
     expect(await screen.findByText(NOT_HERE.title)).toBeTruthy();
     expect(changes()).toEqual([]);

@@ -12,9 +12,9 @@
   display: none;
 }
 
-.level-tabs > .button-secondary {
+.level-tabs > button {
   flex: none;
-  min-block-size: var(--tap);
+  padding-inline: var(--space-4);
   white-space: nowrap;
 }
 
@@ -36,11 +36,11 @@
     inline-size: auto;
   }
 
-  .level-tabs > .button-secondary {
+  .level-tabs > button {
     padding-inline: var(--space-3);
   }
 
-  .level-tabs[data-share] > .button-secondary {
+  .level-tabs[data-share] > button {
     flex: 1 1 auto;
     min-inline-size: min-content;
     padding-inline: var(--space-2);

@@ -25,6 +25,7 @@ import { MoveOnSpecimens } from './MoveOnSpecimens.tsx';
 import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
 import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
+import { ChoiceRowSpecimens } from './ChoiceRowSpecimens.tsx';
 import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
 import { ButtonTipSpecimens } from './ButtonTipSpecimens.tsx';
 import { TextPartsSpecimens } from './TextPartsSpecimens.tsx';
@@ -763,7 +764,7 @@ export function Gallery() {
         <Specimen name="Magic, six spell levels with level 4 at none (left out): the levels wrap, nothing clipped">
           <MagicBlock magic={GALLERY_MAGIC_LEVELS} onOpen={() => {}} />
         </Specimen>
-        <Specimen name="Magic, five kinds: past two rows at full size the tabs take the small size">
+        <Specimen name="Magic, five kinds: the tabs on one line on a tablet, a list on a phone">
           <MagicBlock magic={GALLERY_MAGIC_KINDS} onOpen={() => {}} />
         </Specimen>
         <Specimen name="Magic, a list of 11 folds after 8">
@@ -993,6 +994,10 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (la-4, 79-4 G2); new pictures. */}
+      <Section id="choice-row" title="The row of choices: one pill; two rows, then a list, where the words don't fit">
+        <ChoiceRowSpecimens Specimen={Specimen} />
+      </Section>
+
       <Section id="button-group" title="The button group: one height, equal widths, the icon beside the word">
         <ButtonGroupSpecimens Specimen={Specimen} />
       </Section>
@@ -1028,7 +1033,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}
-      <Section id="pack-picks" title="The Pack tab's picks: J2, the track; K1 Rose, the leaving fill">
+      <Section id="pack-picks" title="The Pack tab's picks: the type of a thing; K1 Rose, the leaving fill">
         <PackPicksSpecimens Specimen={Specimen} />
       </Section>
 
