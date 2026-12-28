@@ -2,7 +2,7 @@
 // 97-P21), in a real browser on the layout page's invented jetty (`&bookRows=1`, the frames' words; `long`, the messy one)
 // and the invented player's Scene (`&shownPicture=1|long`), at 1180, 1024, 820, 1440 and 375 px, light and dark. In plain
 // words:
-//   * a creature's sheet: the picture with its eye, the ✕ beside it, both 44 px, the pack's box, one Fight of half the foot;
+//   * a creature's sheet: the picture with its eye, the ✕ beside it, both 44 px, the pack's box, one Fight as wide as the foot (#2321);
 //   * the eye's tap opens it with a glow and no toast, and its white lines keep their dark edge on a light picture;
 //   * a picture that can't be loaded says so and leaves the ✕ clear of the words;
 //   * a person's sheet: the box clear of the ✕, "Carries" and a row a thing with its open hand, then Fight and Send all;
@@ -82,8 +82,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
     test.describe(`the Scene's creature and person (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: width === 820 ? 1180 : width === 375 ? 812 : 820 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (97-G32): the picture starts with the box and ends at the ✕, its eye stands on it, and Fight, half the foot
-      // wide (all of a phone's), is the one accent.
+      // Purpose (97-G32): the picture starts with the box and ends at the ✕, its eye stands on it, and Fight, alone in the
+      // foot and as wide as it (std-6, #2321), is the one accent.
       test('a creature, as its frame', async ({ page }) => {
         await openJetty(page, '1');
         const sheet = await openCreature(page);
@@ -99,8 +99,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         expect(closeAt.x - (image.x + image.width)).toBeLessThanOrEqual(12);
         expect(apart(eyeAt, closeAt)).toBe(true);
         const fight = await at(sheet.getByRole('button', { name: 'Fight' }));
-        if (width === 375) expect(fight.width).toBeCloseTo(box.width, 0);
-        else expect(fight.width).toBeCloseTo((box.width - 12) / 2, 0);
+        expect(fight.width).toBeCloseTo(box.width, 0);
         for (const tap of [eyeAt, closeAt]) expect(Math.min(tap.width, tap.height)).toBeGreaterThanOrEqual(44);
         await expect(sheet.locator('.button-primary')).toHaveText(['Fight']);
         await closeIsClear(sheet);

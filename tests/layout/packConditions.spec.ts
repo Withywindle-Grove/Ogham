@@ -3,8 +3,9 @@
 // (`?new=pack&p1=four&packPage=conditions|conditionslong`, src/testing/layoutPackPage.ts), in light and dark. In plain words:
 //   1. The rows stand over the places in one panel; the way back is at the row's end, and under the words on a phone.
 //   2. Alter condition, Give and Drop are thirds of one row; on a phone, where the words don't fit, a list (prt-6, #2321).
-//   3. The list has the ✕ on a line over it (std-2, #2321). A long one scrolls by itself: the ✕ and Custom condition stay.
-//   4. The custom form's name ends before the ✕, the box under it takes the full width, and Add is under them.
+//   3. The list has the ✕ over it and takes the full width (std-2). A long one scrolls by itself: the ✕ and Custom
+//      condition stay.
+//   4. The custom form's first box ends before the ✕, its second takes the full width (std-2), and Add is under them.
 //   5. A toast on a phone leaves the foot free. Long names, 999 and larger text keep inside the screen.
 //   Each: 44 px targets, no sideways scroll, nothing cut, axe clean. Pictures go to test-results/layout-screens (1877-*).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -104,11 +105,13 @@ async function footStands(popup: Locator, phone: boolean) {
 }
 type Box = Awaited<ReturnType<typeof box>>;
 
-/** Purpose 3: the ✕ and Custom condition are on screen, and the ✕ stands clear of the list. */
+/** Purpose 3: the ✕ and Custom condition are on screen, and the list stands under the ✕, as wide as the ✕ reaches. */
 async function listStands(popup: Locator, size: { width: number; height: number }) {
+  const rows = await box(popup.locator('.condition-list__rows .condition-rows'));
   const close = await box(popup.getByRole('button', { name: 'Close' }));
   const custom = await box(popup.getByRole('button', { name: 'Custom condition' }));
   expect((await box(popup.locator('.condition-list__rows'))).y).toBeGreaterThanOrEqual(close.bottom - 8.5);
+  expect(rows.right, 'no free strip under the ✕').toBeGreaterThan(close.x);
   expect(close.y).toBeGreaterThanOrEqual(0);
   expect(custom.bottom).toBeLessThanOrEqual(size.height);
 }
@@ -174,8 +177,8 @@ for (const scheme of ['light', 'dark'] as const) {
         const [n, w, add] = [await box(name), await box(words), await box(popup.getByRole('button', { name: 'Add' }))];
         expect(Math.abs(n.x - w.x)).toBeLessThanOrEqual(1);
         const close = await box(popup.getByRole('button', { name: 'Close' }));
-        expect(n.right).toBeLessThanOrEqual(close.x);
-        expect(Math.abs(w.right - (close.right - 8)), 'the words take the full width').toBeLessThanOrEqual(1);
+        expect(n.right, 'the first box ends before the ✕').toBeLessThanOrEqual(close.x);
+        expect(w.right, 'no free strip under the ✕').toBeGreaterThan(close.x);
         expect(Math.abs(add.right - w.right)).toBeLessThanOrEqual(1);
         expect(add.y).toBeGreaterThanOrEqual(w.bottom);
         await sound(page, popup);

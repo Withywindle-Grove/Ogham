@@ -139,9 +139,11 @@ export function WhichSeason({
           </Chip>
         ))}
       </div>
-      <button type="button" className="button-secondary button-secondary--small" onClick={onNotNow}>
-        Not now
-      </button>
+      <div className="dialog__actions">
+        <button type="button" className="button-secondary button-secondary--small" onClick={onNotNow}>
+          Not now
+        </button>
+      </div>
     </Dialog>
   );
 }

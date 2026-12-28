@@ -708,9 +708,11 @@ export function ItemSheet(props: ItemSheetProps) {
         />
       )}
       {!diceRange(rechargeBy) && (
-        <button type="button" className="button-secondary button-secondary--small" onClick={() => setRecharging(false)}>
-          Cancel
-        </button>
+        <div className="dialog__actions">
+          <button type="button" className="button-secondary button-secondary--small" onClick={() => setRecharging(false)}>
+            Cancel
+          </button>
+        </div>
       )}
     </Dialog>
   );
