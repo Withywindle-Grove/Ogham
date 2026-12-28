@@ -51,12 +51,12 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
       const shot = (name: string) => `test-results/layout-screens/${name}-${size.width}-${scheme}.png`;
 
-      /** The foot's two buttons: 44 px, one row of one width, or on a phone one under the other, 8 px apart. */
-      const footStands = async (left: Locator, right: Locator) => {
+      /** The foot's two buttons: 56 px, one width, 8 px apart, in one row, or a `list` where their words don't fit (#2321). */
+      const footStands = async (left: Locator, right: Locator, list = false) => {
         const [a, b] = [await box(left), await box(right)];
-        for (const at of [a, b]) expect(at.height).toBeGreaterThanOrEqual(44);
+        for (const at of [a, b]) expect(at.height).toBeGreaterThanOrEqual(55.5);
         expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1);
-        if (phone) expect(b.y).toBeGreaterThanOrEqual(a.y + a.height + 7.5);
+        if (list) expect(b.y).toBeGreaterThanOrEqual(a.y + a.height + 7.5);
         else expect(b.x).toBeGreaterThanOrEqual(a.x + a.width + 7.5);
       };
 
@@ -128,7 +128,7 @@ for (const size of SIZES) {
         expect(Math.abs((await box(pop)).width - wide), 'the pop-up keeps its width').toBeLessThanOrEqual(1);
         const send = pop.getByRole('button', { name: 'Send to party stash' });
         await expect(send).toHaveClass(/button-primary/);
-        await footStands(pop.getByRole('button', { name: 'Skip' }), send);
+        await footStands(pop.getByRole('button', { name: 'Skip' }), send, phone);
         await page.screenshot({ path: shot('97-G21-resolve-treasure') });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

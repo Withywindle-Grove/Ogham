@@ -1,5 +1,5 @@
 /* "Reveal to players" (sf-4; page 44, EN6): the label in bold, the box the pop-up's width, growing with the words, the
-   why-line when nothing is written, one quiet line, then "Show players" (the pop-up's one accent) at the foot's right. */
+   why-line when nothing is written, one quiet line, then "Show players" (the pop-up's one accent) at the foot. */
 .reveal-words {
   display: flex;
   flex-direction: column;
@@ -17,12 +17,4 @@
 
 .reveal-words__why {
   margin: 0;
-}
-
-/* The eye before the word, as EN6 draws it. */
-.reveal-words__show {
-  display: inline-flex;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: center;
 }

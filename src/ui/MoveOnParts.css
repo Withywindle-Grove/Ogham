@@ -90,29 +90,10 @@
   align-self: stretch;
 }
 
-.move-sheet__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-block-start: var(--space-2);
-  padding-block-start: var(--space-3);
-  border-block-start: var(--line-hair) solid var(--rule);
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
-.move-sheet__foot > button {
-  margin-inline-start: auto;
-}
-
-/* The GM's way step's one foot row (page 44, PU1 A; sf-15): the standard pop-up's foot, Back at the left as the safe way
-   out, Move (the accent) at the right; Back alone where the GM answers above. */
-/* Back and Move one height, as PU1 A and D draw them (review nit 1): the plain button stretched to the accent's. */
-.dialog__actions.move-sheet__split {
-  justify-content: space-between;
-  align-items: stretch;
+/* In a pop-up the pair has the typeface of the foot under it (105-2, prt-10): one pop-up, one face for its buttons. */
+.dialog .move-sheet__two > button {
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
 }
 
 .move-sheet__count {

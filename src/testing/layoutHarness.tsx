@@ -74,6 +74,7 @@ import '../ui/fonts.css';
 import '../ui/tokens.css';
 import '../ui/base.css';
 import '../ui/buttons.css';
+import '../ui/tileSurface.css';
 import { Root } from '../app/App.tsx';
 import { applyTextSize, getTextSize } from '../ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';
@@ -4867,7 +4868,8 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //   &net=hold      EVERY database call (each rpc and each read of a table) waits, from the first, until
 //                  `window.harnessRelease()`; then all answer as the database, and so does every call after. `&net=live`:
 //                  none held at first; a check sets `window.harnessNet` to `hold` later, or to one rpc's name to hold
-//                  that write alone while every read answers. A check that claims "no network" uses `hold`, not `&reads=hold`, which holds only the three store reads and lets everything else answer
+//                  that write alone while every read answers; a table's name (`&net=campaigns`) holds the reads
+//                  of that table alone (#2319). A check that claims "no network" uses `hold`, not `&reads=hold`, which holds only the three store reads and lets everything else answer
 //                  at once (retro of device copy two, finding 1: 80-A1 passed while the real open waited for the
 //                  setting rules).
 //   &gone=<id>     that inventory line is not in the world (DC2, #886; page 80-A3): taken back since this device's copy
@@ -4953,7 +4955,7 @@ function netHeld(db: typeof world.db, first: string) {
     const answer = query.then.bind(query);
     // The builder returns itself from each step, so its `then` is the one awaited (as actorsFail relies on).
     query.then = (done, fail) =>
-      w.harnessNet === 'hold' ? new Promise((resume) => held.push(() => resume(undefined))).then(() => answer(done, fail)) : answer(done, fail);
+      w.harnessNet === 'hold' || w.harnessNet === table ? new Promise((resume) => held.push(() => resume(undefined))).then(() => answer(done, fail)) : answer(done, fail);
     return query;
   };
 }
@@ -5024,6 +5026,12 @@ function harnessDb(db: typeof world.db): typeof world.db {
     const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
     (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
       name === 'magic_item_rows' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args);
+  }
+  // `&mentors=unread` (#2319): the mentors a player may train with are not read.
+  if (params.get('mentors') === 'unread') {
+    const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+    (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+      name === 'shown_mentors' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args);
   }
   if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);

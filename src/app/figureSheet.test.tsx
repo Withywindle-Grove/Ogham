@@ -39,7 +39,7 @@ describe("a save's sheet (sv-2, sv-2a, sv-2b)", () => {
     const sheet = screen.getByRole('dialog', { name: 'Save vs mire' });
     const head = sheet.querySelector('.dialog__head--figure')!;
     expect(head.querySelector('.dialog__figure')?.textContent).toBe('12');
-    expect([...head.children].map((c) => c.className)).toEqual(['dialog__title book-heading', 'dialog__figure', expect.stringContaining('close')]);
+    expect([...head.children].map((c) => c.className)).toEqual(['dialog__title', 'dialog__figure', expect.stringContaining('close')]);
     expect(sheet.querySelector('.breakdown-sheet__figure')).toBeNull();
   });
 

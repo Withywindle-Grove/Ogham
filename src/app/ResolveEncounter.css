@@ -9,7 +9,7 @@
   padding-block-end: var(--space-3);
 }
 
-/* The two tabs on the ✕'s line: equal halves, a line between them (97-G20), as the encounter sheet's switch. */
+/* The two tabs on the ✕'s line: the row of choices (97-G20). */
 .dialog__head:has(+ .resolve) {
   align-items: center;
 }
@@ -18,32 +18,6 @@
 .dialog:not(.dialog--preview) > .dialog__head:has(+ .resolve),
 .dialog.dialog--preview > .dialog__head:has(+ .resolve) {
   padding-block-start: var(--pad);
-}
-
-.dialog__head:has(+ .resolve) .button-row--switch {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  overflow: hidden;
-}
-
-.dialog__head:has(+ .resolve) .button-row--switch > button {
-  justify-content: center;
-  min-inline-size: 0;
-  border-radius: 0;
-  box-shadow: none;
-  font-family: inherit;
-}
-
-.dialog__head:has(+ .resolve) .button-row--switch > button + button {
-  border-inline-start: var(--line-hair) solid var(--control);
-}
-
-.dialog__head:has(+ .resolve) .button-row--switch > button[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
-}
-
-.dialog__head:has(+ .resolve) .button-row--switch > button:focus-visible {
-  outline-offset: calc(0px - var(--space-1));
 }
 
 .resolve__name {

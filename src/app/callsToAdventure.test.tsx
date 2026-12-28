@@ -197,13 +197,15 @@ describe('one adventure (mc-62: straight to its hooks) and one hook (mc-63, mc-6
     await userEvent.click(screen.getByRole('button', { name: /^The lost lantern/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Character' }));
     const sheet = await screen.findByRole('dialog', { name: 'Who hears it?' });
+    // A spoken name, and no title drawn (Francis, 2026-12-28).
+    expect(within(sheet).queryByRole('heading', { name: 'Who hears it?' })).toBeNull();
     const rows = within(within(sheet).getByRole('radiogroup', { name: 'Characters' })).getAllByRole('radio');
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Send to Ash, you', 'Send to Wren, Tam']);
     expect(rows.every((r) => r.classList.contains('option-row'))).toBe(true);
     expect(within(rows[1]!).getByText('Tam')).toBeTruthy();
-    // The way back is the link under the title (wh-1; page 19's TW9b, ap-12), with no Back in the foot.
-    expect(within(sheet).getByRole('button', { name: 'Back to The lost lantern' }).textContent).toBe('‹ The lost lantern');
-    expect(sheet.querySelector('.calls__foot')).toBeNull();
+    // The way back is the shared Back in the pop-up's head (wh-1, prt-7), with no Back in the foot.
+    expect(within(sheet).getByRole('button', { name: 'Back to The lost lantern' }).className).toBe('dialog__back');
+    expect(sheet.querySelector('.dialog__actions')).toBeNull();
     expect(sheet.querySelector('.row-list')).toBeNull();
   });
 

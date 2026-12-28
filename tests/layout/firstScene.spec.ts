@@ -40,6 +40,19 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
       await sheet.getByLabel('Day', { exact: true }).fill('14');
       await sheet.getByRole('button', { name: /^Month: / }).click();
       await page.getByRole('dialog', { name: /Month$/ }).getByText(/^The month of the long/).click();
+      // The long month wraps in its tile, and each small name stands as near over its own control as the others do.
+      const gaps = await sheet.evaluate((card) => {
+        const box = (selector: string) => [...card.querySelectorAll(selector)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+        const names = box('.small-name');
+        return box('.typed-stepper, .set-date__month').map((control) => {
+          const name = names.filter((n) => n.bottom <= control.top && Math.abs(n.left - control.left) <= 1).sort((a, b) => b.bottom - a.bottom)[0];
+          return name ? Math.round(control.top - name.bottom) : null;
+        });
+      });
+      expect(gaps).toEqual([8, 8, 8, 8]);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/first-scene-date-${size.width}-${scheme}.png` });
       await sheet.getByRole('button', { name: 'Set the date' }).click();
       await expect(page.getByRole('button', { name: /^When: Day 1, 14 The month of the long .*\. Starts at 06:00$/ })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Day 1/ })).toHaveCount(0);

@@ -35,16 +35,16 @@ async function openRulesTab(page: Page, kinds: readonly RegExp[]) {
   return group;
 }
 
-/** Every target under `root`: 44 px, 8 px from every other (fold lines stacked on each other excepted, as #325's). */
+/** Every target under `root`: 44 px, 8 px from every other (fold lines stacked on each other excepted, as #325's, and the parts of one row of choices, #2322). */
 async function targets(root: Locator) {
   return root.evaluate((el) => {
     const gap = (a: DOMRect, b: DOMRect) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom, 0);
     const boxes = [...el.querySelectorAll('button, [role="switch"]')]
       .filter((t) => !t.parentElement?.closest('button, [role="switch"]'))
-      .map((t) => ({ name: (t.getAttribute('aria-label') ?? t.textContent ?? '').slice(0, 40), box: t.getBoundingClientRect(), fold: t.classList.contains('campaign-rules__toggle') }))
+      .map((t) => ({ name: (t.getAttribute('aria-label') ?? t.textContent ?? '').slice(0, 40), box: t.getBoundingClientRect(), fold: t.classList.contains('campaign-rules__toggle'), row: t.closest('.button-row') }))
       .filter((t) => t.box.width > 0);
     const small = boxes.filter((t) => t.box.height < 44 || t.box.width < 44).map((t) => `${t.name} ${Math.round(t.box.width)}×${Math.round(t.box.height)}`);
-    const close = boxes.flatMap((t, i) => boxes.slice(i + 1).filter((o) => !(t.fold && o.fold) && gap(t.box, o.box) < 8).map((o) => `${t.name} / ${o.name}`));
+    const close = boxes.flatMap((t, i) => boxes.slice(i + 1).filter((o) => !(t.fold && o.fold) && !(t.row && t.row === o.row) && gap(t.box, o.box) < 8).map((o) => `${t.name} / ${o.name}`));
     return { small, close };
   });
 }

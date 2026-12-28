@@ -62,23 +62,23 @@ export function OwnMark({ what, effects: asked = [], taken, onAdd, onClose }: {
     <Dialog
       label={what === 'modifier' ? 'Your own modifier' : 'Your own quality'}
       onClose={onClose}
-      headRow={<input className="field__input own-mark__name" aria-label="Name" placeholder="Name" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />}
+      firstRow={<input className="field__input own-mark__name" aria-label="Name" placeholder="Name" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />}
     >
       <div className="own-mark">
         <textarea className="field__input field__textarea own-mark__words" aria-label="What it does" placeholder="What it does" rows={2} value={words} onChange={(event) => setWords(event.target.value)} />
         {asked.length > 0 && (
-          <div className="own-mark__panel">
+          <div className="tile-surface own-mark__panel">
             {asked.map((key) => (
               <div key={key} className="own-mark__row">
                 <label htmlFor={`${id}-${key}`}>{EFFECT_WORDS[key]}</label>
-                <TypedStepper joined id={`${id}-${key}`} label={EFFECT_WORDS[key]} value={typed[key]} onChange={(text) => setTyped({ ...typed, [key]: text })} onStep={(by) => step(key, by)} />
+                <TypedStepper id={`${id}-${key}`} label={EFFECT_WORDS[key]} value={typed[key]} onChange={(text) => setTyped({ ...typed, [key]: text })} onStep={(by) => step(key, by)} />
               </div>
             ))}
           </div>
         )}
       </div>
       {/* What Add says is wrong stands above it, never over it. */}
-      <div className="dialog__actions own-mark__foot" data-toast-clear="">
+      <div className="dialog__actions" data-toast-clear="">
         <StackedButton variant="primary" icon="plus" label="Add" onClick={add} />
       </div>
     </Dialog>
@@ -96,7 +96,7 @@ export function QualityList({ offered, on, onAdd, onTakeOff, onCustom, onClose }
 }) {
   const has = new Set(on.map((n) => n.toLowerCase()));
   return (
-    <Dialog label="Qualities" untitled onClose={onClose}>
+    <Dialog label="Qualities" firstRow={null} onClose={onClose}>
       <div className="condition-list quality-list">
         <div className="condition-list__rows">
           <ConditionRows label="Qualities" list>

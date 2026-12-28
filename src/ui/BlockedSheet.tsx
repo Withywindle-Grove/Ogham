@@ -18,7 +18,7 @@ import { plainLinks } from '../modules/library/linkMarks.ts';
 export function BlockedSheet({ title, why, onClose, reading = false, action }: { title: string; why: string; onClose: () => void; reading?: boolean; action?: ReactNode }) {
   return (
     <SheetScope.Provider value>
-      <Dialog label={title} onClose={onClose} reading={reading} plainTitle={reading} {...(reading && action ? { readingAction: action } : {})}>
+      <Dialog label={title} onClose={onClose} reading={reading} {...(reading && action ? { readingAction: action } : {})}>
         {why ? <p className="blocked-sheet__why">{plainLinks(why)}</p> : null}
       </Dialog>
     </SheetScope.Provider>

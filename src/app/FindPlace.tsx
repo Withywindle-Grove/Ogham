@@ -71,7 +71,7 @@ export function PlacesSheet({ of, places, partyAt, readable, onRead, onClose }: 
 
   return (
     <SheetScope.Provider value>
-      <Dialog label={title} over={bareName(of)} firstRow={<h2 className="dialog__title dialog__title--large">{title}</h2>} onClose={onClose}>
+      <Dialog label={title} over={bareName(of)} firstRow={<h2 className="dialog__title">{title}</h2>} onClose={onClose}>
         <div className="places-sheet">{rowsOf(of, 0)}</div>
       </Dialog>
     </SheetScope.Provider>

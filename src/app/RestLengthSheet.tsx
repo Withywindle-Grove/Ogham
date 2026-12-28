@@ -64,10 +64,12 @@ export function RestLengthSheet({
           <div className="rest-length-sheet">
             {chosen.rule && <RestRule rule={chosen.rule} />}
             {countdown && chosen.length === 'due' && <p className="rest-length-sheet__countdown">{countdown}</p>}
-            <button type="button" className="button-primary rest-length-sheet__go" onClick={() => onGo(chosen.length)}>
-              <Icon name="night-sleep" size={24} />
-              {button}
-            </button>
+            <div className="dialog__actions">
+              <button type="button" className="button-primary" onClick={() => onGo(chosen.length)}>
+                <Icon name="night-sleep" size={24} />
+                {button}
+              </button>
+            </div>
           </div>
         </Dialog>
       </SheetScope.Provider>

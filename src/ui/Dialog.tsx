@@ -54,9 +54,8 @@ export const BookFacesScope = createContext(false);
 
 /**
  * The book's pop-ups (tfb-1, 2026-11-19; page M2, approved 2026-11-19): inside a scope that asks for it (the Player
- * tab), every pop-up takes the book's red heading (`book-heading`) and keeps its own buttons, the band of a pop-up you
- * act in (Hit points, Portrait, the Quiver, an item, a status, Notes, a blocked action). A pop-up you only read says
- * so with `reading`, inside the scope or out. The card carries `.dialog--book`.
+ * tab), every pop-up's card carries `.dialog--book`, which its rows and lines read. A pop-up you only read says so with
+ * `reading`, inside the scope or out. The title is the same red one everywhere (#2321).
  */
 export const BookPopUpScope = createContext(false);
 
@@ -150,33 +149,56 @@ export function giveFocusBack(openers: readonly HTMLElement[]): void {
 }
 
 /**
- * The foot's one rule (ft-1, "buttons are right justified"): two or more buttons sit side by side at the right, in
- * code order; when they don't fit one row they stack, each at the right, in the same order. Measured in the row: any
- * button that starts below the first one's foot has wrapped, so the foot stacks (`.dialog__actions--stacked`). The
- * foot's width is the card's, never its buttons', so stacking can't change the answer and set off another measure.
- * A group of stacked buttons (stk-2, `StackedGroup`) is one row that never wraps, so it stacks when it is wider than
- * the foot; stacked, it is one column of buttons at the widest one's width.
+ * Runs `measure` once the webfonts are in, now and after each later load, as they change the words' widths. WebKit fires
+ * `loading` on document.fonts but never `loadingdone` (as in useTileColumns). Returns its clean-up.
+ */
+function onFonts(measure: () => void): () => void {
+  const fonts = typeof document !== 'undefined' && 'fonts' in document ? document.fonts : null;
+  const loaded = () => void fonts?.ready.then(measure);
+  loaded();
+  fonts?.addEventListener('loading', loaded);
+  return () => fonts?.removeEventListener('loading', loaded);
+}
+
+const LESS = 'dialog__actions--less';
+const LIST = 'dialog__actions--stacked';
+const MEASURE = 'dialog__actions--measure';
+
+/** Whether every button's words stand on one line in an equal part of the foot, as its classes now draw it. */
+function wordsFit(foot: HTMLElement, buttons: readonly Element[]): boolean {
+  const parts = foot.children.length;
+  const gaps = (parseFloat(getComputedStyle(foot).columnGap) || 0) * (parts - 1);
+  const part = (foot.getBoundingClientRect().width - gaps) / parts;
+  foot.classList.add(MEASURE);
+  const widest = Math.max(...buttons.map((b) => b.getBoundingClientRect().width));
+  foot.classList.remove(MEASURE);
+  return widest <= part + 0.5;
+}
+
+/**
+ * The foot's one rule (prt-6; page 105, 105-2 and 105-2P): its buttons are equal parts of one row. Their words are 20 px;
+ * where one's do not fit its part, the whole foot takes 16 px (`.dialog__actions--less`); where 16 px does not fit, the
+ * list (`.dialog__actions--stacked`), in the same order, at 20 px. A button alone has the whole row, so it is never a list:
+ * its words wrap. Each try reads the room afresh, as a pop-up that fits its content is narrower at 16 px; it starts from
+ * the plain row each time, so the answer depends on the words and the screen alone and can't set off another measure.
  */
 export function stackFeet(card: HTMLElement): void {
   for (const foot of card.querySelectorAll<HTMLElement>('.dialog__actions')) {
-    foot.classList.remove('dialog__actions--stacked');
-    const buttons = [...foot.children];
-    const room = foot.getBoundingClientRect().width;
-    const groupTooWide = room > 0 && buttons.some((b) => b.classList.contains('stacked-group') && b.children.length > 1 && b.getBoundingClientRect().width > room + 0.5);
-    if (groupTooWide) {
-      foot.classList.add('dialog__actions--stacked');
-      continue;
-    }
-    if (buttons.length < 2) continue;
-    const first = buttons[0]!.getBoundingClientRect();
-    if (buttons.some((b) => b.getBoundingClientRect().top >= first.bottom - 0.5 && first.height > 0)) foot.classList.add('dialog__actions--stacked');
+    foot.classList.remove(LESS, LIST);
+    const buttons = [...foot.children].filter((part) => part.tagName === 'BUTTON');
+    // No button to measure, or not drawn.
+    if (buttons.length === 0 || foot.getBoundingClientRect().width === 0) continue;
+    if (wordsFit(foot, buttons)) continue;
+    foot.classList.add(LESS);
+    if (foot.children.length < 2 || wordsFit(foot, buttons)) continue;
+    foot.classList.replace(LESS, LIST);
   }
 }
 
 /**
- * Keeps every foot in this card stacked only while its buttons don't fit one row (ft-1): on open, on a resize, when a
- * button comes or goes or its words change (a foot's buttons can change without the card changing size), and once
- * more when the webfonts have loaded (they change the buttons' widths).
+ * Keeps every foot in this card at the size its words fit (prt-6): on open, on a resize, when a
+ * button comes or goes or its words change (a foot's buttons can change without the card changing size), and
+ * after each load of a webfont (it changes the buttons' widths).
  */
 function useStackedFeet(card: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
@@ -189,12 +211,13 @@ function useStackedFeet(card: RefObject<HTMLElement | null>) {
     run();
     const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(run) : null;
     size?.observe(el);
-    // Elements and words only, never attributes: the stacked class is ours, so the measure can't set itself off.
+    // Elements and words only, never attributes: the foot's classes are ours, so the measure can't set itself off.
     const content = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
     content?.observe(el, { subtree: true, childList: true, characterData: true });
-    void (typeof document !== 'undefined' ? document.fonts?.ready.then(run) : undefined);
+    const fontsDone = onFonts(run);
     return () => {
       open = false;
+      fontsDone();
       size?.disconnect();
       content?.disconnect();
     };
@@ -209,7 +232,8 @@ function overflows(card: HTMLElement): boolean {
 /**
  * Pop-ups fit the screen (FX2-7): keeps the card's `--dialog-head-block` at its head's height (a strip that sticks in
  * the card, the long table's, sticks under the head, which stays in view), and says whether its words are longer than
- * it (the foot then takes its rule, `.dialog--overflows`). Measured on open, on a resize and when its content changes.
+ * it (the foot then takes its rule, `.dialog--overflows`). Measured on open, on a resize, when its content changes and
+ * after each load of a webfont.
  */
 function useFit(card: RefObject<HTMLElement | null>): boolean {
   const [long, setLong] = useState(false);
@@ -228,9 +252,10 @@ function useFit(card: RefObject<HTMLElement | null>): boolean {
     size?.observe(el);
     const content = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
     content?.observe(el, { subtree: true, childList: true, characterData: true });
-    void (typeof document !== 'undefined' ? document.fonts?.ready.then(run) : undefined);
+    const fontsDone = onFonts(run);
     return () => {
       open = false;
+      fontsDone();
       size?.disconnect();
       content?.disconnect();
     };
@@ -270,24 +295,19 @@ export function Dialog({
   titleIcon,
   titleMark,
   said,
-  bookHeading = false,
   picture = false,
   over,
   overNode,
   figure,
   reading = false,
   readingAction,
-  plainTitle = false,
-  untitled = false,
-  largeTitle = false,
   firstRow,
   backTo,
   onLeave,
-  headRow,
 }: {
   label: string;
   onClose: () => void;
-  children: ReactNode;
+  children?: ReactNode;
   preview?: boolean;
   /**
    * No ✕ (cs-27: a pop-up has an X or buttons, never both): a two-answer dialog whose buttons are the ways out
@@ -345,8 +365,6 @@ export function Dialog({
    * spell's embers; specs/magic-tab.md, MGT5).
    */
   said?: string;
-  /** The title as a book's heading (dec-10 S3, cs-4): an entry in the book format, inside creation's book type. */
-  bookHeading?: boolean;
   /**
    * Variant "Picture" (dec-7 piece 5a, mc-43; mockup december/01 frames 2, M3 to M6): a picture shown whole, the
    * widest centred card (up to 1,120 px) and the screen's height, its body filling what the head leaves; the whole
@@ -368,7 +386,7 @@ export function Dialog({
   figure?: ReactNode;
   /**
    * Variant "Book, to read" (tfb-1, 2026-11-19; page M2 frames M2c to M2g): a pop-up you only read (a figure
-   * explained, the Abilities and Traits lists). The book's red heading, wherever it opens. The ✕ closes it:
+   * explained, the Abilities and Traits lists), as in `BookPopUpScope` wherever it opens. The ✕ closes it:
    * it has no "Got it" (onp-5, 2026-12-24, which replaces tfb-2).
    */
   reading?: boolean;
@@ -378,33 +396,16 @@ export function Dialog({
    */
   readingAction?: ReactNode;
   /**
-   * Variant "Plain title" (page 32, M3f, M3f2, M3j; audit fix 4, 2026-11-24): the title in ink and sentence case at the
-   * Sheet's title size, as M3f draws it, never the book's red heading, even with `reading` or inside `BookPopUpScope`.
-   * The GM's player-only pop-ups ("Only Sam can …", `BlockedSheet`'s "To read").
-   */
-  plainTitle?: boolean;
-  /**
-   * Variant "Untitled" (Francis's mark on PR 1809, 2026-12-22): a short note with no title drawn; its words begin on the
-   * ✕'s line. `label` is still its spoken name. For a card with one short block of words and no foot: the words stand in
-   * the head, so long words would take the ✕ with them as they scroll. Not with `full` or `onLeave`.
-   */
-  untitled?: boolean;
-  /**
-   * Variant "Large title" (page 84, frames 84-G1 and 84-H1, approved 2026-12-10; delta review 1 of PR 1009, Important 2):
-   * the title in ink and sentence case at 24 px (`--text-24`), never the book's red heading. A sheet of the Magic tab
-   * you read across (Memorise, Pray, Reduced spellcasting).
-   */
-  largeTitle?: boolean;
-  /**
-   * Variant "First row" (Francis, 2026-12-22: no header says again what was tapped; page 97, frames 97-G68 and 97-G69;
-   * #1742): what the sheet begins with (its tabs, a rule's own heading) stands in the title's place, on the ✕'s line,
-   * and no title is drawn. `label` stays the pop-up's spoken name. `null` leaves the ✕ alone.
+   * Variant "First row" (#2321; std-2, std-5): what stands in the title's place, on the ✕'s line, with no title drawn: tabs,
+   * a field, a rule's own heading, a short note's words. `label` stays the pop-up's spoken name. `null` leaves the ✕
+   * alone. Only this row makes room for the ✕: what stands under it is a child, at the full width. Two or more controls
+   * on the line stand in a `dialog__line`.
    */
   firstRow?: ReactNode;
   /**
    * Variant **step back** (06, Close; enc-22; page 65, frames 65-4 to 65-6, 65-12 B to D): a pop-up that is one step of
-   * a run carries a quiet Back (the back icon, then the word; #1133 R3-52) at its head's left, spoken "Back to <step>": it goes back a step inside the run
-   * (`onBack`) and never closes it. Only with `onBack`; the ✕ keeps its place and its 44 px.
+   * a run has its Back spoken "Back to <step>": it goes back a step inside the run (`onBack`) and never closes it. Only with
+   * `onBack`; the ✕ keeps its place and its 44 px.
    */
   backTo?: string;
   /**
@@ -413,11 +414,6 @@ export function Dialog({
    * swipe down does nothing here.
    */
   onLeave?: () => void;
-  /**
-   * Variant "Head row" (page 97, 97-G77 and 97-G80; SB25): these controls stand in the head in the title's place, on
-   * one line with the ✕. No title is drawn; `label` still names the pop-up for a screen reader.
-   */
-  headRow?: ReactNode;
 }) {
   const head = figure !== undefined && figure !== null && figure !== '' ? <span className="dialog__figure">{figure}</span> : null;
   const card = useRef<HTMLDivElement>(null);
@@ -433,9 +429,8 @@ export function Dialog({
   const centred = !full && !preview && !drawer && !picture && !table && !wide && !menu;
   const faces = useContext(BookFacesScope);
   const book = useContext(BookTypeScope) ? ' book-type' : faces ? ' book-faces' : '';
-  // The book's pop-ups (tfb-1): the red heading on a card (never the navigation drawer or a full screen's bar).
+  // The book's pop-ups (tfb-1): a card, never the navigation drawer or a full screen.
   const bookPopUp = (useContext(BookPopUpScope) || reading) && !full && !drawer;
-  const titled = (bookHeading || bookPopUp) && !plainTitle && !largeTitle;
   const onScene = useContext(ScenePopUpScope) && !full && !drawer && !menu;
   const bookCard = `${bookPopUp ? ' dialog--book' : ''}${onScene ? ' dialog--scene' : ''}`;
   // Who opened it, read once as it opens (before focus moves into it), for focus to go back to as it closes.
@@ -461,8 +456,9 @@ export function Dialog({
     const el = card.current;
     if (el) openersOf.set(el, openers);
     // The first control, past the ✕ (tf-8): Close sits first, at the top right, but focus starts on the content. A wide
-    // table's box is a stop only to scroll it, not a control (RuleText, #1952), so a pop-up never opens on it.
-    const first = [...(card.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].find((el) => !el.hasAttribute('data-close') && !el.hasAttribute('data-scroll-stop')) ?? null;
+    // table's box is a stop only to scroll it, not a control (RuleText, #1952), so a pop-up never opens on it. A hidden
+    // file field, which a button opens, takes no focus at all.
+    const first = [...(card.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].find((el) => !el.hidden && !el.hasAttribute('data-close') && !el.hasAttribute('data-scroll-stop')) ?? null;
     (first && !opensKeyboard(first) ? first : card.current)?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       // A pop-up opened from inside another (Where now? from the location view's sheet) takes the keys: Escape closes
@@ -470,7 +466,7 @@ export function Dialog({
       if (!onTop(card.current)) return;
       if (event.key === 'Escape') (escape.current ?? leave.current ?? close.current)();
       else if (event.key === 'Tab' && card.current) {
-        const stops = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'));
+        const stops = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hidden && !el.hasAttribute('disabled'));
         if (stops.length === 0) return;
         const at = document.activeElement;
         // From the card itself (a pop-up that opened on a field), Shift+Tab goes round to the last stop.
@@ -504,13 +500,13 @@ export function Dialog({
   if (preview) {
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
-        <div className={`dialog__head${head ? ' dialog__head--figure' : ''}${untitled ? ' dialog__head--untitled' : ''}`}>
-          {untitled ? <div className="dialog__lead">{children}</div> : firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
+        <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
+          {firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={over} icon={titleIcon} mark={titleMark} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
         </div>
-        {!untitled && children}
+        {children}
         {readingFoot}
       </div>
     );
@@ -521,12 +517,7 @@ export function Dialog({
       <div className={`dialog__backdrop dialog__backdrop--full${book}`}>
         <div ref={card} className="dialog dialog--full" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
           <div className="dialog__bar">
-            {onBack && (
-              <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
-                {/* #1133 R3-52 (Francis, 2026-12-19): the back icon, not the "‹" character. */}
-                <Icon name="back" size={20} />
-              </button>
-            )}
+            {onBack && <BackButton to={backTo} onBack={onBack} />}
             <h2 className="dialog__title dialog__title--bar">{label}</h2>
             {meta && <span className="dialog__meta">{meta}</span>}
             <CloseButton onClose={() => close.current()} />
@@ -574,7 +565,7 @@ export function Dialog({
         tabIndex={-1}
       >
         <div
-          className={`dialog__head${head ? ' dialog__head--figure' : ''}${headRow !== undefined ? ' dialog__head--row' : ''}${onLeave ? ' dialog__head--swipe' : ''}${untitled ? ' dialog__head--untitled' : ''}`}
+          className={`dialog__head${head ? ' dialog__head--figure' : ''}${onLeave ? ' dialog__head--swipe' : ''}`}
           {...(onLeave
             ? {
                 onPointerDown: (event: ReactPointerEvent) => {
@@ -597,30 +588,13 @@ export function Dialog({
               }
             : {})}
         >
-          {headRow !== undefined ? (
-            headRow
-          ) : (
-            <>
-              {onBack && backTo !== undefined ? (
-                <button type="button" className="dialog__back dialog__back--step" aria-label={`Back to ${backTo}`} onClick={onBack}>
-                  <Icon name="back" size={20} />
-                  Back
-                </button>
-              ) : (
-                onBack && (
-                  <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
-                    <Icon name="back" size={20} />
-                  </button>
-                )
-              )}
-              {untitled ? <div className="dialog__lead">{children}</div> : firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
-              {head}
-              {headAction}
-            </>
-          )}
+          {onBack && <BackButton to={backTo} onBack={onBack} />}
+          {firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={overNode ?? over} icon={titleIcon} mark={titleMark} />}
+          {head}
+          {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
         </div>
-        {!untitled && children}
+        {children}
         {readingFoot}
       </div>
     </div>,
@@ -628,10 +602,20 @@ export function Dialog({
   );
 }
 
+/** Back (prt-7): the arrow and the word, one look for a step of a run and for a full screen. */
+function BackButton({ to, onBack }: { to: string | undefined; onBack: () => void }) {
+  return (
+    <button type="button" className="dialog__back" aria-label={to === undefined ? 'Back' : `Back to ${to}`} onClick={onBack}>
+      <Icon name="back" size={20} />
+      Back
+    </button>
+  );
+}
+
 /** The head's title; with `over`, the small line over it (the picture pop-up's place name), read as one heading. */
-function Title({ label, over, bookHeading, plain = false, icon, mark, large = false }: { label: string; over?: ReactNode; bookHeading: boolean; plain?: boolean; icon?: ReactNode; mark?: ReactNode; large?: boolean }) {
+function Title({ label, over, icon, mark }: { label: string; over?: ReactNode; icon?: ReactNode; mark?: ReactNode }) {
   const title = (
-    <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}${icon || mark ? ' dialog__title--icon' : ''}${large ? ' dialog__title--large' : ''}`}>
+    <h2 className={`dialog__title${icon || mark ? ' dialog__title--icon' : ''}`}>
       {icon}
       {/* With an icon too, the mark stands right after the name's last word, on the line where a long name ends (104-B1). */}
       {mark ? <span className="dialog__title-words">{label}{icon ? mark : null}</span> : label}

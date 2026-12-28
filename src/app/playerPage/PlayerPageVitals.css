@@ -10,7 +10,10 @@
 }
 
 .page-tile,
-.player-page__light,
+.player-page__light {
+  color: var(--ink);
+}
+
 .player-page .vitals__tiles > .tile {
   border: 0;
   border-radius: var(--radius-card);
@@ -107,14 +110,6 @@
   font-size: var(--text-14);
 }
 
-.player-page .vitals__hp :is(.hp-box__figure, .hp-box__step) {
-  min-block-size: var(--tap);
-}
-
-.player-page .vitals__hp .hp-box__step {
-  min-inline-size: var(--tap-step);
-}
-
 /* The number that holds only at times reads before its words. */
 .player-page .stat-tile__at-times {
   font-size: var(--text-14);
@@ -131,12 +126,6 @@
 
   .player-page .vitals__tiles > .vitals__hp {
     grid-column: 1 / -1;
-  }
-
-  /* A thumb's − and + (99-Q2). */
-  .player-page .vitals__hp .hp-box__step {
-    min-inline-size: var(--tap-hp);
-    min-block-size: var(--tap-step);
   }
 }
 

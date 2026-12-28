@@ -85,7 +85,7 @@ async function sound(page: Page, sheet: Locator, people: number) {
     }),
   );
   expect(past, 'every word ends inside its tile').toEqual([]);
-  const [cast, foot] = [await boxOf(sheet.locator('.who-goes-on__foot button')), await boxOf(sheet.locator('.who-goes-on'))];
+  const [cast, foot] = [await boxOf(sheet.locator('.dialog__actions button')), await boxOf(sheet.locator('.who-goes-on'))];
   expect(cast.width, 'Cast fills the foot').toBeCloseTo(foot.width, 0);
   expect(edge.x + edge.width - cast.x - cast.width, 'as far from the right edge as from the left, under a long name too').toBeCloseTo(cast.x - edge.x, 0);
   expect(cast.height, 'Cast is at least 56 px tall').toBeGreaterThanOrEqual(56);
@@ -117,7 +117,7 @@ for (const size of SIZES) {
         for (const name of ['Ash', 'Fen']) await tileOf(sheet, name).getByRole('button').click();
         await expect(tileOf(sheet, 'Fen').locator('.picked-people__line')).toHaveText('Warded, 2 turns left');
         // The mark's edge eases in: the look is read once it is still.
-        await expect.poll(async () => (await look(tileOf(sheet, 'Ash'))).edge).toBe(await sheet.locator('.who-goes-on__foot button').evaluate((el) => getComputedStyle(el).backgroundColor));
+        await expect.poll(async () => (await look(tileOf(sheet, 'Ash'))).edge).toBe(await sheet.locator('.dialog__actions button').evaluate((el) => getComputedStyle(el).backgroundColor));
         const marked = await look(tileOf(sheet, 'Ash'));
         expect(marked.ground, 'a marked tile keeps its ground').toBe(plain.ground);
         expect(marked.glow, 'a marked tile glows').not.toBe(plain.glow);
@@ -155,7 +155,7 @@ for (const size of SIZES) {
         const sheet = await asked(page, 'Ward of the fen');
         await expect(sheet.getByText('Nobody else is with you.')).toBeVisible();
         await sound(page, sheet, 0);
-        const own = await page.evaluate(() => document.elementFromPoint(window.innerWidth / 2, document.querySelector('.who-goes-on__foot button')!.getBoundingClientRect().y + 20)?.closest('[role="dialog"]')?.getAttribute('aria-label') ?? '');
+        const own = await page.evaluate(() => document.elementFromPoint(window.innerWidth / 2, document.querySelector('.dialog__actions button')!.getBoundingClientRect().y + 20)?.closest('[role="dialog"]')?.getAttribute('aria-label') ?? '');
         expect(own.includes('left'), 'the question stands above the spell').toBe(false);
         await shot(page, 'alone-over-spell');
       });

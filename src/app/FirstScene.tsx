@@ -7,6 +7,7 @@ import type { Db } from '../core/supabase.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
 import { Icon } from '../ui/icons.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { PlacePicker } from './PlacePicker.tsx';
 import { PlacesNotRead, useStartWhere, WhereBox, type StartPick } from './StartExpedition.tsx';
 import './FirstScene.css';
@@ -71,11 +72,11 @@ export function FirstScene({ db, campaignId, modes, recent, onReadRules, when, o
   useImperativeHandle(start, () => ({ pick, done: () => setPlace(null) }));
   return (
     <section className="first-scene" aria-label="Start the campaign">
-      <h2 className="first-scene__title">Where does the campaign start?</h2>
+      <SectionHeading level={2}>Where does the campaign start?</SectionHeading>
       <WhereBox shown={shown} hint="From your packs, or a name of your own" pin onOpen={onSetOut ?? (() => setPicking(true))} />
       {failed && <PlacesNotRead onAgain={again} />}
-      <h2 className="first-scene__title">When?</h2>
-      <button type="button" className="start-expedition__where" aria-label={`When: ${when.name}. ${when.hint}`} onClick={when.onSet}>
+      <SectionHeading level={2}>When?</SectionHeading>
+      <button type="button" className="start-expedition__where tile-surface" aria-label={`When: ${when.name}. ${when.hint}`} onClick={when.onSet}>
         <Icon name="sunrise" size={24} />
         <span className="start-expedition__words">
           <span className="start-expedition__name">{when.name}</span>

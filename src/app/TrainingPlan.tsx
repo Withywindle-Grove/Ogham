@@ -74,14 +74,14 @@ export function TrainingPlanHost({
   const title = `Training for level ${level}`;
   if (read === null) {
     return (
-      <Dialog label={title} bookHeading onClose={onBack}>
+      <Dialog label={title} onClose={onBack}>
         <SkeletonRows rows={3} label="Reading the mentors and the purse" />
       </Dialog>
     );
   }
   if (read === 'failed') {
     return (
-      <Dialog label={title} bookHeading onClose={onBack}>
+      <Dialog label={title} onClose={onBack}>
         <p className="reading" role="alert">
           Couldn’t read the mentors or the purse. Check your connection and try again.
         </p>

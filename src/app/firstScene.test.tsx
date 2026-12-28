@@ -99,7 +99,7 @@ describe("a new campaign's first Scene (#2381)", () => {
     const { gm } = campaign();
     const user = await openScene(gm);
     await user.click(await screen.findByRole('button', { name: /^When: Day 1\. / }));
-    await user.click(await screen.findByRole('button', { name: 'Set the date' }));
+    await user.click(await screen.findByRole('button', { name: 'Set the time' }));
     expect(await screen.findByRole('button', { name: 'When: Day 1. Starts at 06:00' })).toBeTruthy();
   });
 

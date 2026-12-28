@@ -5,21 +5,3 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
-
-.who-slipped__foot > .button-primary {
-  flex: 1;
-  min-inline-size: 0;
-}
-
-.who-slipped__foot svg {
-  flex: none;
-}
-
-.who-slipped__foot span {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.who-slipped__foot.dialog__actions--stacked {
-  grid-template-columns: minmax(0, 1fr);
-}

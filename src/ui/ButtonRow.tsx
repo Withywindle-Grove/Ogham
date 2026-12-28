@@ -1,0 +1,153 @@
+// The row of choices (std-7, std-12, prt-2, prt-12; page 105, 105-3 and 105-3P; #2322): one pill cut into parts, the
+// one look for a choice, for a sheet's tabs and for answers that act at once. It stays one row while its words fit.
+// Where they do not, three to five parts take two rows; any other count, or words that do not fit two rows, the list.
+import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { Icon, type IconName } from './icons.tsx';
+import type { SetIconName } from './iconSet.ts';
+import './ButtonRow.css';
+
+/**
+ * One row is `row`, equal parts; `tight`, the same with less room beside the words; or `words`, each part by the length
+ * of its words, for one long name among short ones. Then `two` rows, and the `list`.
+ */
+type Shape = 'row' | 'tight' | 'words' | 'two' | 'list';
+
+/** Whether every part shows its words whole. By more than a pixel: WebKit rounds the two widths apart by one. */
+const wordsFit = (row: HTMLElement) => [...row.children].every((part) => part.scrollWidth <= part.clientWidth + 1);
+
+/** Gives the row the first shape its words fit. */
+function shapeRow(row: HTMLElement): void {
+  const count = row.children.length;
+  // Three and four parts keep equal widths, in two rows (105-3); five fill one row by their words first, and so do tabs
+  // on a pop-up's first line, which stay on the line of its ✕ (97-G11, 97-H6).
+  const byWords = (count !== 3 && count !== 4) || row.parentElement?.classList.contains('dialog__first-row');
+  const shapes: Shape[] = ['row', 'tight', ...(byWords ? (['words'] as const) : []), ...(count >= 3 && count <= 5 ? (['two'] as const) : []), 'list'];
+  for (const shape of shapes) {
+    row.dataset.shape = shape;
+    if (shape === 'list' || wordsFit(row)) return;
+  }
+}
+
+/**
+ * Keeps the row in the shape its words fit: before the first paint, as its words change, on a resize, once the webfonts
+ * are in and at a new text size. Each measure starts from one row, so the shapes never flip each other. The shape is an attribute
+ * set here, not kept in state.
+ */
+function useRowShape(words: string, fixed: boolean): RefObject<HTMLDivElement | null> {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = ref.current;
+    if (!row || fixed) return;
+    let open = true;
+    let frame = 0;
+    // What the shape hangs on. The box round the row too: a list in a box as wide as its words does not grow with it.
+    const room = () => [row.clientWidth, row.parentElement?.clientWidth, getComputedStyle(row).fontSize].join('|');
+    let measured = '';
+    const run = () => {
+      // A row that is not drawn (a hidden tab) keeps its shape.
+      if (!open || row.clientWidth === 0) return;
+      shapeRow(row);
+      measured = room();
+    };
+    run();
+    // In the next frame: a change of shape inside the observer's own call is a loop to the browser.
+    const size =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+              if (room() !== measured) run();
+            });
+          })
+        : null;
+    size?.observe(row);
+    if (row.parentElement) size?.observe(row.parentElement);
+    // The fonts, now and after each later load: WebKit fires `loading` but never `loadingdone` (as in useTileColumns).
+    const fonts = 'fonts' in document ? document.fonts : null;
+    const fontsLoaded = () => void fonts?.ready.then(run);
+    fontsLoaded();
+    fonts?.addEventListener('loading', fontsLoaded);
+    // The text size: applyTextSize writes it on the root, which can leave the row's box as it was.
+    const sized = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
+    sized?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text-size'] });
+    return () => {
+      open = false;
+      fonts?.removeEventListener('loading', fontsLoaded);
+      sized?.disconnect();
+      cancelAnimationFrame(frame);
+      size?.disconnect();
+    };
+  }, [words, fixed]);
+  return ref;
+}
+
+/** One part of the row. */
+export interface RowOption<T extends string> {
+  value: T;
+  label: string;
+  /** Its spoken name, where the label alone does not say it ("Up to The mill"). */
+  said?: string;
+  /** The option's icon from the app's set, at the left of its word (09 `la-1130-icon-left`). */
+  icon?: IconName | SetIconName;
+  /** A state's colour (the trap's): picked, its wash and edge take it: `danger` red, `safe` green, `spent` blue. */
+  tone?: 'danger' | 'safe' | 'spent';
+  /** A reaction's range and meaning (`reaction` only). */
+  range?: string;
+  meaning?: string | null;
+}
+
+export function ButtonRow<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  answers = false,
+  reaction = false,
+  slide = false,
+}: {
+  label: string;
+  options: readonly RowOption<T>[];
+  /** Null while there is no answer: no part looks picked (#2100). */
+  value: T | null;
+  /** Gets the tapped button too, for a pop-up that points at it. */
+  onChange: (value: T, button: HTMLButtonElement) => void;
+  /** Each part is an answer that acts at once (the encounter's steps, enc-2), so none is ever a pressed choice. */
+  answers?: boolean;
+  /** With `answers`, the encounter's Reaction (97-G17): always the list, the range at the left, then the result and its meaning. */
+  reaction?: boolean;
+  /** One line that slides sideways where it does not fit, never a list: the bands of a long table (creation's range bar). */
+  slide?: boolean;
+}) {
+  const ref = useRowShape(options.map((o) => o.label).join('\u0000'), slide || reaction);
+  return (
+    <div ref={ref} className={`button-row${reaction ? ' button-row--reaction' : ''}${slide ? ' button-row--slide' : ''}`} data-shape={reaction ? 'list' : 'row'} role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-label={reaction ? [o.range, o.label, o.meaning].filter(Boolean).join(', ') : o.said}
+          aria-pressed={answers ? undefined : value === o.value}
+          data-tone={o.tone}
+          onClick={(event) => onChange(o.value, event.currentTarget)}
+        >
+          {reaction ? (
+            <>
+              <span className="button-row__range">{o.range}</span>
+              <span className="button-row__meaning">
+                <strong>{o.label}</strong> {o.meaning}
+              </span>
+            </>
+          ) : (
+            <>
+              {o.icon && <Icon name={o.icon} size={20} />}
+              {/* The words hold the width of their bold face, so a pick moves nothing and the fit does not hang on it. */}
+              <span className="button-row__words" data-words={o.label}>
+                {o.label}
+              </span>
+            </>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}

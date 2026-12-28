@@ -129,10 +129,6 @@
   color: var(--muted);
 }
 
-.status-sheet__actions {
-  flex-wrap: wrap;
-}
-
 /* The GM's time-left stepper: its label over − N + and the unit's word. */
 .status-sheet__time {
   display: flex;
@@ -185,10 +181,6 @@
     block-size: 90dvh;
     /* The rows scroll clear of the keyboard (`useKeyboardCover`). */
     --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom) + var(--keyboard-cover, 0px));
-  }
-
-  .dialog__head--row:has(> .add-status__custom) {
-    gap: var(--space-2);
   }
 }
 
@@ -294,20 +286,6 @@
 /* The custom status's form (97-G80). */
 .add-status__does {
   resize: vertical;
-}
-
-.add-status__save {
-  inline-size: 100%;
-  overflow-wrap: anywhere;
-}
-
-.add-status__title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: var(--text-20);
-  overflow-wrap: anywhere;
 }
 
 /* + Status's ask for a condition's length (pp-16, frame 64-C4): each figure's label over its stepper. */

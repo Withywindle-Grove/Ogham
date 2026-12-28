@@ -520,13 +520,6 @@
   font-weight: 700;
 }
 
-/* Bought / No cost, the two-sided switch (K7, PK10b): as wide as its two sides, at the start, never stretched. */
-.add-item__form > .button-row--switch {
-  align-self: flex-start;
-  justify-self: start;
-}
-
-
 /* The Pack tab's dress (K29; frames PK1 to PK13 of pack/08, approved 2026-11-14): `PackDress` wraps the tab in the
    book's type, and this class scopes the tab's own sizes and gaps to the frames, so At hand on the Player tab (P1)
    keeps its own. The wrapper adds no box. */

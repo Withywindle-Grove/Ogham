@@ -9,7 +9,7 @@ import { stackWords, type SendHere, type TreasureStack } from '../modules/expedi
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
-import { ActionBar, ListRow, RowList, Spark } from '../ui/parts.tsx';
+import { ListRow, RowList, Spark } from '../ui/parts.tsx';
 import { ItemFieldLines } from './ItemFields.tsx';
 import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
 import { MagicRows, type MagicEyes, type MagicRowWords } from './magicEyes.tsx';
@@ -96,7 +96,7 @@ export function TreasureHere({
   }, [ids]);
 
   return (
-    <Dialog label="Treasure here" largeTitle onClose={onClose}>
+    <Dialog label="Treasure here" onClose={onClose}>
       <div className="treasure-here" data-toast-above>
         {stacks.length > 0 && (
           <ul className="treasure-here__list" aria-label="Treasure" ref={list}>
@@ -126,12 +126,12 @@ export function TreasureHere({
         </RowList>
       </div>
       {onSendAll && (
-        <ActionBar pair>
+        <div className="dialog__actions">
           <button type="button" className="button-primary" aria-busy={busy} onClick={() => (busy ? undefined : onSendAll())}>
             <Icon name="locked-chest" size={24} />
             Send all to party stash
           </button>
-        </ActionBar>
+        </div>
       )}
     </Dialog>
   );
@@ -222,7 +222,7 @@ export function TreasureItemSheet({
       onClose={onClose}
     >
       {!magic && more}
-      <ActionBar pair>
+      <div className="dialog__actions">
         {onDestroy && (
           <button type="button" className="button-secondary" onClick={onDestroy}>
             <Icon name="delete" size={24} />
@@ -233,7 +233,7 @@ export function TreasureItemSheet({
           <Icon name="open-palm" size={24} />
           Give
         </button>
-      </ActionBar>
+      </div>
     </Dialog>
   );
 }

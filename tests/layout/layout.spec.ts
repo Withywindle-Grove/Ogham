@@ -1674,10 +1674,10 @@ for (const size of SIZES) {
     });
 
     // Hit points in place (ruled 2026-11-08, mockup players/04 C) on the Player tab (ptb-15): the
-    // figure at the left, − and + together at the right, 48 by 44 px and 8 px apart as page 99 draws them on a tablet and
-    // a PC (99-P1, 99-U1, 99-W1; a phone's are the next test's); a tap applies at once with no toast (the figure shows
+    // figure at the left, − and + joined in one pill at the right, 56 by 56 px at every width (105-4, 105-4P, approved
+    // 2026-12-27, #2323; before, 99-P1 and 99-Q2 drew two boxes); a tap applies at once with no toast (the figure shows
     // it; Undo in the log, 92-7, #1337, which src/app/hpInPlace.test.tsx checks); the figure's tap opens the typing Sheet.
-    test('hit points in place: the figure left, − and + at the right, 48 by 44 px and 8 px apart; a tap moves the figure with no toast', async ({ page }) => {
+    test('hit points in place: the figure left, − and + joined at the right, 56 by 56 px; a tap moves the figure with no toast', async ({ page }) => {
       await page.goto('/layout.html?as=player');
       await campaignRow(page).click();
       const box = page.getByRole('group', { name: 'Hit points' });
@@ -1686,11 +1686,11 @@ for (const size of SIZES) {
       const minus = (await box.getByRole('button', { name: 'Take 1 damage' }).boundingBox())!;
       const plus = (await box.getByRole('button', { name: 'Heal 1' }).boundingBox())!;
       for (const square of [minus, plus]) {
-        expect(Math.round(square.width)).toBeGreaterThanOrEqual(48);
-        expect(Math.round(square.height)).toBeGreaterThanOrEqual(44);
+        expect(Math.round(square.width)).toBe(56);
+        expect(Math.round(square.height)).toBe(56);
       }
       expect(minus.x).toBeGreaterThanOrEqual(figure.x + figure.width);
-      expect(plus.x - (minus.x + minus.width)).toBeGreaterThanOrEqual(7.5);
+      expect(plus.x - (minus.x + minus.width)).toBeCloseTo(1, 0);
       expect(Math.abs(minus.y - plus.y)).toBeLessThan(1);
       const before = await box.getByRole('button', { name: /^Hit points .*Type a value$/ }).getAttribute('aria-label');
       await box.getByRole('button', { name: 'Take 1 damage' }).click();
@@ -1703,17 +1703,17 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
 
-    // On a phone page 99 draws − and + 56 px wide and 48 px high (99-Q2; #1849).
+    // The new Player tab's hit points on a phone (#1849): the same 56 by 56 px (105-4P).
     if (size.width < 600) {
-      test('hit points in place on a phone: − and + are 56 by 48 px, as 99-Q2 draws them', async ({ page }) => {
+      test('hit points in place on a phone: − and + are 56 by 56 px, as 105-4P draws them', async ({ page }) => {
         await page.goto('/layout.html?as=player&new=player');
         await campaignRow(page).click();
         const box = page.getByRole('group', { name: 'Hit points' });
         await expect(box).toBeVisible();
         for (const name of ['Take 1 damage', 'Heal 1']) {
           const square = (await box.getByRole('button', { name }).boundingBox())!;
-          expect(Math.round(square.width)).toBeGreaterThanOrEqual(56);
-          expect(Math.round(square.height)).toBeGreaterThanOrEqual(48);
+          expect(Math.round(square.width)).toBe(56);
+          expect(Math.round(square.height)).toBe(56);
         }
       });
     }
@@ -1856,7 +1856,8 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
       const last = menu.getByRole('button').last();
       await last.evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
       const lastBox = (await last.boundingBox())!;
-      expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(size.height);
+      // Rounded as the menu's own end: WebKit scrolls by whole pixels, and the menu's height at Larger has a fraction.
+      expect(Math.round(lastBox.y + lastBox.height)).toBeLessThanOrEqual(size.height);
       expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThanOrEqual(1);
     });
 
@@ -2177,10 +2178,9 @@ test.describe('phone (375×667): the back link and ≡', () => {
   });
 });
 
-// Score tiles (m5b-0c second test, PR D, 2026-11-02): the number field 64 px and never shrinking, so a two-digit score
-// never clips; −, the number and + on one line; every tile the same height; room for four 212 px tiles on a row on an
-// iPad in landscape (1024); two per row on a phone (ruled B, 2026-11-02: 4 px between the controls, the tiles'
-// exception to the 8 px rule), every control still at least 44 px.
+// Score tiles (m5b-0c second test, PR D, 2026-11-02): −, the number and + in the one pill of 105-4 (#2323), the number
+// field 88 px, or as little as 64 in a narrow tile, so a two-digit score never clips; every tile the same height; room for
+// four 212 px tiles on a row on an iPad in landscape (1024); every control at least 44 px.
 // On a phone, from the creation rework (cw-11, mockup creation/12): one ability per row, the name and the stepper in line.
 // The column fills the screen (Design on #555): three across on an iPad upright, four past 1000 px.
 for (const size of [{ width: 1024, height: 768, perRow: 4 }, { width: 820, height: 1180, perRow: 3 }, { width: 375, height: 667, perRow: 1 }]) {
@@ -2202,7 +2202,8 @@ for (const size of [{ width: 1024, height: 768, perRow: 4 }, { width: 820, heigh
       expect(tiles.length).toBeGreaterThan(0);
       for (const tile of tiles) {
         if (size.perRow > 1) expect(tile.width).toBeGreaterThanOrEqual(211.5);
-        expect(Math.round(tile.input)).toBe(64);
+        expect(tile.input).toBeGreaterThanOrEqual(64);
+        expect(tile.input).toBeLessThanOrEqual(88);
         expect(tile.inside).toBe(true);
         expect(tile.smallest).toBeGreaterThanOrEqual(43.5);
         expect(tile.clips).toBe(false);

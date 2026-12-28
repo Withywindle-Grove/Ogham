@@ -1,25 +1,6 @@
-/* A new campaign's first card (#2381; first-scene-drawing.png, approved 2026-12-28). It lifts off the page as the page's
-   other cards do; its rows are Start expedition's Where box. Tokens only. */
+/* A new campaign's first questions (#2381): each a section heading over one raised tile, Start expedition's Where box
+   (docs/06, The standard look). Tokens only. */
 .first-scene {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
   inline-size: 100%;
   min-inline-size: 0;
-  padding: var(--space-4);
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
-}
-
-.first-scene__title {
-  margin: 0;
-  color: var(--ink);
-  font-size: var(--text-20);
-  font-weight: var(--weight-bold);
-  line-height: var(--line-heading);
-}
-
-.first-scene__title:not(:first-child) {
-  margin-block-start: var(--space-2);
 }

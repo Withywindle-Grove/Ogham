@@ -30,7 +30,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto(`/gallery.html?theme=${theme}`);
     await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
 
-    const filled = ['.button-secondary:not([aria-pressed="true"])', '.stepper__step', '.hp-box__step'];
+    const filled = ['.button-secondary:not([aria-pressed="true"])', '.stepper__step', '.hp-box .stepper__step'];
     const own = ['.list-row', '.chip', '.creation-fold', '.close-button'];
     const { buttonFill, found } = await fills(page, [...filled, ...own]);
 

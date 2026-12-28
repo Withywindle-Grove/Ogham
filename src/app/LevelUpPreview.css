@@ -131,8 +131,3 @@
   font-size: var(--text-14);
   line-height: var(--line-body);
 }
-
-.level-up__pick-foot {
-  align-items: center;
-  justify-content: space-between;
-}

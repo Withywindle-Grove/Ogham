@@ -166,7 +166,7 @@ import { loadTravelMorning } from './travelView.ts';
 import { ordinal, watchesOf } from '../modules/expedition/camp.ts';
 import type { NightAsked } from '../modules/expedition/nightCheck.ts';
 import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
-import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
+import { ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { Icon as UiIcon } from '../ui/icons.tsx';
 import { StartExpedition, type StartPick } from './StartExpedition.tsx';
 import { FirstScene, type FirstStart } from './FirstScene.tsx';
@@ -196,7 +196,8 @@ import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { SetDateSheet, startWords, WhichSeason } from './CalendarStart.tsx';
+import { startWords, WhichSeason } from './CalendarStart.tsx';
+import { SetDateSheet } from './SetDateSheet.tsx';
 import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } from './EncounterTables.tsx';
 import { EncounterLoop } from './EncounterCardRun.tsx';
 import type { XpToAdd } from './ResolveEncounter.tsx';
@@ -2386,7 +2387,8 @@ export function SceneTime({
       }}
     />
   );
-  // Make camp's sheet (S2, T6b): only where the setting has two ways to camp (its quick-camp rule). No title (#1745).
+  // Make camp's sheet (S2, T6b): only where the setting has two ways to camp (its quick-camp rule). No title (#1745). The
+  // main one is last (Claude's order, 28 Dec 2026, #2321).
   const campDialog = asking === 'camp' && campRule?.quick && (
     <SheetScope.Provider value>
       <Dialog
@@ -2396,20 +2398,20 @@ export function SceneTime({
         firstRow={
           <StackedGroup>
             <StackedButton
+              icon="sleeping-bag"
+              label="Quick camp"
+              onClick={() => {
+                setAsking(null);
+                void makeCamp(true);
+              }}
+            />
+            <StackedButton
               icon="camping-tent"
               label="Make camp"
               variant="primary"
               onClick={() => {
                 setAsking(null);
                 void makeCamp(false);
-              }}
-            />
-            <StackedButton
-              icon="sleeping-bag"
-              label="Quick camp"
-              onClick={() => {
-                setAsking(null);
-                void makeCamp(true);
               }}
             />
           </StackedGroup>
@@ -3077,7 +3079,6 @@ export function SceneTime({
       time={asksTime ? (startTimeOf(settings?.startTime) ?? DEFAULT_START_TIME) : null}
       hoursInDay={units.day && units.hour ? Math.floor(units.day / units.hour) : 24}
       minutesInHour={units.hour ? Math.floor(units.hour / 60) : 60}
-      over={campaign.name}
       onSave={saveDateSheet}
       onClose={() => setAsking(null)}
     />
@@ -3594,7 +3595,7 @@ function ToDayDialog({ today, onClose, onConfirm }: { today: number; onClose: ()
           {problem}
         </p>
       )}
-      <ActionBar>
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"
@@ -3606,7 +3607,7 @@ function ToDayDialog({ today, onClose, onConfirm }: { today: number; onClose: ()
         >
           {wholeOf(day) ? `Go to day ${wholeOf(day)}` : 'Go to day'}
         </button>
-      </ActionBar>
+      </div>
     </Dialog>
   );
 }

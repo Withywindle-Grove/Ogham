@@ -72,8 +72,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // Help me choose (final drafts A6): the ✕ on open, the button on close; both buttons. And the stock toggle's arrow
   // keys (TC9): from one half to the other, both buttons, only on a key press, never on open. And the use dots (#750): when
   // the last use is marked or given back, its button goes, so the place moves to the other one, a button, after the tap.
-  // And the stepper from a plus (#1883): its − goes with the last one, so the place moves to its +, a button, after the tap.
-  '/src/ui/parts.tsx': 4,
+  '/src/ui/parts.tsx': 3,
+  // The stepper from a plus (#1883): its − goes with the last one, so the place moves to its +, a button, after the tap.
+  '/src/ui/Stepper.tsx': 1,
   // The Light pop-up's pick step (P10 audit 2–3): the first light's button as the pick opens, and Light again on Back;
   // both buttons.
   '/src/app/LightSection.tsx': 2,
@@ -121,8 +122,6 @@ const FOCUS_CALLS: Record<string, number> = {
   // The trap's pop-up (#1697): as it opens, the state the trap is in, a button, so the first focus is not the eye that
   // shows the row to the players; its card while the state is read. It holds no field.
   '/src/app/TrapPopUp.tsx': 1,
-  // A row of states (#1697): the arrow keys, from one state to the next, all buttons, only on a key press.
-  '/src/ui/StateRow.tsx': 1,
   // Hooks and rumours (#1685): back from a step, the row it came from; only after a tap, a button, never a field (the
   // sheet holds none).
   '/src/app/HooksAndRumours.tsx': 1,

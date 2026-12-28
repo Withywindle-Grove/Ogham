@@ -69,9 +69,9 @@ for (const width of [375, 680, 834, 1024] as const) {
         // WebKit reads the line's two spans with a space between ("Day 1 . Set the date").
         await page.getByRole('button', { name: /^Day 1 ?\. Set the date$/ }).click();
         const sheet = page.getByRole('dialog', { name: /Set the date$/ });
-        await expect(sheet.getByLabel('Day')).toBeVisible();
+        await expect(sheet.getByLabel('Day', { exact: true })).toBeVisible();
         await expect(sheet.getByRole('button', { name: 'Month: Frostwane. Change' })).toBeVisible();
-        await expect(sheet.getByLabel('Hour')).toBeVisible();
+        await expect(sheet.getByLabel('Hour', { exact: true })).toBeVisible();
         await expect(sheetAccents(page)).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/scene-sheets-date-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

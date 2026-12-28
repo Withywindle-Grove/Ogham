@@ -105,6 +105,11 @@ for (const size of SIZES) {
       expect(sum.x).toBeGreaterThanOrEqual(working.x + working.width - 0.5);
       expect(Math.abs(sum.y - working.y)).toBeLessThanOrEqual(8);
       await checked(page, `75-D3-${size.name === 'phone' ? 'P3-' : ''}training-mentor-${shot(size.width)}-${scheme}`);
+      // The whole rule, in a pop-up over the sheet.
+      // eslint-disable-next-line tome/layout-open-tab
+      await sheet.getByRole('button', { name: 'Rules for training' }).click();
+      await expect(page.getByRole('dialog', { name: 'Training', exact: true })).toBeVisible();
+      await checked(page, `75-D3-training-rule-${shot(size.width)}-${scheme}`);
     });
 
     // Purpose (#1406; 92-T, 92-8): − at one week says "Training takes a week or more." in the pop-up from −, wholly in

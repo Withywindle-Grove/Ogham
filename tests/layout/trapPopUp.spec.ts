@@ -24,14 +24,14 @@ const nameOf = (page: Page, name: string) => page.getByRole('link', { name: `Ope
 async function openTrap(page: Page, name = 'Loose planks', kind = 'Room trap') {
   await nameOf(page, name).click();
   const popUp = page.getByRole('dialog', { name: `${kind}: ${name}` });
-  await expect(popUp.getByRole('radio', { checked: true })).toBeVisible();
+  await expect(popUp.getByRole('button', { pressed: true })).toBeVisible();
   return popUp;
 }
 /** "Who is caught?" of the jar of oil, Ash and Wren picked, as 97-G75 draws them. */
 const WREN = 'Wren of the Lantern Wardens';
 async function openCaught(page: Page, picks = ['Ash', WREN], trap = 'Oil jar', caught: '1' | 'ten' = '1') {
   await openPlace(page, { caught });
-  await (await openTrap(page, trap)).getByRole('radio', { name: 'Sprung' }).click();
+  await (await openTrap(page, trap)).getByRole('button', { name: 'Sprung' }).click();
   const sheet = page.getByRole('dialog', { name: 'Who is caught?' });
   await expect(sheet.locator('.picked-people__pick')).toHaveCount(caught === 'ten' ? 10 : 8);
   for (const name of picks) await sheet.getByRole('button', { name, exact: true }).click();
@@ -47,17 +47,20 @@ async function addEffect(page: Page, sheet: Locator, who: string, effect: string
   await expect(list).toBeHidden();
 }
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/trap-${name}.png` });
-/** Not armed: no chance is said, and the ring and the state alike are this token's colour. */
+/** The ring is this token's colour, and the picked state has a light wash of the same colour (Francis, 2026-12-28). */
 async function inItsColour(popUp: Locator, token: string) {
-  await expect(popUp.getByText(/Springs on/)).toHaveCount(0);
   const drawn = await popUp.evaluate((e, name) => {
     const probe = e.appendChild(document.createElement('i'));
-    probe.style.color = `var(${name})`;
-    const wanted = getComputedStyle(probe).color;
+    const colourOf = (colour: string) => {
+      probe.style.color = colour;
+      return getComputedStyle(probe).color;
+    };
+    const wanted = { ring: colourOf(`var(${name})`), state: colourOf(`color-mix(in srgb, var(${name}) 18%, var(--popup))`) };
     probe.remove();
-    return { wanted, ring: getComputedStyle(e.querySelector('.trap-kind__ring')!).color, state: getComputedStyle(e.querySelector('[aria-checked="true"]')!).backgroundColor };
+    const state = getComputedStyle(e.querySelector('.trap-sheet__foot [aria-pressed="true"]')!).backgroundColor;
+    return { wanted, drawn: { ring: getComputedStyle(e.querySelector('.trap-kind__ring')!).color, state } };
   }, token);
-  expect(drawn).toEqual({ wanted: drawn.wanted, ring: drawn.wanted, state: drawn.wanted });
+  expect(drawn.drawn).toEqual(drawn.wanted);
 }
 const box = async (of: Locator) => (await of.boundingBox())!;
 async function checked(page: Page, name: string) {
@@ -128,39 +131,42 @@ for (const width of [1180, 375] as const) {
         expect(drawn.glow).not.toBe('none');
         const tools = [await box(popUp.getByRole('switch')), await box(popUp.getByRole('button', { name: 'Trap rules' })), await box(popUp.getByRole('button', { name: 'Close' }))];
         for (const [left, right] of [[tools[0]!, tools[1]!], [tools[1]!, tools[2]!]] as const) expect(right.x - (left.x + left.width)).toBeGreaterThanOrEqual(7.5);
-        const states = await popUp.getByRole('radio').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.width), Math.round(r.height)]));
+        const states = await popUp.getByRole('group', { name: 'The trap' }).getByRole('button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.width), Math.round(r.height)]));
         expect(states).toHaveLength(3);
         for (const [w, h] of states) {
           expect(Math.abs(w! - states[0]![0]!)).toBeLessThanOrEqual(1);
           expect(h).toBeGreaterThanOrEqual(44);
         }
         await expect(popUp.getByText('Springs on 1–2 on d6')).toBeVisible();
-        // The track stands off the pop-up's ground, in dark too, and its words are in the sans (97-G71, 97-G73).
-        const row = await popUp.getByRole('radiogroup').evaluate((e) => ({ track: getComputedStyle(e).backgroundColor, ground: getComputedStyle(e.closest('[role="dialog"]')!).backgroundColor, face: getComputedStyle(e.firstElementChild!).fontFamily }));
-        expect(row.track).not.toBe(row.ground);
-        expect(row.face).toMatch(/^"?Atkinson Hyperlegible/);
+        // The picked state stands off the pop-up's ground, in dark too, and its words are in the row's own face (105-3).
+        const row = await popUp.getByRole('button', { pressed: true }).evaluate((e) => ({ picked: getComputedStyle(e).backgroundColor, ground: getComputedStyle(e.closest('[role="dialog"]')!).backgroundColor, face: getComputedStyle(e).fontFamily }));
+        expect(row.picked).not.toBe(row.ground);
+        expect(row.face).toMatch(/^"?Bitter/);
+        await inItsColour(popUp, '--danger');
       });
 
-      // Purpose (97-G73, 97-G74; 97-H29, 97-H30): disarmed is green and sprung blue, on the ring and the state alike, and
-      // neither says a chance.
+      // Purpose (97-G73, 97-G74; 97-H29, 97-H30; 105-3; Francis, 2026-12-28): disarmed is green and sprung blue, on the
+      // ring and in the picked state's wash, and neither says a chance.
       test('its pop-up, disarmed and sprung', async ({ page }) => {
         await openPlace(page);
-        await (await openTrap(page)).getByRole('radio', { name: 'Disarmed' }).click();
+        await (await openTrap(page)).getByRole('button', { name: 'Disarmed' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         const disarmed = await openTrap(page);
-        await expect(disarmed.getByRole('radio', { checked: true })).toHaveText('Disarmed');
+        await expect(disarmed.getByRole('button', { pressed: true })).toHaveText('Disarmed');
         await checked(page, `disarmed-${width}-${scheme}`);
+        await expect(disarmed.getByText(/Springs on/)).toHaveCount(0);
         await inItsColour(disarmed, '--safe');
         await disarmed.getByRole('button', { name: 'Close' }).click();
-        await (await openTrap(page, 'Oil jar')).getByRole('radio', { name: 'Sprung' }).click();
+        await (await openTrap(page, 'Oil jar')).getByRole('button', { name: 'Sprung' }).click();
         const noOne = page.getByRole('dialog', { name: 'Who is caught?' }).getByRole('button', { name: 'No one is caught' });
         await noOne.waitFor();
         await page.waitForTimeout(500); // for 0.4 s the button takes no tap: it may be the second half of the one on Sprung
         await noOne.click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         const sprung = await openTrap(page, 'Oil jar');
-        await expect(sprung.getByRole('radio', { checked: true })).toHaveText('Sprung');
+        await expect(sprung.getByRole('button', { pressed: true })).toHaveText('Sprung');
         await checked(page, `sprung-${width}-${scheme}`);
+        await expect(sprung.getByText(/Springs on/)).toHaveCount(0);
         await inItsColour(sprung, '--spent');
       });
 
@@ -184,12 +190,12 @@ for (const width of [1180, 375] as const) {
         const long = page.getByRole('link', { name: /^Open the trap: The ledger of/ });
         await long.click();
         const popUp = page.getByRole('dialog', { name: /^Trap: The ledger of/ });
-        await expect(popUp.getByRole('radio', { checked: true })).toBeVisible();
+        await expect(popUp.getByRole('button', { pressed: true })).toBeVisible();
         await checked(page, `long-${width}-${scheme}`);
         const at = await box(popUp);
         // 90% is the phone's sheet; the card on a tablet keeps every card's own margins.
         if (phone) expect(at.height).toBeLessThanOrEqual(812 * 0.9 + 1);
-        for (const part of [popUp.getByRole('button', { name: 'Close' }), popUp.getByRole('radiogroup')]) {
+        for (const part of [popUp.getByRole('button', { name: 'Close' }), popUp.getByRole('group', { name: 'The trap' })]) {
           const b = await box(part);
           expect(b.y).toBeGreaterThanOrEqual(at.y);
           expect(b.y + b.height).toBeLessThanOrEqual(at.y + at.height + 1);
@@ -250,6 +256,10 @@ for (const width of [1180, 375] as const) {
         // The two poisons stand under one row, their family's, as the list draws them on the Player tab.
         await expect(list.locator('.add-status__row')).toHaveCount(2);
         await expect(list.getByText('2 kinds: Bog poison, Viper poison')).toBeVisible();
+        // Its row opens the two, with the shared Back alone on the first line.
+        await list.locator('.add-status__row').nth(1).click();
+        await expect(page.getByRole('list', { name: /^Kinds of / }).getByRole('button', { name: 'Add Viper poison', exact: true })).toBeVisible();
+        await checked(page, `effect-family-${width}-${scheme}`);
       });
     });
   }
