@@ -34,7 +34,7 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 | tsr-10 | "if weather is not established at the start of a session, that counts as "start of day" for the purposes of rolling weather" | Francis, 21:55 |
 | tsr-11 | When the day's weather is set, a session's start asks for no second roll | Claude, from tsr-10 |
 | tsr-12 | Outdoors shows the day's weather, an adventure place too. Indoors and underground shows Light | Claude, from tsr-8; Francis was told, 21:53 |
-| tsr-22 | A campaign without weather rules has no Weather tile, no weather line and no question. In a town nothing stands in its place. At every other place outdoors, nothing stands in its place by day, and Light stands in the dark, as #2357 has it for players | Francis, 21:56 (tsr-9), the first sentence; Francis, number 30 (twn-59), the town; Claude, the last sentence, from that answer and from findings F14 and F58 |
+| tsr-22 | A campaign without weather rules has no Weather tile, no weather line and no question. In a town nothing stands in its place. At every other place outdoors, nothing stands in its place by day while nothing is lit (tsr-42), and Light stands in the dark, as #2357 has it for players | Francis, 21:56 (tsr-9), the first sentence; Francis, number 30 (twn-59), the town; Claude, the last sentence, from that answer and from findings F14 and F58 |
 | tsr-23 | The homebrew pack gets a word-for-word copy of the other setting's weather tables. The app joins a homebrew pack's seasons and weather to the rules that it extends | Francis, 21:54, the copy; Claude, the second sentence |
 | tsr-24 | The pack says which place is outdoors, and the GM can change it. Until a pack says it, the GM sets it | Francis, number 27; the second sentence is Claude's |
 | tsr-25 | A weather effect that costs travel points, in a rule set that has none: the app shows the book's words, and the GM decides | Francis, number 19, choice A |
@@ -48,8 +48,8 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 | tsr-28 | A night that starts early: the GM sets the waking hour, with 8 hours filled in. It no longer runs to dawn by itself | Francis, number 9 |
 | tsr-29 | After a bad night, tiredness lasts until a good night's rest, where the book says so. The GM is asked for each other effect that lasts "until rest" | Francis, number 10 |
 | tsr-30 | The time to study spells is one hour, once for the whole party, as built | Francis, number 11 |
-| tsr-31 | XP for foes who were not killed follows each book. First set: tricked, caught or scared away give the same as killed. Second set: fled or surrendered count, and the GM is asked about tricked and captured foes. The GM can change the number first | Francis, number 15 |
-| tsr-32 | "Treasure gives XP" with no figure in the pack: the GM types it. The app no longer takes 1 XP for 1 gold | Francis, number 16 |
+| tsr-31 | The GM decides how many foes give XP; the app does not ask. The number starts at all that were met, as today, and the pack's own words stand under the table. "Unnecessary detail. Gm decides how many give xp based on their assessment" (#2427 is not built) | Francis, 23:04, in place of number 15 |
+| tsr-32 | With no figure in the pack, treasure gives no XP. The GM adds what they want under Additional XP. No setting and no figure to type (#2428) | Francis, card "Leave it out", 23:12, in place of number 16 |
 | tsr-33 | A closed door stops the light and the party's marker, as built | Francis, number 17 |
 | tsr-34 | A map with no scale: the GM types the size of a square. A week with no calendar stays 7 days | Francis, number 18 |
 
@@ -91,6 +91,25 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 | Id | Ruling | Whose |
 |---|---|---|
 | tsr-21 | No "Quest" row in Notifications: "not approved. Notifications are a temporary holding zone." A rumour that was read and closed is found again in the Quest tile on the Scene; so is a call to adventure | Francis, 20:57; the call is Claude's, from finding F56 |
+
+## Later answers of the same day (22:12 to 23:18 UTC)
+
+"Approve all" (22:41) answers the coordinator's numbered list, each line with one advice; the words of those rows are Claude's.
+
+| Id | Ruling | Whose |
+|---|---|---|
+| tsr-40 | The first Scene of a campaign: "date/time should both be set here", under "When?" (#2381) | Francis, 22:12 |
+| tsr-41 | "the price as button should be a rule for buying anything with a coin cost": two coins and the price of the whole count, in the whole app. A kit in character creation shows its price, and a free kit keeps "Pick" (#2400). The shop's Ask keeps its word. The rule goes into the standard look and the town's rulings with their own pull requests | Francis, 22:26; the kit and Ask, 22:41; the whole count is Claude's |
+| tsr-42 | Outdoors by day the Light tile stands while something is lit, for the GM and for players (#2357) | Francis, 22:41 |
+| tsr-43 | Who searched goes from the place, and the log's line of a Search gets the place's name (#2364) | Francis, 22:41 |
+| tsr-44 | These go: reading the GM's words of a trap's alert again after it is closed; the menu of notifications behind Notices on a player's Scene (#2372); pinned tables before the first expedition (#2381) | Francis, 22:41 |
+| tsr-45 | A resolved row can still be picked; reading ahead asks for no turns with a split party; a hit takes the newest temporary hit points first | Francis, 22:41 |
+| tsr-46 | A place in two regions: the GM picks the encounter table (#2434) | Francis, 22:41 |
+| tsr-47 | A creature that a book gives only by chance does not stand at the place (#2446, #2447) | Francis, 22:41; the mark is Claude's |
+| tsr-48 | A class whose first power is rolled rolls each later one, as its book says (#2404) | Francis, 22:41; the word "Roll" is Claude's |
+| tsr-49 | "Approve spells after a bad night, only for settings that use that rule" (#2426) | Francis, 23:03 |
+| tsr-50 | The word beside a − + control is bold, everywhere | Francis, card "Bold, everywhere", 23:03 |
+| tsr-51 | The sign of Reverse is the two-faced mask (#2430) | Francis, card, 23:17 |
 
 ## Docs to update
 
