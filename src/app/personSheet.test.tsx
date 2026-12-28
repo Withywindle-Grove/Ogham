@@ -18,12 +18,14 @@
 //   6. FX3-11 (#869; fx3-12, fx3-14, elb-8; 77-I2): Send all, her sheet's one accent, opens the Give sheet and sends all
 //      she can give, coin included, in one send with one Undo; one thing at a time still works. A row she can give has the
 //      open hand; no other row has.
+//   7. #2356: a thing's own row in the book's words, while she holds it, opens a magic thing's own sheet, and any other's
+//      details with Give at the foot, with no sheet of hers behind; once given, or with two holders, details with no Give.
 import { cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { runCommand } from '../core/commands.ts';
-import { giveFind } from '../modules/expedition/findSend.ts';
+import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
 import { carriesUnreadWords, type HeldState } from '../modules/expedition/personHolds.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
@@ -684,6 +686,112 @@ describe('3. from her box on the place page, through the stand-in database', () 
     await waitFor(() => expect(carries()).toBe('A shell comb sent to Wren.'));
     await user.click(within(await shedSheet()).getByText('A shell comb'));
     expect(within(await screen.findByRole('dialog', { name: 'Mother Sedge: A shell comb' })).getByText('Take it back')).toBeTruthy();
+  });
+
+  /** The shed whose words have a row of the comb's own, after hers and Old Harl's, and the comb's own details. */
+  async function combRow(): Promise<GroupPlace> {
+    const named = (id: string) => world.tables.library_entries.find((e) => e.id === `entry-${id}`)!;
+    named('customs-shed').data = { ...SHED, gm: { text: { blocks: [...SHED.gm.text.blocks, { id: 'comb', lead: 'In her hair', text: 'A shell comb.', tap: { item: 'iron-key' } }] } } };
+    named('iron-key').data = { description: 'Cold, and too large for the door.' };
+    return (await atShed()).row;
+  }
+  const COMB_ROW = 'Open Iron key';
+  /** The comb's details, as a thing nobody holds opens. */
+  const details = async () => within(await screen.findByRole('dialog', { name: 'Iron key' })).findByText(/Cold, and too large for the door/);
+  const sheetsOpen = () => screen.queryAllByRole('dialog').map((d) => d.getAttribute('aria-label') ?? d.textContent);
+
+  // Purpose (#2356; F43): the row of a magic thing that a person here holds opens the thing's own sheet, with no sheet of
+  // the person behind it, by its ✕ too; Give from it sends it, and nothing stays open. Her sheet then no longer has it to
+  // give, and the same row opens the thing's details.
+  it('gives a magic thing she holds from its own row, and once given the row opens its details', async () => {
+    const user = userEvent.setup();
+    carrying([COMB]);
+    render(drawn(await combRow(), null));
+    const item = await openFromBox(COMB_ROW, 'Comb of the Tides');
+    expect(sheetsOpen()).toHaveLength(1);
+    await user.click(within(item).getByRole('button', { name: 'Close' }));
+    expect(sheetsOpen()).toEqual([]);
+    await user.click(within(await openFromBox(COMB_ROW, 'Comb of the Tides')).getByRole('button', { name: 'Give' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Give a shell comb' })).getByRole('button', { name: 'Close' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Comb of the Tides' })).getByRole('button', { name: 'Give' }));
+    await giveTo('Give a shell comb', 'Wren');
+    expect(await screen.findByText('A shell comb sent to Wren.')).toBeTruthy();
+    expect(sheetsOpen()).toEqual([]);
+    const sheet = await herBox();
+    await waitFor(() => expect(carries()).toBe('A shell comb sent to Wren.'));
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: COMB_ROW }));
+    expect(await details()).toBeTruthy();
+    expect(sheetsOpen()).toHaveLength(1);
+  });
+
+  // Purpose (#2356): the give from the thing's own row is the one her sheet sends, so Undo on the toast and Undo of that
+  // log line leave the same state: the line is gone, her sheet has the comb again and its row gives it again.
+  it.each(['the toast', 'the log'])('puts a thing given from its own row back by Undo from %s', async (from) => {
+    const user = userEvent.setup();
+    carrying([COMB]);
+    const row = await combRow();
+    const view = render(drawn(row, null));
+    await user.click(within(await openFromBox(COMB_ROW, 'Comb of the Tides')).getByRole('button', { name: 'Give' }));
+    await giveTo('Give a shell comb', 'Wren');
+    await screen.findByText('A shell comb sent to Wren.');
+    expect(world.tables.inventory_lines.map((l) => l.name)).toEqual(['A shell comb']);
+    if (from === 'the toast') await user.click(await screen.findByRole('button', { name: /Undo/ }));
+    else {
+      const given = world.tables.events.find((e) => e.type === giveFind.name)!;
+      expect(await runCommand(registry, world.db, gm(), undoFind, { campaignId: campaign, eventId: String(given.id) })).toMatchObject({ ok: true });
+      // The Scene's log tells the page; here the page is opened again.
+      view.unmount();
+      render(drawn(row, null));
+    }
+    await waitFor(() => expect(world.tables.inventory_lines).toEqual([]));
+    const item = await openFromBox(COMB_ROW, 'Comb of the Tides');
+    await user.click(within(item).getByRole('button', { name: 'Close' }));
+    await herBox();
+    await waitFor(() => expect(carries()).toBe('Carries: A shell comb.'));
+  });
+
+  // Purpose (#2356; Francis, 28 Dec 2026: the details first, with Give at the foot): the row of a thing with no magic of its
+  // own opens its details, Give its one accent; the ✕ of the Give sheet goes back to them. Once given nothing stays open,
+  // her sheet no longer lists it to give, and the same row opens the details with no Give.
+  it('gives a plain thing she holds from its details, which then have no Give', async () => {
+    const user = userEvent.setup();
+    carrying([{ itemId: COMB.itemId, text: COMB.text, qty: 2 }]);
+    render(drawn(await combRow(), null));
+    const open = await openFromBox(COMB_ROW, 'Iron key');
+    expect(await details()).toBeTruthy();
+    const give = await within(open).findByRole('button', { name: 'Give' });
+    expect([...open.querySelectorAll('.button-primary')]).toEqual([give]);
+    expect(sheetsOpen()).toHaveLength(1);
+    await user.click(give);
+    await user.click(within(await screen.findByRole('dialog', { name: /^Give / })).getByRole('button', { name: 'Close' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Iron key' })).getByRole('button', { name: 'Give' }));
+    const sheet = await screen.findByRole('dialog', { name: /^Give / });
+    await user.click(within(sheet).getByRole('radio', { name: 'Wren' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Give' }));
+    await waitFor(() => expect(world.tables.inventory_lines).toHaveLength(1));
+    await waitFor(() => expect(sheetsOpen()).toEqual([]));
+    const hers = await herBox();
+    await waitFor(() => expect(carries()).toMatch(/sent to Wren\.$/));
+    expect(carries()).not.toContain('Carries:');
+    await user.click(within(hers).getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: COMB_ROW }));
+    expect(await details()).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Give' })).toBeNull();
+  });
+
+  // Purpose (#2356): a thing two people here hold is no one's to guess, and a person's things that can't be read say nothing
+  // of who holds them: each row opens the thing's details, with no Give.
+  it.each(['two people hold', 'is held by one whose things can’t be read'])('opens the details, with no Give, of a thing that %s', async (why) => {
+    carrying([COMB]);
+    if (why === 'two people hold') world.tables.library_entries.find((e) => e.id === 'entry-old-harl')!.data = { id: 'old-harl', holds: [COMB] };
+    const row = await combRow();
+    if (why.startsWith('is held')) eventsDown().down = true;
+    render(drawn(row, null));
+    await openFromBox(COMB_ROW, 'Iron key');
+    expect(await details()).toBeTruthy();
+    expect(sheetsOpen()).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Give' })).toBeNull();
   });
 
   // Purpose (N13; hard rule 5): when the database reads other words at that row than the sheet has (the pack changed since),
