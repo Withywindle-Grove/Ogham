@@ -218,11 +218,11 @@ Pictures: private notes, `scratch/give-treasure-sign/pictures/`: `choice-*`, `bo
 - A rule whose text has one lead with the rule's own name, and no heading, prints that name once: in Region, on a player's card and in the rule reader.
 - A pack never writes a place's Notes. An Update empties notes that are exactly the old pack's own lines. Notes that the GM touched stay whole. The Update's Undo puts them back.
 
-### BT7. "Hidden here" goes (#2364)
+### BT7. "Hidden here" goes (#2364, #2437)
 
 - The button and its pop-up go at every place (mbm-7).
-- **The eye of the book's line that describes the hidden way shows the line and the way,** and hides both. Two lines for one way: the way stays while one of them is shown. If the second step fails, the line stays shown and the error says that the way is not.
-- **The pack field:** a route may carry `rows`, `{ "from": "<row id>", "to": "<row id>" }`, each optional. No pack has it today. Until one has it, the app shows only the secret doors of drawn levels. The changelog says so.
+- **The eye of the book's line that describes the hidden way shows the line and the way,** and hides both (#2437). Two lines for one way: the way stays while one of them is shown. If the second step fails, the line stays shown and the error says that the way is not.
+- **The pack field** (#2437, after #2364): a route may carry `rows`, `{ "from": "<row id>", "to": "<row id>" }`, each optional. No pack has it today. Until one has it, the app shows only the secret doors of drawn levels. The changelog says so.
 - A secret door on a level that the app draws keeps Reveal, then stands on the players' map and in their ways (mbm-8).
 - **Any other hidden way that no line names:** the GM tells the players. It never stands in their list, also after they used it (mbm-9).
 - A look of a hazard shown before #2346 joins "Players still see", so that the GM can hide it. The chance of a Search stays in its rule.
@@ -258,12 +258,12 @@ Pictures: private notes, `scratch/move-by-map/pictures/R1-*`, `R2-*`, `C1-*`, `C
 
 Pictures: private notes, `scratch/requests-as-quests/pictures/q1-quest-*` (part A, 21:47 UTC), `q2-gm-*` (21:53), approved by Francis 2026-12-28.
 
-### BT10. Weather (#2416, #2431, #2432)
+### BT10. Weather (#2416, #2431, #2432, #2438)
 
 - **Only a campaign with weather rules has weather** (tsr-9): an active pack holds a weather block, or a way of exploring with its own. Any other campaign has no tile, no line and no question.
 - **Any active pack** may give it. A rules set that extends another joins its base: seasons and special seasons by id, `weather` field by field. So the homebrew pack's copied tables work (tsr-23). The last pack in the campaign's order wins. A mode's own block still wins. The app and the database give the same answer.
 - **One day has one weather,** in every way of exploring (tsr-8). Outdoors shows it, an adventure place too. Indoors and underground shows Light (tsr-12).
-- **Outdoors:** the pack says it with one optional field; the GM's own mark wins and an Update keeps it (tsr-24). With no mark: Light where the place is played as a Dungeon, else Weather, as BT4 has it. No field of today means it: `exploration: "wilderness"` stands over houses too, and so does `terrain`.
+- **Outdoors:** the pack says it with one optional field (#2438); the GM's own mark (#2432) wins and an Update keeps it (tsr-24). With no mark: Light where the place is played as a Dungeon, else Weather, as BT4 has it. No field of today means it: `exploration: "wilderness"` stands over houses too, and so does `terrain`.
 - **When the app asks:** at a new day, and at a session's start when the day has no weather. The second roll at each session's start goes (tsr-10, tsr-11).
 - **On water** the wind and the weather are both rolled (tsr-26).
 - **An effect with no number in the rule set** is the book's words, and the GM decides (tsr-25).
@@ -329,11 +329,13 @@ Page 106 draws each step; crs-1 to crs-15 rule it.
 - **A class's later powers** are the class's own roll table again, with the level in its heading, in creation and at level up. A power that the character has is refused: "Already yours: roll again". Such a level says "Roll", never "Pick" or "Choose": in the level-up preview, on the button of the choice and in the pop-up (#2404). The dice stay at the table; the app does not roll. A class that chooses keeps the rows with Pick.
 - The first ticket cuts the creation style sheet into one file for each step, with no change of the look, in a commit of its own.
 
-### BT17. Packs, their updates and the lights (#2392, #2393, #2395, #2410, #2414, #2419, #2423)
+### BT17. Packs, their updates and the lights (#2392, #2393, #2395, #2410, #2414, #2419, #2423, #2439 to #2442)
 
 - **An Update** follows the pack at each place where the only difference is a line that players were shown, or a line that the place never got. A shown line keeps its row, its words and its state. A line that the GM reworded stays, and the rest is updated (tsr-37). A line that the GM removed does not come back. A place that the GM edited in another way stays whole.
 - **The pack creation skill** lists each misprint and each gap of the book, with its page, and corrects or fills none by itself. The owner decides (tsr-6). An obstacle, a time, an approval, a chance or a "once only" with no line of the book is an Important finding of the reviewer.
 - **The pack work** is done on Francis's PC, never in this repository. Our obstacles and estimated times go out of the packs (tsr-3); the times go only when a way with no time asks the GM (BT8). The 31 approved corrections stay (tsr-7). No import of the adventure pack on the main project before #2423 is live (tsr-35). The four lines that two campaigns lost stay lost (tsr-36).
+- **The packs get the new fields** in #2439 (a bad night, the foes that count) and #2440 (places outdoors, `rows`, `pins`, second encounter tables, and the end of the estimated times).
+- **The real packs are tried on the new app** on the PC, on the test database, before each review: #2441 for `scene-repairs` and `text-marks`, each in its own turn; #2442 for what comes after them. The review starts with the list of faults (#2293).
 - **The Scene's lights** come in one fixed order, so that two reads of one state are equal.
 
 ### Pack fields, new or read in a new way
@@ -646,15 +648,15 @@ A good test states a rule that a person can see, or a rule that the database mus
 2. `text-marks`: #2365, #2382, #2366, #2367, #2395, #2410, then #2383. Its database part goes to the main project before its merge.
 3. After PR 2319 is on `main`: #2368, #2380.
 4. `place-page` starts from the tip of `text-marks` when #2383 is in it, and takes in `scene-repairs` before #2364 starts. It holds:
-   - #2384 and #2364; then #2385 (after #2364), then #2415
-   - #2387 (after #2364), then #2411 (also after #2416), #2389, #2390, one after the other
-   - #2417 after #2415 and #2389; #2388 after #2417, because they share the GM's place page
+   - #2384 and #2364; then #2385 (after #2364), then #2437 and #2415
+   - #2387 (after #2364), then #2411 (also after #2416 and #2437), #2389, #2390, one after the other
+   - #2417 after #2415 and #2389; #2388 after #2417 and #2437, because they share the GM's place page
    - #2416 after #2357, because #2411 waits for it; then #2434, also after #2368 and #2375, because they share files
 
    The blocker links on the tickets hold this order.
 5. Creation: #2396, then #2397 to #2402 one after the other. #2403 also waits for the pack part of PR 2088. #2404 waits for #2379.
-6. #2432 after #2416. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop.
-7. The packs, on the PC: the bad night's fields beside #2426; the marks and links after BT2 is live, the taps on lists after #2382, `rows`, `pins` and the end of the estimated times after #2364, #2389 and #2411; the second table of a place in two regions after #2434 is live.
+6. #2438 after #2416, then #2432. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop.
+7. The packs, on the PC: the marks and links after BT2 is live; the taps on lists after #2382; #2439 after #2393, #2425, #2426 and #2427; #2440 after #2439, #2389, #2411, #2434, #2437 and #2438. #2441 before the review of `scene-repairs` and of `text-marks`; #2442 before the review of what comes after them.
 
 The coordinator decides which branch takes what is in none of these three. The state of each ticket: private notes, `scratch/big-test-repairs/PLAN.md`.
 
