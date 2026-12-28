@@ -57,6 +57,9 @@ export function BookRowsSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       <Specimen name="A tall picture before any heading, and the longest text round it">
         <Place of="picturesLong" eyes={EYES} />
       </Specimen>
+      <Specimen name="The book's bold, italic and underlined words, with a link and links inside them, in each kind of row">
+        <Place of="marks" eyes={EYES} />
+      </Specimen>
     </BookFaces>
   );
 }

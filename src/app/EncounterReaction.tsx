@@ -6,6 +6,7 @@ import { modifierWords, reactionModifiers, type ModifierOf, type ModifierTable, 
 import type { NamedWords } from '../modules/expedition/encounterStepWords.ts';
 import type { ReactionRow } from '../modules/expedition/encounterSequence.ts';
 import type { RuleBlock } from '../modules/expedition/placeRules.ts';
+import { StyledWords } from '../ui/BookMarks.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
@@ -129,6 +130,8 @@ function ModifiersPopUp({ party, words, source, onClose }: { party: ReactionPart
 export const NamedBox = ({ name, text }: NamedWords) => (
   <div className="encounter-run__box">
     <strong>{name.replace(/[.:]$/, '')}</strong>
-    <p>{text}</p>
+    <p>
+      <StyledWords>{text}</StyledWords>
+    </p>
   </div>
 );

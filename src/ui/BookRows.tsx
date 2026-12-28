@@ -9,6 +9,7 @@
 // Each heading folds what stands under it, shut at first (#2038, BookSection.tsx); what stands before the first never does.
 // The text's pictures (sfm-1, #2043): each above the words of its own section, a picture with its eye in the eyes' column,
 // a diagram with none; a shut section shows a small copy of its first at the heading's right (BookRowPictures.tsx).
+// The book's bold, italic and underlined words print as the pack marks them, and no words get a look of their own (#2366).
 // Words in, taps out; the wiring is src/app/PlaceBook.tsx.
 import { Fragment, useContext, type ReactNode } from 'react';
 import { allParts, bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart, type BookCardSection } from '../modules/expedition/bookCard.ts';
@@ -16,6 +17,7 @@ import { ownStatBlock, type BookFoe, type BookRow, type BookRowPicture, type Boo
 import type { TableEntry } from '../modules/expedition/placeRules.ts';
 import { linkParts, plainLinks, type LinkMark } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
+import { StyledWords } from './BookMarks.tsx';
 import { BookLinksContext, type BookLinks } from './bookLinks.ts';
 import { pictureRow, smallCopy, type BookRowPictures } from './BookRowPictures.tsx';
 import { BookSection } from './BookSection.tsx';
@@ -215,8 +217,8 @@ export function BookPartWords<E extends NamedEntry>({ part, tableEntry }: { part
 const nothing = () => undefined;
 
 /**
- * The rows a player was shown (#1688; 97-P2): the same card with no eye, no shaded box and nothing to tap, a name bold
- * with no line under it, and no section folded: a shut one would hide what the GM just showed. `rowClass`: a class of the
+ * The rows a player was shown (#1688; 97-P2): the same card with no eye, no shaded box and nothing to tap, a name bold,
+ * and no section folded: a shut one would hide what the GM just showed. `rowClass`: a class of the
  * row's own, " reveal-glow" say, by its place in the card.
  */
 export function PlayersBookRows({ card, rowClass, spark }: { card: BookCard<never>; rowClass: (at: number) => string; spark: (at: number) => boolean }) {
@@ -326,7 +328,7 @@ function Block({ block, aloud, title = null, mark, nameTap }: { block: RuleBlock
 
 /**
  * A box's words. A Danger box, a rule's and a plain one lead their first words with the title; a person's, an item's and
- * a creature's set it as the entry's name, a dash and the first words in italics (97-H2). A person's own stat line in
+ * a creature's set it as the entry's name, a dash and the first words (97-H2), in italics only where the book has them (#2366). A person's own stat line in
  * their box is the box's words: a tap on it opens the person (#1673), as anywhere on the box.
  */
 function Box<E extends NamedEntry>({ row, mark, tableEntry, onCreature, nameTap }: { row: BookRow<E>; mark?: ReactNode; tableEntry: (tableId: string) => TableEntry | null; onCreature?: BookRowsProps<E>['onCreature']; nameTap?: NameTap | undefined }) {
@@ -355,10 +357,8 @@ function Box<E extends NamedEntry>({ row, mark, tableEntry, onCreature, nameTap 
           <p key={i} className="book-rows__p">
             {mark}
             {titleName('book-rows__entry')}
-            <span className="book-rows__descriptor">
-              {' – '}
-              <Words>{block.text}</Words>
-            </span>
+            {' – '}
+            <Words>{block.text}</Words>
           </p>
         );
       return <Block key={i} block={block} aloud={false} title={title} mark={mark} nameTap={nameTap} />;
@@ -389,10 +389,10 @@ function Box<E extends NamedEntry>({ row, mark, tableEntry, onCreature, nameTap 
 /** The book's stat line, as printed: a button that opens its creature, where the pack names one and a tap can open it. */
 function StatLine({ block, onCreature }: { block: Extract<RuleBlock, { kind: 'statLine' }>; onCreature?: (statBlockId: string, button: Element) => void }) {
   const { statBlockId } = block;
-  if (statBlockId === null || !onCreature) return <p className="book-rows__p book-rows__stat">{plainLinks(block.text)}</p>;
+  if (statBlockId === null || !onCreature) return <p className="book-rows__p book-rows__stat"><StyledWords>{block.text}</StyledWords></p>;
   return (
     <button type="button" className="book-rows__stat book-rows__stat--tap" onClick={(event) => onCreature(statBlockId, event.currentTarget)}>
-      {plainLinks(block.text)}
+      <StyledWords>{block.text}</StyledWords>
     </button>
   );
 }

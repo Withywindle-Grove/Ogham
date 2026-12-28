@@ -11,7 +11,7 @@ import { composePackPlace } from '../expedition/placeFromPack.ts';
 import { readPlaceRules } from '../expedition/placeRules.ts';
 import { readTable, rowText } from '../expedition/tables.ts';
 import { plainHook, readStoredHook } from './adventureHooks.ts';
-import { linksIn, plainLinks } from './linkMarks.ts';
+import { linksIn, plainLinks, styledWords } from './linkMarks.ts';
 import { magicRowsOf } from './magicRows.ts';
 import type { PackEntry } from './packFile.ts';
 import { readPackFile } from './packMarkdown.ts';
@@ -100,5 +100,13 @@ describe('a pack with marked words, where the app prints plain words (#2365)', (
     expect(after.map(linksIn)).toEqual(before.map(linksIn));
     const unmarked = before.filter((text) => !text.includes('[['));
     expect(unmarked.map(plainLinks)).toEqual(unmarked);
+  });
+
+  // Purpose (#2366): a reader that opens no link keeps the styles and turns each link into its label, one beside a mark
+  // or inside one; a mark that never closes stays as written.
+  it('gives a text its styles with its links as labels', () => {
+    expect(styledWords('A [[npc:hamo|man]] mends [[mark:u|a [[item:net|net]] and a rope]].')).toBe('A man mends [[mark:u|a net and a rope]].');
+    expect(styledWords('A [[item:net|net]], [[mark:b|torn')).toBe('A net, [[mark:b|torn');
+    expect(styledWords('Plain.')).toBe('Plain.');
   });
 });

@@ -49,7 +49,7 @@
   overflow-wrap: anywhere;
 }
 
-/* A trap's name (97-G70): bold and underlined as the book's own names, in the ink; its tap lies over the row's own. */
+/* A trap's name (97-G70): bold and underlined, in the ink; its tap lies over the row's own. */
 .book-rows__trap {
   color: inherit;
   text-decoration: underline solid currentcolor;
@@ -104,12 +104,6 @@
 .book-rows__list strong,
 .book-rows__title {
   font-weight: var(--weight-book-name);
-}
-
-.book-rows__name {
-  text-decoration: underline;
-  text-decoration-thickness: var(--line-control);
-  text-underline-offset: 0.15em;
 }
 
 .book-rows__heading {
@@ -265,11 +259,6 @@ ul.book-rows__list > li::before {
   font-size: var(--text-14);
 }
 
-/* A player's card (97-P2): a name is bold alone. */
-.book-rows--players .book-rows__name {
-  text-decoration: none;
-}
-
 /* A box without its shade keeps its air above and below. */
 .book-rows__row--box {
   padding-block: var(--space-2);
@@ -314,10 +303,6 @@ ul.book-rows__list > li::before {
   font-weight: var(--weight-book-name);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.book-rows__descriptor {
-  font-style: italic;
 }
 
 .book-rows__stat {
