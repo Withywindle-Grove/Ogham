@@ -263,9 +263,14 @@
   align-self: stretch;
 }
 
-/* The ⋯ menu shown open in place, not floating over the next specimen. */
+/* The ⋯ menu shown open in place, not floating over the next specimen; no wider than its stage. */
+.gallery__menu {
+  max-inline-size: 100%;
+}
+
 .gallery__menu .more-menu__panel {
   position: static;
+  max-inline-size: 100%;
   margin-top: var(--space-2);
 }
 

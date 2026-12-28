@@ -764,7 +764,7 @@ export function Gallery() {
         <Specimen name="Magic, six spell levels with level 4 at none (left out): the levels wrap, nothing clipped">
           <MagicBlock magic={GALLERY_MAGIC_LEVELS} onOpen={() => {}} />
         </Specimen>
-        <Specimen name="Magic, five kinds: past two rows at full size the tabs take the small size">
+        <Specimen name="Magic, five kinds: the tabs on one line on a tablet, a list on a phone">
           <MagicBlock magic={GALLERY_MAGIC_KINDS} onOpen={() => {}} />
         </Specimen>
         <Specimen name="Magic, a list of 11 folds after 8">
