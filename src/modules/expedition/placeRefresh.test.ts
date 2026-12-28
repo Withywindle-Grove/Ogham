@@ -137,6 +137,125 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     expect(shrunk.keptShown).toBe(1);
   });
 
+  /** The mill with these clues, and the refresh of a made one from `was` to `now`, the clues at `shown` seen by players: each clue's row, shown state and words, in order. */
+  const withClues = (clues: string[]) => mill('Black water laps at a rotted millwheel.', { clues: clues.map((text) => ({ text })) });
+  const cluesAfter = (was: string[], now: string[], shown: number[]) => {
+    const made = madeFrom(withClues(was));
+    const first = made.pieces.findIndex((p) => p.kind === 'clue');
+    const place = shown.reduce((p, at) => withPiece(p, first + at, { shown: true }), made);
+    const result = placeRefresh(place, withClues(was), withClues(now));
+    if (result.outcome !== 'refresh') throw new Error(result.outcome);
+    const clues = result.pieces.filter((p) => p.piece.kind === 'clue');
+    return { keptShown: result.keptShown, clues: clues.map((p) => [p.id === null ? 'new' : Number(p.id.split('-').at(-1)) - first, p.shown, p.piece.body]) };
+  };
+  const FLOUR = 'Flour on the stairs, fresh.';
+  const ROPE = 'A wet rope hangs from the hoist.';
+  const BOOT = 'One small boot stands by the door.';
+  const BELL = 'The mill bell has lost its clapper.';
+
+  // Purpose: a line the new version puts before lines players have seen is stored, unshown, and no line is stored twice;
+  // each shown line stays on its own row, so nothing counts as kept.
+  it('a line added before shown lines of its kind is stored unshown, and none is doubled', () => {
+    expect(cluesAfter([FLOUR, ROPE, BOOT], [BELL, FLOUR, ROPE, BOOT], [0, 1, 2])).toEqual({
+      keptShown: 0,
+      clues: [
+        ['new', false, BELL],
+        [0, true, FLOUR],
+        [1, true, ROPE],
+        [2, true, BOOT],
+      ],
+    });
+  });
+
+  // Purpose: lines the new version puts in another order keep their rows, so the one players saw is still the only shown one.
+  it('lines in a new order keep their rows and their shown state', () => {
+    expect(cluesAfter([FLOUR, ROPE, BOOT], [BOOT, FLOUR, ROPE], [0])).toEqual({
+      keptShown: 0,
+      clues: [
+        [2, false, BOOT],
+        [0, true, FLOUR],
+        [1, false, ROPE],
+      ],
+    });
+  });
+
+  // Purpose: a shown line the new version rewords keeps its words, and a line added before it in the same version is
+  // stored all the same, not taken for the shown line's new words.
+  it('a shown line reworded beside an added one keeps its words, and the added one is stored', () => {
+    expect(cluesAfter([FLOUR, ROPE], [BELL, 'Flour on the stairs, two days old.', ROPE], [0])).toEqual({
+      keptShown: 1,
+      clues: [
+        ['new', false, BELL],
+        [0, true, FLOUR],
+        [1, false, ROPE],
+      ],
+    });
+  });
+
+  // Purpose: when nothing tells which new line is a shown line's new words, every new line is stored: a line too many is
+  // seen by the GM, a lost one is not. A shown line alone of its kind still stands for the one new line there is.
+  it('a shown line like none of the new ones is kept beside them, unless one stands against one', () => {
+    expect(cluesAfter([FLOUR], [BELL, BOOT], [0])).toEqual({
+      keptShown: 1,
+      clues: [
+        ['new', false, BELL],
+        ['new', false, BOOT],
+        [0, true, FLOUR],
+      ],
+    });
+    expect(cluesAfter([FLOUR], [BELL], [0])).toEqual({ keptShown: 1, clues: [[0, true, FLOUR]] });
+  });
+
+  // Purpose: the set words of a GM's fact ("Leads to …") do not make two exits alike, so a new exit is not taken for a
+  // shown one's new words and lost.
+  it('a new exit is not taken for a shown one because both lead somewhere', () => {
+    const withExits = (exits: [string, string][]) => mill('', { playerView: { name: 'A drowned mill', exits: exits.map(([text, to]) => ({ text, to })) }, hazards: [] });
+    const result = placeRefresh(withPiece(madeFrom(withExits([['A hatch', 'cellar']])), 0, { shown: true }), withExits([['A hatch', 'cellar']]), withExits([['A ladder', 'loft'], ['A jetty', 'fen']]));
+    if (result.outcome !== 'refresh') throw new Error(result.outcome);
+    expect(result.pieces.map((p) => [p.id, p.shown, p.piece.body])).toEqual([
+      [null, false, 'A ladder'],
+      [null, false, 'A jetty'],
+      ['place-1-piece-0', true, 'A hatch'],
+    ]);
+  });
+
+  // Purpose: an unshown line like none of the new ones gives its row to the first new line left, whatever its words were.
+  it('an unshown line like none of the new ones takes new words on its row', () => {
+    expect(cluesAfter([FLOUR, ROPE], [BELL, BOOT, ROPE], [1])).toEqual({
+      keptShown: 0,
+      clues: [
+        [0, false, BELL],
+        ['new', false, BOOT],
+        [1, true, ROPE],
+      ],
+    });
+  });
+
+  // Purpose: two lines with the same words stay two rows, one shown and one not; when the new version has one of them
+  // left, the shown row is the one that stays.
+  it('two lines with the same words stay two, and the shown one outlasts the other', () => {
+    const two = cluesAfter([FLOUR, FLOUR], [BELL, FLOUR, FLOUR], [1]);
+    expect(two.keptShown).toBe(0);
+    expect(two.clues).toHaveLength(3);
+    expect(two.clues[0]).toEqual(['new', false, BELL]);
+    expect(two.clues.slice(1)).toEqual(expect.arrayContaining([[0, false, FLOUR], [1, true, FLOUR]]));
+    expect(cluesAfter([FLOUR, FLOUR], [FLOUR], [1])).toEqual({ keptShown: 0, clues: [[1, true, FLOUR]] });
+  });
+
+  // Purpose: a line the GM wrote in the place is an edit, so the place keeps every word it has, as before.
+  it('a place with a line the GM wrote keeps the GM’s words', () => {
+    const place = madeFrom(withClues([FLOUR]));
+    const own: StoredPackPiece = { id: 'own', kind: 'clue', text: 'Wren owes the ferryman money.', gm: { value: '', trigger: '', statLine: '' }, shown: false };
+    expect(placeRefresh({ ...place, pieces: [...place.pieces, own] }, withClues([FLOUR]), withClues([BELL, FLOUR]))).toEqual({ outcome: 'kept-edited' });
+  });
+
+  // Purpose: a place an earlier Update left without its new line, the last one doubled, differs from its book's words, so
+  // no later Update mends it by itself.
+  it('a place an earlier Update left with a doubled line is kept as it is', () => {
+    const made = madeFrom(withClues([FLOUR, ROPE, ROPE]));
+    expect(placeRefresh(made, withClues([BELL, FLOUR, ROPE]), withClues([BELL, FLOUR, ROPE, BOOT]))).toEqual({ outcome: 'kept-edited' });
+  });
+
   // Purpose (#1693): the lines an older import put in the notes are not the GM's edit, so his place takes the new words,
   // and those lines become the new version's, never emptied; the next Update then knows them again.
   it('a place whose notes an older import wrote still refreshes, its notes with it, one Update after another', () => {
