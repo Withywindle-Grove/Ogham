@@ -74,20 +74,74 @@ function hasPackNotes(place: StoredPackPlace, oldEntry: PackPlaceEntry): boolean
   return written.ok && notesWords(place.notes) === notesWords(written.parts.notes);
 }
 
-/** Each piece's pairing key:its kind and how many of that kind came before it ("exit#1" is the second exit). */
-function kindKeys<T extends { kind: string }>(pieces: readonly T[]): string[] {
-  const seen = new Map<string, number>();
-  return pieces.map((p) => {
-    const n = seen.get(p.kind) ?? 0;
-    seen.set(p.kind, n + 1);
-    return `${p.kind}#${n}`;
+/**
+ * How alike two pieces' words are, 0 to 1: the words both have (lead-in and body), out of the longer one's. The GM's
+ * facts stay out: their set words ("Leads to …") would make any two short exits alike.
+ */
+function alike(a: PackPiece, b: PackPiece): number {
+  const wordsOf = (p: PackPiece): string[] => `${p.lead ?? ''} ${p.body}`.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const left = wordsOf(a);
+  const right = wordsOf(b);
+  const longer = Math.max(left.length, right.length);
+  let both = 0;
+  for (const word of right) {
+    const at = left.indexOf(word);
+    if (at < 0) continue;
+    left.splice(at, 1);
+    both += 1;
+  }
+  return longer ? both / longer : 0;
+}
+
+/** More alike than this, a new piece is a stored one reworded ("A hatch" and "A ladder" share half). */
+const REWORDED = 0.5;
+
+/**
+ * The stored piece each new piece is, or null for a new one; no stored piece twice. Equal words first (a shown piece
+ * before an unshown one with the same words), then, within a kind, the most alike words, then what is left in order.
+ * In that last step nothing tells which new piece a shown one became, and a new piece paired with a shown one is not
+ * stored (D-1 A). So a shown piece takes part only when it is the one stored piece left of its kind and one new piece is
+ * left; otherwise it is kept beside them, since a piece too many is seen and a lost one is not.
+ */
+function pairPieces(stored: readonly StoredPackPiece[], fresh: readonly PackPiece[]): (StoredPackPiece | null)[] {
+  const pairs: (StoredPackPiece | null)[] = fresh.map(() => null);
+  const left = new Set(stored);
+  const pair = (at: number, was: StoredPackPiece) => {
+    pairs[at] = was;
+    left.delete(was);
+  };
+
+  const sameWords = new Map<string, StoredPackPiece[]>();
+  for (const was of [...stored.filter((p) => p.shown), ...stored.filter((p) => !p.shown)]) {
+    const words = pieceWords(asPackPiece(was));
+    sameWords.set(words, [...(sameWords.get(words) ?? []), was]);
+  }
+  fresh.forEach((piece, at) => {
+    const was = sameWords.get(pieceWords(piece))?.shift();
+    if (was) pair(at, was);
   });
+
+  const unpaired = () => fresh.flatMap((piece, at) => (pairs[at] ? [] : [{ piece, at }]));
+  const likely = unpaired()
+    .flatMap(({ piece, at }) => [...left].filter((was) => was.kind === piece.kind).map((was) => ({ at, was, score: alike(asPackPiece(was), piece) })))
+    .filter(({ score }) => score > REWORDED)
+    .sort((a, b) => b.score - a.score);
+  for (const { at, was } of likely) if (!pairs[at] && left.has(was)) pair(at, was);
+
+  for (const kind of new Set([...left].map((p) => p.kind))) {
+    const news = unpaired().filter(({ piece }) => piece.kind === kind);
+    const olds = [...left].filter((p) => p.kind === kind);
+    const taking = olds.length === 1 && news.length === 1 ? olds : olds.filter((p) => !p.shown);
+    taking.slice(0, news.length).forEach((was, i) => pair(news[i]!.at, was));
+  }
+  return pairs;
 }
 
 /**
  * One place against the old version's entry and the new one's: unchanged (the book's words did not change), kept-edited
  * (the GM's words differ from what the old entry composes, or the new words can't be composed), or refresh with the new
- * words. Stored pieces pair with the new ones by kind, in order; a shown piece whose words would change keeps them.
+ * words. Stored pieces pair with the new ones by their words first (`pairPieces`); a shown piece whose words would
+ * change keeps them.
  */
 export function placeRefresh(place: StoredPackPlace, oldEntry: PackPlaceEntry, newEntry: PackPlaceEntry): PlaceRefresh {
   const packNotes = hasPackNotes(place, oldEntry);
@@ -97,25 +151,22 @@ export function placeRefresh(place: StoredPackPlace, oldEntry: PackPlaceEntry, n
   if (!before.ok || placeWords(place.name, place.playersName, place.notes, place.pieces.map(asPackPiece)) !== composedWords(oldEntry, before.parts)) return { outcome: 'kept-edited' };
   if (!after.ok) return { outcome: 'kept-edited' };
 
-  const storedKeys = kindKeys(place.pieces);
-  const stored = new Map(place.pieces.map((p, at) => [storedKeys[at]!, p]));
-  const used = new Set<string>();
+  const pairs = pairPieces(place.pieces, after.parts.pieces);
+  const used = new Set(pairs);
   let keptShown = 0;
-  const newKeys = kindKeys(after.parts.pieces);
   const pieces: RefreshedPiece[] = after.parts.pieces.map((piece, at) => {
-    const was = stored.get(newKeys[at]!);
+    const was = pairs[at];
     if (!was) return { id: null, shown: false, piece };
-    used.add(newKeys[at]!);
     const keep = was.shown && pieceWords(asPackPiece(was)) !== pieceWords(piece);
     if (keep) keptShown += 1;
     return { id: was.id, shown: was.shown, piece: keep ? asPackPiece(was) : piece };
   });
   // A shown piece the new words no longer have is kept as players saw it; an unshown one is left out.
-  place.pieces.forEach((was, at) => {
-    if (!was.shown || used.has(storedKeys[at]!)) return;
+  for (const was of place.pieces) {
+    if (!was.shown || used.has(was)) continue;
     keptShown += 1;
     pieces.push({ id: was.id, shown: true, piece: asPackPiece(was) });
-  });
+  }
   return { outcome: 'refresh', name: newEntry.name, playersName: after.parts.details.players_name, notes: after.parts.notes, pieces, keptShown };
 }
 
