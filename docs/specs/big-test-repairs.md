@@ -1,0 +1,528 @@
+---
+status: written 2026-12-28 from the `/to-spec` step (Francis typed it, 22:25 UTC). No interview: each line was ruled on 28 December, or is marked "(Claude)". Two inputs are owed: "Owed before a ticket starts"
+loop: the feedback loop of 28 December 2026, findings F1 to F67 of the big test of the live app
+parent: #2369
+rulings: `docs/design/rulings/scene-test-rulings-2026-12-28.md` (tsr-1 to tsr-39), `move-by-map-2026-12-28.md` (mbm-1 to mbm-9), `character-creation-2026-12-28.md` (crs-1 to crs-15), `requests-as-quests-2026-12-28.md` (raq-1 to raq-7). Of the town, on the branch `town`: twn-53, twn-59, twn-64
+mockups: `docs/design/mockups/december/106-character-creation.html` (Francis, 2026-12-28). The other approved pictures hold a private book's words, so they stand in the private notes repository; each part below names its folder. What is not drawn: "Open places"
+branches: `scene-repairs` (PR 2407), then `text-marks` (PR 2394); pull requests of their own: #2378 (PR 2391), #2386 (PR 2409), #2423. What comes after them: "Order"
+migrations: "The database", below. None drops, renames or deletes data
+---
+
+# Spec: the repairs after the big test
+
+Francis tested the live app on 28 December 2026. This spec holds what changes because of it. Every example is invented ("Old Hamo", "Lantern glow", "herons").
+
+**How to read it.** A sentence in the present tense says what must be true when the loop is done. What is built today stands only in "What is built". The tickets stand under #2369, and each part names its own. Where a ticket and this file differ, stop and ask.
+
+## Problem Statement
+
+The GM reads a place on the Scene, and the page falls short of the book. Bold, italics and underlines are lost. Names that lead somewhere are dead words. Nothing shows which row gives treasure. Some taps are hidden behind a second tap, and a box named "Hidden here" repeats what the text says. To move the party, the GM leaves the map and picks from a list.
+
+The app also made up rules: a gold piece gives 1 XP, a square is 5 feet, a nap at noon lasts until dawn. A pack held obstacles and times that its book does not give.
+
+Players meet smaller faults. A button casts a spell that they only wanted to read. A notification that was read stays. Hit points stop at the maximum. One invite serves one player. Character creation still has the old look.
+
+## Solution
+
+- **The book's words, whole.** A text keeps the book's bold, italics and underline. A name that the pack links opens what it names.
+- **Treasure you can see.** A row, a box or a word that can give something now has a thin silver outline and an open hand. When all is given, it says "✓ Given".
+- **Fewer taps.** Next turn and Move on stand beside Rules. "Hidden here" goes. The eye of the book's own line does its work.
+- **Move by the map.** The GM taps the map's key or a number and reads that place ahead. A red Relocate party asks for the turns. The caller taps the map to suggest a place.
+- **No rule of our own.** Where a pack is silent, the app asks the GM.
+- **Weather outdoors, Light in the dark,** in each way of exploring, where the campaign has weather rules.
+- **A person's request is a hook** that players find in Quest.
+- **For players:** temporary hit points by hand, Reverse turns a spell's page, notifications go when they are read, one link invites the whole table, and creation takes the standard look.
+
+## User Stories
+
+**The GM reads a place**
+
+1. As the GM, I want bold, italic and underlined words as the book prints them, so that I find the detail that the book points to.
+2. As the GM, I want a tap on a creature's name to open its stat block, so that I do not search for it.
+3. As the GM, I want a tap on a place's name to open that place read ahead, so that I can follow the book's references.
+4. As the GM, I want a tap on a rule's name to open the rule, so that I never open the book.
+5. As the GM, I want a tap on a link to win over its row's tap, so that both work.
+6. As the GM, I want a link that leads nowhere to be plain words, so that no tap is dead.
+7. As the GM, I want a rule's name once when its heading and its only lead say the same, so that the page is calm.
+8. As the GM, I want a place's Notes to hold only my own words, so that I can trust them.
+9. As the GM, I want no "Hidden here" button, so that I read each fact once.
+10. As the GM, I want the eye of the book's own line to show the hidden way too, so that one tap does it.
+11. As the GM, I want a secret door on a drawn level to keep Reveal, so that the party can go through once it is found.
+12. As the GM, I want small-arrow rows with their bold lead and their tap, so that the page has the book's shape.
+
+**The GM gives treasure**
+
+13. As the GM, I want to see which row gives treasure, so that I do not try each one.
+14. As the GM, I want the sign on the row that names the treasure, not on the person who holds it, so that the tap is where I look.
+15. As the GM, I want a thing that a person holds to be given from its own row, so that I do not look for the person.
+16. As the GM, I want a thing that a sentence names to show the sign on its word, so that I can give a bottle out of a story.
+17. As the GM, I want to give a thing that nobody holds in the pack, so that the book's words are enough.
+18. As the GM, I want "✓ Given" when all is gone, and Undo to bring the sign back, so that I know where we are.
+19. As the GM, I want to choose how many on each give, so that the second give is like the first.
+20. As the GM, I want Destroy to take the number that I pick, so that a part can burn.
+21. As the GM, I want the worth of one and of all, so that I can answer a player who wants to sell one.
+22. As the GM, I want no price when a lot does not divide, so that the app never tells me a wrong one.
+23. As the GM, I want a thing's details to say "Appearance" and "Properties" and nothing about how it starts, so that they read like a book.
+
+**The GM runs time, moves and encounters**
+
+24. As the GM, I want Next turn in one tap, so that the most common step is quick.
+25. As the GM, I want Move on to show the ways at once, so that I do not tap twice.
+26. As the GM, I want to tap a row of the map's key and read that place ahead, so that I can prepare it.
+27. As the GM, I want to tap a number on the map for the same, so that I do not look it up in the key.
+28. As the GM, I want Relocate party to be the red button there, so that the next step is clear.
+29. As the GM, I want the app to suggest the turns of travel and let me change them, so that lights and checks follow.
+30. As the GM, I want to open eyes while I read ahead, so that the words are ready when the party arrives.
+31. As the GM, I want a way with no time to ask me for the turns, so that the clock does not stand still by accident.
+32. As the GM, I want a way out of the Area to name where it leads, so that it does not seem to lead back.
+33. As the GM, I want the encounter's tile as tall as its words, so that nothing scrolls inside it.
+34. As the GM, I want the Encounter pop-up wide, so that I can read a table.
+35. As the GM, I want to see which encounters of a table were resolved, so that I do not repeat one by mistake.
+36. As the GM, I want ranges written "1–2" in every table, so that they read like dice.
+37. As the GM, I want no hat tile behind Rules, so that each tile does something.
+
+**The GM and the book's rules**
+
+38. As the GM, I want the weather in each way of exploring, so that a storm is a storm on every road.
+39. As the GM of a campaign with no weather rules, I want no weather at all, so that nothing asks me for it.
+40. As the GM, I want to be asked for the weather at a session's start only when the day has none, so that I roll once a day.
+41. As the GM, I want to mark a place outdoors or indoors, so that the right tile shows.
+42. As the GM, I want to pick a special season, so that its own table is rolled.
+43. As the GM, I want both the wind and the weather on water, so that both of the book's rules count.
+44. As the GM, I want to set the waking hour, so that a sleep at noon ends in the evening.
+45. As the GM, I want to be asked which effects end for a bad sleeper, so that the book decides and not the app.
+46. As the GM, I want tiredness to last until a good night where the book says so.
+47. As the GM, I want to be asked about foes who were tricked or captured where the book leaves it to me.
+48. As the GM, I want to type the XP for treasure when the pack gives no figure, so that the rate is ours at the table.
+49. As the GM, I want to type the size of a map's square when no pack gives it, so that light shines the right way.
+50. As the GM, I want each misprint and each gap of a book on a list, so that I decide on each.
+51. As the GM, I want a pack's update to reach every place that I did not edit, so that a repair is not lost.
+52. As the GM, I want an update to keep a line that I reworded, so that my words stay.
+
+**Requests**
+
+53. As the GM, I want to give a person's request from the place's text, so that it becomes something to track.
+54. As the GM, I want to give it to the party or to one character, and to end it, as with any hook.
+55. As a player, I want a request in Quest, under Hooks, with who asked, where and when, so that I can find it again.
+56. As a player, I want the book's words without the GM's asides, so that no secret is spoiled.
+
+**The players' Scene**
+
+57. As a player, I want Weather outside and Light in the dark, so that the tiles say what matters now.
+58. As a player, I want the book's bold and italics in what I am shown.
+59. As the caller, I want to tap a place on the map and suggest it, so that I point at the place we mean.
+60. As a player, I want nothing on my device that I have not found, so that there is no secret to see.
+
+**A player's character**
+
+61. As a player, I want + at the maximum to add a temporary point, so that a blessing counts.
+62. As a player, I want temporary points beside a wound, so that 3 of 5 and 3 temporary is possible.
+63. As a player, I want points from two sources to add up.
+64. As a player, I want Reverse to turn a spell's page without a cast, so that I can read it first.
+65. As a player, I want the log to name the way that I cast.
+66. As a player, I want the spell's symbol on a light that a spell lit, so that I know it from a torch.
+67. As a player, I want a notification to go when I have read it, and its call to stay in Quest.
+68. As a player, I want the book's chance of failure at the cast after a bad night, so that I roll it.
+
+**A new campaign and a new character**
+
+69. As the GM, I want a new campaign to open on inviting players, so that I know what comes first.
+70. As the GM, I want one link for the whole table until I turn it off, so that I send one message.
+71. As the GM, I want the first Scene to ask where and when the campaign starts, so that I can begin.
+72. As a new player, I want to make my character first and land on it, so that I never see an empty Scene.
+73. As a player, I want creation to look like the rest of the app, so that I read one style.
+74. As a player, I want the price in the shop's button, so that I know what the tap costs.
+75. As a player, I want Freeform to look like the setting's printed sheet, so that I can copy my paper.
+76. As a player, I want a class's later powers on the same roll table as the first, so that one list has one look.
+77. As a player on a phone or with a screen reader, I want every one of these things too, so that I am not left out.
+
+## Implementation Decisions
+
+"(Claude)" marks a reading that Francis did not give in words.
+
+### Rules for every part
+
+- **The app makes no rule of its own** (tsr-1, tsr-2). Where a pack is silent it asks the GM or takes nothing. The exceptions that Francis allowed: one hour of study for the whole party (tsr-30), a closed door stops light and marker (tsr-33), a week of 7 days with no calendar (tsr-34), points from two sources add up (tsr-20).
+- **Hidden stays hidden** (hard rule 5). A player's device gets no id of a link, no place that waits, no pin of an unknown place, no worth, no GM's aside. Each leak test is written before its read.
+- **No added request** when the Scene opens. A read that a pop-up needs runs when the pop-up opens.
+- **Undo** takes back the whole act, from the toast and from the log.
+- **A price is the button.** A button that buys with coins shows two coins and the price of the whole count, in the whole app (std-18, twn-64). Its spoken name keeps the thing, the count and the price. Ask keeps its word, because no coin goes at that tap. A thing with no price keeps its word (both Claude).
+- **A built screen goes to Francis as a picture** before its merge, tablet landscape, light and dark. The phone is Claude's.
+
+### BT1. Links in a text (#2355, #2373)
+
+- On the GM's card a name that the pack links is a tap. A place opens its page read ahead, a creature its stat block, a person their sheet, a thing what its box opens, a table its rows, a rule the rule.
+- The link's tap wins; the rest of the row keeps its own. The party never moves by a link.
+- Each such name has the link's line under it, also where the book prints none (tsr-39). It is the app's one Link in text, in the accent, not bold.
+- A link that nothing in the packs answers is plain words. So is a link to a rule that this person may not read: no dead tap and no hint.
+- A rule opens in the pop-up of today, whole, with its book and page. A rule that is off says "Off in this campaign". This holds on each screen that reads links. The disfavour rule keeps its own pop-up.
+- A link in a heading that folds, or in a trap's heading, is plain words, because the heading is the tap. The name that begins a trap's row still opens the trap.
+- A player's card gets no link.
+
+### BT2. The book's marks (#2365, #2366, #2367, #2415)
+
+- **The mark:** `[[mark:<letters>|words]]`, letters b, i, u, each once, in that order. A mark may hold whole links. A link holds no mark, and a mark no mark. The words hold no `]` and no `|`.
+- **Two underlines:** an underline alone points to a detail in the same text and is no tap; it is drawn in ink. A link is a tap, in the accent.
+- Marks stand in rule text, in table rows and in a place's book text. Never in a name, a title, an id or a lead.
+- The screens draw the marks on the GM's card, in rule text, in an entry's notes and on a player's card. The app adds no look that the book lacks: item boxes are not italic by themselves, and a stat line's labels are bold only where the pack marks them.
+- **Readers that keep plain words:** a log line, a toast, a list's one line, names and titles, and the entries that the Player, Pack and Magic tabs read (a later step).
+- **A player's copy** keeps the marks in a shown row and in a place's rules; each link becomes its label. A magic thing's true name stays covered with a mark round it, inside it or across it.
+- **A row with the small arrow** may have a bold lead and a tap. A lead may end as the book prints it: a comma, a colon or nothing. The app then adds no full stop. A pack of today reads as before.
+
+### BT3. Giving treasure (#2356, #2360, #2382, #2383, #2384, #2385)
+
+- **The tap stands on the row that names the treasure** (tsr-14). A point of a list may carry it, for a hoard or an item only.
+- **A held thing** opens its details, with Give at the foot. A magic item that the pack marks in rows opens its own sheet, which has Give already. The order of the look-up: treasure still here, then what a person here holds, then the plain details. If two people hold the same thing, there is no Give.
+- **The sign** (tsr-13): a 1 px silver outline with one soft shine, and the open hand after the last word. On a box it goes round the box. No word moves when it comes. It is no link, no underline and no focus ring.
+- **Which row has it:** a row whose tap can give something now. A fight, a person, a rule and a trap never have it. One function answers "to give", "given" or "neither".
+- **When all is given:** the sign goes and "✓ Given" stands there. Where all was destroyed, or went outside the party, nothing stands there. While the sends are not read, neither shows and the room is kept.
+- **On a word** (tsr-16, tsr-17): the thing must lie in this place's treasure, or be in the hands of a person who is here. A mere mention is a plain link, with Give on its details. After a give, "✓ Given" follows the word and Give stays, because the app does not know how many the text means. A link inside a row that has the sign has none of its own.
+- **The number** (tsr-15): for a stack of two or more, the treasure's own sheet has "How many" with − and +, starting at all that is left, on each give. The foot says "Destroy 3" and "Give 3". Destroy takes that number. Coin and a held thing have no Destroy. One thing alone has no number.
+- **The worth:** "50 herons each, 400 herons in all". A lot's price is divided only where nothing is left over; else "47 of them were worth 1,000 herons". **Printed by:** the hoard's rows and sheet, an encounter's treasure, what a person holds, and the row "How many". The GM's alone.
+- At a place read ahead there is no sign and no Give. A player's card never has either.
+
+Pictures: private notes, `scratch/give-treasure-sign/pictures/`: `choice-*`, `box-*` (21:08 UTC), `number-tablet-*` (21:20), `named-B-tablet-*`, `gloves-tablet-light` (21:22), approved by Francis 2026-12-28.
+
+### BT4. The tiles of the Scene (#2357)
+
+- **The GM's bottom row:** Rules, Next turn, Move on. Next turn passes the step at once. Move on opens the ways at once and keeps the accent. Where the way of exploring has no step: Rules and a wide Move on.
+- On the GM's Scene the word "Travel" goes, and "Move on" takes its place. **Printed by:** the tile, the sheet's spoken name and the step's small line. A player's suggestion sheet has a label "Travel" of its own; nobody ruled on it, so it stays.
+- **Behind Rules:** Region and Adventure alone.
+- **The top tile** (tsr-22; outside a town, the rows with no weather rules are Claude's):
+
+| Campaign | Where the party is | GM | Player |
+|---|---|---|---|
+| with weather rules | outdoors by day | Weather | Weather |
+| with weather rules | outdoors in the dark | Weather | Weather and Light |
+| no weather rules | outdoors by day | nothing | nothing |
+| no weather rules | outdoors in the dark | Light | Light |
+| either | in a dungeon, indoors or underground | Light | Light |
+
+- A player outdoors by day sees no Light tile, also with a light lit (F58; the lit light is Claude's). The Player tab puts it out, and the circle keeps its flame.
+- With weather rules and nothing to show, the tile says "Weather", and its sheet says why. A failed read says that it failed.
+- An adventure place counts as outdoors only after BT10. Until then it shows Light.
+
+### BT5. Encounters (#2358, #2368, #2375)
+
+- The encounter's tile is as tall as its words, and the page scrolls. In Surprise the roll stands over the words, at full width. The Encounter pop-up is wide in both its parts.
+- A table to roll on shows its title, its own line, bold row numbers and the marks of BT2. A creature that the book prints in bold brings its stat block.
+- **A resolved row** is grey and struck through: this campaign ended an encounter of this table and row with Resolve encounter. An Undo of the end takes the mark away. The row stays a tap (Claude). A row picked by hand with no check makes no encounter, so it is never marked.
+- **A range reads "1–2"** in every roll table. **Printed by:** creation's tables, languages and names, kindred tables, the first-powers table, the weather sheet, the place's "Roll…" pop-up and the encounter tables.
+
+### BT6. Details, rules and notes (#2359, #2361, #2363)
+
+- "Appears as" reads "Appearance". **Printed by:** a thing's details, its own sheet, "What players see", the thing's forms and the category's words.
+- One property stands beside "Properties" with no name of its own. Two or more keep their names. "Starts unidentified" is no row; the field still works.
+- A rule whose text has one lead with the rule's own name, and no heading, prints that name once: in Region, on a player's card and in the rule reader.
+- A pack never writes a place's Notes. An Update empties notes that are exactly the old pack's own lines. Notes that the GM touched stay whole. The Update's Undo puts them back.
+
+### BT7. "Hidden here" goes (#2364)
+
+- The button and its pop-up go at every place (mbm-7).
+- **The eye of the book's line that describes the hidden way shows the line and the way,** and hides both. Two lines for one way: the way stays while one of them is shown. If the second step fails, the line stays shown and the error says that the way is not.
+- **The pack field:** a route may carry `rows`, `{ "from": "<row id>", "to": "<row id>" }`, each optional. No pack has it today. Until one has it, the app shows only the secret doors of drawn levels. The changelog says so.
+- A secret door on a level that the app draws keeps Reveal, then stands on the players' map and in their ways (mbm-8).
+- **Any other hidden way that no line names:** the GM tells the players. It never stands in their list, also after they used it (mbm-9).
+- A look of a hazard shown before #2346 joins "Players still see", so that the GM can hide it. The chance of a Search stays in its rule.
+- Each word that sends the GM to "Hidden here" changes, the door's pop-up too.
+
+Pictures: private notes, `scratch/move-by-map/pictures/H1-*`, `H2-*` (Francis, 2026-12-28, 21:31 UTC).
+
+### BT8. Moving by the map (#2362, #2387, #2388, #2389, #2390, #2411)
+
+- **The key** (mbm-1): each row of the GM's map key closes the map and opens that place read ahead. The row of the party's own place only closes the map.
+- **The numbers:** a map entry may carry `pins`, `[{ "locationId", "x", "y" }]`, in percent of the picture. A tap within 44 px of a pin does what its key row does. A drag is no tap. Nothing is drawn. The importer keeps `pins` for the GM alone. The keyboard and a screen reader use the key.
+- **Relocate party** (mbm-2 to mbm-4) is the red button of a page read ahead, and Move on is not red there. It opens "Turns of travel": the suggested turns between − and +, and Relocate party, which moves. ✕ moves nobody. At 0 turns, and with a split party, the party moves at once with no time.
+- **The suggestion:** the time of the way from here, in the way of exploring in force, with its obstacle's extra turns. Else the shortest sum along the ways. No way known, or a stretch with no time: 0. From 0 to 1000.
+- 1 turn or more is the time strip's own move: lights burn, reminders come, the check follows, one Undo.
+- **A way with no time** (tsr-4) opens the same pop-up from Move on, and from the GM's Yes to the caller. Its red button says "Move on". The question on a lock or an obstacle comes first. At 0 turns the clock stands still, but the place's check on each move is raised, because the pack gives that rule. Relocate at 0 raises none.
+- Such a way keeps its name: "climbing, no time given". **Printed by:** the GM's Move on, a player's ways on, and the caller's ask.
+- **Eyes while reading ahead** (mbm-5): the eye of each line works. An open eye there means that players get the words when the party arrives. Before that they get nothing: no word, no count, no sign that something waits. At the arrival the words are copied from the pack as they are then. An Undo of the arrival takes them back. Another group gets nothing of what waits for the first. Pictures, treasure, fights and traps still refuse: "Do this once the party arrives."
+- **The caller** (mbm-6): a ring stands over each place whose way is in that player's own list. A tap opens a pop-up with the name, the way's words and Suggest to GM. An unexplored place is "Unexplored". Two ways: one ring, two rows. No key, and no rings for other players. A tap elsewhere does nothing, the same everywhere.
+- **A way out of the Area** says where it leads: "0. Landing – walking, 1 hour, to the Salt Moor". A player reads that name only where the player's reads already send it; else today's words stay.
+
+Pictures: private notes, `scratch/move-by-map/pictures/R1-*`, `R2-*`, `C1-*`, `C2-*` (Francis, 2026-12-28, 21:31 UTC).
+
+### BT9. A person's request is a hook (#2417, #2418)
+
+- What the book itself writes as a request is an entry of `adventureHooks` (raq-1, raq-6). No new field. A want, a fear or a claim is none.
+- `text`: the book's words, less the asides for the GM and the page references. `suits`: the GM's line, never sent. `name`: the person's name as players may read it, and the book's label ("Odo Marsh: Requests"); where the name is the GM's and players have no other, the label alone (raq-4, raq-5). An absent `pays` is no fault.
+- On the GM's card the book's label is a link, and the stabbed note stands after the last word. The tap opens the built pop-up that asks who hears it. After it is told, "✓ Given" stands in the note's place and the link stays (raq-2, raq-3).
+- Read ahead: no note, and the tap says why not.
+- A place outside a settlement shows "Calls to adventure" only for hooks that its own text does not link (raq-7).
+- Send, Quest, Archive and End work as for any hook. No player's screen changes.
+
+Pictures: private notes, `scratch/requests-as-quests/pictures/q1-quest-*` (part A, 21:47 UTC), `q2-gm-*` (21:53), approved by Francis 2026-12-28.
+
+### BT10. Weather (#2416, #2431, #2432)
+
+- **Only a campaign with weather rules has weather** (tsr-9): an active pack holds a weather block, or a way of exploring with its own. Any other campaign has no tile, no line and no question.
+- **Any active pack** may give it. A rules set that extends another joins its base: seasons and special seasons by id, `weather` field by field. So the homebrew pack's copied tables work (tsr-23). The last pack in the campaign's order wins. A mode's own block still wins. The app and the database give the same answer.
+- **One day has one weather,** in every way of exploring (tsr-8). Outdoors shows it, an adventure place too. Indoors and underground shows Light (tsr-12).
+- **Outdoors:** the pack says it with one optional field; the GM's own mark wins and an Update keeps it (tsr-24). With no mark, an adventure place shows Light.
+- **When the app asks:** at a new day, and at a session's start when the day has no weather. The second roll at each session's start goes (tsr-10, tsr-11).
+- **On water** the wind and the weather are both rolled (tsr-26).
+- **An effect with no number in the rule set** is the book's words, and the GM decides (tsr-25).
+- **A special season:** the GM picks one on the weather card and ends it. Its table is rolled, and the pack's words on its start stand beside it. The app starts none (tsr-27).
+- **Read by:** the Weather tile and sheet for the GM and players, the travel view, the day's question, and the weather functions of the database. The town's reader is #2421, in the town's loop.
+- **"Until dusk" and "Until dawn"** use the hours of the town's #2271: the GM's, else the pack's, else 06:00 and 18:00. Daylight and darkness do not change.
+
+### BT11. Nights (#2424, #2425, #2426)
+
+- **The waking hour** (tsr-28): the GM sets it at "Until morning". 8 hours are filled in, and the hour of study when a caster is there. A night may end before dawn. **Read by:** the time strip and the players' Rest sheet, which shows the length and cannot set it. Lights and timed effects follow the clock.
+- **A condition from a bad night** (tsr-29) ends at that character's next good night. Bad nights add up where the pack marks the condition so. One that the GM put on by hand is not taken off.
+- **For a bad sleeper** the GM is asked, for each other effect "until rest", if it ends or stays. Nothing is picked before. For a good sleeper they end, as today. One Undo takes the night back.
+- **The chance that a spell fails:** the pack says the chance, its words, and what gives it (a bad night, a watch). Only then can the GM mark who stood watch. That character's cast shows the words until the next good night. The table rolls; the app rolls nothing and takes no spell. A watch still does not break the night.
+
+### BT12. XP and the size of a square (#2427, #2428, #2429)
+
+- **Foes who were not killed** (tsr-31): the pack says for each kind (killed, fled, surrendered, captured, tricked, scared away) "yes" or "the GM decides". The XP step asks only about the second kind, with nothing picked. With no such field: as today, all count and the GM can change the number. **Read by:** Resolve encounter, the running encounter's card and the party's XP.
+- **Treasure** (tsr-32): where the pack gives no figure, the GM types it when the switch goes on. Nothing is filled in. With the switch on and no figure, treasure gives no XP and the GM is asked where it would count. XP given before does not change.
+- **A square** (tsr-34): a map file with no size waits until the GM types the feet. Maps from before keep 5 ft until the GM changes them. **Read by:** the light's reach, the fog, the marker's walk and the map's words, for the GM and players.
+
+### BT13. Hit points and spells (#2370, #2371, #2380, #2386, #2430)
+
+- **Temporary hit points** (tsr-18, tsr-19): + at the maximum adds one; below it, + heals. − takes temporary points first. The pop-up has a line "Temporary" with its own − and +. A typed number above the maximum becomes the maximum and temporary points. Points by hand stay until used or set to 0.
+- **Two sources add up** (tsr-20). The coordinator's reading, told to Francis on 28 December: 3 by hand and 4 from an ability give 7; all go when the newest ability ends; the same ability again replaces only its own points. This replaces the second sentence of tsr-20, and point 6 of #2380 as first written. A hit takes the newest source first (Claude). An amount stored before this counts as one source.
+- The pop-up of an ability then says that its roll is added. Those words are new, so Francis sees them in the built picture.
+- **"Temporary" replaces "bonus"** for hit points only. **Printed by:** the tile, the party's circle, the end card, the toast, the log and its table of records, the ability's button and pop-up, the Counts line, the character's summary and sheet, the errors and the spoken names.
+- **Reverse and Cast** stand at the foot of a spell that can be cast both ways. Reverse turns the page and does nothing else. Cast casts the way that shows. It opens at the spell's own way. Reverse gets a sign of its own, not Undo's arrow (tsr-38).
+- **The log** names the way that was cast. A line from before stays as stored. A reader without the spell's name reads no word of the way.
+- A light that a spell lit has the spell's symbol before its name, lit or ended.
+
+Pictures: private notes, `scratch/temporary-hit-points/pictures/` (Francis, 2026-12-28, 20:43 UTC).
+
+### BT14. Notifications (#2372)
+
+- The menu lists only what waits. "Got it" and ✕ put away for good.
+- A row that opens something opens it. Closing it, by ✕, Escape or a tap outside, puts it away. A row that opens nothing goes at the tap. Each has a toast with Undo.
+- A call or a rumour is found again in the Quest sheet. No Quest row stands in the menu (tsr-21).
+- In the GM's view of a player, nothing is put away. A refused tap brings the row back and says why.
+
+### BT15. A new campaign (#2374, #2378, #2381)
+
+- After "Create campaign" the GM lands on Players with the invite form open. Every later opening is the Scene.
+- **One link** lets each player who opens it join, until the GM taps "Deactivate link" or 14 days pass. Undo opens it again. Players who joined stay in. The limit on wrong codes stays. An invite that is open when this goes live also serves many.
+- **The first Scene** of a campaign that never started an expedition is one card: "Where does the campaign start?" and "When?". The date and the time are both set under "When?" (Francis, 22:12 UTC). Start starts the session there; the GM may start with no place. The place stays on the GM's device until Start.
+- "Go to the Scene ›" stands on Players while there are none, and "Invite a player ›" in the empty marching order.
+- A player with no approved character sees their characters and "Create your character", never the Scene. With one, they land on the Player tab.
+
+Pictures: the project's files, `new-campaign-invites/first-scene-drawing.png` (20:54 UTC), `one-link-panel-drawing.png` (20:58), approved by Francis 2026-12-28.
+
+### BT16. Character creation and level up (#2376, #2377, #2379, #2396 to #2404)
+
+Page 106 draws each step; crs-1 to crs-15 rule it.
+
+- **Every step:** raised tiles, two columns on a tablet, one on a phone or beside an open entry. The rules text is 16 px and as wide as its table. The Pick button of a row, the foot, and the move on after a pick stay (crs-12).
+- **Scores** stand three and three. **Who they are:** the fields stand side by side where they fit. **Gear:** the load stands beside the starting coin.
+- **The shop's button** is two coins and the price. The form for a thing with a count shows the price of the whole count.
+- **Take it** on a table's sheet has the tick; so have Take it and Take these under Gear.
+- **The review:** one page for player and GM, in the order of the steps.
+- **Freeform** takes the groups, the order and the places of the pack's `printed.boxes`. Only the boxes that the page asks for show. The rest stand last, under "Not on the sheet". It asks for Kindred and Class. With no printed sheet, the groups are those of the sheet layout.
+- **The warning** at a step's foot uses the step's own word, and its sign comes only after a tap on Next.
+- **A class's later powers** are the class's own roll table again, with the level in its heading, in creation and at level up. A power that the character has is refused: "Already yours: roll again". A class that chooses keeps the rows with Pick.
+- The first ticket cuts the creation style sheet into one file for each step, with no change of the look, in a commit of its own.
+
+### BT17. Packs, their updates and the lights (#2392, #2393, #2395, #2410, #2414, #2419, #2423)
+
+- **An Update** follows the pack at each place where the only difference is a line that players were shown, or a line that the place never got. A shown line keeps its row, its words and its state. A line that the GM reworded stays, and the rest is updated (tsr-37). A line that the GM removed does not come back. A place that the GM edited in another way stays whole.
+- **The pack creation skill** lists each misprint and each gap of the book, with its page, and corrects or fills none by itself. The owner decides (tsr-6). An obstacle, a time, an approval, a chance or a "once only" with no line of the book is an Important finding of the reviewer.
+- **The pack work** is done on Francis's PC, never in this repository. Our obstacles and estimated times go out of the packs (tsr-3); the times go only when a way with no time asks the GM (BT8). The 31 approved corrections stay (tsr-7). No import of the adventure pack on the main project before #2423 is live (tsr-35). The four lines that two campaigns lost stay lost (tsr-36).
+- **The Scene's lights** come in one fixed order, so that two reads of one state are equal.
+
+### Pack fields, new or read in a new way
+
+| Field | Part | Shape |
+|---|---|---|
+| marks in a text | BT2 | `[[mark:bu\|old man]]` |
+| the small arrow on a lead or a paragraph; a lead's own end mark | BT2 | named at the build |
+| `tap` on a `list`, for `hoard` and `item` | BT3 | as on the other rows |
+| `rows` on a route | BT7 | `{ "from", "to" }` |
+| `pins` on a map | BT8 | `[{ "locationId", "x", "y" }]` |
+| a way with a name and no value | BT8 | `{ "by": "climb", "name": "Climbing" }` |
+| a request as a hook | BT9 | `adventureHooks`, as today |
+| a place outdoors | BT10 | named at the build, after the look for a field that means it |
+| the chance that a spell fails | BT11 | named at the build |
+| which foes count | BT12 | named at the build, beside `xp.sources` |
+
+Each is optional, and a pack without it reads as today. Each goes into `docs/07-content-packs.md`, the checker, and the skill's role file, reviewer list and team file, together.
+
+### The database
+
+The date part of each stamp is 20270102. The coordinator gives the stamps. No two tickets that replace one function run at once.
+
+| Stamp | Ticket | What it does |
+|---|---|---|
+| 000110 | #2367 | the marks in a player's copy |
+| 000120 | #2378 | replaces `public.redeem_invite` |
+| 000130 | #2386 | one more argument, last and false by default, on `public.cast_spell` |
+| 000140 | #2388 | a new table of the lines that wait, the GM's alone; replaces `private.put_place_rows_aside` |
+| 000150 | #2390 | a new read, the rings of the caller's map |
+| 000160 | #2411 | replaces `private.route_ways` |
+| 000190 | #2414 | replaces `private.scene_part_lights` |
+| 000200 | #2416 | replaces `private.weather_every` |
+| 000220 | #2425 | replaces `private.apply_rest_flow` and `public.end_night` |
+| 000230 | #2426, likely | builds on #2425's `public.end_night` |
+| 000240 | #2432, if needed | the GM's outdoors mark and the picked season |
+
+- **The main database goes first,** then the merge, for #2378 and #2386, and for `text-marks`.
+- The town's #2274 may replace `private.apply_rest_flow` too, and its #2421 the weather functions. They never run beside #2425, #2416 or #2432.
+
+### What is built (28 December 2026, 22:30 UTC)
+
+Nothing of this loop is live. "Built" means pushed on its branch; it is not reviewed.
+
+| Ticket | Branch | Where |
+|---|---|---|
+| #2355 | `scene-repairs-2355` | `src/app/bookLinkTaps.ts`, `src/ui/LinkedWords.tsx` |
+| #2356 | `scene-repairs-2356` | `src/app/bookItemTap.tsx`, `src/app/BookDetail.tsx` |
+| #2365 | `text-marks` | `textRuns` in `src/modules/library/linkMarks.ts` |
+| #2367 | `scene-2367-marks-for-players` | the migration 000110 |
+| #2370, #2371 | `scene-repairs` | `src/app/SpellSheet.tsx`, `src/app/LightSection.tsx` |
+| #2372, #2373 | `scene-2372-notifications-go` | `src/app/PlayersNotices.tsx`, `src/app/placeLinesAtHand.ts` |
+| #2374, #2381 | `scene-2381-first-scene` (its date row changes still) | `src/app/FirstScene.tsx`, `src/app/GmCampaign.tsx` |
+| #2376, #2377, #2379 | `scene-repairs` | `src/ui/creation.css`, `src/app/firstSpellsPicker.tsx` |
+| #2378 | `scene-2378-one-link` | the migration 000120 |
+| #2382 | `scene-2382-list-tap` | `tapsOn` in `src/modules/expedition/bookRows.ts` |
+| #2386 | `scene-2386-log-cast-way` | the migration 000130 |
+| #2395, #2410 | `scene-2410-no-added-rules` | `.claude/skills/pack-creation/` |
+
+## What goes
+
+**The "What goes" list of BT16** is on page 106, under each picture. Francis approved each picture with its list on 28 December.
+
+| Page | Goes | Moves | Francis |
+|---|---|---|---|
+| 106-1, steps with a list | nothing | tablet: "Step N" to the right end of the scores line; "Help me choose" to the right end of the step's line | 20:52 |
+| 106-2a, 106-2b, Scores | nothing; the prime score loses its dark edge and the box round "Prime", the experience table its box | nothing | 20:55 |
+| 106-3, Who they are | the heading "Who they are" inside the step, where a group has the step's name; "(optional)" after "Add a portrait" | the portrait beside "Roll for a name"; hit points right of the starting level; the backstory right of the first own field | 20:59 |
+| 106-4a, Gear | nothing; the heading "Starting coin" becomes the tile's small name | the load, "Undo last" and "Last taken" to a tile right of the coin | 21:07 |
+| 106-4b, the shop | the word "Buy" and the price under a row; the link to the campaign; the Log's button | "to spend" right of the search; "‹ Gear" becomes "Back"; the groups in two columns. The ⋯ menu of the steps comes | 21:17 |
+| 106-4c, Details | the die alone beside the info icon under Body; the second roll line where the table's tile says its die | the info icon beside "Body" | 21:18 |
+| 106-5, the review | "From your class" under each spell (the source stands once under its line); the commas between languages | the tiles in two columns, in the order of the steps | 21:21 |
+| 106-6a, Freeform | "New character in …"; the Log's button; the link to the campaign; "(optional)"; the group headings of the layout | the fields, to the places of the printed sheet. Kindred and Class come | 21:25 |
+| 106-6b, the first page | "New character in …"; the Log's button; the link to the campaign; the underlined Back at the foot | Back to the top left; the title's question under the title | 21:26 |
+| 106-7, level up | the Pick buttons, for a class with a roll table | nothing | 21:41 |
+
+What page 106 lists under "Not drawn" keeps its words and controls.
+
+**BT13, hit points.** From the approved drawing (private notes, `scratch/temporary-hit-points/STATUS.md`; Francis, 20:43 UTC):
+
+| Today | Then |
+|---|---|
+| + at the maximum says why it stops | goes: it adds a temporary point |
+| A typed number above the maximum, "over max" | goes: the part above becomes temporary |
+| "+4 bonus stays as it is." in the pop-up | goes: the line "Temporary" shows them |
+| The word "bonus" for hit points | becomes "temporary" |
+| Type a value, Cancel, Set, Set max, Undo, an ability's source and end, − at 0 says why | stay |
+
+Hit points stored above the maximum before this keep the words "over max" until a tap or Set changes them (Claude).
+
+**BT3 and BT9: nothing goes.** In BT3 one thing changes: Destroy takes the number picked, not always all that is left (Francis, 21:20 UTC). BT9: raq, "What goes: nothing."
+
+**Owed: BT4, BT7, BT14 and BT15's first Scene.** Their rulings files hold no "What goes" list, and this step does not make one up (#2290). The list is being made from the running screen, in the private notes, `scratch/big-test-repairs/WHAT-GOES.md`. It is copied here when Francis has answered each line that goes or moves. One line has no answer yet: "Wren searched here on turn 4" goes with "Hidden here", and then stands only in the log.
+
+## Owed before a ticket starts
+
+1. **The "What goes" lists** named above. #2364 is not built before its list is answered. #2357, #2372 and #2381 are in work or built: they do not merge into `main` before theirs is.
+2. **What the packs in use hold today** (#2293): the field names, the ids and the shapes, by neutral pack id, from a session on the PC. In the private notes, `scratch/big-test-repairs/pack-fields-2026-12-28.md`. This spec then names each shape that the app must read, with invented examples. It gates the pack-reading part of #2403, #2411, #2416, #2425, #2426, #2427 and #2432.
+
+## Testing Decisions
+
+A good test states a rule that a person can see, or a rule that the database must hold. It does not test how a function is built. Its purpose is written first, as a plain sentence. Every example is invented.
+
+**The seams** are the four that Francis agreed on for the town. No new seam. **⚑ Asked for this loop on 28 December; the answer is not in yet.**
+
+1. **The pack reader and the checker** (Vitest). Each new field, its absence and each bad shape; a pack with none of them reads as before. The weather's join to its base; the suggested turns; the groups of Freeform; the worth of a lot. Prior art: `bookRows.test.ts`, `pack-rule-text.mjs`' tests.
+2. **The commands and the database** (`permissionCases.ts`, the shared scenarios on the stand-in and on a local database, `supabase/tests/`). **The leak tests come first:**
+   - no id of a link and no true name, with a mark round, inside and across it (BT2)
+   - lines that wait: each player's read is the same with some waiting and with none (BT8)
+   - the caller's rings: a hidden way, a hidden place, another group's ways and a map not shown give no row (BT8)
+   - a hidden way that no line names, also after a move along it (BT7)
+   - a hook's `suits`, and a giver's hidden name (BT9)
+   - no pin, no worth, no weather table and no reason for a mark in a player's read
+   - who slept badly (BT11)
+
+   Then: one Undo for each act; two taps at once; two players on one link at the same moment; two Updates in a row (BT17); a night that adds a condition, and one that ends it. Prior art: `link-marks-player-reads.test.ts`, `dec-9-scene-hidden.test.ts`, `hiddenCanaryScene.ts`.
+3. **The drawn screens** (Testing Library). Which tap wins; the sign, "✓ Given" and Undo; each row of BT4's table for the GM and for a player; Relocate with 0 and with 3 turns; Reverse twice, then Cast; the menu after ✕; the first Scene. Prior art: `placeBook.test.tsx`, `personSheet.test.tsx`, `spellSheet.test.tsx`.
+4. **The browser suite** (`tests/layout/`). Tablet landscape and 375 px, light and dark: no overflow, 44 px targets, long names, 0 and 999, a table of 20 rows, a map fitted and zoomed. No word moves when a sign comes late. Prior art: `bookRows.spec.ts`, `gmPlaceBook.spec.ts`. The new focus or touch behaviour runs in WebKit too.
+
+**Speed.** The request counts of the Scene, the Player tab and the books do not rise. `scene_for_players` on the large sample takes no longer with marks than without.
+
+## Out of Scope
+
+- An obstacle that the GM adds by hand: later, with the GM toolkit (#2412, tsr-5).
+- A Quest row in Notifications: refused (tsr-21).
+- The shared parts, with the range buttons of a long table (F62): PR 2319 and `shared-parts-2026-12-27.md`.
+- The town (#2238), with its weather (#2421) and its hours of dawn and dusk (#2271).
+- The marks in the entries that the Player, Pack and Magic tabs read on a player's device.
+- A way to take a player out of a campaign.
+- Showing in the log of today which old casts were reversed: the way was not kept.
+- F48 (withdrawn), F49 and F50 (questions, answered).
+
+## Open places
+
+**No drawing yet; Francis approves it before the screen is built.** The rule and its tests may start before.
+
+| Ticket | What is not drawn |
+|---|---|
+| #2424 | the waking hour |
+| #2425 | the question about each effect of a bad sleeper |
+| #2426 | who stood watch; the words at the cast |
+| #2427 | the question in the XP step |
+| #2428 | the figure beside the switch; the question for it |
+| #2429 | the question for a square's size; its change later |
+| #2430 | the sign for Reverse |
+| #2432 | the special season; the outdoors mark |
+
+- **On water** the tile and sheet may have no place for two results (#2416). Then the builder stops before the screen and asks for a drawing.
+- **A kit with a price** in creation: its button says "Pick" today. Whether it shows the price is a question for Francis.
+
+## Further Notes
+
+### Which finding stands where
+
+| Part | Findings |
+|---|---|
+| BT1 | F7, F17, F20, F25, F31, F32, F55 |
+| BT2 | F2, F6, F8, F9, F10, F16, F33 |
+| BT3 | F18, F30, F34, F35, F37, F38, F43, F44 |
+| BT4 | F4, F5, F14, F58, F59 |
+| BT5 | F11, F12, F13, F21, F24, F61 |
+| BT6 | F15, F26, F27, F29, F47 |
+| BT7 | F1, F3 |
+| BT8 | F19, F41, F42, F45 |
+| BT9 | F39 |
+| BT10 | F14, F58 |
+| BT11, BT12 | none: from Francis's answers of 28 December, 22:03 UTC |
+| BT13 | F51, F52, F53, F54 |
+| BT14 | F57 |
+| BT15 | F60, F66, F67 |
+| BT16 | F63, F64, F65 |
+| BT17 | F22, F23, F28, F36, F40, F46 (the pack), and the tickets that came of them |
+| no work here | F48, F49, F50, F56, F62 |
+
+### Order
+
+1. `scene-repairs`: #2355 to #2363, #2370 to #2377, #2379, #2381, then #2384 and #2364. It goes to `main` first.
+2. `text-marks`: #2365, #2382, #2366, #2367, #2395, #2410. Its database part goes to the main project before its merge.
+3. After PR 2319 is on `main`: #2368, #2380; then #2387, #2411, #2389, #2390, one after the other. #2388 after #2364.
+4. #2383, then #2385, then #2417 and #2415. None of them runs beside #2366 or #2388.
+5. Creation: #2396, then #2397 to #2402 one after the other. #2403 also waits for the pack part of PR 2088. #2404 waits for #2379.
+6. #2416 after #2357, then #2432. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop.
+7. The packs, on the PC: the marks and links after BT2 is live, the taps on lists after #2382, `rows`, `pins` and the end of the estimated times after #2364, #2389 and #2411.
+
+The coordinator decides which branch takes what is not in the first two. The state of each ticket: private notes, `scratch/big-test-repairs/PLAN.md`.
+
+### Fragile
+
+- Until the packs have `rows` and `pins`, a hidden way outside a drawn level cannot be shown to players, and a map's numbers are no taps.
+- The sign, "✓ Given" and the note of a request rest on the read of the sends. A late read must move no word.
+- Three clocks of one night (sleep, study, lights) follow one number that the GM types.
+- Many tickets change the GM's place page. Two at once make rework.
+- The app and the database each join the weather of packs. One shared test holds them together.
+- A night that starts in the evening may now end before dawn. A table would notice it. Francis sees it with the drawing of #2424.
+
+### Readings of Claude that a table would notice
+
+Francis can change each one at the check after the review: a resolved row can still be picked; the page read ahead asks for no turns with a split party; a player outdoors by day sees no Light tile with a lit light; a hit takes the newest temporary points first; the shop's Ask keeps its word.
