@@ -1,0 +1,14 @@
+// What a link in a place's book text opens (#2355): given round the GM's card by BookRows, read by its words and its
+// tables' cells (LinkedWords.tsx). Where nobody gives it (a player's card, a trap's pop-up) no name is a tap.
+import { createContext } from 'react';
+import type { BookFoe } from '../modules/expedition/bookRows.ts';
+import type { LinkMark } from '../modules/library/linkMarks.ts';
+
+export interface BookLinks {
+  /** Whether the campaign's packs have what it names, and the app can open it; its words alone are drawn where not. */
+  canOpen: (link: LinkMark) => boolean;
+  /** `at` the link tapped; `box` whom the danger box it stands in meets (none: not in one). */
+  onOpen: (link: LinkMark, at: Element, box: readonly BookFoe<unknown>[]) => void;
+}
+
+export const BookLinksContext = createContext<BookLinks | null>(null);

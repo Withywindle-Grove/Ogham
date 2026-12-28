@@ -1,7 +1,9 @@
 // A table of a place's book text (06, Components, "Book rows"), as BookRows.tsx draws it among the rows and in a box.
 import type { ReactNode } from 'react';
 import type { BookCardTable } from '../modules/expedition/bookCard.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import { DiceWords } from './dice.tsx';
+import { LinkedWords } from './LinkedWords.tsx';
 import './BookRows.css';
 
 /**
@@ -43,9 +45,11 @@ export function BookRowsTable({ table, eye, tap, stop = false }: { table: BookCa
         {rows.map(({ at, cells }) => (
           <tr key={at}>
             {cells.map((cell, i) => (
-              <td key={i}>{cell}</td>
+              <td key={i}>
+                <LinkedWords>{cell}</LinkedWords>
+              </td>
             ))}
-            {eye && <td className="book-rows__table-eye">{eye(at, `${title}, ${cells.join(', ')}`)}</td>}
+            {eye && <td className="book-rows__table-eye">{eye(at, `${title}, ${cells.map(plainLinks).join(', ')}`)}</td>}
           </tr>
         ))}
       </tbody>
