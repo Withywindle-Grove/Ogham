@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-28 from the `/to-spec` step (Francis typed it, 22:25 UTC). No interview: each line was ruled on 28 December, or is marked "(Claude)". Two inputs are owed: "Owed before a ticket starts"
+status: written 2026-12-28 from the `/to-spec` step (Francis typed it, 22:25 UTC). No interview: each line was ruled on 28 December, or is marked "(Claude)". One input is owed: "Owed before a ticket starts"
 loop: the feedback loop of 28 December 2026, findings F1 to F67 of the big test of the live app
 parent: #2369
 rulings: `docs/design/rulings/scene-test-rulings-2026-12-28.md` (tsr-1 to tsr-39), `move-by-map-2026-12-28.md` (mbm-1 to mbm-9), `character-creation-2026-12-28.md` (crs-1 to crs-15), `requests-as-quests-2026-12-28.md` (raq-1 to raq-7). Of the town, on the branch `town`: twn-53, twn-59, twn-64
@@ -200,7 +200,7 @@ Pictures: private notes, `scratch/give-treasure-sign/pictures/`: `choice-*`, `bo
 
 - A player outdoors by day sees no Light tile, also with a light lit (F58; the lit light is Claude's). The Player tab puts it out, and the circle keeps its flame.
 - With weather rules and nothing to show, the tile says "Weather", and its sheet says why. A failed read says that it failed.
-- An adventure place counts as outdoors only after BT10. Until then it shows Light.
+- Until BT10 is in, "outdoors" means each way of exploring but a Dungeon. So a place played as a Dungeon shows Light, also under the open sky.
 
 ### BT5. Encounters (#2358, #2368, #2375)
 
@@ -236,6 +236,7 @@ Pictures: private notes, `scratch/move-by-map/pictures/H1-*`, `H2-*` (Francis, 2
 - **The suggestion:** the time of the way from here, in the way of exploring in force, with its obstacle's extra turns. Else the shortest sum along the ways. No way known, or a stretch with no time: 0. From 0 to 1000.
 - 1 turn or more is the time strip's own move: lights burn, reminders come, the check follows, one Undo.
 - **A way with no time** (tsr-4) opens the same pop-up from Move on, and from the GM's Yes to the caller. Its red button says "Move on". The question on a lock or an obstacle comes first. At 0 turns the clock stands still, but the place's check on each move is raised, because the pack gives that rule. Relocate at 0 raises none.
+- A `travel` of 0 is a time that the pack gives: one tap moves the party and the clock stands still (Claude).
 - Such a way keeps its name: "climbing, no time given". **Printed by:** the GM's Move on, a player's ways on, and the caller's ask.
 - **Eyes while reading ahead** (mbm-5): the eye of each line works. An open eye there means that players get the words when the party arrives. Before that they get nothing: no word, no count, no sign that something waits. At the arrival the words are copied from the pack as they are then. An Undo of the arrival takes them back. Another group gets nothing of what waits for the first. Pictures, treasure, fights and traps still refuse: "Do this once the party arrives."
 - **The caller** (mbm-6): a ring stands over each place whose way is in that player's own list. A tap opens a pop-up with the name, the way's words and Suggest to GM. An unexplored place is "Unexplored". Two ways: one ring, two rows. No key, and no rings for other players. A tap elsewhere does nothing, the same everywhere.
@@ -259,7 +260,7 @@ Pictures: private notes, `scratch/requests-as-quests/pictures/q1-quest-*` (part 
 - **Only a campaign with weather rules has weather** (tsr-9): an active pack holds a weather block, or a way of exploring with its own. Any other campaign has no tile, no line and no question.
 - **Any active pack** may give it. A rules set that extends another joins its base: seasons and special seasons by id, `weather` field by field. So the homebrew pack's copied tables work (tsr-23). The last pack in the campaign's order wins. A mode's own block still wins. The app and the database give the same answer.
 - **One day has one weather,** in every way of exploring (tsr-8). Outdoors shows it, an adventure place too. Indoors and underground shows Light (tsr-12).
-- **Outdoors:** the pack says it with one optional field; the GM's own mark wins and an Update keeps it (tsr-24). With no mark, an adventure place shows Light.
+- **Outdoors:** the pack says it with one optional field; the GM's own mark wins and an Update keeps it (tsr-24). With no mark: Light where the place is played as a Dungeon, else Weather, as BT4 has it. No field of today means it: `exploration: "wilderness"` stands over houses too, and so does `terrain`.
 - **When the app asks:** at a new day, and at a session's start when the day has no weather. The second roll at each session's start goes (tsr-10, tsr-11).
 - **On water** the wind and the weather are both rolled (tsr-26).
 - **An effect with no number in the rule set** is the book's words, and the GM decides (tsr-25).
@@ -273,6 +274,7 @@ Pictures: private notes, `scratch/requests-as-quests/pictures/q1-quest-*` (part 
 - **A condition from a bad night** (tsr-29) ends at that character's next good night. Bad nights add up where the pack marks the condition so. One that the GM put on by hand is not taken off.
 - **For a bad sleeper** the GM is asked, for each other effect "until rest", if it ends or stays. Nothing is picked before. For a good sleeper they end, as today. One Undo takes the night back.
 - **The chance that a spell fails:** the pack says the chance, its words, and what gives it (a bad night, a watch). Only then can the GM mark who stood watch. That character's cast shows the words until the next good night. The table rolls; the app rolls nothing and takes no spell. A watch still does not break the night.
+- **Pack work of its own, on the PC (#2426):** the setting pack `fae-woodland` holds the chance as words in a condition that `onBadRest` names. It lacks `newSpellsOnBadRest`, so a bad night gives no spells back today, and a watch stands only as words in a note. The pack needs that field and the new one. The app's part alone changes nothing at the table.
 
 ### BT12. XP and the size of a square (#2427, #2428, #2429)
 
@@ -341,11 +343,31 @@ Page 106 draws each step; crs-1 to crs-15 rule it.
 | `pins` on a map | BT8 | `[{ "locationId", "x", "y" }]` |
 | a way with a name and no value | BT8 | `{ "by": "climb", "name": "Climbing" }` |
 | a request as a hook | BT9 | `adventureHooks`, as today |
-| a place outdoors | BT10 | named at the build, after the look for a field that means it |
+| a place outdoors | BT10 | new; named at the build |
 | the chance that a spell fails | BT11 | named at the build |
 | which foes count | BT12 | named at the build, beside `xp.sources` |
 
 Each is optional, and a pack without it reads as today. Each goes into `docs/07-content-packs.md`, the checker, and the skill's role file, reviewer list and team file, together.
+
+### Shapes that the packs in use hold today
+
+Read on Francis's PC, 28 December (#2293); the full list: private notes, `scratch/big-test-repairs/pack-fields-2026-12-28.md`. The examples are invented. The app must read each of these.
+
+| Field | Shapes in use | For |
+|---|---|---|
+| `seasons` | `[{ "id": "thaw", "name": "Thaw" }]` | BT10 |
+| `specialSeasons` | `{ id, name, source, start, … }` with exactly one of `weatherFrom` (a season's id) and `weatherTableId`. `start` is `{ text, chance: { die, on: [1] }, length, when? }`; `length` has a `value` or a `roll`, in days. Optional: `encounterSwap`, `effects` (words) | BT10 |
+| `weather` | `{ rollEvery: { value: 1, unit: "day" }, tables: { "thaw": "<table id>" }, tags: { "wet": { name, note? } }, source }`, on a rules set, and under `byOption` with `note` and sometimes `budget`. `tables` may name special seasons too | BT10 |
+| the same in a rules set that has no `exploration` and extends another | the homebrew pack | BT10 |
+| a mode's own weather | in no pack; the rule for it stays | BT10 |
+| `onBadRest` | `[{ "condition": "<id>" }]`, one or more, on the sleep step of more than one mode | BT11 |
+| `newSpellsOnBadRest` | in no pack | BT11 |
+| `stacks` | `true` or absent, sometimes with `maxStacks`. A condition of a bad night may have none: then it does not add up | BT11 |
+| `xp.sources` | `[{ id, name, note }]` with `foes` and `treasure`; or no `sources`, or no `xp` | BT12 |
+| `travel` | one amount `{ value: 1, unit: "turn" }`; the same with **0**; a list `[{ by, name, value, unit }]` of 1 or 2 ways; or **no `travel` at all**, on each route of the setting pack. A way with a name and no value is in no pack yet | BT8 |
+| `barrier` | `{ name, extraTurns, note }`, with or without `needsApproval` and `through`; or with no `extraTurns` | BT8 |
+| `locked` | `{ keyItemId, note }`, either one alone, or **`{}`** | BT8 |
+| `printed.boxes` | always `page` and `box`. `show` is a word, a path (`"scores.STR"`), a list, or absent (a box with a `mark`). `size` may be a decimal or absent. `loadBy` is a word or a list | BT16 |
 
 ### The database
 
@@ -424,14 +446,15 @@ Hit points stored above the maximum before this keep the words "over max" until 
 
 ## Owed before a ticket starts
 
-1. **The "What goes" lists** named above. #2364 is not built before its list is answered. #2357, #2372 and #2381 are in work or built: they do not merge into `main` before theirs is.
-2. **What the packs in use hold today** (#2293): the field names, the ids and the shapes, by neutral pack id, from a session on the PC. In the private notes, `scratch/big-test-repairs/pack-fields-2026-12-28.md`. This spec then names each shape that the app must read, with invented examples. It gates the pack-reading part of #2403, #2411, #2416, #2425, #2426, #2427 and #2432.
+**The "What goes" lists** named above. #2364 is not built before its list is answered. #2357, #2372 and #2381 are in work or built: they do not merge into `main` before theirs is.
+
+The other input, what the packs in use hold (#2293), is in: "Shapes that the packs in use hold today".
 
 ## Testing Decisions
 
 A good test states a rule that a person can see, or a rule that the database must hold. It does not test how a function is built. Its purpose is written first, as a plain sentence. Every example is invented.
 
-**The seams** are the four that Francis agreed on for the town. No new seam. **⚑ Asked for this loop on 28 December; the answer is not in yet.**
+**The seams** are the four that Francis agreed on for the town. No new seam (Francis, card, 2026-12-28, 22:30 UTC).
 
 1. **The pack reader and the checker** (Vitest). Each new field, its absence and each bad shape; a pack with none of them reads as before. The weather's join to its base; the suggested turns; the groups of Freeform; the worth of a lot. Prior art: `bookRows.test.ts`, `pack-rule-text.mjs`' tests.
 2. **The commands and the database** (`permissionCases.ts`, the shared scenarios on the stand-in and on a local database, `supabase/tests/`). **The leak tests come first:**
@@ -510,7 +533,7 @@ A good test states a rule that a person can see, or a rule that the database mus
 4. #2383, then #2385, then #2417 and #2415. None of them runs beside #2366 or #2388.
 5. Creation: #2396, then #2397 to #2402 one after the other. #2403 also waits for the pack part of PR 2088. #2404 waits for #2379.
 6. #2416 after #2357, then #2432. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop.
-7. The packs, on the PC: the marks and links after BT2 is live, the taps on lists after #2382, `rows`, `pins` and the end of the estimated times after #2364, #2389 and #2411.
+7. The packs, on the PC: the bad night's fields beside #2426; the marks and links after BT2 is live, the taps on lists after #2382, `rows`, `pins` and the end of the estimated times after #2364, #2389 and #2411.
 
 The coordinator decides which branch takes what is not in the first two. The state of each ticket: private notes, `scratch/big-test-repairs/PLAN.md`.
 
