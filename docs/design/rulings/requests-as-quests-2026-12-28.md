@@ -1,0 +1,27 @@
+---
+status: absorbed
+milestone: repairs after the big test (parent #2369)
+absorbed-into: `docs/06-screens-and-design.md`, Book rows, Quest sheet (2026-12-28); `docs/07-content-packs.md` §7a follows with #2418
+supersedes: none
+---
+
+# People's requests as quests (2026-12-28)
+
+From the big test's finding F39. Francis: requests that people make "are mini-quests that should be trackable calls to adventure like rumors and hooks". He approved two pictures on 28 December 2026: where players find a request (21:47 UTC, "A. In Hooks") and how the GM gives one (21:53 UTC, "Approve"). The pictures stand in grimoire-notes, `scratch/requests-as-quests/pictures/` (`q1-quest-*`, part A; `q2-gm-*`); their words are invented. The phone is Claude's to approve.
+
+| Id | Ruling | Whose |
+|---|---|---|
+| raq-1 | A request that the book writes under a person is a hook of the pack. Players find it in Quest, under Hooks, with its words, who asked, where and on which day. No tab of its own. Archive and End work as for any hook | Francis |
+| raq-2 | On the GM's card the book's label ("Requests") is a link, and the stabbed note stands after the request's last word. A tap opens the pop-up that asks who hears it | Francis |
+| raq-3 | Once it is told, "✓ Given" stands in the note's place. The link stays: the GM can tell someone else, or end it | Francis, the picture; the second sentence is Claude's |
+| raq-4 | Players get the book's words without its asides to the GM and its page references. The GM reads the aside under the crossed eye, and the book's whole words at the place | Francis, the picture; Claude, the page references (hard rule 5) |
+| raq-5 | The request's name is the person's name and the book's own label ("Odo Marsh: Requests"), never a made-up title | Claude, from Francis's "App should not create new rules or infer with very few exceptions" (28 December) |
+| raq-6 | Only what the book itself writes as a request is one. A want, a fear or a claim is none | Claude, from the same words |
+
+The pop-up has no title "Who hears it?" (Francis, 28 December, on the shared parts, PR #2319).
+
+What goes: nothing. The line "Calls to adventure" does not come up at a place outside a settlement because of a linked request.
+
+No migration and no new pack field: a hook has the words, the pay, the giver and the place already, and the link kind `adventureHook` is in the format.
+
+Tickets: #2417 (raq-1 to raq-4), #2418 (the format's words, raq-4 to raq-6), #2419 (the pack).
