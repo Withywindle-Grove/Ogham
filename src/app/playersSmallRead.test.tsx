@@ -7,6 +7,9 @@
 //   3. A small read that gets no answer leaves the page as it was, and the whole read brings the change.
 //   4. What the page reads beside the store (the campaign's settings) is read once for a change, with the small answer, and
 //      not again when the whole one comes.
+//   5. The GM opens a hazard's eye and closes it: What we know lists the look, then no longer. Opened again, with a move
+//      away and back along a way, the look is at the place again, and gone from there when the eye is closed; What we know
+//      keeps, once, what the earlier visit showed (#2019).
 // The steps of the store are src/core/storeFirst.test.ts's, and what the real database sends is
 // supabase/tests/speed-2318-scene-now.test.ts's and speed-2336-skip-when-unchanged.test.ts's.
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -14,12 +17,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearCampaignStores } from '../core/campaignStore.ts';
 import { runCommand, type Command, type CurrentUser } from '../core/commands.ts';
 import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
-import { loadGroupPlaces, setPlace } from '../modules/expedition/placePlay.ts';
+import { moveOn } from '../modules/expedition/placeMove.ts';
+import { hidePiece, loadGroupPlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
+import { toClock } from '../modules/expedition/play.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { PartyGroups } from './PartyGroups.tsx';
+import { usePlayersScene } from './useCampaignStore.ts';
 import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
+import { WhatWeKnow } from './WhatWeKnow.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry: registryOf } = await import('./commandRegistry.ts');
@@ -30,7 +37,9 @@ vi.mock('../core/ownWrites.ts', async (original) => ({ ...(await original<object
 
 const FIRST = 'The Moth Gallery';
 const WORDS = 'Dusty frames and a draught.';
-const GALLERY = { id: 'moth-gallery', name: FIRST, type: 'location', playerView: { text: 'A long room.' }, gm: { text: { blocks: [{ id: 'frames', p: WORDS }] } } };
+/** The look of the gallery's hazard: what its eye shows the players. */
+const LOOK = 'One frame hangs askew.';
+const GALLERY ={ id: 'moth-gallery', name: FIRST, type: 'location', playerView: { text: 'A long room.' }, gm: { text: { blocks: [{ id: 'frames', p: WORDS }] } }, hazards: [{ name: 'Loose frame', appearance: LOOK, trigger: 'A hand on the wall.', effect: 'It falls.' }] };
 const registry = createAppRegistry();
 let world: FakeWorld;
 let gm: CurrentUser;
@@ -38,6 +47,7 @@ let sam: CurrentUser;
 let campaign: string;
 let trip: string;
 let placeId: string;
+let cellarId: string;
 /** Whether the whole read, and the small one, get their answers. */
 let wholeHeld: (() => void)[] | null;
 let smallFails: boolean;
@@ -59,6 +69,8 @@ beforeEach(async () => {
   world.tables.packs.push({ id: 'pack-ash', owner_user_id: priya, campaign_id: null, name: 'The Ash Halls', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-ash', campaign_id: campaign, pack_id: 'pack-ash', pack_name: 'The Ash Halls', option_choices: {}, priority: 1 });
   world.tables.library_entries.push({ id: 'entry-gallery', pack_id: 'pack-ash', kind: 'location', pack_entry_id: GALLERY.id, name: FIRST, data: GALLERY });
+  await moveTo('The Cellar Stair');
+  cellarId = String(world.tables.places.find((place) => place.name === 'The Cellar Stair')!.id);
   await asGm(setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-ash', packEntryId: GALLERY.id, name: FIRST, data: GALLERY } });
   world.signInAs(gm.id);
   placeId = (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!.place!.id;
@@ -98,6 +110,25 @@ const moveTo = (name: string) => asGm(setPlace, { campaignId: campaign, group: 1
 /** The eye of the gallery's one row. */
 const eye = (open: boolean) => asGm(open ? showBookRow : hideBookRow, { campaignId: campaign, placeId, group: 1, rowId: 'frames' });
 
+/** The party's row at the place it is at now, with the place's old pieces, as the GM's device reads it. */
+async function rowNow() {
+  world.signInAs(gm.id);
+  return (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
+}
+/** The eye of the gallery's one hazard, as Hidden here opens and closes it (HiddenHere.tsx). */
+async function hazardEye(open: boolean) {
+  const row = await rowNow();
+  const piece = row.pieces.find((one) => one.text === LOOK)!;
+  await asGm(open ? showPiece : hidePiece, { campaignId: campaign, row, piece: { id: piece.id } });
+}
+/** The GM moves the party along a way of one turn. */
+const walkTo = (to: string) => asGm(moveOn, { campaignId: campaign, placeId: to, turns: 1, seconds: 600, clock: toClock(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!) });
+
+/** The old pieces the store holds as shown at the party's place now. No part of the page draws them in a dungeon. */
+function Here() {
+  const pieces = usePlayersScene(world.db, sam.id, campaign).value?.places.get(1)?.pieces ?? [];
+  return <output>{`here: ${pieces.map((piece) => piece.text).join(' ') || 'nothing'}`}</output>;
+}
 /** What the page's ways on hold. */
 function Ways() {
   const { ways } = usePlayersWaysOn(world.db, campaign, true, undefined, sam.id);
@@ -109,6 +140,9 @@ async function openScene() {
     <ToastHost>
       <PartyGroups db={world.db} user={sam} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'player', line: null }} />
       <Ways />
+      <Here />
+      {/* The panel the page has in a mode of travel by day; this party is in a dungeon, where the page has none. */}
+      <WhatWeKnow db={world.db} campaignId={campaign} storeUser={sam.id} />
     </ToastHost>,
   );
   await screen.findByRole('heading', { name: FIRST });
@@ -170,6 +204,34 @@ describe("the players' Scene from the small first read (#2318)", () => {
     await answerWhole();
     expect(settingsRead()).toBe(before);
   });
+
+  // Purpose 5 (hard rule 5): the eye is the GM's own command, and the moves are along a way.
+  it('#2336:shows a hazard’s look here until its eye is closed, after a move away and back too', async () => {
+    await openScene();
+    const closed = await screen.findByRole('button', { name: /^What we know/ });
+    act(() => closed.click());
+    expect(screen.queryByText(LOOK)).toBeNull();
+    await act(() => hazardEye(true));
+    expect(await screen.findByText(LOOK, undefined, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText(`here: ${LOOK}`)).toBeTruthy();
+    // Closed on the same visit: gone from the panel too.
+    await act(() => hazardEye(false));
+    await waitFor(() => expect(screen.queryByText(LOOK)).toBeNull(), { timeout: 4000 });
+    expect(screen.getByText('here: nothing')).toBeTruthy();
+    await act(() => hazardEye(true));
+    await screen.findByText(LOOK, undefined, { timeout: 4000 });
+    await act(() => walkTo(cellarId));
+    await screen.findByRole('heading', { name: 'The Cellar Stair' });
+    expect(screen.getByText('here: nothing')).toBeTruthy();
+    await act(() => walkTo(placeId));
+    await screen.findByRole('heading', { name: FIRST });
+    expect(await screen.findByText(`here: ${LOOK}`, undefined, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getAllByText(LOOK)).toHaveLength(1);
+    await act(() => hazardEye(false));
+    expect(await screen.findByText('here: nothing', undefined, { timeout: 4000 })).toBeTruthy();
+    // What the group was shown on an earlier visit stays in What we know (#2019).
+    expect(screen.getAllByText(LOOK)).toHaveLength(1);
+  }, 20_000);
 
   // Purpose 3.
   it('#2318:brings the change with the whole read when the small one gets no answer', async () => {
