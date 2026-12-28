@@ -6936,7 +6936,7 @@ export function createFakeDb(): FakeWorld {
     // Each of the campaign's places is matched by the id its entry has now (…_renamed_place_reads_465.sql), and so are the
     // ids a route names (…_renamed_route_ends_465.sql).
     // `to_number` is the GM's own, null for a player and where the GM reads as one (sfm-3, #2045).
-    // mirrors: public.campaign_ways_on from 20270102000005_speed_2310_players_scene_plans.sql
+    // mirrors: public.campaign_ways_on from 20270102000070_speed_2347_ways_read.sql
     campaign_ways_on: ({ campaign, as_player }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       withGroupRows();
