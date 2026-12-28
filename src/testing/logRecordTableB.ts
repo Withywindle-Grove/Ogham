@@ -334,7 +334,7 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('campaign.clearSigil', 'campaigns', 'campaign-1', { sigil: 'heron' }, { sigil: null })),
   row('invite.create', priya, 'You made an invite.',
     event('invite.create', 'invites', 'invite-1', null, { uses: 0 })),
-  row('invite.revoke', priya, 'You revoked an invite.',
+  row('invite.revoke', priya, 'You deactivated an invite link.',
     event('invite.revoke', 'invites', 'invite-1', { revoked: false }, { revoked: true })),
   row('invite.redeem', sam, 'Tess joined the campaign.',
     event('invite.redeem', 'members', 'member-tess', null, { user_id: 'user-tess' }, { actorUserId: 'user-tess' })),

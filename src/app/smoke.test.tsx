@@ -287,7 +287,7 @@ describe('your campaigns', () => {
 });
 
 describe("the GM's Campaign screen", () => {
-  it('a GM invites a player right after creating the campaign, copies the link, and can revoke it', async () => {
+  it('a GM invites a player right after creating the campaign, copies the link, and can deactivate it', async () => {
     world.signInAs(world.addPerson('priya@lantern.example', 'Priya'));
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
@@ -312,11 +312,39 @@ describe("the GM's Campaign screen", () => {
     expect(await navigator.clipboard.readText()).toBe(link.textContent);
     expect(screen.getByRole('status').textContent).toBe('Link copied.');
 
-    await user.click(screen.getByRole('button', { name: 'Done' }));
+    // One link for all players (#2378): it stays open when the GM leaves the panel, and is listed then, not before.
+    expect(screen.queryByText('For Wren')).toBeNull();
+    await openTab(user, 'Rules');
+    await openTab(user, /^Players/);
     expect(await screen.findByText('For Wren')).toBeTruthy();
     const code = link.textContent!.slice(-8);
-    await user.click(screen.getByRole('button', { name: `Revoke ${code}` }));
+    await user.click(screen.getByRole('button', { name: `Deactivate link for ${code}` }));
     await vi.waitFor(() => expect(screen.queryByText('For Wren')).toBeNull());
+  });
+
+  // Purpose (#2378): Deactivate link in the panel closes the link and the panel at once; the toast's Undo opens the
+  // same link again, back among the open invites.
+  it('Deactivate link in the invite panel closes the link; Undo on its toast opens the same link again', async () => {
+    world.signInAs(world.addPerson('priya@lantern.example', 'Priya'));
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
+    await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
+    await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
+    await gmPlayers(user);
+    await user.click(await screen.findByRole('button', { name: 'Invite a player' }));
+    await user.click(screen.getByRole('button', { name: 'Make invite link' }));
+    const code = (await screen.findByText(/\/join\/[A-Z2-9]{8}$/)).textContent!.slice(-8);
+    const stored = () => world.tables.invites.find((invite) => invite.code === code)!.status;
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate link' }));
+    expect(await screen.findByText('Link deactivated.')).toBeTruthy();
+    expect(stored()).toBe('revoked');
+    expect(screen.queryByText(/\/join\//)).toBeNull();
+    expect(screen.queryByText('Open invites')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('button', { name: `Deactivate link for ${code}` })).toBeTruthy();
+    expect(stored()).toBe('pending');
   });
 
   // Purpose (page 32, M3a and M3b; pg32-match, 2026-11-21): a character's row reads "Wren, level 1" over its player's
