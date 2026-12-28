@@ -317,6 +317,11 @@ describe("the GM's Campaign screen", () => {
     await openTab(user, 'Rules');
     await openTab(user, /^Players/);
     expect(await screen.findByText('For Wren')).toBeTruthy();
+    // A new, blank panel holds no link, so the open one stays listed: the GM need not make a second.
+    await user.click(screen.getByRole('button', { name: 'Invite a player' }));
+    expect(screen.getByLabelText("Who's it for? (optional)")).toBeTruthy();
+    expect(screen.getByText('For Wren')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
     const code = link.textContent!.slice(-8);
     await user.click(screen.getByRole('button', { name: `Deactivate link for ${code}` }));
     await vi.waitFor(() => expect(screen.queryByText('For Wren')).toBeNull());
@@ -345,6 +350,9 @@ describe("the GM's Campaign screen", () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await screen.findByRole('button', { name: `Deactivate link for ${code}` })).toBeTruthy();
     expect(stored()).toBe('pending');
+    // Opened again while a blank panel shows, it stays listed.
+    await user.click(screen.getByRole('button', { name: 'Invite a player' }));
+    expect(screen.getByRole('button', { name: `Deactivate link for ${code}` })).toBeTruthy();
   });
 
   // Purpose (page 32, M3a and M3b; pg32-match, 2026-11-21): a character's row reads "Wren, level 1" over its player's
@@ -3638,7 +3646,7 @@ describe('the log', () => {
     await user.click(screen.getByRole('button', { name: 'Make invite link' }));
     await screen.findByRole('button', { name: 'Copy link' });
     await openLog(user);
-    expect(await screen.findByText('You made an invite.')).toBeTruthy();
+    expect(await screen.findByText('You made an invite link.')).toBeTruthy();
 
     await openMenu(user);
     await user.click(screen.getByRole('button', { name: 'Sign out' }));

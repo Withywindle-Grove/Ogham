@@ -993,7 +993,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     case 'campaign.clearSigil':
       return by('removed the campaign sigil');
     case 'invite.create':
-      return by('made an invite');
+      return by('made an invite link');
     case 'invite.revoke':
       return by('deactivated an invite link');
     case 'invite.redeem':

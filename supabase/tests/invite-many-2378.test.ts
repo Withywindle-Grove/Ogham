@@ -111,21 +111,30 @@ describe('a player with no character', () => {
     const { data, error } = await world.gm.db.from('invites').insert({ campaign_id: world.campaignId }).select('code').single();
     expect(error).toBeNull();
     expect(await joins(world.latecomer, (data as { code: string }).code)).toBe(world.campaignId);
-    const reads: Record<string, number> = {};
-    for (const table of ['group_places', 'place_pieces', 'place_notes', 'places', 'actor_secrets', 'player_notes', 'invites'] as const) {
-      const { data: rows } = await world.latecomer.db.from(table).select('*').eq('campaign_id' as never, world.campaignId as never);
-      reads[table] = rows?.length ?? 0;
+    // The game has one of each to read: the party stands at a place, with a GM's note and a piece not shown; Wren has a
+    // GM's secret, and Wren's player a note of their own.
+    const c = { campaign_id: world.campaignId };
+    const trip = must(await world.admin.from('expeditions').insert({ ...c, mode: 'dungeon' }).select('id').single()).id as string;
+    const place = must(await world.admin.from('places').insert({ ...c, name: 'The Lamp Cellar' }).select('id').single()).id as string;
+    must(await world.admin.from('group_places').insert({ ...c, expedition_id: trip, group_number: 1, place_id: place }).select('id'));
+    must(await world.admin.from('place_notes').upsert({ ...c, id: place, treasure: 'Nine flasks of oil, watered.' }).select('id'));
+    must(await world.admin.from('place_pieces').insert({ ...c, place_id: place, kind: 'description', body: 'Shelves of green glass.' }).select('id'));
+    must(await world.admin.from('actor_secrets').upsert({ actor_id: world.wrenId, gm_notes: 'Owes the ferryman a favour.' }, { onConflict: 'actor_id' }).select('actor_id'));
+    must(await world.admin.from('player_notes').insert({ ...c, player_user_id: world.playerA.id, body: 'Ask about the oil.' }).select('id'));
+
+    const TABLES = ['group_places', 'place_pieces', 'place_notes', 'places', 'actor_secrets', 'player_notes', 'invites', 'purses'] as const;
+    const count = async (person: Pick<Person, 'db'>, table: (typeof TABLES)[number]) => {
+      const query = person.db.from(table).select('*');
+      const { data: rows, error: refused } = await (table === 'actor_secrets' ? query.eq('actor_id', world.wrenId) : query.eq('campaign_id', world.campaignId));
+      expect(refused, table).toBeNull();
+      return (rows as { actor_id?: string | null }[]).filter((r) => table !== 'purses' || r.actor_id !== null).length;
+    };
+    const none: string[] = [];
+    const read: string[] = [];
+    for (const table of TABLES) {
+      if ((await count({ db: world.admin as Person['db'] }, table)) === 0) none.push(table);
+      if ((await count(world.latecomer, table)) > 0) read.push(table);
     }
-    const { data: purses } = await world.latecomer.db.from('purses').select('actor_id').eq('campaign_id', world.campaignId);
-    expect({ ...reads, purses: (purses ?? []).filter((p) => p.actor_id !== null).length }).toEqual({
-      group_places: 0,
-      place_pieces: 0,
-      place_notes: 0,
-      places: 0,
-      actor_secrets: 0,
-      player_notes: 0,
-      invites: 0,
-      purses: 0,
-    });
+    expect({ emptyTables: none, readByTheStranger: read }).toEqual({ emptyTables: [], readByTheStranger: [] });
   });
 });

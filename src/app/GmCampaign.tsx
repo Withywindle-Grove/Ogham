@@ -181,6 +181,11 @@ export function GmCampaign({
   const [inviting, setInviting] = useState(false);
   // The link shown in the open invite panel: its own row waits until the panel goes (#2378).
   const [shownInvite, setShownInvite] = useState<string | null>(null);
+  // The next panel starts with no link, so no row waits for it.
+  const closeInvite = () => {
+    setInviting(false);
+    setShownInvite(null);
+  };
   const openInvites = Array.isArray(invites) ? invites.filter((invite) => !(inviting && invite.id === shownInvite)) : [];
   // Setting rules' "Change rules for this campaign" opens the Optional rules group (ruled 2026-10-26).
   const [rulesFocus, setRulesFocus] = useState(0);
@@ -594,7 +599,7 @@ export function GmCampaign({
     // Leaving Players closes an open "Invite a player" (M4b re-test, 2026-10-26), and puts away where "Go to
     // Waiting for you" was taking it (the review of #36).
     if (next !== section) {
-      setInviting(false);
+      closeInvite();
       setWaitingAt(null);
     }
     setSection(next);
@@ -803,7 +808,7 @@ export function GmCampaign({
                   reload();
                 }}
                 onDone={() => {
-                  setInviting(false);
+                  closeInvite();
                   reload();
                 }}
                 onChange={reload}

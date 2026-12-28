@@ -5,6 +5,7 @@
 //   4. Players chose their log entries' names and levels.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
+import { redeemInvite } from '../../src/core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { taggedDb } from '../../src/core/eventTags.ts';
@@ -96,12 +97,13 @@ describe("2. a player's undo follows the normal rules", () => {
 
   // Purpose (#2378): the join's one line is on the membership, which the player can read; Undo there must not take them out.
   it("can't undo your own join", async () => {
-    const mine = () => world.admin.from('members').select('id').eq('campaign_id', world.campaignId).eq('user_id', world.newcomer.id).single();
+    const invite = must(await world.admin.from('invites').insert({ campaign_id: world.campaignId }).select().single());
+    expect(await runCommand(registry, asDb(world.latecomer), await userOf(world.latecomer), redeemInvite, { code: invite.code })).toMatchObject({ ok: true });
+    const mine = () => world.admin.from('members').select('id').eq('campaign_id', world.campaignId).eq('user_id', world.latecomer.id).single();
     const member = must(await mine());
     const joined = await latest(member.id);
-    // This join came without the app's tag, so the line carries the table's own name.
-    expect(joined).toMatchObject({ type: 'members.insert', actor_user_id: world.newcomer.id });
-    expect(await undoAs(world.newcomer, joined)).toMatchObject({ ok: false });
+    expect(joined).toMatchObject({ type: 'invite.redeem', actor_user_id: world.latecomer.id });
+    expect(await undoAs(world.latecomer, joined)).toMatchObject({ ok: false, message: "Making or deleting things can't be undone." });
     expect(must(await mine()).id).toBe(member.id);
   });
 });
