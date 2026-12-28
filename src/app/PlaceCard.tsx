@@ -245,11 +245,9 @@ export function PictureSection({
   // pop-up from it (92-8).
   async function toggle(button: Element) {
     if (onEyeBlocked) return onEyeBlocked();
-    if (busy) return;
-    setBusy(true);
+    // It turns at the tap (#2315); taps go one after the other, so the last one stays.
     const command = picture.shown ? hidePiece : showPiece;
     const result = await runCommand(registry, db, user, command, { campaignId: campaign.id, row, piece: { id: picture.id } });
-    setBusy(false);
     onChanged();
     if (!result.ok) return sayFailed(blocked.explain, show, result.message, button);
     glow(picture.id);

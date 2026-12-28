@@ -14,7 +14,7 @@ import { levelNow, loadDoorsKept, type LevelNow } from '../modules/expedition/do
 import { doorsInSight, roomsEntered } from '../modules/expedition/doorSights.ts';
 import { placeParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { fogCleared, sightRadius } from '../modules/expedition/gridFog.ts';
-import { loadReadablePlaceEntry, setPlace } from '../modules/expedition/placePlay.ts';
+import { readableEntryAtHand, setPlace } from '../modules/expedition/placePlay.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { registry } from './services.ts';
@@ -115,7 +115,7 @@ export function usePutDown({
     // Out of a room into a corridor, the level is the place again.
     const wasIn = before && !other ? roomAt(level.rooms, before.at) : null;
     const entryId = roomAt(level.rooms, to)?.entryId ?? (other || wasIn ? level.entryId : null);
-    const entry = entryId ? await loadReadablePlaceEntry(db, levels.packId, entryId) : null;
+    const entry = entryId ? await readableEntryAtHand(db, { userId: user.id, campaignId }, levels.packId, entryId) : null;
     const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry, regionalTables }) : null;
     busyRef.current = false;
     if (moved && !moved.ok) show({ text: moved.message, error: true });

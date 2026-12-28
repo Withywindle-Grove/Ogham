@@ -17,19 +17,20 @@ import { firstWay } from '../modules/expedition/exploration.ts';
 import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
-import { isSettlement, loadGroupPlaces, loadMeeting, loadRecentPlaceRows, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
+import { isSettlement, loadMeeting, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
+import { isComing } from '../modules/expedition/placeTaps.ts';
 import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/play.ts';
 import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { GmMentors } from './GmMentors.tsx';
+import { useGmPartyPage } from './gmPartyPage.tsx';
 import { GmPlacePage, NOT_UNDER_WAY } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';
 import { TownLine } from './TownScreen.tsx';
 import { GmTownParts } from './GmTownParts.tsx';
 import { readTown } from '../modules/expedition/town.ts';
-import { loadLastPlaces, loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces.ts';
-import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
+import { loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces.ts';
 import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { MAP_UNREAD_WORDS, PlayersMapCard, usePlayersMaps } from './PlaceMap.tsx';
 import { PlayersDungeonCard, usePlayersDungeons } from './PlayersDungeonMap.tsx';
@@ -42,7 +43,7 @@ import { isPartOfDay, type TimeUnits } from '../modules/expedition/clock.ts';
 import { TravelCard } from './TravelCard.tsx';
 import { ActivityButtons, offeredActivities, yieldItemOf } from './ActivityButtons.tsx';
 import type { ActorFacts } from '../modules/expedition/activities.ts';
-import { loadPlayersTurnDistance, loadTravelView, loadTurnTravellers, terrainOf, travelAsExplored, type TravelView } from './travelView.ts';
+import { loadPlayersTurnDistance, loadTravelView, terrainOf, travelAsExplored, type TravelView } from './travelView.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import type { DungeonTurnParts, SearchParts } from './GmPlacePage.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles } from './GmScenePage.tsx';
@@ -96,7 +97,7 @@ const GROUPS_UNREAD = "Couldn't load the party's groups. Check your connection a
 /** A tile's tap with no expedition and no town: nothing to read or run yet. */
 const NOTHING_BETWEEN = 'This works during an expedition: open ⋯ and tap Start expedition.';
 
-interface Loaded {
+export interface Loaded {
   members: GroupOf;
   marchers: Marcher[];
   /** Places per group (M5 step 11): the expedition under way, each group's current place, and which groups meet. */
@@ -147,9 +148,9 @@ interface Loaded {
   pictures: Map<number, string>;
   /**
    * The GM's turn tile in a dungeon mode (DT1, DT6; #946, #952): each group's characters in play with their speeds;
-   * empty elsewhere.
+   * empty elsewhere. Null while they are still being read: the tile says no distance until then.
    */
-  turnTravellers: Map<number, Traveller[]>;
+  turnTravellers: Map<number, Traveller[]> | null;
 }
 
 /**
@@ -189,12 +190,12 @@ const scenePictures = (db: Db, campaignId: string) => loadScenePictures(db, camp
 type Aside = { setting: CampaignSetting | null; settings: Record<string, Json | undefined> | null; pictures: Map<number, string> };
 
 /**
- * The expedition under way, its groups' places, which groups share a place, and (the GM's) the places named before.
- * `gm` is false in the GM's view as the player (C15f), whose reads are the player's; `me` is whose characters are mine.
- * `stored`: a player's own Scene, whose player parts the campaign store holds (perf P2; `withStore`), and its time part's
- * reads (perf P3a): none of them is read here.
+ * The expedition under way and what a player sees of it, for a player's page and the GM's view as the player (C15f),
+ * whose reads are the player's; the GM's own page draws from his Scene's one read (`useGmPartyPage`, #2301). `me` is
+ * whose characters are mine. `stored`: a player's own Scene, whose player parts the campaign store holds (perf P2;
+ * `withStore`), and its time part's reads (perf P3a): none of them is read here.
  */
-async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members: GroupOf | null, marchers: readonly Marcher[] | null, gm: boolean, me: string, asPlayer: string | undefined, stored: PlayersTime | null, aside: Aside | null = null, onAside?: (read: Aside) => void) {
+async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members: GroupOf | null, marchers: readonly Marcher[] | null, me: string, asPlayer: string | undefined, stored: PlayersTime | null, aside: Aside | null = null, onAside?: (read: Aside) => void) {
   const onStore = stored !== null;
   const [scene, meeting, setting, settings] = await Promise.all([
     stored ? stored.scene : loadScene(db, campaignId),
@@ -203,44 +204,37 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
     aside ? aside.settings : loadCampaignSettings(db, campaignId),
   ]);
   const expedition = scene?.expedition ?? null;
-  const player = !gm && !onStore;
-  const [places, known, shown, lastPlaces, towns, switches, placeRules, here, pictures] = await Promise.all([
-    expedition && gm ? loadGroupPlaces(db, campaignId, expedition.id) : Promise.resolve(new Map<number, GroupPlace>()),
-    gm ? loadRecentPlaceRows(db, campaignId) : Promise.resolve([]),
-    expedition && player ? loadScenePlaces(db, campaignId, asPlayer) : Promise.resolve(new Map<number, ScenePlace>()),
-    !expedition && gm ? loadLastPlaces(db, campaignId) : Promise.resolve(new Map<number, GroupPlace>()),
+  const [shown, towns, placeRules, here, pictures] = await Promise.all([
+    expedition && !onStore ? loadScenePlaces(db, campaignId, asPlayer) : Promise.resolve(new Map<number, ScenePlace>()),
     // A player's towns are extra: when they can't be read the rest of Scene still shows.
-    player ? loadSceneTowns(db, campaignId, asPlayer) : Promise.resolve(new Map<number, SceneTown>()),
-    gm ? loadTownSwitches(db, campaignId) : Promise.resolve(null),
+    onStore ? Promise.resolve(new Map<number, SceneTown>()) : loadSceneTowns(db, campaignId, asPlayer),
     // A player's place rules are extra too: unreadable, the place line shows without its rule buttons.
-    expedition && player ? loadPlayersRules(db, campaignId, asPlayer) : Promise.resolve([] as PlayersRule[]),
+    expedition && !onStore ? loadPlayersRules(db, campaignId, asPlayer) : Promise.resolve([] as PlayersRule[]),
     // K1 (trk-1): whether a player's group is in a town shown to them, though no place there is shown yet.
-    expedition && player ? loadTownsHere(db, campaignId, asPlayer) : Promise.resolve(new Set<number>()),
+    expedition && !onStore ? loadTownsHere(db, campaignId, asPlayer) : Promise.resolve(new Set<number>()),
     // The scene's pictures stay outside the store (pa-9): extra, as loadScenePlaces reads them.
     expedition && onStore ? (aside ? aside.pictures : scenePictures(db, campaignId)) : Promise.resolve(new Map<number, string>()),
   ]);
   if (onStore && !aside) onAside?.({ setting, settings, pictures: pictures ?? new Map<number, string>() });
-  const travel = scene && setting && settings && members && marchers ? await loadTravelView(db, campaignId, scene, setting, settings, members, marchers, { userId: me, gm }, stored ?? undefined) : null;
-  // The GM's turn tile (DT1, DT6): read only in a mode whose turn has a distance.
-  const turnMode = expedition && setting ? modeById(readExploration(setting.rulesSets).modes, expedition.mode) : null;
-  const turnTravellers =
-    gm && turnMode?.perStep && setting && settings && members && marchers ? await loadTurnTravellers(db, campaignId, setting, settings, members, marchers, { userId: me, gm }) : new Map<number, Traveller[]>();
+  const travel = scene && setting && settings && members && marchers ? await loadTravelView(db, campaignId, scene, setting, settings, members, marchers, { userId: me, gm: false }, stored ?? undefined) : null;
   const camps = !travel ? new Map<number, { camp: CampRow; entries: CampEntry[] }>() : stored ? campsOn(stored.camps, travel.day) : await loadCamps(db, campaignId, travel.expeditionId, travel.day);
-  return scene && places && meeting && shown && camps && lastPlaces
+  return scene && meeting && shown && camps
     ? {
         expedition,
-        places,
+        // The GM's parts: none on a player's page.
+        places: new Map<number, GroupPlace>(),
+        lastPlaces: new Map<number, GroupPlace>(),
+        recent: [],
+        switches: null,
+        turnTravellers: new Map<number, Traveller[]>(),
         scene: shown,
         meeting,
-        recent: known,
         setting,
         travel,
         camps,
         now: scene.clock?.seconds ?? 0,
-        lastPlaces,
         towns: towns ?? new Map<number, SceneTown>(),
         townsHere: here ?? new Set(towns?.keys() ?? []),
-        switches,
         townMode: expedition?.mode ?? scene.lastMode ?? null,
         adventure: scene.campaignMode !== 'downtime',
         units: setting ? campaignUnits(settings ?? null, setting.rulesSets) : null,
@@ -248,7 +242,6 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
         settings: settings ?? null,
         placeRules,
         pictures,
-        turnTravellers,
       }
     : null;
 }
@@ -305,18 +298,33 @@ export function PartyGroups({
   // The band's facts as the players' page's tiles (la-7; 79-12), from the Scene's time part around it.
   const pageFacts = useContext(PlayersSceneFactsContext);
   const logVersion = useLogVersion();
-  // A player's own Scene reads its player parts from the campaign store (perf P2); the GM's Scene and his view as a
-  // player do not, in this loop (⚑ 17).
+  // A player's own Scene reads its player parts from the campaign store (perf P2), and the GM's his own (#2301, below);
+  // his view as a player does not (⚑ 17).
   const onStore = !isGm(user, campaign.id) && player === undefined;
   const storeUser = onStore ? user.id : null;
   const { status: storeStatus, value: stored, failed: storeFailed, retry: storeRetry } = usePlayersScene(db, storeUser, campaign.id);
   // The time part's reads the store holds too (perf P3a): the page's own read below reads none of them.
   const storeTime = onStore ? (stored?.time ?? null) : null;
   const [ownRead, setLoaded] = useState<Loaded | null | 'error'>(null);
-  const loaded = useMemo(() => (onStore ? withStore(ownRead, storeStatus, stored, storeFailed) : ownRead), [onStore, ownRead, storeStatus, stored, storeFailed]);
-  // A refresh that failed after a good read (piece E, TC1): the GM's page keeps what it had, with Try again.
-  const [refreshFailed, setRefreshFailed] = useState(false);
   const [version, setVersion] = useState(0);
+  // The GM's own Scene shows every group; in his view as the player, the player's (C15f). His page draws from the
+  // store's one read of his Scene (#2301), which the strip reads too. A refresh that failed after a good read (piece E,
+  // TC1) keeps what the page had, with Try again.
+  const gm = isGm(user, campaign.id) && player === undefined;
+  const gmScene = useGmScene(db, gm ? user.id : null, campaign.id);
+  const { loaded: gmLoaded, refreshFailed } = useGmPartyPage(db, gm ? user.id : null, campaign.id, gmScene, version);
+  const loaded = useMemo(() => (gm ? gmLoaded : onStore ? withStore(ownRead, storeStatus, stored, storeFailed) : ownRead), [gm, gmLoaded, onStore, ownRead, storeStatus, stored, storeFailed]);
+  // Try again: the GM's Scene and what is read beside it, or a player's own reads.
+  const gmRetry = gmScene.retry;
+  const readAgain = useCallback(() => {
+    setVersion((v) => v + 1);
+    gmRetry();
+  }, [gmRetry]);
+  // After a change made here. The GM's page hears each command's answer already (the strip reads his Scene at once, and
+  // the log's version moves for what is read beside it): a read asked for here would be a second one.
+  const changed = useCallback(() => {
+    if (!gm) setVersion((v) => v + 1);
+  }, [gm]);
   // The group in focus (this device's), once picked; back to the first when the tab hides (useTabState; the review of
   // PR 906): the party's for the GM, their own for a player.
   const [focus, setFocus] = useTabState<number | null>(null);
@@ -327,16 +335,12 @@ export function PartyGroups({
   // A failed read of the players' place rules keeps the last good list (review of #726).
   const placeRules = useLastGoodRules(loaded && loaded !== 'error' ? loaded.placeRules : null);
   // A player's ways on (P2), read beside the page so Move on's sheet comes with it; a failed read keeps the last list.
-  // The GM's own Scene shows every group; in his view as the player, the player's (C15f).
-  const gm = isGm(user, campaign.id) && player === undefined;
   const me = player ?? user.id;
   // Split party is the ⋯ menu's row (97-G2) while the party is whole; split, Change groups and Join up stand on the page.
   const openSplit = useCallback(() => setSplitting(true), []);
   const whole = loaded && loaded !== 'error' && loaded.marchers.length > 0 && !isSplit(groupsOf(loaded.members, loaded.marchers.map((m) => m.id)));
   const splitInMenu = useOfferSplit(gm && whole ? openSplit : null);
-  // Each group's way of exploring, the GM's choices in it (#1680), from the GM's Scene that the strip reads too; undefined
-  // while it isn't read.
-  const gmScene = useGmScene(db, gm ? user.id : null, campaign.id);
+  // Each group's way of exploring, the GM's choices in it (#1680); undefined while his Scene isn't read.
   const gmWays = gmScene.value?.place.time?.exploring;
   // The players' reads are made as the player only when that is someone else (the GM's own character reads as him).
   const readAs = player !== undefined && player !== user.id ? player : undefined;
@@ -380,7 +384,7 @@ export function PartyGroups({
     };
   }, [db, user.id, campaign.id, version, onStore, storeTime, storeExpedition, rulesEpoch]);
   useEffect(() => {
-    if (onStore && !storeTime) return;
+    if (gm || (onStore && !storeTime)) return;
     let current = true;
     const firstAside = (read: Aside) => {
       if (!current) return;
@@ -388,11 +392,9 @@ export function PartyGroups({
       setAside(read);
     };
     void Promise.all([storeTime ? storeTime.members : loadGroupMembers(db, campaign.id), storeTime ? storeTime.marchers : loadMarchers(db, campaign.id)]).then(async ([members, marchers]) => {
-      const places = await loadPlaces(db, user, campaign.id, members, marchers, gm, me, readAs, storeTime, onStore ? aside : null, firstAside);
+      const places = await loadPlaces(db, user, campaign.id, members, marchers, me, readAs, storeTime, onStore ? aside : null, firstAside);
       if (!current) return;
-      const read = members && marchers && places ? { members, marchers, ...places } : null;
-      setRefreshFailed(!read);
-      setLoaded((had) => read ?? (gm && had && had !== 'error' ? had : 'error'));
+      setLoaded(members && marchers && places ? { members, marchers, ...places } : 'error');
     });
     return () => {
       current = false;
@@ -448,7 +450,7 @@ export function PartyGroups({
               icon="refresh"
               label="Try again"
               onClick={() => {
-                setVersion((v) => v + 1);
+                readAgain();
                 storeRetry();
               }}
             />
@@ -459,10 +461,8 @@ export function PartyGroups({
   }
 
   const { members, marchers, expedition, places, scene, meeting, recent, setting, travel: travelRead, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, settings, turnTravellers } = loaded;
-  // The weather is one for the whole party: the first group's way. The GM's day waits for the first read of the ways, as
-  // his travel card keeps the day's budget in step with what it is drawn from.
-  const waysComing = gm && gmScene.status === 'unread' && !gmScene.failed;
-  const travel = !travelRead || waysComing ? null : gm ? travelAsExplored(travelRead, firstWay(gmWays)) : travelRead;
+  // The weather is one for the whole party: the first group's way.
+  const travel = !travelRead ? null : gm ? travelAsExplored(travelRead, firstWay(gmWays)) : travelRead;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
   const groups = groupsOf(members, marchers.map((m) => m.id));
   const split = isSplit(groups);
@@ -501,7 +501,7 @@ export function PartyGroups({
         underWay={expedition !== null}
         regionalTables={regionalTables}
         phone={phone}
-        onChanged={() => setVersion((v) => v + 1)}
+        onChanged={changed}
       />
     ) : null;
   // A player's own groups: where their characters are (the first group, if they have none here).
@@ -529,7 +529,7 @@ export function PartyGroups({
     setBusy(true);
     const result = await runCommand(registry, db, user, chooseGroup, { character: { id: marcher.id, campaignId: campaign.id, ownerUserId: marcher.ownerUserId }, group: to });
     setBusy(false);
-    setVersion((v) => v + 1);
+    changed();
     if (!result.ok) refusal.failed(result.message);
   }
 
@@ -540,7 +540,7 @@ export function PartyGroups({
     setBusy(true);
     const result = await runCommand(registry, db, user, joinUp, { campaignId: campaign.id, together: true, from, into });
     setBusy(false);
-    setVersion((v) => v + 1);
+    changed();
     if (!result.ok) refusal.failed(result.message);
   }
 
@@ -559,7 +559,7 @@ export function PartyGroups({
           mine={mine.some((g) => g.number === n)}
           recent={recent}
           regionalTables={regionalTables}
-          onChanged={() => setVersion((v) => v + 1)}
+          onChanged={changed}
           activities={
             actor && !gm && mine.some((g) => g.number === n) && !camps.has(n)
               ? (row) =>
@@ -576,7 +576,7 @@ export function PartyGroups({
                         const entry = entryByRef(setting?.items, 'item', id);
                         return entry ? yieldItemOf(entry) : null;
                       }}
-                      onChanged={() => setVersion((v) => v + 1)}
+                      onChanged={changed}
                       player={player}
                       storeUser={storeUser}
                     />
@@ -602,7 +602,7 @@ export function PartyGroups({
           now={now}
           hour={travel.units.hour ?? null}
           forcedMarch={(travel.rows.get(n)?.forced ?? 0) > 0 && travel.rows.get(n)?.day === camps.get(n)!.camp.day}
-          onChanged={() => setVersion((v) => v + 1)}
+          onChanged={changed}
           atOnce={onStore}
           player={player}
         />
@@ -632,7 +632,7 @@ export function PartyGroups({
   const callerPeopleRows = marchers.filter((m) => m.kind === 'pc' && !m.archived);
   const callerInitials = circleInitials(callerPeopleRows);
   const callerPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }));
-  const callerNow = { people: callerPeople, caller: callerId, onChanged: () => setVersion((v) => v + 1) };
+  const callerNow = { people: callerPeople, caller: callerId, onChanged: changed };
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
   // the party stayed, its town's parts under the card (GmTownParts).
   const groupActions = (
@@ -686,9 +686,9 @@ export function PartyGroups({
             modeName: tripMode.name,
             step: stepNowOf(tripMode, expedition, now, units),
             turnAt: now,
-            perStep: tripMode.perStep,
-            members: turnTravellers.get(n) ?? [],
-            membersOf: (other) => turnTravellers.get(other) ?? [],
+            perStep: turnTravellers ? tripMode.perStep : null,
+            members: turnTravellers?.get(n) ?? [],
+            membersOf: (other) => turnTravellers?.get(other) ?? [],
           }
         : null;
     return (
@@ -706,7 +706,7 @@ export function PartyGroups({
         marching={marchingOf(n, { callerApart: true })}
         turns={turns}
         townRules={townRules}
-        town={townOf(row)}
+        town={isComing(row) ? null : townOf(row)}
         day={controlsOf(n)}
         foot={gmFootOf()}
         dungeon={dungeon}
@@ -715,7 +715,7 @@ export function PartyGroups({
         way={gmWays && (gmWays.get(n) ?? null)}
         units={units}
         callerNow={callerNow}
-        onChanged={() => setVersion((v) => v + 1)}
+        onChanged={changed}
       />
     );
   };
@@ -831,7 +831,7 @@ export function PartyGroups({
             ownLight={light}
             // Only a player has Notes (scn-3): theirs, or in the GM's view of them that player's, to read.
             notesOf={readAs !== undefined ? { player: readAs } : isGm(user, campaign.id) ? null : 'own'}
-            onChanged={() => setVersion((v) => v + 1)}
+            onChanged={changed}
           />
         }
         bottom={
@@ -920,7 +920,7 @@ export function PartyGroups({
         {lead}
         <section className="groups" aria-label={split ? 'The party, split into groups' : 'The party'}>
           {/* Piece E (TC1): a refresh that failed keeps the page as it was, with this row and Try again. */}
-          {gm && refreshFailed && <RefreshFailedRow words={GROUPS_UNREAD} onRetry={() => setVersion((v) => v + 1)} />}
+          {gm && refreshFailed && <RefreshFailedRow words={GROUPS_UNREAD} onRetry={readAgain} />}
           {focusChips}
           {gm ? (
             // One group's page at a time: another group's opens nothing the first had open.

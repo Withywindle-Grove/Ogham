@@ -87,14 +87,12 @@
 }
 
 /* One button left standing (the others not shown in this state) is no group (la-4: a row of two or more): it keeps its
-   own width at the row's start. */
-.button-group:has(> :only-child) {
-  display: flex;
-}
-
-/* Its words wrap rather than run past the row's edge on a narrow tile. */
-.button-group:has(> :only-child) > * {
-  flex: 0 1 auto;
+   own width at the row's start. Its words wrap rather than run past the row's edge on a narrow tile. The rule is on the
+   button and not on the group (`:has(> :only-child)`): Safari kept a group in that look after a second button came in
+   before the first, so the two were not of one width. */
+.button-group > :only-child {
+  grid-column: 1 / -1;
+  justify-self: start;
   max-inline-size: 100%;
   white-space: normal;
 }

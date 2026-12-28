@@ -4866,8 +4866,8 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  `window.harnessRelease()` lets the reads held so far answer as the database (page 80, DC2).
 //   &net=hold      EVERY database call (each rpc and each read of a table) waits, from the first, until
 //                  `window.harnessRelease()`; then all answer as the database, and so does every call after. `&net=live`:
-//                  none held at first; a check sets `window.harnessNet` to `hold` later. A check that claims "no network"
-//                  uses this, not `&reads=hold`, which holds only the three store reads and lets everything else answer
+//                  none held at first; a check sets `window.harnessNet` to `hold` later, or to one rpc's name to hold
+//                  that write alone while every read answers. A check that claims "no network" uses `hold`, not `&reads=hold`, which holds only the three store reads and lets everything else answer
 //                  at once (retro of device copy two, finding 1: 80-A1 passed while the real open waited for the
 //                  setting rules).
 //   &gone=<id>     that inventory line is not in the world (DC2, #886; page 80-A3): taken back since this device's copy
@@ -4884,7 +4884,9 @@ const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pac
 // `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
 // `purse_give`, `purse_take` and the light's writes: a give, a stash's Take of coin and a light tap, shown at once (DC7,
 // #892; review S5; page 71's states on these values). `use_ability`: a use spent or given back (#2210).
-const TAP_RPCS = new Set(['move_line', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light', 'use_ability']);
+// The GM's eyes on the Region sheet and in Hidden here (#2315).
+const EYE_RPCS = ['set_knowledge_share', 'set_place_rule_switch', 'reveal_way'];
+const TAP_RPCS = new Set(['move_line', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light', 'use_ability', ...EYE_RPCS]);
 /** `&taps=…` (above): the taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
 function tapsAnswered(db: typeof world.db, first: string) {
   const w = window as unknown as { harnessTaps?: string };
@@ -4920,6 +4922,16 @@ function tapsAnswered(db: typeof world.db, first: string) {
   };
 }
 
+/** A call held back until its turn in `held`; the headers a command sets on it (its log tag) go with it then. */
+function heldCall(held: (() => void)[], rpc: (name: string, args: unknown) => unknown, name: string, args: unknown) {
+  const headers: [string, string][] = [];
+  const answer = new Promise((done) =>
+    held.push(() => done(headers.reduce((call, [key, value]) => (call as { setHeader: (k: string, v: string) => unknown }).setHeader(key, value), rpc(name, args)))),
+  );
+  const call = Object.assign(answer, { setHeader: (key: string, value: string) => (headers.push([key, value]), call) });
+  return call;
+}
+
 /** `&net=hold` (above): every rpc and every read of a table waits while `window.harnessNet` is `hold`. */
 function netHeld(db: typeof world.db, first: string) {
   const w = window as unknown as { harnessNet?: string; harnessRelease?: () => void };
@@ -4933,7 +4945,7 @@ function netHeld(db: typeof world.db, first: string) {
   };
   const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
   (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
-    w.harnessNet === 'hold' ? new Promise((done) => held.push(() => done(rpc(name, args)))) : rpc(name, args);
+    w.harnessNet === 'hold' || w.harnessNet === name ? heldCall(held, rpc, name, args) : rpc(name, args);
   type Query = { then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => PromiseLike<unknown> };
   const from = db.from.bind(db) as unknown as (table: string) => Query;
   (db as unknown as { from: unknown }).from = (table: string) => {

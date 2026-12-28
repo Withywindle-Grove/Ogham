@@ -9,7 +9,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { groupArrived } from '../modules/expedition/arrival.ts';
-import { loadReadablePlaceEntry } from '../modules/expedition/placePlay.ts';
+import { readableEntryAtHand } from '../modules/expedition/placePlay.ts';
 import { PLACE_NAME_MAX, shownAgainWords } from '../modules/expedition/play.ts';
 import {
   editPiece,
@@ -115,7 +115,7 @@ export function usePlaceActions({
     }
     setEditing(null);
     setBusy(true);
-    const entry = picked.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
+    const entry = picked.kind === 'pack' ? await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, picked.place.packId, picked.place.entryId) : null;
     if (picked.kind === 'pack' && !entry) {
       setBusy(false);
       explain("That place isn't in an attached pack any more.", '');
@@ -126,6 +126,7 @@ export function usePlaceActions({
       group,
       name: picked.kind === 'other' ? picked.name : '',
       placeId: picked.kind === 'place' ? picked.place.id : null,
+      place: picked.kind === 'place' ? picked.place : null,
       packEntry: entry,
       regionalTables,
       ask,

@@ -12,7 +12,8 @@
 //     extra turns, and the move's check takes the passing place's chance.
 //   - No on that obstacle moves nothing.
 //   - The strip's one Undo puts back the place, the clock and the move's card lines (Departure 3).
-//   - A move the database refuses (a stale clock) leaves the sheet open: nothing tells the caller it moved.
+//   - The sheet closes at the tap, before the answer (#2302); a move the database refuses (a stale
+//     clock) says why, and the party and the clock are where they were.
 //   - While the party is split, nothing is sent and the caller gets the ruled words for its pop-up (pt-f3 point 3); the
 //     sheet reads from group 1's place even when group 2 arrived at its own place later.
 //   - Once the party has joined up again, the group that ended is not counted, and one tap moves the party (#2179).
@@ -29,7 +30,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
+import { STALE, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { SPLIT_PARTY_WORDS } from '../modules/expedition/moveOnWays.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -243,7 +244,8 @@ describe('Move on, wired to the time strip', () => {
     expect(world.tables.place_moves.filter((m) => m.campaign_id === t.campaign).every((m) => m.undone)).toBe(true);
   }, 30000);
 
-  it('a move the database refuses keeps the sheet open and moves nothing', async () => {
+  // Purpose (#2302): the sheet closes at the tap, so a refused move says why and leaves the party and the clock where they were.
+  it('a move the database refuses says why and moves nothing', async () => {
     const t = await table();
     const before = clock(t);
     render(<Page t={t} />);
@@ -253,11 +255,33 @@ describe('Move on, wired to the time strip', () => {
     const row = world.tables.campaign_clocks.find((c) => c.campaign_id === t.campaign)!;
     row.version = Number(row.version) + 1;
     await user.click(islet);
-    await waitFor(() => expect(world.tables.events.length).toBeGreaterThan(0));
-    await new Promise((r) => setTimeout(r, 200));
+    expect(await screen.findByText(STALE)).toBeTruthy();
     expect(moves(t)).toHaveLength(0);
     expect(clock(t)).toBe(before);
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(hereNow(t)).toBe('place-jetty');
+    expect(screen.queryByRole('button', { name: ISLET })).toBeNull();
+  }, 30000);
+
+  // Purpose (#2302): the sheet does not stay for the answer (the time at the tap: sceneAdvanceMoves.test.tsx).
+  it('closes the sheet while the answer is out', async () => {
+    const t = await table();
+    const before = clock(t);
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown>;
+    let answer = () => {};
+    const gate = new Promise<void>((done) => (answer = done));
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      if (name !== 'move_between_places') return rpc(name, args);
+      const run = gate.then(() => rpc(name, args));
+      return Object.assign(run, { setHeader: () => run });
+    }) as never);
+    render(<Page t={t} />);
+    const islet = await within(await sheet()).findByRole('button', { name: ISLET });
+    await userEvent.setup().click(islet);
+    await waitFor(() => expect(screen.queryByRole('button', { name: ISLET })).toBeNull());
+    expect(clock(t)).toBe(before);
+    expect(screen.queryByText('Moved to The Islet.')).toBeNull();
+    answer();
+    await waitFor(() => expect(clock(t)).toBe(before + TURN));
   }, 30000);
 
   it('No on an obstacle the GM decides moves nothing', async () => {

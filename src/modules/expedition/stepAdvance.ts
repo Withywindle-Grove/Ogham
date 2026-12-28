@@ -19,7 +19,7 @@ import { FALLBACK_MODES, modeById, type Check, type Mode } from './modes.ts';
 import { closeWaitingAsks } from './moveOnAsks.ts';
 import type { MethodChange } from './moveOnRows.ts';
 import type { NightAsked } from './nightCheck.ts';
-import { moveOn, type WayTaken } from './placeMove.ts';
+import { moveOn, type MovedOn, type MoveOnInput, type WayTaken } from './placeMove.ts';
 import { advanceTime, advanceTimeBy, nextPartOfDay, noteLine, type Clock, type Expedition, type ProcedureSummary, type TravelDayStart } from './play.ts';
 import { checkNow, type Expedition as Running } from './procedure.ts';
 import { loadCheckResults } from './reminderPlay.ts';
@@ -35,7 +35,11 @@ export const MOVE_ON_GROUP = 1;
 
 /** Move on (5b-0): a move between linked places, run as the clock's advance by its turns (pt-f2). */
 export interface MoveOnStep {
-  placeId: string;
+  /** The campaign's place; null: `makes` is made from the pack first, by the move itself (#2302). */
+  placeId: string | null;
+  makes?: MoveOnInput['makes'];
+  /** The place as this device knows it, to show at the tap. */
+  place?: MoveOnInput['place'];
   turns: number;
   way: WayTaken | null;
   /** The check of the place a crossing passes, when it has its own (frame 13). */
@@ -180,10 +184,11 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
     thenSeason: a.season !== null,
   };
   a.sending();
-  if (!(await send(a, clock, plan, daysRead, plansRead))) return { result: 'refused', words: null };
+  const sent = await send(a, clock, plan, daysRead, plansRead);
+  if (!sent) return { result: 'refused', words: null };
 
   // The party has arrived: before the step's next read, so one that throws never skips the count (#1417 item 2).
-  if (moving) groupArrived({ registry: a.registry, db, user: a.user, campaignId, group: MOVE_ON_GROUP }, ok({ placeId: moving.placeId }), handedIn.count);
+  if (moving) groupArrived({ registry: a.registry, db, user: a.user, campaignId, group: MOVE_ON_GROUP }, ok({ placeId: (sent as MovedOn).placeId }), handedIn.count);
   const parts = await plansRead;
   if (parts?.ok) arriveByPlan(a, parts.value);
   const morning = (await morningRead) ?? null;
@@ -244,15 +249,15 @@ const CLOCK_COMMANDS = { advanceBy: advanceTimeBy, partOfDay: nextPartOfDay } as
 
 /**
  * Sends the step, one command: the clock's, or Move on (5b-0, pt-f2), which applies no camps and no travel days (a
- * day-scale thing; dec-4: Move on is a turn-scale mode's). False: it did not move.
+ * day-scale thing; dec-4: Move on is a turn-scale mode's). Gives back the command's answer; null: it did not move.
  */
-async function send(a: StepAdvance, clock: Clock, plan: AdvancePlan, days: Promise<TravelDayStart[]> | undefined, plans: Promise<CommandResult<TurnPart[]>> | null): Promise<boolean> {
+async function send(a: StepAdvance, clock: Clock, plan: AdvancePlan, days: Promise<TravelDayStart[]> | undefined, plans: Promise<CommandResult<TurnPart[]>> | null): Promise<Clock | MovedOn | null> {
   const both = { campaignId: a.campaignId, clock, seconds: plan.seconds, rest: plan.rest ? restArg(plan.rest) : null, resetTown: plan.town !== null };
   const day = { ...(plan.camps.length ? { camps: plan.camps } : {}), ...(days ? { days } : {}) };
-  if (a.step === 'advance') return !!(await a.run(advanceTime, { ...both, ...day, ...(plans ? { plans } : {}) }));
-  if (typeof a.step === 'string') return !!(await a.run(CLOCK_COMMANDS[a.step], { ...both, ...day }));
-  const { placeId, turns, way, method, opens, ask } = a.step.moveOn;
-  return !!(await a.run(moveOn, { ...both, placeId, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask }));
+  if (a.step === 'advance') return a.run(advanceTime, { ...both, ...day, ...(plans ? { plans } : {}) });
+  if (typeof a.step === 'string') return a.run(CLOCK_COMMANDS[a.step], { ...both, ...day });
+  const { placeId, makes, place, turns, way, method, opens, ask } = a.step.moveOn;
+  return a.run(moveOn, { ...both, placeId, makes, place, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask });
 }
 
 /** What the morning brought each group: the day's points, what went unused, an arrival or what's owed. */

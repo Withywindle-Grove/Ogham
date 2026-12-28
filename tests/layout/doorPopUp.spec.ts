@@ -45,10 +45,13 @@ async function tapDoorUnder(page: Page, x: number, y: number) {
 const STORE = [15, 7] as const;
 const WELL = [16, 9] as const;
 const ring = (page: Page) => page.locator('.gm-map__door-ring-ink');
-/** Every button of the row on one line, and as wide as the next. */
+/** Every button of the row on one line, as wide as the next, and the row filled from edge to edge (one alone too). */
 async function oneEvenRow(door: Locator, count: number) {
-  const all = await Promise.all((await allOf(door.getByRole('group', { name: 'The door' }).getByRole('button'), { atLeast: count })).map(box));
+  const row = door.getByRole('group', { name: 'The door' });
+  const all = await Promise.all((await allOf(row.getByRole('button'), { atLeast: count })).map(box));
   expect(all).toHaveLength(count);
+  const [whole, last] = [await box(row), all[all.length - 1]!];
+  expect(Math.abs(last.x + last.width - all[0]!.x - whole.width)).toBeLessThan(2);
   for (const one of all) {
     expect(Math.abs(one.y - all[0]!.y)).toBeLessThan(1);
     expect(Math.abs(one.width - all[0]!.width)).toBeLessThan(2);

@@ -93,6 +93,7 @@ export function usePersonThings({
   placePack,
   turns = null,
   keyOf,
+  hands,
   onEdit,
   onChanged,
 }: {
@@ -104,6 +105,8 @@ export function usePersonThings({
   placePack: string | null;
   turns?: TurnClock | null;
   keyOf: (packId: string, entryId: string) => string | null;
+  /** What the sheet's buttons and its picture's eye say in place of acting now, whatever stood when it opened (#2302). */
+  hands: Pick<EntrySheetAt, 'held' | 'eyeHeld'>;
   onEdit: (piece: Piece) => void;
   onChanged: () => void;
 }) {
@@ -274,7 +277,7 @@ export function usePersonThings({
   const personName = open?.who.words.name ?? '';
   const thing = open && states && open.key ? (states.find((s) => s.key === open.key) ?? null) : null;
   // Read ahead, nothing was sent from here: each line says at which place.
-  const away = open?.who.at.held ?? null;
+  const away = open ? hands.held : null;
   const fromHere = (went: HeldSend) => away === null && went.placeId === placeId;
   const here = states ? states.filter((s) => s.sent === null || fromHere(s.sent)) : [];
   const before = states ? states.flatMap((s) => (s.sent !== null && !fromHere(s.sent) ? [{ thing: s, went: s.sent }] : [])) : [];
@@ -292,7 +295,7 @@ export function usePersonThings({
     open ? (
       <>
         <PersonSheetView
-          at={open.who.at}
+          at={{ ...open.who.at, ...hands }}
           words={open.who.words}
           onFight={open.who.onFight}
           carries={

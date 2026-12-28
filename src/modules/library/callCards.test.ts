@@ -131,6 +131,13 @@ describe('Got it on a call, on the stand-in database (p7-1 to p7-3)', () => {
     expect(wren).toMatchObject({ kind: 'hook', actorName: 'Wren', pays: 'Ten silver a head' });
     expect(callHeading(wren)).toBe('A call to adventure, for Wren');
   });
+
+  // Purpose: the calls come oldest first, in whatever order the database holds its rows, so two reads never differ.
+  it('reads the calls oldest first, whatever order the rows are in', async () => {
+    world.tables.hook_sends.reverse();
+    world.signInAs(sam.id);
+    expect((await loadPlayerCalls(world.db, campaign, sam.id))!.sends.map((s) => s.id)).toEqual([toParty.id, toWren.id]);
+  });
 });
 
 const send = (id: string, createdAt: string, extra: Partial<CallSend> = {}): CallSend => ({

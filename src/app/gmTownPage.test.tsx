@@ -341,10 +341,11 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
     const quay = () => world.tables.places.find((p) => p.name === 'Quay Gate' && !p.undone)!;
     await world.db.from('places').update({ safety: 'safe', version: Number(quay().version) }).eq('id', String(quay().id));
     await screen.findByRole('group', { name: 'Overview' });
-    // The groups' read fails from now on (offline).
-    const from = world.db.from.bind(world.db) as unknown as (table: string) => unknown;
-    const failing = { select: () => ({ eq: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) }) };
-    const spy = vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'party_group_members' ? failing : from(table))) as unknown as typeof world.db.from);
+    // The Scene's one read fails from now on (offline): the page draws from it (#2301).
+    const rpc = world.db.rpc.bind(world.db) as unknown as (name: string, args: unknown) => unknown;
+    const spy = vi
+      .spyOn(world.db, 'rpc')
+      .mockImplementation(((name: string, args: unknown) => (name === 'scene_for_gm' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args))) as unknown as typeof world.db.rpc);
     await (world.db.from('places').update({ notes: 'Mud to the knee.', version: Number(quay().version) } as never) as unknown as { eq: (c: string, v: string) => Promise<unknown> }).eq('id', String(quay().id));
     const row = await screen.findByText("Couldn't load the party's groups. Check your connection and try again.");
     expect(screen.getByRole('group', { name: 'Overview' })).toBeTruthy();

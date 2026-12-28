@@ -76,7 +76,7 @@ import { Icon } from '../ui/icons.tsx';
 import { ListRow, OptionRow, RowList, SkeletonRows, SourceLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { useLogVersion } from './campaignLog.tsx';
+import { useLogVersion, useVersionOf } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
 import './CallsToAdventure.css';
@@ -85,11 +85,15 @@ import { onScreen } from '../ui/onScreen.ts';
 import { sayFailed } from '../ui/onScreen.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 
-/** The calls to adventure, reloaded whenever the log moves (a send, an Undo, a pack attached). */
+/**
+ * The calls to adventure, read again after a line that can change them (a send, an Undo, a pack attached; #2342), and
+ * with the next line after a read that failed.
+ */
 function useCalls(db: Db, campaignId: string, bump: number): Calls | null | 'error' {
+  const lines = useVersionOf('calls');
   const logVersion = useLogVersion();
   const [calls, setCalls] = useState<{ key: string; calls: Calls | 'error' } | null>(null);
-  const key = `${campaignId}:${logVersion}:${bump}`;
+  const key = `${campaignId}:${lines}:${bump}:${calls?.calls === 'error' ? logVersion : ''}`;
   useEffect(() => {
     let live = true;
     void loadCalls(db, campaignId).then((found) => live && setCalls({ key, calls: found ?? 'error' }));

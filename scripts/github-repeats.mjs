@@ -28,6 +28,8 @@ import { branchNow, branchRole, gh, git, inCloud, line, MAGIC_TICKET, PLAYER_TIC
 /** The one switch: each integration branch this covers, with the names of its ticket branches. {} is off. */
 export const REPEATS_LOOPS = {
   'scene-build': SCENE_TICKET,
+  // The Scene's speed (#2298), under Francis's standing yes to these checks on GitHub (25 Dec 2026, 16:16 UTC).
+  'scene-speed': SCENE_TICKET,
   'magic-tab': MAGIC_TICKET,
   'player-tab': PLAYER_TICKET,
   // Not in the GitHub check trial: its commits keep the full check on the machine that makes them.

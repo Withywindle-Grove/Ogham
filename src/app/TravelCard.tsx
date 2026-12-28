@@ -37,7 +37,7 @@ import { InfoWords } from '../ui/InfoWords.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { ButtonRow, Chip, InfoButton, Note } from '../ui/parts.tsx';
 import { TRAVEL_PLACE_WORDS } from '../core/travelWords.ts';
-import { loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
+import { loadPackPlaces, readableEntryAtHand, type Place } from '../modules/expedition/placePlay.ts';
 import { wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { Icon, StepIcon } from '../ui/icons.tsx';
 import { PlacePickerBody, placeWords, type PickedPlace } from './PlacePicker.tsx';
@@ -212,7 +212,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(true);
     // A place picked from a pack (pull request 2): made or found in the move's own request (one line, one Undo).
     const picked = input.picked;
-    const entry = picked?.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
+    const entry = picked?.kind === 'pack' ? await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, picked.place.packId, picked.place.entryId) : null;
     if (picked?.kind === 'pack' && !entry) {
       setBusy(false);
       return refusal.failed("That place isn't in an attached pack any more.");

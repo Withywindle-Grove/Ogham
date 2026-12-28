@@ -1,5 +1,4 @@
 import { RulesForCampaign } from './RulesForCampaign.tsx';
-import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { companiesOn } from '../core/companies.ts';
 import { countWaiting, PlayersWaitingSource, WaitingForYou } from './WaitingForYou.tsx';
 import { AT_RISK_TITLE, RELOAD_WORDS, useHeldReload } from './AppUpdate.tsx';
@@ -49,7 +48,8 @@ import { registry } from './services.ts';
 import { BelowTopRowProvider, TopRow } from './TopRow.tsx';
 import { CampaignMenuProvider, DrawerSections, type CampaignMenu } from './shellMenu.tsx';
 import './GmCampaign.css';
-import { LogSheet, useLogVersion } from './campaignLog.tsx';
+import { LogSheet, useLogVersion, useVersionOf } from './campaignLog.tsx';
+import { useGmSettings } from './gmSettings.tsx';
 import { useMedia, usePhone, useWide } from './useWide.ts';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
 import { gmPhoneTabs, gmTabs, waitingTotal, type GmWaiting } from './navTabs.ts';
@@ -163,14 +163,14 @@ export function GmCampaign({
   // An undo from the log reloads this in place.
   const logVersion = useLogVersion();
   // "Companies: On / Off" (ruled 2026-10-24): off hides the Companies section (nothing is deleted).
-  const [withCompanies, setWithCompanies] = useState(true);
   // The setting: its classes, so a row offers Magic only to a character with a Magic tab (tfg-2, pg32-1).
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
   // Bumped when the GM's flag turns a piece back on (or that is undone): the setting and the flags read again (#329).
   const [flagsVersion, setFlagsVersion] = useState(0);
+  const settings = useGmSettings(db, campaign.id, true, flagsVersion)?.value ?? null;
+  const withCompanies = settings === null || companiesOn(settings);
   useEffect(() => {
     let current = true;
-    void loadCampaignSettings(db, campaign.id).then((found) => current && setWithCompanies(found === null || companiesOn(found)));
     void loadCampaignSetting(db, user.id, campaign.id).then((found) => current && setSetting(found));
     return () => {
       current = false;
@@ -389,32 +389,48 @@ export function GmCampaign({
   useEffect(() => {
     let current = true;
     void countWaiting(db, campaign.id).then((found) => current && setWaitingList(found));
-    void loadSheetChanges(db, campaign.id, { waiting: true }).then((found) => {
-      if (!current) return;
+    return () => {
+      current = false;
+    };
+  }, [db, campaign.id, version, section, logVersion]);
+
+  // The players, their invites and characters, and what waits on a sheet: read again after a line that can change them
+  // (`peopleHeard`, #2342), and with the next line while a read of them has failed.
+  const peopleLines = useVersionOf('people');
+  const [peopleFailed, setPeopleFailed] = useState(false);
+  const retryPeople = peopleFailed ? logVersion : 0;
+  useEffect(() => {
+    let current = true;
+    const changes = loadSheetChanges(db, campaign.id, { waiting: true }).then((found) => {
+      if (!current) return true;
       setSheetChanges(found ?? []);
       setChangesRead(found !== null);
+      return found !== null;
     });
     void loadPreparedIds(db, campaign.id).then((found) => current && setPrepared(found));
-    Promise.all([loadWaitingInvites(db, campaign.id), loadPlayers(db, campaign.id), loadFieldDefinitions(db, campaign.id), loadGmCharacters(db, campaign.id)]).then(
+    const people = Promise.all([loadWaitingInvites(db, campaign.id), loadPlayers(db, campaign.id), loadFieldDefinitions(db, campaign.id), loadGmCharacters(db, campaign.id)]).then(
       ([foundInvites, foundPlayers, foundFields, foundGm]) => {
-        if (!current) return;
+        if (!current) return true;
         setInvites(foundInvites ?? 'error');
         setPlayers(foundPlayers ?? 'error');
         setGmCharacters(foundGm ?? []);
         setGmRead(foundGm !== null);
         setFieldDefs(foundFields ?? []);
         setFieldsLoaded(foundFields !== null);
+        return [foundInvites, foundPlayers, foundFields, foundGm].every((found) => found !== null);
       },
       () => {
-        if (!current) return;
+        if (!current) return true;
         setInvites('error');
         setPlayers('error');
+        return false;
       },
     );
+    void Promise.all([changes, people]).then((read) => current && setPeopleFailed(read.includes(false)));
     return () => {
       current = false;
     };
-  }, [db, campaign.id, version, section, logVersion]);
+  }, [db, campaign.id, version, section, peopleLines, retryPeople]);
 
   // "Go to Waiting for you" at a sheet change (pg32-6): Players at Waiting for approval, where its card is, once it shows.
   const changeAt = waitingAt?.at && 'change' in waitingAt.at ? waitingAt : null;

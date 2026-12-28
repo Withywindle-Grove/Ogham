@@ -82,8 +82,11 @@ export const CHECK_HELD = 'An encounter check runs during a session on an expedi
 
 /** What the strip offers Move on. */
 export interface SceneMover {
-  /** Runs the move through the strip's advance; false when it was refused before it was sent (the strip says why). */
-  move: (request: MoveRequest) => Promise<boolean>;
+  /**
+   * Runs the move through the strip's advance; false when it was refused (the strip says why). `shown` is called as the
+   * move is sent: the page shows the new place then (#2302), so a sheet need not stay for the answer.
+   */
+  move: (request: MoveRequest, shown?: () => void) => Promise<boolean>;
   /**
    * The party leaves (B10, p2p-22: Move on's "End expedition" at a Location the pack marks a way out): the expedition
    * ends as the menu's End expedition ends it, its own command, its toast with Undo. False when it didn't end.
