@@ -1,9 +1,10 @@
 // The merge guard's five repeat test runs on GitHub, for the Scene (Francis, 23 Dec 2026, "Yes, build it for the
 // Scene"; #1913; docs/testing.md, The five runs on GitHub), the Magic tab (his decision card, 25 Dec 2026),
-// the Player tab and the Pack tab (his yes in the project chat, 25 Dec 2026, 16:10 UTC). Below, scene-build and the
-// Scene stand for each loop in REPEATS_LOOPS. A merge for scene-build is made on a ticket branch first (scene-build's tip
-// merged into it); .github/workflows/repeats.yml then runs the tests five times on that commit, side
-// by side, and the merge into scene-build takes that same tree. The commit hook calls:
+// the Player tab and the Pack tab (his yes in the project chat, 25 Dec 2026, 16:10 UTC), and the shared parts (his
+// decision card, "Yes, on GitHub", 28 Dec 2026, 00:25 UTC; this loop only). Below, scene-build and the Scene stand for
+// each loop in REPEATS_LOOPS. A merge for scene-build is made on a ticket branch first (scene-build's tip merged into
+// it); .github/workflows/repeats.yml then runs the tests five times on that commit, side by side, and the merge into
+// scene-build takes that same tree. The commit hook calls:
 //   node scripts/github-repeats.mjs plan <merged commit> [known]   prints how this merge's tests are repeated; `known`
 //                                         says that the merge's tree is the merged commit's own and passed the full check
 //       github    a merge into a numbered Scene ticket branch, in a cloud session: no repeat here. The merge into
@@ -31,6 +32,8 @@ export const REPEATS_LOOPS = {
   'player-tab': PLAYER_TICKET,
   // Not in the GitHub check trial: its commits keep the full check on the machine that makes them.
   'pack-tab': /^pack-tab-\d+(-|$)/,
+  // The same. For the loop of #2306 only: its line comes out when the loop is on main.
+  'shared-parts': /^shared-parts-\d+(-|$)/,
 };
 
 /** The jobs of repeats.yml that together are the five runs. */

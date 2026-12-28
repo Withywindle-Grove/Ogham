@@ -33,16 +33,16 @@ describe('where the five runs on GitHub apply', () => {
     for (const branch of ['scene-build', 'scene-1742', 'magic-tab-1002', 'null']) expect(repeatsRole(branch, {})).toBeNull();
   });
 
-  // Purpose: the switch covers the Scene and the Magic, Player and Pack tabs at most, the loops Francis said yes to, each
-  // with its own ticket branches. Every other loop repeats its tests on the machine that merges.
-  it('names the Scene and the Magic, Player and Pack tabs at most', () => {
-    const tickets = { 'scene-build': 'scene-1742-tiles', 'magic-tab': 'magic-tab-1002-cast-statuses', 'player-tab': 'player-tab-1833-page', 'pack-tab': 'pack-tab-1873-page' };
+  // Purpose: the switch covers the Scene, the Magic, Player and Pack tabs and the shared parts at most, the loops Francis
+  // said yes to, each with its own ticket branches. Every other loop repeats its tests on the machine that merges.
+  it('names the Scene, the Magic, Player and Pack tabs and the shared parts at most', () => {
+    const tickets = { 'scene-build': 'scene-1742-tiles', 'magic-tab': 'magic-tab-1002-cast-statuses', 'player-tab': 'player-tab-1833-page', 'pack-tab': 'pack-tab-1873-page', 'shared-parts': 'shared-parts-2321-foot' };
     for (const loop of Object.keys(REPEATS_LOOPS)) {
       expect(Object.keys(tickets)).toContain(loop);
       expect(repeatsRole(loop)).toBe('loop');
       expect(repeatsRole(tickets[loop])).toBe('ticket');
     }
-    for (const branch of ['main', 'player-tab-page', 'player-tab-1833b', 'fix-player-tab-1833', 'pack-tab-page', 'pack-tab-1873b', 'scene-advance', 'scene-build-1742', 'scene-1742b', 'magic-tab-page', 'magic-tab-1002b', 'fix-magic-tab-1002'])
+    for (const branch of ['main', 'player-tab-page', 'player-tab-1833b', 'fix-player-tab-1833', 'pack-tab-page', 'pack-tab-1873b', 'shared-parts-foot', 'shared-parts-2321b', 'scene-advance', 'scene-build-1742', 'scene-1742b', 'magic-tab-page', 'magic-tab-1002b', 'fix-magic-tab-1002'])
       expect(repeatsRole(branch), branch).toBeNull();
   });
 });
