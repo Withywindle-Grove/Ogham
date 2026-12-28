@@ -180,14 +180,9 @@
   inset-block: auto calc(-1 * var(--space-1));
 }
 
-.gm-map__ways > .button-group {
+.gm-map__ways > .button-row {
   position: relative;
   inline-size: max-content;
-  max-inline-size: 100%;
-}
-
-.gm-map__ways .button-secondary {
-  min-block-size: var(--tap);
 }
 
 /* The right column: the key, scrolling when it is long, and the switches at its foot. */

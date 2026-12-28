@@ -145,7 +145,6 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
         return (
           <ButtonRow<SurpriseAnswer>
             answers
-            joined
             label="Who is surprised?"
             options={[
               { value: 'party', label: 'Party' },
@@ -161,7 +160,6 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
         return (
           <ButtonRow<InitiativeAnswer>
             answers
-            joined
             label="Who won?"
             options={[
               { value: 'party', label: 'Party' },

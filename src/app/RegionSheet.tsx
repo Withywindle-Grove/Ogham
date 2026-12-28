@@ -11,12 +11,11 @@
 // A place entry is the GM's, so this sheet is never a player's (hard rule 5).
 import { useRef, useState, type ReactNode } from 'react';
 import { knowledgeLevels, ruleLevels, type Level } from '../modules/expedition/placeLevels.ts';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { HeadedPiece } from '../ui/HeadedPiece.tsx';
-import { EyeToggle, Switch } from '../ui/parts.tsx';
+import { ButtonRow, EyeToggle, Switch } from '../ui/parts.tsx';
 import { PlaceFactLines, SectionWords, type FactLinks } from './PlaceFacts.tsx';
 import type { PieceEye, RegionEyes } from './regionEyes.tsx';
 import './RegionSheet.css';
@@ -50,17 +49,7 @@ export function RegionSheet({
     const card = body.current?.closest('[role="dialog"]');
     if (card) card.scrollTop = 0;
   };
-  const tabs = (
-    <div role="group" aria-label="Region">
-      <ButtonGroup variant="tabs">
-        {TABS.map((name) => (
-          <button key={name} type="button" className="button-secondary" aria-pressed={tab === name} onClick={() => turnTo(name)}>
-            {name}
-          </button>
-        ))}
-      </ButtonGroup>
-    </div>
-  );
+  const tabs = <ButtonRow label="Region" options={TABS.map((name) => ({ value: name, label: name }))} value={tab} onChange={turnTo} />;
   return (
     <>
       <BookFacesScope.Provider value>

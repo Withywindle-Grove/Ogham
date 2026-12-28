@@ -1,0 +1,201 @@
+/* The row of choices (ButtonRow.tsx; page 105, 105-3, 105-3P; std-7, std-12, prt-2): one pill cut into equal parts. The
+   lines between the parts are the row's own ground, seen through the 1 px gaps, so they stay right in every shape. A
+   dungeon's levels (LevelTabs) wear the same look. Tokens only. */
+.button-row {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--line-hair);
+  overflow: hidden;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  border: var(--line-hair) solid var(--pill-line);
+  border-radius: var(--radius-pill);
+  background: var(--pill-line);
+}
+
+.button-row > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Safe: words too wide start at the part's edge, so the measure sees all of what is cut. */
+  justify-content: safe center;
+  gap: var(--space-2);
+  overflow: hidden;
+  min-inline-size: 0;
+  min-block-size: var(--tap-step);
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background: var(--popup);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-text);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button-row:is([data-shape='tight'], [data-shape='words'], [data-shape='two']) > button {
+  padding-inline: var(--space-2);
+}
+
+/* One long name among short ones: each part by its words, the room left over shared out. */
+.button-row[data-shape='words'] {
+  grid-auto-columns: auto;
+}
+
+.button-row[data-shape='words'] > button {
+  gap: var(--space-1);
+}
+
+.button-row > button > svg {
+  flex: none;
+}
+
+.button-row > button:active {
+  background: var(--button-press);
+}
+
+/* The picked part: the wash, the 2 px edge and bold words, never colour alone. */
+.button-row > button[aria-pressed='true'] {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+  font-weight: var(--weight-book-name);
+}
+
+/* The row cuts its corners, so the focus mark stands inside its part. */
+.button-row > button:focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
+/* The words, over an unseen, unspoken bold copy that keeps their width. */
+.button-row__words {
+  display: grid;
+  flex: none;
+}
+
+.button-row__words::after {
+  overflow: hidden;
+  block-size: 0;
+  font-weight: var(--weight-book-name);
+  visibility: hidden;
+  content: attr(data-words);
+  content: attr(data-words) / '';
+}
+
+/* The first and last parts carry the round ends, so an edge or a focus mark is not cut. */
+.button-row > button:first-child {
+  border-end-start-radius: var(--radius-pill);
+  border-start-start-radius: var(--radius-pill);
+}
+
+.button-row > button:last-child {
+  border-end-end-radius: var(--radius-pill);
+  border-start-end-radius: var(--radius-pill);
+}
+
+/* Two rows, for three to five parts: halves, the last of three as wide as the row (std-12); of five, thirds and then
+   halves (97-H32). A flex line for each row, so the parts of a line share its width whatever their count. */
+.button-row[data-shape='two'] {
+  display: flex;
+  flex-wrap: wrap;
+  border-radius: var(--radius-sheet);
+}
+
+.button-row[data-shape='two'] > button {
+  flex: 1 1 40%;
+  border-radius: 0;
+}
+
+.button-row[data-shape='two'] > :first-child {
+  border-start-start-radius: var(--radius-sheet);
+}
+
+/* Three or four parts: the second ends the first row, the third starts the second. */
+.button-row[data-shape='two'] > :nth-child(2):nth-last-child(-n + 3),
+.button-row[data-shape='two'] > :nth-child(3):nth-last-child(3) {
+  border-start-end-radius: var(--radius-sheet);
+}
+
+.button-row[data-shape='two'] > :nth-child(3):nth-last-child(-n + 2),
+.button-row[data-shape='two'] > :nth-child(4):nth-last-child(2) {
+  border-end-start-radius: var(--radius-sheet);
+}
+
+.button-row[data-shape='two'] > :last-child {
+  border-end-end-radius: var(--radius-sheet);
+}
+
+/* The first three of five. */
+.button-row[data-shape='two'] > :nth-last-child(5),
+.button-row[data-shape='two'] > :nth-last-child(5) ~ :nth-child(-n + 3) {
+  flex-basis: 30%;
+}
+
+/* The list: one part under another, its words from the left, a long name on more lines. */
+.button-row[data-shape='list'] {
+  grid-auto-flow: row;
+  border-radius: var(--radius-sheet);
+}
+
+.button-row[data-shape='list'] > button {
+  justify-content: flex-start;
+  border-radius: 0;
+  text-align: start;
+  white-space: normal;
+}
+
+.button-row[data-shape='list'] .button-row__words {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.button-row[data-shape='list'] > :first-child {
+  border-start-end-radius: var(--radius-sheet);
+  border-start-start-radius: var(--radius-sheet);
+}
+
+.button-row[data-shape='list'] > :last-child {
+  border-end-end-radius: var(--radius-sheet);
+  border-end-start-radius: var(--radius-sheet);
+}
+
+/* One line that slides sideways: each part as wide as its words. */
+.button-row--slide {
+  grid-auto-columns: max-content;
+  justify-content: start;
+  overflow-x: auto;
+}
+
+.button-row--slide > button {
+  padding-inline: var(--space-3);
+}
+
+/* A reaction's answers (97-G17): the range at the left, then the result in bold and its meaning on one line of words. */
+.button-row--reaction > button {
+  gap: var(--space-3);
+}
+
+.button-row__range {
+  flex: none;
+  inline-size: 3.5em;
+  font-weight: var(--weight-book-name);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.button-row__meaning {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+  .button-row > button {
+    font-size: var(--text-16);
+  }
+}

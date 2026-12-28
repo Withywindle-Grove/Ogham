@@ -414,6 +414,15 @@ describe('no new copy of a shared part', () => {
       expect(kindsIn(rule), rule).toEqual(kinds);
   });
 
+  // Purpose (#2322): a page's rule that draws the shared row of choices anew is found; one that only places it, or styles
+  // what holds it, is not.
+  it('finds a page that draws the row of choices its own way', () => {
+    expect(kindsIn('.bog > .button-row { background: none }')).toEqual(['choice']);
+    expect(kindsIn('.bog .button-row > button { font-size: var(--text-16) }')).toEqual(['choice']);
+    expect(kindsIn('.bog > .button-row { flex: none }')).toEqual([]);
+    expect(kindsIn('.bog:has(> .button-row) { background: none }')).toEqual([]);
+  });
+
   // Purpose: a part's own home may hold it, and no other file.
   it("a part's home is no copy", () => {
     const homes = { '/src/ui/tileSurface.css': '.a { box-shadow: var(--shadow-tile); }','/src/ui/Dialog.css': '.dialog__actions { gap: 0; }', '/src/ui/tokens.css': ':root { --row-rule: 1px dotted red; --font-body: var(--font-folio-body); }' };

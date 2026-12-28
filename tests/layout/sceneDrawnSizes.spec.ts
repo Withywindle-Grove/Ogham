@@ -165,7 +165,7 @@ for (const { name, width, height } of [
       await page.getByRole('button', { name: 'Encounter', exact: true }).click();
       const encounter = page.getByRole('dialog').filter({ has: page.locator('.encounter-sheet') });
       expect(await spaceIn(encounter)).toEqual(phone ? [16, 16, 16, 28] : [20, 24, 24, 24]);
-      expect(Math.round((await box(encounter.locator('.button-row--switch'))).y - (await box(encounter)).y)).toBe(phone ? 16 : 20);
+      expect(Math.round((await box(encounter.locator('.button-row'))).y - (await box(encounter)).y)).toBe(phone ? 16 : 20);
       // In a dungeon, where a group with no light has its Light tile (#1670).
       await open(page, 'as=player&placePage=spots&session=running&lights=several&explored=dungeon');
       await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Light/ }).click();

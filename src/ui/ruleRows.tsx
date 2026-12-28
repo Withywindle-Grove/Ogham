@@ -3,7 +3,7 @@
 // this campaign (plan m5b-0d build order 4).
 //   RuleRow: name · what it does (the pack's words) · source and page · when it can change, in words · "changed (the
 //     book: …)" at once when it isn't the default (tf-2); a two-state rule (on/off, yes/no: `switchChoices`) as the
-//     bare Switch (sp-14, tg-1) and up to 3 short choices as a segmented control, the description behind ⓘ (tf-3);
+//     bare Switch (sp-14, tg-1) and up to 3 short choices as a row of choices, the description behind ⓘ (tf-3);
 //     otherwise the current choice as a button with its place among them ("2 of 3") and ▾ opening a sheet;
 //     "Decided above" when a clash callout decides it; a blocked rule stays tappable and says why (never disabled);
 //     an option the app doesn't apply yet (`manual`, ex-7) says "Run by hand ›" (a link) · "the app doesn't apply this yet", and
@@ -222,7 +222,7 @@ export function RuleRow({
   if (decided) control = <span className="rule-row__decided">{decided}</span>;
   else if (pair) control = <Switch bare label={name} on={current === pair.on} onChange={(on) => choose(on ? pair.on : pair.off)} />;
   else if (labels) {
-    control = <ButtonRow label={`Choose ${name}`} options={choices.map((c, i) => ({ value: c.id, label: labels[i]! }))} value={current} onChange={choose} tick={Boolean(chapter)} />;
+    control = <ButtonRow label={`Choose ${name}`} options={choices.map((c, i) => ({ value: c.id, label: labels[i]! }))} value={current} onChange={choose} />;
   } else if (choices.length > 1) {
     // `current` may be words of the screen's own, when none of the choices is in use (#2100): then no place among them.
     const at = currentChoice ? `${choices.findIndex((c) => c.id === current) + 1} of ${choices.length}` : '';
@@ -241,7 +241,7 @@ export function RuleRow({
       </button>
     );
   }
-  // On a segmented or switch row the description waits behind ⓘ (tf-3, sp-14), with each choice's notes.
+  // On a row of choices or a switch the description waits behind ⓘ (tf-3, sp-14), with each choice's notes.
   const compact = Boolean(labels || pair || chapter);
   const aboutBehindInfo = compact && Boolean(chapter || about || choices.some((c) => c.notes));
   return (

@@ -1,9 +1,9 @@
 // A dungeon's levels as the first row of the GM's map (spec scene-build, SB20; pts-35; 97-G60, 97-G103, 97-H21, 97-H52;
-// #1792): the button group's tabs. Levels that don't fit slide sideways, fade at a cut edge, and open with the level
+// #1792): the row of choices. Levels that don't fit slide sideways, fade at a cut edge, and open with the level
 // shown in the middle. On a phone up to three levels share the line, a long name on two lines; a name that needs a
 // third makes them slide too.
 import { useLayoutEffect, useRef } from 'react';
-import './ButtonGroup.css';
+import './ButtonRow.css';
 import './LevelTabs.css';
 
 /** The most levels that share a phone's line. */
@@ -62,9 +62,9 @@ export function LevelTabs({ levels, onLevel }: { levels: readonly { name: string
     };
   }, [names, current, levels.length]);
   return (
-    <div ref={ref} className="button-group button-group--track button-group--tabs level-tabs" role="group" aria-label="Levels">
+    <div ref={ref} className="button-row level-tabs" role="group" aria-label="Levels">
       {levels.map((level, i) => (
-        <button key={`${i}:${level.name}`} type="button" className="button-secondary" aria-pressed={level.current} onClick={() => onLevel(i)}>
+        <button key={`${i}:${level.name}`} type="button" aria-pressed={level.current} onClick={() => onLevel(i)}>
           {level.name}
         </button>
       ))}

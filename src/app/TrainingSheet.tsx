@@ -145,7 +145,6 @@ export function TrainingSheet({
           </p>
           <ButtonRow
             label={`Who trains ${name}`}
-            grid
             options={[
               { value: 'alone', label: 'Alone', icon: 'walk' },
               { value: 'mentor', label: 'With a mentor', icon: 'three-friends' },

@@ -1,6 +1,6 @@
 // Small shared parts from the component inventory (docs/06 "Components"; conventions ruled 2026-10-25). Each is
 // built once here and composed by screens; the gallery (gallery.html) shows every one in every state.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useTabState } from './tabShown.ts';
 import { flushSync } from 'react-dom';
 import './parts.css';
@@ -9,6 +9,10 @@ import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { Embers, embersAsCounts } from './Embers.tsx';
+import { ButtonRow } from './ButtonRow.tsx';
+
+// The row of choices has a file of its own; screens take it from here, as the other small parts.
+export { ButtonRow };
 
 // Every screen imports these parts, so a busy button ignores a second tap everywhere (never disabled, 06).
 installBusyGuard();
@@ -105,159 +109,6 @@ export function CloseButton({ onClose, className }: { onClose: () => void; class
     <button type="button" className={className ? `close-button ${className}` : 'close-button'} aria-label="Close" data-close="" onClick={onClose}>
       <span aria-hidden="true">✕</span>
     </button>
-  );
-}
-
-/**
- * Whether a row of answers stands as the vertical list (ButtonRow's `answers`): a name that doesn't fit its share of
- * the row on one line turns it into the list. Measured on open, on a resize, as the names change and once the
- * webfonts are in; a list goes back to the row only when the row gets wider than where it gave up (so the two never
- * flip each other).
- */
-function useAnswerList(on: boolean, names: string): [RefObject<HTMLDivElement | null>, boolean] {
-  const ref = useRef<HTMLDivElement>(null);
-  // The names the row gave up on: new names start as a row again.
-  const [listFor, setListFor] = useState<string | null>(null);
-  const list = listFor === names;
-  const gaveUpAt = useRef<number | null>(null);
-  // Whether the row gave up while the webfonts were still loading: a fallback font's wider names are not the row's.
-  const gaveUpLoading = useRef(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!on || !el) return;
-    let open = true;
-    const measure = () => {
-      if (!open) return;
-      const width = el.clientWidth;
-      if (list) {
-        if (gaveUpAt.current !== null && width > gaveUpAt.current + 0.5) setListFor(null);
-        return;
-      }
-      // A name overflows by a whole pixel or more: WebKit rounds the two widths apart by one where a name fits.
-      if ([...el.children].some((b) => b.scrollWidth > b.clientWidth + 1)) {
-        gaveUpAt.current = width;
-        gaveUpLoading.current = typeof document !== 'undefined' && document.fonts?.status === 'loading';
-        setListFor(names);
-      }
-    };
-    // Once the webfonts are in: a list chosen while they loaded tries the row again; else measure as on a resize.
-    const fontsIn = () => {
-      if (!open) return;
-      if (list && gaveUpLoading.current) {
-        gaveUpLoading.current = false;
-        gaveUpAt.current = null;
-        setListFor(null);
-        return;
-      }
-      measure();
-    };
-    measure();
-    const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    size?.observe(el);
-    void (typeof document !== 'undefined' ? document.fonts?.ready.then(fontsIn) : undefined);
-    return () => {
-      open = false;
-      size?.disconnect();
-    };
-  }, [on, list, names]);
-  return [ref, list];
-}
-
-/** A choice whose options all fit one row at Standard text size (otherwise use a vertical list). */
-export function ButtonRow<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  small = false,
-  sides = false,
-  even = false,
-  grid = false,
-  tick = false,
-  answers = false,
-  joined = false,
-  pairs = false,
-  reaction = false,
-}: {
-  label: string;
-  /**
-   * `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). `icon`: the option's icon
-   * from the app's set, at the left of its word (09 `la-1130-icon-left`; training's Alone and With a mentor, #1330).
-   */
-  options: { value: T; label: string; range?: string; meaning?: string | null; icon?: IconName | SetIconName }[];
-  value: T | null;
-  onChange: (value: T) => void;
-  /** The small secondary size (still 44 px tall): the Magic section's tabs when full size would take more than two rows (sr-4). */
-  small?: boolean;
-  /** The two-sided switch (ds-1d): the sides joined, the chosen one marked by the selected wash, the accent edge and a bold name, no tick. */
-  sides?: boolean;
-  /** Variant **even** (with `sides`; #1680; page 97, 97-G11 and 97-G47): the sides equal parts of the row's whole width, a line between them. */
-  even?: boolean;
-  /**
-   * Variant **grid** (fx2-24; page 72, 72-G1, P5): two equal columns of buttons 8 px apart, each 44 px tall or more, a
-   * name wrapping inside its button; an odd last one alone at the left; the chosen one the selected wash, edge and a bold name.
-   */
-  grid?: boolean;
-  /** The chosen one says ✓ before its name: a pick-one in a setting's chapter (december/57, 57-5). */
-  tick?: boolean;
-  /**
-   * Variant **answers** (the encounter's sheets, enc-2; page 65, 65-3, 65-5 A and B, 65-13 A): each option is an answer
-   * that acts at once, never a pressed choice; one row of equal buttons where every name fits on one line, else **the
-   * vertical list**, one answer under another the row's whole width, a long name wrapping (B19). Measured in the row.
-   */
-  answers?: boolean;
-  /**
-   * Variant **joined answers** (with `answers`; the encounter's sheets, #1678; page 97, 97-G14 and 97-G16): the answers one
-   * pill, a line between. Without `answers`, **joined choice** (Start expedition's Way of exploring, #1695; 97-G55): the same
-   * pill for a choice, the chosen one the selected wash, a 2 px edge and a bold name; the vertical list where a name does not fit.
-   */
-  joined?: boolean;
-  /** Variant **pairs** (with `joined` or `sides even`; #2296): four choices stand two by two on a phone, still one control. */
-  pairs?: boolean;
-  /**
-   * Variant **reaction rows** (with `answers`; the encounter's Reaction sheet, EN3b; page 97, 97-G17, #1678): always the
-   * vertical list, each answer its range at the left, then its result in bold and its meaning on one line of words.
-   */
-  reaction?: boolean;
-}) {
-  const [listRef, measuredList] = useAnswerList((answers || joined) && !reaction, options.map((o) => o.label).join('\u0000'));
-  const list = measuredList || reaction;
-  if (answers && reaction) {
-    return (
-      <div className="button-row button-row--answers button-row--list button-row--reaction" role="group" aria-label={label}>
-        {options.map((o) => (
-          <button key={o.value} type="button" className="button-secondary" aria-label={[o.range, o.label, o.meaning].filter(Boolean).join(', ')} onClick={() => onChange(o.value)}>
-            <span className="button-row__range">{o.range}</span>
-            <span className="button-row__words">
-              <span className="button-row__result">{o.label}</span>{' '}
-              {o.meaning && <span className="button-row__meaning">{o.meaning}</span>}
-            </span>
-          </button>
-        ))}
-      </div>
-    );
-  }
-  if (answers || joined) {
-    return (
-      <div ref={listRef} className={`button-row button-row--answers${joined ? ' button-row--joined' : ''}${pairs ? ' button-row--pairs' : ''}${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
-        {options.map((o) => (
-          <button key={o.value} type="button" className="button-secondary" aria-pressed={answers ? undefined : value === o.value} onClick={() => onChange(o.value)}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className={`button-row${sides ? ` button-row--switch${even ? ' button-row--even' : ''}${pairs ? ' button-row--pairs' : ''}` : grid ? ' button-row--grid' : ''}`} role="group" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
-          {tick && value === o.value && <span aria-hidden="true">✓ </span>}
-          {o.icon && <Icon name={o.icon} size={20} />}
-          {o.label}
-        </button>
-      ))}
-    </div>
   );
 }
 

@@ -66,7 +66,7 @@ export function Exploration({ db, user, campaignId }: { db: Db; user: CurrentUse
   };
   const ways = (
     <div className="exploration-sheet">
-      <ButtonRow sides even pairs={!!whole} label="Way of exploring" options={whole ? EXPLORING_CHOICES : WAY_CHOICES} value={chosen} onChange={pick} />
+      <ButtonRow label="Way of exploring" options={whole ? EXPLORING_CHOICES : WAY_CHOICES} value={chosen} onChange={pick} />
     </div>
   );
   return (

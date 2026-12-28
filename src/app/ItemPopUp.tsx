@@ -224,11 +224,11 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** The grip switch (ptb-27; 99-P18): the whole width, the side in use filled with ink. Long names stand as a list. */
+/** The grip switch (ptb-27; 99-P18): the row of choices at the whole width. */
 function WaySwitch({ choice }: { choice: WayChoice }) {
   return (
     <div className="item-popup__way">
-      <ButtonRow label={choice.label} joined options={choice.options} value={choice.value} onChange={(value) => (value === choice.value ? undefined : choice.onPick(value))} />
+      <ButtonRow label={choice.label} options={choice.options} value={choice.value} onChange={(value) => (value === choice.value ? undefined : choice.onPick(value))} />
     </div>
   );
 }

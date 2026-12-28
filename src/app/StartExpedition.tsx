@@ -144,7 +144,7 @@ export function StartExpedition({ db, campaignId, modes, recent, onReadRules, on
                   </button>
                 </Note>
               )}
-              {way && !start?.marked && <ButtonRow joined pairs label="Way of exploring" options={EXPLORING_CHOICES} value={way} onChange={setTapped} />}
+              {way && !start?.marked && <ButtonRow label="Way of exploring" options={EXPLORING_CHOICES} value={way} onChange={setTapped} />}
             </div>
             <div className="dialog__actions">
               <button type="button" className="button-primary" onClick={(event) => begin(event.currentTarget)}>

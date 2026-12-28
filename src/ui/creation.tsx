@@ -2222,6 +2222,7 @@ export function LongRows({ label, long, rowOf, role = 'group', head }: { label: 
           {long.bar && (
             <ButtonRow
               label="Go to rows"
+              slide
               options={long.ranges.map((r) => ({ value: r.heading, label: r.heading }))}
               value={at}
               onChange={(heading) => {
