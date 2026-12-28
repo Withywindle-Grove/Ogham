@@ -113,6 +113,26 @@ describe('character lines in plain words', () => {
     expect(say(event('character.setAc', { ...play, before: null, after: { ac_override: 0 } }))).toBe("Priya set Wren’s AC to 0 by hand.");
   });
 
+  // Purpose (#2386): a cast is named by the way it was cast, whether the way was chosen at the cast (the line's mark) or
+  // memorised (the key's "~"); a pack with no reversed name gives "<name>, reversed"; a reader without the spell's name
+  // reads its level alone, with no word of the way; a line without the mark reads as before.
+  it('magic: a cast the reversed way is named by the reversed name, and its give-back too', () => {
+    const play = { targetTable: 'character_play' };
+    const known: LogNames = { ...names, spells: new Map([['lantern-glow', 'Lantern glow'], ['fog-ring', 'Fog ring']]), reversedSpells: new Map([['lantern-glow', 'Lantern gloom']]) };
+    const line = (key: string, reason: string | null, back = false) =>
+      event(back ? 'character.uncastSpell' : 'character.castSpell', { ...play, reason, before: { spells_cast: back ? { [key]: 1 } : {} }, after: { spells_cast: back ? {} : { [key]: 1 } } });
+    const read = (with_: LogNames, ...args: Parameters<typeof line>) => describeEntry(groupEntries([line(...args)])[0]!, with_, registry);
+    expect(read(known, '1:lantern-glow', 'way:reversed')).toBe('Priya cast Lantern gloom for Wren.');
+    expect(read(known, '~1:lantern-glow', null)).toBe('Priya cast Lantern gloom for Wren.');
+    expect(read(known, '~1:lantern-glow', null, true)).toBe('Priya took back a cast of Lantern gloom for Wren.');
+    expect(read(known, '1:fog-ring', 'way:reversed')).toBe('Priya cast Fog ring, reversed, for Wren.');
+    expect(read(known, '1:lantern-glow', null)).toBe('Priya cast Lantern glow for Wren.');
+    expect(read(names, '1:lantern-glow', 'way:reversed')).toBe('Priya cast a level 1 spell for Wren.');
+    expect(read(names, '~1:lantern-glow', null)).toBe('Priya cast a level 1 spell for Wren.');
+    // A GM's ruling may carry any words as its reason: only the mark itself says the way.
+    expect(read(known, '1:lantern-glow', 'Cast in reverse, by the old way')).toBe('Priya cast Lantern glow for Wren.');
+  });
+
   // Purpose: the magic state's log lines (dec-8 piece A) say what was chosen for the next rest, which spell was cast or
   // given back (by name when the reader's screen knows it, by level when not), and that the GM changed the spells.
   it("magic: choosing for the next rest, Same as yesterday, a cast, its Undo and the GM's change each say what happened", () => {

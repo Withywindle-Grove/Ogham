@@ -80,7 +80,14 @@ export const chooseSpellsSentence: LogSentence = ({ main }, { by, character }) =
 export const sameAsYesterdaySentence: LogSentence = (_entry, { by, character }) =>
   by(`chose the same spells as yesterday for ${possessive(character())} next rest`);
 
-/** A cast or its Undo: which spell, for whom, and on whom its status went. */
+/** What a cast's own line keeps as its reason when the reversed way was chosen at the cast (#2386; public.cast_spell). */
+const REVERSED_WAY = 'way:reversed';
+
+/**
+ * A cast or its Undo: which spell, for whom, and on whom its status went. A cast the reversed way is named by the
+ * reversed name (#2386): the way is the line's mark, or the "~" of a casting memorised that way. A line of before
+ * #2386 has no mark, so a way chosen at the cast then reads by the spell's own name.
+ */
 export const castSentence: LogSentence = (entry, words) => {
   const { by, character, names, named, listWords } = words;
   const { main } = entry;
@@ -95,8 +102,13 @@ export const castSentence: LogSentence = (entry, words) => {
   const changed = keys.find((k) => casts(was)[k] !== casts(now)[k]);
   const at = changed ? changed.indexOf(':') : -1;
   const spellId = changed && at > 0 ? changed.slice(at + 1) : '';
-  const level = changed && at > 0 ? changed.slice(0, at) : '';
-  const spell = (spellId && names.spells?.get(spellId)) || (level ? `a level ${level} spell` : 'a spell');
+  const memorisedReversed = !!changed?.startsWith('~');
+  const level = changed && at > 0 ? changed.slice(memorisedReversed ? 1 : 0, at) : '';
+  const own = spellId ? names.spells?.get(spellId) : undefined;
+  const reversed = memorisedReversed || playEvent.reason === REVERSED_WAY;
+  // Without the spell's name (the reader's pack hides it) the way is not said either.
+  const known = own && reversed ? names.reversedSpells?.get(spellId) || `${own}, reversed,` : own;
+  const spell = known || (level ? `a level ${level} spell` : 'a spell');
   const people = castOn(entry, words);
   const on = people.length > 0 ? `, on ${listWords(people)}` : '';
   return main.type === 'character.castSpell' ? by(`cast ${spell} for ${caster}${on}`) : by(`took back a cast of ${spell} for ${caster}`);
