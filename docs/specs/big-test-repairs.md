@@ -92,7 +92,7 @@ Players meet smaller faults. A button casts a spell that they only wanted to rea
 44. As the GM, I want to set the waking hour, so that a sleep at noon ends in the evening.
 45. As the GM, I want to be asked which effects end for a bad sleeper, so that the book decides and not the app.
 46. As the GM, I want tiredness to last until a good night where the book says so.
-47. As the GM, I want to be asked about foes who were tricked or captured where the book leaves it to me.
+47. As the GM, I want to set how many foes give XP, so that my own judgement decides.
 48. As the GM, I want to type the XP for treasure when the pack gives no figure, so that the rate is ours at the table.
 49. As the GM, I want to type the size of a map's square when no pack gives it, so that light shines the right way.
 50. As the GM, I want each misprint and each gap of a book on a list, so that I decide on each.
@@ -273,15 +273,18 @@ Pictures: private notes, `scratch/requests-as-quests/pictures/q1-quest-*` (part 
 
 ### BT11. Nights (#2424, #2425, #2426)
 
-- **The waking hour** (tsr-28): the GM sets it at "Until morning". 8 hours are filled in, and the hour of study when a caster is there. A night may end before dawn. **Read by:** the time strip and the players' Rest sheet, which shows the length and cannot set it. Lights and timed effects follow the clock.
+- **The waking hour** (tsr-28): the choice "Until morning" is named "Sleep", and the GM sets the hour there, at "Rest until". The notice says the hour that was set ("Party rests until 21:00"). 8 hours are filled in, and the hour of study when a caster is there. A night may end before dawn. **Read by:** the time strip and the players' Rest sheet, which shows the length and cannot set it. Lights and timed effects follow the clock.
 - **A condition from a bad night** (tsr-29) ends at that character's next good night. Bad nights add up where the pack marks the condition so. One that the GM put on by hand is not taken off.
 - **For a bad sleeper** the GM is asked, for each other effect "until rest", if it ends or stays. Nothing is picked before. For a good sleeper they end, as today. One Undo takes the night back.
 - **The chance that a spell fails:** the pack says the chance, its words, and what gives it (a bad night, a watch). Only then can the GM mark who stood watch. That character's cast shows the words until the next good night. The table rolls; the app rolls nothing and takes no spell. A watch still does not break the night.
-- **Pack work of its own, on the PC (#2426):** the setting pack `fae-woodland` holds the chance as words in a condition that `onBadRest` names. It lacks `newSpellsOnBadRest`, so a bad night gives no spells back today, and a watch stands only as words in a note. The pack needs that field and the new one. The app's part alone changes nothing at the table.
+- **The limit** (Francis, 23:03 UTC): "Approve spells after a bad night, only for settings that use that rule". Without the pack's rule there is no watch row, no rule line on the notice and no line at the cast. The watch row shows only characters who cast spells.
+- **Pack work of its own, on the PC (#2439, for #2426):** the setting pack `fae-woodland` holds the chance as words in a condition that `onBadRest` names. It lacks `newSpellsOnBadRest`, so a bad night gives no spells back today, and a watch stands only as words in a note. The pack needs that field and the new one. The app's part alone changes nothing at the table.
 
-### BT12. XP and the size of a square (#2427, #2428, #2429)
+Pictures: private notes, `scratch/loop-last-screens/sheets/2424-*`, `2425-*`, `2426-*`, approved by Francis 2026-12-28 (the phone: Claude). What stands on them and is not above is in the tickets' "Mockup".
 
-- **Foes who were not killed** (tsr-31): the pack says for each kind (killed, fled, surrendered, captured, tricked, scared away) "yes" or "the GM decides". The XP step asks only about the second kind, with nothing picked. With no such field: as today, all count and the GM can change the number. **Read by:** Resolve encounter, the running encounter's card and the party's XP.
+### BT12. XP and the size of a square (#2428, #2429)
+
+- **Foes who were not killed:** the XP step stays as it is today. The number starts at all that were met, and the GM changes it. The app asks nothing about foes who were tricked or captured, and no pack field says which foes count. Francis, 23:04 UTC: "Unnecessary detail. Gm decides how many give xp based on their assessment". This replaces the question of tsr-31. #2427 is not built.
 - **Treasure** (tsr-32): where the pack gives no figure, the GM types it when the switch goes on. Nothing is filled in. With the switch on and no figure, treasure gives no XP and the GM is asked where it would count. XP given before does not change.
 - **A square** (tsr-34): a map file with no size waits until the GM types the feet. Maps from before keep 5 ft until the GM changes them. **Read by:** the light's reach, the fog, the marker's walk and the map's words, for the GM and players.
 
@@ -334,7 +337,7 @@ Page 106 draws each step; crs-1 to crs-15 rule it.
 - **An Update** follows the pack at each place where the only difference is a line that players were shown, or a line that the place never got. A shown line keeps its row, its words and its state. A line that the GM reworded stays, and the rest is updated (tsr-37). A line that the GM removed does not come back. A place that the GM edited in another way stays whole.
 - **The pack creation skill** lists each misprint and each gap of the book, with its page, and corrects or fills none by itself. The owner decides (tsr-6). An obstacle, a time, an approval, a chance or a "once only" with no line of the book is an Important finding of the reviewer.
 - **The pack work** is done on Francis's PC, never in this repository. Our obstacles and estimated times go out of the packs (tsr-3); the times go only when a way with no time asks the GM (BT8). The 31 approved corrections stay (tsr-7). No import of the adventure pack on the main project before #2423 is live (tsr-35). The four lines that two campaigns lost stay lost (tsr-36).
-- **The packs get the new fields** in #2439 (a bad night, the foes that count) and #2440 (places outdoors, `rows`, `pins`, second encounter tables, and the end of the estimated times).
+- **The packs get the new fields** in #2439 (a bad night) and #2440 (places outdoors, `rows`, `pins`, second encounter tables, and the end of the estimated times).
 - **The real packs are tried on the new app** on the PC, on the test database, before each review: #2441 for `scene-repairs` and `text-marks`, each in its own turn; #2442 for what comes after them. The review starts with the list of faults (#2293).
 - **The Scene's lights** come in one fixed order, so that two reads of one state are equal.
 
@@ -352,7 +355,6 @@ Page 106 draws each step; crs-1 to crs-15 rule it.
 | a request as a hook | BT9 | `adventureHooks`, as today |
 | a place outdoors | BT10 | new; named at the build |
 | the chance that a spell fails | BT11 | named at the build |
-| which foes count | BT12 | named at the build, beside `xp.sources` |
 
 Each is optional, and a pack without it reads as today. Each goes into `docs/07-content-packs.md`, the checker, and the skill's role file, reviewer list and team file, together.
 
@@ -446,6 +448,8 @@ What page 106 lists under "Not drawn" keeps its words and controls.
 | Type a value, Cancel, Set, Set max, Undo, an ability's source and end, − at 0 says why | stay |
 
 Hit points stored above the maximum before this keep the words "over max" until a tap or Set changes them (Claude).
+
+**BT11, the night** (the approved drawings; Francis, 2026-12-28): the name "Until morning" on the choice and in the notice goes, and so does the night that runs to dawn by itself (#2424). #2425 and #2426: nothing goes or moves.
 
 **BT3 and BT9: nothing goes.** In BT3 one thing changes: Destroy takes the number picked, not always all that is left (Francis, 21:20 UTC). BT9: raq, "What goes: nothing."
 
@@ -607,10 +611,6 @@ A good test states a rule that a person can see, or a rule that the database mus
 
 | Ticket | What is not drawn |
 |---|---|
-| #2424 | the waking hour |
-| #2425 | the question about each effect of a bad sleeper |
-| #2426 | who stood watch; the words at the cast |
-| #2427 | the question in the XP step |
 | #2428 | the figure beside the switch; the question for it |
 | #2429 | the question for a square's size; its change later |
 | #2430 | the sign for Reverse |
@@ -656,7 +656,7 @@ A good test states a rule that a person can see, or a rule that the database mus
    The blocker links on the tickets hold this order.
 5. Creation: #2396, then #2397 to #2402 one after the other. #2403 also waits for the pack part of PR 2088. #2404 waits for #2379.
 6. #2438 after #2416, then #2432. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop.
-7. The packs, on the PC: the marks and links after BT2 is live; the taps on lists after #2382; #2439 after #2393, #2425, #2426 and #2427; #2440 after #2439, #2389, #2411, #2434, #2437 and #2438. #2441 before the review of `scene-repairs` and of `text-marks`; #2442 before the review of what comes after them.
+7. The packs, on the PC: the marks and links after BT2 is live; the taps on lists after #2382; #2439 after #2393, #2425 and #2426; #2440 after #2439, #2389, #2411, #2434, #2437 and #2438. #2441 before the review of `scene-repairs` and of `text-marks`; #2442 before the review of what comes after them.
 
 The coordinator decides which branch takes what is in none of these three. The state of each ticket: private notes, `scratch/big-test-repairs/PLAN.md`.
 
