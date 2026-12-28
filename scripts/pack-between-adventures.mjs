@@ -17,6 +17,7 @@
 // are notes.
 //
 // Used by scripts/check-pack.mjs; tested in scripts/pack-between-adventures.test.mjs with invented packs.
+import { townTradeFindings } from './pack-town-trade.mjs'; // what a town sells, its inns, its full day of rest (#2242)
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -142,5 +143,6 @@ export function betweenAdventuresFindings(file) {
     serviceFindings(where, rules, errors, notes);
   });
   keyNotes(file, notes);
+  townTradeFindings(file, errors, notes);
   return { errors, notes };
 }

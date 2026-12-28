@@ -77,6 +77,19 @@ Build each from the book, in every setting or homebrew that has the rule; the sh
 3. **The town's encounter checks:** one entry of `checks` for the day and one for the night, each with its `parts`, its `chance` and its table in `onHit.tableId`; `onlyWhen: "active"` where the book checks only for characters who are out and about.
 4. **A common service:** `sizes`, the settlement sizes the book gives it, in the words the places' `settlement.size` uses; a money changer is `kind: "change"`, its share in `fee`.
 5. **A stored place:** in `downtime.storedPlaces`, its `fee`, and `freeAfter` where the book ends the fee after a time, in the book's own unit (a month is `{ "amount": 1, "unit": "month" }`, never 30 days).
+6. **A full day of rest:** `betweenAdventures.fullDayRest`, its `heal` (a number or dice) and the book's words in `text`, only where the book gives a full day something a night does not.
+
+## What a town sells
+
+In a setting, a region or an adventure, for each settlement; the shapes are 07's ([locations](../../../../docs/07-content-packs.md#2-locations-ruling-2-ruling-11), [shops](../../../../docs/07-content-packs.md#6-shops-ruling-6)). Where the book does not say, leave the field out.
+
+1. **What each place offers:** `offers` on every place in a settlement that sells, serves for coins or takes guests. A place with none of the three has no `offers`. A price at a place that sells nothing (a ferry, a toll) is a `shops` entry with only `services`.
+2. **An inn's quality:** `quality`, the book's grade as `poor`, `common` or `fancy`; two words where the rooms and the food differ. The setting's own rooms and dishes are items with `establishment` and `innList`. An inn whose rooms and prices the book prints has them written on it, and no `quality` unless the book also grades it.
+3. **The town's own prices:** `settlement.prices`, the rule in the book's words in `text` and its sums as whole percentages (half as much again is 150).
+4. **A merchant's trades:** one entry of `trades` for each trade the book gives it. `goods` are the setting's own items by `itemRef`; a line has a `price` only where this merchant's differs. With `makes`, write the plain one too. `inStock` only where the book says what is usually there. `specialWork` is the book's line.
+5. **What it buys:** `buys` with `kinds`, `items` and `share` where the book limits it; `false` where it buys nothing. Never words alone.
+6. **A service:** `price`, `per` and `onItem`; a price with two ends is `{ "from": …, "to": … }`. `special: true` only for a line the book keeps from ordinary customers.
+7. **A group:** `group: true` on the entry of a gang, a guild or a society, or on its box where it has no entry.
 
 ## Before handing back
 

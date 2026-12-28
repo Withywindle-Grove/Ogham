@@ -1,6 +1,7 @@
 // The pack reader for the between-adventures section (#2241; docs/specs/town.md, TWN1; 07, Between adventures).
 //   A rules set may carry `betweenAdventures`: the named parts of the day with their hours and the hour the first
-//   starts, the ways to pay for a room, whether coins can be changed, and the town's encounter checks. It is read
+//   starts, the ways to pay for a room, whether coins can be changed, the town's encounter checks, and what a full day
+//   of rest gives (#2242). It is read
 //   across the stack as the town is read (townFields.ts): each field from the top rules set that gives it; a list in an
 //   overlay that `extends` a rules set below merges by id (ov-1). The section, its `time` and each check may carry
 //   `option`: a part whose option is off is not read.
@@ -13,6 +14,7 @@ import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { morningStarts, PARTS_OF_DAY, isPartOfDay, type TimeUnits } from './clock.ts';
 import type { Daylight } from './daylight.ts';
 import { chanceOf, readExploration, readOnHit, type Chance, type OnHit } from './modes.ts';
+import { healAmount } from './nightRules.ts';
 import { stackedList } from './townFields.ts';
 
 /** A named part of the day from the pack: its id, its name, its length in hours. */
@@ -46,6 +48,12 @@ export interface SettlementCheck {
   onHit: OnHit;
 }
 
+/** What a full day of rest gives (TWN11): hit points as a number or dice, and the rule in the book's words. */
+export interface FullDayRest {
+  heal: number | string | null;
+  text: string;
+}
+
 /** The between-adventures section as the campaign reads it. */
 export interface BetweenAdventures {
   time: DayTime;
@@ -53,6 +61,8 @@ export interface BetweenAdventures {
   /** Whether coins can be changed; a pack that says nothing says no (ts-58). */
   coinChanging: boolean;
   checks: SettlementCheck[];
+  /** Null: the setting has no full day of rest to choose. */
+  fullDayRest: FullDayRest | null;
 }
 
 /**
@@ -99,12 +109,15 @@ export function readBetweenAdventures(rulesSets: readonly Record<string, unknown
   const timeData = topField((s) => s.time);
   const time = readTime(isRecord(timeData) ? inPlay(timeData, choices) : null) ?? (townModeByPartOfDay(rulesSets) ? { kind: 'threeParts' as const } : { kind: 'flat' as const });
   const pay = texts(topField((s) => (isRecord(s.lodging) ? s.lodging.pay : undefined)));
+  const restData = topField((s) => s.fullDayRest);
+  const rest = isRecord(restData) ? inPlay(restData, choices) : null;
+  const gives: FullDayRest = { heal: healAmount(rest?.heal), text: text(rest?.text) };
   const checks = stackedList(stack, 'betweenAdventures', 'checks').flatMap((entry): SettlementCheck[] => {
     const c = inPlay(entry, choices);
     if (!c || !text(c.id) || !text(c.name)) return [];
     return [{ id: text(c.id), name: text(c.name), parts: texts(c.parts), chance: chanceOf(c.chance), onlyWhen: ACTIVE_WORDS.includes(c.onlyWhen) ? 'active' : null, onHit: readOnHit(c) }];
   });
-  return { time, lodgingPay: PAY_WAYS.filter((w) => pay.includes(w)), coinChanging: topField((s) => s.coinChanging) === true, checks };
+  return { time, lodgingPay: PAY_WAYS.filter((w) => pay.includes(w)), coinChanging: topField((s) => s.coinChanging) === true, checks, fullDayRest: gives.heal !== null || gives.text ? gives : null };
 }
 
 /** A part laid on the day: seconds from the calendar day's start (midnight) to its start, and its length. */

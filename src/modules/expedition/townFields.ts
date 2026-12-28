@@ -1,9 +1,11 @@
 // What a setting's town fields say, read across the stack (#2241; docs/specs/town.md, TWN1; 07 Settlements and
 // Downtime): the stack's lists as the town reads them (the pack on top wins; a rules overlay merges by id), amounts in
-// words, a fee as a share, a stored place and a map's key. Pure; split from town.ts, which reads services, lodgings and
-// lifestyles through it.
+// words, a fee as a share, a stored place and a map's key; and what a place in a town says of itself (#2242): what it
+// offers, an inn's quality, the town's rule on prices and its arrival picture. Pure; split from town.ts, which reads
+// services, lodgings and lifestyles through it.
 
 import { plainTrimmed as text } from '../library/linkMarks.ts';
+import { stockItemId } from '../library/packShops.ts';
 import { optionGate, type Choices } from '../library/optionGate.ts';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -133,3 +135,78 @@ export function mapKeyOf(map: unknown): MapKeyLine[] {
     return mark && name ? [{ mark, name }] : [];
   });
 }
+
+/** What a place in a settlement offers (`offers`, TWN1): it stands in the lists of Shops and Services, or takes guests. */
+export type PlaceOffer = 'shop' | 'service' | 'lodging';
+const OFFERS: readonly PlaceOffer[] = ['shop', 'service', 'lodging'];
+
+/** A place's `offers`: one word or a list; [] when it offers nothing the app knows. */
+export function offersOf(place: Record<string, unknown>): PlaceOffer[] {
+  const named = (Array.isArray(place.offers) ? place.offers : [place.offers]).map(text);
+  return OFFERS.filter((offer) => named.includes(offer));
+}
+
+/** How good an inn is, poorest first. */
+export const INN_QUALITIES = ['poor', 'common', 'fancy'] as const;
+export type InnQuality = (typeof INN_QUALITIES)[number];
+/** An inn's rooms and its food, each with its quality; null where the pack gives none for that one. */
+export interface PlaceQuality {
+  lodging: InnQuality | null;
+  food: InnQuality | null;
+}
+
+const innQuality = (v: unknown): InnQuality | null => INN_QUALITIES.find((q) => q === text(v)) ?? null;
+
+/** An inn's `quality`: one word for both, or `{ lodging, food }`; null when it names none the app knows. */
+export function qualityOf(place: Record<string, unknown>): PlaceQuality | null {
+  const { lodging, food } = isRecord(place.quality) ? place.quality : { lodging: place.quality, food: place.quality };
+  const read = { lodging: innQuality(lodging), food: innQuality(food) };
+  return read.lodging || read.food ? read : null;
+}
+
+/** An item of the setting that inns sell: whose list it is on (its quality), and whether it is a room or food and more. */
+export interface InnRow {
+  quality: InnQuality;
+  list: 'lodging' | 'food';
+}
+
+/** An item's `establishment` and `innList`; null when it is on no inn's list. */
+export function innRowOf(item: Record<string, unknown>): InnRow | null {
+  const quality = innQuality(item.establishment);
+  const list = (['lodging', 'food'] as const).find((l) => l === text(item.innList));
+  return quality && list ? { quality, list } : null;
+}
+
+/** A town's own rule on prices. A kind is an item's `category`; a factor is a whole percentage of the price. */
+export interface TownPrices {
+  /** The rule in the book's words; '' when none. */
+  text: string;
+  /** The factor for a kind that `factors` does not name; 100 when the pack gives none. */
+  factor: number;
+  factors: Record<string, number>;
+  /** The kinds that are not sold here. */
+  notSold: string[];
+  /** For a kind, the only items of it that are sold here, by their ids. */
+  onlySold: Record<string, string[]>;
+}
+
+const isFactor = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const words = (v: unknown): string[] => (Array.isArray(v) ? v.map(text).filter(Boolean) : []);
+
+/** The settlement's `prices`; null when the town has no rule. A part written wrong is left out. */
+export function townPricesOf(place: Record<string, unknown>): TownPrices | null {
+  const rule = isRecord(place.settlement) ? place.settlement.prices : null;
+  if (!isRecord(rule)) return null;
+  const factors = Object.entries(isRecord(rule.factors) ? rule.factors : {}).filter((f): f is [string, number] => isFactor(f[1]));
+  const only = Object.entries(isRecord(rule.onlySold) ? rule.onlySold : {}).filter(([, items]) => Array.isArray(items));
+  return {
+    text: text(rule.text),
+    factor: isFactor(rule.factor) ? rule.factor : 100,
+    factors: Object.fromEntries(factors),
+    notSold: words(rule.notSold),
+    onlySold: Object.fromEntries(only.map(([kind, items]) => [kind, words(items).map(stockItemId)])),
+  };
+}
+
+/** The settlement's arrival picture, by its image's id (`settlement.arrival`); '' when the pack gives none. */
+export const arrivalPictureOf = (place: Record<string, unknown>): string => (isRecord(place.settlement) ? text(place.settlement.arrival) : '');
