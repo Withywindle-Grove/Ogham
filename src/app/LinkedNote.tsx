@@ -1,6 +1,6 @@
 // An item's plain notes with their link marks (pp-10; docs/specs/player-pack-loop.md; ruling pp-10, "All in",
 // 2026-12-05): a paragraph read through the link-marks reader and drawn with the Link in text, as a place's facts are
-// (pw-5): a name the pack marks opens its entry in the book entry pop-up (a creature, a named character or a thing);
+// (pw-5): a name the pack marks opens its entry in the book entry pop-up (a creature, a named character, a thing or a rule, #2373);
 // a spell's opens the spell's pop-up, to read, on a character's screens (`SpellLinksContext`, #2143); any other link, or
 // one whose entry this person's setting doesn't hold, is its label in plain words. What a person's
 // setting holds is the database's to say (hard rule 5): a player's device never receives a GM-only entry, so a link to
@@ -8,12 +8,11 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
-import { withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
 import { LinkInText } from '../ui/LinkInText.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
-import { linkDetailsOf, type LinkDetails } from './placeLinesAtHand.ts';
+import { atHandOf, linkDetailsOf, type LinkDetails } from './placeLinesAtHand.ts';
 import { SpellLinksContext } from './spellLinks.ts';
 
 /**
@@ -28,7 +27,7 @@ export function useLinkDetails(db: Db, campaignId: string | null): LinkDetails |
     if (!campaignId) return;
     let live = true;
     void loadCampaignPacksAndEntries(db, userId, campaignId).then(
-      (rows) => live && rows && setRead({ packs: rows.packs, entries: withRulesSetsInForce(rows.packs, rows.entries) }),
+      (rows) => live && rows && setRead(atHandOf(rows)),
       () => undefined,
     );
     return () => {

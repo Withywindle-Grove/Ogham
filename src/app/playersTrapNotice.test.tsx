@@ -2,7 +2,7 @@
 // What a trap did, told to the player it caught (scene-build SB24, SB14; #1697; page 97, 97-P36, 97-Q17), on the whole
 // player's screen against the stand-in database. Invented names only. In plain words:
 //   1. the tile says "You fell for a trap! Be more careful." and what it did, and names no trap and no place;
-//   2. a tap anywhere on it puts it away, for good, with an Undo; the bar's Notices keeps it to read again;
+//   2. a tap anywhere on it puts it away, for good, with an Undo; on the Player tab its row in the menu does the same;
 //   3. a player with two caught characters has one tile for each, each beginning with whose it is;
 //   4. a character nothing happened to still has the tile, with no second line;
 //   5. it comes live, and goes again when the GM takes the spring back;
@@ -84,19 +84,46 @@ describe('the player’s alert (97-P36)', () => {
     for (const kept of TRAP_KEPT) expect(document.querySelector('.players-notices')!.innerHTML).not.toContain(kept);
   });
 
-  // Purpose (97-P36; SB14): one tap puts it away, as the player's own mark; Notices counts it, and its row there reads the
-  // same words and opens nothing.
-  it('a tap puts it away, and Notices keeps it', async () => {
+  // Purpose (97-P36; SB14; #2372): one tap puts it away, as the player's own mark, and Notices does not count it.
+  it('a tap puts it away for good', async () => {
     await spring();
     const user = await openScene();
     await user.click(await screen.findByRole('button', { name: FIRE }));
     await waitFor(() => expect(tiles()).toEqual([]));
     expect(world.tables.player_marks).toMatchObject([{ player_user_id: sam, mark: 'putAway', kind: 'trap', about: world.tables.trap_alerts[0]!.id, undone: false }]);
-    await user.click(await screen.findByRole('button', { name: 'Notices, 1 waiting' }));
-    const menu = within(await screen.findByRole('dialog', { name: 'Notifications' }));
+    expect(await screen.findByText('Put away')).toBeTruthy();
+    await openTab(user, 'Player');
+    expect(await screen.findByRole('button', { name: 'Notices' })).toBeTruthy();
+  });
+
+  // Purpose (#2372): in the Player tab's menu the row has both lines and opens nothing, so its tap puts it away with a
+  // toast; the menu says that nothing is left, keeps the focus, and Undo brings the row back.
+  it('its row in the menu puts it away, and Undo brings it back', async () => {
+    await spring();
+    const user = await openScene();
+    await openTab(user, 'Player');
+    await user.click(await screen.findByRole('button', { name: 'Notices, 1 new' }));
+    const card = await screen.findByRole('dialog', { name: 'Notifications' });
+    const menu = within(card);
     expect(menu.getByText(CAUGHT)).toBeTruthy();
     expect(menu.getByText(/4\sdamage taken\. On fire for 3\sturns\./)).toBeTruthy();
-    expect(menu.queryByRole('button', { name: new RegExp(CAUGHT) })).toBeNull();
+    await user.click(menu.getByRole('button', { name: FIRE }));
+    expect(await menu.findByText('Nothing new.')).toBeTruthy();
+    expect(card.contains(document.activeElement)).toBe(true);
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await menu.findByRole('button', { name: FIRE })).toBeTruthy();
+    await waitFor(() => expect(world.tables.player_marks).toMatchObject([{ kind: 'trap', undone: true }]));
+  });
+
+  // Purpose (page 32; hard rule 10): in the GM's view the row's tap says whose it is to put away, and writes nothing.
+  it('its row in the GM’s view says that only the player can put it away', async () => {
+    await spring();
+    const user = await openScene('gmView');
+    await openTab(user, 'Player');
+    await user.click(await screen.findByRole('button', { name: /^Notices, \d+ new$/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Notifications' })).getByRole('button', { name: FIRE }));
+    expect(await screen.findByRole('dialog', { name: 'Only Sam can put this away' })).toBeTruthy();
+    expect(world.tables.player_marks).toEqual([]);
   });
 
   // Purpose: a mis-tap costs nothing: Undo brings the alert back.

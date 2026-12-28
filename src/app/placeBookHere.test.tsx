@@ -4,7 +4,7 @@
 //   * a town's page can ask for eyes that work wherever the reader stands (#2246), and nothing else changes with it;
 //   * a tap on a box, a row or a table does what it names, or says why not and does nothing.
 // Invented names only.
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
@@ -84,7 +84,7 @@ beforeEach(() => {
   for (const spy of [explain, meet, openHoard, openItem, openPerson]) spy.mockReset();
 });
 
-function Host({ standing, read }: { standing: Standing; read: AtHandRead | null }) {
+function Host({ standing, read, cardData }: { standing: Standing; read: AtHandRead | null; cardData: Record<string, unknown> }) {
   const world = createFakeDb();
   const now = useBookTaps({
     db: world.db,
@@ -97,7 +97,8 @@ function Host({ standing, read }: { standing: Standing; read: AtHandRead | null 
     chain: [],
     read,
     packs: { card: 'pack-fen', party: 'pack-fen' },
-    cardData: {},
+    linked: { places: [], shown: null, onPlace: () => undefined },
+    cardData,
     hoards: { hoardNamed: (name) => (name === 'The sunken chest' ? openHoard : null), itemNamed: (id) => (id === 'reed-flute' ? openItem : null) },
     person: { open: openPerson, close: () => undefined } as never,
     meeting: { meet },
@@ -111,11 +112,11 @@ function Host({ standing, read }: { standing: Standing; read: AtHandRead | null 
 }
 
 /** The module alone, with a button to tap from. */
-function stand(standing: Standing, read: AtHandRead | null = READ) {
+function stand(standing: Standing, read: AtHandRead | null = READ, cardData: Record<string, unknown> = {}) {
   render(
     <ToastHost>
       <button type="button">Box</button>
-      <Host standing={standing} read={read} />
+      <Host standing={standing} read={read} cardData={cardData} />
     </ToastHost>,
   );
   return screen.getByRole('button', { name: 'Box' });
@@ -148,6 +149,30 @@ describe('a tap on the book (#2303)', () => {
     act(() => taps.tapBox(box('reed-flute'), button));
     expect(openItem).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'Reed flute' })).toBeTruthy();
+  });
+
+  // Purpose (#2356): a thing that a person in the place's words holds opens as that person's thing; a thing the place's
+  // own treasure has too opens the treasure; read ahead and between expeditions, where nobody can be given it, its words.
+  it('opens a held thing from its box, after the place’s treasure, and only where it can be given', () => {
+    const magicItem = { name: 'Drowned bell', properties: [{ id: 'toll', lead: 'Toll', text: 'It tolls once.' }] };
+    const holds = ['tin-bell', 'reed-flute'].map((itemId) => ({ itemId, text: 'A thing on a cord', magicItem }));
+    const read = { ...READ, entries: [...READ.entries, entry('item', 'tin-bell', 'Tin bell', { description: 'It is cracked.' }), entry('npc', 'old-hamo', 'Old Hamo', { holds })] };
+    const words = { gm: { text: { blocks: [{ title: 'Old Hamo', box: [{ p: 'He mends nets.' }], tap: { npc: 'old-hamo' } }] } } };
+    const button = stand(HERE, read, words);
+    act(() => taps.tapBox(box('reed-flute'), button));
+    expect([openItem.mock.calls.length, openPerson.mock.calls.length]).toEqual([1, 0]);
+    act(() => taps.tapBox(box('tin-bell'), button));
+    expect(openPerson).toHaveBeenCalledTimes(1);
+    expect(openPerson.mock.calls[0]![0].words.name).toBe('Old Hamo');
+    expect(openPerson.mock.calls[0]![1]).toMatchObject({ itemId: 'tin-bell' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    for (const standing of [AHEAD, BETWEEN]) {
+      cleanup();
+      const there = stand(standing, read, words);
+      act(() => taps.tapBox(box('tin-bell'), there));
+      expect(openPerson).toHaveBeenCalledTimes(1);
+      expect(within(screen.getByRole('dialog', { name: 'Tin bell' })).queryByRole('button', { name: 'Give' })).toBeNull();
+    }
   });
 
   // Purpose: between expeditions an encounter and a rule say so from their box; a hoard still opens.

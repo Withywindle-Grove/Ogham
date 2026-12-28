@@ -344,6 +344,7 @@ describe('every way to cast asks the same', () => {
     const user = await wenna(['unmake-fear']);
     await user.click(await screen.findByRole('button', { name: /^Unmake fear, 2 of 2/ }));
     const sheet = within(await screen.findByRole('dialog', { name: /^Unmake fear, 2 of 2/ }));
+    await user.click(sheet.getByRole('button', { name: 'Reverse' }));
     await user.click(sheet.getByRole('button', { name: 'Cast Make fear' }));
     const at = await asked('Make fear');
     expect(at.getByText('Frighted')).toBeTruthy();

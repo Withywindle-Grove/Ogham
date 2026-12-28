@@ -287,16 +287,36 @@ describe('your campaigns', () => {
 });
 
 describe("the GM's Campaign screen", () => {
+  // Purpose (#2374, Francis 2026-12-28): a campaign just made opens on Players with the invite form open; the same
+  // campaign opened later from Your campaigns opens on the Scene.
+  it('a campaign just made opens on the invite form; opened again, it opens on the Scene', async () => {
+    world.signInAs(world.addPerson('priya@lantern.example', 'Priya'));
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
+    await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
+    await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
+    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    expect(screen.getByLabelText("Who's it for? (optional)")).toBeTruthy();
+    expect(screen.queryByText(/Approved characters join the marching order here/)).toBeNull();
+
+    await openMenuItem(user, 'Your campaigns');
+    await user.click(await screen.findByRole('button', { name: /The Lantern Road/ }));
+    expect(await screen.findByText(/Approved characters join the marching order here/)).toBeTruthy();
+    expect(screen.queryByLabelText("Who's it for? (optional)")).toBeNull();
+    // Nor does the form wait, open, on Players.
+    await gmPlayers(user);
+    expect(await screen.findByRole('button', { name: 'Invite a player' })).toBeTruthy();
+  });
+
   it('a GM invites a player right after creating the campaign, copies the link, and can revoke it', async () => {
     world.signInAs(world.addPerson('priya@lantern.example', 'Priya'));
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
     await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
     await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
-    await gmPlayers(user);
 
-    // Leaving the Players tab closes an open invite form (M4b re-test, 2026-10-26).
-    await user.click(await screen.findByRole('button', { name: 'Invite a player' }));
+    // The form is open from the start (#2374). Leaving the Players tab closes it (M4b re-test, 2026-10-26).
+    expect(await screen.findByText("We don't email invites yet. Copy or share the link.")).toBeTruthy();
     await openTab(user, 'Rules');
     await openTab(user, /^Players/);
     expect(screen.queryByText("We don't email invites yet. Copy or share the link.")).toBeNull();

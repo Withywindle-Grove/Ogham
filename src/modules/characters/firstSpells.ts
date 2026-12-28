@@ -699,6 +699,24 @@ export function rowAlreadyYours(plan: FirstSpellsPlan, picks: FirstSpellsPicks, 
   return row.spells.every((s) => others.has(s.id));
 }
 
+/**
+ * The class's roll table when it holds the same powers as the `known` group (#2379: one glamour rolled at level 1, the
+ * next at a later level): the group is then drawn as that table, not as Pick rows. Null when any row or option differs.
+ */
+export function knownOnTable(plan: FirstSpellsPlan): Extract<RollGroup, { rows: RollRow[] }> | null {
+  const options = new Set(plan.cantrips?.options.map((o) => o.id));
+  if (options.size === 0) return null;
+  const same = (rows: RollRow[]) => rows.every((r) => r.spells.length === 1 && options.has(r.spells[0]!.id)) && new Set(rows.map((r) => r.spells[0]!.id)).size === options.size;
+  return plan.rolls.find((g): g is Extract<RollGroup, { rows: RollRow[] }> => g.from === 'class' && !g.unreadable && same(g.rows)) ?? null;
+}
+
+/** A power of the `known` group the character has from elsewhere on the step, while the group still has one they don't. */
+export function knownAlreadyYours(plan: FirstSpellsPlan, picks: FirstSpellsPicks, id: string): boolean {
+  if (picks.cantrips.includes(id)) return false;
+  const others = bookOf(plan, { ...picks, cantrips: [] });
+  return others.includes(id) && !!plan.cantrips?.options.some((o) => !others.includes(o.id) && !picks.cantrips.includes(o.id));
+}
+
 /** What a tap on a group's row answers when it can't pick: given, full ("1 of 1 picked · take one off to pick another"). Null: it picks. */
 export function tapProblem(plan: FirstSpellsPlan, picks: FirstSpellsPicks, group: 'given' | 'choose' | 'roll' | 'cantrips' | LearnKey, id: string): string | null {
   if (group === 'given') return `Given by your ${plan.kindredGiven.some((s) => s.id === id) && !plan.given.some((s) => s.id === id) ? 'kindred' : 'class'}: always ${plan.magic ? 'yours' : 'in your book'}.`;
@@ -725,6 +743,7 @@ export function tapProblem(plan: FirstSpellsPlan, picks: FirstSpellsPicks, group
   if (taken.length >= count) return `${taken.length} of ${count} picked: take one off to pick another.`;
   // A spell the roll or the given ones already put in the book.
   if (group === 'choose' && bookOf(plan, { ...picks, chosen: [] }).includes(id)) return 'Already yours: pick another.';
+  if (group === 'cantrips' && knownAlreadyYours(plan, picks, id)) return `Already yours: ${knownOnTable(plan) ? 'roll again' : 'pick another'}.`;
   return null;
 }
 
