@@ -47,7 +47,7 @@ export function NoticesSheet({ notices, onClose }: { notices: readonly Notice[];
   }, [count, onClose]);
   const notice = notices[shown];
   return (
-    <Dialog label="Notices" bookHeading onClose={onClose}>
+    <Dialog label="Notices" onClose={onClose}>
       {!notice ? (
         <p className="notices__none">Nothing new.</p>
       ) : (

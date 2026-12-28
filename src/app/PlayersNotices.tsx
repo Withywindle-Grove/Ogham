@@ -245,7 +245,7 @@ export function NotificationsPopUps({ view, at, setAt, others, onOthers, othersT
     );
   }
   return (
-    <Dialog label="Notifications" menu noClose plainTitle onClose={close}>
+    <Dialog label="Notifications" menu noClose onClose={close}>
       {view.closed.length === 0 && others === 0 ? (
         <p className="notifications__none">No closed notifications.</p>
       ) : (

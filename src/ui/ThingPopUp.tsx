@@ -73,7 +73,6 @@ export function ThingPopUp({
       <Dialog
         label={name}
         {...(said ? { said } : {})}
-        bookHeading
         titleIcon={
           <>
             <span className={`thing-popup__icon thing-popup__icon--${look}`}>

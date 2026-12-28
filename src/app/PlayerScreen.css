@@ -205,18 +205,9 @@
   align-items: stretch;
 }
 
-/* The Hit points and Max hit points pop-ups fit their content (tf-A2; Francis on the built picture, 19 Nov: "why is
-   the box so wide? the buttons should be under the fillable box"): the form is one column as wide as its widest
-   line (the label, the box or the foot), the box fills that column, and Set and Cancel sit directly under it, the
-   pair ending at the box's right edge. On a tablet the card is no wider than that column (on a phone the sheet stays
-   the screen's width, as every sheet, and the column is centred in it as one group: Francis on the next pictures,
-   19 Nov, "keep relative positions and center"). The Set AC pop-up keeps `.hp__keypad` as it is. */
-.hp__keypad--fit {
-  align-self: center;
-  inline-size: fit-content;
-  max-inline-size: 100%;
-}
-
+/* The Hit points and Max hit points pop-ups (tf-A2; 105-R3): the box fills the card's width under the first row, and Set
+   and Cancel sit directly under it. On a tablet the card is no wider than its widest line. The Set AC pop-up keeps
+   `.hp__keypad` as it is. */
 .hp__keypad--fit > .hp__input {
   max-width: none;
 }

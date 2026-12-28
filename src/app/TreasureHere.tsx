@@ -96,7 +96,7 @@ export function TreasureHere({
   }, [ids]);
 
   return (
-    <Dialog label="Treasure here" largeTitle onClose={onClose}>
+    <Dialog label="Treasure here" onClose={onClose}>
       <div className="treasure-here" data-toast-above>
         {stacks.length > 0 && (
           <ul className="treasure-here__list" aria-label="Treasure" ref={list}>

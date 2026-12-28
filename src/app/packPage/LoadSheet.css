@@ -4,7 +4,8 @@
   flex: none;
 }
 
-.dialog__head--row:has(> .load-head) {
+.dialog__head:has(.load-head),
+.dialog__line:has(> .load-head) {
   align-items: flex-start;
 }
 

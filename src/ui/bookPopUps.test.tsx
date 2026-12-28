@@ -5,7 +5,7 @@
 //      outside close it. It opens with the focus on the card, so the keyboard can scroll it, and each way of closing it
 //      gives the focus back to what opened it.
 //   2. A pop-up you act in, opened from the Player tab, takes the red heading and keeps its own buttons.
-//   3. The same pop-up opened anywhere else keeps the Sheet's own heading: the book's pop-ups are the Player tab's.
+//   3. The same pop-up opened anywhere else has the same red heading (std-5, #2321); its card is not the book's.
 //   4. A figure's pop-up (the breakdown sheet) is a pop-up to read wherever it opens, the full sheet's page too.
 //   5. The red heading reads on the pop-up's ground at the figures measured: 5.35 to 1 in light (page M2), 6.10 to 1
 //      in dark (the rose brick, cef-11, page 70; both over 4.5).
@@ -60,7 +60,7 @@ describe('the book format of the Player tab’s pop-ups', () => {
       </Dialog>,
     );
     const pop = screen.getByRole('dialog', { name: 'Weapon skills' });
-    expect(within(pop).getByRole('heading', { name: 'Weapon skills' }).className).toContain('book-heading');
+    expect(within(pop).getByRole('heading', { name: 'Weapon skills' }).className).toBe('dialog__title');
     expect(within(pop).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Close']);
     expect(pop.querySelector('.dialog__actions')).toBeNull();
     expect(document.activeElement).toBe(pop);
@@ -110,22 +110,22 @@ describe('the book format of the Player tab’s pop-ups', () => {
     render(<BookPopUpScope.Provider value>{hitPoints()}</BookPopUpScope.Provider>);
     const pop = screen.getByRole('dialog', { name: 'Hit points' });
     expect(pop.classList.contains('dialog--book')).toBe(true);
-    expect(within(pop).getByRole('heading', { name: 'Hit points' }).className).toContain('book-heading');
+    expect(within(pop).getByRole('heading', { name: 'Hit points' }).className).toBe('dialog__title');
     expect(within(pop).queryByRole('button', { name: 'Got it' })).toBeNull();
     expect(within(pop).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close', 'Set', 'Cancel']);
   });
 
-  it('the same pop-up opened elsewhere keeps the Sheet’s own heading', () => {
+  it('the same pop-up opened elsewhere has the same red heading, on a card that is not the book’s', () => {
     render(hitPoints());
     const pop = screen.getByRole('dialog', { name: 'Hit points' });
     expect(pop.classList.contains('dialog--book')).toBe(false);
-    expect(within(pop).getByRole('heading', { name: 'Hit points' }).className).not.toContain('book-heading');
+    expect(within(pop).getByRole('heading', { name: 'Hit points' }).className).toBe('dialog__title');
   });
 
   it('a figure’s pop-up is a pop-up to read wherever it opens, the full sheet’s page too', () => {
     render(<BreakdownSheet title="Ward" figure="16" figureHead rule={['A save halves the wound.']} source="Fen sample" onClose={() => {}} />);
     const pop = screen.getByRole('dialog', { name: 'Ward' });
-    expect(within(pop).getByRole('heading', { name: 'Ward' }).className).toContain('book-heading');
+    expect(within(pop).getByRole('heading', { name: 'Ward' }).className).toBe('dialog__title');
     expect(within(pop).queryByRole('button', { name: 'Got it' })).toBeNull();
     // The figure keeps its place beside the title (tfb-3).
     expect(pop.querySelector('.dialog__head .dialog__figure')?.textContent).toBe('16');

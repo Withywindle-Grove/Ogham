@@ -26,7 +26,7 @@
   color: var(--info);
 }
 
-.dialog:has(> .dialog__head > .dialog__lead > .spell-books.spell-books--copy) {
+.dialog:has(> .dialog__head > .dialog__first-row > .spell-books.spell-books--copy) {
   max-inline-size: var(--copy-list-width);
 }
 

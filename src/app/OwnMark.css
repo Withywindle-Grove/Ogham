@@ -60,15 +60,9 @@
 }
 
 @media (min-width: 700px) {
-  /* What stands under the name ends where its box ends: the ✕ has a column of its own. */
   .own-mark {
     inline-size: 572px;
     max-inline-size: 100%;
-    padding-inline-end: calc(var(--tap) + var(--space-3));
-  }
-
-  .own-mark__foot {
-    padding-inline-end: calc(var(--tap) + var(--space-3));
   }
 
   .own-mark__row > label {

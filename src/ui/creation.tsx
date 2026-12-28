@@ -1201,7 +1201,7 @@ export function EntryPanel({
     // Centred and fitted to its words on a tablet on every screen, as on the Player tab (wbp-1 to wbp-3, piece N of
     // town-rest; mockup creation/wide-book-popup.html): the phone keeps its sheet from the foot.
     return (
-      <Dialog label={name} meta={book ? undefined : meta} bookHeading={book} preview={preview} onClose={onClose} {...(headAction ? { headAction } : {})}>
+      <Dialog label={name} meta={book ? undefined : meta} preview={preview} onClose={onClose} {...(headAction ? { headAction } : {})}>
         {body}
       </Dialog>
     );

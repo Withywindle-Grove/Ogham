@@ -153,31 +153,36 @@ export function CopyList({
     <>
       <SheetScope.Provider value>
         <BookTypeScope.Provider value>
-          <Dialog label="Copy a spell" untitled onClose={onClose} headAction={rulesButton}>
-            <div className="spell-books spell-books--copy">
-              <div className="spell-books__column">
-                {things.map((thing) => (
-                  <CopyBox key={thing.lineId} thing={thing} rowOf={rowOf} onOpen={onOpen} onPick={(spell, row) => pick(thing, spell, row)} />
-                ))}
-                {things.length === 0 && (
-                  <div className="spell-book spell-book--none">
-                    {lines === null ? (
-                      <SkeletonRows label="Loading what you carry" />
-                    ) : lines === 'failed' ? (
-                      <>
-                        <p>Couldn’t read what you carry.</p>
-                        <button type="button" className="button-secondary copy-list__again" onClick={retry}>
-                          Try again
-                        </button>
-                      </>
-                    ) : (
-                      <p>Nothing to copy from. A scroll or a spell book in your pack shows here.</p>
-                    )}
-                  </div>
-                )}
+          <Dialog
+            label="Copy a spell"
+            firstRow={
+              <div className="spell-books spell-books--copy">
+                <div className="spell-books__column">
+                  {things.map((thing) => (
+                    <CopyBox key={thing.lineId} thing={thing} rowOf={rowOf} onOpen={onOpen} onPick={(spell, row) => pick(thing, spell, row)} />
+                  ))}
+                  {things.length === 0 && (
+                    <div className="spell-book spell-book--none">
+                      {lines === null ? (
+                        <SkeletonRows label="Loading what you carry" />
+                      ) : lines === 'failed' ? (
+                        <>
+                          <p>Couldn’t read what you carry.</p>
+                          <button type="button" className="button-secondary copy-list__again" onClick={retry}>
+                            Try again
+                          </button>
+                        </>
+                      ) : (
+                        <p>Nothing to copy from. A scroll or a spell book in your pack shows here.</p>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          </Dialog>
+            }
+            onClose={onClose}
+            headAction={rulesButton}
+          />
         </BookTypeScope.Provider>
       </SheetScope.Provider>
       {blocked.sheet}
@@ -316,7 +321,6 @@ export function CopyRoll({
         <BookTypeScope.Provider value>
           <Dialog
             label={name}
-            bookHeading
             titleIcon={
               <span className="thing-popup__icon thing-popup__icon--spell">
                 <Icon name="crystal-shine" size={32} />

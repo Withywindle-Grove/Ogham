@@ -191,7 +191,7 @@ export function WhoIsCaughtSheet({ db, user, campaignId, group, trap, at, words,
   return (
     <SheetScope.Provider value>
       <BookFacesScope.Provider value>
-        <Dialog wide largeTitle label="Who is caught?" titleIcon={<TrapMark kind={trap.kind} size={28} />} onClose={onClose}>
+        <Dialog wide label="Who is caught?" titleIcon={<TrapMark kind={trap.kind} size={28} />} onClose={onClose}>
           <div className="who-is-caught">
             {words}
             {read === null ? (

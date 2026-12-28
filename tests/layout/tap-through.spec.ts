@@ -68,8 +68,9 @@ for (const size of [
       await openPlayer(page);
       const dialog = await openHitPoints(page);
       const spot = await portraitSpot(page);
-      const title = (await dialog.locator('.dialog__title').boundingBox())!;
-      await page.mouse.move(title.x + 4, title.y + title.height / 2);
+      // Hit points has no title (prt-1): the drag starts on its field's small name.
+      const name = (await dialog.locator('.dialog__first-row .small-name').boundingBox())!;
+      await page.mouse.move(name.x + 4, name.y + name.height / 2);
       await page.mouse.down();
       await page.mouse.move(spot.x, spot.y, { steps: 5 });
       await page.mouse.up();

@@ -118,7 +118,7 @@ export function GiveSheet({
 
   const title = titleOf(qty ?? of);
   const counted = (
-    <div className="dialog__title dialog__title--large give-sheet__title">
+    <div className="dialog__title give-sheet__title">
       Give
       <TypedStepper id={`${id}-count`} label="How many" value={typed ?? String(of)} onChange={setTyped} onStep={step} wide={of > 999} />
       <span className="give-sheet__thing">{besideCount(title)}</span>
@@ -126,7 +126,7 @@ export function GiveSheet({
   );
 
   return (
-    <Dialog label={title} largeTitle firstRow={of > 1 ? counted : undefined} onClose={onClose}>
+    <Dialog label={title} firstRow={of > 1 ? counted : undefined} onClose={onClose}>
       {words && <p className="hoard-sheet__words">{words}</p>}
       {order.length === 0 && !stashFirst && !onSomeoneElse ? (
         // #1133 C-65 (Francis, 2026-12-19): the fact alone; Send to party stash says the rest.

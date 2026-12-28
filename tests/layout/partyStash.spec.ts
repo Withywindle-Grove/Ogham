@@ -72,8 +72,9 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(before).toHaveLength(7);
         expect(new Set(before.map(([x]) => x)).size).toBe(1);
         const [tiles, close, divide] = [await boxOf(list, '.party-stash'), await boxOf(list, '.close-button'), await boxOf(list, '.party-stash__divide')];
-        if (wide) expect(tiles.right).toBeLessThanOrEqual(close.left);
-        else expect(close.bottom).toBeLessThanOrEqual(tiles.top);
+        // The ✕ is over the tiles, which keep no strip beside them for it (std-2, #2321).
+        expect(close.bottom).toBeLessThanOrEqual(tiles.top);
+        expect(Math.abs(tiles.right - (close.right - 8))).toBeLessThanOrEqual(1);
         expect(Math.abs(divide.right - tiles.right)).toBeLessThanOrEqual(1);
         expect(divide.top).toBeGreaterThanOrEqual(tiles.bottom + 12);
         await clean(page, list);

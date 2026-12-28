@@ -156,8 +156,8 @@ export function LoadSheet({
         wide
         label="Load"
         onClose={onClose}
-        headRow={
-          <>
+        firstRow={
+          <div className="dialog__line">
             <div className="load-head">
               <p className={load.over ? 'load-head__figure load-head__figure--over' : 'load-head__figure'}>
                 <b>{num(load.load)}</b> <span>{`${load.capacity !== null ? `of ${num(load.capacity)} ` : ''}${most === 1 ? unit.one : unit.many}`}</span>
@@ -166,7 +166,7 @@ export function LoadSheet({
             </div>
             {!phone && alert}
             <LoadRule rules={rules} overMax={load.overMax} setting={setting} gm={gm} />
-          </>
+          </div>
         }
       >
         {phone && key}

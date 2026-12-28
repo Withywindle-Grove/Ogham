@@ -1,7 +1,8 @@
 // The custom item's form (#1884; docs/specs/pack-tab.md, PKT10; page 100, frames 100-P23 and 100-Q23, approved
 // 2026-12-22), the app's own screen on the layout page, opened from Add item, in light and dark. In plain words:
 //   1. 100-P23, 100-Q23: the name's box on the ✕'s line and no title; six types in one row on a tablet, three and three on
-//      a phone; every box and stepper of the panel at one right edge; what stands under the name ends where its box ends.
+//      a phone; every box and stepper of the panel at one right edge; what stands under the name's row takes the pop-up's
+//      full width, with no strip free under the ✕ (std-2, #2321).
 //   2. Each type's own field shows in the panel and breaks nothing.
 //   3. A long name, 0 and 999, long words and larger text break nothing.
 //   4. The load in slots says so; a load that is not tracked has no Weight.
@@ -92,7 +93,8 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(name!.right).toBeLessThanOrEqual(close!.left);
         const [words] = await rects(page, 'textarea');
         expect(words!.left).toBe(name!.left);
-        if (!phone) expect(Math.abs(words!.right - name!.right)).toBeLessThanOrEqual(1);
+        // Under the first row the form takes the full width: to 8 px inside the ✕'s 44 px box, which reaches the card's edge.
+        expect(Math.abs(words!.right - (close!.right - 8))).toBeLessThanOrEqual(1);
         const [copy, add] = await rects(page, '.custom-item__foot .stacked-button');
         expect(copy!.top).toBe(add!.top);
         expect(add!.right).toBe(words!.right);

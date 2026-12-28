@@ -62,7 +62,7 @@ export function OwnMark({ what, effects: asked = [], taken, onAdd, onClose }: {
     <Dialog
       label={what === 'modifier' ? 'Your own modifier' : 'Your own quality'}
       onClose={onClose}
-      headRow={<input className="field__input own-mark__name" aria-label="Name" placeholder="Name" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />}
+      firstRow={<input className="field__input own-mark__name" aria-label="Name" placeholder="Name" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />}
     >
       <div className="own-mark">
         <textarea className="field__input field__textarea own-mark__words" aria-label="What it does" placeholder="What it does" rows={2} value={words} onChange={(event) => setWords(event.target.value)} />
@@ -96,7 +96,7 @@ export function QualityList({ offered, on, onAdd, onTakeOff, onCustom, onClose }
 }) {
   const has = new Set(on.map((n) => n.toLowerCase()));
   return (
-    <Dialog label="Qualities" untitled onClose={onClose}>
+    <Dialog label="Qualities" firstRow={null} onClose={onClose}>
       <div className="condition-list quality-list">
         <div className="condition-list__rows">
           <ConditionRows label="Qualities" list>

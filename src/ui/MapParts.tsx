@@ -561,7 +561,7 @@ export function LevelFileFound({
   );
   if (found.kind === 'picture')
     return (
-      <Dialog label="This file has no grid" over={fileName} onClose={onClose} noClose plainTitle>
+      <Dialog label="This file has no grid" over={fileName} onClose={onClose} noClose>
         {/* #1133 C-58 (Francis, 2026-12-19): the line behind an ⓘ, in the place the map's own ⓘ stands. */}
         <span className="level-file__info">
           <InfoWords title="Use it as a picture" words={PICTURE_ONLY_WORDS} />
@@ -578,7 +578,7 @@ export function LevelFileFound({
       </Dialog>
     );
   return (
-    <Dialog label="What the file holds" over={fileName} onClose={onClose} plainTitle>
+    <Dialog label="What the file holds" over={fileName} onClose={onClose}>
       <ul className="level-file__found">
         {found.lines.map((line) => (
           <li key={line}>{line}</li>

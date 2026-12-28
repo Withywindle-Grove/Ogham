@@ -25,9 +25,8 @@
   font-size: var(--text-16);
 }
 
-/* "Adventure hooks", "Rumours", and the way back, which names the list it goes to: one small line in capitals. */
-.hooks-sheet__heading,
-.hooks-sheet__back {
+/* "Adventure hooks" and "Rumours": one small line in capitals. */
+.hooks-sheet__heading {
   margin: 0;
   color: var(--muted);
   font-family: var(--font-body);
@@ -42,8 +41,7 @@
   padding-block-start: var(--space-3);
 }
 
-/* The way back, and a section's fold: its heading is the control. */
-.hooks-sheet__back,
+/* A section's fold: its heading is the control. */
 .hooks-sheet__fold {
   display: inline-flex;
   align-items: center;
@@ -66,7 +64,6 @@
 }
 
 /* The ring inside its edge: outside it, the sheet's top edge would cut it. */
-.hooks-sheet__back:focus-visible,
 .hooks-sheet__fold:focus-visible {
   outline: var(--line-strong) solid var(--outline);
   outline-offset: calc(-1 * var(--line-strong));

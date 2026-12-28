@@ -246,7 +246,7 @@ export function PartyStash({
 
   const coinWords = coins && coinLine(denominations, coins);
   return (
-    <Dialog label="Party Stash" untitled wide onClose={onClose}>
+    <Dialog label="Party Stash" firstRow={null} wide onClose={onClose}>
       {/* On a phone a take's toast stands over the pop-up, not on its rows. */}
       <div className="party-stash" data-toast-above>
         {(coins || coin.failed || places.loose.length > 0 || empty) && (
