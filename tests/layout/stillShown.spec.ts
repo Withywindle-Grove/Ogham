@@ -7,6 +7,7 @@
 //   * the messy one: a long text is cut after three lines, a long word breaks, the list scrolls inside the pop-up with
 //     its title still there, and nothing runs out at the side;
 //   * after an Update, the import's card has the line for its own pack, above "Browse it", as a row that opens;
+//   * a town's row, open to everyone (#2244), says "All players", and its eye's toast "Hidden from players" (1180 and 375);
 //   * axe finds no serious problem in any of them.
 // Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
@@ -16,7 +17,7 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 // Node's own bytes, as Playwright takes a picked file. (Declared here so the project needn't add Node's type definitions.)
 declare const Buffer: { from(bytes: string): never };
 
-async function openScene(page: Page, words: '1' | 'many') {
+async function openScene(page: Page, words: '1' | 'many' | 'town') {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?as=gm&session=running&placePage=spot&map=added&party=six&caller=1&check=none&bookRows=1&stillShown=${words}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -55,6 +56,33 @@ const drawnRows = (page: Page) =>
       };
     }),
   );
+
+for (const width of [1180, 375] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`a town's rows on the list (${width} px, ${scheme})`, () => {
+      test.use({ viewport: { width, height: 820 }, colorScheme: scheme, reducedMotion: 'reduce' });
+
+      // Purpose: a row open to everyone names all the players, beside one that a single group was shown, in the same
+      // drawing; its eye takes it off the list and the toast says from whom, whole on a phone too.
+      test('says "All players", and its eye hides it from players', async ({ page }) => {
+        await openScene(page, 'town');
+        await openList(page);
+        await expect(page.locator('.still-shown .list-row__sub')).toHaveText([/^Words of the .+\. All players$/, /^Words of the .+\. All players$/, /^Words of the .+\. Group 2$/]);
+        for (const row of await drawnRows(page)) expect(row).toMatchObject({ inOrder: true, clear: true, inside: true, eye: true });
+        await shot(page, `town-${width}-${scheme}`);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.getByRole('switch', { name: 'Players see: Lamps hang from every stilt.' }).click();
+        await expect(page.getByText('Hidden from players', { exact: true })).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('.still-shown .list-row')).toHaveCount(2);
+        // At once, not through settled(): that waits for the toast's draining bar, and the toast goes with it.
+        await shot(page, `town-hidden-${width}-${scheme}`);
+        await expect(page.locator('.toast')).toHaveCount(1);
+        expect(await layoutProblems(page)).toEqual([]);
+      });
+    });
+  }
+}
 
 for (const width of [1180, 1024, 820, 1440, 375] as const) {
   for (const scheme of ['light', 'dark'] as const) {
