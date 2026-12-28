@@ -7,7 +7,8 @@
 // once. Taking them closes the ask; the band shows them, so no toast (92-7, in place of 66-C1's), and Undo is the log's
 // (its event reversed). The GM takes them the same way from the GM's view (66-E1); someone who may not sees the button,
 // and its tap says who may (R8). The ask keeps the tab's form (no `SheetScope.Provider value={false}`): on a phone it is
-// the sheet from the foot, as 66-B3 draws it.
+// the sheet from the foot, as 66-B3 draws it. Its head is the standard look's (std-5, prt-7; #2380): Back at the left of
+// the first row and no title, which would repeat the tapped button; Take alone fills the foot.
 import { useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
@@ -157,7 +158,7 @@ export function BonusHpTake({
   return (
     <>
       {blocked.sheet}
-      <Dialog label="Take temporary hit points" onClose={onClose}>
+      <Dialog label="Take temporary hit points" firstRow={null} onBack={onBack} onClose={onClose}>
         <div className="bonus-ask">
           <p>{`${possessive(sourceName)} temporary hit points${at.byLevel ? `, at your level (${character.level})` : ''}.${lasts ? ` They last ${lasts}.` : ''}`}</p>
           {left > 0 && (
@@ -172,11 +173,7 @@ export function BonusHpTake({
           <p className="auth__meta">{`${take.dice} rolls ${take.min} to ${take.max}.`}</p>
         </div>
         <div className="dialog__actions">
-          {/* #1133 C-28 (Francis, 2026-12-19): the back arrow and the grabbing hand at the left of the words. */}
-          <button type="button" className="button-secondary" onClick={onBack}>
-            <Icon name="back" size={20} />
-            Back
-          </button>
+          {/* #1133 C-28 (Francis, 2026-12-19): the grabbing hand at the left of the words. */}
           <button type="button" className="button-primary" onClick={() => void takeThem(roll)}>
             <Icon name="grab" size={20} />
             {busy ? 'Saving…' : `Take ${roll} temporary ${roll === 1 ? 'hit point' : 'hit points'}`}

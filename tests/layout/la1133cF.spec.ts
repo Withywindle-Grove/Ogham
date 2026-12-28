@@ -298,8 +298,8 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
 
-    // C-28: temporary hit points: Back and Take {n}, one group with their icons.
-    test('temporary hit points: Back and Take, one group', async ({ page }) => {
+    // C-28: temporary hit points: Back in the first row (#2380) and Take {n} alone in the foot, each with its icon.
+    test('temporary hit points: Back in the first row, Take in the foot, with their icons', async ({ page }) => {
       await page.goto('/layout.html?as=player&new=player&p1=bonushp');
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
       await expect(page.getByText('Opening…')).toHaveCount(0);
@@ -312,7 +312,8 @@ for (const size of SIZES) {
       const ask = page.getByRole('dialog', { name: 'Take temporary hit points' });
       await iconFirst(ask.getByRole('button', { name: 'Back', exact: true }));
       await iconFirst(ask.getByRole('button', { name: /^Take \d+ temporary hit points?$/ }));
-      await oneGroup(ask.locator('.dialog__actions'));
+      await expect(ask.locator('.dialog__actions button')).toHaveCount(1);
+      await expect(ask.locator('.dialog__head').getByRole('button', { name: 'Back', exact: true })).toBeVisible();
       await settled(page, 'bonus take');
       await page.screenshot({ path: shot('bonus-take', size.width) });
       expect(await layoutProblems(page)).toEqual([]);

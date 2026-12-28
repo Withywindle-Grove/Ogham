@@ -155,6 +155,9 @@ describe('taking a trait’s temporary hit points (pp-33)', () => {
     expect(ask.getByText('Roll 2d4')).toBeTruthy();
     expect(ask.getByText('2d4 rolls 2 to 8.')).toBeTruthy();
     expect(ask.getByRole('button', { name: 'Take 5 temporary hit points' })).toBeTruthy();
+    // The standard look (std-5, prt-7; #2380): no title, which would repeat the tapped button; Back in the first row, not the foot.
+    expect(ask.queryByRole('heading')).toBeNull();
+    expect(ask.getByRole('button', { name: 'Back' }).closest('.dialog__head')).toBeTruthy();
     // #1133 C-28 (Francis, 2026-12-19): Back carries the back arrow and Take the grabbing hand, at the left of the words.
     const back = render(<Icon name="back" size={20} />).container.querySelector('svg')!.innerHTML;
     expect(ask.getByRole('button', { name: 'Back' }).firstElementChild!.innerHTML).toBe(back);
