@@ -1,0 +1,1 @@
+- 2026-12-28 — [process] The repairs of the Scene findings (#2369) take their checks on GitHub like the Scene's ticket branches: `scene-repairs` and `text-marks` are in the check trial and the five runs, for this loop only — under Francis's standing yes of 25 Dec; one commit starts both branches, so nothing goes to `main` alone

@@ -36,7 +36,7 @@ describe('where the five runs on GitHub apply', () => {
   // Purpose: the switch covers the Scene, its speed, the Magic, Player and Pack tabs, and the town at most, the loops
   // Francis said yes to, each with its ticket branches. Every other loop repeats its tests on the machine that merges.
   it('names the Scene, its speed, the Magic, Player and Pack tabs, and the town at most', () => {
-    const tickets = { 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', 'player-tab': 'player-tab-1833-page', 'pack-tab': 'pack-tab-1873-page', town: 'town-2241-pack-fields' };
+    const tickets = { 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', 'player-tab': 'player-tab-1833-page', 'pack-tab': 'pack-tab-1873-page', town: 'town-2241-pack-fields', 'scene-repairs': 'scene-2355-links-open', 'text-marks': 'scene-2365-text-marks' };
     for (const loop of Object.keys(REPEATS_LOOPS)) {
       expect(Object.keys(tickets)).toContain(loop);
       expect(repeatsRole(loop)).toBe('loop');

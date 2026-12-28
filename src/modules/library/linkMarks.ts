@@ -3,6 +3,9 @@
 // pack's or `packId:id`. The
 // marks are never shown raw: the app shows the label as plain text (an unresolved link always; a resolved one too,
 // except where the Link in text draws it: the GM's place facts and watch leads, pw-5, src/ui/LinkInText.tsx). Pure, shared by the app and the pack checker (scripts/pack-town.mjs).
+// The book's bold, italic and underlined words (#2365) have a mark of the same shape, `[[mark:<letters>|words]]`, so a
+// reader that knows links alone prints its words. It may hold whole links; `textRuns` gives each run its style, and
+// every other reader here gives links and plain words only.
 
 /** The kinds a link may name (pf-5; `adventureHook`, an adventure's hook, from pf-5a). */
 export const LINK_KINDS = ['place', 'npc', 'item', 'table', 'statBlock', 'spell', 'rule', 'adventureHook'] as const;
@@ -18,13 +21,13 @@ export interface LinkMark {
 /** A run of text: plain words, or a link with its label. */
 export type LinkPart = { text: string; link: LinkMark | null };
 
-// `[[kind:id|label]]`, the label optional (`[[kind:id]]` shows the id's words); no brackets or bar inside the parts.
-// A start that never closes takes in no later mark: it stays as written, and the marks after it are links.
-const MARK = /\[\[([A-Za-z]+):([^[\]|]+?)(?:\|((?:(?!\[\[)[^\]])*))?\]\]/g;
+/** A run with the book's own style: '' for none, else `b` (bold), `i` (italic), `u` (underline) or two or three of them in that order. */
+export type TextRun = LinkPart & { style: string };
 
-// A mark inside another one's label, after that one's start: `[[npc:tom|the man of the [[place:weir|weir]] house]]`.
-// Only where the outer one closes after it, past any other marks in its label.
-const INNER = /(\[\[[A-Za-z]+:[^[\]|]+\|(?:(?!\[\[)[^\]])*)\[\[[A-Za-z]+:([^[\]|]+)(?:\|((?:(?!\[\[)[^\]])*))?\]\](?=(?:(?!\[\[)[^\]]|\[\[(?:(?!\[\[)[^\]])*\]\])*\]\])/;
+/** The kind of a style mark, `[[mark:bu|words]]` (#2365): no kind of link. */
+export const STYLE_KIND = 'mark';
+/** A style mark's letters: each once, in this order. */
+export const STYLES = /^(?=.)b?i?u?$/;
 
 /** A target's pack ('' for this pack) and id. */
 function idOf(target: string): { packId: string; id: string } {
@@ -34,35 +37,94 @@ function idOf(target: string): { packId: string; id: string } {
 /** A link's words: its label, else its id, dashes as spaces ("the-reed-inn" reads "the reed inn"). */
 const wordsOf = (id: string, label: string | undefined) => (label ?? '').trim() || id.replace(/[-_]+/g, ' ').trim();
 
-/** The text with each mark that sits in another one's label as its own label: a link opens one thing. */
-function unnested(value: string): string {
-  for (let text = value; ; ) {
-    const next = text.replace(INNER, (_, before: string, target: string, label: string | undefined) => before + wordsOf(idOf(target).id, label));
-    if (next === text) return text;
-    text = next;
-  }
+/** A mark as written: a link, or `mark` with its letters as its target; what it holds, null for one with no `|`. */
+export interface MarkNode {
+  kind: string;
+  target: string;
+  holds: (string | MarkNode)[] | null;
 }
 
-/** The text cut into plain runs and links, in order; text with no marks is one plain run. */
-export function linkParts(value: string): LinkPart[] {
-  const body = unnested(value);
-  const parts: LinkPart[] = [];
+// What a text is cut at: a mark's start, one whole with no `|`, and what ends or breaks a mark: `]]`, a lone `]`, a `[[` that starts none.
+const CUT = /\[\[([A-Za-z]+):([^[\]|]+)(\||\]\])|\]\]|\]|\[(?=\[)/g;
+
+/**
+ * The text as plain words and marks, one mark inside another as the book's words nest. What a mark holds has no `]` and
+ * no `[[` but another mark's. A start that never closes takes in no later mark: it stays as written, and the marks
+ * after it are marks.
+ */
+export function markNodes(value: string): (string | MarkNode)[] {
+  const all: (string | MarkNode)[] = [];
+  let open: { start: string; kind: string; target: string; holds: (string | MarkNode)[] }[] = [];
+  const add = (...nodes: (string | MarkNode)[]) => {
+    const into = open.at(-1)?.holds ?? all;
+    for (const node of nodes) {
+      const last = into.at(-1);
+      if (typeof node === 'string' && typeof last === 'string') into[into.length - 1] = last + node;
+      else if (node !== '') into.push(node);
+    }
+  };
+  const breakOpen = () => {
+    const never = open;
+    open = [];
+    for (const { start, holds } of never) add(start, ...holds);
+  };
   let at = 0;
-  for (const found of body.matchAll(MARK)) {
-    const start = found.index ?? 0;
-    if (start > at) parts.push({ text: body.slice(at, start), link: null });
-    const [, kind = '', target = '', label] = found;
-    const { packId, id } = idOf(target);
-    const words = wordsOf(id, label);
-    parts.push({ text: words, link: { kind, packId, id, label: words } });
-    at = start + found[0].length;
+  for (const found of value.matchAll(CUT)) {
+    add(value.slice(at, found.index));
+    at = found.index + found[0].length;
+    const [text, kind, target = '', end] = found;
+    if (kind && end === '|') open.push({ start: text, kind, target, holds: [] });
+    else if (kind) add({ kind, target, holds: null });
+    else if (text === ']]' && open.length > 0) {
+      const { kind: closed, target: of, holds } = open.pop()!;
+      add({ kind: closed, target: of, holds });
+    } else {
+      breakOpen();
+      add(text);
+    }
   }
-  if (at < body.length) parts.push({ text: body.slice(at), link: null });
-  return parts;
+  add(value.slice(at));
+  breakOpen();
+  return all;
 }
 
-/** The text with every mark replaced by its label: what any reader sees where a link isn't a tap. */
-export const plainLinks = (value: string): string => (value.includes('[[') ? linkParts(value).map((p) => p.text).join('') : value);
+/** A mark's words with no mark in them; a link with no label reads as its id. */
+export function nodeWords(node: string | MarkNode): string {
+  if (typeof node === 'string') return node;
+  const words = (node.holds ?? []).map(nodeWords).join('');
+  return node.kind === STYLE_KIND ? words : wordsOf(idOf(node.target).id, words);
+}
+
+/** The runs of a text's nodes, all in one style. */
+function runsOf(nodes: readonly (string | MarkNode)[], style: string): TextRun[] {
+  return nodes.flatMap((node): TextRun[] => {
+    const text = nodeWords(node);
+    if (typeof node === 'string') return [{ text, link: null, style }];
+    // A mark in a mark is no form of the format: its words keep the outer one's style.
+    if (node.kind === STYLE_KIND) return runsOf(node.holds ?? [], style || (STYLES.test(node.target) ? node.target : ''));
+    return [{ text, link: { kind: node.kind, ...idOf(node.target), label: text }, style }];
+  });
+}
+
+/** The text cut into runs, in order, each with its style and its link or none. */
+export const textRuns = (value: string): TextRun[] => joined(runsOf(markNodes(value), ''));
+
+/** Runs of plain words side by side in one style, as one. */
+function joined(runs: readonly TextRun[]): TextRun[] {
+  const out: TextRun[] = [];
+  for (const run of runs) {
+    const last = out.at(-1);
+    if (last && !last.link && !run.link && last.style === run.style) out[out.length - 1] = { ...last, text: last.text + run.text };
+    else out.push(run);
+  }
+  return out;
+}
+
+/** The text cut into plain runs and links, in order, its styles left out; text with no links is one plain run. */
+export const linkParts = (value: string): LinkPart[] => joined(textRuns(value).map((run) => ({ ...run, style: '' }))).map(({ text, link }) => ({ text, link }));
+
+/** The text with every mark replaced by its words: what any reader sees where a link isn't a tap. */
+export const plainLinks = (value: string): string => (value.includes('[[') ? markNodes(value).map(nodeWords).join('') : value);
 
 /** A stored value's words, its marks as labels; null when it is no text or blank. */
 export const plainWords = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? plainLinks(value) : null);
