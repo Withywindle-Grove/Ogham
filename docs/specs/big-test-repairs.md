@@ -268,7 +268,10 @@ Pictures: private notes, `scratch/requests-as-quests/pictures/q1-quest-*` (part 
 - **One day has one weather,** in every way of exploring (tsr-8). Outdoors shows it, an adventure place too. Indoors and underground shows Light (tsr-12).
 - **Outdoors:** the pack says it with one optional field (#2438); the GM's own mark (#2432) wins and an Update keeps it (tsr-24). With no mark: Light where the place is played as a Dungeon, else Weather, as BT4 has it. No field of today means it: `exploration: "wilderness"` stands over houses too, and so does `terrain`.
 - **When the app asks:** at a new day, and at a session's start when the day has no weather. The second roll at each session's start goes (tsr-10, tsr-11).
-- **On water** the wind and the weather are both rolled (tsr-26).
+- **On water** the wind and the weather are both rolled (tsr-26). This is a ticket of its own, not #2416: the database keeps one live roll for a step, and no drawing shows two results. Until it is built, a wind step works as today.
+- **The GM's own mark** (#2432) is a switch "Outdoors" at the foot of the Weather and the Light pop-up, only in a campaign with weather rules.
+
+Pictures: private notes, `scratch/loop-last-screens/sheets/2432-special-season-*` and `2432-outdoors-*`, approved by Francis 2026-12-28, 23:18 and 23:44 UTC (the phone: Claude).
 - **An effect with no number in the rule set** is the book's words, and the GM decides (tsr-25).
 - **A special season:** the GM picks one on the weather card and ends it. Its table is rolled, and the pack's words on its start stand beside it. The app starts none (tsr-27).
 - **Read by:** the Weather tile and sheet for the GM and players, the travel view, the day's question, and the weather functions of the database. The town's reader is #2421, in the town's loop.
@@ -472,6 +475,7 @@ Hit points stored above the maximum before this keep the words "over max" until 
 | BT8 | Relocate party at once, with no time (97-G37); the key as words only (fx3-6) | "Turns of travel", at once only at 0 turns or with a split party; each row a tap | #2387; F19 |
 | BT8 | "The party isn't here" on the eye of a line read ahead | the eye works, and the words wait for the arrival | #2388; mbm-5 |
 | BT10 | the second weather roll at each session's start | the app asks only when the day has no weather | #2416; tsr-10, tsr-11 |
+| BT10 | "and each session" in the line under the weather table; "Change weather" moves to the foot of the pop-up, at its full width | the weather is rolled once a day; the switch "Outdoors" stands there too | #2432; the approved drawings |
 | BT12 | the line "each square counts as 5 ft"; the i mark of that pop-up moves beside the ✕ | "Feet in one square" | #2429; the approved drawing |
 | BT13 | the cast button for each way of a spell (104-B2); the turning arrow on Reverse | Reverse and Cast; the two-faced mask | #2370, #2430; F51, tsr-51 |
 | BT15 | "a used invite never opens again" | one link lets each player join | #2378; F66 |
@@ -632,13 +636,9 @@ A good test states a rule that a person can see, or a rule that the database mus
 
 ## Open places
 
-**No drawing yet; Francis approves it before the screen is built.** The rule and its tests may start before.
+Francis has approved every drawing of this loop but one:
 
-| Ticket | What is not drawn |
-|---|---|
-| #2432 | the outdoors mark (it is with Francis). The special season is approved (23:18 UTC): private notes, `scratch/loop-last-screens/sheets/2432-special-season-*` |
-
-- **On water** the tile and sheet may have no place for two results (#2416). Then the builder stops before the screen and asks for a drawing.
+- **On water:** two results at once, the wind and the weather. Its ticket waits for that drawing and for more database work.
 
 ## Further Notes
 
@@ -673,11 +673,11 @@ A good test states a rule that a person can see, or a rule that the database mus
    - #2384 and #2364; then #2385 (after #2364), then #2437 and #2415
    - #2387 (after #2364), then #2411 (also after #2416 and #2437), #2389, #2390, one after the other
    - #2417 after #2415 and #2389; #2388 after #2417 and #2437, because they share the GM's place page
-   - #2416 after #2357, because #2411 waits for it; then #2434, also after #2368, #2375 and #2411, because they share files
+   - #2434 after #2416, #2368, #2375 and #2411, because they share files
 
    The blocker links on the tickets hold this order.
 5. Creation: #2396 after #2368, then #2397 to #2402 one after the other; #2400 also after #2380. #2403 also waits for the pack part of PR 2088. #2404 waits for #2379 and #2396.
-6. #2438 after #2416, then #2432. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop. Pull requests of their own: #2423, now; #2446, from `main` after `text-marks` is there, never beside another ticket that adds a pack field. #2418 after #2382 and #2395. #2443 after #2416 and the town's #2243, #2245 and #2421.
+6. #2416 has a pull request of its own, from `main` after `scene-repairs` is there; it can be built from the tip of #2357 before that. #2411 waits for it. #2438 after #2416, then #2432. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop. Pull requests of their own: #2423, now; #2446, from `main` after `text-marks` is there, never beside another ticket that adds a pack field. #2418 after #2382 and #2395. #2443 after #2416 and the town's #2243, #2245 and #2421.
 7. The packs, on the PC: the marks and links after BT2 is live; the taps on lists after #2382; #2439 after #2393, #2425 and #2426; #2440 after #2439, #2389, #2411, #2434, #2437 and #2438; #2447 after #2446; #2419 after #2417 and #2418. #2441 before the review of `scene-repairs` and of `text-marks`; #2442 before the review of what comes after them.
 
 The coordinator decides which branch takes what is in none of these three. The state of each ticket: private notes, `scratch/big-test-repairs/PLAN.md`.
