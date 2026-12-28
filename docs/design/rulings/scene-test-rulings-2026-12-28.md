@@ -2,25 +2,27 @@
 status: pending
 milestone: repairs after the big test (parent #2369)
 absorbed-into: none yet; each ticket below changes the lines of its own part, and the docs agent writes the rest
-supersedes: in part the frames of the treasure's sheet (Destroy takes all that is left); the word "bonus" for hit points (`docs/05-features.md`, Bonus HP) and "over max" (`docs/06-screens-and-design.md`, HP box); `docs/specs/scene-build.md`, SB6, "and each session" (the second weather roll of a day)
+supersedes: in part `docs/specs/scene-build.md` (SB6, "and each session"; SB10, "moves the party with no time"; reading 7 on the night; encounter reading 3); `scene-redesign-pack-2026-12-21.md`, Weather tile, "and each session", with the `docs/09` line of 2026-12-23 (#1677); `dec-pack-formats-2026-11-11.md`, points 3 and 6 of the standard for maps that draw no links; `docs/09`, 2026-12-23 (#1674), Destroy takes all that is left; the word "bonus" for hit points and "over max" (page 92, 92-8; page 66, 66-R2 and 66-D4)
 ---
 
 # Rulings after the big test, with no file of their own (2026-12-28)
 
-Francis tested the live app on 28 December 2026 and answered the questions that came from it on the same day. This file holds the answers that stood only in private notes. Times are UTC. Some pictures hold words of a private book, so they stand in grimoire-notes, never here. The phone is Claude's to approve.
+Francis tested the live app on 28 December 2026 and answered the questions that came from it on the same day. This file holds the answers that have no file of their own. Times are UTC. Some pictures hold words of a private book, so they stand in grimoire-notes, never here. The phone is Claude's to approve.
 
-The other rulings of that day have their own files: moving by the map (`move-by-map-2026-12-28.md`), character creation (`character-creation-2026-12-28.md`), requests as quests (`requests-as-quests-2026-12-28.md`, PR #2420), the shared parts (`shared-parts-2026-12-28.md`, PR #2319) and the town (`town-2026-12-27.md`, on the branch `town`).
+The other rulings of that day have their own files: moving by the map (`move-by-map-2026-12-28.md`), character creation (`character-creation-2026-12-28.md`), requests as quests (`requests-as-quests-2026-12-28.md`, PR #2420; it holds number 38), the shared parts (`shared-parts-2026-12-28.md`, PR #2319) and the town (`town-2026-12-27.md`, on the branch `town`; twn-45 to twn-63 hold numbers 1 to 8, 12, 14, 20 to 22, 25, 26 and 29 to 34).
+
+**The numbers:** at 22:03 Francis answered "yes to all" to a list of 41 numbered questions, each with one advice. A row below that says "number 9" is that advice, and the words of the row are Claude's. "First set" and "second set" are the two rule sets that Francis plays.
 
 ## Rules of play
 
 | Id | Ruling | Whose |
 |---|---|---|
 | tsr-1 | The app makes no rule of its own. "App should not create new rules or infer with very few exceptions" | Francis, 21:41 |
-| tsr-2 | Where a pack is silent, the app asks the GM or takes nothing. An exception needs Francis's yes. The rules that the app holds today stay until Francis answers on each | Claude, from tsr-1 |
+| tsr-2 | Where a pack is silent, the app asks the GM or takes nothing. An exception needs Francis's yes. The rules that the app holds today were asked one by one: the numbers below | Claude, from tsr-1 |
 | tsr-3 | Obstacles and travel times that a pack's maker estimated go out of the packs: "Remove the app obstacles and estimates" | Francis, 21:41 |
 | tsr-4 | A way with no time asks the GM for the turns and keeps its name (#2411). The estimated times leave a pack only when that is live | Claude, from tsr-3 |
 | tsr-5 | The GM can add an obstacle to a way by hand: "later with gm toolkit" (#2412, not in this loop) | Francis, 21:41 |
-| tsr-6 | Misprints: "Misprints are flagged by pack creator at time of pack creation/update". The skill lists each one (#2395) | Francis, 21:32 |
+| tsr-6 | Misprints: "Misprints are flagged by pack creator at time of pack creation/update". The skill lists each one (#2395) | Francis, 21:32; the second sentence is Claude's |
 | tsr-7 | The corrections already in the adventure pack that was tested stay, and the rest stays as printed. Francis saw the list ("approve") | Francis, 21:48, as Claude reads it |
 
 ## Weather (#2416)
@@ -31,14 +33,47 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 | tsr-9 | Only a campaign with weather rules has weather: "this is only for campaigns which have weather rules" | Francis, 21:56 |
 | tsr-10 | "if weather is not established at the start of a session, that counts as "start of day" for the purposes of rolling weather" | Francis, 21:55 |
 | tsr-11 | When the day's weather is set, a session's start asks for no second roll | Claude, from tsr-10 |
-| tsr-12 | Outdoors shows the day's weather, an adventure place too. Indoors and underground shows Light. A campaign without weather rules shows Light outdoors, and no weather line or question | Claude, from tsr-8 and tsr-9 |
+| tsr-12 | Outdoors shows the day's weather, an adventure place too. Indoors and underground shows Light | Claude, from tsr-8; Francis was told, 21:53 |
+| tsr-22 | A campaign without weather rules has no Weather tile, no weather line and no question. By day outdoors nothing stands in its place; in the dark Light stands, as today | Francis for a town (number 30; twn-59). For every other place outdoors it is Claude's reading, from that answer and from findings F14 and F58 |
+| tsr-23 | The homebrew pack gets a word-for-word copy of the other setting's weather tables. The app joins a homebrew pack's seasons and weather to the rules that it extends | Francis, 21:54, the copy; Claude, the second sentence |
+| tsr-24 | The pack says which place is outdoors, and the GM can change it. Until a pack says it, the GM sets it | Francis, number 27; the second sentence is Claude's |
+| tsr-25 | A weather effect that costs travel points, in a rule set that has none: the app shows the book's words, and the GM decides | Francis, number 19, choice A |
+| tsr-26 | On water, the wind and the weather are both rolled: each is a rule of a book | Francis, number 36 |
+| tsr-27 | The GM picks a special season on the weather card, and its own table is rolled. The book's rule for when one starts goes into the pack | Francis, number 37 |
+
+## Nights, encounters and maps
+
+| Id | Ruling | Whose |
+|---|---|---|
+| tsr-28 | A night that starts early: the GM sets the waking hour, with 8 hours filled in. It no longer runs to dawn by itself | Francis, number 9 |
+| tsr-29 | After a bad night, tiredness lasts until a good night's rest, where the book says so. The GM is asked for each other effect that lasts "until rest" | Francis, number 10 |
+| tsr-30 | The time to study spells is one hour, once for the whole party, as built | Francis, number 11 |
+| tsr-31 | XP for foes who were not killed follows each book. First set: tricked, caught or scared away give the same as killed. Second set: fled or surrendered count, and the GM is asked about tricked and captured foes. The GM can change the number first | Francis, number 15 |
+| tsr-32 | "Treasure gives XP" with no figure in the pack: the GM types it. The app no longer takes 1 XP for 1 gold | Francis, number 16 |
+| tsr-33 | A closed door stops the light and the party's marker, as built | Francis, number 17 |
+| tsr-34 | A map with no scale: the GM types the size of a square. A week with no calendar stays 7 days | Francis, number 18 |
+
+## Packs and their updates
+
+| Id | Ruling | Whose |
+|---|---|---|
+| tsr-35 | The repaired adventure pack is not imported until #2423 is live | Francis, number 28 |
+| tsr-36 | The four lines that two live campaigns lost stay lost. The cause gets its own repair (#2423) | Francis, number 35 |
+| tsr-37 | The GM reworded a line that players had seen, and nothing else at that place: an update keeps that line and updates the rest | Francis, number 40 |
+
+## Look
+
+| Id | Ruling | Whose |
+|---|---|---|
+| tsr-38 | "Reverse" on a spell gets a sign of its own, not the arrow of Undo. The sign needs a drawing that Francis approves | Francis, number 23; the second sentence is the rule "mockups first" |
+| tsr-39 | Each name that a tap opens has the link's line under it, also where the book prints none. This is an exception to the rule that a text keeps the book's formatting | Francis, number 24 |
 
 ## Giving treasure
 
 | Id | Ruling | Whose |
 |---|---|---|
 | tsr-13 | A row of the GM's card whose tap can give something now has a 1 px silver outline with one soft shine, and the open hand after its last word ("make it calmer and the line thinner", 21:06). When all is given, both go and "✓ Given" stands there (#2383; pictures `scratch/give-treasure-sign/pictures/choice-light.png`, `choice-dark.png`) | Francis, "approve", 21:08; read as picture B |
-| tsr-14 | The sign goes on the row that names the treasure, not on the row of the person or thing that holds it. On a thing in a box, it goes on the box | Francis, the row (findings F35, F43) and the drawing, 21:08; read as picture B |
+| tsr-14 | The sign goes on the row that names the treasure, not on the row of the person or thing that holds it. On a thing in a box, it goes on the box | Francis, the row (findings F35, F43) and the drawing, 21:08; read as picture B. The box stood in the first message with the drawing, 20:07 (`box-light.png`) |
 | tsr-15 | A stack's own sheet has "How many" with − and +, on each give. It starts at all that is left. Destroy takes the number picked (#2384; `number-tablet-light.png`, `number-tablet-dark.png`) | Francis, "Approve", 21:20 |
 | tsr-16 | A thing that the text only names opens its details first, with Give at the foot (#2356), and has the sign on its word (#2385; the `named-B` pictures) | Francis, "Approve", 21:22 |
 | tsr-17 | After a give, "✓ Given" stands in the text, and Give stays on a thing that nobody holds, because the app does not know how many the text means. The sign on a word needs the thing in the place's treasure, or in the hands of a person who is there; a thing only mentioned stays a plain link | Francis, the first sentence, on the drawing, 21:22. The second is Claude's; Francis was told at 21:24 |
@@ -49,16 +84,16 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 |---|---|---|
 | tsr-18 | + at the maximum adds a temporary point; below it, + heals. A typed number above the maximum becomes the maximum and temporary points. − takes temporary points first. The pop-up has a line "Temporary" with its own − and +. The word "temporary" replaces "bonus" for hit points | Francis, "approve", 20:43 |
 | tsr-19 | Points by hand stay until used or set to 0. Points from an ability end as the ability says | Francis, on the same drawing |
-| tsr-20 | Points by hand that are added to an ability's points join them and end with them. A new use of an ability replaces what is left. No book says it | Francis: this limit stood in the message with the drawing Francis approved, 20:43. Asked again after tsr-1 |
+| tsr-20 | Points by hand that are added to an ability's points join them and end with them. A new use of an ability replaces what is left. No book says it | Francis: this limit stood in the message with the drawing Francis approved, 20:43. Asked again after tsr-1: yes, number 13 |
 
 ## Notifications
 
 | Id | Ruling | Whose |
 |---|---|---|
-| tsr-21 | No "Quest" row in Notifications: "not approved. Notifications are a temporary holding zone." A rumour or a call that was read and closed is found again in the Quest tile on the Scene | Francis, 20:57 |
+| tsr-21 | No "Quest" row in Notifications: "not approved. Notifications are a temporary holding zone." A rumour that was read and closed is found again in the Quest tile on the Scene; so is a call to adventure | Francis, 20:57; the call is Claude's, from finding F56 |
 
 ## Docs to update
 
-- `docs/09-decisions-log.md`, Standing rulings: tsr-1, once Francis has answered on the rules that the app holds today, with the exceptions that Francis allows.
-- `docs/05-features.md` (Bonus HP; weather), `docs/03-roles-permissions.md` and `docs/04-data-model.md` (`bonusHp`), `docs/06-screens-and-design.md` (HP bar, HP box, Treasure here, Give sheet), `docs/07-content-packs.md` (which pack gives the weather), `docs/specs/scene-build.md` (SB6, SB14): each with its ticket.
+- `docs/09-decisions-log.md`, Standing rulings: tsr-1, with its exceptions: tsr-20, tsr-30, tsr-33, the 7 days of tsr-34, tsr-39, and those of the town.
+- `docs/05-features.md` (Bonus HP; weather; XP; the night), `docs/03-roles-permissions.md` and `docs/04-data-model.md` (`bonusHp`), `docs/06-screens-and-design.md` (HP bar, HP box, Treasure here, Give sheet), `docs/07-content-packs.md` (which pack gives the weather; places outdoors; "Maps that draw no links" and Routes), `docs/specs/scene-build.md` (SB6, SB10, SB14, SB26 and the readings on the night and on encounters): each with its ticket.
 - `docs/09-new/claude-project-thread-ha7sw2.md`: the lines of this file.
