@@ -239,7 +239,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 
 ### TWN9: services, and an item left behind (MT5)
 
-- A service row (M77) has its unit under the name, and Pay: a button with the coins and the price, as in a shop (twn-44, ours). A price with two ends stands beside the unit, with Ask. Pay takes the coins at once, with Undo. A tap on the name opens its words. Ask for another service works as Ask for another item.
+- A service row (M77) has its unit under the name, and Pay: a button with the coins and the price, as in a shop (twn-44, twn-64). A price with two ends stands beside the unit, with Ask. Pay takes the coins at once, with Undo. A tap on the name opens its words. Ask for another service works as Ask for another item.
 - **On an item** (M78): Pay first asks which item. The item leaves the pack and stays at the place. It keeps its owner, its state and what is hidden about it. Its weight does not count while it is there.
 - The GM gets a notice with the player, the service and the item. It opens M134: the book's words, the days, the answer in the GM's own words, Save. The answer can come later. Not available gives back the coins and the item.
 - The item then stands first in that service's list for its owner: "Waiting for the GM", then "Ready day 17" (M131), then "Ready" and Collect (M132). From the ready day on, Collect or a tap on the item's name opens M133: the answer, if there is one, and Collect. The item goes back in the pack and keeps the answer with it, with Undo. The player cannot read the answer before the ready day (twn-40).
@@ -256,7 +256,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 ### TWN11: lodgings and food, and the dawn (MT7)
 
 - The pop-up is M90 for a player and M91 for the GM, who has no buttons in it but the eyes. Food and more is bought with a count, as in a shop, with the price in the button (twn-44, ours). A room keeps its price a night and the word Take. It is paid and goes in the log; it puts nothing in the pack.
-- **Take** picks a room. Pay by the day, in advance with a number of nights, or afterwards; only the ways the setting allows are shown. With none given, the room is paid each night (twn-47).
+- **Take** picks a room. Pay by the day, in advance with a number of nights, or afterwards; only the ways the setting allows are shown. With none given, the room is paid each night (twn-47). The button that pays shows the coins and the sum, not the word "Pay"; so does the one at leaving (twn-64). A screen reader still hears "Pay" and the sum.
 - **By the day:** the app takes one day's price at each dawn that the character is in the town. **In advance:** the sum goes at once, with Undo. **Afterwards:** the nights are counted, and paid at Start expedition (M95).
 - **Share** (M93): circles, up to the room's beds. Those who share read "Paid by Wenna" and "Staying" (M92), and can leave the room.
 - **A room not paid** (M96): at dawn, with too little coin, the player and the GM get a notice. At dusk, if it is still not paid, the room is lost, and both read one log line. Those who share it lose it too.
