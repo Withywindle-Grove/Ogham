@@ -4865,8 +4865,8 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  `window.harnessRelease()` lets the reads held so far answer as the database (page 80, DC2).
 //   &net=hold      EVERY database call (each rpc and each read of a table) waits, from the first, until
 //                  `window.harnessRelease()`; then all answer as the database, and so does every call after. `&net=live`:
-//                  none held at first; a check sets `window.harnessNet` to `hold` later. A check that claims "no network"
-//                  uses this, not `&reads=hold`, which holds only the three store reads and lets everything else answer
+//                  none held at first; a check sets `window.harnessNet` to `hold` later, or to one rpc's name to hold
+//                  that write alone while every read answers. A check that claims "no network" uses `hold`, not `&reads=hold`, which holds only the three store reads and lets everything else answer
 //                  at once (retro of device copy two, finding 1: 80-A1 passed while the real open waited for the
 //                  setting rules).
 //   &gone=<id>     that inventory line is not in the world (DC2, #886; page 80-A3): taken back since this device's copy
@@ -4944,7 +4944,7 @@ function netHeld(db: typeof world.db, first: string) {
   };
   const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
   (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
-    w.harnessNet === 'hold' ? heldCall(held, rpc, name, args) : rpc(name, args);
+    w.harnessNet === 'hold' || w.harnessNet === name ? heldCall(held, rpc, name, args) : rpc(name, args);
   type Query = { then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => PromiseLike<unknown> };
   const from = db.from.bind(db) as unknown as (table: string) => Query;
   (db as unknown as { from: unknown }).from = (table: string) => {
