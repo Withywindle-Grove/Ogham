@@ -1307,7 +1307,7 @@ export function AdjustTile({
   onExplain?: () => void;
 }) {
   const tap = (t: TileTap) => (
-    <button type="button" className="button-secondary score-tile__step" aria-label={t.aria} onClick={t.onTap}>
+    <button type="button" className="stepper__step" aria-label={t.aria} onClick={t.onTap}>
       {t.label}
     </button>
   );
@@ -1326,11 +1326,12 @@ export function AdjustTile({
         </p>
       )}
       <div className="score-tile__value">
-        {lower && tap(lower)}
-        <span className="score-tile__number">
-          <span className="score-tile__now">{value}</span>
+        {/* −2 and +1 in the one pill of − and + (105-4); a score with no trade stands bare. */}
+        <span className={lower || raise ? 'stepper' : undefined}>
+          {lower && tap(lower)}
+          <span className="stepper__value score-tile__now">{value}</span>
+          {raise && tap(raise)}
         </span>
-        {raise && tap(raise)}
       </div>
       {was !== undefined && was !== value && <p className="score-tile__was">was {was}</p>}
       <div className="score-tile__words">{words}</div>

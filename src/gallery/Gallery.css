@@ -496,6 +496,28 @@
   grid-template-columns: calc(var(--tap) * 12);
 }
 
+/* A name at the left, its − and + at the right (105-4). */
+.gallery__pill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: var(--tap-hp);
+}
+
+.gallery__pill-row > span:first-child {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.gallery__choice-rows > .gallery__pill-rows {
+  min-inline-size: 0;
+}
+
+.gallery__pill-row + .gallery__pill-row {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
 .gallery__text-switches {
   display: grid;
   margin-block-start: var(--space-4);

@@ -4,6 +4,7 @@
 // (375 × 812). Purposes, in plain words:
 //   At a limit the pop-up opens from the tapped button with the approved words, whole inside the screen, over the
 //   sheet or page it was opened from; the count does not move; the next tap closes the pop-up only, and a sheet stays.
+//   The pill is as wide as its parts wherever it stands: no page stretches the number's box (#2323).
 //   Nothing scrolls sideways, no tap target is under 44 px and no text under 14 px; axe finds no serious problem.
 // Pictures: test-results/layout-screens/stepper-limit-<screen>-<width>-<scheme>.png. Every name is invented.
 import { expect, type Page } from '@playwright/test';
@@ -134,6 +135,7 @@ for (const size of SIZES) {
         await page.evaluate(() => document.fonts.ready);
         const count = page.locator('.stepper').filter({ has: button }).locator('.stepper__value');
         const before = (await count.textContent()) ?? '';
+        expect((await count.boundingBox())!.width, 'the number’s box is not stretched').toBeLessThanOrEqual(104);
         await button.click();
         const tip = page.locator('.button-tip');
         await expect(tip.locator('.button-tip__words')).toHaveText(screen.words);

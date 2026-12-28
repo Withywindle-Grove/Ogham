@@ -6,6 +6,7 @@
 /** Section id to its reason. */
 export const WAITING = {
   'choice-row': 'new in #2322; #2326 draws the pictures of all the shared parts once',
+  'minus-plus': 'new in #2323; #2326 draws the pictures of all the shared parts once',
   'text-parts': 'new in #2324; #2326 draws the pictures of all the shared parts once',
 };
 

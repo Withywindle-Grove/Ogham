@@ -71,7 +71,7 @@ export function OwnMark({ what, effects: asked = [], taken, onAdd, onClose }: {
             {asked.map((key) => (
               <div key={key} className="own-mark__row">
                 <label htmlFor={`${id}-${key}`}>{EFFECT_WORDS[key]}</label>
-                <TypedStepper joined id={`${id}-${key}`} label={EFFECT_WORDS[key]} value={typed[key]} onChange={(text) => setTyped({ ...typed, [key]: text })} onStep={(by) => step(key, by)} />
+                <TypedStepper id={`${id}-${key}`} label={EFFECT_WORDS[key]} value={typed[key]} onChange={(text) => setTyped({ ...typed, [key]: text })} onStep={(by) => step(key, by)} />
               </div>
             ))}
           </div>

@@ -10,9 +10,10 @@ import { installBusyGuard } from './busyGuard.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { Embers, embersAsCounts } from './Embers.tsx';
 import { ButtonRow } from './ButtonRow.tsx';
+import { PillStep, Stepper, TypedStepper } from './Stepper.tsx';
 
-// The row of choices has a file of its own; screens take it from here, as the other small parts.
-export { ButtonRow };
+// The row of choices has a file of its own, and so do − and +; screens take them from here, as the other small parts.
+export { ButtonRow, PillStep, Stepper, TypedStepper };
 
 // Every screen imports these parts, so a busy button ignores a second tap everywhere (never disabled, 06).
 installBusyGuard();
@@ -109,127 +110,6 @@ export function CloseButton({ onClose, className }: { onClose: () => void; class
     <button type="button" className={className ? `close-button ${className}` : 'close-button'} aria-label="Close" data-close="" onClick={onClose}>
       <span aria-hidden="true">✕</span>
     </button>
-  );
-}
-
-/**
- * − N +, whole numbers between min and max; the number is tabular so it doesn't jitter. A step past a limit stays
- * tappable (never greyed): at a limit it never calls `onChange` (#1474), and `onLimit` (bq3-4; required) says why (`LimitStepper` does it for a caller with no form of its own).
- * Variant **figure stepper** (G-208, ex-3; mockup december/29 X1–X5): `figure` shows what the count makes in the
- * middle (a skill's figure in its pack's style, "2-in-6", "5+") in place of the count itself; the count still steps.
- * Variant **changed** (#1844; page 99, 99-P28, P29): `was`, the figure before, struck through, and the new one in the accent.
- */
-export function Stepper({ label, value, min, max, onChange, onLimit, figure, was, fromPlus = false }: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (value: number) => void;
-  /** A step tapped at the limit ('min' or 'max'): the caller says why (hard rule 10). */
-  onLimit: (side: 'min' | 'max') => void;
-  /** The figure variant: the words shown between − and + in place of the count. */
-  figure?: string;
-  /** The changed variant: the figure before this one. */
-  was?: string;
-  /** Variant "From a plus" (100-P21): at 0 it is the + alone, "Add <label>"; the count and − come with the first tap. */
-  fromPlus?: boolean;
-}) {
-  const plus = useRef<HTMLButtonElement>(null);
-  const alone = fromPlus && value === 0;
-  const step = (by: number) => {
-    if (by < 0 && value <= min) return onLimit('min');
-    if (by > 0 && value >= max) return onLimit('max');
-    const next = Math.min(max, Math.max(min, value + by));
-    // The − goes with the last one: the focus stays on the row, on its +.
-    if (fromPlus && next === 0) plus.current?.focus({ preventScroll: true });
-    onChange(next);
-  };
-  return (
-    <div className={`stepper${figure === undefined ? '' : ' stepper--figure'}${fromPlus ? ' stepper--from-plus' : ''}${alone ? ' stepper--alone' : ''}`} role="group" aria-label={label}>
-      {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
-      {!alone && (
-        <>
-          <button type="button" className="stepper__step" aria-label={`Less ${label}`} onClick={() => step(-1)}>
-            <Icon name="minus" size={20} />
-          </button>
-          <output className="stepper__value" aria-live="polite">
-            {was === undefined ? (
-              (figure ?? value)
-            ) : (
-              <>
-                <s className="stepper__was">
-                  <span className="visually-hidden">was </span>
-                  {was}
-                </s>{' '}
-                <span className="stepper__now">{figure ?? value}</span>
-              </>
-            )}
-          </output>
-        </>
-      )}
-      <button ref={plus} type="button" className="stepper__step" aria-label={`${alone ? 'Add' : 'More'} ${label}`} onClick={() => step(1)}>
-        <Icon name="plus" size={20} />
-      </button>
-    </div>
-  );
-}
-
-/**
- * The typed stepper (cw-11, mockup creation/12): − [number] + where the number is a field that can be typed into as
- * well as stepped (a score, starting coin, an age). The words stay the caller's: `value` is the text in the box,
- * `onChange` gets what was typed, `onStep` a tap on − or + (the caller decides the limits and says why at one, never
- * greyed). `label` names the field and the buttons for a screen reader ("Lower Muscle", "Raise Muscle").
- */
-export function TypedStepper({
-  id,
-  label,
-  value,
-  onChange,
-  onStep,
-  placeholder,
-  wide = false,
-  describedBy,
-  average = false,
-  joined = false,
-}: {
-  id?: string;
-  label: string;
-  /** The id of the hint or caption that goes with the box, read out with it (follow-up E). */
-  describedBy?: string;
-  value: string;
-  onChange: (text: string) => void;
-  onStep: (by: 1 | -1) => void;
-  placeholder?: string;
-  /** A wider box for a number of four digits or more (starting coin). */
-  wide?: boolean;
-  /** The average stepper's untouched look (final drafts A5): the number in the lighter weight, muted. */
-  average?: boolean;
-  /** Variant **joined** (page 100, 100-P23): −, the number and + inside one edge, as wide as its caller makes it. */
-  joined?: boolean;
-}) {
-  return (
-    // No group name of its own: the box already carries `label`, and a second element named the same would make
-    // "the field labelled Muscle" ambiguous (the caller's tile or row names the group).
-    <span className={joined ? 'typed-stepper typed-stepper--joined' : 'typed-stepper'}>
-      {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
-      <button type="button" className="button-secondary typed-stepper__step" aria-label={`Lower ${label}`} onClick={() => onStep(-1)}>
-        <Icon name="minus" size={20} />
-      </button>
-      <input
-        id={id}
-        className={`typed-stepper__input${wide ? ' typed-stepper__input--wide' : ''}${average ? ' typed-stepper__input--average' : ''}`}
-        inputMode="numeric"
-        autoComplete="off"
-        aria-label={label}
-        aria-describedby={describedBy}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <button type="button" className="button-secondary typed-stepper__step" aria-label={`Raise ${label}`} onClick={() => onStep(1)}>
-        <Icon name="plus" size={20} />
-      </button>
-    </span>
   );
 }
 
@@ -1850,17 +1730,17 @@ export function DamagePad({
         value={heal ? 'heal' : 'damage'}
         onChange={(v) => setHeal(v === 'heal')}
       />
-      <div className="damage-pad__stepper" role="group" aria-label="Amount">
-        <button type="button" className="damage-pad__step" onClick={() => by(-5)}>
+      <div className="stepper stepper--tall damage-pad__stepper" role="group" aria-label="Amount">
+        <button type="button" className="stepper__step" onClick={() => by(-5)}>
           −5
         </button>
-        <button type="button" className="damage-pad__step" onClick={() => by(-1)}>
+        <button type="button" className="stepper__step" onClick={() => by(-1)}>
           −1
         </button>
         {typing !== null ? (
           <input
             id={id}
-            className="damage-pad__field"
+            className="stepper__value damage-pad__field"
             aria-label="Amount"
             inputMode="numeric"
             pattern="[0-9]*"
@@ -1871,14 +1751,14 @@ export function DamagePad({
             onBlur={() => setTyping((t) => (t === '' ? null : t))}
           />
         ) : (
-          <button type="button" className="damage-pad__amount" aria-label={`Amount ${amount}. Type a number`} onClick={() => setTyping(String(amount))}>
+          <button type="button" className="stepper__value damage-pad__amount" aria-label={`Amount ${amount}. Type a number`} onClick={() => setTyping(String(amount))}>
             {amount}
           </button>
         )}
-        <button type="button" className="damage-pad__step" onClick={() => by(1)}>
+        <button type="button" className="stepper__step" onClick={() => by(1)}>
           +1
         </button>
-        <button type="button" className="damage-pad__step" onClick={() => by(5)}>
+        <button type="button" className="stepper__step" onClick={() => by(5)}>
           +5
         </button>
       </div>

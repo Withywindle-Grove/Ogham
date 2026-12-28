@@ -70,13 +70,10 @@
   font-weight: var(--weight-book-text);
 }
 
-/* Every box and stepper has one width, so their edges line up. */
-.custom-item__row > :is(.custom-item__box, .typed-stepper) {
-  flex: none;
-  inline-size: 164px;
-}
-
+/* A box is as wide as a typed stepper (Stepper.css), so their edges line up. */
 .custom-item__box {
+  flex: none;
+  inline-size: calc(var(--tap-hp) * 2 + 92px);
   font-weight: var(--weight-book-name);
   text-align: end;
 }
@@ -118,6 +115,17 @@
 }
 
 @media (max-width: 699px) {
+  /* The weight's row holds a chip too: at the larger text its − and + go under the name. */
+  .custom-item__row {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .custom-item__box,
+  .custom-item__row > .typed-stepper {
+    inline-size: calc(var(--tap-hp) * 2 + 88px);
+  }
+
   /* 100-Q33: the name on a line of its own, the chips under it from the left. */
   .custom-item__row--chips {
     flex-direction: column;
@@ -153,9 +161,5 @@
 
   .custom-item__label {
     font-size: var(--text-20);
-  }
-
-  .custom-item__row > :is(.custom-item__box, .typed-stepper) {
-    inline-size: 180px;
   }
 }

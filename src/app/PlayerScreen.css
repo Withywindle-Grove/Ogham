@@ -148,19 +148,6 @@
   gap: var(--space-4);
 }
 
-.hp__step {
-  width: var(--tap-hp);
-  height: var(--tap-hp);
-  flex: none;
-  border: 1px solid var(--outline);
-  border-radius: 50%;
-  background: var(--sheet);
-  color: var(--ink);
-  font-size: var(--text-hp);
-  line-height: 1;
-  cursor: pointer;
-}
-
 .hp__value {
   min-height: var(--tap-hp);
   display: flex;

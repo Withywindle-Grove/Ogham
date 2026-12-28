@@ -174,43 +174,9 @@
   color: var(--warning);
 }
 
-/* − N + in one box once the spell is chosen; before that the plus alone, in the same place. */
-.spell-counter {
-  display: flex;
-  flex: none;
-  align-items: center;
-  border: var(--line-control) solid transparent;
-  border-radius: var(--radius-card);
-}
-
-.spell-counter--chosen {
-  border-color: var(--control);
-}
-
-.spell-counter__step {
-  display: grid;
-  place-items: center;
-  inline-size: var(--tap-step);
-  block-size: var(--tap-step);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-}
-
 /* Refused, and it says why on a tap (hard rule 10; 104-C1). */
-.spell-counter--refused > .spell-counter__plus {
+.stepper > .spell-levels__refused {
   color: var(--control);
-}
-
-.spell-counter__value {
-  min-inline-size: 3ch;
-  color: var(--accent);
-  font-weight: var(--weight-book-name);
-  font-size: var(--text-20);
-  font-variant-numeric: lining-nums tabular-nums;
-  text-align: center;
 }
 
 @media (max-width: 699px) {

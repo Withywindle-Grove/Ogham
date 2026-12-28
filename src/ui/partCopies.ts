@@ -1,5 +1,5 @@
 // Finds a screen's own copy of a shared part in the stylesheets (docs/06, "The standard look"; #2307): a raised tile,
-// a pop-up's foot, an old typeface, a line between rows, a section heading, a small name and an error line. Each part has one home; today's copies are on a known
+// a pop-up's foot, an old typeface, a line between rows, a section heading, a small name, a row of choices, − and +, and an error line. Each part has one home; today's copies are on a known
 // list (partCopies.known.ts) that only gets shorter. Pure, so a test can run it over every CSS file. A new kind is one
 // entry in PARTS.
 
@@ -67,6 +67,14 @@ const PARTS = {
     // A rule may still place the shared row or slide its parts (LevelTabs.css), but not draw it.
     isCopy: (rule) => /\.button-row\b/.test(rule.selector.replace(/:has\([^)]*\)/g, '')) && rule.declarations.some((d) => /^(border|background|color|font|box-shadow)/.test(d.property)),
     says: 'draws its own row of choices; use ButtonRow (src/ui/ButtonRow.tsx)',
+  },
+  stepper: {
+    homes: ['/src/ui/Stepper.css'],
+    // A rule may still place the pill or give its number a width (EditBook.css), but not draw it.
+    isCopy: (rule) =>
+      /(?<!average-)stepper/.test(rule.selector.replace(/:has\([^)]*\)/g, '')) &&
+      rule.declarations.some((d) => /^(border|background|box-shadow)/.test(d.property)),
+    says: 'draws its own − and +; use Stepper, TypedStepper or PillStep (src/ui/Stepper.tsx)',
   },
   error: {
     homes: ['/src/ui/ErrorLine.css'],

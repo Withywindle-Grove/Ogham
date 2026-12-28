@@ -1,12 +1,11 @@
 // The hit points box (06 Components, new 2026-11-08; mockup players/04-hit-points-inline, alternative C): the label,
-// then "8 of 8" at the left (the screen's one 48 px figure; its tap types a value) and the − and + squares (56 px,
-// 8 px apart) together at the right, then the segmented bar. Each square applies at once; the screen folds the taps
-// and shows the toast. With no hit points yet the figure reads "—, tap to set" and the squares don't draw. The
-// squares always draw for a character the viewer can't change: their tap says who may (never a greyed button).
+// then "8 of 8" at the left (the screen's one 48 px figure; its tap types a value) and − and + joined in one
+// pill, 56 px high, at the right (105-4), then the segmented bar. Each tap applies at once; the screen folds the taps
+// and shows the toast. With no hit points yet the figure reads "—, tap to set" and the pill doesn't draw. It
+// always draws for a character the viewer can't change: its tap says who may (never a greyed button).
 // Bonus hit points held (pp-33; page 66, 66-C1): the bar's bonus band under it; the figure never counts them.
 import { BONUS_PIPS_MOST, bonusWords } from '../modules/characters/hp.ts';
-import { Icon } from './icons.tsx';
-import { HpBar, HpBonusBand, ValueReturn } from './parts.tsx';
+import { HpBar, HpBonusBand, PillStep, ValueReturn } from './parts.tsx';
 import './HpBox.css';
 
 export function HpBox({
@@ -46,14 +45,9 @@ export function HpBox({
           {hp === null && <span className="hp__of">tap to set</span>}
         </button>
         {hp !== null && (
-          <span className="hp-box__steps">
-            {/* #1133 B, I3 (Francis, 2026-12-17): the minus and plus icons, no text. */}
-            <button type="button" className="hp-box__step" aria-label="Take 1 damage" onClick={() => onStep(-1)}>
-              <Icon name="minus" size={24} />
-            </button>
-            <button type="button" className="hp-box__step" aria-label="Heal 1" onClick={() => onStep(1)}>
-              <Icon name="plus" size={24} />
-            </button>
+          <span className="stepper stepper--tall">
+            <PillStep sign="minus" size={24} label="Take 1 damage" onClick={() => onStep(-1)} />
+            <PillStep sign="plus" size={24} label="Heal 1" onClick={() => onStep(1)} />
           </span>
         )}
       </div>
