@@ -642,10 +642,10 @@ A good test states a rule that a person can see, or a rule that the database mus
 
 ### Order
 
-1. `scene-repairs`: #2355 to #2363, #2370 to #2377, #2379, #2381, then #2384 and #2364. It goes to `main` first.
+1. `scene-repairs`: #2355 to #2363, #2370 to #2377, #2379, #2381. It goes to `main` first.
 2. `text-marks`: #2365, #2382, #2366, #2367, #2395, #2410. Its database part goes to the main project before its merge.
-3. After PR 2319 is on `main`: #2368, #2380; then #2387, #2411, #2389, #2390, one after the other. #2388 after #2364.
-4. #2383, then #2385, then #2417 and #2415. None of them runs beside #2366 or #2388.
+3. After PR 2319 is on `main`: #2368, #2380. After #2364: #2387, then #2411 (also after #2416), #2389, #2390, one after the other.
+4. #2383, whose base holds `text-marks`; then #2384 and #2364; then #2385 (after #2364), then #2415. #2417 after #2415 and #2389; #2388 after #2417, because they share the GM's place page. The blocker links on the tickets hold this order.
 5. Creation: #2396, then #2397 to #2402 one after the other. #2403 also waits for the pack part of PR 2088. #2404 waits for #2379.
 6. #2416 after #2357, then #2432. #2425, then #2426; #2424 not beside them. #2434 after #2368, #2375 and #2416, because they share files. #2431 after the town is on `main`; it does not hold up the loop.
 7. The packs, on the PC: the bad night's fields beside #2426; the marks and links after BT2 is live, the taps on lists after #2382, `rows`, `pins` and the end of the estimated times after #2364, #2389 and #2411; the second table of a place in two regions after #2434 is live.
