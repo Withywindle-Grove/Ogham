@@ -61,17 +61,20 @@
   gap: var(--space-4);
   inline-size: 100%;
   /* One column that grows with the screen (Design on #555, P20: no empty sides): tiles three across, four past 1000 px,
-     lists full width; only running text keeps the reading measure (below). */
+     lists and running text full width (below). */
   margin: var(--space-4) auto 0;
 }
 
-/* Running text keeps the 65ch reading measure inside the full-width column (Design on #555): the step's line, the
-   group lines, Help me choose's words and an entry's text. */
+/* Running text fills the column, as the table or list under it does (Francis, 2026-12-28, #2376): these two carry the
+   reading measure elsewhere; a group's line and an entry's text have none of their own. */
 .creation-step .guided-instruction,
-.creation-step .creation-group__line,
-.creation-step .help-choose__text,
-.creation-step .entry-panel__lead {
-  max-inline-size: var(--reading-width);
+.creation-step .help-choose__text {
+  max-inline-size: none;
+}
+
+/* A group's line in a step is often the pack's rules text: the normal reading size (#2376). */
+.creation-step .creation-group__line {
+  font-size: var(--text-16);
 }
 
 /* Race and class on a wide screen use the full width: the list beside the entry's panel (cr-10). Only they split
