@@ -48,6 +48,7 @@ export const scenarios: Scenario[] = [
 
       // The town's rule is on the prices of its own shops alone, and in words for the GM.
       expect([rowOf(market, 'goods', 'skiff')!.price, rowOf(hamlet, 'goods', 'skiff')!.price], ctx.side).toEqual([{ heron: 10 }, { heron: 5 }]);
+      expect(rowOf(market, 'goods', 'twine')!.price, `a kind that the rule does not name (twn-46; ${ctx.side})`).toEqual({ heron: 5 });
       expect([market!.rule, hamlet!.rule], ctx.side).toEqual([MARKET_RULE, '']);
       // A thing whose price would say what it is: an Ask.
       expect(rowOf(market, 'goods', 'lens')!.price, ctx.side).toBeNull();
@@ -83,7 +84,9 @@ export const scenarios: Scenario[] = [
         ['blessed', 'knife', false, true, { crown: 9 }],
       ]);
       // Sold in cities alone; the merchant's own price; and a beast, which the market never sells, though Marl has it.
-      expect(lines(1), ctx.side).toEqual([['', 'pick', false, false, { heron: 5 }], ['', 'twine', true, true, { bit: 8 }], ['', 'goat', false, false, { heron: 5 }]]);
+      expect(lines(1), ctx.side).toEqual([['', 'pick', false, false, { heron: 5 }], ['', 'twine', true, true, { bit: 8 }], ['', 'goat', false, false, { heron: 5 }],
+        // The book says nothing about their stock (twn-45): in, where the town can sell it; out, with a chance.
+        ['', 'skiff', true, true, { heron: 10 }], ['', 'pearl', false, true, { heron: 5 }]]);
       expect(marl.trades[0]!.rows[0]!.note, ctx.side).toBe('Bone grip');
     },
   },

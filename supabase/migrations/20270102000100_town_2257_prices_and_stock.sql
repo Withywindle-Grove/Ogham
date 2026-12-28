@@ -1,5 +1,5 @@
 -- The prices and the stock of a town's shop (#2257; docs/specs/town.md, TWN7; rulings twn-20, twn-25, twn-27). Data and
--- logic only: no screen, and no player's read yet.
+-- logic only: no screen.
 --   A shop is a merchant of the town's pack (`shop:<entry id>`) or a common shop of the setting, a `buy` service
 -- (`service:<id>`), in one town: the same common shop in two towns keeps two sets of prices.
 --   1. public.town_shop_marks: what the GM set in a shop, one row for each thing set: an item's stock, an item's price, a
@@ -12,6 +12,9 @@
 --   3. private.town_shop: the whole shop, worked out here: its trades, makes, rows, prices and stock. Every read of a shop
 --      takes from it.
 --   4. public.town_shop_for_gm, the GM's read; public.set_in_town_shop and public.add_to_town_shop, the GM's writes.
+--   5. public.town_shop_for_players: what a player reads of a shop that is open to them, by the names of the town. Never a
+--      closed make, a chance, the share, or that the GM set a thing.
+-- builds on (calls, replaces nothing): private.town_of_group and private.town_names from 20270102000090_town_2243_names.sql
 -- The old stock of the day (public.shop_stock) and its functions stay as they are, and nothing of it is carried over.
 -- Adds one table with its rules, and functions. Replaces, drops, renames and deletes nothing; changes no row.
 
@@ -207,8 +210,9 @@ revoke execute on function private.town_price(jsonb, jsonb, numeric, jsonb) from
 -- The campaign's items by id (`only_items` null: all), each in the version that wins there, as private.stock_answer_for
 -- picks it, with the campaign's choices, and none that they switch off. `price` is the one players may read: null for a
 -- thing that starts unidentified, or whose price its pack keeps for the GM. `at_inn`: a room or a dish of an inn's list.
+-- `face`: what players call a thing whose name they may not read; null where they may. `entry`: its row.
 create function private.town_items(campaign uuid, only_items text[])
-returns table (item text, name text, category text, price jsonb, availability jsonb, for_sale boolean, at_inn boolean)
+returns table (item text, name text, category text, price jsonb, availability jsonb, for_sale boolean, at_inn boolean, face text, entry uuid)
 language sql stable security definer set search_path = '' as $$
   with winners as materialized (
     select distinct on (e.pack_entry_id) e.id, e.pack_id, e.pack_entry_id, e.data, e.data || coalesce(h.data, '{}'::jsonb) as whole
@@ -223,7 +227,7 @@ language sql stable security definer set search_path = '' as $$
   ), choices as materialized (
     select c.pack_id, c.choices from private.campaign_choices(town_items.campaign) c
   ), turned as (
-    select w.pack_entry_id, private.rules_with_choices(w.data, c.choices) as seen, private.rules_with_choices(w.whole, c.choices) as whole
+    select w.id, w.pack_entry_id, private.rules_with_choices(w.data, c.choices) as seen, private.rules_with_choices(w.whole, c.choices) as whole
     from winners w
     left join choices c on c.pack_id = w.pack_id
     where case
@@ -240,10 +244,15 @@ language sql stable security definer set search_path = '' as $$
     end
   )
   select t.pack_entry_id, coalesce(private.book_words(t.whole -> 'name'), t.pack_entry_id), coalesce(private.book_words(t.whole -> 'category'), ''),
-    case when private.is_masked(t.whole, (select private.unidentified_categories(town_items.campaign))) then null else private.visible_part(t.seen) -> 'value' end,
+    case when m.masked then null else v.part -> 'value' end,
     t.whole -> 'availability', private.for_sale(t.whole),
-    coalesce(private.book_words(t.whole -> 'establishment') in ('poor', 'common', 'fancy') and private.book_words(t.whole -> 'innList') in ('lodging', 'food'), false)
-  from turned t;
+    coalesce(private.book_words(t.whole -> 'establishment') in ('poor', 'common', 'fancy') and private.book_words(t.whole -> 'innList') in ('lodging', 'food'), false),
+    case when m.masked or private.book_words(v.part -> 'name') is null
+      then private.face_name(town_items.campaign, private.book_words(t.whole -> 'appearsAs'), private.face_category(private.book_words(t.whole -> 'category'))) end,
+    t.id
+  from turned t
+  cross join lateral (select private.is_masked(t.whole, (select private.unidentified_categories(town_items.campaign))) as masked) m
+  cross join lateral (select private.visible_part(t.seen) as part) v;
 $$;
 revoke execute on function private.town_items(uuid, text[]) from public, anon, authenticated;
 
@@ -303,7 +312,7 @@ revoke execute on function private.setting_sale_share(uuid, text, numeric) from 
 --   { shop, name, rule, buys, share, share_usual,
 --     trades: [{ id, name, icon, special_work, makes: [{ id, name, note, condition_id, shown }],
 --       rows: [{ item, name, make, note, price, price_usual, price_set, in_stock, stock_usual, stock_set, sold, availability,
---                added, made }] }] }
+--                added, made, face, ref }] }] }
 --   * A price that is null is an Ask. The GM's own price wins until it is cleared.
 --   * Stock: the town's rule first (a kind it does not sell is out); then the make's word, then the merchant's; where the
 --     pack does not say, the item's availability in a town of this size, and only what is surely sold is in: a thing with a
@@ -311,6 +320,8 @@ revoke execute on function private.setting_sale_share(uuid, text, numeric) from 
 --   * `sold` false: the town's rule or its size keeps the thing away.
 --   * A common shop has every thing for sale, but the rooms and dishes of inns.
 --   * A make starts closed (`shown`), and the GM opens it.
+--   * `face`: what players call a thing whose name they may not read, else null. `ref`: how a player names the row: the
+--     item's id, but for a thing with a face its entry's row, as its id would tell its name.
 --   * An item the GM wrote has the value the GM gave it: no rule of the town changes it.
 -- For the GM's eyes: a players' read takes its own parts out of it, and never sends it whole.
 create function private.town_shop(campaign uuid, town uuid, shop text, only_item text) returns jsonb
@@ -436,7 +447,7 @@ begin
     left join make k on k.trade = m.trade and k.id = m.make
     where m.what = 'added' and (k.id is not null or m.make = '')
   ), row_of as (
-    select distinct on (l.trade, l.make, l.item) l.*, i.name, i.category, i.price, i.availability,
+    select distinct on (l.trade, l.make, l.item) l.*, i.name, i.category, i.price, i.availability, i.face, i.entry,
       case when l.added is not null and l.added <> 'true'::jsonb then l.added end as made
     from line l
     left join item i on i.item = l.item
@@ -484,7 +495,11 @@ begin
         'item', o.item, 'name', coalesce(private.book_words(o.made -> 'name'), o.name), 'make', o.make, 'note', coalesce(private.book_words(o.line -> 'note'), ''),
         'price', coalesce(own.price, o.price_usual), 'price_usual', o.price_usual, 'price_set', own.price is not null,
         'in_stock', coalesce(own.stock, o.usual), 'stock_usual', o.usual, 'stock_set', own.stock is not null,
-        'sold', o.sold, 'availability', o.available, 'added', o.added is not null, 'made', o.made
+        'sold', o.sold, 'availability', o.available, 'added', o.added is not null, 'made', o.made,
+        'face', case when o.made is null then o.face
+          when o.made -> 'identified' = 'false'::jsonb or private.is_masked(o.made || case when jsonb_typeof(o.made -> 'details') = 'object' then o.made -> 'details' else '{}'::jsonb end, private.unidentified_categories(town_shop.campaign))
+            then private.face_name(town_shop.campaign, coalesce(private.book_words(o.made -> 'details' -> 'appearsAs'), private.book_words(o.made -> 'appearsAs')), private.face_category(private.book_words(o.made -> 'category'))) end,
+        'ref', case when o.made is null and o.face is not null then 'entry:' || o.entry else o.item end
       ) order by k.at nulls first, o.at)
       from told o
       left join make k on k.trade = o.trade and k.id = o.make
@@ -652,3 +667,86 @@ end;
 $$;
 revoke execute on function public.add_to_town_shop(uuid, uuid, text, text, text, text, jsonb) from public, anon;
 grant execute on function public.add_to_town_shop(uuid, uuid, text, text, text, text, jsonb) to authenticated, service_role;
+
+-- 5. The players' read ----------------------------------------------------------------------------------------------------
+
+-- A shop as a player of this group reads it; `as_player`: the GM reads as one (C15f). `entry_key` is its row in the town's
+-- names: `place:<id>` for a merchant's place, `service:<id>` for a common shop. Whether it is open is the answer of
+-- private.town_names alone. Null, and nothing says which: it is shut, it is no shop, or the group is not in its town.
+--   { name, rule, buys, trades: [{ id, name, icon, special_work, makes: [{ id, name, note, condition_id }],
+--     rows: [{ ref, name, make, note, price, in_stock }] }] }
+--   * A closed make takes its rows with it, and a trade with no row left is not there.
+--   * A thing whose name players may not read has its face and no note. A common shop's list stands by the names as they
+--     are read, so that neither such a thing nor one the GM added has a place that tells of it.
+--   * Two merchants at one place: the first, by the pack's id.
+create function public.town_shop_for_players(campaign uuid, group_no integer, entry_key text, as_player uuid default null) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_variable
+declare
+  tw public.places;
+  called text;
+  seller text;
+  common boolean := starts_with(entry_key, 'service:');
+  whole jsonb;
+begin
+  if (select auth.uid()) is null or not coalesce(private.group_read_as(campaign, group_no, as_player), false) then
+    return null;
+  end if;
+  select * into tw from private.town_of_group(campaign, group_no);
+  if tw.id is null then
+    return null;
+  end if;
+  select n.name into called from private.town_names(tw) n where n.entry_key = town_shop_for_players.entry_key and n.listed and n.shop limit 1;
+  if called is null then
+    return null;
+  end if;
+  if common then
+    seller := entry_key;
+  else
+    select 'shop:' || e.pack_entry_id into seller
+    from public.library_entries e
+    left join public.library_entry_secrets h on h.id = e.id
+    cross join lateral private.location_now(e.pack_id, private.stock_trim((e.data || coalesce(h.data, '{}'::jsonb)) ->> 'locationId')) stands
+    where e.pack_id = tw.pack_id and e.kind = 'shop' and not e.removed and 'place:' || stands.pack_entry_id = town_shop_for_players.entry_key
+    order by e.pack_entry_id limit 1;
+  end if;
+  whole := private.town_shop(campaign, tw.id, seller, null);
+  if whole is null then
+    return null;
+  end if;
+  return jsonb_build_object('name', called, 'rule', private.plain_link_text(whole ->> 'rule'), 'buys', whole -> 'buys', 'trades', coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id', t.value -> 'id', 'name', private.plain_link_text(t.value ->> 'name'), 'icon', t.value -> 'icon', 'special_work', private.plain_link_text(t.value ->> 'special_work'),
+      'makes', coalesce((
+        select jsonb_agg(jsonb_build_object('id', k.value -> 'id', 'name', private.plain_link_text(k.value ->> 'name'), 'note', private.plain_link_text(k.value ->> 'note'),
+          -- A condition that the pack keeps for the GM is not named.
+          'condition_id', case when exists (
+            select 1 from public.campaign_packs cp
+            join public.library_entries c on c.pack_id = cp.pack_id and c.kind = 'condition' and c.pack_entry_id = k.value ->> 'condition_id'
+            left join public.library_entry_secrets h on h.id = c.id
+            where cp.campaign_id = town_shop_for_players.campaign and private.secret_condition('condition', c.data || coalesce(h.data, '{}'::jsonb))
+          ) then '' else k.value ->> 'condition_id' end) order by k.at)
+        from jsonb_array_elements(t.value -> 'makes') with ordinality k(value, at) where k.value -> 'shown' = 'true'::jsonb
+      ), '[]'::jsonb),
+      'rows', goods.sold
+    ) order by t.at)
+    from jsonb_array_elements(whole -> 'trades') with ordinality t(value, at)
+    cross join lateral (
+      select jsonb_agg(jsonb_build_object(
+        'ref', o.value -> 'ref', 'name', o.name, 'make', o.value -> 'make', 'note', case when o.value ->> 'face' is null then private.plain_link_text(o.value ->> 'note') else '' end,
+        'price', o.value -> 'price', 'in_stock', o.value -> 'in_stock'
+      ) order by case when common then lower(o.name) end, case when common then o.value ->> 'ref' end, o.at) as sold
+      from (
+        select r.value, r.at, private.plain_link_text(coalesce(r.value ->> 'face', r.value ->> 'name')) as name
+        from jsonb_array_elements(t.value -> 'rows') with ordinality r(value, at)
+        where r.value ->> 'make' = '' or exists (
+          select 1 from jsonb_array_elements(t.value -> 'makes') k(value) where k.value -> 'id' = r.value -> 'make' and k.value -> 'shown' = 'true'::jsonb
+        )
+      ) o
+    ) goods
+    where goods.sold is not null
+  ), '[]'::jsonb));
+end;
+$$;
+revoke execute on function public.town_shop_for_players(uuid, integer, text, uuid) from public, anon;
+grant execute on function public.town_shop_for_players(uuid, integer, text, uuid) to authenticated, service_role;

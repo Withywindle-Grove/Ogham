@@ -1,6 +1,6 @@
 // A shop in a town: its prices and its stock (#2257; docs/specs/town.md, TWN7; twn-20, twn-25, twn-27;
 // supabase/migrations/20270102000100_town_2257_prices_and_stock.sql). Data and logic only: the screens come with their
-// own tickets, and no player reads a shop here.
+// own tickets. A player reads a shop that is open to them by loadOpenShop, never by the GM's read (L6, L14).
 //   * The database works every price and every stock answer out (private.town_shop); a device only shows what it is sent.
 //   * What the GM sets stands until it is cleared: an item's price and stock, a make's eye, whether the shop buys used
 //     items and the share it pays, an item added. The day does not matter: the old stock of the day (shopStock.ts) is
@@ -128,6 +128,65 @@ export function readTownShop(sent: unknown): TownShop | null {
 export async function loadTownShop(db: Db, { campaignId, townId, shop }: TownShopRef): Promise<{ shop: TownShop | null } | null> {
   const { data, error } = await db.rpc('town_shop_for_gm', { campaign: campaignId, town: townId, shop });
   return error ? null : { shop: readTownShop(data) };
+}
+
+/** One thing at a price, as a player reads it. */
+export interface OpenShopRow {
+  /** How the row is named back to the database. For a thing that players know by its face it tells nothing. */
+  ref: string;
+  name: string;
+  make: string;
+  note: string;
+  /** Null is an Ask. */
+  price: Coins | null;
+  inStock: boolean;
+}
+
+export interface OpenShopTrade {
+  id: string;
+  name: string;
+  icon: string;
+  specialWork: string;
+  /** The open ones alone. */
+  makes: Omit<TownShopMake, 'shown'>[];
+  rows: OpenShopRow[];
+}
+
+/** A shop as a player reads it: what is open, and never that anything is not. */
+export interface OpenShop {
+  /** The name of the place, or of the common shop, as the town's lists have it. */
+  name: string;
+  rule: string;
+  buys: boolean;
+  trades: OpenShopTrade[];
+}
+
+/** A shop as public.town_shop_for_players sends it; null for none. Pure. */
+export function readOpenShop(sent: unknown): OpenShop | null {
+  if (!isRecord(sent)) return null;
+  return {
+    name: text(sent.name),
+    rule: text(sent.rule),
+    buys: sent.buys === true,
+    trades: records(sent.trades).map((trade) => ({
+      id: text(trade.id),
+      name: text(trade.name),
+      icon: text(trade.icon),
+      specialWork: text(trade.special_work),
+      makes: records(trade.makes).map((make) => ({ id: text(make.id), name: text(make.name), note: text(make.note), conditionId: text(make.condition_id) })),
+      rows: records(trade.rows).map((row) => ({ ref: text(row.ref), name: text(row.name), make: text(row.make), note: text(row.note), price: coins(row.price), inStock: row.in_stock === true })),
+    })),
+  };
+}
+
+/**
+ * A shop that is open to a group in its town, as its players read it. `key`: its row in the town's names (TownName.key).
+ * `shop` null: there is nothing to read, and the answer never says why. The whole null: it couldn't be read. `asPlayer`:
+ * the GM's view as a player.
+ */
+export async function loadOpenShop(db: Db, { campaignId, group, key }: { campaignId: string; group: number; key: string }, asPlayer?: string): Promise<{ shop: OpenShop | null } | null> {
+  const { data, error } = await db.rpc('town_shop_for_players', { campaign: campaignId, group_no: group, entry_key: key, ...(asPlayer ? { as_player: asPlayer } : {}) });
+  return error ? null : { shop: readOpenShop(data) };
 }
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);

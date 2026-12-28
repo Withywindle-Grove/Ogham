@@ -861,6 +861,9 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   // The merchant of the later secrets' town (#2257); of no town until it is made.
   town: () => sceneRun.shopTown || '00000000-0000-0000-0000-000000000000',
   shop: () => 'shop:cn-forge',
+  // That merchant's stall, as the party's group reads it.
+  group_no: () => 1,
+  entry_key: () => 'place:cn-stall',
 };
 /** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
 const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId].filter(Boolean).map((grid) => ({ grid }));

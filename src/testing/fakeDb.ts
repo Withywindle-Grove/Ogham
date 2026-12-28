@@ -3715,6 +3715,16 @@ export function createFakeDb(): FakeWorld {
       whole: (entry) => wholeEntry(entry),
       forSale: (whole) => entryForSale(whole),
       readablePrice: (campaign, whole) => (startsUnidentified(whole, unidentifiedCategories(tables, campaign)) ? undefined : visiblePart(whole).value),
+      faceOf: (campaign, whole) => {
+        const said = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+        const named = whole.identified !== false && !startsUnidentified(whole, unidentifiedCategories(tables, campaign)) && said(visiblePart(whole).name) !== '';
+        return named ? null : said(whole.appearsAs) || singularOf(campaign, faceCategory(said(whole.category)));
+      },
+      readsGroup: (campaign, group, asPlayer) => activeIn(campaign).some((a) => a.owner_user_id === readerAs(campaign, asPlayer) && groupNumberOf(a.id) === group),
+      townOf: names.townOfGroup,
+      namesFor: (campaign, group) => names.forGroups(campaign, [group]),
+      secretCondition: (campaign, id) => !!secretConditionIn(campaign, id),
+      plainText,
       entryNow: fakeLocationNow,
       chain: fakeChain,
     }),

@@ -6,7 +6,7 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { describeEntry, type LogEntry, type LogEvent, type LogNames } from '../../core/events.ts';
 import { CURRENCY, TOWN_PRICE_CASES, type TownPriceCase } from '../../testing/townPriceCases.ts';
 import { readTownPrice, shopTrades } from '../library/packShops.ts';
-import { readTownShop } from './townShops.ts';
+import { readOpenShop, readTownShop } from './townShops.ts';
 
 const COINS = new Set(CURRENCY.map((coin) => coin.key));
 
@@ -39,6 +39,18 @@ describe('a shop as the database sends it', () => {
       }],
     });
     expect(readTownShop(null)).toBeNull();
+  });
+
+  // Purpose: a player's shop holds its own fields alone, an Ask and a price of 0 stay apart, and no shop is null.
+  it('is read as a player has it', () => {
+    const row = { ref: 'knife', name: 'Gutting knife', make: 'plain', note: 'Bone grip', price: { heron: 0 }, in_stock: true };
+    const trade = { id: 'blades', name: 'Blades', icon: 'sword', special_work: 'A week', makes: [{ id: 'plain', name: 'Plain', note: '', condition_id: 'dull' }], rows: [row, { ...row, ref: 'entry:1', price: null, in_stock: false }] };
+    const read = { ref: 'knife', name: 'Gutting knife', make: 'plain', note: 'Bone grip', price: { heron: 0 }, inStock: true };
+    expect(readOpenShop({ name: 'The Reed Smithy', rule: 'Tolls.', buys: true, trades: [trade] })).toEqual({
+      name: 'The Reed Smithy', rule: 'Tolls.', buys: true,
+      trades: [{ id: 'blades', name: 'Blades', icon: 'sword', specialWork: 'A week', makes: [{ id: 'plain', name: 'Plain', note: '', conditionId: 'dull' }], rows: [read, { ...read, ref: 'entry:1', price: null, inStock: false }] }],
+    });
+    expect(readOpenShop(null)).toBeNull();
   });
 });
 

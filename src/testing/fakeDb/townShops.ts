@@ -1,12 +1,13 @@
 // The stand-in's copy of a town's shop (#2257; …_town_2257_prices_and_stock.sql). It reads the pack through the app's own
 // readers, so the one table of cases (src/testing/townPriceCases.ts) holds the readers and the database to one answer.
-// Held to the database by src/testing/scenarios/townShops.scenario.ts. The copies, checked by the function-lineage check:
+// Held to the database by townShops.scenario.ts and townShopPlayers.scenario.ts (src/testing/scenarios/). The copies, checked by the function-lineage check:
 // mirrors: private.town_price from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: private.town_items from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: private.common_shop from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: private.setting_sale_share from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: private.town_shop from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: public.town_shop_for_gm from 20270102000100_town_2257_prices_and_stock.sql
+// mirrors: public.town_shop_for_players from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: public.set_in_town_shop from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: public.add_to_town_shop from 20270102000100_town_2257_prices_and_stock.sql
 import { innRowOf, stackedList, townPricesOf } from '../../modules/expedition/townFields.ts';
@@ -44,6 +45,15 @@ export interface TownShopParts<Tag> {
   forSale(whole: Row): boolean;
   /** The price players may read; undefined for none, or one the pack keeps for the GM. */
   readablePrice(campaign: unknown, whole: Row): unknown;
+  /** What players call a thing whose name they may not read, its face; null where they may (private.is_masked, private.face_name). */
+  faceOf(campaign: unknown, whole: Row): string | null;
+  /** private.group_read_as. */
+  readsGroup(campaign: unknown, group: unknown, asPlayer: unknown): boolean;
+  /** private.town_of_group, and private.town_names of that town. */
+  townOf(campaign: unknown, group: number): Row | undefined;
+  namesFor(campaign: unknown, group: number): Row[];
+  secretCondition(campaign: unknown, id: string): boolean;
+  plainText(words: string): string;
   /** private.location_now and private.place_chain. */
   entryNow(pack: unknown, entryId: unknown): Row | undefined;
   chain(pack: unknown, entryId: unknown): Row[];
@@ -91,7 +101,7 @@ export function townShopRpcs<Tag>(tables: Tables, parts: TownShopParts<Tag>): Re
     const entry = parts.winningItem(campaign, id);
     if (!entry || !entryInPlay(tables, campaign, entry)) return undefined;
     const whole = parts.whole(entry);
-    return { id, name: text(whole.name) || id, category: text(whole.category), price: parts.readablePrice(campaign, whole), availability: whole.availability, forSale: parts.forSale(whole), atInn: innRowOf(whole) !== null };
+    return { id, name: text(whole.name) || id, category: text(whole.category), price: parts.readablePrice(campaign, whole), availability: whole.availability, forSale: parts.forSale(whole), atInn: innRowOf(whole) !== null, face: parts.faceOf(campaign, whole), entry: entry.id };
   };
 
   /** private.common_shop. */
@@ -161,6 +171,8 @@ export function townShopRpcs<Tag>(tables: Tables, parts: TownShopParts<Tag>): Re
             price: own.price ?? price, price_usual: price, price_set: own.price !== undefined,
             in_stock: own.stock ?? usual, stock_usual: usual, stock_set: own.stock !== undefined,
             sold, availability: availability ?? null, added: !!added, made,
+            face: made ? parts.faceOf(campaign, { ...made, ...(isObject(made.details) ? made.details : {}) }) : item!.face,
+            ref: !made && item!.face !== null ? `entry:${String(item!.entry)}` : itemId,
           }];
         };
         const rows = (makes.length > 0 ? makes : [undefined]).flatMap((make) => {
@@ -180,6 +192,30 @@ export function townShopRpcs<Tag>(tables: Tables, parts: TownShopParts<Tag>): Re
   const tradeOf = (shop: Row, id: unknown) => (shop.trades as Row[]).find((t) => t.id === id);
   const has = (trade: Row | undefined, list: 'makes' | 'rows', key: string, value: unknown) => ((trade?.[list] ?? []) as Row[]).some((x) => x[key] === value);
 
+  /** public.town_shop_for_players, of a shop that the town's names have open. */
+  const readByPlayers = (campaign: unknown, town: Row, key: string, called: string): Row | null => {
+    const common = key.startsWith('service:');
+    const merchants = tables.library_entries!
+      .filter((e) => e.pack_id === town.pack_id && e.kind === 'shop' && !e.removed && key === `place:${String(parts.entryNow(e.pack_id, text(parts.whole(e).locationId))?.pack_entry_id)}`)
+      .map((e) => `shop:${String(e.pack_entry_id)}`)
+      .sort();
+    const shop = shopIn(campaign, town.id, common ? key : merchants[0], null);
+    if (!shop) return null;
+    const plain = (words: unknown) => parts.plainText(String(words));
+    return {
+      name: called, rule: plain(shop.rule), buys: shop.buys,
+      trades: (shop.trades as Row[]).flatMap((trade) => {
+        const open = (trade.makes as Row[]).filter((make) => make.shown);
+        const rows = (trade.rows as Row[])
+          .filter((row) => row.make === '' || open.some((make) => make.id === row.make))
+          .map((row) => ({ ref: String(row.ref), name: plain(row.face ?? row.name), make: row.make, note: row.face === null ? plain(row.note) : '', price: row.price, in_stock: row.in_stock }));
+        if (common) rows.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || (a.ref < b.ref ? -1 : 1));
+        const makes = open.map((make) => ({ id: make.id, name: plain(make.name), note: plain(make.note), condition_id: parts.secretCondition(campaign, String(make.condition_id)) ? '' : make.condition_id }));
+        return rows.length === 0 ? [] : [{ id: trade.id, name: plain(trade.name), icon: trade.icon, special_work: plain(trade.special_work), makes, rows }];
+      }),
+    };
+  };
+
   const insert = (values: Row, tag: Tag): Result => {
     const at = new Date().toISOString();
     const row: Row = { id: parts.newId(), trade: '', make: '', item: '', ...values, undone: false, created_by: parts.me(), created_at: at, updated_at: at };
@@ -190,6 +226,12 @@ export function townShopRpcs<Tag>(tables: Tables, parts: TownShopParts<Tag>): Re
 
   return {
     town_shop_for_gm: ({ campaign, town, shop }) => ({ data: parts.isGm(campaign) ? shopIn(campaign, town, shop, null) : null, error: null }),
+
+    town_shop_for_players: ({ campaign, group_no, entry_key, as_player }) => {
+      const town = parts.readsGroup(campaign, group_no, as_player) ? parts.townOf(campaign, Number(group_no)) : undefined;
+      const open = town && parts.namesFor(campaign, Number(group_no)).find((name) => name.entry_key === entry_key && name.listed && name.shop);
+      return { data: open ? readByPlayers(campaign, town, String(entry_key), String(open.name)) : null, error: null };
+    },
 
     set_in_town_shop: ({ campaign, town, shop, what, value, trade = '', make = '', item = '' }, tag) => {
       if (!parts.isGm(campaign)) return denied;

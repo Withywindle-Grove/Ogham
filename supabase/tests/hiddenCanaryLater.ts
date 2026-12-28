@@ -34,7 +34,7 @@ import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
-import { addShopItem, merchantShop, showShopMake } from '../../src/modules/requests/townShops.ts';
+import { addShopItem, loadOpenShop, merchantShop, showShopMake } from '../../src/modules/requests/townShops.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { CISTERN_DOOR, HALL_AND_STORE, SIZE, STORE_DOOR, WALLS } from '../../src/testing/scenarios/gullTower.ts';
 import type { SceneRun, SceneSecret, SceneTools } from './hiddenCanaryScene.ts';
@@ -297,6 +297,7 @@ function laterPack(updated: boolean) {
           ? [
               { id: `cn-${idMark(79)}`, name: `The ${mark(79)} cellar`, type: 'location', parentId: 'cn-market', key: `9${idMark(79)}`, hidden: true, offers: 'shop' },
               { id: 'cn-jetty', name: `The ${mark(80)} jetty`, type: 'location', parentId: 'cn-market', key: '2' },
+              { id: 'cn-stall', name: 'The tool stall', type: 'location', parentId: 'cn-market', offers: 'shop' },
             ]
           : []),
         { id: 'cn-tower', name: 'The Heron Tower', type: 'area' },
@@ -311,8 +312,8 @@ function laterPack(updated: boolean) {
         { id: 'cn-gate', from: 'cn-mere', to: 'cn-hall', type: 'path', toSquare: { x: 0, y: 0 }, travel: travel('Gate') },
         { id: `cn-guess-${idMark(52)}`, from: 'cn-hall', to: 'cn-store', type: 'secret', hidden: true, travel: travel('Behind a panel') },
       ],
-      // The market's merchant, by the id the market has after the update (#2257).
-      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-market', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(81)}` }] }] }] } : {}),
+      // The merchant of a stall in the market (#2257).
+      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(81)}` }] }] }] } : {}),
     }),
   );
   if (!read.ok) throw new Error(read.message);
@@ -389,12 +390,16 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   };
   await eye(SMITHY, false);
   expect(await eye(INN, true), 'the first place opens the town').toBe(true);
-  // The market's merchant: one make open and one closed, and an item of the GM's own in the closed one (#2257).
+  // The stall's merchant: the stall open to players, one make open and one closed, and an item of the GM's own in the
+  // closed one (#2257).
   run.shopTown = market;
+  await eye({ key: 'place:cn-stall', name: 'The tool stall', group: 'shop' }, true);
   const forge = { campaignId, townId: market, shop: merchantShop('cn-forge'), trade: 'cn-tools' };
   await gm(showShopMake, { ...forge, make: 'cn-plain', shown: true });
   for (const shown of [true, false]) await gm(showShopMake, { ...forge, make: 'cn-odd', shown });
   await gm(addShopItem, { ...forge, make: 'cn-odd', add: { made: { name: `Bell ${mark(82)}` } } });
+  const counter = await loadOpenShop(world.playerA.db as unknown as typeof db, { campaignId, group: 1, key: 'place:cn-stall' });
+  expect(counter?.shop?.trades[0]?.makes.map((make) => make.id), 'a player reads the open counter, so the sweep asks of a full one').toEqual(['cn-plain']);
   await gm(showTownKey, { campaignId, place: (await loadGroupPlaces(db, campaignId, expedition))!.get(1)!.place!, shown: true });
   await sweepHere('the market');
 

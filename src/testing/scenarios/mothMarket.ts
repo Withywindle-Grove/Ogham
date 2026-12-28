@@ -56,7 +56,7 @@ const MERCHANT: Row = {
         { id: 'blessed', name: 'Blessed 7k', price: { crown: 9 }, items: ['knife'], inStock: false },
       ],
     },
-    { id: 'tools', name: 'Tools', goods: [{ itemId: 'pick' }, { itemId: 'twine', inStock: true, price: { bit: 8 } }, { itemId: 'goat', inStock: true }] },
+    { id: 'tools', name: 'Tools', goods: [{ itemId: 'pick' }, { itemId: 'twine', inStock: true, price: { bit: 8 } }, { itemId: 'goat', inStock: true }, { itemId: 'skiff' }, { itemId: 'pearl' }] },
   ],
 };
 

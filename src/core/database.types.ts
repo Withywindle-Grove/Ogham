@@ -8770,6 +8770,15 @@ export type Database = {
         Args: { campaign: string; shop: string; town: string }
         Returns: Json
       }
+      town_shop_for_players: {
+        Args: {
+          as_player?: string
+          campaign: string
+          entry_key: string
+          group_no: number
+        }
+        Returns: Json
+      }
       visited_place_names: {
         Args: { as_player?: string; campaign: string }
         Returns: {
