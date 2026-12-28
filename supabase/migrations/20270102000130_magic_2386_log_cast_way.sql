@@ -5,7 +5,7 @@
 --      the character_play one, through grimoire.event_reason as the purse functions do. The lines of the light and of the
 --      statuses keep no mark. The mark holds no name: the reader's device takes the name from the pack it may read, so
 --      a reader without the spell still reads only its level. Who reads the line is unchanged (private.log_audience).
---   2. A spell memorised its reversed way (`reversed`) needs no mark: its key's "~" says it.
+--   2. A spell memorised its reversed way (`reversed`) gets no mark, whatever the call says: its key's "~" says it.
 -- Lines written before stay as they are: the way of those casts was never kept.
 -- The 19-argument function is dropped first (a function, not data) so that the two can't be confused; the rights of the
 -- new one are the same.
@@ -218,7 +218,7 @@ begin
   end if;
   -- The way chosen at the cast, in this one line's reason (#2386); the setting is put back before the light is written.
   own_reason := coalesce(current_setting('grimoire.event_reason', true), '');
-  if change = 1 and cast_spell.reversed_at_cast then
+  if change = 1 and cast_spell.reversed_at_cast and not cast_spell.reversed then
     perform set_config('grimoire.event_reason', 'way:reversed', true);
   end if;
   update public.character_play p

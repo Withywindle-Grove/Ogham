@@ -8038,7 +8038,9 @@ export function createFakeDb(): FakeWorld {
       if (made.error) return made;
     }
     const play = tables.character_play.find((p) => p.actor_id === actor.id)!;
-    changeRow('character_play', play, { spells_cast: spent }, castTag && change === 1 && args.reversed_at_cast === true ? { ...castTag, whatFor: 'way:reversed' } : castTag);
+    // Like the trigger refuse_when_retired: the row is changed directly here, past the stand-in's own rule for it.
+    if (tables.campaigns.some((c) => c.id === actor.campaign_id && c.retired_at)) return { data: null, error: { message: RETIRED } };
+    changeRow('character_play', play, { spells_cast: spent }, castTag && change === 1 && args.reversed_at_cast === true && !reversed ? { ...castTag, whatFor: 'way:reversed' } : castTag);
     castLight(actor.id, spell, change, lightType === null ? null : { type: lightType, name: String(args.light_name).trim(), burn, warn }, castTag);
     effect.write?.(castTag);
     return { data: spent, error: null };
