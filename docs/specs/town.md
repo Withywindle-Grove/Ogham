@@ -224,6 +224,8 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 
 - **Buy** takes the price from the character's purse and puts the thing in the pack, in one request, with Undo. It lands where the Pack tab's Add item puts a thing. A bundle comes whole. The count goes from 1 to 99.
 - **Which coins pay** (twn-34): any coins of that worth, with change. The app takes the price's own coin first, then smaller ones, then larger ones. This holds wherever the town takes a price: a shop, a service, a room, a meal, the lifestyle and a fee. A price is 13gp; the purse holds 5gp and 90sp; the purchase goes through when those coins are worth 13gp or more in the setting's own rates.
+- **The button of a row** (twn-44, M138) shows the coins and the price, in place of the word "Buy"; a screen reader still hears "Buy", the name, the count and the price. The price is that of the whole count. The table has no price column. All its buttons have one width. In this spec "Buy" is the name of that button.
+- **A row with Ask** has its price small under "Not in stock"; a price with two ends, or in words, stands there as the book says it. An order that waits has its price under "Ready day 21".
 - **Too little coin:** Buy stays tappable, and says what is missing. Nothing changes.
 - **Undo** of a purchase puts back the coins and takes back the thing. It is refused once the thing was used, moved to another person or changed, as today.
 - **Sell** (M49) lists the character's own things. A thing with a price has "You get" and Sell; the shop's share is rounded down. A thing with a condition, with no price, not of the shop's trade, or whose share is less than one smallest coin has Ask. A thing with hidden facts sells as what the player sees it as; it always has Ask, and its row looks like any other row with Ask.
@@ -236,7 +238,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 
 ### TWN9: services, and an item left behind (MT5)
 
-- A service row (M77) has the price, its unit, and Pay. Pay takes the coins at once, with Undo. A tap on the name opens its words. Ask for another service works as Ask for another item.
+- A service row (M77) has its unit under the name, and Pay: a button with the coins and the price, as in a shop (twn-44, ours). A price with two ends stands beside the unit, with Ask. Pay takes the coins at once, with Undo. A tap on the name opens its words. Ask for another service works as Ask for another item.
 - **On an item** (M78): Pay first asks which item. The item leaves the pack and stays at the place. It keeps its owner, its state and what is hidden about it. Its weight does not count while it is there.
 - The GM gets a notice with the player, the service and the item. It opens M134: the book's words, the days, the answer in the GM's own words, Save. The answer can come later. Not available gives back the coins and the item.
 - The item then stands first in that service's list for its owner: "Waiting for the GM", then "Ready day 17" (M131), then "Ready" and Collect (M132). From the ready day on, Collect or a tap on the item's name opens M133: the answer, if there is one, and Collect. The item goes back in the pack and keeps the answer with it, with Undo. The player cannot read the answer before the ready day (twn-40).
@@ -252,7 +254,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 
 ### TWN11: lodgings and food, and the dawn (MT7)
 
-- The pop-up is M90 for a player and M91 for the GM, who has no buttons in it but the eyes. Food and more is bought with a count, as in a shop. It is paid and goes in the log; it puts nothing in the pack.
+- The pop-up is M90 for a player and M91 for the GM, who has no buttons in it but the eyes. Food and more is bought with a count, as in a shop, with the price in the button (twn-44, ours). A room keeps its price a night and the word Take. It is paid and goes in the log; it puts nothing in the pack.
 - **Take** picks a room. Pay by the day, in advance with a number of nights, or afterwards; only the ways the setting allows are shown.
 - **By the day:** the app takes one day's price at each dawn that the character is in the town. **In advance:** the sum goes at once, with Undo. **Afterwards:** the nights are counted, and paid at Start expedition (M95).
 - **Share** (M93): circles, up to the room's beds. Those who share read "Paid by Wenna" and "Staying" (M92), and can leave the room.
