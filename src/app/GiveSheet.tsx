@@ -11,7 +11,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
-import { aboveStackedFoot, ActionBar, TypedStepper } from '../ui/parts.tsx';
+import { aboveTheFoot, TypedStepper } from '../ui/parts.tsx';
 import { PersonRow, PersonRows } from '../ui/PersonRows.tsx';
 import { rememberPlace, rememberedPlace } from './lastPlace.ts';
 import { circleInitials } from './partyCircles.ts';
@@ -159,11 +159,11 @@ export function GiveSheet({
       {picked === OTHER && onSomeoneElse && (
         <label className="field" htmlFor={`${id}-other`}>
           <span className="label">Who or what gets it</span>
-          <input id={`${id}-other`} className="field__input" maxLength={100} value={otherName} onChange={(event) => setOtherName(event.target.value)} onFocus={(event) => aboveStackedFoot(event.currentTarget)} />
+          <input id={`${id}-other`} className="field__input" maxLength={100} value={otherName} onChange={(event) => setOtherName(event.target.value)} onFocus={(event) => aboveTheFoot(event.currentTarget)} />
         </label>
       )}
       {blocked.sheet}
-      <ActionBar pair>
+      <div className="dialog__actions">
         {onStash && (
           <button type="button" className="button-secondary" aria-busy={busy} onClick={(event) => withCount(event.currentTarget, onStash)}>
             <Icon name="locked-chest" size={24} />
@@ -174,7 +174,7 @@ export function GiveSheet({
           <Icon name="open-palm" size={24} />
           Give
         </button>
-      </ActionBar>
+      </div>
     </Dialog>
   );
 }

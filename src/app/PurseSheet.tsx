@@ -345,13 +345,12 @@ export function PurseSheet({
           onBlocked={(why) => blocked.explain(why, '', tappedButton())}
         />
       ) : null}
-      <div className="dialog__actions purse-sheet__foot">
+      <div className="dialog__actions">
         {/* Stacked (ic-1, stk-1): the icon at the left of the words (#1130), which keep the amount on one line (the lead, 2026-11-14). */}
         <StackedButton
           variant="primary"
           icon={page === 'spend' ? 'two-coins' : page === 'remove' || page === 'take' ? 'grab' : page === 'add' ? 'receive-money' : !chosen?.locationId ? 'open-palm' : 'open-chest'}
           label={verb}
-          className="purse-sheet__go"
           onClick={() => void confirm()}
         />
       </div>

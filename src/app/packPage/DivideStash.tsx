@@ -203,7 +203,7 @@ export function DivideStash({
       )}
       {blocked.sheet}
       <div className="dialog__actions">
-        <StackedButton variant="primary" icon="three-friends" label="Divide" className="divide-stash__go" onClick={() => void divide()} />
+        <StackedButton variant="primary" icon="three-friends" label="Divide" onClick={() => void divide()} />
       </div>
     </Dialog>
   );

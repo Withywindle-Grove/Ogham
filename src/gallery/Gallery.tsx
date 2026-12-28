@@ -512,11 +512,11 @@ export function Gallery() {
           <Dialog preview label="End the expedition?" onClose={() => undefined}>
             <p>Time stops, lights go out, and the party comes home.</p>
             <div className="dialog__actions">
-              <button type="button" className="button-primary">
-                End it
-              </button>
               <button type="button" className="button-secondary button-secondary--small">
                 Not now
+              </button>
+              <button type="button" className="button-primary">
+                End it
               </button>
             </div>
           </Dialog>
@@ -931,7 +931,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (ft-1, 2026-11-14: a sheet's foot); new pictures. */}
-      <Section id="sheet-foot" title="A sheet's foot (ft-1): buttons at the right in code order; stacked only when they don't fit a row">
+      <Section id="sheet-foot" title="A pop-up's foot (prt-6): equal parts, the main button last; 16 px, then a list, where the words don't fit">
         <SheetFootSpecimens Specimen={Specimen} />
       </Section>
 
@@ -1096,11 +1096,11 @@ export function Gallery() {
         <Dialog label="End the expedition?" onClose={() => setDialog(false)}>
           <p>Time stops, lights go out, and the party comes home.</p>
           <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setDialog(false)}>
-              End it
-            </button>
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setDialog(false)}>
               Not now
+            </button>
+            <button type="button" className="button-primary" onClick={() => setDialog(false)}>
+              End it
             </button>
           </div>
         </Dialog>

@@ -327,7 +327,7 @@ export function SetDateSheet({
               {problem}
             </p>
           )}
-          <div className="top-sheet__foot">
+          <div className="dialog__actions">
             <StackedButton icon="calendar" label="Set the date" variant="primary" onClick={() => void save()} />
           </div>
         </div>

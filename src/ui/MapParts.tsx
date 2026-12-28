@@ -34,7 +34,6 @@ import {
 } from '../modules/expedition/mapView.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { Dialog } from './Dialog.tsx';
-import { ButtonGroup } from './ButtonGroup.tsx';
 import { Icon } from './icons.tsx';
 import { InfoButton, WarningLine } from './parts.tsx';
 import { InfoWords } from './InfoWords.tsx';
@@ -534,7 +533,7 @@ export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…
 
 /**
  * What a picked map file holds (frame 82-7, redrawn 17 Dec), before it is kept: over the title, the file's name. A file
- * with a grid: "What the file holds", its lines, ⓘ at the right with the note behind it, then one `ButtonGroup`,
+ * with a grid: "What the file holds", its lines, ⓘ at the right with the note behind it, then the foot:
  * "Pick another file" (refresh) and "Use this map" (the accent, a tick), with ✕. A picture with no grid: "This file has
  * no grid", its line behind an ⓘ (#1133 C-58), then "Pick another file" and "Use it as a picture" (the easel), no ✕ (as 82-7 draws it; Escape
  * and a tap outside still close it).
@@ -567,13 +566,11 @@ export function LevelFileFound({
           <InfoWords title="Use it as a picture" words={PICTURE_ONLY_WORDS} />
         </span>
         <div className="dialog__actions">
-          <ButtonGroup>
-            {pickAnother}
-            <button type="button" className="button-secondary" onClick={onUse}>
-              <Icon name="easel" size={20} />
-              Use it as a picture
-            </button>
-          </ButtonGroup>
+          {pickAnother}
+          <button type="button" className="button-secondary" onClick={onUse}>
+            <Icon name="easel" size={20} />
+            Use it as a picture
+          </button>
         </div>
       </Dialog>
     );
@@ -588,13 +585,11 @@ export function LevelFileFound({
         <InfoButton label="what happens next" onOpen={() => setInfo(true)} />
       </span>
       <div className="dialog__actions">
-        <ButtonGroup>
-          {pickAnother}
-          <button type="button" className="button-primary" onClick={onUse}>
-            <Icon name="check-mark" size={20} />
-            Use this map
-          </button>
-        </ButtonGroup>
+        {pickAnother}
+        <button type="button" className="button-primary" onClick={onUse}>
+          <Icon name="check-mark" size={20} />
+          Use this map
+        </button>
       </div>
       {info && (
         <Dialog label="What happens next" onClose={() => setInfo(false)}>

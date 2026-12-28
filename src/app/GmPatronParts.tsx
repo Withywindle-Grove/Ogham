@@ -311,7 +311,7 @@ export function ReducedSpellcastingSheet({
           ))}
         </RowList>
         {/* The dialog's foot (`.dialog__actions`), so Done stays in view while the levels scroll (FX2-7). */}
-        <div className="gm-patron__reduced-foot dialog__actions">
+        <div className="dialog__actions">
           <StackedButton icon="tick" label="Done" variant="primary" onClick={onClose} />
         </div>
       </div>

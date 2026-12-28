@@ -1223,41 +1223,6 @@
   }
 }
 
-/* Variant stacked foot (page 96, frames 96-1B and 96-P1, approved 2026-12-21; the Give, Move and Drop sheets): the
-   pop-up's sticky foot (Dialog.css) on every width, one column, each button the foot's full width and at least the
-   accent's height, Not now above the accent. Its own column, so the foot's measured stack (`stackFeet`) changes
-   nothing here; three selectors deep to stand over `.dialog__actions.dialog__actions--stacked`. */
-.dialog .dialog__actions.action-bar--stacked {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-content: stretch;
-  justify-items: stretch;
-  gap: var(--space-2);
-}
-
-.dialog .action-bar--stacked > .button-primary,
-.dialog .action-bar--stacked > .button-secondary {
-  width: 100%;
-  min-height: var(--tap-hp);
-}
-
-/* Variant pair (97-G27; #1672): the icon before the word, the buttons side by side from a tablet up. */
-.dialog .action-bar--pair > button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
-@media (min-width: 700px) {
-  .dialog .dialog__actions.action-bar--pair {
-    grid-template-columns: none;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    gap: var(--space-3);
-  }
-}
-
 /* Open card (What we know, the location view on a phone): a card that opens its panel or sheet. On a phone the ›
    sits at the right edge, centred, and the title and summary wrap in their own column; from 600 px it follows the
    summary's last word. */
@@ -1380,7 +1345,6 @@
   text-align: start;
   cursor: pointer;
 }
-
 
 .choice-card__title {
   font-family: var(--font-heading);
@@ -1514,7 +1478,6 @@
   font-size: var(--text-14);
   font-variant-numeric: tabular-nums;
 }
-
 
 .how-many {
   display: flex;
@@ -2012,42 +1975,6 @@ details[open] > summary > .disclosure::before {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-14);
-}
-
-/* A sheet's foot with its one way back at the right (approved 2026-11-12 for the stat block's way back, gone since
-   sf-6a; the same look as the entry panel's foot). */
-.sheet-foot {
-  display: flex;
-  justify-content: flex-end;
-  padding-block-start: var(--space-3);
-  border-block-start: var(--line-hair) solid var(--rule);
-}
-
-/* Variant at the end (B14 audit 4, IM1b): the foot sits at the sheet's bottom, not under the rows; the card's own
-   padding is the air under it (the Side panel's own air went with it, fx3-7, #813). */
-.sheet-foot--end {
-  margin-block-start: auto;
-  /* The inline end inset (re-audit New 1, 2026-11-25): the card scrolls, so it clips; the button's 3 px ring, 2 px out,
-     needs this room to show whole. */
-  padding-inline-end: var(--space-2);
-}
-
-/* Variant split (fxl-12; page 67, 67-18 B, 67-19 B): a plain Undo at the foot's start, the accent at its end, their
-   middles level and 8 px apart at least. */
-.sheet-foot--split {
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.sheet-foot--split > .button-secondary {
-  align-self: center;
-}
-
-/* A plain accent in a sheet's foot keeps its own width on a phone too, as a dialog's accent does (Dialog.css): the
-   phone's full-width primary (App.css) would stretch it across the sheet ("Import the .zip…", page 67, 67-12 E). */
-.sheet-foot > .button-primary {
-  width: auto;
 }
 
 /* Reduced motion: rings, bars and skeletons step or hold still. */

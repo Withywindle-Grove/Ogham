@@ -161,7 +161,6 @@
   cursor: pointer;
 }
 
-
 .hp__value {
   min-height: var(--tap-hp);
   display: flex;
@@ -190,19 +189,6 @@
 
 .hp__input {
   max-width: 10rem;
-}
-
-.hp__keypad-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gap);
-}
-
-/* The Hit points and Max hit points pop-ups' foot (`HpFoot`): the standard foot at the right (ft-1, `.dialog__actions`),
-   and Set and Cancel one height in their row (p2p-16, 2026-11-18): Cancel stands as tall as Set. Stacked (a button
-   wrapped at a larger text size), each keeps its own height on its own line, at the right. */
-.hp__foot:not(.dialog__actions--stacked) {
-  align-items: stretch;
 }
 
 /* The Hit points and Max hit points pop-ups (tf-A2; 105-R3): the box fills the card's width under the first row, and Set
@@ -322,7 +308,6 @@
   font-weight: var(--weight-heading);
   text-align: center;
 }
-
 
 /* The campaign store's states (page 71, perf P8). The Error line "The server didn't answer." with Try again beside it,
    at the top of a tab (pst-4, D1); where the line leaves no room, Try again goes under it at the left (a phone, P4).

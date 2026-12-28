@@ -220,14 +220,14 @@ export function PackAdd({
         )}
         {blocked.sheet}
       </SheetScope.Provider>
-      <div className="dialog__actions pack-add__foot">
+      <div className="dialog__actions">
         {nothing ? (
           <button type="button" className="button-primary" onClick={() => onCustom(searched)}>
             <Icon name="quill-ink" />
             <span className="pack-add__make">{`Make “${searched}”`}</span>
           </button>
         ) : (
-          <button type="button" className="button-secondary pack-add__custom" onClick={() => onCustom('')}>
+          <button type="button" className="button-secondary" onClick={() => onCustom('')}>
             <Icon name="plus" />
             Custom item
           </button>

@@ -40,11 +40,11 @@ function contrast(a: string, b: string): number {
 const hitPoints = (onClose = () => {}) => (
   <Dialog label="Hit points" onClose={onClose}>
     <div className="dialog__actions">
-      <button type="button" className="button-primary">
-        Set
-      </button>
       <button type="button" className="button-secondary">
         Cancel
+      </button>
+      <button type="button" className="button-primary">
+        Set
       </button>
     </div>
   </Dialog>
@@ -112,7 +112,7 @@ describe('the book format of the Player tab’s pop-ups', () => {
     expect(pop.classList.contains('dialog--book')).toBe(true);
     expect(within(pop).getByRole('heading', { name: 'Hit points' }).className).toBe('dialog__title');
     expect(within(pop).queryByRole('button', { name: 'Got it' })).toBeNull();
-    expect(within(pop).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close', 'Set', 'Cancel']);
+    expect(within(pop).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close', 'Cancel', 'Set']);
   });
 
   it('the same pop-up opened elsewhere has the same red heading, on a card that is not the book’s', () => {

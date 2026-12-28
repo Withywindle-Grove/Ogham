@@ -1344,28 +1344,22 @@ export function Toast({
 
 /**
  * The phone's sticky bottom bar for the one primary action (top right on tablet). `phone` keeps the phone look at any
- * width. Variant `stacked` (the stacked foot; page 96, frames 96-1B and 96-P1, approved 2026-12-21): on every width, the
- * pop-up's own sticky foot (`.dialog__actions`), its buttons stacked, full width and one height, in code order (Not now,
- * then the accent). It must be the pop-up's last child, so it stays in view while the rest scrolls (the Move and Drop
- * sheets, `MoveSheet`). Variant `pair` (page 97, 97-G27; #1672): the same foot with its buttons side by side, stacked on
- * a phone (the Give sheet; one button alone takes the whole width, Treasure here).
+ * width. A pop-up's buttons stand in its foot instead (`.dialog__actions`, Dialog.css).
  */
-export function ActionBar({ children, phone = false, stacked = false, pair = false }: { children: ReactNode; phone?: boolean; stacked?: boolean; pair?: boolean }) {
-  if (pair) return <div className="dialog__actions action-bar--stacked action-bar--pair">{children}</div>;
-  if (stacked) return <div className="dialog__actions action-bar--stacked">{children}</div>;
+export function ActionBar({ children, phone = false }: { children: ReactNode; phone?: boolean }) {
   return <div className={`action-bar${phone ? ' action-bar--phone' : ''}`}>{children}</div>;
 }
 
 /**
- * A field typed in scrolls into view above a stacked foot, never under it (docs/06 §1; #1535, "Who or what gets it"):
+ * A field typed in scrolls into view above the pop-up's foot, never under it (docs/06 §1; #1535, "Who or what gets it"):
  * the browser scrolls a focused field only to the card's edge, where the sticky foot covers it (WebKit takes no
  * notice of a scroll padding when it focuses), so its `onFocus` moves the card on until the field and its focus ring
  * (one 8 px step) clear the foot. Measured on the next frame, after the browser's own scroll.
  */
-export function aboveStackedFoot(field: HTMLElement): void {
+export function aboveTheFoot(field: HTMLElement): void {
   requestAnimationFrame(() => {
     const card = field.closest<HTMLElement>('.dialog');
-    const foot = card?.querySelector<HTMLElement>(':scope > .action-bar--stacked');
+    const foot = card?.querySelector<HTMLElement>(':scope > .dialog__actions');
     if (!card || !foot) return;
     const ring = parseFloat(getComputedStyle(card).getPropertyValue('--space-2')) || 0;
     const under = field.getBoundingClientRect().bottom + ring - foot.getBoundingClientRect().top;
@@ -2037,11 +2031,11 @@ export function DamagePad({
           +5
         </button>
       </div>
-      <ActionBar>
+      <div className="dialog__actions">
         <button type="button" className="button-primary" onClick={() => onConfirm(amount, heal)}>
           {heal ? `Heal ${amount}` : `Take ${amount} damage`}
         </button>
-      </ActionBar>
+      </div>
       {extra}
     </div>
   );

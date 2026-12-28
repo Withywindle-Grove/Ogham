@@ -1075,6 +1075,10 @@ export function RulePresetPreview({
       {/* mc-43a: a sheet with an X has no Close button; with nothing to change the X is the way out. */}
       {!nothing && (
         <div className="dialog__actions">
+          <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+            <Icon name="cancel" size={20} />
+            Not now
+          </button>
           <button
             type="button"
             className="button-primary"
@@ -1086,10 +1090,6 @@ export function RulePresetPreview({
             {/* #1133 C, R3-24: the tick and the cancel at the left of their words. */}
             <Icon name="check-mark" size={20} />
             Use {name}
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
-            <Icon name="cancel" size={20} />
-            Not now
           </button>
         </div>
       )}

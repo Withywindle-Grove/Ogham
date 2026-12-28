@@ -2386,7 +2386,7 @@ export function TableSheet({
         </div>
       )}
       {pick ? (
-        <div className="table-sheet__pick-foot">
+        <div className="dialog__actions">
           <p className="table-sheet__pick-line" role="status">
             {pick.foot}
           </p>
@@ -2398,6 +2398,12 @@ export function TableSheet({
         </div>
       ) : (
       <div className="dialog__actions">
+        {onClear && (
+          <button type="button" className="button-secondary" onClick={onClear}>
+            <Icon name="cancel" size={20} />
+            Clear
+          </button>
+        )}
         {take ? (
           // Plain until a row is marked, and always a tap: with none marked it says so (cs-15).
           // #1133 R3-13 (Francis, 2026-12-19): icon left of each word.
@@ -2409,12 +2415,6 @@ export function TableSheet({
           <button type="button" className="button-primary" onClick={onDone}>
             <Icon name="check-mark" size={20} />
             Done
-          </button>
-        )}
-        {onClear && (
-          <button type="button" className="button-secondary" onClick={onClear}>
-            <Icon name="cancel" size={20} />
-            Clear
           </button>
         )}
       </div>

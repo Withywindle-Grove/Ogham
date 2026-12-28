@@ -11,7 +11,6 @@ import type { Db } from '../core/supabase.ts';
 import { amountWords, worthWords, type Denomination } from '../modules/inventory/coinWords.ts';
 import type { NamedCarrier } from '../modules/inventory/inventory.ts';
 import { addCoin, AMOUNT, giveCoin, purseKey, removeCoin, spendCoin, type Coins } from '../modules/inventory/purse.ts';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -154,7 +153,7 @@ export function PursePopUp({
               }}
               refusal={refusal}
             />
-            <ButtonGroup>
+            <div className="dialog__actions">
               <button type="button" className="button-secondary" aria-busy={busy} onClick={spend}>
                 <Icon name="two-coins" size={24} />
                 Spend
@@ -167,7 +166,7 @@ export function PursePopUp({
                 <Icon name="plus" size={24} />
                 Gain
               </button>
-            </ButtonGroup>
+            </div>
           </>
         )}
       </CoinForm>

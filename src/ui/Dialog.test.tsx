@@ -71,6 +71,23 @@ describe('the pop-up', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  // Purpose (#2321): a hidden file field that a button opens can stand before the foot. It takes no focus, so the pop-up
+  // opens on the button, and Tab from the last button goes round past it to the ✕.
+  it('a hidden file field takes no focus: the pop-up opens on the button after it, and Tab goes round past it', () => {
+    render(
+      <Dialog label="Sack" onClose={() => {}}>
+        <input type="file" hidden aria-label="Choose a picture" />
+        <button type="button">Add it</button>
+      </Dialog>,
+    );
+    const add = screen.getByRole('button', { name: 'Add it' });
+    expect(document.activeElement).toBe(add);
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(add);
+  });
+
   it('closes on Escape', () => {
     const onClose = vi.fn();
     render(<Dialog label="Sack" onClose={onClose}>{null}</Dialog>);

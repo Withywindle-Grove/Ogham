@@ -3,7 +3,7 @@
 // src/testing/layoutPlayerLeft.ts), in light and dark. In plain words:
 //   1. The deck's pop-up: "18 cards" at the left and Draw at the right of one line; the two cards in a spell's blue.
 //   2. The list: the words on the ✕'s line, then a tile for each card, three across (two on a phone), all one width.
-//   3. One card: its name, its small line, its words, its source; Draw another at the right (on a phone the whole width).
+//   3. One card: its name, its small line, its words, its source; Draw another fills the foot (#2321).
 //   4. 100 rows with a die, and long names, at the app's normal and larger text: the list scrolls down and never
 //      sideways, and the ✕ stays in view.
 //   5. A card that can't be read: the error, with Try again beside Draw another.
@@ -113,8 +113,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await shot(page, 'P32-card');
         const [foot, another] = [await box(card.locator('.thing-popup__foot')), await box(card.getByRole('button', { name: 'Draw another' }))];
         expect(Math.abs(another.right - foot.right)).toBeLessThanOrEqual(1);
-        if (phone) expect(Math.abs(another.x - foot.x)).toBeLessThanOrEqual(1);
-        else expect(another.x).toBeGreaterThan(foot.x + 1);
+        // Draw another alone fills the foot at every width (std-6, #2321).
+        expect(Math.abs(another.x - foot.x)).toBeLessThanOrEqual(1);
         await sound(page, card);
       });
 

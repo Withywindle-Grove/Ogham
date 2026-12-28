@@ -43,10 +43,6 @@
   overflow-wrap: anywhere;
 }
 
-.dialog__actions > .pack-add__custom {
-  margin-inline-end: auto;
-}
-
 .pack-add__make {
   min-inline-size: 0;
   overflow-wrap: anywhere;

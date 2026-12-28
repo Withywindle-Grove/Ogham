@@ -67,7 +67,7 @@ export function RevealToPlayers({ start, onShow, onClose }: { start: string; onS
           <InfoWords title="What players will see" words={REVEAL_GOES} end />
         </div>
         <div className="dialog__actions">
-          <button type="button" className="button-primary reveal-words__show" onClick={show}>
+          <button type="button" className="button-primary" onClick={show}>
             <Icon name="eye" size={20} />
             <span>Show players</span>
           </button>

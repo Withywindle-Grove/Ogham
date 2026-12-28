@@ -143,10 +143,12 @@ function FromLocation({ here, onMeet, onClose }: Pick<EncounterSheetProps, 'here
           );
         })}
       </div>
-      <button type="button" className="button-primary encounter-sheet__start" onClick={(event) => start(event.currentTarget)}>
-        <Icon name={ENCOUNTER_MARK} size={24} />
-        Start encounter
-      </button>
+      <div className="dialog__actions">
+        <button type="button" className="button-primary" onClick={(event) => start(event.currentTarget)}>
+          <Icon name={ENCOUNTER_MARK} size={24} />
+          Start encounter
+        </button>
+      </div>
     </div>
   );
 }

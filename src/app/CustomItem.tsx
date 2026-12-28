@@ -323,7 +323,7 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
         )}
         {blocked.sheet}
       </SheetScope.Provider>
-      <div className="dialog__actions custom-item__foot">
+      <div className="dialog__actions">
         <StackedButton icon="scroll-unfurled" label="Copy a list item" aria-haspopup="dialog" onClick={() => setCopying(true)} />
         <StackedButton variant="primary" icon="plus" label={busy ? 'Adding…' : 'Add'} busy={busy} onClick={() => void add()} />
       </div>

@@ -119,7 +119,7 @@ function MoveSummary({ move, askedBy }: { move: WayMove; askedBy?: string }) {
 }
 
 /**
- * The question at the foot of the sheet's body. A way whose obstacle the GM decides: "Do they get through?", Yes and No
+ * The question at the foot of the sheet's body, No then Yes (Claude's order, 28 Dec 2026, #2321). A way whose obstacle the GM decides: "Do they get through?", both
  * equal and plain (frame 13, F2). A proposed way with none: "Do they go?", Yes the accent (F2b). (The GM's own way with
  * none has no step: its tap moves, sl-9.)
  */
@@ -129,13 +129,13 @@ function Answer({ decide, onAnswer }: { decide: boolean; onAnswer: (yes: boolean
       <p className="move-sheet__question">{decide ? 'Do they get through?' : 'Do they go?'}</p>
       <div className="move-sheet__two">
         {/* #1133 C-19 (Francis, 2026-12-19): each button of the pair has its icon at the left of its word. */}
-        <button type="button" className={decide ? 'button-secondary' : 'button-primary'} onClick={() => onAnswer(true)}>
-          <Icon name="check-mark" size={20} />
-          Yes
-        </button>
         <button type="button" className="button-secondary" onClick={() => onAnswer(false)}>
           <Icon name="cancel" size={20} />
           No
+        </button>
+        <button type="button" className={decide ? 'button-secondary' : 'button-primary'} onClick={() => onAnswer(true)}>
+          <Icon name="check-mark" size={20} />
+          Yes
         </button>
       </div>
     </div>
@@ -145,8 +145,8 @@ function Answer({ decide, onAnswer }: { decide: boolean; onAnswer: (yes: boolean
 /**
  * A way's sheet body: the obstacle first, then the short lines, then the question. No line explains what the log keeps
  * (p2p-17: "no explaining lines"; page 24, WY1a). The GM's own step, only for a way whose obstacle the GM decides
- * (`onBack`; page 44, PU1 A, sf-15; sl-9 took the plain way's step and its Move away): one foot row, the standard
- * pop-up's, Back alone at the left. A proposal's: Not now alone in its foot (`foot`).
+ * (`onBack`; page 44, PU1 A, sf-15; sl-9 took the plain way's step and its Move away): Back alone in the foot. A
+ * proposal's: Not now alone in it (`foot`).
  */
 export function WayBody({ move, askedBy, onAnswer, onBack, foot }: { move: WayMove; askedBy?: string; onAnswer: (yes: boolean) => void; onBack?: () => void; foot?: ReactNode }) {
   const decide = move.obstacle?.needsApproval === true;
@@ -155,14 +155,16 @@ export function WayBody({ move, askedBy, onAnswer, onBack, foot }: { move: WayMo
       {move.obstacle && <ObstacleBlock obstacle={move.obstacle} />}
       <MoveSummary move={move} askedBy={askedBy} />
       <Answer decide={decide} onAnswer={onAnswer} />
-      {onBack ? (
-        <div className="dialog__actions move-sheet__split">
-          <button type="button" className="button-secondary" onClick={onBack}>
-            Back
-          </button>
+      {(onBack || foot) && (
+        <div className="dialog__actions">
+          {onBack ? (
+            <button type="button" className="button-secondary" onClick={onBack}>
+              Back
+            </button>
+          ) : (
+            foot
+          )}
         </div>
-      ) : (
-        <div className="move-sheet__foot">{foot}</div>
       )}
     </>
   );

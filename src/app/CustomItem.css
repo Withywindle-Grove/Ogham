@@ -117,16 +117,6 @@
   font-weight: var(--weight-book-name);
 }
 
-.custom-item__foot {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-block-start: var(--space-1);
-}
-
-.custom-item__foot > .stacked-button {
-  white-space: normal;
-}
-
 @media (max-width: 699px) {
   /* 100-Q33: the name on a line of its own, the chips under it from the left. */
   .custom-item__row--chips {
@@ -140,7 +130,6 @@
 }
 
 @media (min-width: 700px) {
-
   .custom-item__types {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -168,10 +157,5 @@
 
   .custom-item__row > :is(.custom-item__box, .typed-stepper) {
     inline-size: 180px;
-  }
-
-  .custom-item__foot {
-    grid-template-columns: auto auto;
-    justify-content: space-between;
   }
 }

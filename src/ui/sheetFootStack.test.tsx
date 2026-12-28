@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
-// When a sheet's foot stacks (ft-1, "buttons are right justified"): two or more buttons sit side by side at the right;
-// only when they don't fit one row do they stack, in the same order. jsdom draws no layout, so each
-// button's place is given; the real browser's is measured in tests/layout/sheetFoot.spec.ts. Purposes:
-//   * buttons that fit one row stay a row (no stacked class), even of different heights (the accent is taller);
-//   * a button that wrapped under the first makes the whole foot stack;
-//   * a foot that fits again after a wider screen goes back to a row;
-//   * a lone button never stacks;
+// How a pop-up's foot fits its words (prt-6; page 105, 105-2 and 105-2P; #2321): equal parts of one row at 20 px, then
+// the whole foot at 16 px, then a list. jsdom draws no layout, so the foot's room and each button's width at 20 and at
+// 16 px are given; the real browser's are measured in tests/layout/sheetFoot.spec.ts. Purposes:
+//   * words that fit at 20 px stay a row at 20 px;
+//   * words that fit only at 16 px make the whole foot 16 px, still a row; the widest word decides, not their sum;
+//   * words that do not fit at 16 px make the list, which is at 20 px again;
+//   * a foot that fits again after a wider screen goes back to a row at 20 px;
+//   * a button alone is never a list;
+//   * words beside a button take a part of the row but are not measured;
+//   * a foot that is not drawn (no width) is left alone;
 //   * every Dialog measures its feet as it opens (the measure is wired to the card);
-//   * a button that comes into a foot without the card changing size is measured too (the foot stacks).
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+//   * a button that comes into a foot without the card changing size is measured too;
+//   * a foot gives its buttons in the order written: the plain one, then the main one.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Dialog, stackFeet } from './Dialog.tsx';
 
@@ -17,143 +21,153 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Every button in a foot sits one row under the one before it: two or more always wrap (a narrow card). */
-function wrapEveryButton() {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    const at = this.parentElement?.classList.contains('dialog__actions') ? [...this.parentElement.children].indexOf(this) : 0;
-    const top = 100 + at * 60;
-    return { top, bottom: top + 44, height: 44, left: 0, right: 80, width: 80, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
-  });
+const rect = (width: number) => ({ top: 100, bottom: 156, height: 56, left: 0, right: width, width, x: 0, y: 100, toJSON: () => ({}) }) as DOMRect;
+
+const LESS = 'dialog__actions--less';
+const LIST = 'dialog__actions--stacked';
+
+/** How the foot stands: 20 px in a row, 16 px in a row, or the list. */
+function look(foot: HTMLElement): '20 px' | '16 px' | 'list' {
+  const [less, list] = [LESS, LIST].map((name) => foot.classList.contains(name));
+  expect(less && list, 'a foot is never both').toBe(false);
+  return list ? 'list' : less ? '16 px' : '20 px';
 }
+
+/** A card with one foot `room` wide whose buttons' words need these widths, `[at 20 px, at 16 px]`. */
+function cardWith(room: number, words: [number, number][], beside = false): { card: HTMLElement; foot: HTMLElement; setRoom: (next: number) => void } {
+  const card = document.createElement('div');
+  const foot = document.createElement('div');
+  foot.className = 'dialog__actions';
+  let now = room;
+  foot.getBoundingClientRect = () => rect(now);
+  if (beside) {
+    const hint = document.createElement('span');
+    hint.getBoundingClientRect = () => rect(900);
+    foot.append(hint);
+  }
+  for (const [at20, at16] of words) {
+    const b = document.createElement('button');
+    b.getBoundingClientRect = () => rect(foot.classList.contains(LESS) ? at16 : at20);
+    foot.append(b);
+  }
+  card.append(foot);
+  return { card, foot, setRoom: (next) => (now = next) };
+}
+
+describe("how a foot fits its words (prt-6)", () => {
+  it('keeps words that fit at 20 px in a row at 20 px', () => {
+    const { card, foot } = cardWith(400, [
+      [200, 160],
+      [120, 96],
+    ]);
+    stackFeet(card);
+    expect(look(foot)).toBe('20 px');
+  });
+
+  it('takes 16 px for the whole foot when the widest words do not fit their part at 20 px', () => {
+    // 100 + 220 fits 400 as a sum, but not in two parts of 200.
+    const { card, foot } = cardWith(400, [
+      [100, 80],
+      [220, 176],
+    ]);
+    stackFeet(card);
+    expect(look(foot)).toBe('16 px');
+  });
+
+  it('makes the list when 16 px does not fit either', () => {
+    const { card, foot } = cardWith(300, [
+      [180, 144],
+      [90, 72],
+      [90, 72],
+    ]);
+    stackFeet(card);
+    expect(look(foot)).toBe('list');
+  });
+
+  it('goes back to a row at 20 px once the words fit again', () => {
+    const { card, foot, setRoom } = cardWith(200, [
+      [180, 144],
+      [90, 72],
+    ]);
+    stackFeet(card);
+    expect(look(foot)).toBe('list');
+    setRoom(400);
+    stackFeet(card);
+    expect(look(foot)).toBe('20 px');
+  });
+
+  it('never makes a list of a button alone', () => {
+    const { card, foot } = cardWith(100, [[300, 240]]);
+    stackFeet(card);
+    expect(look(foot)).toBe('16 px');
+  });
+
+  it('counts words beside a button as a part, and does not measure them', () => {
+    const fits = cardWith(400, [[200, 160]], true);
+    stackFeet(fits.card);
+    expect(look(fits.foot)).toBe('20 px');
+    const half = cardWith(400, [[220, 176]], true);
+    stackFeet(half.card);
+    expect(look(half.foot)).toBe('16 px');
+  });
+
+  it('leaves a foot that is not drawn alone', () => {
+    const { card, foot } = cardWith(0, [
+      [180, 144],
+      [90, 72],
+    ]);
+    stackFeet(card);
+    expect(look(foot)).toBe('20 px');
+  });
+});
 
 function Foot({ two }: { two: boolean }) {
   return (
     <Dialog label="Storm lantern" onClose={() => undefined}>
       <div className="dialog__actions" data-testid="foot">
-        <button type="button" className="button-primary">
-          Buy it
-        </button>
         {two && (
           <button type="button" className="button-secondary">
             Leave it
           </button>
         )}
+        <button type="button" className="button-primary">
+          Buy it
+        </button>
       </div>
     </Dialog>
   );
 }
 
-/** A card with one foot whose buttons sit at these tops and heights. */
-function cardWith(places: { top: number; height: number }[]): { card: HTMLElement; foot: HTMLElement } {
-  const card = document.createElement('div');
-  const foot = document.createElement('div');
-  foot.className = 'dialog__actions';
-  for (const { top, height } of places) {
-    const b = document.createElement('button');
-    b.getBoundingClientRect = () => ({ top, bottom: top + height, height, left: 0, right: 80, width: 80, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
-    foot.append(b);
-  }
-  card.append(foot);
-  return { card, foot };
+/** Every button needs 80 px and every foot has 100: one fits, two never do. */
+function narrowFeet() {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return rect(this.tagName === 'BUTTON' ? 80 : 100);
+  });
 }
 
-describe('when a foot stacks (ft-1)', () => {
-  it('keeps buttons that fit one row as a row', () => {
-    const { card, foot } = cardWith([
-      { top: 100, height: 52 },
-      { top: 104, height: 44 },
-    ]);
-    stackFeet(card);
-    expect(foot.classList.contains('dialog__actions--stacked')).toBe(false);
-  });
-
-  it('stacks the whole foot when a button wrapped under the first', () => {
-    const { card, foot } = cardWith([
-      { top: 100, height: 52 },
-      { top: 104, height: 44 },
-      { top: 160, height: 44 },
-    ]);
-    stackFeet(card);
-    expect(foot.classList.contains('dialog__actions--stacked')).toBe(true);
-  });
-
-  it('goes back to a row once the buttons fit again', () => {
-    const { card, foot } = cardWith([
-      { top: 100, height: 52 },
-      { top: 104, height: 44 },
-    ]);
-    foot.classList.add('dialog__actions--stacked');
-    stackFeet(card);
-    expect(foot.classList.contains('dialog__actions--stacked')).toBe(false);
-  });
-
-  it('never stacks a lone button', () => {
-    const { card, foot } = cardWith([{ top: 100, height: 52 }]);
-    stackFeet(card);
-    expect(foot.classList.contains('dialog__actions--stacked')).toBe(false);
-  });
-});
-
-/** A card with one foot this wide holding one group of stacked buttons this wide (stk-2, `StackedGroup`). */
-function cardWithGroup(footWidth: number, groupWidth: number, buttons = 3): { card: HTMLElement; foot: HTMLElement } {
-  const rect = (width: number) => () => ({ top: 100, bottom: 152, height: 52, left: 0, right: width, width, x: 0, y: 100, toJSON: () => ({}) }) as DOMRect;
-  const card = document.createElement('div');
-  const foot = document.createElement('div');
-  foot.className = 'dialog__actions';
-  foot.getBoundingClientRect = rect(footWidth);
-  const group = document.createElement('div');
-  group.className = 'stacked-group';
-  group.getBoundingClientRect = rect(groupWidth);
-  for (let i = 0; i < buttons; i++) group.append(document.createElement('button'));
-  foot.append(group);
-  card.append(foot);
-  return { card, foot };
-}
-
-// A group of stacked buttons (stk-2) is one row that never wraps, so its foot stacks when the group is wider than it.
-// Purposes:
-//   * a group that fits the foot stays a row;
-//   * a group wider than the foot (a phone) makes the foot stack, so the group turns to one column;
-//   * a group of one button never stacks, nor does a foot that is not drawn (no width).
-describe('when a foot with a group of stacked buttons stacks (stk-2, ft-1)', () => {
-  it('keeps a group that fits the foot as a row', () => {
-    const { card, foot } = cardWithGroup(416, 300);
-    stackFeet(card);
-    expect(foot.classList.contains('dialog__actions--stacked')).toBe(false);
-  });
-
-  it('stacks the foot when the group is wider than it', () => {
-    const { card, foot } = cardWithGroup(319, 340);
-    stackFeet(card);
-    expect(foot.classList.contains('dialog__actions--stacked')).toBe(true);
-    // Measured again once it fits (a wider screen), it goes back to a row.
-    foot.getBoundingClientRect = () => ({ top: 100, bottom: 152, height: 52, left: 0, right: 416, width: 416, x: 0, y: 100, toJSON: () => ({}) }) as DOMRect;
-    stackFeet(card);
-    expect(foot.classList.contains('dialog__actions--stacked')).toBe(false);
-  });
-
-  it('never stacks a group of one, nor a foot that is not drawn', () => {
-    const one = cardWithGroup(100, 200, 1);
-    stackFeet(one.card);
-    expect(one.foot.classList.contains('dialog__actions--stacked')).toBe(false);
-    const hidden = cardWithGroup(0, 200);
-    stackFeet(hidden.card);
-    expect(hidden.foot.classList.contains('dialog__actions--stacked')).toBe(false);
-  });
-});
-
-describe("a Dialog's feet are measured (ft-1)", () => {
+describe("a Dialog's feet are measured (prt-6)", () => {
   it('measures its feet as it opens', () => {
-    wrapEveryButton();
+    narrowFeet();
     render(<Foot two />);
-    expect(screen.getByTestId('foot').classList.contains('dialog__actions--stacked')).toBe(true);
+    expect(look(screen.getByTestId('foot'))).toBe('list');
   });
 
   it('measures again when a button comes into a foot without the card changing size', async () => {
-    wrapEveryButton();
+    narrowFeet();
     const { rerender } = render(<Foot two={false} />);
-    expect(screen.getByTestId('foot').classList.contains('dialog__actions--stacked')).toBe(false);
+    expect(look(screen.getByTestId('foot'))).toBe('20 px');
     rerender(<Foot two />);
-    await waitFor(() => expect(screen.getByTestId('foot').classList.contains('dialog__actions--stacked')).toBe(true));
+    await waitFor(() => expect(look(screen.getByTestId('foot'))).toBe('list'));
+  });
+
+  it('gives the buttons in the order plain, main, as a row and as a list', () => {
+    const names = () => within(screen.getByTestId('foot')).getAllByRole('button').map((b) => b.textContent);
+    const { unmount } = render(<Foot two />);
+    expect(names()).toEqual(['Leave it', 'Buy it']);
+    unmount();
+    narrowFeet();
+    render(<Foot two />);
+    expect(look(screen.getByTestId('foot'))).toBe('list');
+    expect(names()).toEqual(['Leave it', 'Buy it']);
   });
 });

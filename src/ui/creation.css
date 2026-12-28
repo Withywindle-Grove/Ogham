@@ -1282,7 +1282,6 @@ body:has(.creation-step__bar--app) .top-row {
   font-size: var(--text-14);
 }
 
-
 /* A group of pick rows (First spells, Languages, Weapon skills): a heading with its count, then the rows. */
 .pick-group {
   margin-block-start: var(--space-4);
@@ -2378,32 +2377,8 @@ body:has(.creation-step__bar--app) .top-row {
   cursor: pointer;
 }
 
-/* The Table sheet's Pick table variant (cts-1; frames TS2 to TS4): its foot, what is marked and Take these at the right,
-   staying at the bottom of the sheet's scroll on the sheet's own colour so the rows pass under it (as the typed-roll
-   strip stays at its top). In a sheet its padding is taken back, so the foot sits on the sheet's bottom edge. */
-.table-sheet__pick-foot {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  padding-block: var(--space-3);
-  border-block-start: var(--line-hair) solid var(--rule);
-  background: var(--popup);
-}
-
-/* Drawn in place (the gallery's preview) it stays where it is: the page, not the sheet, scrolls there. */
-.dialog:not(.dialog--preview) .table-sheet__pick-foot {
-  position: sticky;
-  bottom: calc(0px - var(--dialog-pad-foot));
-  z-index: 1;
-  margin-block-end: calc(0px - var(--dialog-pad-foot));
-  padding-block-end: var(--dialog-pad-foot);
-}
-
 /* What is marked: two lines at most, then "…" (the words whole for a screen reader). */
 .table-sheet__pick-line {
-  flex: 1 1 0;
-  min-inline-size: 0;
   margin: 0;
   color: var(--muted);
   font-size: var(--text-14);
@@ -2412,11 +2387,6 @@ body:has(.creation-step__bar--app) .top-row {
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
-}
-
-.table-sheet__pick-foot > button {
-  flex: none;
-  width: auto;
 }
 
 /* A kit's price at the right of its blurb's first line (cs-22, picture creation/final 21-F1), in the ink and bold; the

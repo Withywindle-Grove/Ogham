@@ -78,7 +78,7 @@
     calc(0px - var(--space-3)) 0 var(--dialog-ground);
 }
 
-/* The foot stays in view (FX2-7): the card's last row of buttons (ft-1's foot, a reading pop-up's), directly in the card or at
+/* The foot stays in view (FX2-7): the card's last row of buttons (a reading pop-up's too), directly in the card or at
    the end of its form, stays at its bottom, on the card's colour, over the words, and fills the card's bottom padding. */
 .dialog:not(.dialog--preview, .dialog--full) > .dialog__actions:last-child,
 .dialog:not(.dialog--preview, .dialog--full) > :last-child > .dialog__actions:last-child {
@@ -98,6 +98,7 @@
    scrolls under it (Francis, 9 Dec, decision card: a long pop-up to read gets the line, as FX2-7 gives every other). */
 .dialog--overflows > .dialog__actions:last-child,
 .dialog--overflows > :last-child > .dialog__actions:last-child {
+  margin-block-start: 0;
   padding-block-start: var(--space-2);
   border-block-start: var(--line-hair) solid var(--rule);
 }
@@ -210,55 +211,84 @@
   margin-inline-start: var(--space-2);
 }
 
-/* The foot of every sheet and pop-up (ft-1, 2026-11-14, "buttons are right justified"; the approved Pack frames PK3,
-   PK5, PK10b and the shop's TW4a): a lone accent at the right at its own width, never stretched and never at the left;
-   two or more side by side, the group at the right, in code order, which is reading order and Tab order (the order
-   within the group is the screen's approved drawing; where none settles it, the accent first). It replaces tf-4's
-   full-width foot buttons. */
+/* The one foot (std-6, prt-6; page 105, 105-2, 105-R1, 105-R3; #2321): every pop-up's buttons are equal parts of one row,
+   56 px high, in the order written, the main one last, so at the right. A grid of equal shares also makes a pop-up that
+   fits its content wide enough for them. `stackFeet` (Dialog.tsx) measures the words: 20 px, then 16 px for the whole
+   foot, then a list. */
 .dialog__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--gap);
-}
-
-/* When they don't fit one row (Dialog.tsx measures it, `stackFeet`), they stack, each at the right, in the same order
-   (B19: a long label never breaks the row): one column at the right, every button the widest one's width, so the
-   stack looks intended (Francis, 24 Nov, on #85's Take back: every stacked foot alike). A long label still wraps
-   inside the foot's width. */
-.dialog__actions.dialog__actions--stacked {
   display: grid;
-  grid-template-columns: minmax(0, max-content);
-  justify-content: end;
-  justify-items: stretch;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
 }
 
-/* A group of stacked buttons in a foot (stk-2, `StackedGroup`) stacks the same way: one column at the right, in the
-   same order, every button the widest one's width (the group's one column is its widest). */
-.dialog__actions--stacked > .stacked-group {
+/* Whatever button stands in it (primary, plain, small, stacked) takes this one size. */
+.dialog__actions > :is(.button-primary, .button-secondary) {
+  align-self: stretch;
+  box-sizing: border-box;
+  width: auto;
+  min-inline-size: 0;
+  min-block-size: var(--tap-hp);
+  padding-inline: var(--space-3);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+  white-space: normal;
+  /* A name longer than the row breaks; it is never cut. */
+  overflow-wrap: anywhere;
+}
+
+.dialog__actions > :is(.button-primary, .button-secondary) > * {
+  min-inline-size: 0;
+}
+
+.dialog__actions > :is(.button-primary, .button-secondary) svg {
+  flex: none;
+  inline-size: calc(var(--space-5) - var(--space-1));
+  block-size: calc(var(--space-5) - var(--space-1));
+}
+
+/* Words beside a button ("Pick 1 more"): a part of the row too, level with the buttons' middle. */
+.dialog__actions > :not(button) {
+  align-self: center;
+  min-inline-size: 0;
+}
+
+/* The words do not fit at 20 px: the whole foot takes 16 px. */
+.dialog__actions--less > :is(.button-primary, .button-secondary) {
+  font-size: var(--text-16);
+}
+
+/* Nor at 16 px: one under another, the main one last. */
+.dialog__actions--stacked {
   grid-auto-flow: row;
 }
 
-/* A plain button's own `align-self: flex-start` (buttons.css) would put it at the top or the left; a long label wraps
-   inside the foot's width. */
-.dialog__actions > .button-primary,
-.dialog__actions > .button-secondary {
-  align-self: auto;
-  max-inline-size: 100%;
+/* Only while `stackFeet` measures: every button as wide as its words on one line. */
+.dialog__actions--measure {
+  grid-auto-columns: max-content;
+  justify-content: start;
 }
 
-/* The accent at its own width, on a phone too, where every other accent button is the screen's full width (App.css).
-   A stacked accent (StackedButton) is one of these. */
-.dialog__actions > .button-primary {
-  width: auto;
+/* Variant "Near" (105-R3; Hit points): one gap under the field, with no more space over the buttons. */
+.dialog__actions--near {
+  margin-block-start: 0;
 }
 
-/* A reading pop-up's foot, only where it has a button of its own ("Go to …", "Move points"; onp-5): plain, at the
-   right with no rule over it (cef-7), as an entry from the book ends (`.entry-panel__foot` in creation.css); when its
-   words scroll under it, the rule over a long pop-up's foot (above) is its too (Francis, 9 Dec). */
-.dialog__reading-foot {
-  padding-block-start: var(--space-3);
+/* Variant "Touching" (mgt-58, prt-9; Copy a spell): Failed and Copied stand in one frame, with no space between them. */
+.dialog__actions--touching {
+  gap: 0;
+}
+
+.dialog__actions--touching > :first-child {
+  border-inline-end: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.dialog__actions--touching > :last-child {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
 
 .dialog--preview {

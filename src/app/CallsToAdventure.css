@@ -144,25 +144,9 @@
   font-weight: 400;
 }
 
-/* The foot's buttons, right-justified, the accent outermost (ds-10). */
-.calls__foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding-block-start: var(--space-3);
-  border-block-start: var(--line-hair) solid var(--rule);
-}
-
 /* Who hears it (SC-1): the characters as the app's option rows, 56 px each, as the mockup's other choices. */
 .calls__hearers .option-row {
   min-height: var(--tap-hp);
-}
-
-/* On a phone the app stretches its accent button across the screen; in this foot it keeps its own width, so Cancel and
-   "Use these words" share one row, right-justified, and stack only when there is really no room (ds-10). */
-.calls__foot > .button-primary {
-  width: auto;
 }
 
 /* Rumours (dec-12 piece E; pictures 03-04-rumours, 03-04b-who-hears-rumour). */

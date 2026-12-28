@@ -104,8 +104,9 @@ async function expectWrapped(row: Locator) {
   expect(at.below).toBeGreaterThanOrEqual(0);
 }
 
-/** The foot's buttons, whole inside the sheet and the screen, in their order: side by side, or on a phone stacked. */
-async function expectFoot(page: Page, sheet: Locator, words: string[], phone: boolean) {
+/** The foot's buttons, whole inside the sheet and the screen, in their order: side by side, or a list where their words
+ * do not fit (prt-6, #2321). */
+async function expectFoot(page: Page, sheet: Locator, words: string[], list: boolean) {
   const buttons = sheet.locator('.dialog__actions button');
   await expect(buttons).toHaveText(words);
   const boxes = await buttons.evaluateAll((els) => els.map((el) => { const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, right: b.right, bottom: b.bottom, height: b.height }; }));
@@ -132,7 +133,7 @@ async function expectFoot(page: Page, sheet: Locator, words: string[], phone: bo
     expect(b.bottom).toBeLessThanOrEqual(Math.min(card.y + card.height, page.viewportSize()!.height) + 0.5);
   }
   for (let i = 1; i < boxes.length; i++) {
-    if (phone) expect(boxes[i]!.y - boxes[i - 1]!.bottom).toBeGreaterThanOrEqual(7.5);
+    if (list) expect(boxes[i]!.y - boxes[i - 1]!.bottom).toBeGreaterThanOrEqual(7.5);
     else {
       expect(Math.abs(boxes[i]!.y - boxes[i - 1]!.y)).toBeLessThan(1);
       expect(boxes[i]!.x - boxes[i - 1]!.right).toBeGreaterThanOrEqual(7.5);
@@ -259,7 +260,8 @@ for (const size of SIZES) {
         expect(close.x).toBeGreaterThanOrEqual(words.x + words.width);
         expect(close.y).toBeLessThan(words.y + words.height);
         expect(close.width).toBeGreaterThanOrEqual(44);
-        await expectFoot(page, sheet, ['Destroy', 'Give'], phone);
+        // Two short words are a row on a phone too (std-6, #2321).
+        await expectFoot(page, sheet, ['Destroy', 'Give'], false);
         await drawn(page, '97-G30', size.width, scheme);
       });
 

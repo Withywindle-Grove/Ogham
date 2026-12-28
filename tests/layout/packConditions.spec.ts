@@ -2,9 +2,9 @@
 // Q9 to Q11, approved 2026-12-22), the app's own screen on the layout page
 // (`?new=pack&p1=four&packPage=conditions|conditionslong`, src/testing/layoutPackPage.ts), in light and dark. In plain words:
 //   1. The rows stand over the places in one panel; the way back is at the row's end, and under the words on a phone.
-//   2. Alter condition, Give and Drop are thirds of one row; on a phone Alter condition has a line of its own.
-//   3. The list has the ✕ beside it, over it on a phone. A long one scrolls by itself: the ✕ and Custom condition stay.
-//   4. The custom form's two boxes end on one line, and Add is under them.
+//   2. Alter condition, Give and Drop are thirds of one row; on a phone, where the words don't fit, a list (prt-6, #2321).
+//   3. The list has the ✕ on a line over it (std-2, #2321). A long one scrolls by itself: the ✕ and Custom condition stay.
+//   4. The custom form's name ends before the ✕, the box under it takes the full width, and Add is under them.
 //   5. A toast on a phone leaves the foot free. Long names, 999 and larger text keep inside the screen.
 //   Each: 44 px targets, no sideways scroll, nothing cut, axe clean. Pictures go to test-results/layout-screens (1877-*).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -92,12 +92,13 @@ async function footStands(popup: Locator, phone: boolean) {
   expect(Math.abs(alter.x - foot.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(drop.right - foot.right)).toBeLessThanOrEqual(1);
   expect(Math.abs(give.width - drop.width)).toBeLessThanOrEqual(1);
-  expect(Math.abs(give.y - drop.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(alter.width - give.width)).toBeLessThanOrEqual(1);
   if (phone) {
     expect(Math.abs(alter.width - foot.width)).toBeLessThanOrEqual(1);
     expect(give.y).toBeGreaterThanOrEqual(alter.bottom + 7);
+    expect(drop.y).toBeGreaterThanOrEqual(give.bottom + 7);
   } else {
-    expect(Math.abs(alter.width - give.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(give.y - drop.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(alter.y - give.y)).toBeLessThanOrEqual(1);
   }
 }
@@ -106,10 +107,8 @@ type Box = Awaited<ReturnType<typeof box>>;
 /** Purpose 3: the ✕ and Custom condition are on screen, and the ✕ stands clear of the list. */
 async function listStands(popup: Locator, size: { width: number; height: number }) {
   const close = await box(popup.getByRole('button', { name: 'Close' }));
-  const rows = await box(popup.locator('.condition-list__rows .condition-rows'));
   const custom = await box(popup.getByRole('button', { name: 'Custom condition' }));
-  if (size.width < 700) expect((await box(popup.locator('.condition-list__rows'))).y).toBeGreaterThanOrEqual(close.bottom - 8.5);
-  else expect(rows.right).toBeLessThanOrEqual(close.x);
+  expect((await box(popup.locator('.condition-list__rows'))).y).toBeGreaterThanOrEqual(close.bottom - 8.5);
   expect(close.y).toBeGreaterThanOrEqual(0);
   expect(custom.bottom).toBeLessThanOrEqual(size.height);
 }
@@ -174,7 +173,9 @@ for (const scheme of ['light', 'dark'] as const) {
         await shot(page, 'P11-filled');
         const [n, w, add] = [await box(name), await box(words), await box(popup.getByRole('button', { name: 'Add' }))];
         expect(Math.abs(n.x - w.x)).toBeLessThanOrEqual(1);
-        if (size.width >= 700) expect(Math.abs(n.right - w.right)).toBeLessThanOrEqual(1);
+        const close = await box(popup.getByRole('button', { name: 'Close' }));
+        expect(n.right).toBeLessThanOrEqual(close.x);
+        expect(Math.abs(w.right - (close.right - 8)), 'the words take the full width').toBeLessThanOrEqual(1);
         expect(Math.abs(add.right - w.right)).toBeLessThanOrEqual(1);
         expect(add.y).toBeGreaterThanOrEqual(w.bottom);
         await sound(page, popup);
