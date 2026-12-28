@@ -14,6 +14,7 @@
 //   * the GM reading as a player gets none of the new parts (they would be his rows, not the player's, ⚑ 17); reading
 //     as himself he gets his own.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { smallReadsAsTheWhole } from './sceneSmallReads.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -99,6 +100,11 @@ afterAll(async () => {
 }, 60_000);
 
 describe("the Player screen's host and the casters in the players' one read (P3d)", () => {
+  // Purpose (#2318, #2336): the two small reads give each reader these same parts, at the same tick, less exactly eight.
+  it('#2318:gives each player and the GM the same parts in the two small reads', async () => {
+    for (const person of [world.playerA, world.playerB, world.gm]) await smallReadsAsTheWhole(person, campaignId);
+  });
+
   // Purpose: each player's new parts equal, part by part, what today's reads give that player, and between the two
   // players every part sends real rows.
   it("gives each player, part by part, exactly today's reads", async () => {

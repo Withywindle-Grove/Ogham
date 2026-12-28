@@ -30,7 +30,7 @@ export interface Carried {
 /**
  * `stored`: the campaign's lines and the character's Carrying treasure switch from the campaign store (a player's own
  * Player tab, perf P4, #728; null until its reads are in), and they are not read here. The campaign's settings (the
- * encumbrance mode) stay outside the store (pa-9) and are read here as before.
+ * encumbrance mode) stay outside the store (pa-9) and are read here as before, with each `answer` of the store.
  */
 export function useCarriedLoad(
   db: Db,
@@ -38,14 +38,15 @@ export function useCarriedLoad(
   actorId: string,
   rules: EncumbranceRules | null,
   refresh: unknown = 0,
-  stored?: { lines: readonly InventoryLine[]; treasureSwitch: TreasureSwitch; purse?: Coins | null; scores?: ScoreRecord | null } | null,
+  stored?: { lines: readonly InventoryLine[]; answer?: unknown; treasureSwitch: TreasureSwitch; purse?: Coins | null; scores?: ScoreRecord | null } | null,
 ): Carried | null | 'error' {
   const [carried, setCarried] = useState<Carried | null | 'error'>(null);
-  // On the store: the settings read again with each answer of its lines (a change of them ticks), not of the switch.
+  // On the store: the settings read again with each of its answers (a change of them ticks), not of the switch.
   const storedLines = stored?.lines;
+  const answer = stored?.answer ?? storedLines;
   const [mode, setMode] = useState<EncumbranceMode | 'error' | null>(null);
   useEffect(() => {
-    if (!campaignId || !rules || !storedLines) return;
+    if (!campaignId || !rules || !answer) return;
     let live = true;
     loadInventorySettings(db, campaignId).then(
       (settings) => live && setMode(settings ? settings.mode : 'error'),
@@ -54,7 +55,7 @@ export function useCarriedLoad(
     return () => {
       live = false;
     };
-  }, [db, campaignId, rules, refresh, storedLines]);
+  }, [db, campaignId, rules, refresh, answer]);
   const treasureSwitch = stored ? stored.treasureSwitch : null;
   // On the store, the character's own coin (FB-11) comes with it (the Pack tab's slice), not from a read here: a read on
   // each answer put one more request on every tap (the perf gate). A purse the reader can't see is no coin.

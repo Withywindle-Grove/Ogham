@@ -953,6 +953,7 @@ async function sweepTable(person: Person, reader: string, readable: Readable, in
   }
   if (total !== null && total !== rowsRead) into.failed.push(`${reader}: table ${readable.table}: read ${rowsRead} rows of ${total}`);
 }
+const PLAYERS_SCENE_READS = ['scene_for_players', 'scene_now_for_players', 'scene_ways_for_players'];
 async function sweepFunction(person: Person, reader: string, read: ReadFunction, into: Sweep) {
   const args: Record<string, unknown> = {};
   for (const arg of read.args.slice(0, read.required)) args[arg.name!] = READ_ARGS[arg.name!]!(person);
@@ -964,9 +965,11 @@ async function sweepFunction(person: Person, reader: string, read: ReadFunction,
     }
     into.answered.add(`${reader}: function ${read.name}`);
     if (Array.isArray(data) && data.length >= PAGE) into.failed.push(`${reader}: function ${read.name}: ${data.length} rows, so it may be cut at the cap`);
-    // The players' Scene is told part by part, so that a secret's row can name the one part that may hold it (#1959).
-    const { parts, ...rest } = read.name === 'scene_for_players' ? (data as { parts: Record<string, unknown> }) : { parts: {} };
-    hitsIn(read.name === 'scene_for_players' ? rest : data, reader, `function ${read.name}`, into.hits);
+    // The players' Scene is told part by part, so that a secret's row can name the one part that may hold it (#1959); its
+    // two small reads too (#2318, #2336).
+    const inParts = PLAYERS_SCENE_READS.includes(read.name);
+    const { parts, ...rest } = inParts ? (data as { parts: Record<string, unknown> }) : { parts: {} };
+    hitsIn(inParts ? rest : data, reader, `function ${read.name}`, into.hits);
     for (const [part, value] of Object.entries(parts)) hitsIn(value, reader, `function ${read.name}, part ${part}`, into.hits);
   }
 }
@@ -1344,6 +1347,8 @@ describe('the hidden-values canary (#1496)', () => {
     expect(players.failed).toEqual([]);
     expect(onTheWay.failed).toEqual([]);
     expect(gm.failed).toEqual([]);
+    // The players' one read and its two small ones are among those swept (#2318, #2336).
+    expect(reads.filter(sweepable).map((read) => read.name)).toEqual(expect.arrayContaining(PLAYERS_SCENE_READS));
     // Each table and each swept function answered each reader (a function in READ_FAILS_OK may not).
     for (const [sweep, readers] of [
       [players, ["player A (Wren's)", "player B (Ash's)"]],

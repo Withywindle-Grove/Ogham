@@ -533,7 +533,7 @@ export function PlayerScreen({
     characterId: character.id,
     active: onStore || noticing,
     party: onStore ? party : undefined,
-    beat: onStore ? storeValue : logVersion,
+    beat: onStore ? storeTime : logVersion,
   });
   const openVote = playersVote.vote;
   // The GM's timer (#1687), the same for every group. In the GM's view "Time is up!" closes for the GM.
@@ -652,6 +652,7 @@ export function PlayerScreen({
     if (tabFailed) return { sheet: null, fields: [], companies: [], changes: [], play: readPlay(null), lines: [], treasureSwitch: null, retry };
     if (!playerTab || !shared || !storePlay) return null;
     return {
+      answer: storeTime,
       sheet: playerTab.sheets.get(character.id) ?? null,
       fields: playerTab.fields,
       companies: playerTab.companies,
@@ -663,7 +664,7 @@ export function PlayerScreen({
       purse: slicePurse,
       retry,
     };
-  }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character.id, tabRetry, storeRetry, slicePurse]);
+  }, [onTab, tab, tabFailed, playerTab, shared, storeTime, storePlay, character.id, tabRetry, storeRetry, slicePurse]);
   // At hand's reads from the store (P4): the Scene's lines and carriers, the tab's switches. The Pack tab's (P5): the
   // Scene's lines, carriers, what is new, the clock and the GMs, the Pack's switches and coin; the screen's character as
   // the equip checks' sheet (as the casting status's, P3f).
@@ -676,6 +677,7 @@ export function PlayerScreen({
       if (packFailed) return { lines: [], carriers: [], treasure: new Map(), equip: { play: readPlay(null), sheet: null }, retry, failed: true };
       if (!packTab || !shared || !storeTime || !storePlay) return null;
       return {
+        answer: storeTime,
         lines: shared.inventory?.lines ?? [],
         carriers: shared.carriers,
         treasure: packTab.treasure,
@@ -694,6 +696,7 @@ export function PlayerScreen({
     if (tabFailed) return { lines: [], carriers: [], treasure: new Map(), equip: { play: readPlay(null), sheet: null }, retry: tabRetry, failed: true };
     if (!playerTab || !shared || !storePlay) return null;
     return {
+      answer: storeTime,
       lines: shared.inventory?.lines ?? [],
       carriers: shared.carriers,
       treasure: playerTab.treasure,

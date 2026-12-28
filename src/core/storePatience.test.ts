@@ -12,11 +12,16 @@
 //      to the app, on a change that may not wait, and on a late line that may not wait.
 //   6. A screen closed or cleared (sign-out) sends no waiting read; a hidden one reads on its return.
 //   7. After a read with no answer, or with a tap of this device's shown at once, the next change is read at once.
+//   8. On a screen with small reads (#2318), a change that may wait sends no small read either, and the read that ends the
+//      wait is one whole read. A change that no line explains, heard while one waits, sends the small read at once, and
+//      the whole one follows it, so the changes that waited come with it and no second read is left.
+//   9. A change that waits is still read when a small read, sent before it, answers with what was before it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { campaignStore, clearCampaignStores, TICK_SETTLE, type StoreAnswer, type StoreReader } from './campaignStore.ts';
 import { watchLog } from './events.ts';
 import type { MayWait } from './heardChanges.ts';
 import { OTHERS_WAIT } from './storeAskAgain.ts';
+import type { SmallAnswer } from './storeFirst.ts';
 import type { Db } from './supabase.ts';
 
 type Hear = (payload: unknown) => void;
@@ -79,6 +84,84 @@ async function patient() {
   await read.answer({ value: 'the jetty', tick: 1 });
   return { store, read, stop };
 }
+
+describe('a screen with small reads (#2318)', () => {
+  /** As `patient`, with a small read that the test answers: what it holds is its text. */
+  async function patientWithSmall() {
+    const store = campaignStore(db, 'sam', 'reed');
+    const read = handRead();
+    const small: ((answer: SmallAnswer) => void)[] = [];
+    let smallSent = 0;
+    const reader: StoreReader<string> = Object.assign(read.reader, {
+      first: {
+        now: () => ((smallSent += 1), new Promise<SmallAnswer>((done) => small.push(done))),
+        moved: () => Promise.resolve(null),
+        over: (_whole: unknown, now: unknown) => ({ value: now as string, kept: now, lacks: false }),
+        keep: () => undefined,
+      },
+    });
+    watchLog(db, 'reed', () => undefined);
+    store.subscribe('scene', reader, () => undefined);
+    store.letWait('scene', WIELDS);
+    await read.answer({ value: 'the jetty', tick: 1, kept: 'the jetty' });
+    const answerSmall = async (tick: number, restAt: number, sent: string) => {
+      small.shift()!({ tick, placeAt: 1, restAt, sent });
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    };
+    return { store, read, answerSmall, sent: () => ({ whole: read.sent(), small: smallSent }) };
+  }
+
+  // Purpose 8.
+  it('sends nothing for a change that may wait, and one whole read at the end of the wait', async () => {
+    const { read, sent } = await patientWithSmall();
+    line('a');
+    tick(2, 'a');
+    settle();
+    expect(sent()).toEqual({ whole: 1, small: 0 });
+    vi.advanceTimersByTime(WAIT);
+    expect(sent()).toEqual({ whole: 2, small: 0 });
+    await read.answer({ value: 'the jetty, a spear', tick: 2, kept: 'the jetty, a spear' });
+    vi.advanceTimersByTime(WAIT * 3);
+    expect(sent()).toEqual({ whole: 2, small: 0 });
+  });
+
+  // Purpose 8 (hard rule 5): the hide shows with the small answer.
+  it('sends the small read at once for a hide with no line while a wield waits, and one whole read after it', async () => {
+    const { store, read, answerSmall, sent } = await patientWithSmall();
+    line('a');
+    tick(2, 'a');
+    settle();
+    tick(3, 'b');
+    settle();
+    expect(sent()).toEqual({ whole: 1, small: 1 });
+    await answerSmall(3, 3, 'the jetty, a row hidden');
+    expect(store.snapshot('scene').value).toBe('the jetty, a row hidden');
+    vi.advanceTimersByTime(3000);
+    expect(sent()).toEqual({ whole: 2, small: 1 });
+    await read.answer({ value: 'the jetty, a spear', tick: 3, kept: 'the jetty, a spear' });
+    vi.advanceTimersByTime(WAIT * 3);
+    expect(sent()).toEqual({ whole: 2, small: 1 });
+  });
+
+  // Purpose 9.
+  it('still reads a change that waits when a small read sent before it answers', async () => {
+    const { store, read, answerSmall, sent } = await patientWithSmall();
+    tick(2, 'a');
+    settle();
+    line('a');
+    line('b');
+    tick(3, 'b');
+    settle();
+    expect(sent()).toEqual({ whole: 1, small: 1 });
+    await answerSmall(2, 1, 'the jetty');
+    vi.advanceTimersByTime(WAIT);
+    expect(sent()).toEqual({ whole: 2, small: 1 });
+    await read.answer({ value: 'the jetty, a spear', tick: 3, kept: 'the jetty, a spear' });
+    expect(store.snapshot('scene').value).toBe('the jetty, a spear');
+    vi.advanceTimersByTime(WAIT * 3);
+    expect(sent()).toEqual({ whole: 2, small: 1 });
+  });
+});
 
 describe('nothing unexplained waits (#2328, hard rule 5)', () => {
   // Purpose 1.

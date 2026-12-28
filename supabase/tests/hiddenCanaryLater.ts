@@ -65,7 +65,10 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
     what: 'an old piece shown on an earlier visit, with no eye in the new Scene (#2019)',
     told: ['A', 'B'],
     tells: 'function known_places_campaign',
-    by: ['function known_places', 'function known_places_campaign', 'function scene_for_players, part known_places_campaign'],
+    by: [
+      ...['known_places', 'known_places_campaign'].map((read) => `function ${read}`),
+      ...['scene_for_players', 'scene_now_for_players'].map((read) => `function ${read}, part known_places_campaign`),
+    ],
     gm: 'table place_pieces, column body',
   },
   57: { what: "a level's map with the names of its rooms on it (#2044, #2046)", told: [], gm: 'table assets, column name' },

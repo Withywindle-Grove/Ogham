@@ -22,6 +22,8 @@
 // alignments, the active character, the campaign's character fields and companies; src/app turns the rows into
 // characters, as the core readers a module may not import do) and the status book's casters (`party` and `names`, in
 // `time`). The "From your GM" line's hand-overs are the log and stay outside (pa-9).
+//
+// #2318 and #2336 add the two small reads that a change brings first (`first`, below; src/core/storeFirst.ts).
 import type { GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import { fieldDefinitionsOf, type FieldDefinition } from '../characters/fields.ts';
@@ -83,8 +85,8 @@ export interface PlayersScene {
   knowledge: SharedKnowledge[];
   /** map_for_players: the shared map's copy and title, by group (its file and link are read outside). */
   maps: Map<number, PlayersMap>;
-  /** campaign_ways_on. */
-  ways: WayOn[];
+  /** campaign_ways_on; null: not read yet at the place that shows now (#2318). */
+  ways: WayOn[] | null;
   /** The time part's player path (perf P3a); null when the answer has none (someone named: the GM's view as a player). */
   time: PlayersTime | null;
   /** The readers every tab of a player mounts (perf P3b); null when the answer has none (as `time`). */
@@ -273,7 +275,7 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     cards: readPlaceCards(rows('place_card_for_players')),
     knowledge: readSharedKnowledge(rows('knowledge_for_players')),
     maps: readPlayersMaps(rows('map_for_players') as { group_number: unknown; asset_id: unknown; title?: unknown }[]),
-    ways: readWaysOn(rows('campaign_ways_on') as unknown as Parameters<typeof readWaysOn>[0]),
+    ways: parts.campaign_ways_on === null ? null : readWaysOn(rows('campaign_ways_on') as unknown as Parameters<typeof readWaysOn>[0]),
   };
 }
 
@@ -293,6 +295,57 @@ export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{
 /** The players' Scene again from the device copy's answer (DC2, #886). */
 readSceneForPlayers.fromKept = (kept: unknown, campaignId: string): PlayersScene | null =>
   kept && typeof kept === 'object' && !Array.isArray(kept) ? playersSceneOf(kept as Record<string, unknown>, campaignId) : null;
+
+/** A small read's answer as the store takes it (src/core/storeFirst.ts), with when it was asked for (`READ_SENT`). */
+interface SmallScene {
+  tick: number;
+  placeAt: number | null;
+  restAt: number | null;
+  sent: { answer: Record<string, unknown>; at: number };
+}
+async function readSmall(db: Db, name: 'scene_now_for_players' | 'scene_ways_for_players', campaignId: string): Promise<SmallScene | 'refused' | null> {
+  const at = nextPlayEvent();
+  const { data, error } = await db.rpc(name, { campaign: campaignId });
+  if (error || !isObject(data)) return null;
+  if (data.refused === true) return 'refused';
+  const told = (value: unknown) => (typeof value === 'number' ? value : null);
+  return { tick: Number(data.tick ?? 0), placeAt: told(data.place_at), restAt: told(data.rest_at), sent: { answer: data, at } };
+}
+
+/** The parts that say where the reader's groups are and what is shown there: while they stand, so do the ways on. */
+const WHERE = ['place_card_for_players', 'known_places_campaign', 'scene_pieces', 'scene_place_rows', 'party_group_members'] as const;
+const partsOf = (answer: unknown): Record<string, unknown> => (isObject(answer) && isObject(answer.parts) ? answer.parts : {});
+
+/**
+ * The whole answer with a newer small one over it, and `moved`'s parts where they were read (#2318, #2336). Without them
+ * the ways on are not read yet (null) when the place changed or what is shown there did: the ways of the old place never
+ * stand under the new one, and a way taken back is gone. Pure.
+ */
+function sceneOver(whole: unknown, now: unknown, moved: { sent: unknown } | null, placeChanged: boolean, campaignId: string) {
+  const { answer, at } = now as SmallScene['sent'];
+  const [before, small] = [partsOf(whole), partsOf(answer)];
+  const elsewhere = placeChanged || WHERE.some((part) => JSON.stringify(before[part]) !== JSON.stringify(small[part]));
+  const ways = moved ? partsOf((moved.sent as SmallScene['sent']).answer) : elsewhere ? { campaign_ways_on: null } : {};
+  const kept = { ...(isObject(whole) ? whole : {}), tick: answer.tick, role: answer.role, campaign: answer.campaign, parts: { ...before, ...small, ...ways } };
+  return { value: playersSceneOf(kept, campaignId, at), kept, lacks: elsewhere && !moved };
+}
+/**
+ * The pieces made of the small read's parts alone that a screen reads something beside: the time (the campaign's settings
+ * and the pictures: PartyGroups.tsx, MarchingOrder.tsx), the lights (the settings: LightSection.tsx) and the finds' reader
+ * (the log's lines: packFinds.ts). A new piece like them, of those parts alone, goes here too.
+ */
+function keepSmall(shown: PlayersScene, value: PlayersScene): void {
+  value.time = shown.time;
+  if (shown.shared && value.shared) [value.shared.finds, value.shared.lights] = [shown.shared.finds, shown.shared.lights];
+}
+
+/** What a change brings first to a player's Scene (public.scene_now_for_players, public.scene_ways_for_players). */
+readSceneForPlayers.first = {
+  now: (db: Db, campaignId: string) => readSmall(db, 'scene_now_for_players', campaignId),
+  moved: (db: Db, campaignId: string) => readSmall(db, 'scene_ways_for_players', campaignId),
+  over: sceneOver,
+  keep: keepSmall,
+};
 
 /** The scene's places with their pictures, read outside the store (pa-9). Pure. */
 export function withPictures(places: ReadonlyMap<number, ScenePlace>, pictures: ReadonlyMap<number, string>): Map<number, ScenePlace> {

@@ -27,6 +27,7 @@ import { showTownPiece } from '../../src/modules/expedition/townParts.ts';
 import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { smallReadsAsTheWhole } from './sceneSmallReads.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -199,6 +200,11 @@ describe("the players' Scene in one read (P1)", () => {
     const wrens = await sceneOf(world.playerA);
     const ashs = await sceneOf(world.playerB);
     for (const name of PARTS) expect(wrens.parts[name]!.length + ashs.parts[name]!.length, name).toBeGreaterThan(0);
+  });
+
+  // Purpose (#2318, #2336): the two small reads give each reader these same parts, at the same tick, less exactly eight.
+  it('#2318:gives each player and the GM the same parts in the two small reads', async () => {
+    for (const person of [world.playerA, world.playerB, world.gm]) await smallReadsAsTheWhole(person, campaignId);
   });
 
   // Purpose (⚑ 17): the GM reading as a player gets that player's parts, not his own; his role stays the GM's.

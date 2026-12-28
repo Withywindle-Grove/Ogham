@@ -43,7 +43,7 @@ type Things = NonNullable<Awaited<ReturnType<typeof readThings>>>;
 
 export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: Db; user: CurrentUser; campaignId: string; stored: StoredPack | null | undefined; onChanged?: (() => void) | undefined }) {
   const onStore = stored !== undefined;
-  const storedLines = stored && !stored.failed ? stored.lines : null;
+  const answer = stored && !stored.failed ? (stored.answer ?? stored.lines) : null;
   const [rules, setRules] = useState<Read<Rules>>(null);
   const [ownThings, setOwnThings] = useState<Read<Things>>(null);
   // Which showing of the kept tab the things off the store were read for (useTabShowings).
@@ -59,7 +59,7 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
     if (stored) stored.retry();
     else setAgain((n) => n + 1);
   }, [stored]);
-  // On the store a change shows as new lines, so the log is no second reason to read (one read a turn; the speed gate).
+  // On the store a change shows as a new answer, so the log is no second reason to read (one read a turn; the speed gate).
   const logRead = onStore ? 0 : logVersion;
 
   useEffect(() => {
@@ -71,7 +71,7 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
     return () => {
       live = false;
     };
-  }, [db, user.id, campaignId, storedLines, rulesEpoch, logRead, showings]);
+  }, [db, user.id, campaignId, answer, rulesEpoch, logRead, showings]);
   useEffect(() => {
     if (onStore) return;
     let live = true;
