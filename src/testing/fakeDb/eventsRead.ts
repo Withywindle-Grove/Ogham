@@ -29,6 +29,7 @@
 // supabase/migrations/20261226000810_audit_87_taken_back_lines.sql, caught by src/testing/scenarios/takenBack.scenario.ts:
 // mirrors: private.taken_back_line_hidden from 20261226000810_audit_87_taken_back_lines.sql
 import { locationNow, wasRightThere } from './bookRowShows.ts';
+import { staysBehind } from './townWhere.ts';
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
 type Row = Record<string, unknown>;
@@ -52,6 +53,7 @@ export interface EventReadTables extends StatusLineTables {
   library_entry_secrets: Row[];
   actors: Row[];
   party_group_members: Row[];
+  character_settlements: Row[];
   messages: Row[];
   hook_sends: Row[];
 }
@@ -98,11 +100,12 @@ export function keepTrapRow(tables: EventReadTables, result: Row): void {
 
 /**
  * Like private.trap_row_shown (#1668), for a member: the row has a show, neither undone nor an earlier group's, to a group
- * they are in now; or, in a town, to everyone (#2244), with a visit of such a group that counts at the place.
+ * they are in now; or, in a town, to everyone (#2244), with a visit of such a group that counts at the place. A character
+ * who stayed behind is in no group (#2245).
  */
 const trapRowShown = (tables: TrapTables, place: Row, rowId: unknown, userId: string | null) => {
   const groups = tables.actors
-    .filter((a) => a.campaign_id === place.campaign_id && a.owner_user_id === userId && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active')
+    .filter((a) => a.campaign_id === place.campaign_id && a.owner_user_id === userId && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active' && !staysBehind(tables, a.id))
     .map((a) => Number(tables.party_group_members.find((m) => m.actor_id === a.id)?.group_number ?? 1));
   return tables.place_row_shows.some(
     (s) =>
@@ -139,7 +142,7 @@ function trapRevealed(tables: TrapTables, campaignId: unknown, key: string, trap
 
 type TrapTables = Pick<
   EventReadTables,
-  'places' | 'group_places' | 'expeditions' | 'place_pieces' | 'piece_shows' | 'check_results' | 'trap_answer_rows' | 'place_row_shows' | 'actors' | 'party_group_members'
+  'places' | 'group_places' | 'place_pieces' | 'piece_shows' | 'check_results' | 'trap_answer_rows' | 'place_row_shows' | 'actors' | 'party_group_members' | 'character_settlements' | 'expeditions' | 'events'
 >;
 
 /** Like private.check_result_hidden_trap (#1193): the check result is a trap's answer whose trap is not revealed to this member yet. */

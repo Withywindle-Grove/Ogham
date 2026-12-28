@@ -296,6 +296,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `town.activeNight` | simple | GM: the GM can switch Active tonight on | Player A: a player can't switch Active tonight on |
 | `town.askFor` | simple | Player A: a player can ask for a thing for their own character | Player B: a player can't ask for a thing for another player's character<br>GM: the GM can't ask for a thing as a player's character<br>Outsider: an outsider can't ask for a thing |
 | `town.hidePiece` | verbose | GM: the GM can hide a piece of a place in town | Player B: a player can't hide a piece of a place in town |
+| `town.moveTo` | simple | Player A: a player can move their own character in a town<br>GM: the GM can move everyone's characters in a town | Player A: a player can't move another player's character in a town<br>Player A: a player can't move another player's character with their own<br>Outsider: an outsider can't move a character in a town |
 | `town.openPlace` | verbose | GM: the GM can close a place in town | Player A: a player can't close a place in town |
 | `town.outDay` | simple | GM: the GM can switch Out and about today on | Player A: a player can't switch Out and about today on<br>Outsider: an outsider can't switch Out and about today on |
 | `town.reset` | simple | GM: the GM can reset the town switches at the morning | Player A: a player can't reset the town switches |

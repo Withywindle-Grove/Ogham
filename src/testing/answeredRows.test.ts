@@ -22,9 +22,11 @@ import { CHARACTER_SWITCH_ROW_CASES } from './answeredRows/characterSwitches.ts'
 import { SENT_HOOK_ROW_CASES } from './answeredRows/sentHooks.ts';
 import { PICTURE_ROW_CASES } from './answeredRows/pictures.ts';
 import { TOWN_SHOP_ROW_CASES } from './answeredRows/townShops.ts';
+import { TOWN_WHERE_ROW_CASES } from './answeredRows/townWhere.ts';
 import { rowWorld, type RowCase } from './answeredRows.ts';
 
 const CASES: RowCase[] = [
+  ...TOWN_WHERE_ROW_CASES,
   ...SCENE_SUGGESTION_ROW_CASES,
   ...SCENE_VOTE_ROW_CASES,
   ...CHARACTER_SWITCH_ROW_CASES,

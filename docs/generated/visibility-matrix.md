@@ -27,6 +27,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `character_lights` | read like the character | — | the owner or the GM | — |
 | `character_play` | read like the character | the owner or the GM | the owner or the GM, again | — |
 | `character_rests` | read like the character | — | the owner or the GM | — |
+| `character_settlements` | the GM, and each player their own | — | an undo | — |
 | `character_statuses` | read like the character | the owner or the GM | a cast's Undo, by its caster; the owner or the GM, again | — |
 | `character_switches` | who asked and the GM read | — | an undo by who asked | — |
 | `check_dismissals` | the GM reads | — | an undo by the GM | — |

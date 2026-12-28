@@ -1586,6 +1586,90 @@ export type Database = {
           },
         ]
       }
+      character_settlements: {
+        Row: {
+          actor_id: string
+          arrived_seconds: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          expedition_id: string | null
+          id: string
+          left_by: string | null
+          named_by_move: boolean
+          place_id: string
+          spot: string | null
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          actor_id: string
+          arrived_seconds: number
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          expedition_id?: string | null
+          id?: string
+          left_by?: string | null
+          named_by_move?: boolean
+          place_id: string
+          spot?: string | null
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          arrived_seconds?: number
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          expedition_id?: string | null
+          id?: string
+          left_by?: string | null
+          named_by_move?: boolean
+          place_id?: string
+          spot?: string | null
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_settlements_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_settlements_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_settlements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_settlements_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: false
+            referencedRelation: "expeditions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_settlements_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       character_statuses: {
         Row: {
           actor_id: string
@@ -11482,6 +11566,30 @@ export type Database = {
         }
         Returns: Json
       }
+      move_in_town: {
+        Args: { campaign: string; spot?: string; who: string[] }
+        Returns: {
+          actor_id: string
+          arrived_seconds: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          expedition_id: string | null
+          id: string
+          left_by: string | null
+          named_by_move: boolean
+          place_id: string
+          spot: string | null
+          undone: boolean
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "character_settlements"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       move_into_stack: {
         Args: {
           how_many: number
@@ -13760,6 +13868,17 @@ export type Database = {
         Args: { visit: string }
         Returns: {
           piece_id: string
+        }[]
+      }
+      town_whereabouts: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          actor_id: string
+          entry_key: string
+          map_number: string
+          place_name: string
+          town_id: string
+          town_name: string
         }[]
       }
       trap_alerts_for_me: {

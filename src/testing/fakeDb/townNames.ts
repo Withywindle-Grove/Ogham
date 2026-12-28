@@ -139,5 +139,5 @@ export function townNames(tables: Record<string, Row[]>, parts: TownNameParts) {
       const town = townOfGroup(campaign, group);
       return town ? namesOf(town).map((row) => ({ group_number: group, ...row })) : [];
     });
-  return { forGroups, townOfGroup };
+  return { forGroups, townOfGroup, namesOf };
 }

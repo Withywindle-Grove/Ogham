@@ -119,6 +119,7 @@ const weatherEntry = (w: { campaignId: string; expeditionId: string; tableId: st
   rolledBy,
 });
 import { chooseGroup, joinUp } from '../modules/expedition/groupPlay.ts';
+import { moveInTown } from '../modules/expedition/townWhere.ts';
 import {
   applyMarchingPreset,
   deleteMarchingPreset,
@@ -276,6 +277,8 @@ export interface CaseWorld {
   freshSceneSuggestion(): Promise<{ id: string; campaignId: string; caller: CharacterRef }>;
   /** Player A's request to play another of their characters, waiting, in a fresh campaign on an expedition (PM4 of the Player tab, #1827). */
   freshCharacterSwitch(): Promise<CharacterSwitch>;
+  /** A fresh campaign between expeditions in a town (#2245), Player A's Wren and Player B's Ash in it; players can name its place "yard". */
+  freshInTown(): Promise<{ campaignId: string; wren: CharacterRef; ash: CharacterRef }>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -593,6 +596,9 @@ const onSuggestion = (as: 'writer' | 'caller' | 'neither') => async (w: CaseWorl
   const { id, campaignId, caller } = await w.freshSceneSuggestion();
   return { suggestion: { id, campaignId, mine: as === 'writer' }, caller: as === 'caller' ? caller : null };
 };
+
+/** A move of these characters to the one place of the town that players can name (#2245). */
+const moveToYard = (town: Awaited<ReturnType<CaseWorld['freshInTown']>>, who: ('wren' | 'ash')[]) => ({ campaignId: town.campaignId, who: who.map((name) => town[name]), to: 'yard' });
 
 /** Player A's request to switch characters, waiting for the GM (#1827). */
 const askedSwitch = async (w: CaseWorld) => ({ request: await w.freshCharacterSwitch() });
@@ -1524,6 +1530,12 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't move another player's character", 'playerA', chooseGroup, async (w) => ({ character: w.ash, group: null }), false),
   rule("an outsider can't move a character", 'outsider', chooseGroup, async (w) => ({ character: w.wren, group: 1 }), false),
   rule("the GM can move anyone's character", 'gm', chooseGroup, async (w) => ({ character: w.ash, group: await w.party('split') }), true),
+  // Move on in a town (#2245, TWN2): a player moves their own characters, the GM anyone's.
+  rule('a player can move their own character in a town', 'playerA', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['wren']), true),
+  rule("a player can't move another player's character in a town", 'playerA', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['ash']), false),
+  rule("a player can't move another player's character with their own", 'playerA', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['wren', 'ash']), false),
+  rule("an outsider can't move a character in a town", 'outsider', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['wren']), false),
+  rule("the GM can move everyone's characters in a town", 'gm', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['wren', 'ash']), true),
   rule("an outsider can't join up the groups", 'outsider', joinUp, async (w) => ({ campaignId: w.campaignId, together: true, from: await w.party('split'), into: 1 }), false),
   rule('a player can join up the groups while they are together', 'playerB', joinUp, async (w) => ({ campaignId: w.campaignId, together: true, from: await w.party('split'), into: 1 }), true),
   rule('the GM can join up the groups', 'gm', joinUp, async (w) => ({ campaignId: w.campaignId, together: false, from: await w.party('split'), into: 1 }), true),

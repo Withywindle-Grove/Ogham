@@ -925,6 +925,17 @@ beforeAll(async () => {
       must(await world.admin.from('campaigns').update({ settings: { caller: caller!.id } }).eq('id', campaignId).select());
       return { caller: toCharacterRef(caller!), other: toCharacterRef(other!) };
     },
+    async freshInTown() {
+      // #2245: an expedition that ended in a town, whose yard the GM opened the eye of.
+      const { caller, other } = await this.freshCaller();
+      const { campaignId } = caller;
+      const yard = { name: 'The Tar Yard', kind: 'other', shown: true, open: true };
+      const market = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', safety: 'safe', town: { yard } }).select('id').single()).id as string;
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+      must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: market }).select('id'));
+      must(await world.admin.from('expeditions').update({ ended_at: 0 }).eq('id', trip).select('id'));
+      return { campaignId, wren: caller, ash: other };
+    },
     async freshSceneVote(over) {
       // #1660: written as a call would leave it, with its time already over when asked, so no case waits.
       const { caller } = await this.freshCaller();
