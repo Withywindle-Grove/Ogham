@@ -903,7 +903,7 @@ export function PartyGroups({
         units={units}
         now={now}
         sun={setting ? sunToday(setting, settings?.calendarStart, now, units) : null}
-        rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all }) })}
+        rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries }) })}
         mapGrids={dungeon?.levels.map((l) => l.level.gridId)}
         lineAbove={errorLine}
       >
