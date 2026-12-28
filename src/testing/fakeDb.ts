@@ -7732,8 +7732,8 @@ export function createFakeDb(): FakeWorld {
       // Like the database: nobody joins a retired campaign.
       if (tables.campaigns.some((c) => c.id === campaignId && c.retired_at)) return { data: null, error: { message: RETIRED } };
       if (!tables.members.some((m) => m.campaign_id === campaignId && m.user_id === user)) {
+        // The invite still waits (#2378): the next player joins with the same code.
         addMember(campaignId, user, 'player');
-        invite.status = 'accepted';
       }
       return { data: campaignId, error: null };
     },
