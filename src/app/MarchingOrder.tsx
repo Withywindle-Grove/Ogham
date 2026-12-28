@@ -403,7 +403,7 @@ export function MarchingOrder({
                   const hp = marcher && seesHp(marcher) && marcher.hpMax !== null ? { current: marcher.hpCurrent, max: marcher.hpMax, bonus: bonusOf(marcher) } : null;
                   const statuses = statusWordsOf(statusBook, id);
                   const tab = (marcher && openTab?.(marcher)) ?? null;
-                  const facts = `${looks.name}${light ? `, ${light.name} lit, ${light.words}` : dark ? ', no light' : ''}${hp ? `, ${hp.current ?? 'not set'} of ${hp.max} hit points${hp.bonus ? `, and ${hp.bonus} bonus` : ''}` : ''}${statuses ? `, ${statuses}` : ''}`;
+                  const facts = `${looks.name}${light ? `, ${light.name} lit, ${light.words}` : dark ? ', no light' : ''}${hp ? `, ${hp.current ?? 'not set'} of ${hp.max} hit points${hp.bonus ? `, and ${hp.bonus} temporary` : ''}` : ''}${statuses ? `, ${statuses}` : ''}`;
                   return (
                     <PartyCircle
                       db={db}

@@ -185,6 +185,15 @@
   max-width: none;
 }
 
+/* The line of the temporary hit points (#2380): its small name at the left, − N + at the right end of the box above. */
+.hp__temporary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-block: var(--space-2);
+}
+
 @media (min-width: 700px) {
   /* Centred on the tab (fb7-5), it keeps this width: no 440 px least (`.dialog--centred`, Dialog.css). */
   .dialog:has(> .hp__keypad--fit) {

@@ -5,7 +5,7 @@
 //      that always holds; one with a `when` the app holds at times, shown on the Armour class tile; one about armour.
 //   3. A save bonus names its saves by the setting's names: every save, one save, a condition shown on its tile.
 //   4. An experience bonus is written "+10%" (C1), and a bonus to retainers' loyalty is said (pp-23, until M9).
-//   5. Bonus hit points by level name the row for the character's level ("2d4, until you rest"); none reached, none
+//   5. Temporary hit points by level name the row for the character's level ("2d4, until you rest"); none reached, none
 //      said; a plain grant and a formula of the level are said too.
 // Every name and number is invented (hard rule 2).
 import { describe, expect, it } from 'vitest';
@@ -50,17 +50,17 @@ describe('the Counts line', () => {
   });
 
   // Purpose 5: 64-A6.
-  it('names the bonus hit points for the character’s level', () => {
-    expect(countsSentences({ acBonus: 1, grantsTempHp: byLevel }, ctx)).toEqual(['+1 to armour class.', 'Bonus hit points at your level (5): 2d4, until you rest.']);
-    expect(countsSentences({ grantsTempHp: byLevel }, { level: 12 })).toEqual(['Bonus hit points at your level (12): 3d4, until you rest.']);
+  it('names the temporary hit points for the character’s level', () => {
+    expect(countsSentences({ acBonus: 1, grantsTempHp: byLevel }, ctx)).toEqual(['+1 to armour class.', 'Temporary hit points at your level (5): 2d4, until you rest.']);
+    expect(countsSentences({ grantsTempHp: byLevel }, { level: 12 })).toEqual(['Temporary hit points at your level (12): 3d4, until you rest.']);
     expect(countsSentences({ grantsTempHp: { byLevel: [{ level: 3, dice: '1d6' }], duration: 'until rest' } }, { level: 2 })).toEqual([]);
-    expect(countsSentences({ grantsTempHp: { dice: '1d6', duration: '6 turns' } }, ctx)).toEqual(['Bonus hit points: 1d6, for 6 turns.']);
-    expect(countsSentences({ grantsTempHp: { formula: 'level', duration: 'until the next rest' } }, ctx)).toEqual(['Bonus hit points: 5, until you rest.']);
+    expect(countsSentences({ grantsTempHp: { dice: '1d6', duration: '6 turns' } }, ctx)).toEqual(['Temporary hit points: 1d6, for 6 turns.']);
+    expect(countsSentences({ grantsTempHp: { formula: 'level', duration: 'until the next rest' } }, ctx)).toEqual(['Temporary hit points: 5, until you rest.']);
     expect(countsSentences({ grantsTempHp: 3 }, ctx)).toEqual([]);
   });
 });
 
-describe('a grant’s bonus hit points at a level (ZS-T11)', () => {
+describe('a grant’s temporary hit points at a level (ZS-T11)', () => {
   // Purpose 5: the row with the highest level reached, whatever the pack's order.
   it('takes the highest row reached, in any order', () => {
     expect(tempHpAtLevel({ byLevel: [{ level: 5, dice: '2d4' }, { level: 1, dice: '1d4' }], duration: '1 turn' }, 4)).toEqual({ amount: '1d4', duration: '1 turn', byLevel: true });

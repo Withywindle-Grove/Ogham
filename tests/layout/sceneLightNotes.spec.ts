@@ -236,7 +236,7 @@ for (const size of [
         const name = (await card.getByRole('heading').first().boundingBox())!;
         const close = (await card.getByRole('button', { name: 'Close' }).boundingBox())!;
         expect(name.x + name.width <= close.x + 1 || name.y >= close.y + close.height - 1).toBe(true);
-        await expect(card).toContainText('999 bonus');
+        await expect(card).toContainText('999 temporary');
         await shot(page, 'summary-long');
         await clean(page);
       });

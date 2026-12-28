@@ -177,7 +177,7 @@ No command exists for these yet.
 | Mark a character dead (`character.die`, #1828, ptb-16; the GM's **Dies** on the Down ring's pop-up, #1841; `public.character_dies`): an approved character that is not archived; its things and coin go to the Party stash in the same change (#1870); one Undo, the GM's, which can't be undone itself; everyone reads the line | ✅ | — (not even their own) | — | — |
 | Death panel: Dies, Not yet (fiat) | ✅ | — | — | — (only the GM marks a character dead: the row above) |
 | Death panel: Helped, and Healed or Stabilised where the setting defines them | ✅ | ✅ | — | ✅ any player (each tap logged; Undo) |
-| Add bonus HP… by hand (character's ⋯) | ✅ | ✅ own (a hireling: the employer) | — | — (logged; Undo; a trait's bonus HP is built: `character.grantBonusHp`) |
+| Add temporary hit points by hand (+ at the most, or the Hit points pop-up; #2380) | ✅ | ✅ own (a hireling: the employer, not built) | — | — (logged; Undo; `character.setHp`; a trait's: `character.grantBonusHp`) |
 | Take an item from another player's character's pack, Down or dead too (pkb-28; Down or dead, above) | ✅ | — | — | — |
 | Read a thing's own table to draw from it: its rows by name, and one row's words at a time (`refs.tableId`, only `treasure.itemUse`; 07) | ✅ all of it | ✅ on their own character, once its true name is known; never a part marked for the GM | — | — |
 | Propose / resolve downtime activities | ✅ / ✅ | ✅ own / — | — | — |
