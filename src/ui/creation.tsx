@@ -2161,7 +2161,7 @@ function scrollUnder(target: Element | null | undefined, strip: HTMLElement | nu
 
 /**
  * The long variant's body, shared by every table sheet (m5b-long-tables; mockup creation/final/13, B with C's field;
- * Design's rounds 2 and 3 on #571, 2026-11-09). A sticky strip at the top of the scroll, one line each: the typed roll
+ * Design's rounds 2 and 3 on #571, 2026-11-09). A sticky strip at the top of the scroll, one row where its parts fit, else a row each: the typed roll
  * ("What you rolled", a box two taps wide and **Show**; any table with a die) and the range bar (`ButtonRow`, one
  * line that scrolls sideways; 50 rows or more; a tap scrolls to the band, hiding nothing). Under the strip, only when
  * needed, the problem line ("Whole numbers only.", "No row has 140."). Then the rows: the one the shown number lands

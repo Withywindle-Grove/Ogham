@@ -1619,15 +1619,16 @@ body:has(.creation-step__bar--app) .top-row {
 }
 
 /* The long variant's strip (m5b-long-tables; mockup creation/final/13, B with C's field; #571 rounds 2 and 3): the
-   typed roll over the range bar, one line each, staying at the top of the scroll on the sheet's own colour so the rows
-   pass under it. In a sheet its padding is taken back (the sticky edge is inside it), so the strip sits at the sheet's
+   typed roll, then the range bar beside it in the same row (Francis, 2026-12-28), or on the next one where the two don't
+   fit (a phone, many ranges); it stays at the top of the scroll on the sheet's own colour so the rows pass under it. In a sheet its padding is taken back (the sticky edge is inside it), so the strip sits at the sheet's
    top edge and its own padding keeps the gap. */
 .table-sheet__bar {
   position: sticky;
   top: 0;
   z-index: 1;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--gap);
   padding-block: var(--space-2);
   background: var(--popup);
@@ -1652,6 +1653,12 @@ body:has(.creation-step__bar--app) .top-row {
 
 .table-sheet__bar > * {
   margin: 0;
+  min-inline-size: 0;
+}
+
+/* The ranges take what the row has left: the rest of the typed roll's row, or a row of their own. */
+.table-sheet__bar > .button-row {
+  flex: 1 1 auto;
 }
 
 /* The typed roll (round 3): "What you rolled", a box two taps wide (88 px, from the tap token) and Show, one line. */

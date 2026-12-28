@@ -197,8 +197,8 @@ export function stackFeet(card: HTMLElement): void {
 
 /**
  * Keeps every foot in this card at the size its words fit (prt-6): on open, on a resize, when a
- * button comes or goes or its words change (a foot's buttons can change without the card changing size), and once
- * more when the webfonts have loaded (they change the buttons' widths).
+ * button comes or goes or its words change (a foot's buttons can change without the card changing size), and
+ * after each load of a webfont (it changes the buttons' widths).
  */
 function useStackedFeet(card: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
@@ -232,7 +232,8 @@ function overflows(card: HTMLElement): boolean {
 /**
  * Pop-ups fit the screen (FX2-7): keeps the card's `--dialog-head-block` at its head's height (a strip that sticks in
  * the card, the long table's, sticks under the head, which stays in view), and says whether its words are longer than
- * it (the foot then takes its rule, `.dialog--overflows`). Measured on open, on a resize and when its content changes.
+ * it (the foot then takes its rule, `.dialog--overflows`). Measured on open, on a resize, when its content changes and
+ * after each load of a webfont.
  */
 function useFit(card: RefObject<HTMLElement | null>): boolean {
   const [long, setLong] = useState(false);
