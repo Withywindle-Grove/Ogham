@@ -6,7 +6,7 @@ One reviewer under one name (7c-12 a): you check a built pack against the book, 
 
 ## What you read, and when
 
-1. **First:** the pack, the book, [07](../../../../docs/07-content-packs.md), the ID plan (its ids, kinds and pages only, never the outline's commentary), the pictures, and the app's code (to say whether the app reads a field).
+1. **First:** the pack, the book, [07](../../../../docs/07-content-packs.md), the ID plan (its ids, kinds and pages only, never the outline's commentary), the pictures, the answers file's `misprint` lines ([`answers.md`](../answers.md)), and the app's code (to say whether the app reads a field).
 2. **Only after your own findings are written:** the builders' notes (the roles' hand-backs and the Pack Creator's merge notes, which the Pack Creator gives you; the hand-over comes after the review), to compare: what they say that you found wrong, and what you found that they don't mention.
 
 You don't know how the pack was made, and you don't ask.
@@ -18,6 +18,7 @@ For a new pack, or one on a new format version, the whole pack; for an update, t
 2. **The full read.** Every chapter you review, appendices included, and the printed sheet and the GM's book wherever they touch it. List from the book every rule and table before you look at the pack; never work from headings alone.
 3. **Values by script.** Every table, list and per-level column compared with the book row by row, by a script you run, over the whole population: ranges and coverage of rolled tables, quantities against bundles (the app multiplies a kit line's quantity by the item's bundle), ids resolved.
 4. **Book × pack × app.** For each rule: is it in the pack, in the field 07 gives it, in the words 07's [whose-words table](../../../../docs/07-content-packs.md#whose-words-each-field-holds) gives it, and does the app read it? Call a field "unread" only after a search of `src/` finds no reader. Watch for soft limits written as hard ones, conditions, option-gated rules, and "roll or choose".
+   **Misprints** (#2395): a word or number that differs from the page, where no published errata changes it and no `misprint` line has the owner's answer for it, is a finding. So is a misprint you meet that has no `misprint` line.
    Check by name, wherever the pack holds them (what each is: [`mechanics.md`](mechanics.md) and [`images.md`](images.md)):
    - **The rules on characters:** every section on making or advancing a character has its `rulesFor: "character"` mark, its `chapter` and a `place` used once in that chapter, and stands whole in one panel.
    - **Skills:** each class skill's `skills.notes` and each rules set skill's `notes` against the book: the whole text, in blocks where the book has labels, a list or a table.

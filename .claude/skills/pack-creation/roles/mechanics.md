@@ -77,4 +77,4 @@ Build each from the book, in every setting that has the rule; the shapes are 07'
 
 ## Hand back
 
-Your piece, its counts per kind, the pages partly built or skipped (with why), the ids you propose, the doubts asked and the entries built on a suggestion (each with its page), and the conversion lines.
+Your piece, its counts per kind, the pages partly built or skipped (with why), the ids you propose, the doubts asked and the entries built on a suggestion (each with its page), the misprints ([`SKILL.md`](../SKILL.md), §5), and the conversion lines.
