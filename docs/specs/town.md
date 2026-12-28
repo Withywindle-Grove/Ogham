@@ -152,9 +152,9 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 | `arrival` | a settlement | a picture with no numbers |
 | `fullDayRest` | the setting | what a full day of rest gives, as a number or a die, and the rule's words. Absent: there is no full day to choose |
 | `group` | a full tile's entry | the entry is a group: a gang, a guild, a society |
-| `dawn`, `dusk` hours | the setting | read from the parts of the day the paused branch reads; else from the setting's daylight; else 06:00 and 18:00 |
+| `dawn`, `dusk` hours | the setting | the GM's own hours, if set; else the start of the pack's part of the day; else 06:00 and 18:00 (twn-53). Not from the setting's daylight |
 
-- `coinChanging`, `lodging.pay`, a stored place's `fee` with `freeAfter`, and a check's table are read as the paused branch reads them, with two repairs. `freeAfter` takes a unit (a month), not only days. `onlyWhen: "active"` means that a character is away from their lodgings.
+- `coinChanging`, `lodging.pay`, a stored place's `fee` with `freeAfter`, and a check's table are read as the paused branch reads them, with two repairs. `freeAfter` takes a unit (a month), not only days. `onlyWhen: "active"` is the GM's to judge: the app reminds, and works nothing out (twn-54).
 - A field that is absent never breaks the page. A merchant with no `trades` shows its stock lines as one trade, "Goods". An inn with no `quality` shows the rooms and prices written on it; with none of those, it has no Lodgings and food tile. A price with no coin the setting names shows Ask.
 - 11, G-340 (a shop's own terms) is closed by `prices` and `trades`. G-341 (a price at a place with no shop) is closed by a service line on any place in a settlement. G-248 goes: nothing reads a chance by size.
 
@@ -183,19 +183,20 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 
 ### TWN4: what is open to players (MT2)
 
-- An eye has one state for the whole campaign: open or shut. What it opens is read by the characters who are at that place, now or later (ours; it follows the Scene's rule that a group reads the place where it is).
+- An eye has one state for the whole campaign: open or shut. What it opens is read by the characters who are at that place, now or later (twn-55).
 - What a character read at a place stays in What we know after it leaves, as in the Scene.
 - **The key's eye** names every place in the key (r2). A place that the pack marks hidden stays out of the key until its own eye is opened.
 - **The eye on a row of Shops, Services or Places** names that place and puts it in that list. A shut row takes it out of the list. If the key is open, the name still stands in the key.
 - Lodgings and food has no eye. It is open to each character at the inn. A drink or a dish the book marks as special has its own eye, shut at the start.
-- A common shop or service starts open, for it is in no book entry and gives nothing away (ours; M87 draws it open).
+- A common shop or service starts open, for it is in no book entry and gives nothing away (twn-55; M87).
 - An eye writes a log line that only the GM reads, with Undo.
 - The town's places move to this from the older stores (`places.town`, and the pieces' shows). A place that the GM had shown stays shown. Nothing that was hidden opens.
 
 ### TWN5: the big map and Places
 
 - The map with its key beside it (M54, M55, M64): numbers, names, circles, the selected row and its ring on the map, Start expedition, and Move on at the right. The selected look comes from the tokens.
-- Tap a number on the map, or its row in the key. Move on with nothing picked says "Pick a place first."
+- **A player** taps a number on the map, or its row in the key, then Move on. Move on with nothing picked says "Pick a place first."
+- **The GM's tap** on a place opens its page, and moves nobody (twn-57). How the GM then brings characters there needs a picture: M54 has Move on on the map.
 - **A player, with the map shut:** the Map tile becomes the Places tile, with the places named to that player (ours). **The map open, the key shut:** the picture is there; only named places have a row and can be picked. A tap on another number says "You don't know this place yet."
 - **No map in the pack:** the Places tile for everybody (M106 to M108). The GM's rows have an eye.
 - A map with a second, blank picture for players follows the Scene's rule (sfm-2). In a town the players' map keeps its numbers (tsn-6).
@@ -215,8 +216,8 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - **The lists** (M85 to M87): the named places first, by number, then the common ones. A named row has Move on, which moves the reader's own character. For the GM it moves the circles picked on the map, else all (as twn-11). A common row opens its pop-up at once, from any place in the town.
 - **A shop** (M44, M81): the picture or an icon, the merchant, who is here, the shown words, the makes, the table, Sell, Ask for another item, the purse, Leave. Leave and ✕ both close the pop-up. The make that is picked has the selected fill. M44 to M48 draw it black, before r75; r75 wins, as M81 shows.
 - "Who is here" names only characters at that place.
-- **Stock** has two states, in or out. The GM's switch sets it. It starts from the merchant's usual stock; for a common shop, everything it sells is in stock. An item with only a chance in the book starts out, and the GM reads the chance in the item's details (ours). The day's stock of today (in, out, undecided) is not carried over.
-- **A price** is the book's price, times the make, times the town's rule. It is worked out in whole smallest coins and rounded up. The GM's own price for an item at a shop wins, until the GM clears it. The database works out the price; the device only shows it.
+- **Stock** has two states, in or out. The GM's switch sets it. It starts from the merchant's usual stock; for a common shop, everything that a town of its size can sell is in stock. Goods with no word on stock are in, if the town can sell them. An item with a chance in the book starts out, and the GM reads the chance in the item's details (twn-45). The day's stock of today (in, out, undecided) is not carried over.
+- **A price** is the book's price, times the make, times the town's rule. The rule changes only the kinds of goods that the pack names, never a service, a room or a meal (twn-46). It is worked out in whole smallest coins and rounded up. The GM's own price for an item at a shop wins, until the GM clears it. The database works out the price; the device only shows it.
 - If the price or the stock changed while the pop-up was open, the purchase is refused, and the pop-up shows the new price, or Ask where the item is now out of stock. Nothing is taken. The words never say that somebody else bought it: a purchase does not change the stock, and L8 forbids it. The words are "This is out of stock now. You paid nothing." (M123).
 - **The GM's shop** is M50: the eye of the shop, the eye of the make, the stock switches, the prices as buttons, who ordered, "Buys used items" with its share, Add an item. Add an item opens the Pack tab's list and its custom item form.
 
@@ -231,7 +232,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - **Sell** (M49) lists the character's own things. A thing with a price has "You get" and Sell; the shop's share is rounded down. A thing with a condition, with no price, not of the shop's trade, or whose share is less than one smallest coin has Ask. A thing with hidden facts sells as what the player sees it as; it always has Ask, and its row looks like any other row with Ask.
 - **Ask**, on a row that is out of stock, and **Ask for another item**, in words (up to 500 characters), send a request. The GM gets a notice tile, never a pop-up. The GM's answer is M43 for a listed item and M52 for a written one: a price; Now, or Later with a number of days; Offer or Not available.
 - **The player's answer** (M45): Leave it, or Order. An order takes no coin. An offer that is ready Now puts Buy in the row (ours).
-- **An order** stands first in the shop's list, for its owner and the GM only: "Ready day 21", then Buy from that day on. Cancel order stands in its details until it is paid. An order has no end day (ours).
+- **An order** stands first in the shop's list, for its owner and the GM only: "Ready day 21", then Buy from that day on. Cancel order stands in its details until it is paid. A finished order waits until it is collected (twn-61).
 - An offer to buy the player's thing works the same way: the GM names a price, and the player takes it or keeps the thing.
 - A sale pays its coins in the same request. This closes #1642.
 - The built steps "Buy it, then Spend N", the three-way stock toggle on the GM's card, and the app's own answer to an ask leave (tn-1, tn-4, tn-7, tn-8).
@@ -247,25 +248,25 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 ### TWN10: the money changer (MT6)
 
 - One pop-up, two tabs (M79, M80). Change coins is there only where the setting says yes (ts-58). Stored coins is there only where the setting has a stored place. With neither, there is no money changer row.
-- **Change:** a number, a coin, the coin to change into; then "You give", "The fee" and "You get". What does not divide comes back in the next smaller coins. The fee is rounded up, and is at least 1 smallest coin (ts-60).
-- **Stored:** the sum for each coin, the day of the first deposit still there, the fee to take it out now, and the day from which there is no fee. Each deposit keeps its own day for the fee, and the oldest coins leave first (twn-42). The fee is due at the withdrawal, on those of the coins taken out that are not free yet (ours; the book does not say it).
+- **Change:** a number, a coin, the coin to change into; then "You give", "The fee" and "You get". What does not divide comes back in the next smaller coins. The fee is rounded up, and is at least 1 smallest coin (ts-60). Where the pack gives no fee, the GM can type one; it starts at 0, and at 0 nothing is taken (twn-50).
+- **Stored:** the sum for each coin, the day of the first deposit still there, the fee to take it out now, and the day from which there is no fee. Each deposit keeps its own day for the fee, and the oldest coins leave first (twn-42). The fee is due at the withdrawal, on those of the coins taken out that are not free yet. The app fills in the sum and the GM confirms it; the coins move at that tap (twn-49).
 - **Deposit** (M135) starts at 0 and has no fee. **Withdraw** (M136) starts at all of that coin; the fee line shows only while a fee is due. One kind of coin for each tap. More than there is: "You have 64gp.", and no coin moves. The rate and the time come from the pack.
 - Stored coins belong to one character, in one town. They carry no weight and do not count in the purse.
 
 ### TWN11: lodgings and food, and the dawn (MT7)
 
 - The pop-up is M90 for a player and M91 for the GM, who has no buttons in it but the eyes. Food and more is bought with a count, as in a shop, with the price in the button (twn-44, ours). A room keeps its price a night and the word Take. It is paid and goes in the log; it puts nothing in the pack.
-- **Take** picks a room. Pay by the day, in advance with a number of nights, or afterwards; only the ways the setting allows are shown.
+- **Take** picks a room. Pay by the day, in advance with a number of nights, or afterwards; only the ways the setting allows are shown. With none given, the room is paid each night (twn-47).
 - **By the day:** the app takes one day's price at each dawn that the character is in the town. **In advance:** the sum goes at once, with Undo. **Afterwards:** the nights are counted, and paid at Start expedition (M95).
 - **Share** (M93): circles, up to the room's beds. Those who share read "Paid by Wenna" and "Staying" (M92), and can leave the room.
 - **A room not paid** (M96): at dawn, with too little coin, the player and the GM get a notice. At dusk, if it is still not paid, the room is lost, and both read one log line. Those who share it lose it too.
 - **Rest here** is the character's own rest (scn-8). The player starts it, with no approval by the GM, and it moves no clock. It offers "Until morning" (M125) and, where the pack has `fullDayRest`, "A full day" (M124). The sheet shows the day it ends.
-- **A full day** runs from waking to waking (ts-62): a day of rest, a full sleep, healed at dawn. Started at dusk, it is sleep, a day, sleep. Started at another hour, it ends at the first dawn after one whole day of rest and one sleep (ours).
-- **Only the GM ends it early** (twn-37), by a tap on the character's circle (M129). Nothing the player does ends it: not Move on, not a shop, not a service. A resting character walks about the town and still heals at dawn (M127); the map gives no warning. The tile (M126) says how long the rest lasts and has no button to stop. A wrong tap on Rest here has Undo, as everywhere. A character who leaves the town with an expedition no longer rests (ours). A rest that ended early gives nothing for the day; each night slept still counts.
+- **A full day** runs from waking to waking (ts-62): a day of rest, a full sleep, healed at dawn. Started at dusk, it is sleep, a day, sleep. Started at another hour, the app fills in the first dawn after one whole day of rest and one sleep. The GM can change the end (twn-52).
+- **Only the GM ends it early** (twn-37), by a tap on the character's circle (M129). Nothing the player does ends it: not Move on, not a shop, not a service. A resting character walks about the town and still heals at dawn (M127); the map gives no warning. The tile (M126) says how long the rest lasts and has no button to stop. A wrong tap on Rest here has Undo, as everywhere. A character who leaves the town with an expedition no longer rests. A rest that ended early gives nothing for the unfinished day; finished days and each night slept still count (twn-63).
 - **Healing is the pack's rule (ts-61). The app holds no number of its own, and no rule such as "a night alone heals nothing".** A night gives the `onGoodRest` of the room, else of the way of living, else of `settlement.overnight`, else of the sleep step (sf-2: the most specific wins; `[]` gives nothing). A full day adds `fullDayRest`. Both count (twn-38).
 - **At dawn** a tile (M128) shows what the night gave, and the day's die to enter where there is one. The table rolls it. One tap heals, with Undo, never above the maximum. At full hit points there is no roll and no button. After "Until morning" it shows the night's row only.
-- A night in a town also gives back spells as SB26's good night does (ours). M128 draws no line for it.
-- **Leaving** (M94, M95): each character that goes and has a room by the day keeps it for some nights, or gives it up. The question goes to its player. Start expedition does not wait: with no answer the room is given up (ours).
+- A night in a town gives no spells back by itself. A caster's player gets "Prepare spells", as after a camp (twn-51). M128 draws no line for it: it needs a picture.
+- **Leaving** (M94, M95): each character that goes and has a room by the day keeps it for some nights, or gives it up. The question goes to its player. Start expedition does not wait. With no answer the GM is asked, and until then the room is neither given up nor paid (twn-48; the second half is ours).
 - **The dawn** works in this order for each character in a town: count the night; end a room whose nights in advance are used; take the room's price, or the lifestyle's; send the notice if there is too little coin. A step over several days does this for each dawn, and for each dusk, in order. It is part of the clock's own change. One Undo, or a roll back, puts back the coins, the rooms and the notices with the time.
 
 ### TWN12: lifestyle (MT7)
@@ -273,13 +274,12 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - The campaign's option decides if the row is there for players. The GM's switch on the pop-up (M100, M101) and the option in the setting rules are one setting.
 - A player picks one of four (M99); the pick stands until it is changed. The price is taken at each dawn in a town, in place of a room by the day. With too little coin, the notice of a room not paid is used.
 - The GM sees by circles who lives how. A player sees only their own pick.
-- **Rooms while the rule is on** (twn-35): a character with a lifestyle takes a room of that quality, or a poorer one, for nothing. A better room costs its own price, on top of the lifestyle's. So the app still knows where they sleep. A character with no lifestyle picked pays for a room as usual (ours).
+- **Rooms while the rule is on** (twn-35): a character with a lifestyle takes a room of that quality, or a poorer one, for nothing. A better room costs its own price, on top of the lifestyle's. So the app still knows where they sleep. A character with no lifestyle picked pays for the room each night (twn-62).
 
 ### TWN13: time and encounters (MT8)
 
 - **Advance time** (M75) is the Scene's pop-up with a top row: Midday, Dusk, Midnight, Dawn, the next one first. The button names the choice ("Advance to dusk"). A choice in the top row clears the number, and the other way round. It uses the Scene's own advance and its roll back.
-- **Away from their lodgings:** a character with a room is in when its place is that inn. A character with no room is out. A character that rests with Rest here is in.
-- The Encounter tile glows for the pack's day check from dawn, and for its night check from dusk, once each, if one character or more is out, and if Encounter checks is on. The glow ends when the GM rolls, or when the check's part of the day ends.
+- The Encounter tile glows as often as the pack's own checks say, if Encounter checks is on: for a day check from dawn, for a night check from dusk, and once a day from dawn where the pack makes no difference. The app does not work out who is away from their lodgings: the GM decides who is active (twn-54). The glow ends when the GM rolls, or when the check's part of the day ends.
 - **The Encounter pop-up** (M76) lists the day table, the night table, Start an encounter, and the switch Encounter checks. The switch is the Scene's Encounters switch, set for this town.
 - The two switches "Out and about today" and "Active tonight" are replaced by this.
 - **Who** (scn-10): before the run, the GM taps the circles of those who are in it. Those at the GM's page's place are picked at the start (ours). Only they get the encounter's screens. One function says who is in an encounter; the run, the panel, Resolve and the players' read ask it. The Who step is M130. It does not ask where. Next with nobody ticked says "Pick who is in it."
@@ -303,7 +303,7 @@ The database decides; the screen never filters (hard rule 5). Each row is one re
 | L1 | At the place of their own character: its open paragraphs, people, groups and rules, by the names for players | That more exists: no count, no gap, no id, no "hidden" mark | Two shut paragraphs, one open: the read has one, and no number tells of the others |
 | L2 | The names and numbers of named places | A place that is not named: not in the map's list, Places, Shops, Services, the trail, a search, the log or an error | A hidden shop and a hidden service: no read of any kind holds a name, an id or a number of theirs |
 | L3 | Where each other character in the town is, if that place is named to them; else only that the character is in the town | The name or the number of a place that is not named, through a circle | The GM moves Briar to a hidden place: Wenna's read says "in Mossford" and no more |
-| L4 | The map's picture when its eye is open; the key when its own eye is open | The picture's file or link while the eye is shut. A labelled map where a blank one exists | The map shut: no link, no size, no file name. Shut again: the old link no longer opens |
+| L4 | The map's picture when its eye is open; the key when its own eye is open | The picture's file or link while the eye is shut. A labelled map where a blank one exists | The map shut: no link, no size, no file name. Shut again: no new link. A link already given may open the picture for up to an hour (twn-56) |
 | L5 | "You know of no shops here." | If there are none, or if they are hidden | A town with none and a town with a hidden one give the same answer, byte for byte |
 | L6 | A shop that is open to them: its open makes, items, stock as in or out, prices | A hidden make; the chance; the share before Sell; "the GM changed this" | A hidden make: no chip, item, price or order names it, for a player at the counter |
 | L7 | An item's details, as the pack shows it to players | A magic or cursed item's own facts and true name | An unidentified ring in Sell, in "which item" and among the items left behind: only its face |
@@ -422,7 +422,7 @@ The four seams are those of the older spec, which Francis agreed on 2026-12-11 (
 
 ### Claude's readings to check
 
-Each is marked "(ours)" above. The ones a table would notice: a shown paragraph is read by those at that place, now or later; common shops are open from the start; Lodgings and food needs no eye; a room with no answer at Start expedition is given up; an order waits for ever; passing through moves the party as one; a night in a town gives back spells.
+Each is marked "(ours)" above. The ones a table would notice: Lodgings and food needs no eye; passing through moves the party as one. The others of the first list are answered (twn-45 to twn-63).
 
 ### Proposal: the 8 joined tickets
 
