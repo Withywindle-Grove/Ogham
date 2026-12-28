@@ -31,6 +31,7 @@ import { checkWords, lineWords, statusWords } from './fakeDb/lineWords.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupVisits } from './fakeDb/groupRecord.ts';
 import { oldPieces, visitReads } from './fakeDb/oldPieces.ts';
+import { townNames } from './fakeDb/townNames.ts';
 import { placeReads, toldPieceKind } from './fakeDb/placeReads.ts';
 import { groupNightRpcs, isNightResult, nightUndoRefusal } from './fakeDb/groupNights.ts';
 import { harmSteps, ruleHitRpcs } from './fakeDb/ruleHits.ts';
@@ -1821,7 +1822,7 @@ export function createFakeDb(): FakeWorld {
     log('place_notes', null, structuredClone(notes), tag);
     return place;
   };
-  const packlessPlace = { pack_id: null, pack_entry_id: null, pack_type: null, pack_parent_id: null, pack_key: null, players_name: '', region_id: null, terrain_id: null, safety: null, town: {}, settlement: null };
+  const packlessPlace = { pack_id: null, pack_entry_id: null, pack_type: null, pack_parent_id: null, pack_key: null, players_name: '', region_id: null, terrain_id: null, safety: null, town: {}, settlement: null, key_shown: false, common_shut: false };
   // A settlement (M8b slice 0, pull request 2): marked by its pack, or (older places) Safe or Hostile by the GM.
   // A `place:<entry id>` entry of a pack town, as public.scene_town reads it (ticket #267; tsn-1, pn-1; #2077): the
   // campaign's own row of the place (live, same pack, one that sits in the town first), else its pack location. The name
@@ -2273,6 +2274,8 @@ export function createFakeDb(): FakeWorld {
   });
   // The old pieces with an eye (#2019).
   const { pieceHasEye, townVisit, readable } = oldPieces(tables, { currentVisit, entryNow: fakeLocationNow });
+  // The names of a town (#2243).
+  const names = townNames(tables, { townVisit, chain: (pack, entryId) => fakeChain(pack, entryId, true), entryNow: fakeLocationNow, nameOf: townPlaceRead, plainText });
   // The last place shown to a group, on the expedition under way (mc-39b).
   const lastShownVisit = (campaign: unknown, group: number): Row | undefined =>
     visitsOf(campaign, group)
@@ -3377,6 +3380,12 @@ export function createFakeDb(): FakeWorld {
           .map(({ key, e, inTown, said }) => ({ group_number: group, place_name: plainText(String(place.players_name || place.name)), entry_key: key, name: said, kind: e.kind ?? '', open: e.open, map_number: inTown.mapNumber }));
       });
       return { data: rows, error: null };
+    },
+    // mirrors: public.town_names_for_players from 20270102000090_town_2243_names.sql
+    town_names_for_players: ({ campaign, as_player }) => {
+      withGroupRows();
+      const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, as_player)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
+      return { data: names.forGroups(campaign, groups), error: null };
     },
     // Piece K1's signal (trk-1), like …_town_rest_k1_scene_town_here.sql: each of the reader's groups in a town shown to
     // them, by its number alone, even with no place in it shown.

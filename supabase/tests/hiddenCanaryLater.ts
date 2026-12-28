@@ -4,6 +4,7 @@
 // 69 to 73, the Magic tab's (PR 2182): a cast and a copy by a player, whose answers could tell what a pack keeps closed,
 // and a spell book's name and a failed spell, which another player never reads. And 74 to 78, the Pack tab's (PR 2193):
 // what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
+// And 79 and 80, the town's (#2243): two places in the market, one hidden, with the key of its map open.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -27,6 +28,7 @@ import { shareMap } from '../../src/modules/expedition/placeMap.ts';
 import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { setCheckInForce, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
 import type { TownPlaceRef } from '../../src/modules/expedition/town.ts';
+import { showTownKey } from '../../src/modules/expedition/townNames.ts';
 import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
@@ -94,6 +96,8 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   76: { what: "an unidentified thing's own quality that is a name alone (PR 2193)", told: [], gm: 'table library_entries, column data' },
   77: { what: "a row that a thing's own table keeps for the GM, asked by its holder (#1871)", told: [], gm: 'function item_table' },
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
+  79: { what: "a hidden place of a town, with its number, while the key of the town's map is open (#2243)", told: [], gm: 'table library_entries, column data' },
+  80: { what: 'the place beside it that the key names (#2243)', told: ['A', 'B'], tells: 'function town_names_for_players', by: ['function town_names_for_players'], gm: 'table library_entries, column data' },
 };
 
 /**
@@ -283,6 +287,13 @@ function laterPack(updated: boolean) {
         { id: 'cn-byre', name: 'The byre', type: 'location', parentId: marsh, gm: { text: { blocks: [{ id: 'cn-hay', p: 'Wet hay.' }] } } },
         { id: 'cn-mere', name: 'The mere', type: 'location' },
         { id: updated ? 'cn-market' : 'cn-old-market', ...(updated ? { replaces: ['cn-old-market'] } : {}), name: 'Stilt Market', type: 'location', encounterCheck: checkEvery(66) },
+        // Two places in the market, once it has its id of now: the key of its map names one, and the pack hides the other.
+        ...(updated
+          ? [
+              { id: `cn-${idMark(79)}`, name: `The ${mark(79)} cellar`, type: 'location', parentId: 'cn-market', key: `9${idMark(79)}`, hidden: true, offers: 'shop' },
+              { id: 'cn-jetty', name: `The ${mark(80)} jetty`, type: 'location', parentId: 'cn-market', key: '2' },
+            ]
+          : []),
         { id: 'cn-tower', name: 'The Heron Tower', type: 'area' },
         { id: 'cn-floor', name: 'Lower floor', type: 'floor', parentId: 'cn-tower', vtt: { file: 'maps/lower.uvtt', gmPicture: { image: LABELS, grid: [0, 0, 100, 100] } } },
         { id: 'cn-hall', name: 'Lower hall', type: 'room', parentId: 'cn-floor' },
@@ -371,6 +382,7 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   };
   await eye(SMITHY, false);
   expect(await eye(INN, true), 'the first place opens the town').toBe(true);
+  await gm(showTownKey, { campaignId, place: (await loadGroupPlaces(db, campaignId, expedition))!.get(1)!.place!, shown: true });
   await sweepHere('the market');
 
   // Back at the hut, and Ash sets off alone there: the new group's rows stand on the old group's visits.

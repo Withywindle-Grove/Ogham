@@ -163,6 +163,13 @@ describe('places in plain words (M5 step 11)', () => {
     expect(sayP(changed('town.openPlace', stall(false, false), stall(false, true)))).toBe('Priya opened The Tinker’s Stall in The Moth Gallery.');
   });
 
+  // Purpose (#2243): the key's eye says which town, and whether it was shown or hidden.
+  it("the key's eye of a town's map says the town and how it was changed", () => {
+    const key = (shown: boolean) => event('town.showKey', { targetTable: 'places', targetId: 'place-gallery', before: { key_shown: !shown }, after: { key_shown: shown } });
+    expect(sayP(key(true))).toBe('Priya showed players the names in the key of The Moth Gallery.');
+    expect(sayP(key(false))).toBe('Priya hid the names in the key of The Moth Gallery from players.');
+  });
+
   // Purpose (piece F, hx-2): Hide all on the town's places is one line that says how many places it hid, and where.
   it("Hide all on a town's places is one line with the count", () => {
     const two = (shown: boolean) => ({ 'service:stall': { name: 'The Tinker’s Stall', kind: 'shop', shown, open: true }, 'place:chapel': { name: 'The Lantern Chapel', kind: 'other', shown, open: true } });

@@ -146,6 +146,7 @@ import { disarmTrap, rearmTrap, springTrap } from '../modules/expedition/trapSta
 import { clearGroupPlan, setGroupPlan } from '../modules/expedition/groupPlans.ts';
 import { sendDoors, sendDoorsOfLevels } from '../modules/expedition/levelDoors.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
+import { showTownKey } from '../modules/expedition/townNames.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
@@ -1989,6 +1990,10 @@ export const permissionCases: PermissionCase[] = [
     const row = await w.freshPlace(true);
     return { campaignId: w.campaignId, place: row.place!, entry: { key: 'lodging:an inn', name: 'An inn', group: 'lodging' as const }, open: false };
   }, false),
+  // The key's eye of a town's map (#2243): the GM's alone.
+  rule("the GM can show players the key of a town's map", 'gm', showTownKey, async (w) => ({ campaignId: w.campaignId, place: (await w.freshPlace()).place!, shown: true }), true),
+  rule("a player can't show the key of a town's map", 'playerA', showTownKey, async (w) => ({ campaignId: w.campaignId, place: (await w.freshPlace(true)).place!, shown: true }), false),
+  rule("someone outside the campaign can't show the key of a town's map", 'outsider', showTownKey, async (w) => ({ campaignId: w.campaignId, place: (await w.freshPlace(true)).place!, shown: true }), false),
   // A place's picture (M5b step 1 follow-up, build order 7): the GM's alone, upload and link.
   rule("the GM can upload a place's picture", 'gm', addPlacePicture, async (w) => {
     const row = await w.freshPlace();
