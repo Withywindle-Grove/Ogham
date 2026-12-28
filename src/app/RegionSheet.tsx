@@ -11,6 +11,7 @@
 // A place entry is the GM's, so this sheet is never a player's (hard rule 5).
 import { useRef, useState, type ReactNode } from 'react';
 import { knowledgeLevels, ruleLevels, type Level } from '../modules/expedition/placeLevels.ts';
+import { blocksUnderName } from '../modules/expedition/placeRules.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
@@ -143,7 +144,7 @@ function RuleLevels({ levels, eyes }: { levels: readonly Level[]; eyes: RegionEy
     <LevelPart key={i} name={level.name}>
       {level.rules.map(({ rule }) => (
         <Piece key={rule.id} heading={rule.name} eye={level.owner && eyes.rule(level.owner, rule)}>
-          {rule.blocks.length > 0 ? <RuleText blocks={rule.blocks} /> : <p className="auth__meta">The pack gives no words for this rule.</p>}
+          {rule.blocks.length > 0 ? <RuleText blocks={blocksUnderName(rule.name, rule.blocks)} /> : <p className="auth__meta">The pack gives no words for this rule.</p>}
         </Piece>
       ))}
     </LevelPart>
