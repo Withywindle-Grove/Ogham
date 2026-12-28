@@ -52,9 +52,20 @@ export const patternOf = (name: string): RegExp =>
 /** Whether these words say a name. */
 export const says = (said: unknown, name: string): boolean => JSON.stringify(masked(said, patternOf(name), '')) !== JSON.stringify(said);
 
-/** private.words_masked: every string of `value` with the name's finds replaced. */
+/**
+ * private.words_masked: every string of `value` with the name's finds replaced. One that holds a mark (#2367) is searched
+ * with each mark's two ends as a word's end, then as plain words; with a find it goes out as plain words.
+ */
+// mirrors: private.words_masked from 20270102000110_text_2367_marks_for_players.sql
 export function masked(value: unknown, pattern: RegExp, face: string): unknown {
-  if (typeof value === 'string') return value.replace(pattern, () => face);
+  if (typeof value === 'string') {
+    if (!value.includes('[[mark:')) return value.replace(pattern, () => face);
+    const ends = value.replace(/\[\[mark:[biu]+\|([^\][|]*)\]\]/g, '\u0003$1\u0003');
+    const once = ends.replace(pattern, () => face);
+    const plain = once.replaceAll('\u0003', '');
+    const twice = plain.replace(pattern, () => face);
+    return once === ends && twice === plain ? value : twice;
+  }
   if (Array.isArray(value)) return value.map((v) => masked(v, pattern, face));
   return isObject(value) ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, masked(v, pattern, face)])) : value;
 }

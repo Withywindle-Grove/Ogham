@@ -34,6 +34,7 @@ These hold for every role that cuts the book into entries ([`places.md`](places.
 - **Shops:** the price is the shop's, not the item's list price ([shops](../../../../docs/07-content-packs.md#6-shops-ruling-6)).
 - **Hidden items:** [Hidden and unidentified items](../../../../docs/07-content-packs.md#hidden-and-unidentified-items).
 - **What a mark hides.** `"gmOnly": true` hides a whole entry only on the six kinds the GM keeps whole: a GM reference panel, a table, a stat block, a treasure type, a person and a shop. On every other kind (a class, a kindred, a patron, a trait list, a condition, an item) it hides nothing: write `gmOnly` as a list of the field names to keep from players. On one entry of a trait list no mark hides anything; only the list's own does. Two marks inside an entry are a plain `true` and never a list: a section of a rules set (`"gmOnly": true` on the section, or its name in the rules set's own list) and one rule of a place's `rules`. After the merge, read `pack:check` for "nothing is hidden" and "hides nothing" ([Who sees what](../../../../docs/07-content-packs.md#who-sees-what)).
+- **Nothing the book does not give** (#2410): when a roll falls due (every turn, on entering, once only), its chance, how long a thing lasts and every other number come from the book's words. Where the book gives none, write none and list the gap ([`SKILL.md`](../SKILL.md), §5).
 - A reading doubt: build it on your suggestion and list it in your hand-back (the entry's id, its page, the question and your suggestion) for the section's batch ([`SKILL.md`](../SKILL.md), §5).
 - **A setting's conversion targets:** as you read each rules area, hand the Pack Creator one line for the answers file's conversion section ([`answers.md`](../answers.md)).
 
@@ -77,4 +78,4 @@ Build each from the book, in every setting that has the rule; the shapes are 07'
 
 ## Hand back
 
-Your piece, its counts per kind, the pages partly built or skipped (with why), the ids you propose, the doubts asked and the entries built on a suggestion (each with its page), and the conversion lines.
+Your piece, its counts per kind, the pages partly built or skipped (with why), the ids you propose, the doubts asked and the entries built on a suggestion (each with its page), the misprints and the gaps ([`SKILL.md`](../SKILL.md), §5), and the conversion lines.
