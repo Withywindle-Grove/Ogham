@@ -2,6 +2,7 @@
 // Invented rules only.
 import { describe, expect, it } from 'vitest';
 import { entryOf, inTownOrder, leftoversOf, packTownPlaces, playerWords, rateWords, readTown, readTownState, shownOf, shownWords, thingsToDoOf, townOverview, townPlaceName, townPlacesOf, withEntry } from './town.ts';
+import { mapKeyOf, readFreeAfter, readStoredPlaces } from './townFields.ts';
 
 const base = {
   settlement: {
@@ -39,6 +40,92 @@ describe('what the setting says about towns (readTown)', () => {
     expect(rateWords('a song', '')).toBe('a song');
     expect(rateWords(3, 'per week')).toBe('3 per week');
     expect(rateWords(null, 'night')).toBe('');
+  });
+});
+
+describe("a service's sizes and fee, a stored place and a map's key (#2241)", () => {
+  // Purpose: a service reads its settlement sizes and its fee as a share; a service without them reads as before.
+  it("reads a service's sizes and fee, and leaves them out when absent", () => {
+    const set = {
+      settlement: {
+        services: [
+          { id: 'reed-changer', name: 'Reed changer', kind: 'change', sizes: ['Small town', ' ', 'City'], fee: { share: 3, unit: 'percent' } },
+          { id: 'odd-fee', name: 'Odd fee', kind: 'buy', sizes: 'City', fee: { share: 3, unit: 'coins' } },
+        ],
+      },
+    };
+    const [changer, odd] = readTown([set])!.services;
+    expect(changer).toEqual({ id: 'reed-changer', name: 'Reed changer', kind: 'change', rate: null, note: '', sizes: ['Small town', 'City'], fee: { share: 3 } });
+    expect(odd).toEqual({ id: 'odd-fee', name: 'Odd fee', kind: 'buy', rate: null, note: '' });
+    expect(readTown([base])!.services[0]).toEqual({ id: 'buy-gear', name: 'Buy gear', kind: 'buy', rate: null, note: 'Rope, lamps and the like.' });
+  });
+
+  // Purpose: a money changer (kind `change`) is a place to go among the others, never a thing to do or a shop.
+  it('lists a money changer as a place to go', () => {
+    const rules = readTown([{ settlement: { services: [{ id: 'reed-changer', name: 'Reed changer', kind: 'change' }] } }]);
+    expect(townPlacesOf(rules)).toEqual([{ key: 'service:reed-changer', name: 'Reed changer', group: 'other', words: 'Other, changes coins', note: '' }]);
+    expect(thingsToDoOf(rules)).toEqual([]);
+  });
+
+  // Purpose: a stored place reads its fee, an amount or a share; the top pack wins, and one with no name is left out.
+  it('reads stored places across the stack', () => {
+    const low = { downtime: { storedPlaces: [{ name: 'Old vault', kind: 'vault' }] } };
+    const top = {
+      downtime: {
+        storedPlaces: [
+          { name: 'Heron strongbox', kind: 'safe', fee: { share: 2, unit: 'percent' } },
+          { name: 'Eel cellar', kind: 'cellar', fee: { sp: 5 } },
+          { name: 'Plain shelf', kind: 'shelf', fee: { share: 1 } },
+          { name: 'Odd shelf', kind: 'shelf', fee: { share: -1 }, freeAfter: 3 },
+          { name: 'Bare hut', kind: 'hut' },
+          { kind: 'no name' },
+        ],
+      },
+    };
+    expect(readStoredPlaces([low])).toEqual([{ name: 'Old vault', kind: 'vault' }]);
+    expect(readStoredPlaces([low, top])).toEqual([
+      { name: 'Heron strongbox', kind: 'safe', fee: { share: 2 } },
+      { name: 'Eel cellar', kind: 'cellar', fee: { amount: '5 sp' } },
+      { name: 'Plain shelf', kind: 'shelf', fee: { share: 1 } },
+      { name: 'Odd shelf', kind: 'shelf' },
+      { name: 'Bare hut', kind: 'hut' },
+    ]);
+    expect(readStoredPlaces([{ exploration: {} }])).toEqual([]);
+  });
+
+  // Purpose: the time past which storing is free is days, or an amount with a unit; it is read in the fee or beside it,
+  // for a share and for an amount, and never counts as a coin of the fee.
+  it('reads freeAfter with its unit, in the fee or beside it', () => {
+    const month = { amount: 1, unit: 'month' };
+    const read = (place: Record<string, unknown>) => readStoredPlaces([{ downtime: { storedPlaces: [{ name: 'Vault', kind: 'safe', ...place }] } }])[0];
+    expect(read({ fee: { share: 2, unit: 'percent', freeAfter: 30 } })).toEqual({ name: 'Vault', kind: 'safe', fee: { share: 2 }, freeAfter: { amount: 30, unit: 'day' } });
+    expect(read({ fee: { share: 2, unit: 'percent' }, freeAfter: month })).toEqual({ name: 'Vault', kind: 'safe', fee: { share: 2 }, freeAfter: month });
+    expect(read({ fee: { sp: 5, freeAfter: 30 } })).toEqual({ name: 'Vault', kind: 'safe', fee: { amount: '5 sp' }, freeAfter: { amount: 30, unit: 'day' } });
+    expect(read({ fee: '1 gp', freeAfter: { amount: 2, unit: 'Weeks' } })?.freeAfter).toEqual({ amount: 2, unit: 'week' });
+  });
+
+  // Purpose: a freeAfter the app can't count is left out, never guessed.
+  it('leaves out a freeAfter it cannot count', () => {
+    const bad = [-1, 1.5, '30', null, {}, { amount: 1 }, { amount: 1, unit: 'tide' }, { amount: -1, unit: 'month' }];
+    expect(bad.map(readFreeAfter)).toEqual(bad.map(() => null));
+    expect(readFreeAfter(0)).toEqual({ amount: 0, unit: 'day' });
+  });
+
+  // Purpose: a stored place behind an option is read only while its option is on.
+  it("keeps a stored place's option", () => {
+    const set = { downtime: { storedPlaces: [{ name: 'Guild vault', kind: 'vault', option: 'guild-vaults' }] } };
+    expect(readStoredPlaces([set])).toEqual([]);
+    expect(readStoredPlaces([set], { 'guild-vaults': 'on' })).toEqual([{ name: 'Guild vault', kind: 'vault' }]);
+  });
+
+  // Purpose: a map's key reads each line with a mark and a name, a number mark as words; none gives an empty key.
+  it("reads a map's key", () => {
+    const map = { id: 'reedmouth-map', type: 'map', key: [{ mark: 1, name: 'The Reed Market' }, { mark: 'A', name: 'Heron gate' }, { mark: '', name: 'No mark' }, { mark: 2 }, 'odd'] };
+    expect(mapKeyOf(map)).toEqual([
+      { mark: '1', name: 'The Reed Market' },
+      { mark: 'A', name: 'Heron gate' },
+    ]);
+    expect([mapKeyOf({ type: 'map' }), mapKeyOf({ key: 'none' }), mapKeyOf(undefined)]).toEqual([[], [], []]);
   });
 });
 

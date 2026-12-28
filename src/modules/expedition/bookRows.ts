@@ -37,6 +37,9 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 /** A `tap` as written: its one known key and value, or why it can't be read. */
 export type TapRead = { ok: true; kind: TapKind; value: unknown } | { ok: false; why: 'no key' | 'two keys' | 'unknown key'; keys: string[] };
 
+/** Whether a person's entry is a group: a gang, a guild, a society (`group: true`, #2242). */
+export const isGroup = (person: unknown): boolean => isObject(person) && person.group === true;
+
 /** Reads a block's `tap`: exactly one key, one of TAP_KINDS (PF1). */
 export function readTap(tap: unknown): TapRead {
   const keys = isObject(tap) ? Object.keys(tap) : [];
@@ -78,6 +81,8 @@ export interface BookRow<E> {
   tap: BookTap<E> | null;
   /** A player's row, which has no tap to tell it: the title is a person's, an item's or a creature's name (#2081). */
   named?: true;
+  /** A box about a group: a gang, a guild, a society (`group`, #2242); the person of its tap may carry the mark. */
+  group?: true;
 }
 
 /** A picture of a place's book text (#2046), and the part of the text it stands in. */
@@ -163,7 +168,8 @@ export function bookRowsOf<E extends Entry>(place: Record<string, unknown>, entr
       const rawId = isWords(raw.id) ? raw.id.trim() : null;
       const id = rawId !== null && ROW_ID.test(rawId) && !seen.has(rawId) && !NO_ROW.includes(block.kind) && !isDangerTap(raw.tap) ? rawId : null;
       if (rawId !== null) seen.add(rawId);
-      rows.push({ block, id, aloud: raw.aloud === true && ALOUD_ON.includes(block.kind), tap });
+      const group = block.kind === 'box' && (raw.group === true || (tap?.kind === 'npc' && isGroup(tap.entry?.data)));
+      rows.push({ block, id, aloud: raw.aloud === true && ALOUD_ON.includes(block.kind), tap, ...(group ? { group } : {}) });
     }
   }
   if (rows.length > 0 && !rows.some((r) => r.block.kind === 'source') && isWords(place.source)) {
