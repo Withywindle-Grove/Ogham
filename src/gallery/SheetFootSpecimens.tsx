@@ -53,7 +53,7 @@ export function SheetFootSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
               Not now
             </button>
             <button type="button" className="button-primary">
-              Start the count
+              Start the day
             </button>
           </div>
         </Dialog>

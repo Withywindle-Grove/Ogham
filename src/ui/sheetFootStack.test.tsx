@@ -11,6 +11,7 @@
 //   * a foot that is not drawn (no width) is left alone;
 //   * every Dialog measures its feet as it opens (the measure is wired to the card);
 //   * a button that comes into a foot without the card changing size is measured too;
+//   * a font that loads after the pop-up opened makes its feet measured again (Safari never fires `loadingdone`);
 //   * a foot gives its buttons in the order written: the plain one, then the main one.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -158,6 +159,30 @@ describe("a Dialog's feet are measured (prt-6)", () => {
     expect(look(screen.getByTestId('foot'))).toBe('20 px');
     rerender(<Foot two />);
     await waitFor(() => expect(look(screen.getByTestId('foot'))).toBe('list'));
+  });
+
+  it('measures again after a font that starts to load once the pop-up is open, as Safari loads it', async () => {
+    // Safari's document.fonts: `ready` is settled as the pop-up opens, then `loading` and a new `ready`, no `loadingdone`.
+    let arrive = () => {};
+    const fonts = Object.assign(new EventTarget(), { ready: Promise.resolve() });
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+    try {
+      let word = 80;
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        return rect(this.tagName === 'BUTTON' ? word : 100);
+      });
+      render(<Foot two />);
+      await fonts.ready;
+      expect(look(screen.getByTestId('foot'))).toBe('list');
+      fonts.ready = new Promise<void>((done) => (arrive = done));
+      fonts.dispatchEvent(new Event('loading'));
+      word = 40;
+      arrive();
+      await waitFor(() => expect(look(screen.getByTestId('foot'))).toBe('20 px'));
+    } finally {
+      cleanup();
+      Reflect.deleteProperty(document, 'fonts');
+    }
   });
 
   it('gives the buttons in the order plain, main, as a row and as a list', () => {

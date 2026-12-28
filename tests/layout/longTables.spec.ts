@@ -5,6 +5,7 @@
 //   Tapping a range on the bar scrolls the sheet so that range's first row sits just under the bar, and What you
 //   rolled and the bar both stay at the top of the sheet while it scrolls on (#571 round 2: the box is sticky too),
 //   under the sheet's head, which stays in view as every pop-up's does (FX2-7, #748).
+//   Two ranges share the whole bar in equal parts, so no empty dark end shows (#2326).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 

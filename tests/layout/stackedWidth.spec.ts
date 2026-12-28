@@ -63,7 +63,7 @@ for (const size of [
       }
     }
 
-    expect(three.buttons.map((b) => b.words)).toEqual(['Ask a price', 'Leave it', 'Buy it']);
+    expect(three.buttons.map((b) => b.words)).toEqual(['Ask price', 'Leave it', 'Buy it']);
     expect(three.list, 'a list on a phone only').toBe(size.width === 375);
     for (let i = 1; i < three.buttons.length; i++) {
       const [a, b] = [three.buttons[i - 1]!, three.buttons[i]!];

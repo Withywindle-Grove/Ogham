@@ -148,6 +148,18 @@ export function giveFocusBack(openers: readonly HTMLElement[]): void {
   }
 }
 
+/**
+ * Runs `measure` once the webfonts are in, now and after each later load, as they change the words' widths. WebKit fires
+ * `loading` on document.fonts but never `loadingdone` (as in useTileColumns). Returns its clean-up.
+ */
+function onFonts(measure: () => void): () => void {
+  const fonts = typeof document !== 'undefined' && 'fonts' in document ? document.fonts : null;
+  const loaded = () => void fonts?.ready.then(measure);
+  loaded();
+  fonts?.addEventListener('loading', loaded);
+  return () => fonts?.removeEventListener('loading', loaded);
+}
+
 const LESS = 'dialog__actions--less';
 const LIST = 'dialog__actions--stacked';
 const MEASURE = 'dialog__actions--measure';
@@ -202,9 +214,10 @@ function useStackedFeet(card: RefObject<HTMLElement | null>) {
     // Elements and words only, never attributes: the foot's classes are ours, so the measure can't set itself off.
     const content = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
     content?.observe(el, { subtree: true, childList: true, characterData: true });
-    void (typeof document !== 'undefined' ? document.fonts?.ready.then(run) : undefined);
+    const fontsDone = onFonts(run);
     return () => {
       open = false;
+      fontsDone();
       size?.disconnect();
       content?.disconnect();
     };
@@ -238,9 +251,10 @@ function useFit(card: RefObject<HTMLElement | null>): boolean {
     size?.observe(el);
     const content = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
     content?.observe(el, { subtree: true, childList: true, characterData: true });
-    void (typeof document !== 'undefined' ? document.fonts?.ready.then(run) : undefined);
+    const fontsDone = onFonts(run);
     return () => {
       open = false;
+      fontsDone();
       size?.disconnect();
       content?.disconnect();
     };
