@@ -5135,6 +5135,12 @@ const knowledge = new URLSearchParams(window.location.search).get('knowledge');
 const placeCard = new URLSearchParams(window.location.search).get('placeCard');
 const viewPopUps = new URLSearchParams(window.location.search).get('viewPopUps');
 const encounterRun = new URLSearchParams(window.location.search).get('encounterRun');
+// &setOut=1, and any &training, &tables or &linkMarks scene: every campaign has been on an expedition before, so the GM's
+// Scene is the page between expeditions, not a new campaign's first card (#2381).
+if (['setOut', 'training', 'tables', 'linkMarks'].some((flag) => new URLSearchParams(window.location.search).get(flag))) {
+  const { addPastExpedition } = await import('./pastExpedition.ts');
+  for (const { id } of world.tables.campaigns) if (!world.tables.expeditions.some((e) => e.campaign_id === id)) addPastExpedition(world, String(id));
+}
 const popupsFit = new URLSearchParams(window.location.search).get('popupsFit');
 const door = new URLSearchParams(window.location.search).get('door');
 const turnTile = new URLSearchParams(window.location.search).get('turnTile');

@@ -169,6 +169,7 @@ import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
 import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { Icon as UiIcon } from '../ui/icons.tsx';
 import { StartExpedition, type StartPick } from './StartExpedition.tsx';
+import { FirstScene, type FirstStart } from './FirstScene.tsx';
 import { PLACE_GONE } from '../modules/expedition/placeMove.ts';
 import { readableEntryAtHand, type Place } from '../modules/expedition/placePlay.ts';
 import { placeByLink } from '../modules/expedition/placeTaps.ts';
@@ -378,6 +379,8 @@ export function SceneTime({
   // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
+  /** The first card's pick, which the first Start takes (#2381). */
+  const firstStart = useRef<FirstStart | null>(null);
   const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'why' | 'depart' | 'giveXp' | 'hooks' | null>(null);
   // The list "Players still see" (#2083), as its line in the ⋯ read it.
   const [stillShown, setStillShown] = useState<readonly StillShown[] | null>(null);
@@ -1028,6 +1031,8 @@ export function SceneTime({
   const exploration = readExploration(rulesSets);
   const choices = setting ? settledChoices(setting) : {};
   const { clock, session, expedition, seasonNotNow: seasonDeclined, played = false, campaignMode = 'downtime', lastMode = null } = scene;
+  // A new campaign: no expedition yet, ever, and no End downtime (#2381). An undone expedition does not count.
+  const neverSetOut = gm && !expedition && lastMode === null && campaignMode === 'downtime';
   // Between expeditions (dt-2, M5b step 6a): in Adventure ("in town": End expedition leaves the party there, and End
   // downtime comes back to it), or in Downtime (Start downtime).
   // The town's top (S5, T4) and downtime's (T5): decided in one place each (sceneTop.ts).
@@ -2436,7 +2441,11 @@ export function SceneTime({
 
   /** Start session, or Resume session after a pause (B7): one tap; no toast, the band shows it (92-7), Undo in the log. */
   async function beginSession() {
-    await actOn(startSession, { campaignId: campaign.id });
+    // A new campaign's first Start puts the party at the place picked on its card (#2381); with none it starts the session alone.
+    const first = firstStart.current?.pick() ?? null;
+    if (first && 'why' in first) return refusal.refuse(first.why);
+    const started = await actOn(startSession, { campaignId: campaign.id });
+    if (started && first && (await depart(first))) firstStart.current?.done();
   }
 
   // The Compact time strip (DG2): the mode and step, the pips and the main advance, on the GM's other screens. Its
@@ -2977,12 +2986,19 @@ export function SceneTime({
   // Depart (S5; SB2, #1695; page 97, 97-G55): Start expedition's sheet asks Where, and the way of exploring where no mark covers
   // the place (`StartExpedition`); it hands back the place, the mode to store and the GM's way. The hour is known between
   // expeditions, so it is not asked (mc-24). In town and in downtime.
-  async function depart({ place: picked, words: where, mode: startMode, exploration: way }: StartPick) {
-    if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return refusal.refuse(`A place's name is at most ${PLACE_NAME_MAX} characters.`);
+  // True once the party is there.
+  async function depart({ place: picked, words: where, mode: startMode, exploration: way }: StartPick): Promise<boolean> {
+    if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) {
+      refusal.refuse(`A place's name is at most ${PLACE_NAME_MAX} characters.`);
+      return false;
+    }
     const entry = picked.kind === 'pack' ? await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, picked.place.packId, picked.place.entryId) : null;
-    if (picked.kind === 'pack' && !entry) return refusal.failed(PLACE_GONE);
+    if (picked.kind === 'pack' && !entry) {
+      refusal.failed(PLACE_GONE);
+      return false;
+    }
     // A second tap while a command runs (act would answer null, busy) leaves the hold to the call that set it.
-    if (busy.current) return;
+    if (busy.current) return false;
     // st-11: the band holds from here until the reload lands.
     setHeldUntil(Infinity);
     const started = await actOn(startExpedition, {
@@ -2996,7 +3012,7 @@ export function SceneTime({
     });
     if (!started) {
       setHeldUntil(null);
-      return;
+      return false;
     }
     // The place picked, for the heading at once (st-1); the start place's read confirms it.
     const named = picked.kind === 'other' ? picked.name.trim() : picked.place.name;
@@ -3009,6 +3025,7 @@ export function SceneTime({
     // with Undo (92-9).
     if (where || started.value.backShown > 0)
       show({ text: `Started an expedition: ${startMode.name}${where ? `, ${where}` : ''}${shownAgainWords(started.value.backShown)}`, onUndo: () => void undoNewest('expedition.start', started.on) });
+    return true;
   }
   // Give XP or a level (LU6, #829; 75-G1, G2, P5, P6): the GM's XP to characters at once, or into party XP.
   const giveXpDialog = asking === 'giveXp' && gm && (
@@ -3093,7 +3110,22 @@ export function SceneTime({
     </>
   );
   // Between expeditions the few facts stand centred (ap-8; T4, T5), then the strip (S7, mc-53). Weather is the page's tile.
-  const betweenParts = !expedition && (
+  // Before the party has set out once, the first card stands there alone (#2381).
+  const startsAt = startTimeOf(settings?.startTime);
+  const clockWords = startsAt && `${String(startsAt.hour).padStart(2, '0')}:${String(startsAt.minute).padStart(2, '0')}`;
+  const whenHint = asksDate ? (asksTime ? 'Set the date and the time of day' : 'Set the date') : asksTime ? (clockWords ? `Starts at ${clockWords}` : 'Set the time of day') : 'Move the time on';
+  const betweenParts = neverSetOut ? (
+    <FirstScene
+      db={db}
+      campaignId={campaign.id}
+      modes={setting ? exploration.modes : null}
+      recent={recentRows}
+      onReadRules={() => setRulesAsked((n) => n + 1)}
+      when={{ name: [`Day ${campaignDay(headingNow, units)}`, date ? bandDate.words : null].filter(Boolean).join(', '), hint: whenHint, onSet: bandDate.onSet ?? (() => setAsking('by')) }}
+      onSetOut={sessionNow === 'running' ? () => !heldBySave() && setAsking('depart') : null}
+      start={firstStart}
+    />
+  ) : !expedition && (
     <>
       <FactsRow facts={page?.stands ? bandFacts.filter((f) => f.id !== 'weather') : bandFacts} onOpen={openFact} centred waiting={followingLate ? MOVE_BRINGS : undefined} />
       <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />
@@ -3381,7 +3413,7 @@ export function SceneTime({
             </EncounterLoop>
           )}
           {/* The tables full screen, from a hit; between expeditions the library itself. */}
-          {gm && !expedition && tablesLibrary}
+          {gm && !expedition && !neverSetOut && tablesLibrary}
           {gm && tablesOpen && hit && (
             <EncounterTables
               key={hit.result.id}

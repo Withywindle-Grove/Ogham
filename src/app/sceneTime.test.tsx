@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { nextStep } from '../testing/nextStep.ts';
+import { addPastExpedition } from '../testing/pastExpedition.ts';
 import { closePopUp, notWaiting, openDue, openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -159,7 +160,7 @@ describe('the time strip (M5 step 5)', () => {
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     // The session and the day in the header (SB2): no clock time.
     expect(await screen.findByText('Session 1')).toBeTruthy();
-    expect(screen.getByText('Day 1')).toBeTruthy();
+    expect(screen.getByText('Day 1', { selector: '.scene-bar__day' })).toBeTruthy();
     expect(screen.queryByText('Started session 1')).toBeNull();
     expect(world.tables.sessions).toHaveLength(1);
     // Sessions mark play, never the clock.
@@ -267,7 +268,8 @@ describe('the time strip (M5 step 5)', () => {
   // Purpose (st-1): Downtime's Next day (the band's one button, once "+1 day"), and +1 week and To day (now items in
   // the ⋯ menu) move the clock; To day only goes forward.
   it("Downtime's Next day, and +1 week and To day in ⋯, move the clock; To day only goes forward", async () => {
-    const { gm, clock } = table();
+    const { gm, campaign, clock } = table();
+    addPastExpedition(world, campaign);
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     expect(screen.queryByRole('button', { name: '+1 day' })).toBeNull();
@@ -1306,7 +1308,8 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm, { month: 2, day: 14 });
     const user = await openGmScene(gm);
-    expect(await screen.findByText(barWords('Day 1, 14 Reedmonth'))).toBeTruthy();
+    // The Menu bar and a new campaign's first card (#2381) both say it.
+    expect(await screen.findAllByText(barWords('Day 1, 14 Reedmonth'))).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Set date ›' })).toBeNull();
     // The date is known, so the date is not the calendar start's tap: the tap offers only the first day's start time.
     await user.click(screen.getByRole('button', { name: 'Day 1, 14 Reedmonth, spring. Set the date' }));

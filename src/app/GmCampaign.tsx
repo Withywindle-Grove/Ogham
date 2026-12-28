@@ -741,6 +741,14 @@ export function GmCampaign({
                     const listed = !Array.isArray(players) || !gmRead || whoseIs(marcher.id, players, gmCharacters) !== 'gone';
                     return marcher.kind === 'pc' && listed ? () => setViewing({ id: marcher.id, name: marcher.name, tab: 'player', from: 'Scene' }) : null;
                   }}
+                  onInvite={
+                    retired
+                      ? undefined
+                      : () => {
+                          select('players');
+                          setInviting(true);
+                        }
+                  }
                 />
                 <Exploration db={db} user={user} campaignId={campaign.id} />
                 </GmScenePageProvider>
@@ -840,7 +848,14 @@ export function GmCampaign({
             {Array.isArray(players) && (
               <div className="gm__block">
                 <h3 className="label">Players</h3>
-                {players.length === 0 && <p className="gm__meta">No players yet. Invite someone to get started.</p>}
+                {players.length === 0 && (
+                  <>
+                    <p className="gm__meta">No players yet. Invite someone to get started.</p>
+                    <button type="button" className="button-quiet gm__to-scene" onClick={() => select('scene')}>
+                      Go to the Scene ›
+                    </button>
+                  </>
+                )}
                 {(players.length > 0 || gmCharacters.length > 0) && (
                   <ul className="gm__list">
                     {/* One line per character, naming its player; no player column (ruled 2026-10-26). A player
