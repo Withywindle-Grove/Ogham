@@ -376,21 +376,21 @@ Read on Francis's PC, 28 December (#2293); the full list: private notes, `scratc
 
 ### The database
 
-The date part of each stamp is 20270102. The coordinator gives the stamps. No two tickets that replace one function run at once.
+The date part of each stamp is 20270102. The coordinator gives the stamps. The numbers 000140, 000150, 000160, 000200, 000220, 000230 and 000240 were taken back and are never used. No two tickets that replace one function run at once.
 
 | Stamp | Ticket | What it does |
 |---|---|---|
 | 000110 | #2367 | the marks in a player's copy |
 | 000120 | #2378 | replaces `public.redeem_invite` |
 | 000130 | #2386 | one more argument, last and false by default, on `public.cast_spell` |
-| 000140 | #2388 | a new table of the lines that wait, the GM's alone; replaces `private.put_place_rows_aside` |
-| 000150 | #2390 | a new read, the rings of the caller's map |
-| 000160 | #2411 | replaces `private.route_ways` |
+| from the coordinator, at the start | #2388 | a new table of the lines that wait, the GM's alone; replaces `private.put_place_rows_aside` |
+| from the coordinator, at the start | #2390 | a new read, the rings of the caller's map |
+| from the coordinator, at the start | #2411 | replaces `private.route_ways` |
 | 000190 | #2414 | replaces `private.scene_part_lights` |
-| 000200 | #2416 | replaces `private.weather_every` |
-| 000220 | #2425 | replaces `private.apply_rest_flow` and `public.end_night` |
-| 000230 | #2426, likely | builds on #2425's `public.end_night` |
-| 000240 | #2432, if needed | the GM's outdoors mark and the picked season |
+| from the coordinator, at the start | #2416 | replaces `private.weather_every` |
+| from the coordinator, at the start | #2425 | replaces `private.apply_rest_flow` and `public.end_night` |
+| from the coordinator, at the start | #2426, likely | builds on #2425's `public.end_night` |
+| from the coordinator, at the start | #2432, if needed | the GM's outdoors mark and the picked season |
 
 - **The main database goes first,** then the merge, for #2378 and #2386, and for `text-marks`.
 - The town's #2274 may replace `private.apply_rest_flow` too, and its #2421 the weather functions. They never run beside #2425, #2416 or #2432.
