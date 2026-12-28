@@ -14,7 +14,7 @@ import { composePackPlace, type PackPiece, type PackPlaceEntry, type PackPlacePa
 import { NOTE_HEADINGS, type Piece, type PlaceNotes } from './placePlay.ts';
 
 /** A piece of a made place as stored, with whether any group has been shown it. */
-export type StoredPackPiece = Pick<Piece, 'id' | 'kind' | 'text' | 'lead' | 'gm' | 'shown'>;
+export type StoredPackPiece = Pick<Piece, 'id' | 'kind' | 'text' | 'lead' | 'gm' | 'shown'> & { /** The GM wrote it (+ Piece): never the book's. */ byGm?: boolean };
 
 /** A campaign's place as stored: its words, and the pack's entry it was made from (null: made by hand). */
 export interface StoredPackPlace {
@@ -23,7 +23,7 @@ export interface StoredPackPlace {
   playersName: string;
   notes: PlaceNotes;
   pieces: StoredPackPiece[];
-  /** Pieces taken off since (`undone`), by the GM or by an Update: one the old entry still has is not stored again. */
+  /** Pieces the GM took off since: one the old entry still has is not stored again. One an Update or its Undo took off is not among them. */
   removed?: StoredPackPiece[];
   /** Nobody has written the notes since the place was made (their version is 1): what they hold, an import wrote. */
   notesAsMade?: boolean;
@@ -115,13 +115,14 @@ interface Slot {
 
 /**
  * The slot each of an entry's pieces is, or null for none; no slot twice. Equal words first (a shown piece's own words,
- * then each slot's; a shown piece before an unshown one), then the most alike words within a kind (`anyKind`: across
- * kinds too, for a shown piece whose kind the GM changed), then what is left of a kind in order. In that last step
- * nothing tells which new piece a shown one became, and a new piece paired with a shown one is not stored (D-1 A). So a
+ * then each slot's; a shown piece before an unshown one), then the most alike words within a kind (of two as alike, one
+ * the old entry has first), then what is left of a kind in order. `ofBook`: the pieces are the old entry's own, so a
+ * shown piece whose kind the GM changed pairs across kinds, and a removed piece the entry has no words for counts for
+ * nothing. In that last step nothing tells which new piece a shown one became, and a new piece paired with a shown one is not stored (D-1 A). So a
  * shown piece takes part only when it is the one slot left of its kind and one new piece is left; otherwise it is kept
  * beside them, since a piece too many is seen and a lost one is not.
  */
-function pairPieces(slots: readonly Slot[], fresh: readonly PackPiece[], anyKind = false): (Slot | null)[] {
+function pairPieces(slots: readonly Slot[], fresh: readonly PackPiece[], ofBook = false): (Slot | null)[] {
   const pairs: (Slot | null)[] = fresh.map(() => null);
   const left = new Set([...slots.filter((s) => s.was?.shown && s.state !== 'removed'), ...slots.filter((s) => !s.was?.shown && s.state === 'live'), ...slots]);
   const pair = (at: number, slot: Slot) => {
@@ -145,14 +146,14 @@ function pairPieces(slots: readonly Slot[], fresh: readonly PackPiece[], anyKind
   pairEqual((s) => pieceWords(s.words));
 
   const likely = unpaired()
-    .flatMap(({ piece, at }) => [...left].filter((s) => anyKind || s.words.kind === piece.kind).map((slot) => ({ at, slot, score: alike(slot.words, piece) })))
+    .flatMap(({ piece, at }) => [...left].filter((s) => ofBook || s.words.kind === piece.kind).map((slot) => ({ at, slot, score: alike(slot.words, piece) })))
     .filter(({ score }) => score > REWORDED)
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score || Number(a.slot.state === 'own') - Number(b.slot.state === 'own'));
   for (const { at, slot } of likely) if (!pairs[at] && left.has(slot)) pair(at, slot);
 
   for (const kind of new Set([...left].map((s) => s.words.kind))) {
     const news = unpaired().filter(({ piece }) => piece.kind === kind);
-    const olds = [...left].filter((s) => s.words.kind === kind);
+    const olds = [...left].filter((s) => s.words.kind === kind && !(ofBook && s.state === 'removed'));
     const taking = olds.filter((s) => s.state === 'live' && (!s.was?.shown || (olds.length === 1 && news.length === 1)));
     taking.slice(0, news.length).forEach((slot, i) => pair(news[i]!.at, slot));
   }
@@ -177,9 +178,10 @@ function doublesOf(pieces: readonly StoredPackPiece[], book: readonly PackPiece[
 /**
  * The place's stored pieces beside the old entry's: a slot for each of the entry's (its stored piece, one taken off
  * since, or none), and one for each shown piece the entry has no words for. Null when the GM edited the place: an
- * unshown piece the entry doesn't have in those words. Repeats of a shown piece (`doublesOf`) are left out.
+ * unshown piece the entry doesn't have in those words, or one the GM wrote, shown or not. Repeats of a shown piece (`doublesOf`) are left out.
  */
 function slotsOf(place: StoredPackPlace, book: readonly PackPiece[]): Slot[] | null {
+  if (place.pieces.some((p) => p.byGm)) return null;
   const doubles = doublesOf(place.pieces, book);
   const stored = place.pieces.filter((p) => !doubles.has(p));
   const own = (was: StoredPackPiece, state: Slot['state']): Slot => ({ words: asPackPiece(was), was, state });

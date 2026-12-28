@@ -344,6 +344,25 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     ]);
   });
 
+  // Purpose (#2423, review): a line the GM removed that the book does not have is no reason to store that rewrite beside
+  // the shown line.
+  it('a removed line the book does not have changes nothing for a shown one', () => {
+    expect(millAfter([['a', FLOUR, true]], [BOOT], [BOOT, BELL], [['r', ROPE, false]])).toEqual([
+      ['a', FLOUR, true],
+      [null, BELL, false],
+    ]);
+  });
+
+  // Purpose (#2423, review): a reworded book line as alike to a shown line the book dropped as to its own hidden one goes
+  // to its own, so its new words are stored.
+  it('of two lines as alike, the one the book has takes the new words', () => {
+    expect(millAfter([['a', 'A wet rope hangs from the beam.', true], ['b', ROPE, false]], [ROPE], ['A wet rope hangs from the wall.', BELL])).toEqual([
+      ['b', 'A wet rope hangs from the wall.', false],
+      [null, BELL, false],
+      ['a', 'A wet rope hangs from the beam.', true],
+    ]);
+  });
+
   // Purpose (#2423): a shown line the book dropped in an earlier version is not taken for the old words of a new line of
   // its kind, which would lose that line.
   it('a shown line the book dropped before does not swallow a new one', () => {
@@ -370,8 +389,13 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     ]);
   });
 
-  // Purpose (#2423): a line the GM took off stays off, reworded by the new version or not, while the rest follows.
+  // Purpose (#2423): a line the GM took off stays off, in the same words or lightly reworded, while the rest follows; one
+  // stored again in the same words keeps its row.
   it('a line the GM removed does not come back', () => {
+    expect(millAfter([['a', FLOUR, false]], [FLOUR], [FLOUR, BELL], [['gone', FLOUR, false]])).toEqual([
+      ['a', FLOUR, false],
+      [null, BELL, false],
+    ]);
     expect(millAfter([['b', ROPE, false]], [FLOUR, ROPE], [FLOUR, ROPE, BELL], [['a', FLOUR, false]])).toEqual([
       ['b', ROPE, false],
       [null, BELL, false],
@@ -379,9 +403,8 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     expect(millAfter([['b', ROPE, false]], [FLOUR, ROPE], [OLD_FLOUR, ROPE], [['a', FLOUR, false]])).toEqual([['b', ROPE, false]]);
   });
 
-  // Purpose (#2423): a line taken off by the Undo of an Update is not in the old version, so the same Update made again
-  // stores it.
-  it('a line an Undo took off comes with the Update made again', () => {
+  // Purpose (#2423): a line the GM removed is held back only while the old version has it: one the new version adds is new.
+  it('a removed line the old version does not have is stored when the new one adds it', () => {
     expect(millAfter([['b', ROPE, false]], [ROPE], [ROPE, BELL], [['a', BELL, false]])).toEqual([
       ['b', ROPE, false],
       [null, BELL, false],
@@ -410,6 +433,8 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     expect(millAfter([seen, ['b', ROPE, false]], was, now)).not.toBe('kept-edited');
     expect(millAfter([seen, ['b', 'A cut rope hangs from the hoist.', false]], was, now)).toBe('kept-edited');
     expect(millAfter([seen, ['b', ROPE, false], ['c', 'Wren owes the ferryman money.', false]], was, now)).toBe('kept-edited');
+    const own = { ...clue(['c', 'Wren owes the ferryman money.', true]), byGm: true };
+    expect(millAfter([], was, now, [], { pieces: [...madeFrom(withClues([])).pieces, clue(seen), clue(['b', ROPE, false]), own] })).toBe('kept-edited');
     expect(millAfter([seen, ['b', ROPE, false]], was, now, [], { name: 'Wren’s hideout' })).toBe('kept-edited');
     expect(millAfter([seen, ['b', ROPE, false]], was, now, [], { playersName: 'The old mill' })).toBe('kept-edited');
     expect(millAfter([seen, ['b', ROPE, false]], was, now, [], { notes: { ...madeFrom(OLD).notes, traps: 'The loft floor is rotten.' } })).toBe('kept-edited');

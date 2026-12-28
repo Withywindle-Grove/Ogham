@@ -21,7 +21,7 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
-import { editPlace, loadGroupPlaces, loadReadablePlaceEntry, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
+import { editPlace, loadGroupPlaces, loadReadablePlaceEntry, removePiece, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { refreshesOf } from '../../src/modules/expedition/refreshPlaces.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
@@ -243,6 +243,11 @@ describe('an Update and its Undo', () => {
     expect((await wordsOf(placeId['sunken-mill']!)).notes.traps).toBe('The loft floor is rotten.');
     expect((await bodies(placeId['sunken-mill']!))[0]).toBe('Black water laps at a rotted millwheel. Reeds choke it now.');
     expect(await bodies(placeId['ferry-house']!)).toEqual(['A lamp in the window.', 'A jetty. Reeds choke it now.']);
+    // The GM takes the jetty off; the same Update again leaves it off, and stores the boot the Undo took off (#2423).
+    const jetty = (await wordsOf(placeId['ferry-house']!)).pieces[1]!;
+    await ok(as(world.gm, removePiece, { campaignId: world.campaignId, piece: jetty }));
+    await update(fen('3'));
+    expect(await bodies(placeId['ferry-house']!)).toEqual(['A lamp in the window.', 'A wet boot by the door.']);
   });
 });
 

@@ -6,7 +6,8 @@
 //     a piece once shown counts as seen, and a GM's picture is kept apart with where it stands;
 //   * the pack's places as the library holds them include an entry an earlier version removed and the library kept;
 //   * a refresh numbers the pieces around the GM's pictures, so no piece ties with a picture;
-//   * a piece taken off since is read apart, and the refresh leaves it off (#2423);
+//   * by the log, a piece the GM took off is read apart and stays off, one an Undo took off is stored again, and one the
+//     GM wrote keeps the place, shown or not (#2423);
 //   * a read that fails gives null.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
@@ -91,12 +92,34 @@ describe('loadMadePlaces: the places an Update reaches', () => {
     ]);
   });
 
-  // Purpose (#2423): a piece taken off since is read apart from the live ones, a picture taken off not at all, and the
+  /** The log's line of a GM's command on one piece. */
+  const logged = (type: string, piece: string) => world.tables.events.push({ id: `event-${type}`, seq: 1, campaign_id: marsh, type, target_table: 'place_pieces', target_id: piece });
+
+  // Purpose (#2423, review): a piece an Undo took off is not the GM's removal, so the next Update stores it again.
+  it('a piece taken off by something else than the GM’s hand is stored again', async () => {
+    world.tables.place_pieces.find((p) => p.id === 'place-mill-piece-0')!.undone = true;
+    logged('library.refreshPlace', 'place-mill-piece-0');
+    expect((await loadMadePlaces(world.db, 'pack-fen', priya))?.places[0]?.removed).toEqual([]);
+    const refreshes = (await refreshesOf(world.db, priya, 'pack-fen', [mill('A tall mill.', ['A plank bridge east.'])])) as { pieces: { id: string | null; body: string }[] }[];
+    expect(refreshes[0]?.pieces.map((p) => [p.id, p.body])).toEqual([[null, 'A tall mill.'], [null, 'A plank bridge east.']]);
+  });
+
+  // Purpose (#2423, review): a piece the GM wrote and then showed is known as the GM's by the log, so the place is kept.
+  it('a piece the GM added, shown since, keeps the place as edited', async () => {
+    const [first] = world.tables.place_pieces;
+    world.tables.place_pieces.push({ ...first, id: 'own', kind: 'clue', body: 'Wren owes the ferryman money.', position: 1 });
+    world.tables.piece_shows.push({ id: 'show-own', campaign_id: marsh, group_place_id: 'visit-1', piece_id: 'own', group_number: 1, shown: true, shown_at: '2026-12-01T10:01:00Z', undone: false });
+    logged('place.addPiece', 'own');
+    expect(await refreshesOf(world.db, priya, 'pack-fen', [mill('A tall mill on stilts.')])).toEqual([]);
+  });
+
+  // Purpose (#2423): a piece the GM took off is read apart from the live ones, a picture taken off not at all, and the
   // refresh neither stores that piece again nor names it to the database; notes never written since the place was made
   // are marked so.
-  it('reads a piece taken off apart, and the refresh leaves it off', async () => {
+  it('reads a piece the GM took off apart, and the refresh leaves it off', async () => {
     const gone = world.tables.place_pieces.find((p) => p.id === 'place-mill-piece-0')!;
     gone.undone = true;
+    logged('place.removePiece', 'place-mill-piece-0');
     world.tables.place_pieces.push({ ...gone, id: 'pic-gone', kind: 'picture', body: '' });
     const place = (await loadMadePlaces(world.db, 'pack-fen', priya))?.places[0];
     expect(place?.pieces).toEqual([]);

@@ -8,7 +8,7 @@ import type { Db } from '../../core/supabase.ts';
 import { allRows } from '../library/allRows.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import type { PackEntry } from '../library/packFile.ts';
-import { asKind } from './placePlay.ts';
+import { addPiece, asKind, removePiece } from './placePlay.ts';
 import { placesRefreshed, type StoredPackPiece, type StoredPackPlace } from './placeRefresh.ts';
 
 /** A place made from a pack as stored, with its campaign and the versions its refresh is written over (one changed since is refused). */
@@ -34,8 +34,9 @@ export interface PackPlaces {
  * The one read of the places an Update reaches, for its preview and for the Update itself (review of #476): the places
  * made from the pack in the campaigns using it where this person is the GM and that are not retired, as
  * `private.refresh_places` reaches them; and the pack's places as stored. A piece counts as shown once any group has
- * been shown it, at the place or from its town, hidden again or not. A piece taken off since is read apart (`removed`):
- * the refresh must not take it for one the place never got (#2423). Null if any part couldn't be read.
+ * been shown it, at the place or from its town, hidden again or not. A piece the GM took off since is read
+ * apart (`removed`), and one the GM wrote is marked (`byGm`), both by the log's lines: the row alone doesn't tell the GM's
+ * hand from an Update's or its Undo's (#2423). Null if any part couldn't be read.
  */
 export async function loadMadePlaces(db: Db, packId: string, userId: string): Promise<PackPlaces | null> {
   const [links, gmOf, stored] = await Promise.all([
@@ -51,7 +52,7 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
   const campaigns = [...campaignName.keys()];
   if (campaigns.length === 0) return { places: [], before };
   // By campaign, not by place: a list of every place's id may be too long for one request.
-  const [places, notes, pieces, shows, townShows] = await Promise.all([
+  const [places, notes, pieces, shows, townShows, byHand] = await Promise.all([
     allRows((from, to) =>
       db.from('places').select('id, campaign_id, name, players_name, pack_entry_id, version').in('campaign_id', campaigns).eq('pack_id', packId).eq('undone', false).order('id').range(from, to),
     ),
@@ -68,9 +69,15 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
     ),
     allRows((from, to) => db.from('piece_shows').select('id, piece_id').in('campaign_id', campaigns).eq('undone', false).order('id').range(from, to)),
     allRows((from, to) => db.from('town_piece_shows').select('id, piece_id').in('campaign_id', campaigns).eq('undone', false).order('id').range(from, to)),
+    allRows((from, to) =>
+      db.from('events').select('id, type, target_id').in('campaign_id', campaigns).in('type', [addPiece.name, removePiece.name]).eq('target_table', 'place_pieces').order('id').range(from, to),
+    ),
   ]);
-  if (!places || !notes || !pieces || !shows || !townShows) return null;
+  if (!places || !notes || !pieces || !shows || !townShows || !byHand) return null;
   const shown = new Set([...shows, ...townShows].map((s) => s.piece_id));
+  const by = (command: string) => new Set(byHand.filter((e) => e.type === command).map((e) => e.target_id));
+  const added = by(addPiece.name);
+  const takenOff = by(removePiece.name);
   const notesOf = new Map(notes.map((n) => [n.id, n]));
   const piecesOf = new Map<string, Pick<MadePlace, 'pieces' | 'removed' | 'pictures'>>();
   for (const p of pieces) {
@@ -81,6 +88,7 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
       if (!p.undone) of.pictures.push({ position: p.position, after: of.pieces.length });
       continue;
     }
+    if (p.undone && !takenOff.has(p.id)) continue;
     (p.undone ? of.removed : of.pieces).push({
       id: p.id,
       kind: asKind(p.kind),
@@ -88,6 +96,7 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
       ...(p.lead ? { lead: p.lead } : {}),
       gm: { value: p.gm_value, trigger: p.gm_trigger, statLine: p.gm_stat_line },
       shown: shown.has(p.id),
+      ...(added.has(p.id) ? { byGm: true } : {}),
       version: p.version,
     });
   }
