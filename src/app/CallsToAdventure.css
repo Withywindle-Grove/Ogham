@@ -151,12 +151,6 @@
 
 /* Rumours (dec-12 piece E; pictures 03-04-rumours, 03-04b-who-hears-rumour). */
 
-/* The way back under a rumours sheet's title (TW9, TW9b): "‹ <where it came from>", the link style's 44 px tap, its
-   words starting at the sheet's own edge. */
-.calls__way-back {
-  padding-inline: 0;
-}
-
 /* The rumours' row in an adventure's list: the die, then "d8. 2 of 8 heard so far." */
 .calls__heard {
   display: inline-flex;

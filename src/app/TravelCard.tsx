@@ -723,19 +723,13 @@ export function MoveDialog({
       </div>
     </>
   );
-  // The picker is a step inside this sheet (the same Dialog, so focus and Escape stay as they were).
+  // The picker is a step inside this sheet (the same Dialog, so focus and Escape stay as they were). Its Back is in the
+  // head: a place typed by hand has the sheet's one foot (std-6, prt-7).
   const picker = (
-    <>
-      <PlacePickerBody places={packPlaces} recent={recent} current={current} onPick={pickPlace} />
-      <div className="dialog__actions">
-        <button type="button" className="button-secondary" onClick={() => setPicking(false)}>
-          Back to the move
-        </button>
-      </div>
-    </>
+    <PlacePickerBody places={packPlaces} recent={recent} current={current} onPick={pickPlace} />
   );
   return (
-    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} onClose={onClose} wide>
+    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} onClose={onClose} onBack={picking ? () => setPicking(false) : undefined} backTo="the move" wide>
       {blocked.sheet}
       {picking ? picker : moveForm}
     </Dialog>

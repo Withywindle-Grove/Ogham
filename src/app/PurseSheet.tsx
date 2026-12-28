@@ -292,10 +292,7 @@ export function PurseSheet({
   }
 
   return (
-    <Dialog label={page === 'add' ? 'Give coin' : page === 'remove' || page === 'take' ? 'Take coin' : page === 'spend' ? 'Spend' : 'Give to'} onClose={onClose}>
-      <button type="button" className="button-quiet purse-sheet__back" onClick={() => go('coin')}>
-        ‹ {possessive(name)} coin
-      </button>
+    <Dialog label={page === 'add' ? 'Give coin' : page === 'remove' || page === 'take' ? 'Take coin' : page === 'spend' ? 'Spend' : 'Give to'} onClose={onClose} onBack={() => go('coin')} backTo={`${possessive(name)} coin`}>
       <div className="purse-sheet__rows" role="group" aria-label="How much">
         {rows.map(({ coin, has }) => {
           const box = `${id}-${coin.key}`;

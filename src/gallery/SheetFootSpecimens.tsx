@@ -39,7 +39,7 @@ export function SheetFootSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <Dialog label="Storm lantern, 4 herons" onClose={none} preview noClose>
           <p>The reed market has one left.</p>
           <div className="dialog__actions">
-            <StackedButton icon="hourglass" label="Ask a price" onClick={none} />
+            <StackedButton icon="hourglass" label="Ask price" onClick={none} />
             <StackedButton icon="exit-door" label="Leave it" onClick={none} />
             <StackedButton icon="two-coins" label="Buy it" variant="primary" onClick={none} />
           </div>

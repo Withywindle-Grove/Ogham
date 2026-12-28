@@ -5,6 +5,7 @@
 //   * words are 20 px; where they do not fit on a phone the whole foot takes 16 px, and still stands in a row of two;
 //   * where 16 px does not fit either (three buttons on a phone), a list: each button the foot's full width, 20 px;
 //   * no word is cut or breaks onto a second line in any of them;
+//   * the words are bold Bitter, on a page that is not in the book's type too (105-2; review of PR 2319, finding 1);
 //   * words beside a button take the left part of the row, level with the button;
 //   * the Patron step's foot keeps its order (Back to Class, then Choose a patron);
 //   * in a two-button foot, Tab order follows the order on screen;
@@ -40,7 +41,7 @@ const feetOf = (page: Page, selector: string) =>
           range.selectNodeContents(node);
           for (const r of range.getClientRects()) tops.add(Math.round(r.top));
         }
-        return { ...box(b), words: b.textContent, main: b.classList.contains('button-primary'), size: parseFloat(getComputedStyle(b).fontSize), lines: tops.size, cut: b.scrollWidth > b.clientWidth + 1 };
+        return { ...box(b), words: b.textContent, main: b.classList.contains('button-primary'), size: parseFloat(getComputedStyle(b).fontSize), face: `${getComputedStyle(b).fontWeight} ${getComputedStyle(b).fontFamily}`, lines: tops.size, cut: b.scrollWidth > b.clientWidth + 1 };
       }),
     }));
   }, selector);
@@ -78,16 +79,17 @@ for (const size of [
         expect(b.height, `${b.words}: 56 px high`).toBeCloseTo(56, 0);
         expect(b.lines, `${b.words}: on one line`).toBe(1);
         expect(b.cut, `${b.words}: not cut`).toBe(false);
+        expect(b.face, `${b.words}: bold Bitter`).toMatch(/^700 "?Bitter/);
       }
 
     isRow(alone, 'one button', 20);
     isRow(two, 'two buttons', 20);
     isRow(longer, 'two buttons with longer words', phone ? 16 : 20);
-    // The gallery's card is 440 px wide, so a third of it takes "Ask a price" at 16 px.
+    // The gallery's card is 440 px wide, so a third of it takes "Ask price" at 16 px.
     if (!phone) isRow(three, 'three buttons', 16);
     else {
       expect(three.list, 'three buttons on a phone: a list').toBe(true);
-      expect(three.buttons.map((b) => b.words)).toEqual(['Ask a price', 'Leave it', 'Buy it']);
+      expect(three.buttons.map((b) => b.words)).toEqual(['Ask price', 'Leave it', 'Buy it']);
       for (const [i, b] of three.buttons.entries()) {
         expect(b.width, `${b.words}: the full width`).toBeCloseTo(three.foot.width, 0);
         expect(b.size, `${b.words}: 20 px again`).toBe(20);

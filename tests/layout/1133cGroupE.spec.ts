@@ -196,7 +196,14 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await openFenTrek(page, 'gm', /The Long Fen Road/);
       await page.getByRole('button', { name: 'Move', exact: true }).click();
       await page.getByRole('button', { name: 'Place (optional)' }).click();
+      // The picker's Back is the shared one, in the head (prt-7), so a typed place has one foot, its main button last (std-6).
+      const back = page.locator('.dialog__head').getByRole('button', { name: 'Back to the move' });
+      await back.click();
+      await page.getByRole('button', { name: 'Place (optional)' }).click();
       await page.getByRole('button', { name: /^Other: / }).first().click();
+      await expect(back).toBeVisible();
+      await expect(page.locator('.dialog .dialog__actions')).toHaveCount(1);
+      await page.screenshot({ path: `test-results/layout-screens/1133c-e-move-other-${page.viewportSize()!.width}-light.png` });
       await page.getByLabel("A place that isn't listed").fill('Heron Rise Ford');
       await page.getByRole('button', { name: 'Set place' }).click();
       const pop = page.getByRole('dialog', { name: 'Move the party' });

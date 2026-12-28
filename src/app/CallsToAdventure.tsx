@@ -286,13 +286,9 @@ function CallsSheetSteps({
     setView({ at: 'rumours', packId: table.packId, tableId: table.id });
   }
 
-  // The way back from a rumours sheet and from the character step (TW9, TW9b, approved ap-12; the step: wh-1): the link under its title,
-  // "‹ <where it came from>", in the link style (`button-quiet`, a 44 px tap), in place of a Back button in the foot.
-  const wayBack = (to: View, where: string) => (
-    <button type="button" className="button-quiet calls__way-back" aria-label={`Back to ${where}`} onClick={() => setView(to)}>
-      {`‹ ${where}`}
-    </button>
-  );
+  // The way back from a rumours sheet and from the character step (wh-1): the pop-up's one Back, in its head (prt-7),
+  // spoken "Back to <where it came from>".
+  const wayBack = (to: View, where: string) => ({ onBack: () => setView(to), backTo: where });
 
   // Back at the foot of B's sheets (the adventures' list, an adventure, a hook).
   const back = (to: View) => (
@@ -304,11 +300,10 @@ function CallsSheetSteps({
   );
 
   // Which character (SC-1 for a hook; the same step for a rumour): the characters in play; a tap sends at once. The
-  // way back is the link under the title to where it came from (wh-1; page 19's TW9b, ap-12), for a hook and a rumour alike.
+  // way back is the Back in the head, to where it came from (wh-1, prt-7), for a hook and a rumour alike.
   const whoStep = (from: string, onPick: (actorId: string) => void, backTo: View) => (
-    <Dialog label="Who hears it?" onClose={onClose}>
+    <Dialog label="Who hears it?" onClose={onClose} {...wayBack(backTo, from)}>
       {tip}
-      {wayBack(backTo, from)}
       {hearers === null ? (
         <SkeletonRows rows={3} label="Loading the characters" />
       ) : hearers.length === 0 ? (
@@ -436,8 +431,7 @@ function CallsSheetSteps({
     const table = adventure.rumours.find((t) => t.id === view.tableId);
     if (!table) {
       return (
-        <Dialog label="Rumours" onClose={onClose}>
-          {wayBack({ at: 'hooks', packId: adventure.packId }, adventure.name)}
+        <Dialog label="Rumours" onClose={onClose} {...wayBack({ at: 'hooks', packId: adventure.packId }, adventure.name)}>
           <p className="calls__line">That table of rumours isn't in this campaign any more.</p>
         </Dialog>
       );
@@ -449,8 +443,7 @@ function CallsSheetSteps({
       const rows = shownAll ? table.rows : table.rows.slice(0, RUMOURS_SHOWN);
       const more = table.rows.length - rows.length;
       return (
-        <Dialog label="Rumours" onClose={onClose}>
-          {wayBack({ at: 'hooks', packId: adventure.packId }, adventure.name)}
+        <Dialog label="Rumours" onClose={onClose} {...wayBack({ at: 'hooks', packId: adventure.packId }, adventure.name)}>
           <div className="rumour-table">
               <BookTapHead
                 title={table.name}
@@ -506,8 +499,7 @@ function CallsSheetSteps({
     const row = table.rows.find((r) => r.min === view.min && r.max === view.max);
     if (!row) {
       return (
-        <Dialog label="Who hears it?" onClose={onClose}>
-          {wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}
+        <Dialog label="Who hears it?" onClose={onClose} {...wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}>
           <p className="calls__line">That rumour isn't in its table any more.</p>
         </Dialog>
       );
@@ -517,9 +509,8 @@ function CallsSheetSteps({
     if (view.at === 'rumourWho') return whoStep(kicker, (actorId) => void give(table, row, actorId), { at: 'rumour', ...rowView });
     // Frame 6: the rumour's words, Character or Party, and its truth's mark, which stays behind.
     return (
-      <Dialog label="Who hears it?" onClose={onClose}>
+      <Dialog label="Who hears it?" onClose={onClose} {...wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}>
         {tip}
-        {wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}
         <p className="rumour-words">{`“${row.words}”`}</p>
         <div className="calls__answers">
           <ButtonGroup>

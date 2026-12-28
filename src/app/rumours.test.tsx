@@ -97,14 +97,14 @@ describe("an adventure's rumours (frame 2b)", () => {
 });
 
 describe('the rumour table (frame 5)', () => {
-  // Purpose: the table in the book's style: the way back under its title ("‹ The Reed Marches", no Back in the foot;
-  // TW9), its name in the bar, the die, "Rumour" and "Truth" in the head, each row its number, its words and its truth
+  // Purpose: the table in the book's style: the shared Back in the pop-up's head, spoken "Back to The Reed Marches"
+  // (prt-7), and none in the foot; its name in the bar, the die, "Rumour" and "Truth" in the head, each row its number, its words and its truth
   // as the word alone; five rows, then "3 more rows" and the link "Show all 8".
   it('shows each rumour with its truth as a word, five rows, then Show all', async () => {
     adventure();
     show();
     const sheet = await openTable();
-    expect(within(sheet).getByRole('button', { name: 'Back to The Reed Marches' }).textContent).toBe('‹ The Reed Marches');
+    expect(within(sheet).getByRole('button', { name: 'Back to The Reed Marches' }).className).toBe('dialog__back');
     expect(within(sheet).queryByRole('button', { name: 'Back' })).toBeNull();
     expect(within(sheet).getByText('What they say in Reedmouth')).toBeTruthy();
     expect(within(sheet).getByText('Truth')).toBeTruthy();
@@ -151,7 +151,7 @@ describe('who hears a rumour (frame 6) and giving it (rumour.give)', () => {
     const table = await openTable();
     await userEvent.click(within(table).getByRole('button', { name: /^3: There is a light/ }));
     const who = screen.getByRole('dialog', { name: 'Who hears it?' });
-    expect(within(who).getByRole('button', { name: 'Back to What they say in Reedmouth' }).textContent).toBe('‹ What they say in Reedmouth');
+    expect(within(who).getByRole('button', { name: 'Back to What they say in Reedmouth' }).className).toBe('dialog__back');
     expect(within(who).queryByRole('button', { name: 'Back' })).toBeNull();
     expect(within(who).getByText('“There is a light in the shed some nights.”')).toBeTruthy();
     expect(within(who).getByText('True')).toBeTruthy();

@@ -231,6 +231,9 @@
   min-inline-size: 0;
   min-block-size: var(--tap-hp);
   padding-inline: var(--space-3);
+  /* Bitter bold on every page, as the title: an older page's own buttons keep their face until its redraw (prt-10). */
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
   font-size: var(--text-20);
   line-height: var(--line-heading);
   white-space: normal;

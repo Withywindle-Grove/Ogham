@@ -254,6 +254,10 @@ for (const width of [1180, 375] as const) {
         // The two poisons stand under one row, their family's, as the list draws them on the Player tab.
         await expect(list.locator('.add-status__row')).toHaveCount(2);
         await expect(list.getByText('2 kinds: Bog poison, Viper poison')).toBeVisible();
+        // Its row opens the two, with the shared Back alone on the first line.
+        await list.locator('.add-status__row').nth(1).click();
+        await expect(page.getByRole('list', { name: /^Kinds of / }).getByRole('button', { name: 'Add Viper poison', exact: true })).toBeVisible();
+        await checked(page, `effect-family-${width}-${scheme}`);
       });
     });
   }

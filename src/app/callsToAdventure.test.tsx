@@ -201,8 +201,8 @@ describe('one adventure (mc-62: straight to its hooks) and one hook (mc-63, mc-6
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Send to Ash, you', 'Send to Wren, Tam']);
     expect(rows.every((r) => r.classList.contains('option-row'))).toBe(true);
     expect(within(rows[1]!).getByText('Tam')).toBeTruthy();
-    // The way back is the link under the title (wh-1; page 19's TW9b, ap-12), with no Back in the foot.
-    expect(within(sheet).getByRole('button', { name: 'Back to The lost lantern' }).textContent).toBe('‹ The lost lantern');
+    // The way back is the shared Back in the pop-up's head (wh-1, prt-7), with no Back in the foot.
+    expect(within(sheet).getByRole('button', { name: 'Back to The lost lantern' }).className).toBe('dialog__back');
     expect(sheet.querySelector('.dialog__actions')).toBeNull();
     expect(sheet.querySelector('.row-list')).toBeNull();
   });
