@@ -203,11 +203,12 @@ Pictures: private notes, `scratch/give-treasure-sign/pictures/`: `choice-*`, `bo
 - With weather rules and nothing to show, the tile says "Weather", and its sheet says why. A failed read says that it failed.
 - Until BT10 is in, "outdoors" means each way of exploring but a Dungeon. So a place played as a Dungeon shows Light, also under the open sky.
 
-### BT5. Encounters (#2358, #2368, #2375)
+### BT5. Encounters (#2358, #2368, #2375, #2434)
 
 - The encounter's tile is as tall as its words, and the page scrolls. In Surprise the roll stands over the words, at full width. The Encounter pop-up is wide in both its parts.
 - A table to roll on shows its title, its own line, bold row numbers and the marks of BT2. A creature that the book prints in bold brings its stat block.
 - **A resolved row** is grey and struck through: this campaign ended an encounter of this table and row with Resolve encounter. An Undo of the end takes the mark away. The row stays a tap (Claude). A row picked by hand with no check makes no encounter, so it is never marked.
+- **A place in two regions** offers the encounter table of each on a hit. Each stands in the list with its own name; the GM picks, and nothing rolls before that (#2434; Francis, 22:41 UTC, "Approve all"). The first region stays the place's region. A place with one region is as today. A table that no active pack has is named in the list's words for that. No player's device gets a name of a table. The picture of the built list goes to Francis before the merge.
 - **A range reads "1–2"** in every roll table. **Printed by:** creation's tables, languages and names, kindred tables, the first-powers table, the weather sheet, the place's "Roll…" pop-up and the encounter tables.
 
 ### BT6. Details, rules and notes (#2359, #2361, #2363)
@@ -325,7 +326,7 @@ Page 106 draws each step; crs-1 to crs-15 rule it.
 - **The review:** one page for player and GM, in the order of the steps.
 - **Freeform** takes the groups, the order and the places of the pack's `printed.boxes`. Only the boxes that the page asks for show. The rest stand last, under "Not on the sheet". It asks for Kindred and Class. With no printed sheet, the groups are those of the sheet layout.
 - **The warning** at a step's foot uses the step's own word, and its sign comes only after a tap on Next.
-- **A class's later powers** are the class's own roll table again, with the level in its heading, in creation and at level up. A power that the character has is refused: "Already yours: roll again". A class that chooses keeps the rows with Pick.
+- **A class's later powers** are the class's own roll table again, with the level in its heading, in creation and at level up. A power that the character has is refused: "Already yours: roll again". Such a level says "Roll", never "Pick" or "Choose": in the level-up preview, on the button of the choice and in the pop-up (#2404). The dice stay at the table; the app does not roll. A class that chooses keeps the rows with Pick.
 - The first ticket cuts the creation style sheet into one file for each step, with no change of the look, in a commit of its own.
 
 ### BT17. Packs, their updates and the lights (#2392, #2393, #2395, #2410, #2414, #2419, #2423)
@@ -343,6 +344,7 @@ Page 106 draws each step; crs-1 to crs-15 rule it.
 | the small arrow on a lead or a paragraph; a lead's own end mark | BT2 | named at the build |
 | `tap` on a `list`, for `hoard` and `item` | BT3 | as on the other rows |
 | `rows` on a route | BT7 | `{ "from", "to" }` |
+| `alsoTableRefs` on a place's `encounterCheck` | BT5 | a list, each written as `tableRef` is: `["reed-setting:hill-beasts"]` |
 | `pins` on a map | BT8 | `[{ "locationId", "x", "y" }]` |
 | a way with a name and no value | BT8 | `{ "by": "climb", "name": "Climbing" }` |
 | a request as a hook | BT9 | `adventureHooks`, as today |
@@ -590,6 +592,7 @@ A good test states a rule that a person can see, or a rule that the database mus
 - An obstacle that the GM adds by hand: later, with the GM toolkit (#2412, tsr-5).
 - A Quest row in Notifications: refused (tsr-21).
 - The shared parts, with the range buttons of a long table (F62): PR 2319 and `shared-parts-2026-12-27.md`.
+- A light that throws a beam (#2435): the app does not know where a beam points, so it needs a design sitting.
 - The town (#2238), with its weather (#2421) and its hours of dawn and dusk (#2271).
 - The marks in the entries that the Player, Pack and Magic tabs read on a player's device.
 - A way to take a player out of a campaign.
@@ -644,8 +647,8 @@ A good test states a rule that a person can see, or a rule that the database mus
 3. After PR 2319 is on `main`: #2368, #2380; then #2387, #2411, #2389, #2390, one after the other. #2388 after #2364.
 4. #2383, then #2385, then #2417 and #2415. None of them runs beside #2366 or #2388.
 5. Creation: #2396, then #2397 to #2402 one after the other. #2403 also waits for the pack part of PR 2088. #2404 waits for #2379.
-6. #2416 after #2357, then #2432. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop.
-7. The packs, on the PC: the bad night's fields beside #2426; the marks and links after BT2 is live, the taps on lists after #2382, `rows`, `pins` and the end of the estimated times after #2364, #2389 and #2411.
+6. #2416 after #2357, then #2432. #2425, then #2426; #2424 not beside them. #2434 after #2368, #2375 and #2416, because they share files. #2431 after the town is on `main`; it does not hold up the loop.
+7. The packs, on the PC: the bad night's fields beside #2426; the marks and links after BT2 is live, the taps on lists after #2382, `rows`, `pins` and the end of the estimated times after #2364, #2389 and #2411; the second table of a place in two regions after #2434 is live.
 
 The coordinator decides which branch takes what is not in the first two. The state of each ticket: private notes, `scratch/big-test-repairs/PLAN.md`.
 
