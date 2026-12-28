@@ -165,10 +165,10 @@
   border-end-start-radius: var(--radius-sheet);
 }
 
-/* One line that slides sideways: each part as wide as its words. */
+/* One line that slides sideways where its words don't fit: a part is never narrower than its words, and a few parts
+   share the whole row, so the row's own ground never shows as an empty bar at the end (#2326). */
 .button-row--slide {
-  grid-auto-columns: max-content;
-  justify-content: start;
+  grid-auto-columns: minmax(max-content, 1fr);
   overflow-x: auto;
 }
 

@@ -101,6 +101,22 @@ for (const size of SIZES) {
   test.describe(size.name, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
 
+    // Two ranges share the whole bar in equal parts, so no empty dark end shows after the last one (#2326).
+    test('a bar of two ranges is filled by them, in equal parts', async ({ page }) => {
+      await page.goto('/gallery.html?theme=light');
+      await page.evaluate(() => document.fonts.ready);
+      const bar = page.getByRole('group', { name: 'Go to rows' }).filter({ has: page.getByRole('button', { name: '51–100', exact: true }) }).first();
+      await bar.scrollIntoViewIfNeeded();
+      const parts = await bar.evaluate((el) => {
+        const row = el.getBoundingClientRect();
+        const cells = Array.from(el.children, (cell) => cell.getBoundingClientRect());
+        return { widths: cells.map((cell) => cell.width), endGap: row.right - cells.at(-1)!.right };
+      });
+      expect(parts.widths).toHaveLength(2);
+      expect(Math.abs(parts.widths[0]! - parts.widths[1]!)).toBeLessThan(1);
+      expect(parts.endGap).toBeLessThan(2);
+    });
+
     test(`a long table's rows: ${size.name === 'tablet' ? 'two columns' : 'one column'}`, async ({ page }) => {
       const sheet = await openSheet(page);
       const thirteen = await boxOf(sheet, 13);
