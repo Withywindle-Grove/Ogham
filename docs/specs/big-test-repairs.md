@@ -4,7 +4,7 @@ loop: the feedback loop of 28 December 2026, findings F1 to F67 of the big test 
 parent: #2369
 rulings: `docs/design/rulings/scene-test-rulings-2026-12-28.md` (tsr-1 to tsr-39), `move-by-map-2026-12-28.md` (mbm-1 to mbm-9), `character-creation-2026-12-28.md` (crs-1 to crs-15), `requests-as-quests-2026-12-28.md` (raq-1 to raq-7). Of the town, on the branch `town`: twn-53, twn-59, twn-64
 mockups: `docs/design/mockups/december/106-character-creation.html` (Francis, 2026-12-28). The other approved pictures hold a private book's words, so they stand in the private notes repository; each part below names its folder. What is not drawn: "Open places"
-branches: `scene-repairs` (PR 2407), then `text-marks` (PR 2394); pull requests of their own: #2378 (PR 2391), #2386 (PR 2409), #2423. What comes after them: "Order"
+branches: `scene-repairs` (PR 2407), then `text-marks` (PR 2394), then `place-page`; pull requests of their own: #2378 (PR 2391), #2386 (PR 2409), #2423. What comes after them: "Order"
 migrations: "The database", below. None drops, renames or deletes data
 ---
 
@@ -643,14 +643,20 @@ A good test states a rule that a person can see, or a rule that the database mus
 ### Order
 
 1. `scene-repairs`: #2355 to #2363, #2370 to #2377, #2379, #2381. It goes to `main` first.
-2. `text-marks`: #2365, #2382, #2366, #2367, #2395, #2410. Its database part goes to the main project before its merge.
-3. After PR 2319 is on `main`: #2368, #2380. After #2364: #2387, then #2411 (also after #2416), #2389, #2390, one after the other.
-4. #2383, whose base holds `text-marks`; then #2384 and #2364; then #2385 (after #2364), then #2415. #2417 after #2415 and #2389; #2388 after #2417, because they share the GM's place page. The blocker links on the tickets hold this order.
+2. `text-marks`: #2365, #2382, #2366, #2367, #2395, #2410, then #2383. Its database part goes to the main project before its merge.
+3. After PR 2319 is on `main`: #2368, #2380.
+4. `place-page` starts from the tip of `text-marks` when #2383 is in it, and takes in `scene-repairs` before #2364 starts. It holds:
+   - #2384 and #2364; then #2385 (after #2364), then #2415
+   - #2387 (after #2364), then #2411 (also after #2416), #2389, #2390, one after the other
+   - #2417 after #2415 and #2389; #2388 after #2417, because they share the GM's place page
+   - #2416 after #2357, because #2411 waits for it; then #2434, also after #2368 and #2375, because they share files
+
+   The blocker links on the tickets hold this order.
 5. Creation: #2396, then #2397 to #2402 one after the other. #2403 also waits for the pack part of PR 2088. #2404 waits for #2379.
-6. #2416 after #2357, then #2432. #2425, then #2426; #2424 not beside them. #2434 after #2368, #2375 and #2416, because they share files. #2431 after the town is on `main`; it does not hold up the loop.
+6. #2432 after #2416. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop.
 7. The packs, on the PC: the bad night's fields beside #2426; the marks and links after BT2 is live, the taps on lists after #2382, `rows`, `pins` and the end of the estimated times after #2364, #2389 and #2411; the second table of a place in two regions after #2434 is live.
 
-The coordinator decides which branch takes what is not in the first two. The state of each ticket: private notes, `scratch/big-test-repairs/PLAN.md`.
+The coordinator decides which branch takes what is in none of these three. The state of each ticket: private notes, `scratch/big-test-repairs/PLAN.md`.
 
 ### Fragile
 
