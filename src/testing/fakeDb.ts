@@ -1016,16 +1016,18 @@ export function createFakeDb(): FakeWorld {
       // Like the database: one action's changes share its request id AND its author.
       .filter((e) => e.id === picked.id || (picked.request_id && e.request_id === picked.request_id && e.actor_user_id === picked.actor_user_id))
       .sort((a, b) => Number(b.seq) - Number(a.seq));
-    // mirrors: public.undo_request from 20261230000070_km2_1870_dead_to_stash.sql
+    // mirrors: public.undo_request from 20270102000080_town_2258_pay_any_coins.sql
     const partBack = marks.undoMarkedPart(picked, tag);
     if (partBack) return partBack;
     const deathBack = death.undo(picked, !!gm, { type: 'event.undo', level: tag?.level ?? 'simple', requestId: crypto.randomUUID() } as Tag);
     if (deathBack) return deathBack;
     const rowOf = (e: Row) => tables[e.target_table as (typeof LOGGED)[number]].find((r) => (r.id ?? r.actor_id) === e.target_id);
     // A night (#1804): the Undo stands on what came after it.
-    // mirrors: private.undo_as_gm from 20261226021555_m13_1804_group_nights.sql
+    // mirrors: private.undo_as_gm from 20270102000080_town_2258_pay_any_coins.sql
     const nightStays = nightUndoRefusal(tables, changes);
     if (nightStays) return { data: null, error: { message: nightStays } };
+    // The Undo of a payment (private.undo_payment, #2258) is not here yet: private.payment_commands is empty, so nothing
+    // reaches it. The first ticket that lists a command adds it.
     // Like private.trap_change_rules (#1796): a trap changed since stays as it is.
     const trapStays = gm ? trapUndoRefusal(tables, changes) : null;
     if (trapStays) return { data: null, error: { message: trapStays } };
