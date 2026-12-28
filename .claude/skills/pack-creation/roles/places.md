@@ -54,4 +54,4 @@ Build each from the book, at every place that has it. The shapes: [Marks in a pl
 
 ## Hand back
 
-Your piece, its counts per kind, the pages partly built or skipped (with why), the ids you propose, the links you added, the doubts asked and the entries built on a suggestion (each with its page).
+Your piece, its counts per kind, the pages partly built or skipped (with why), the ids you propose, the links you added, the doubts asked and the entries built on a suggestion (each with its page), and the misprints ([`SKILL.md`](../SKILL.md), §5).

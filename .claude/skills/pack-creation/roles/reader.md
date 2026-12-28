@@ -44,4 +44,4 @@ Found by looking at the page pictures first, then by their print style through t
 
 ## Hand back
 
-To the Pack Creator: the offset and the odd pages; the outline's page ranges; the counts per kind; the heading styles and the box style found (or that the owner must confirm the boxes); and every doubt with its page, asked as [`SKILL.md`](../SKILL.md), §5 says. Your files hold structure, names, ids and pages; the box list keeps only a box's first few words, to tell boxes apart.
+To the Pack Creator: the offset and the odd pages; the outline's page ranges; the counts per kind; the heading styles and the box style found (or that the owner must confirm the boxes); and every doubt with its page, asked as [`SKILL.md`](../SKILL.md), §5 says; and the misprints (the same section). Your files hold structure, names, ids and pages; the box list keeps only a box's first few words, to tell boxes apart.
