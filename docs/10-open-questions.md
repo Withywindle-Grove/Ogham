@@ -6,9 +6,6 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 3. ⚑ Symbol family details: small-icon version of the main mark; ogham strokes checked against a scholarly chart; finalised in the style release.
 5. ⚑ Inscription-style display face for the wordmark and loading screen (yes or no).
 
-**Stored coins in a town** (`specs/town.md`, TWN10)
-- ⚑ At the money changer, does each deposit keep its own day for the fee? Claude's reading is yes, and the oldest leaves first. The book's rule is checked on the PC first.
-
 **Rumours and hooks from a setting pack** (`11` G-313; `specs/fae-woodland-complete.md`, FW7)
 - ⚑ May the GM give a rumour or a hook to players from a setting pack, as from an adventure pack? The app allows only an adventure pack today. It needs a design ruling and a migration; the pack is built without it.
 

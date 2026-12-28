@@ -246,7 +246,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 
 - One pop-up, two tabs (M79, M80). Change coins is there only where the setting says yes (ts-58). Stored coins is there only where the setting has a stored place. With neither, there is no money changer row.
 - **Change:** a number, a coin, the coin to change into; then "You give", "The fee" and "You get". What does not divide comes back in the next smaller coins. The fee is rounded up, and is at least 1 smallest coin (ts-60).
-- **Stored:** the sum for each coin, the day of the first deposit still there, the fee to take it out now, and the day from which there is no fee. ⚑ OPEN: does each deposit keep its own day for the fee? Claude's reading is yes, and the oldest leaves first. It is not checked against the book's words, and Francis has not ruled on it.
+- **Stored:** the sum for each coin, the day of the first deposit still there, the fee to take it out now, and the day from which there is no fee. Each deposit keeps its own day for the fee, and the oldest coins leave first (twn-42). The fee is due at the withdrawal, on those of the coins taken out that are not free yet (ours; the book does not say it).
 - **Deposit** (M135) starts at 0 and has no fee. **Withdraw** (M136) starts at all of that coin; the fee line shows only while a fee is due. One kind of coin for each tap. More than there is: "You have 64gp.", and no coin moves. The rate and the time come from the pack.
 - Stored coins belong to one character, in one town. They carry no weight and do not count in the purse.
 
@@ -346,7 +346,7 @@ The database decides; the screen never filters (hard rule 5). Each row is one re
 | The pop-up of a thing, the custom item form with modifiers and qualities (`ThingPopUp`, PKT13), the Purse, Add item | Used in the shop |
 | Requests and the GM's notices (`requests.ts`) | Used for Ask; new kinds for the offer and the order |
 | `town.ts`, `packShops.ts` (the pack's services, lodgings, shops) | Kept, and extended by TWN1 |
-| `GmTownParts`, `PlayersTown`, `TownActions`, `TownPlaceSheet`, `TownScreen`, `GmTownSafety`, `StockTable`, `TownRequestCards` | Leave the screens, then the code, when the last ticket no longer needs them |
+| `GmTownParts`, `PlayersTown`, `TownActions`, `TownPlaceSheet`, `TownScreen`, `GmTownSafety`, `StockTable`, `TownRequestCards` | Leave the screens, then the code, when the last ticket no longer needs them. What goes with them: the ruling file, What goes (twn-43) |
 | `townSwitches.ts`, `townPlay.ts`, `shopStock.ts`, `townRequests.ts` | No screen uses them. Commands stay registered; old lines read and undo |
 
 ### What stays of the paused branch
@@ -376,7 +376,7 @@ All of them are now drawn: private notes repository, `scratch/settlement-review/
 
 - **Settled: M110 to M137, tablet.** Francis approved all of them on cards (2026-12-27, 01:16 to 12:08 UTC).
   - M110 to M123: empty, loading, not read, offline, and refused. M124 to M129: the full day of rest. M130: Who. M131 to M134: an item left at a service. M135, M136: Deposit and Withdraw. M137: the way of exploring.
-- **OPEN: the day of a second deposit** (TWN10). The book is checked on the PC first; the ticket on stored coins waits for it.
+- **Settled: the day of a second deposit** (TWN10). Each deposit keeps its own (twn-42; Francis, 2026-12-28).
 - **Settled: what ends a full day of rest.** Only the GM (twn-37; Francis, 2026-12-27).
 - **Settled: the phone.** Claude decided the layouts; SCREENS-3.md, part 4, lists the choices to check at sitting C.
 - **Settled: the dark theme.** It is the app's own. Words on the accent use `--on-accent`. The choice Now or Later (M43, M52) takes the selected fill, not black.
@@ -420,7 +420,7 @@ The four seams are those of the older spec, which Francis agreed on 2026-12-11 (
 
 ### Claude's readings to check
 
-Each is marked "(ours)" above. The ones a table would notice: a shown paragraph is read by those at that place, now or later; common shops are open from the start; Lodgings and food needs no eye; a room with no answer at Start expedition is given up; an order waits for ever; passing through moves the party as one; each deposit keeps its own day for the fee, and the oldest leaves first (the book's text was not at hand to check it); a night in a town gives back spells.
+Each is marked "(ours)" above. The ones a table would notice: a shown paragraph is read by those at that place, now or later; common shops are open from the start; Lodgings and food needs no eye; a room with no answer at Start expedition is given up; an order waits for ever; passing through moves the party as one; a night in a town gives back spells.
 
 ### Proposal: the 8 joined tickets
 
@@ -454,7 +454,7 @@ It starts when TWN1 is merged, because the names of the fields are fixed there. 
 9. A sheet for each person who is underlined in the text. The book's own PDF links are the guide.
 10. Turn the lifestyle option's four costs on for reading, and check them against the book.
 11. In the homebrew pack: the two values that the readers did not know, `onlyWhen: "active"` and a `freeAfter` in months. TWN1 reads both now, so the pack stays as it is.
-12. Fill `fullDayRest` and the night's healing from the setting's own rule. Check there the storage rule too: does each deposit have its own day?
+12. Fill `fullDayRest` and the night's healing from the setting's own rule.
 13. Run the checker, then compare three towns with the book, page by page.
 
 ### Order
