@@ -37,19 +37,19 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 
 | Id | Ruling | Whose |
 |---|---|---|
-| tsr-13 | A row of the GM's card whose tap can give something now has a 1 px silver outline with one soft shine, and the open hand after its last word. When all is given, both go and "✓ Given" stands there (#2383; pictures `scratch/give-treasure-sign/pictures/choice-light.png`, `choice-dark.png`) | Francis, "approve", 21:08; read as picture B |
-| tsr-14 | The sign goes on the row that names the treasure, not on the row of the person or thing that holds it. On a thing in a box, it goes on the box | Claude, on the drawing |
+| tsr-13 | A row of the GM's card whose tap can give something now has a 1 px silver outline with one soft shine, and the open hand after its last word ("make it calmer and the line thinner", 21:06). When all is given, both go and "✓ Given" stands there (#2383; pictures `scratch/give-treasure-sign/pictures/choice-light.png`, `choice-dark.png`) | Francis, "approve", 21:08; read as picture B |
+| tsr-14 | The sign goes on the row that names the treasure, not on the row of the person or thing that holds it. On a thing in a box, it goes on the box | Francis, the row (findings F35, F43) and the drawing, 21:08; read as picture B |
 | tsr-15 | A stack's own sheet has "How many" with − and +, on each give. It starts at all that is left. Destroy takes the number picked (#2384; `number-tablet-light.png`, `number-tablet-dark.png`) | Francis, "Approve", 21:20 |
 | tsr-16 | A thing that the text only names opens its details first, with Give at the foot (#2356), and has the sign on its word (#2385; the `named-B` pictures) | Francis, "Approve", 21:22 |
-| tsr-17 | The sign on a word needs the thing in the place's treasure, or in the hands of a person who is there. A thing only mentioned stays a plain link. After a give, Give stays on a thing that nobody holds, because the app does not know how many the text means | Claude, on the drawing |
+| tsr-17 | After a give, "✓ Given" stands in the text, and Give stays on a thing that nobody holds, because the app does not know how many the text means. The sign on a word needs the thing in the place's treasure, or in the hands of a person who is there; a thing only mentioned stays a plain link | Francis, the first sentence, on the drawing, 21:22. The second is Claude's; Francis was told at 21:24 |
 
 ## Temporary hit points (#2380)
 
 | Id | Ruling | Whose |
 |---|---|---|
-| tsr-18 | + at the maximum adds a temporary point; below it, + heals. − takes temporary points first. The pop-up has a line "Temporary" with its own − and +. The word "temporary" replaces "bonus" for hit points | Francis, "approve", 20:43 |
+| tsr-18 | + at the maximum adds a temporary point; below it, + heals. A typed number above the maximum becomes the maximum and temporary points. − takes temporary points first. The pop-up has a line "Temporary" with its own − and +. The word "temporary" replaces "bonus" for hit points | Francis, "approve", 20:43 |
 | tsr-19 | Points by hand stay until used or set to 0. Points from an ability end as the ability says | Francis, on the same drawing |
-| tsr-20 | Points by hand that are added to an ability's points join them and end with them. No book says it. **Open:** Francis was told, and is asked again under tsr-1 | Claude |
+| tsr-20 | Points by hand that are added to an ability's points join them and end with them. A new use of an ability replaces what is left. No book says it | Francis: this limit stood in the message with the drawing Francis approved, 20:43. Asked again after tsr-1 |
 
 ## Notifications
 
