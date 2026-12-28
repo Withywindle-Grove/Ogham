@@ -5,6 +5,8 @@
 //     is unchanged;
 //   * a piece not yet shown takes the new words and stays unshown; a GM-only fact lands in the GM-only part, as
 //     composePackPlace splits it; a piece already shown keeps its words, and the place counts as kept (D-1 A);
+//   * stored pieces pair with the new ones by their words: one added before shown ones is stored unshown, none is stored
+//     twice, and a new order, a reworded one and two with the same words keep their rows (#2351);
 //   * across an Update: a removed entry's place is left as it is, a renamed one is found through the old-id map, a place
 //     made by hand is never a candidate; the count of places refreshed and the kept ones by name;
 //   * a place renamed by an earlier Update keeps following its entry (#382), and a file's own key order is not new words;
@@ -120,7 +122,7 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     const more = mill('Black water laps at a rotted millwheel.', { clues: [{ text: 'Flour on the stairs, fresh.' }] });
     const grown = placeRefresh(madeFrom(OLD), OLD, more);
     if (grown.outcome !== 'refresh') throw new Error(grown.outcome);
-    // Pieces pair up by kind, the first exit with the first exit: a clue put in before the hazard leaves the hazard its own.
+    // Pieces pair up by their words within a kind, never by place in the list: a clue put in before the hazard leaves the hazard its own row.
     expect(grown.pieces.map((p) => [p.id, p.piece.kind])).toEqual([
       ['place-1-piece-0', 'description'],
       ['place-1-piece-1', 'exit'],
@@ -204,6 +206,30 @@ describe('placeRefresh: one place against the old and the new entry', () => {
       ],
     });
     expect(cluesAfter([FLOUR], [BELL], [0])).toEqual({ keptShown: 1, clues: [[0, true, FLOUR]] });
+  });
+
+  // Purpose: as many new lines as old ones is no proof that each is an old one reworded: with a shown and an unshown line
+  // left against two new ones, both new lines are stored.
+  it('two new lines against a shown and an unshown one, none alike, are both stored', () => {
+    expect(cluesAfter([FLOUR, ROPE], [BELL, BOOT], [0])).toEqual({
+      keptShown: 1,
+      clues: [
+        [1, false, BELL],
+        ['new', false, BOOT],
+        [0, true, FLOUR],
+      ],
+    });
+  });
+
+  // Purpose: when two new lines are both like a shown one, the closer one is its new words, whichever comes first.
+  it('the most alike of two new lines is the shown line reworded', () => {
+    expect(cluesAfter([FLOUR], ['Flour on the stairs, old and grey.', 'Flour on the stairs, still fresh.'], [0])).toEqual({
+      keptShown: 1,
+      clues: [
+        ['new', false, 'Flour on the stairs, old and grey.'],
+        [0, true, FLOUR],
+      ],
+    });
   });
 
   // Purpose: the set words of a GM's fact ("Leads to …") do not make two exits alike, so a new exit is not taken for a

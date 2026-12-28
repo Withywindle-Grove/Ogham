@@ -100,8 +100,8 @@ const REWORDED = 0.5;
  * The stored piece each new piece is, or null for a new one; no stored piece twice. Equal words first (a shown piece
  * before an unshown one with the same words), then, within a kind, the most alike words, then what is left in order.
  * In that last step nothing tells which new piece a shown one became, and a new piece paired with a shown one is not
- * stored (D-1 A). So a shown piece takes part only when its kind has as many stored pieces left as new ones; otherwise
- * it is kept beside them, since a piece too many is seen and a lost one is not.
+ * stored (D-1 A). So a shown piece takes part only when it is the one stored piece left of its kind and one new piece is
+ * left; otherwise it is kept beside them, since a piece too many is seen and a lost one is not.
  */
 function pairPieces(stored: readonly StoredPackPiece[], fresh: readonly PackPiece[]): (StoredPackPiece | null)[] {
   const pairs: (StoredPackPiece | null)[] = fresh.map(() => null);
@@ -131,7 +131,7 @@ function pairPieces(stored: readonly StoredPackPiece[], fresh: readonly PackPiec
   for (const kind of new Set([...left].map((p) => p.kind))) {
     const news = unpaired().filter(({ piece }) => piece.kind === kind);
     const olds = [...left].filter((p) => p.kind === kind);
-    const taking = olds.length === news.length ? olds : olds.filter((p) => !p.shown);
+    const taking = olds.length === 1 && news.length === 1 ? olds : olds.filter((p) => !p.shown);
     taking.slice(0, news.length).forEach((was, i) => pair(news[i]!.at, was));
   }
   return pairs;
