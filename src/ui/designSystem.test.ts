@@ -423,6 +423,16 @@ describe('no new copy of a shared part', () => {
     expect(kindsIn('.bog:has(> .button-row) { background: none }')).toEqual([]);
   });
 
+  // Purpose (#2323): a page's rule that draws the pill of − and + anew is found; one that only places the pill or gives
+  // its number a width, and the average's line under it, is not.
+  it('finds a page that draws its own − and +', () => {
+    expect(kindsIn('.bog .stepper__step { border: 0 }')).toEqual(['stepper']);
+    expect(kindsIn('.bog > .typed-stepper { background: none }')).toEqual(['stepper']);
+    expect(kindsIn('.bog__stepper { border-radius: var(--radius) }')).toEqual(['stepper']);
+    expect(kindsIn('.bog .stepper__value { min-inline-size: 6em }')).toEqual([]);
+    expect(kindsIn('.bog .average-stepper__line { border: 0 }')).toEqual([]);
+  });
+
   // Purpose: a part's own home may hold it, and no other file.
   it("a part's home is no copy", () => {
     const homes = { '/src/ui/tileSurface.css': '.a { box-shadow: var(--shadow-tile); }','/src/ui/Dialog.css': '.dialog__actions { gap: 0; }', '/src/ui/tokens.css': ':root { --row-rule: 1px dotted red; --font-body: var(--font-folio-body); }' };

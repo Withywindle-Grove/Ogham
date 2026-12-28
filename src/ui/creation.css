@@ -985,46 +985,6 @@ body:has(.creation-step__bar--app) .top-row {
   gap: var(--space-2);
 }
 
-.score-tile__step {
-  flex: none;
-  min-inline-size: var(--tap);
-  min-block-size: var(--tap);
-  padding: 0 var(--space-1);
-}
-
-/* The number field: 64 px and never shrinking, so two digits never clip. */
-.score-tile__input {
-  flex: none;
-  inline-size: 64px;
-  min-block-size: var(--tap);
-  padding: 0;
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  color: var(--ink);
-  font-family: var(--font-heading);
-  font-size: var(--text-24);
-  text-align: center;
-}
-
-.score-tile__input::placeholder {
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
-.score-tile__number {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  min-inline-size: 0;
-}
-
-.score-tile__now {
-  font-size: var(--text-20);
-  font-weight: 700;
-}
-
 .score-tile__words {
   color: var(--muted);
   font-size: var(--text-14);

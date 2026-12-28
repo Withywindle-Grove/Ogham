@@ -26,6 +26,7 @@ import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
 import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
 import { ChoiceRowSpecimens } from './ChoiceRowSpecimens.tsx';
+import { MinusPlusSpecimens } from './MinusPlusSpecimens.tsx';
 import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
 import { ButtonTipSpecimens } from './ButtonTipSpecimens.tsx';
 import { TextPartsSpecimens } from './TextPartsSpecimens.tsx';
@@ -996,6 +997,10 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (la-4, 79-4 G2); new pictures. */}
       <Section id="choice-row" title="The row of choices: one pill; two rows, then a list, where the words don't fit">
         <ChoiceRowSpecimens Specimen={Specimen} />
+      </Section>
+
+      <Section id="minus-plus" title="− and +: one pill, the number between the two">
+        <MinusPlusSpecimens Specimen={Specimen} />
       </Section>
 
       <Section id="button-group" title="The button group: one height, equal widths, the icon beside the word">

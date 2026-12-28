@@ -31,7 +31,7 @@
 }
 
 /* On a phone (86-P1) the table keeps its three columns: a long foe's name breaks between syllables, and the stepper's
-   parts sit closer, its box as wide as three digits, so a seven-digit row's XP still shows whole at 375 px (86-A4). */
+   box is as wide as three digits, so a seven-digit row's XP still shows whole at 375 px (86-A4). */
 .foes-xp {
   container-type: inline-size;
 }
@@ -42,11 +42,9 @@
     overflow-wrap: anywhere;
   }
 
-  .foes-xp__table .typed-stepper {
-    gap: var(--space-1);
-  }
-
   .foes-xp__table .typed-stepper__input {
-    inline-size: calc(var(--space-7) + var(--space-2));
+    flex-basis: var(--tap-step);
+    inline-size: var(--tap-step);
+    font-size: var(--text-20);
   }
 }

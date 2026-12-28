@@ -93,19 +93,6 @@
   padding-block: var(--space-2);
 }
 
-.gm-patron__stepper > .stepper {
-  border-color: var(--control);
-  border-radius: var(--radius-card);
-}
-
-.gm-patron__stepper .stepper__step {
-  background: none;
-}
-
-.gm-patron__stepper .stepper__value {
-  color: var(--accent);
-}
-
 .gm-patron__field {
   display: flex;
   flex-direction: column;

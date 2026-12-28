@@ -48,11 +48,6 @@
   min-inline-size: min-content;
 }
 
-.own-mark__row > .typed-stepper {
-  flex: none;
-  inline-size: 164px;
-}
-
 @media (min-width: 700px) {
   .own-mark {
     inline-size: 572px;
@@ -61,10 +56,6 @@
 
   .own-mark__row > label {
     font-size: var(--text-20);
-  }
-
-  .own-mark__row > .typed-stepper {
-    inline-size: 180px;
   }
 
   .quality-list {

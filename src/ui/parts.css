@@ -133,157 +133,6 @@
   background: var(--tint);
 }
 
-.stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.stepper__step {
-  /* #1133 R3-51: the − and + icons centred. */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--tap-step);
-  min-height: var(--tap-step);
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--button-fill);
-  font-size: var(--text-24);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.stepper__value {
-  min-width: 3ch;
-  text-align: center;
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-24);
-  font-variant-numeric: lining-nums tabular-nums;
-}
-
-/* The figure stepper (G-208, mockup december/29): a skill's figure between − and + ("2-in-6", "5+"), one width for
-   every figure of the list so the buttons line up, never broken. */
-.stepper--figure {
-  flex: none;
-}
-
-.stepper--figure .stepper__value {
-  min-inline-size: 6ch;
-  font-size: var(--text-20);
-  white-space: nowrap;
-}
-
-/* The changed stepper (#1844; 99-P28): the figure before, small and struck through, then the new one in the accent. */
-.stepper__was {
-  color: var(--muted);
-  font-size: var(--text-16);
-  font-weight: var(--weight-book-text);
-}
-
-.stepper__now {
-  color: var(--accent);
-}
-
-/* From a plus (#1883; page 100, 100-P21): one edge round the three, none of their own; at 0 the + alone. */
-.stepper--from-plus {
-  flex: none;
-  gap: 0;
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius-card);
-}
-
-.stepper--from-plus .stepper__step {
-  border: 0;
-  background: none;
-}
-
-.stepper--from-plus .stepper__value {
-  color: var(--accent);
-  font-family: var(--font-book-text);
-  font-size: var(--text-20);
-}
-
-.stepper--alone {
-  border-color: transparent;
-}
-
-/* The typed stepper (cw-11): − [number] +, the number a field that takes typing; 44 px controls, 8 px apart. */
-.typed-stepper {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.typed-stepper__step {
-  flex: none;
-  min-inline-size: var(--tap);
-  min-block-size: var(--tap);
-  padding: 0 var(--space-1);
-}
-
-/* 64 px and never shrinking, so two digits never clip. */
-.typed-stepper__input {
-  flex: none;
-  inline-size: 64px;
-  min-block-size: var(--tap);
-  padding: 0;
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  color: var(--ink);
-  font-family: var(--font-heading);
-  font-size: var(--text-24);
-  font-variant-numeric: lining-nums tabular-nums;
-  text-align: center;
-}
-
-.typed-stepper__input--wide {
-  inline-size: 96px;
-}
-
-/* The average stepper, untouched (final drafts A5): the average in the lighter weight, muted; the line under it says so. */
-.typed-stepper__input--average {
-  color: var(--muted);
-  font-weight: 400;
-}
-
-.typed-stepper__input::placeholder {
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
-/* The joined typed stepper (page 100, 100-P23): one edge round −, the number and +, which takes what the two leave. */
-.typed-stepper--joined {
-  gap: 0;
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-}
-
-.typed-stepper--joined .typed-stepper__step {
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.typed-stepper--joined .typed-stepper__step:active {
-  background: var(--tint);
-}
-
-.typed-stepper--joined .typed-stepper__input {
-  flex: 1;
-  inline-size: 0;
-  border: 0;
-  background: none;
-  font-size: var(--text-20);
-}
-
-.typed-stepper--joined .typed-stepper__input:not(.typed-stepper__input--average) {
-  font-weight: var(--weight-book-name);
-}
-
 /* The toggle (ds-1, ds-1a, ds-1b; frame B of december/05-03, Francis's pick in ds-1c, 2026-11-12): the name at the left, the track at
    the right, the whole row one tap target. No state words: the knob's place and its mark (a cross off, a tick on)
    carry the state, never colour alone. Off: the track on the sheet with the control edge. On: the Selected wash with
@@ -1771,45 +1620,17 @@ details[open] > summary > .disclosure::before {
 }
 
 .damage-pad__stepper {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+  align-self: flex-start;
 }
 
-.damage-pad__step {
-  min-width: var(--tap-step);
-  min-height: var(--tap-step);
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--button-fill);
-  color: var(--ink);
-  font-size: var(--text-20);
-  line-height: 1;
-  cursor: pointer;
-}
-
+/* One width, typed in or not. */
 .damage-pad__amount,
 .damage-pad__field {
-  min-width: calc(var(--tap-step) * 1.5);
-  min-height: var(--tap-step);
-  padding: 0 var(--space-2);
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  color: var(--ink);
-  font-family: var(--font-heading);
-  font-size: var(--text-30);
-  font-variant-numeric: lining-nums tabular-nums;
-  text-align: center;
+  inline-size: 80px;
 }
 
 .damage-pad__amount {
   cursor: pointer;
-}
-
-.damage-pad__field {
-  inline-size: calc(var(--tap-step) * 1.5);
 }
 
 .guided-instruction {

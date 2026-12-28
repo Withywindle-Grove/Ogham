@@ -42,8 +42,9 @@ for (const size of SIZES) {
         expect(await groundOf(one!)).not.toBe(await groundOf(two!));
         // One column of pluses, chosen or not; all grey, as the level is full.
         const pluses = await allOf(sheet.getByRole('button', { name: /^More / }), { atLeast: 3 });
-        const lefts = await Promise.all(pluses.map(async (plus) => (await boxOf(plus)).x));
-        expect(Math.max(...lefts) - Math.min(...lefts), 'the pluses stand in one column').toBeLessThanOrEqual(1);
+        // By their right edges: a round + alone is 48 px wide, the pill's + 56 px (105-4, #2323).
+        const rights = await Promise.all(pluses.map((plus) => boxOf(plus).then((box) => box.x + box.width)));
+        expect(Math.max(...rights) - Math.min(...rights), 'the pluses stand in one column').toBeLessThanOrEqual(1);
         const inkOf = (part: Locator) => part.evaluate((el) => getComputedStyle(el).color);
         const minus = await inkOf(sheet.getByRole('button', { name: 'Less Hush' }));
         for (const plus of pluses) expect(await inkOf(plus), 'the plus is grey').not.toBe(minus);

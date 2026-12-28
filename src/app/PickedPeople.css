@@ -84,7 +84,7 @@
 }
 
 .picked-people__person .stepper {
-  padding: var(--space-2);
+  margin: var(--space-2);
 }
 
 /* Under a picked name, from where the name starts: the tags wrap whole. */

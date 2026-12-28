@@ -163,19 +163,17 @@ export function GmPatronParts({
                     <ListRow
                       title="To attack"
                       control={
-                        <div className="stepper-pill gm-patron__stepper">
-                          <Stepper
-                            label="Penalty to attack"
-                            value={set.rolls}
-                            min={1}
-                            max={99}
-                            figure={`−${set.rolls}`}
-                            onChange={(n) => save({ rolls: n }, 'rolls-step')}
-                            onLimit={(side) =>
-                              blocked.explain(side === 'min' ? 'The penalty is at least −1.' : 'The penalty is at most −99.', side === 'min' ? `To drop it, tap ${attackWords}.` : 'To make it lighter, tap −.', tappedButton())
-                            }
-                          />
-                        </div>
+                        <Stepper
+                          label="Penalty to attack"
+                          value={set.rolls}
+                          min={1}
+                          max={99}
+                          figure={`−${set.rolls}`}
+                          onChange={(n) => save({ rolls: n }, 'rolls-step')}
+                          onLimit={(side) =>
+                            blocked.explain(side === 'min' ? 'The penalty is at least −1.' : 'The penalty is at most −99.', side === 'min' ? `To drop it, tap ${attackWords}.` : 'To make it lighter, tap −.', tappedButton())
+                          }
+                        />
                       }
                     />
                   </div>

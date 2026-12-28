@@ -11,7 +11,7 @@ import type { SpellSheetLevel, SpellSheetStep } from '../modules/characters/memo
 import { BookTypeScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Embers } from '../ui/Embers.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ButtonRow } from '../ui/parts.tsx';
+import { ButtonRow, PillStep } from '../ui/parts.tsx';
 import { RuleBookButton } from '../ui/RuleBookButton.tsx';
 import { searchDone } from '../ui/searchDone.ts';
 import { nothingInBook } from './listLevelGroup.ts';
@@ -35,25 +35,23 @@ function SpellCounter({ name, step, onMore, onFewer }: { name: string; step: Spe
   const plus = useRef<HTMLButtonElement>(null);
   const chosen = step.count > 0;
   return (
-    <div className={['spell-counter', chosen && 'spell-counter--chosen', step.refusal && 'spell-counter--refused'].filter(Boolean).join(' ')} role="group" aria-label={name}>
+    <div className={chosen ? 'stepper' : 'stepper stepper--alone'} role="group" aria-label={name}>
       {chosen && (
-        <button
-          type="button"
-          className="spell-counter__step"
-          aria-label={`Less ${name}`}
+        <PillStep
+          sign="minus"
+          label={`Less ${name}`}
           onClick={() => {
             // The last copy goes, and this button with it: the focus stays in the row.
             if (step.count === 1) plus.current?.focus();
             onFewer();
           }}
-        >
-          <Icon name="minus" size={20} />
-        </button>
+        />
       )}
-      <output className={chosen ? 'spell-counter__value' : 'visually-hidden'} aria-live="polite">
+      <output className={chosen ? 'stepper__value' : 'visually-hidden'} aria-live="polite">
         {step.count}
       </output>
-      <button ref={plus} type="button" className="spell-counter__step spell-counter__plus" aria-label={`More ${name}`} aria-disabled={step.refusal ? true : undefined} onClick={onMore}>
+      {/* The pill's own + (Stepper.css), written out here: its unavailable look is approved for this sheet only (104-C1). */}
+      <button ref={plus} type="button" className={step.refusal ? 'stepper__step spell-levels__refused' : 'stepper__step'} aria-label={`More ${name}`} aria-disabled={step.refusal ? true : undefined} onClick={onMore}>
         <Icon name="plus" size={20} />
       </button>
     </div>
