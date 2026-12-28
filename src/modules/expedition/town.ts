@@ -11,8 +11,10 @@
 import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { percent } from '../library/percent.ts';
 import { optionGate, type Choices } from '../library/optionGate.ts';
+import { readTownPrice, serviceTermsOf, shopServices, type ShopService, type StockItem, type TownPrice } from '../library/packShops.ts';
+import { denominationsOf } from '../inventory/coinWords.ts';
 import { keyedName } from './placeTree.ts';
-import { rateWords, shareFee, stackedList, type ShareFee } from './townFields.ts';
+import { offersOf, qualityOf, rateWords, shareFee, stackedList, type PlaceQuality, type ShareFee } from './townFields.ts';
 
 export { amountWords, rateWords } from './townFields.ts';
 
@@ -23,7 +25,8 @@ const SERVICE_KINDS: readonly ServiceKind[] = ['buy', 'sell', 'identify', 'store
 /**
  * A settlement service (07, st-2): `{ id, name, kind, rate?, note }`; a seller's `rate` is the share of the price it pays.
  * `sizes`, the settlement sizes that have it (a place's `settlement.size` words; ts-39), and `fee`, its share (ts-60):
- * each is there only when the pack gives it.
+ * each is there only when the pack gives it. So are its `price`, the price's unit `per`, `onItem` (it works on a thing
+ * handed over) and `item`, the item of the setting that holds its price (#2242).
  */
 export interface TownService {
   id: string;
@@ -33,6 +36,10 @@ export interface TownService {
   note: string;
   sizes?: string[];
   fee?: ShareFee;
+  price?: TownPrice;
+  per?: string;
+  onItem?: true;
+  item?: StockItem;
 }
 
 /** A lodging (07 Downtime, dt-46): its name and its rate in words ("2 sp a night"). */
@@ -155,6 +162,7 @@ export function readTown(rulesSets: readonly Record<string, unknown>[], choices:
       const gated = optionGate({ kind: 'townEntry', data }, choices);
       return gated.inPlay ? [gated.data] : [];
     });
+  const coins = coinKeysOf(rulesSets);
   const services = inPlay(stackedList(rulesSets, 'settlement', 'services')).flatMap((s): TownService[] => {
     const id = text(s.id);
     const name = text(s.name);
@@ -165,6 +173,11 @@ export function readTown(rulesSets: readonly Record<string, unknown>[], choices:
     if (sizes.length > 0) service.sizes = sizes;
     const fee = shareFee(s.fee);
     if (fee) service.fee = fee;
+    const { per, onItem, item } = serviceTermsOf(s, coins);
+    if (s.price !== undefined) service.price = readTownPrice(s.price, coins);
+    if (per) service.per = per;
+    if (onItem) service.onItem = true;
+    if (item) service.item = item;
     return [service];
   });
   const lodgings = inPlay(stackedList(rulesSets, 'downtime', 'lodgings')).flatMap((l): TownLodging[] => {
@@ -183,6 +196,29 @@ export function readTown(rulesSets: readonly Record<string, unknown>[], choices:
   });
   if (services.length === 0 && lodgings.length === 0 && lifestyles.length === 0) return null;
   return { services, lodgings, lifestyles };
+}
+
+/** The keys of the setting's coins, as the readers of a price need them. */
+export const coinKeysOf = (rulesSets: readonly Record<string, unknown>[]): ReadonlySet<string> => new Set(denominationsOf(rulesSets).map((coin) => coin.key));
+
+/** What an inn has: the quality whose list it serves, and the rooms and prices written on it. */
+export interface Inn {
+  quality: PlaceQuality | null;
+  rooms: TownLodging[];
+  lines: ShopService[];
+}
+
+/**
+ * The inn at a place (TWN1): a place that offers lodging, or that a lodging of the setting names, with its quality, the
+ * setting's rooms that name it, and the lines of the merchants there (`shops`, their entries' data). Null when none of
+ * the three is there: the place then has no Lodgings and food.
+ */
+export function innAt(place: { entryId: string; data: Record<string, unknown> }, rules: TownRules | null, shops: readonly Record<string, unknown>[], coins: ReadonlySet<string>): Inn | null {
+  const rooms = (rules?.lodgings ?? []).filter((l) => l.placeId === place.entryId);
+  if (!offersOf(place.data).includes('lodging') && rooms.length === 0) return null;
+  const quality = qualityOf(place.data);
+  const lines = shops.filter((shop) => text(shop.locationId) === place.entryId).flatMap((shop) => shopServices(shop, coins));
+  return quality || rooms.length > 0 || lines.length > 0 ? { quality, rooms, lines } : null;
 }
 
 /** What a service does, in a few words ("pays 50% of the price"). */

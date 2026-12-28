@@ -52,6 +52,7 @@ describe('the between-adventures section (readBetweenAdventures)', () => {
         { id: 'lane-check', name: 'Lane trouble', parts: ['glim', 'toil', 'dim'], chance: { die: 'd6', on: [1, 2] }, onlyWhen: null, onHit: { ...noHit, tableId: 'lane-troubles' } },
         { id: 'hush-check', name: 'Hush trouble', parts: ['hush'], chance: { die: 'd6', on: [1] }, onlyWhen: 'active', onHit: noHit },
       ],
+      fullDayRest: null,
     });
   });
 
@@ -112,7 +113,7 @@ describe('the between-adventures section (readBetweenAdventures)', () => {
 
   // Purpose: a stack with no section, or a section with no time, has one flat part named "downtime" (ts-10).
   it('gives one flat part with no section or no time', () => {
-    expect(readBetweenAdventures([])).toEqual({ time: { kind: 'flat' }, lodgingPay: [], coinChanging: false, checks: [] });
+    expect(readBetweenAdventures([])).toEqual({ time: { kind: 'flat' }, lodgingPay: [], coinChanging: false, checks: [], fullDayRest: null });
     expect(readBetweenAdventures([{ exploration: {} }]).time).toEqual({ kind: 'flat' });
     expect(readBetweenAdventures([{ betweenAdventures: { coinChanging: true } }]).time).toEqual({ kind: 'flat' });
     expect(dayPartsOf({ kind: 'flat' }, units)).toEqual([{ id: 'downtime', name: 'downtime', start: 6 * HOUR, length: DAY }]);
@@ -196,6 +197,29 @@ describe('the part of the day for a time on the clock', () => {
     expect(partStart('nowhere', 0, time, units)).toBeNull();
     expect(partAt(partStart('dim', 5, time, units)!, time, units)).toMatchObject({ part: { id: 'dim' }, day: 5 });
     expect(partStart('downtime', 1, { kind: 'flat' }, units)).toBe(DAY + 6 * HOUR);
+  });
+});
+
+describe('a full day of rest (fullDayRest, #2242)', () => {
+  const rest = (...days: unknown[]) => readBetweenAdventures(days.map((fullDayRest) => ({ betweenAdventures: { fullDayRest } }))).fullDayRest;
+
+  // Purpose: what a full day gives reads as a number or a die, with the rule's words; the top pack that gives one wins.
+  it('reads a number or a die, and the words, from the top pack', () => {
+    expect(rest({ heal: 1, text: 'A day by the fire.' })).toEqual({ heal: 1, text: 'A day by the fire.' });
+    expect(rest({ heal: 1 }, { heal: ' 1d4 ' }, undefined)).toEqual({ heal: '1d4', text: '' });
+  });
+
+  // Purpose: with no such field, or one that says nothing the app can read, there is no full day to choose.
+  it('is null when absent or written wrong', () => {
+    for (const bad of [undefined, 3, [], {}, { heal: 0 }, { heal: 1.5 }, { heal: 'much' }]) expect(rest(bad)).toBeNull();
+    expect(rest({ heal: 'much', text: 'As the herbalist says.' })).toEqual({ heal: null, text: 'As the herbalist says.' });
+  });
+
+  // Purpose: a full day behind an option is there only while the option is on.
+  it('waits for its option', () => {
+    const set = { betweenAdventures: { fullDayRest: { heal: 2, option: 'slow-days' } } };
+    expect(readBetweenAdventures([set]).fullDayRest).toBeNull();
+    expect(readBetweenAdventures([set], { 'slow-days': 'on' }).fullDayRest).toEqual({ heal: 2, text: '' });
   });
 });
 

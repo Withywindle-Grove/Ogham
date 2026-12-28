@@ -96,6 +96,13 @@ const sleepStepOf = (mode: Mode, modes: readonly Mode[], choices: Choices): Step
 const HEAL_MOST = 9999;
 const CONDITIONS_MOST = 5;
 
+/** Hit points a pack gives for a rest: a whole number above 0, or dice as written ("1d4"); null for anything else. */
+export function healAmount(heal: unknown): number | string | null {
+  if (typeof heal === 'number') return Number.isInteger(heal) && heal > 0 ? Math.min(heal, HEAL_MOST) : null;
+  if (typeof heal !== 'string' || !/\d/.test(heal)) return null;
+  return /^\s*\d+\s*$/.test(heal) ? Math.min(Number(heal), HEAL_MOST) || null : heal.trim();
+}
+
 /** The sleep step of this way of exploring, else of the setting's first way that has one; null where none has. */
 export function nightRuleOf({ mode, modes, choices, conditions, withheld }: { mode: Mode | null; modes: readonly Mode[]; choices: Choices; conditions: readonly Condition[]; /** The setting's conditions nobody can get now: one switched off, one for things. */ withheld?: ReadonlySet<string> }): NightRule | null {
   for (const way of mode ? [mode, ...modes] : modes) {
@@ -106,7 +113,7 @@ export function nightRuleOf({ mode, modes, choices, conditions, withheld }: { mo
       modeId: way.id,
       text: plainTrimmed(step.note) || null,
       source: step.source ?? null,
-      heal: typeof heal === 'number' ? Math.min(heal, HEAL_MOST) : typeof heal === 'string' ? (/^\s*\d+\s*$/.test(heal) ? Math.min(Number(heal), HEAL_MOST) || null : heal.trim()) : null,
+      heal: healAmount(heal),
       conditions: [...new Set(step.onBadRest.map((r) => r.condition))].filter((id) => !withheld?.has(id)).slice(0, CONDITIONS_MOST).map((id) => conditionNamed(id, conditions)),
       spellsAfterBad: step.newSpellsOnBadRest === true,
       rolls: step.kind === 'roll',
