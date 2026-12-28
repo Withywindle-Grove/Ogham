@@ -285,6 +285,40 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
     expect(keyOf).toHaveBeenCalledWith('harbour');
   });
 
+  // Purpose (#2345): the page learns that the place's map is read once, with the map drawn, so the room the last map
+  // kept goes to it; held, the part closes its pop-up, and let go again it does not open it by itself.
+  it('says once that its map is read; held, its pop-up closes and stays closed', async () => {
+    const onRead = vi.fn();
+    const part = (held: boolean) => (
+      <ToastHost>
+        <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} held={held} onRead={onRead} />
+      </ToastHost>
+    );
+    const view = render(part(false));
+    expect(onRead).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'A silted harbour: show the map whole' }));
+    expect(onRead).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog', { name: /The map/ })).toBeTruthy();
+    view.rerender(part(true));
+    expect(screen.queryByRole('dialog', { name: /The map/ })).toBeNull();
+    view.rerender(part(false));
+    expect(screen.queryByRole('dialog', { name: /The map/ })).toBeNull();
+  });
+
+  // Purpose (#2345): a read that fails says so too, or the last map's room would stay empty for good.
+  it('says that its map is read when the read fails', async () => {
+    const from = world.db.from.bind(world.db);
+    (world.db as { from: unknown }).from = (table: string) => (table === 'places' ? { select: () => ({ eq: () => ({ eq: async () => ({ data: null, error: { message: 'offline' } }) }) }) } : from(table as never));
+    const onRead = vi.fn();
+    render(
+      <ToastHost>
+        <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} onRead={onRead} />
+      </ToastHost>,
+    );
+    await waitFor(() => expect(onRead).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('region', { name: 'The map' })).toBeNull();
+  });
+
   // Purpose: opening the place again adds no second copy.
   it('a second open adds no second copy', async () => {
     open();
