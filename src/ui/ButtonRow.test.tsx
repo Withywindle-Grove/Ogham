@@ -8,15 +8,18 @@
 //   4. The picked part says so by its pressed state; with no answer no part looks picked (#2100).
 //   5. A tap hands over the choice and its button; an option can have a spoken name of its own.
 //   6. Answers act at once, so none is a pressed choice; a reaction's range and meaning are in its name.
+//   7. A webfont that arrives late, and a new text size, make the words wider in a row that keeps its width: both are
+//      measured again. WebKit says a font is `loading` and never `loadingdone`.
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ButtonRow } from './ButtonRow.tsx';
+import { applyTextSize } from './textSize.ts';
 
 /** The faked page: how wide the row is, and how wide a letter is drawn (jsdom draws nothing). */
 let rowWidth = 600;
 let resized: (() => void)[] = [];
-const LETTER = 10;
+let letter = 10;
 
 const shapeOf = (row: Element) => row.getAttribute('data-shape');
 /** How many parts share this part's line: of five in two rows, three on the first and two on the second. */
@@ -28,6 +31,7 @@ const onItsLine = (part: Element) => {
 
 beforeEach(() => {
   rowWidth = 600;
+  letter = 10;
   resized = [];
   vi.stubGlobal(
     'ResizeObserver',
@@ -43,7 +47,7 @@ beforeEach(() => {
     run();
     return 0;
   });
-  const drawn = (el: Element) => (el.textContent ?? '').length * LETTER;
+  const drawn = (el: Element) => (el.textContent ?? '').length * letter;
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
     if (this.tagName !== 'BUTTON') return rowWidth;
     const line = this.parentElement!;
@@ -111,6 +115,36 @@ describe('the row of choices', () => {
     const { rerender } = render(<ButtonRow label="Read" options={options('The drowned mill', 'Salt')} value={null} onChange={() => undefined} />);
     expect(shapeOf(row())).toBe('list');
     rerender(<ButtonRow label="Read" options={options('Mill', 'Salt')} value={null} onChange={() => undefined} />);
+    expect(shapeOf(row())).toBe('row');
+  });
+
+  it('is measured again when a later font arrives, with no loadingdone (WebKit)', async () => {
+    let arrive = () => {};
+    const fonts = Object.assign(new EventTarget(), { ready: Promise.resolve() });
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+    try {
+      render(<ButtonRow label="Read" options={options('Common', 'Arcane')} value={null} onChange={() => undefined} />);
+      await act(async () => {});
+      expect(shapeOf(row())).toBe('row');
+      fonts.ready = new Promise<void>((done) => (arrive = done));
+      fonts.dispatchEvent(new Event('loading'));
+      letter = 60;
+      await act(async () => arrive());
+      expect(shapeOf(row())).toBe('list');
+    } finally {
+      Reflect.deleteProperty(document, 'fonts');
+    }
+  });
+
+  it('is measured again at a new text size', async () => {
+    applyTextSize('standard');
+    render(<ButtonRow label="Read" options={options('Common', 'Arcane')} value={null} onChange={() => undefined} />);
+    expect(shapeOf(row())).toBe('row');
+    letter = 60;
+    await act(async () => applyTextSize('larger'));
+    expect(shapeOf(row())).toBe('list');
+    letter = 10;
+    await act(async () => applyTextSize('standard'));
     expect(shapeOf(row())).toBe('row');
   });
 

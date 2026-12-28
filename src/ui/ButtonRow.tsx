@@ -29,8 +29,8 @@ function shapeRow(row: HTMLElement): void {
 }
 
 /**
- * Keeps the row in the shape its words fit: before the first paint, as its words change, on a resize and once the
- * webfonts are in. Each measure starts from one row, so the shapes never flip each other. The shape is an attribute
+ * Keeps the row in the shape its words fit: before the first paint, as its words change, on a resize, once the webfonts
+ * are in and at a new text size. Each measure starts from one row, so the shapes never flip each other. The shape is an attribute
  * set here, not kept in state.
  */
 function useRowShape(words: string, fixed: boolean): RefObject<HTMLDivElement | null> {
@@ -62,9 +62,18 @@ function useRowShape(words: string, fixed: boolean): RefObject<HTMLDivElement | 
         : null;
     size?.observe(row);
     if (row.parentElement) size?.observe(row.parentElement);
-    void (typeof document !== 'undefined' ? document.fonts?.ready.then(run) : undefined);
+    // The fonts, now and after each later load: WebKit fires `loading` but never `loadingdone` (as in useTileColumns).
+    const fonts = 'fonts' in document ? document.fonts : null;
+    const fontsLoaded = () => void fonts?.ready.then(run);
+    fontsLoaded();
+    fonts?.addEventListener('loading', fontsLoaded);
+    // The text size: applyTextSize writes it on the root, which can leave the row's box as it was.
+    const sized = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
+    sized?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text-size'] });
     return () => {
       open = false;
+      fonts?.removeEventListener('loading', fontsLoaded);
+      sized?.disconnect();
       cancelAnimationFrame(frame);
       size?.disconnect();
     };

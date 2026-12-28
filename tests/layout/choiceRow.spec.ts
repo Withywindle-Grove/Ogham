@@ -7,6 +7,7 @@
 //   4. The first and last parts carry the round ends, in each shape, so a focus mark is not cut.
 //   5. At the Larger text size too: no word cut, no control under 44 px, no accessibility problem.
 //   6. The five units of the time row: one line on a tablet, three and then two on a phone (97-H32).
+//   7. A text size picked while the row is on the screen: it is measured again, and no word is cut.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems } from './checks.ts';
@@ -114,6 +115,21 @@ for (const size of SIZES) {
         expect(wrong).toEqual([]);
         expect(await accessibilityProblems(page, '#choice-row')).toEqual([]);
         await page.locator('#choice-row').screenshot({ path: `test-results/layout-screens/choice-row-larger-${size.width}-${scheme}.png` });
+      });
+
+      // Purpose 7.
+      test('takes a new text size while it stands open', async ({ page }) => {
+        await openGallery(page, scheme);
+        const parts = page.locator('#choice-row .button-row > button');
+        const cut = () => parts.evaluateAll((all) => all.filter((p) => p.scrollWidth > p.clientWidth + 1).map((p) => p.textContent));
+        expect(await cut()).toEqual([]);
+        // As the Text size row does it (applyTextSize).
+        await page.evaluate(() => {
+          document.documentElement.style.setProperty('--text-scale', '1.25');
+          document.documentElement.dataset.textSize = 'larger';
+        });
+        await expect.poll(() => parts.first().evaluate((p) => getComputedStyle(p).fontSize)).toBe(phone ? '20px' : '25px');
+        await expect.poll(cut).toEqual([]);
       });
 
       // Purpose 6: as wide as the status list's pop-up leaves them.
