@@ -1285,12 +1285,15 @@ export function SceneTime({
   async function saveDateSheet(next: { date: CalendarStart | null; time: StartTime | null }): Promise<boolean> {
     const was = startTimeOf(settings?.startTime);
     const time = next.time && (!was || next.time.hour !== was.hour || next.time.minute !== was.minute) ? next.time : null;
-    if (next.date && time) {
-      const dated = await saveStart(next.date);
+    // A date already saved comes back from a new campaign's card unchanged: no second line in the log (#2381).
+    const dateWas = calendarStartOf(settings?.calendarStart);
+    const date = next.date && (next.date.month !== dateWas?.month || next.date.day !== dateWas.day) ? next.date : null;
+    if (date && time) {
+      const dated = await saveStart(date);
       if (!dated) return false;
       return (await saveStartTime(time)) !== null;
     }
-    if (next.date) return (await saveStart(next.date)) !== null;
+    if (date) return (await saveStart(date)) !== null;
     if (time) return (await saveStartTime(time)) !== null;
     return true;
   }
@@ -2496,8 +2499,9 @@ export function SceneTime({
           : { kind: 'none' },
     );
   // What Set the date asks (mc-24): the date while it's unset; the hour play starts while the clock hasn't moved.
-  const asksDate = months.length > 0 && !start;
+  // A new campaign's card (#2381) asks both until the clock moves, a date already set or the pack's own included.
   const asksTime = clockMoved === false && !expedition && !!units.day && !!units.hour;
+  const asksDate = months.length > 0 && (!start || (neverSetOut && asksTime));
   const bandDate = {
     // The GM's: at the time his heading shows (DC4, #887).
     words: dateWords({ date: headingNow === now || !start ? date : dateOnClock(months, start, headingNow, 0, units), season: null, dayNumber: campaignDay(headingNow, units) }),
@@ -3095,7 +3099,7 @@ export function SceneTime({
         onNumber: gm ? () => setNumberOpen(true) : null,
         returnedAt: clockTap.returnedAt,
       }}
-      date={{ day: `Day ${campaignDay(headingNow, units)}`, date: date ? bandDate.words : null, season: bandDate.season, onSet: gm ? bandDate.onSet : null, returnedAt: clockTap.returnedAt }}
+      date={{ day: `Day ${campaignDay(headingNow, units)}`, date: date ? bandDate.words : null, season: bandDate.season, onSet: gm && !neverSetOut ? bandDate.onSet : null, returnedAt: clockTap.returnedAt }}
       diagram={units.day ? <TimeDiagram seconds={headingNow} units={units} hours={units.hour !== undefined} onAdvance={gm && clock ? () => setAsking('by') : undefined} /> : null}
       menu={menu}
     />
@@ -3113,7 +3117,9 @@ export function SceneTime({
   // Before the party has set out once, the first card stands there alone (#2381).
   const startsAt = startTimeOf(settings?.startTime);
   const clockWords = startsAt && `${String(startsAt.hour).padStart(2, '0')}:${String(startsAt.minute).padStart(2, '0')}`;
-  const whenHint = asksDate ? (asksTime ? 'Set the date and the time of day' : 'Set the date') : asksTime ? (clockWords ? `Starts at ${clockWords}` : 'Set the time of day') : 'Move the time on';
+  const dateOwed = asksDate && !start;
+  const timeHint = clockWords ? `Starts at ${clockWords}${dateOwed ? '. Set the date' : ''}` : asksDate ? 'Set the date and the time of day' : 'Set the time of day';
+  const whenHint = asksTime ? timeHint : dateOwed ? 'Set the date' : 'Move the time on';
   const betweenParts = neverSetOut ? (
     <FirstScene
       db={db}

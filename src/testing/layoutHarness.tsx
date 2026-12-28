@@ -1877,7 +1877,8 @@ if (new URLSearchParams(window.location.search).get('date') === '1') {
     },
   });
   world.tables.campaign_packs.push({ id: 'link-mere', campaign_id: mere, pack_id: 'pack-mere', option_choices: {}, overrides: {}, priority: 1 });
-  Object.assign(world.tables.campaigns.find((c) => c.id === mere)!, { mode: 'adventure' });
+  // With &first=1 it is a campaign just made, so its Scene asks where and when (#2381).
+  if (new URLSearchParams(window.location.search).get('first') !== '1') Object.assign(world.tables.campaigns.find((c) => c.id === mere)!, { mode: 'adventure' });
 }
 
 // A full character on the invented fixture pack (sheet plan order 4, Design 2026-11-05), only with ?full=1: Tamsin, a

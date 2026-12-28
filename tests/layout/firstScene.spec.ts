@@ -27,5 +27,25 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
       expect(await accessibilityProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/first-scene-${size.width}-${scheme}.png` });
     });
+
+    // Purpose (Francis, 2026-12-28, 22:12 UTC): with a calendar, When? sets the date and the time in one sheet, and the
+    // row then says both, a long month's name included; the header's day is words only.
+    test(`When? sets the date and the time (${size.width} px, ${scheme})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      await page.goto('/layout.html?as=gm&date=1&first=1');
+      await page.getByRole('button', { name: /The Reckoning Mere/ }).first().click();
+      await page.getByRole('button', { name: 'When: Day 1. Set the date and the time of day' }).click();
+      const sheet = page.getByRole('dialog', { name: /Set the date$/ });
+      await sheet.getByLabel('Day', { exact: true }).fill('14');
+      await sheet.getByRole('button', { name: /^Month: / }).click();
+      await page.getByRole('dialog', { name: /Month$/ }).getByText(/^The month of the long/).click();
+      await sheet.getByRole('button', { name: 'Set the date' }).click();
+      await expect(page.getByRole('button', { name: /^When: Day 1, 14 The month of the long .*\. Starts at 06:00$/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Day 1/ })).toHaveCount(0);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/first-scene-when-${size.width}-${scheme}.png` });
+    });
   }
 }
