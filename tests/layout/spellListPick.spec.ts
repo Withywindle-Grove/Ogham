@@ -8,6 +8,8 @@
 //   2. 63-A2: a list picked, its spells follow (the given one, then Pick 2), the same checks.
 //   3. 63-A3: the list changed after a spell was picked: the toast names the spell put back (cl-12), with Undo.
 //   4. 63-A4: the PC window (1440) keeps the one centred column.
+//   5. #2376 (Francis, 2026-12-28: "too small and only runs in a narrow column"; &note=1): the class's note is at the
+//      normal reading size, 16 px, and its lines run the width of the group under it.
 // Each frame's picture is saved into layout-screens for sitting C. Every name is invented.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -83,6 +85,29 @@ for (const size of SIZES)
       await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toBeVisible();
       await expect(hint(page)).toHaveText('2 spells to go');
       await checked(page, `63-A3-list-changed-${size.name}-${scheme}`);
+    });
+  }
+
+for (const size of SIZES)
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`#2376: the class's note at reading size, as wide as the group under it (${size.name}, ${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto('/layout.html?as=new&gear=1&spelllist=1&note=1');
+      await toFirstSpells(page);
+      await page.getByRole('checkbox', { name: 'Pick Marsh rites' }).click();
+      const note = page.getByText(/^Marsh rites: Some folk/);
+      await expect(note).toHaveCSS('font-size', '16px');
+      const group = (await page.getByRole('group', { name: /^From your class/ }).boundingBox())!;
+      // The words' own lines, not the paragraph's box: the longest one ends within a word of the group's edge.
+      const widest = await note.evaluate((p) => {
+        const range = document.createRange();
+        range.selectNodeContents(p.firstChild!);
+        return Math.max(...[...range.getClientRects()].map((r) => r.width));
+      });
+      expect(widest, 'the note fills the column').toBeGreaterThan(group.width - 110);
+      await note.scrollIntoViewIfNeeded();
+      await checked(page, `2376-rules-text-${size.name}-${scheme}`);
     });
   }
 

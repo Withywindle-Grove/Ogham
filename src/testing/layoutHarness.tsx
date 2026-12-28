@@ -2021,11 +2021,12 @@ if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSe
 
 // The spell list picked at the top of First spells (cl-4; frames 63-A1 to A6), only with ?gear=1&spelllist=1: in The
 // Fen Muster the Marsh Chaplain casts from a choice of two lists from level 1 (a spell from its class, then pick 2),
-// one with a long name that wraps, as page 63 draws them.
+// one with a long name that wraps, as page 63 draws them. With &note=1 the class has a note of several lines (#2376).
 if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSearchParams(window.location.search).get('spelllist') === '1') {
   const chaplain = world.tables.library_entries.find((e) => e.id === 'entry-gear-class-marsh-chaplain')!;
   const data = chaplain.data as Record<string, unknown> & { spellcasting: Record<string, unknown> };
-  chaplain.data = { ...data, spellcasting: { ...data.spellcasting, type: 'book', fromLevel: 1, listId: ['marsh-rites', 'lamp-lore'], firstSpells: { given: ['still-water'], choose: 2 } } };
+  const note = new URLSearchParams(window.location.search).get('note') === '1' ? 'Marsh rites: Some folk (the bog folk, the reed folk) know a rite from birth. Such a rite is in addition to the rites this calling teaches. A chaplain of the towns knows three rites, and a chaplain born to the bog knows four: one from their folk, and three from their calling.' : undefined;
+  chaplain.data = { ...data, spellcasting: { ...data.spellcasting, type: 'book', fromLevel: 1, listId: ['marsh-rites', 'lamp-lore'], firstSpells: { given: ['still-water'], choose: 2, note } } };
   const add = (kind: string, found: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-gear-${kind}-${String(found.id)}`, pack_id: 'pack-fen-gear', kind, pack_entry_id: String(found.id), name: String(found.name), data: found });
   const spell = (id: string, name: string, blurb: string, duration: string, range: string) => add('spell', { id, name, blurb, duration: { text: duration }, range });
   spell('still-water', 'Still Water', 'Calm a pool or a reach of river.', '1 turn', '60 feet');
