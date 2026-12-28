@@ -189,7 +189,9 @@ describe("the players on the GM's page are read only when they changed (#2342)",
     await wait(50);
     // No line comes for it: the old channel is dead, the new one is not in yet.
     world.tables.actors.find((a) => a.id === wren)!.name = 'Wren of the Reeds';
-    await wait(1000);
+    reads.clear();
+    // Before any tap: opening Players reads them afresh by itself.
+    await waitFor(() => expect(reads.players()).toBeGreaterThan(0), { timeout: 2000 });
     await user.click((await openSections(user)).getByRole('button', { name: /^Players/ }));
     expect((await screen.findAllByText(/Wren of the Reeds/)).length).toBeGreaterThan(0);
   });
