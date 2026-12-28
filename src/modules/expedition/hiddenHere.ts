@@ -40,6 +40,7 @@ export const HIDDEN_HERE_WORDS = {
   nothing: 'The pack hides nothing here.',
   noOneSearched: 'No one has searched here yet.',
   noRow: 'Nothing to show: the pack gives this hazard no row for the players. Tell it in the story.',
+  tableRow: 'This hazard is a table. Show or hide its rows one by one in the book’s text.',
   reading: 'Reading what the pack hides here…',
   notRead: "Couldn't read what the pack hides here. Check your connection.",
   handMade: 'A place typed by hand hides nothing the app knows of.',
@@ -69,8 +70,10 @@ export interface HiddenHazard {
   trigger: string | null;
   /** "1–3 on d8", the chance it springs; null when the pack gives none. */
   chance: string | null;
-  /** The row of the place's book text that describes it, which its eye shows; null when the pack names none that one eye can show. */
+  /** The row of the place's book text that describes it, which its eye shows; null when the pack names none the GM can show. */
   row: string | null;
+  /** That row is a table, whose rows each have an eye of their own on the card: this eye only tells whether one is shown. */
+  table: boolean;
   /** Whether this group's players read it now: its row, or a look shown before #2346. */
   shown: boolean;
   /** The old piece of its look (`appearance`) while this group is shown it, so that its eye can close it; else null. */
@@ -110,7 +113,7 @@ export function searchChance(setting: readonly PlayerAction[]): string | null {
 }
 
 /**
- * The hazards with what this group is shown of each: its row (`rowShown`), or its old look. A hazard's piece is the place's `hazard` piece made from its `appearance`
+ * The hazards with what this group is shown of each: its row, or a row of its table (`rowShown`), or its old look. A hazard's piece is the place's `hazard` piece made from its `appearance`
  * (placeFromPack.ts: its text the look, its GM value the hazard's name). Nothing shows a look any more; one shown
  * before stays in What we know until its eye here closes it.
  */
@@ -238,7 +241,7 @@ export async function loadHiddenHere(db: Db, campaignId: string, place: { id: st
   });
   const appearances = new Map<string, string | null>();
   // The same reader as the card's: a hazard's eye here shows only what that row's own eye can.
-  const rowIds = new Set(bookRowsOf(here?.data ?? {}, []).flatMap((r) => (r.id !== null && showsWhole(r.block) ? [r.id] : [])));
+  const tableByRow = new Map(bookRowsOf(here?.data ?? {}, []).flatMap((r) => (r.id !== null ? [[r.id, !showsWhole(r.block)] as const] : [])));
   const hazards = readHazards(here?.data ?? {}).map((h, i): ReadHazard => {
     const key = `hazard-${i}`;
     appearances.set(key, h.appearance);
@@ -247,7 +250,8 @@ export async function loadHiddenHere(db: Db, campaignId: string, place: { id: st
       name: h.name,
       trigger: h.trigger,
       chance: h.chance && h.chance.on.length > 0 ? chanceText(h.chance) : null,
-      row: h.row !== null && rowIds.has(h.row) ? h.row : null,
+      row: h.row !== null && tableByRow.has(h.row) ? h.row : null,
+      table: h.row !== null && tableByRow.get(h.row) === true,
     };
   });
   const searches = (lines.data ?? []).flatMap((r): Searched[] => {

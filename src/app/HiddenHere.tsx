@@ -8,7 +8,7 @@
 //     eye turns at the tap, before the database answers (`useEyeTaps`; #2315).
 //   * A hazard's eye is the eye of the row of the place's book text that describes it (its `row`; bookRowEyes.tsx), so it
 //     and the row's own eye on the card are one (#2346). A hazard with no such row has nothing to show, and its eye says
-//     so. A look shown before #2346 (an old piece) keeps the eye open, and a tap takes it back.
+//     so. One whose row is a table stands open while a row of it is shown; its rows are shown and hidden on the card. A look shown before #2346 (an old piece) keeps the eye open, and a tap takes it back.
 // Opened by a small button (`HiddenHereButton`) on the GM's place page: always in a dungeon (#952), elsewhere only where
 // the pack hides a way or gives a hazard (`onlyWhereHidden`, #1669), so a way can be shown in every way of exploring.
 import { useEffect, useRef, useState } from 'react';
@@ -116,7 +116,7 @@ export function HiddenHereSheet({
                     </span>
                     {blockedHazard === hazard.key && (
                       <div className="hidden-here__why">
-                        <WarningLine>{HIDDEN_HERE_WORDS.noRow}</WarningLine>
+                        <WarningLine>{hazard.table ? HIDDEN_HERE_WORDS.tableRow : HIDDEN_HERE_WORDS.noRow}</WarningLine>
                       </div>
                     )}
                   </li>
@@ -233,11 +233,12 @@ export function GmHiddenHere({
     });
   }
 
-  // It turns at the tap (`useEyeTaps`; #2315). Open, it closes all that the players read of the hazard.
+  // It turns at the tap: the row's eye by `useEyeTaps`, an old look by `place.hidePiece`'s own change (#2315). Open, it
+  // closes all that the players read of the hazard, but for the rows of a table.
   async function toggleHazard(hazard: HiddenHazard) {
-    if (!hazard.shown && hazard.row === null) return setBlocked(hazard.key);
+    if (hazard.lookShown === null && (hazard.row === null || hazard.table)) return setBlocked(hazard.key);
     setBlocked(null);
-    if (hazard.row !== null && (hazard.lookShown === null || rowEyes.eyes?.shown(hazard.row, null))) rowEyes.eyes?.onToggle(hazard.row, null);
+    if (hazard.row !== null && !hazard.table && (hazard.lookShown === null || rowEyes.eyes?.shown(hazard.row, null))) rowEyes.eyes?.onToggle(hazard.row, null);
     if (hazard.lookShown === null) return;
     const result = await runCommand(registry, db, user, hidePiece, { campaignId, row, piece: { id: hazard.lookShown } });
     onChanged();
@@ -248,7 +249,7 @@ export function GmHiddenHere({
   // Which rows are open is not known until a read of them succeeds: no eye is drawn shut on a guess (#1962).
   const eyes = rowEyes.eyes;
   const drawn: HiddenHereState =
-    state.kind !== 'read' ? state : !eyes && state.hazards.some((h) => h.row !== null) ? { kind: rowEyes.failed ? 'failed' : 'reading' } : { ...state, routes: state.routes.map((r) => ({ ...r, shown: routeEyes.asked.get(r.routeId) ?? r.shown })), hazards: withShown(state.hazards, state.appearances, row.pieces, (rowId) => eyes?.shown(rowId, null) ?? false) };
+    state.kind !== 'read' ? state : !eyes && state.hazards.some((h) => h.row !== null) ? { kind: rowEyes.failed ? 'failed' : 'reading' } : { ...state, routes: state.routes.map((r) => ({ ...r, shown: routeEyes.asked.get(r.routeId) ?? r.shown })), hazards: withShown(state.hazards, state.appearances, row.pieces, (rowId) => (eyes?.shownOf(rowId) ?? 0) > 0) };
   // A hazard's eye glows as its row's own does.
   const eyeClass = (className: string, key: string) => {
     const rowId = state.kind === 'read' ? state.hazards.find((h) => h.key === key)?.row : null;

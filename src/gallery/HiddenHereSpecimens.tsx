@@ -28,6 +28,7 @@ const PIT: HiddenHazard = {
   trigger: 'Stepped on',
   chance: '1–3 on d8',
   row: 'gate-pit',
+  table: false,
   shown: false,
   lookShown: null,
 };
@@ -37,6 +38,7 @@ const AIR: HiddenHazard = {
   trigger: 'Lingering',
   chance: null,
   row: null,
+  table: false,
   shown: false,
   lookShown: null,
 };

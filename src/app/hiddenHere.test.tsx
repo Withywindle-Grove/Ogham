@@ -279,19 +279,35 @@ describe('what is hidden here (82-3)', () => {
     expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('false');
   });
 
+  // Purpose (#2346, review of PR 2350; #1962): a hazard whose row is a table stands open while players read a row of it,
+  // though its own tap shows and hides none: the tap says where, and what players read stays.
+  it('stands open while a row of the hazard’s table is shown', async () => {
+    const gate = world.tables.library_entries.find((e) => e.pack_entry_id === 'gate')!.data as { hazards: { row?: string }[] };
+    gate.hazards[0]!.row = 'finds';
+    await act(async () => void (await runCommand(createAppRegistry(), world.db, gm(), showBookRow, { campaignId: campaign, placeId: 'place-gate', group: 1, rowId: 'finds', tableRow: 0 })));
+    const read = await playerReads();
+    expect(read).toMatchObject([{ kind: 'table', rows: [['A boot']] }]);
+    const sheet = await draw();
+    expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(await flagstoneEye(sheet));
+    expect(await within(sheet).findByText(HIDDEN_HERE_WORDS.tableRow)).toBeTruthy();
+    expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('true');
+    expect(await playerReads()).toEqual(read);
+  });
+
   // Purpose (#2346): an eye never opens where players would read nothing. A hazard with no row, or whose row is a Danger
-  // box, a whole table or no row of the text, says why under it; its eye stays shut and nothing is written.
+  // box, a table with nothing shown or no row of the text, says why under it; its eye stays shut and nothing is written.
   it.each([
-    ['no row', undefined],
-    ['a Danger box', 'eel'],
-    ['a table', 'finds'],
-    ['a row the text has not', 'gone'],
-  ])('keeps the eye shut and says why for a hazard with %s', async (_what, rowId) => {
+    ['no row', undefined, HIDDEN_HERE_WORDS.noRow],
+    ['a Danger box', 'eel', HIDDEN_HERE_WORDS.noRow],
+    ['a table', 'finds', HIDDEN_HERE_WORDS.tableRow],
+    ['a row the text has not', 'gone', HIDDEN_HERE_WORDS.noRow],
+  ])('keeps the eye shut and says why for a hazard with %s', async (_what, rowId, why) => {
     const gate = world.tables.library_entries.find((e) => e.pack_entry_id === 'gate')!.data as { hazards: { row?: string }[] };
     gate.hazards[0]!.row = rowId;
     const sheet = await draw();
     await userEvent.click(await flagstoneEye(sheet));
-    expect(await within(sheet).findByText(HIDDEN_HERE_WORDS.noRow)).toBeTruthy();
+    expect(await within(sheet).findByText(why)).toBeTruthy();
     expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('false');
     expect([world.tables.place_row_shows, world.tables.piece_shows]).toEqual([[], []]);
   });
