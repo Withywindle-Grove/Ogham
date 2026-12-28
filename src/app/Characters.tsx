@@ -2595,8 +2595,9 @@ export function PlayerCampaign({
   // characters, as its own read gave someone outside (pst-5's words are P8's).
   const hostOnStore = onStore && !(fromStore.failed && !host);
   const characters: MyCharacter[] | null | 'error' = hostOnStore ? (fromStore.status === 'refused' ? NO_CHARACTERS : storeCharacters) : ownCharacters;
-  // Each answer of the store reads again what stays outside it; off the store, each log version.
-  const readAgain: unknown = hostOnStore ? fromStore.value : logVersion;
+  // Each answer of the store reads again what stays outside it (its time stands for it: the whole answer after a small one
+  // of the same tick keeps it, #2318); off the store, each log version.
+  const readAgain: unknown = hostOnStore ? storeTime : logVersion;
   const [showList, setShowList] = useState(opening === 'list');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(opening === 'rules');

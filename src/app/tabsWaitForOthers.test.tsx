@@ -96,6 +96,8 @@ const herThrow = () => line('item.use', 'inventory_lines', 'her-spears', { qty: 
 const herCast = () => line('character.castSpell', 'character_play', moss, { spells_cast: {} }, { spells_cast: { '1:mire-lamp': 1 } });
 
 let sceneReads = 0;
+/** A small read was sent, and no whole one since. */
+let afterSmall = false;
 /** Lets the settle pass, and what the screen reads after it. */
 const settle = () => act(() => new Promise((done) => setTimeout(done, TICK_SETTLE + 450)));
 
@@ -104,8 +106,11 @@ async function openOn(tab: 'Player' | 'Pack' | 'Magic' | 'Scene') {
   world.signInAs(sam);
   const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<{ data: unknown }>;
   vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+    // A change that is read at once sends the small read, and the whole one may follow it (#2318): one read for the count.
+    if (name === 'scene_now_for_players') [sceneReads, afterSmall] = [sceneReads + 1, true];
     if (name !== 'scene_for_players') return rpc(name, args);
-    sceneReads += 1;
+    if (!afterSmall) sceneReads += 1;
+    afterSmall = false;
     // The answer carries the tick of the test's own changes.
     return Promise.resolve(rpc(name, args)).then((answer) => (answer.data ? { ...answer, data: { ...(answer.data as Row), tick } } : answer));
   }) as never);
@@ -117,7 +122,7 @@ async function openOn(tab: 'Player' | 'Pack' | 'Magic' | 'Scene') {
   if (tab !== 'Player') await openTab(user, tab);
   await settle();
   await settle();
-  sceneReads = 0;
+  [sceneReads, afterSmall] = [0, false];
   return { user, unmount };
 }
 
@@ -156,11 +161,16 @@ describe("another player's own changes, on a tab that shows none of them (#2328)
       ['a vote', line('vote.cast', 'scene_votes', 'a-vote', null, { choice: 'aye' })],
       ['hit points that reach 0', line('character.setHp', 'actors', moss, { hp_current: 2 }, { hp_current: 0 })],
     ];
+    // The random wait before a whole read (storeFirst.ts) at its shortest.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     for (const [what, made] of atOnce) {
       sceneReads = 0;
       act(() => change(made));
       await settle();
       expect(sceneReads, what).toBeGreaterThan(0);
+      // The whole read that follows this change's small one answers before the next change, or it would cover that too.
+      await waitFor(() => expect(afterSmall).toBe(false), { timeout: 4000 });
+      await act(() => new Promise((done) => setTimeout(done, 100)));
     }
   });
 

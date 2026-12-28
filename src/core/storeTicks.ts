@@ -34,3 +34,36 @@ function watchTicks(db: Db, campaignId: string, ticked: (upTo: number, committed
 export function listenToCampaign(db: Db, campaignId: string, ticked: (upTo: number, committedAt?: string) => void, back: () => void): () => void {
   return listenAcrossReturns((joined) => watchTicks(db, campaignId, ticked, joined), back);
 }
+
+/** How long the first of a burst of ticks waits for the others before the screens read (ms): from that first tick, never pushed back. */
+export const TICK_SETTLE = 150;
+
+/** Ticks heard and settling (moved from campaignStore.ts for cs-10, #2318): `read` runs once for a burst, up to its highest tick. */
+export class Settle {
+  /** The highest tick wanted (Infinity: any), and the timer that reads for it; null: none settles. */
+  private settling: { upTo: number; timer: ReturnType<typeof setTimeout> } | null = null;
+  private readonly read: (upTo: number) => void;
+  constructor(read: (upTo: number) => void) {
+    this.read = read;
+  }
+
+  heard(upTo: number): void {
+    if (this.settling) {
+      this.settling.upTo = Math.max(this.settling.upTo, upTo);
+      return;
+    }
+    const settling = {
+      upTo,
+      timer: setTimeout(() => {
+        this.settling = null;
+        this.read(settling.upTo);
+      }, TICK_SETTLE),
+    };
+    this.settling = settling;
+  }
+
+  stop(): void {
+    if (this.settling) clearTimeout(this.settling.timer);
+    this.settling = null;
+  }
+}

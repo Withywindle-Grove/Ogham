@@ -14,6 +14,8 @@ export type EquipSheet = Pick<SheetCharacter, 'name' | 'level' | 'fields' | 'cre
 
 /** At hand's reads from the campaign store (perf P4), and the whole Pack tab's (perf P5): read by `useLeftPack`, `PackPage` and `PartyStash`. */
 export interface StoredPack {
+  /** Stands for the store's answer (the Scene's time): what stays outside the store is read again with it, not with the lines (#2318). */
+  answer?: unknown;
   lines: readonly InventoryLine[];
   carriers: readonly NamedCarrier[];
   treasure: ReadonlyMap<string, TreasureSwitch>;

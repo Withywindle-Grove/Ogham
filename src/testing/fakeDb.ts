@@ -243,6 +243,10 @@ export interface FailingRead {
   failing(error: { message: string }): FailingRead;
 }
 
+/** The parts a move changes, and those the players' small first read leaves out (#2318). */
+const MOVED_PARTS = ['campaign_ways_on', 'visited_place_names'];
+const LEFT_OUT_PARTS = [...MOVED_PARTS, 'inventory_lines', 'stashes', 'item_truths', 'magic_rows_shown', 'field_definitions', 'companies'];
+
 export function createFakeDb(): FakeWorld {
   let nextId = 1;
   const newId = (prefix: string) => `${prefix}-${nextId++}`;
@@ -8279,6 +8283,18 @@ export function createFakeDb(): FakeWorld {
     };
   };
 
+  // Like public.scene_now_for_players and public.scene_ways_for_players (#2318, #2336): the same answer less eight parts,
+  // and two of those eight. The stand-in keeps no kinds of a change: the two numbers are its tick, so the whole read follows.
+  // mirrors: public.scene_now_for_players from 20270102000050_speed_2336_skip_when_unchanged.sql
+  // mirrors: public.scene_ways_for_players from 20270102000050_speed_2336_skip_when_unchanged.sql
+  const smallScene = async ({ campaign }: Row, ways: boolean): Promise<Result> => {
+    const whole = await sceneForPlayers({ campaign });
+    const { role, tick, campaign: about, parts, refused: no } = (whole.data ?? {}) as { role: string; tick: number; campaign: Row; parts: Row; refused?: boolean };
+    if (whole.error || no) return whole;
+    const some = Object.fromEntries(Object.entries(parts).filter(([part]) => (ways ? MOVED_PARTS : LEFT_OUT_PARTS).includes(part) === ways));
+    return { data: { role, tick, rest_at: tick, place_at: tick, ...(ways ? {} : { campaign: about }), parts: some }, error: null };
+  };
+
   // Like public.scene_for_gm (ST3a, #1200; …_st3a_1200_scene_for_gm.sql): the GM's Scene in one read, under his own
   // rights, refused to anyone but the campaign's GM. The parts the client reads so far (the band and the clock): the
   // time part, as the players' read sends it, and the clock-moved facts (play.ts's CLOCK_MOVES). The tick is the count
@@ -8730,6 +8746,8 @@ export function createFakeDb(): FakeWorld {
             if (name === 'undo_request' || name === 'undo_request_said') return endingGroups(() => undo(String(args.event_id), readTag(headers)), readTag(headers), String(args.event_id));
             if (name === 'import_pack') return importPack(args);
             if (name === 'scene_for_players') return sceneForPlayers(args);
+            if (name === 'scene_now_for_players') return smallScene(args, false);
+            if (name === 'scene_ways_for_players') return smallScene(args, true);
             if (name === 'scene_for_gm') return sceneForGm(args);
             if (name === 'player_tab_for_players') return playerTabForPlayers(args);
             if (name === 'pack_for_players') return packForPlayers(args);

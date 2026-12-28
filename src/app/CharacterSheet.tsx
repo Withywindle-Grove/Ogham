@@ -485,6 +485,8 @@ function dismissRefusal(id: string): ReadonlySet<string> {
  * rules and the campaign's settings stay outside (pa-9) and are read here as before.
  */
 export interface StoredSheet {
+  /** Stands for the store's answer (the Scene's time): what stays outside the store is read again with it, not with the lines (#2318). */
+  answer?: unknown;
   /** The character's sheet; null when the read has none for it (it can't be seen). */
   sheet: SheetCharacter | null;
   fields: FieldDefinition[];
@@ -609,7 +611,7 @@ export function CharacterSheet({
       stored === undefined
         ? undefined
         : stored
-          ? { lines: stored.lines, treasureSwitch: stored.treasureSwitch, purse: stored.purse ?? null, scores: storedScores }
+          ? { lines: stored.lines, answer: stored.answer, treasureSwitch: stored.treasureSwitch, purse: stored.purse ?? null, scores: storedScores }
           : null,
     [stored, storedScores],
   );

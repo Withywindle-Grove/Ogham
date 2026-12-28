@@ -1064,18 +1064,24 @@ export type Database = {
         Row: {
           campaign_id: string
           id: number
+          place_at: number
+          rest_at: number
           tick: number
           user_id: string | null
         }
         Insert: {
           campaign_id: string
           id?: never
+          place_at?: number
+          rest_at?: number
           tick?: number
           user_id?: string | null
         }
         Update: {
           campaign_id?: string
           id?: never
+          place_at?: number
+          rest_at?: number
           tick?: number
           user_id?: string | null
         }
@@ -12132,6 +12138,7 @@ export type Database = {
         Args: { as_player?: string; campaign: string }
         Returns: Json
       }
+      scene_now_for_players: { Args: { campaign: string }; Returns: Json }
       scene_pictures:
         | {
             Args: { campaign: string }
@@ -12250,6 +12257,7 @@ export type Database = {
               place_name: string
             }[]
           }
+      scene_ways_for_players: { Args: { campaign: string }; Returns: Json }
       season_not_now: { Args: { campaign: string }; Returns: string }
       send_hook: {
         Args: {

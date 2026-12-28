@@ -2,12 +2,13 @@
 // design/mockups/december/82-dungeon-exploration-sitting-a.html, approved 2026-12-10; stories 30 to 37). The GM's
 // alone: the pack's hidden routes leaving the party's place (`packHidesWay`, of any type) and the place's hazards, each
 // with its chance and die where the pack gives one, whether the players see it now, and who searched here on which
-// turn (DT2's lines). A route is shown or hidden again by DT-A's `way.reveal` (`way_reveals`); a hazard by the built
-// piece eye (its `appearance` piece, place.showPiece / place.hidePiece). No screen here: src/app/HiddenHere.tsx.
+// turn (DT2's lines). A route is shown or hidden again by DT-A's `way.reveal` (`way_reveals`); a hazard by the eye
+// of the row of the place's book text that describes it (its `row`, place.showRow / place.hideRow; #2346). No screen here: src/app/HiddenHere.tsx.
 import type { Db } from '../../core/supabase.ts';
 import { readablePart, readEntries, rowsOf, type WholeEntryRow } from '../library/entryRead.ts';
 import { readRoute, wayType } from '../library/routes.ts';
 import { ofKindByRef } from '../library/stack.ts';
+import { bookRowsOf, showsWhole } from './bookRows.ts';
 import { chanceText } from './checks.ts';
 import { readHazards } from './hazards.ts';
 import { waysFrom, type WayFromHere } from './moveOnWays.ts';
@@ -38,7 +39,8 @@ export const HIDDEN_HERE_WORDS = {
   springs: 'Springs on',
   nothing: 'The pack hides nothing here.',
   noOneSearched: 'No one has searched here yet.',
-  noLook: 'Nothing to show: the pack gives this hazard no look for the players. Tell it in the story.',
+  noRow: 'Nothing to show: the pack gives this hazard no row for the players. Tell it in the story.',
+  tableRow: 'This hazard is a table. Show or hide its rows one by one in the book’s text.',
   reading: 'Reading what the pack hides here…',
   notRead: "Couldn't read what the pack hides here. Check your connection.",
   handMade: 'A place typed by hand hides nothing the app knows of.',
@@ -68,9 +70,18 @@ export interface HiddenHazard {
   trigger: string | null;
   /** "1–3 on d8", the chance it springs; null when the pack gives none. */
   chance: string | null;
-  /** The piece that shows it to the players (its `appearance`); null when it has no look to show. */
-  piece: Pick<Piece, 'id' | 'shown'> | null;
+  /** The row of the place's book text that describes it, which its eye shows; null when the pack names none the GM can show. */
+  row: string | null;
+  /** That row is a table, whose rows each have an eye of their own on the card: this eye only tells whether one is shown. */
+  table: boolean;
+  /** Whether this group's players read it now: its row, or a look shown before #2346. */
+  shown: boolean;
+  /** The old piece of its look (`appearance`) while this group is shown it, so that its eye can close it; else null. */
+  lookShown: string | null;
 }
+
+/** A hazard as its book has it, without what the players are shown (`withShown`). */
+export type ReadHazard = Omit<HiddenHazard, 'shown' | 'lookShown'>;
 
 /** A search at this place: who, and the clock when they chose it. */
 export interface Searched {
@@ -81,7 +92,7 @@ export interface Searched {
 /** What Hidden here reads; the routes' chance is the setting's Search's, given by the caller. */
 export interface HiddenHereRead {
   routes: HiddenRoute[];
-  hazards: Omit<HiddenHazard, 'piece'>[];
+  hazards: ReadHazard[];
   searches: Searched[];
 }
 
@@ -102,10 +113,11 @@ export function searchChance(setting: readonly PlayerAction[]): string | null {
 }
 
 /**
- * The hazards with the pieces that show them: a hazard's piece is the place's `hazard` piece made from its `appearance`
- * (placeFromPack.ts: its text the look, its GM value the hazard's name). A hazard with no look has none.
+ * The hazards with what this group is shown of each: its row, or a row of its table (`rowShown`), or its old look. A hazard's piece is the place's `hazard` piece made from its `appearance`
+ * (placeFromPack.ts: its text the look, its GM value the hazard's name). Nothing shows a look any more; one shown
+ * before stays in What we know until its eye here closes it.
  */
-export function withPieces(hazards: readonly Omit<HiddenHazard, 'piece'>[], appearances: ReadonlyMap<string, string | null>, pieces: readonly Piece[]): HiddenHazard[] {
+export function withShown(hazards: readonly ReadHazard[], appearances: ReadonlyMap<string, string | null>, pieces: readonly Piece[], rowShown: (rowId: string) => boolean): HiddenHazard[] {
   const used = new Set<string>();
   return hazards.map((h) => {
     const look = appearances.get(h.key) ?? null;
@@ -113,7 +125,8 @@ export function withPieces(hazards: readonly Omit<HiddenHazard, 'piece'>[], appe
       ? (pieces.find((p) => p.kind === 'hazard' && !used.has(p.id) && p.text === look && (p.gm.value === h.name || p.gm.value === '')) ?? pieces.find((p) => p.kind === 'hazard' && !used.has(p.id) && p.text === look))
       : undefined;
     if (piece) used.add(piece.id);
-    return { ...h, piece: piece ? { id: piece.id, shown: piece.shown } : null };
+    const lookShown = piece?.shown ? piece.id : null;
+    return { ...h, shown: lookShown !== null || (h.row !== null && rowShown(h.row)), lookShown };
   });
 }
 
@@ -188,7 +201,7 @@ async function inPlayFrom(db: Db, campaignId: string, here: { packId: string; en
 
 /**
  * The GM's read of what is hidden at a campaign place made from a pack's location: the hidden routes leaving it (as
- * Move on reads links, through renames), the place's hazards (with their looks, for the pieces), and the searches made
+ * Move on reads links, through renames), the place's hazards (with their looks, for the old pieces), and the searches made
  * there (DT2's lines of the setting's Search, live or ended by the clock; never a replaced or cleared one). Null when
  * something can't be read.
  */
@@ -227,7 +240,9 @@ export async function loadHiddenHere(db: Db, campaignId: string, place: { id: st
     ];
   });
   const appearances = new Map<string, string | null>();
-  const hazards = readHazards(here?.data ?? {}).map((h, i) => {
+  // The same reader as the card's: a hazard's eye here shows only what that row's own eye can.
+  const tableByRow = new Map(bookRowsOf(here?.data ?? {}, []).flatMap((r) => (r.id !== null ? [[r.id, !showsWhole(r.block)] as const] : [])));
+  const hazards = readHazards(here?.data ?? {}).map((h, i): ReadHazard => {
     const key = `hazard-${i}`;
     appearances.set(key, h.appearance);
     return {
@@ -235,6 +250,8 @@ export async function loadHiddenHere(db: Db, campaignId: string, place: { id: st
       name: h.name,
       trigger: h.trigger,
       chance: h.chance && h.chance.on.length > 0 ? chanceText(h.chance) : null,
+      row: h.row !== null && tableByRow.has(h.row) ? h.row : null,
+      table: h.row !== null && tableByRow.get(h.row) === true,
     };
   });
   const searches = (lines.data ?? []).flatMap((r): Searched[] => {

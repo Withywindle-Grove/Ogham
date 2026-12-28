@@ -6,6 +6,7 @@
 //   2. A refused tap turns it back and says why.
 //   3. Two quick taps end as the second one left it.
 //   4. A tap on another eye meanwhile turns that one too, and "Still saving…" never comes.
+//   5. A hazard's eye shows its row of the book (#2346); a look shown before that keeps it open until one tap hides it.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,10 +39,11 @@ beforeEach(() => {
   world.tables.packs.push({ id: 'pack-gull', owner_user_id: gm, campaign_id: null, name: 'The Gull Tower', version: '0.1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-12-11T00:00:00Z', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'link-gull', campaign_id: campaign, pack_id: 'pack-gull', pack_name: 'The Gull Tower', option_choices: {}, overrides: {}, priority: 1 });
   const hazards = [
-    { name: 'The sinking flagstone', appearance: 'One flagstone sits low', trigger: 'Stepped on' },
-    { name: 'The loose lintel', appearance: 'Dust falls from the lintel', trigger: 'A shout' },
+    { name: 'The sinking flagstone', appearance: 'One flagstone sits low', trigger: 'Stepped on', row: 'flagstone' },
+    { name: 'The loose lintel', appearance: 'Dust falls from the lintel', trigger: 'A shout', row: 'lintel' },
   ];
-  world.tables.library_entries.push({ id: 'entry-gate', pack_id: 'pack-gull', kind: 'location', pack_entry_id: 'gate', name: 'Gate hall', data: { id: 'gate', name: 'Gate hall', key: '1', hazards } });
+  const blocks = [{ id: 'flagstone', p: 'One flagstone sits lower than the rest.' }, { id: 'lintel', p: 'The lintel hangs by a pin.' }];
+  world.tables.library_entries.push({ id: 'entry-gate', pack_id: 'pack-gull', kind: 'location', pack_entry_id: 'gate', name: 'Gate hall', data: { id: 'gate', name: 'Gate hall', key: '1', hazards, gm: { text: { blocks } } } });
   const at = '2026-12-11T12:00:00Z';
   world.tables.expeditions.push({ id: 'trip', campaign_id: campaign, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gm, undone: false, version: 1 });
   world.tables.places.push({
@@ -78,7 +80,7 @@ function Page() {
 
 const KINDS = [
   { kind: 'the picture', eye: () => screen.getByRole('button', { name: /^(Show players the picture|Hide the picture from players)$/ }), piece: 'piece-picture' },
-  { kind: 'a hazard', eye: () => within(screen.getByRole('dialog')).getByRole('switch', { name: /flagstone/ }), piece: 'piece-0' },
+  { kind: 'a hazard', eye: () => within(screen.getByRole('dialog')).getByRole('switch', { name: /flagstone/ }), piece: 'flagstone' },
 ];
 
 async function open(kind: string) {
@@ -96,12 +98,12 @@ async function open(kind: string) {
   }
 }
 
-/** Holds back every answer of the piece eye until `answer`; with `refused`, that is what they then say. */
+/** Holds back every answer of the piece eye and the row eye until `answer`; with `refused`, that is what they then say. */
 function hold() {
   const { promise: gate, resolve: open } = Promise.withResolvers<string | undefined>();
   const rpc = world.db.rpc.bind(world.db) as (n: string, a: unknown) => PromiseLike<unknown>;
   vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
-    if (name !== 'show_place_piece') return rpc(name, args);
+    if (name !== 'show_place_piece' && name !== 'show_place_row') return rpc(name, args);
     let tag: [string, string] | null = null;
     const run = gate.then((refused) => {
       if (refused) return { data: null, error: { code: 'P0001', message: refused } };
@@ -115,7 +117,8 @@ function hold() {
   return (refused?: string) => act(async () => (open(refused), await gate, await new Promise((done) => setTimeout(done, 50))));
 }
 const isOn = (eye: Element) => (eye.getAttribute('aria-checked') ?? eye.getAttribute('aria-pressed')) === 'true';
-const shownToPlayers = () => world.tables.piece_shows.filter((s) => s.shown && !s.undone).map((s) => s.piece_id);
+/** The pictures' and old looks' pieces and the rows of the book that the group is shown now. */
+const shownToPlayers = () => [...world.tables.piece_shows, ...world.tables.place_row_shows].filter((s) => s.shown && !s.undone).map((s) => s.piece_id ?? s.row_id);
 
 describe.each(KINDS)('the eye of $kind, at the tap (#2315)', ({ kind, eye, piece }) => {
   // Purpose 1.
@@ -152,7 +155,7 @@ describe.each(KINDS)('the eye of $kind, at the tap (#2315)', ({ kind, eye, piece
     await userEvent.click(eye());
     await waitFor(() => expect(isOn(eye())).toBe(false));
     await answer();
-    await waitFor(() => expect(world.tables.piece_shows).toHaveLength(1));
+    await waitFor(() => expect([...world.tables.piece_shows, ...world.tables.place_row_shows]).toHaveLength(1));
     await waitFor(() => expect(shownToPlayers()).toEqual([]));
     expect(isOn(eye())).toBe(false);
   });
@@ -169,6 +172,26 @@ describe('two eyes, one after the other', () => {
     await waitFor(() => expect([isOn(KINDS[1]!.eye()), isOn(lintel())]).toEqual([true, true]));
     expect(screen.queryByText('Still saving…')).toBeNull();
     await answer();
-    await waitFor(() => expect(shownToPlayers().sort()).toEqual(['piece-0', 'piece-1']));
+    await waitFor(() => expect(shownToPlayers().sort()).toEqual(['flagstone', 'lintel']));
+  });
+});
+
+describe('a hazard’s look shown before its eye showed the row (#2346)', () => {
+  const lookShown = () =>
+    world.tables.piece_shows.push({ id: 'show-old', piece_id: 'piece-0', group_place_id: 'visit-gate', campaign_id: campaign, shown: true, shown_at: '2026-12-11T12:00:00Z', undone: false, version: 1, created_at: '2026-12-11T12:00:00Z' });
+  const eye = KINDS[1]!.eye;
+
+  // Purpose 5: the eye stands open while players still have the look, one tap takes it back, and the next shows the row.
+  it.each([false, true])('stands open, and one tap hides all of it (its row shown too: %s)', async (rowToo) => {
+    lookShown();
+    if (rowToo) await world.db.rpc('show_place_row' as never, { the_place: 'place-gate', party_group: 1, book_row: 'flagstone', show_it: true } as never);
+    await open('a hazard');
+    await waitFor(() => expect(isOn(eye())).toBe(true));
+    await userEvent.click(eye());
+    await waitFor(() => expect(shownToPlayers()).toEqual([]));
+    await waitFor(() => expect(isOn(eye())).toBe(false));
+    await userEvent.click(eye());
+    await waitFor(() => expect(shownToPlayers()).toEqual(['flagstone']));
+    expect(isOn(eye())).toBe(true);
   });
 });

@@ -7,7 +7,7 @@
 // stays as it was.
 //
 // A part: the GM's place page (5b) mounts it where the map will stand, and reads the place's map again on `onAdded`.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
@@ -172,6 +172,9 @@ export const MAP_EYE_LABEL = 'The map shown to the players';
  * The eye shows players the place's own map, never one with labels: such a map has an eye only while players see it.
  * `upTrail` lets a spot show the map of the place it is in; `nameOf` names that place over the pop-up's title.
  * `keyOf` gives the key of the map of a pack place, by its entry id (FX3-6, fx3-6): the pop-up lists it beside the map.
+ * `held`: the party has left, and the part only keeps its room (#2345, placeMapRoom.ts): its pop-up closes, and the page
+ * that mounts it must hide it, eye and all, as `GmScenePage`'s `mapHeld` does. `onRead`
+ * says, before the browser draws, that the place's map is read, or that its read failed.
  */
 export function PlaceMapPart({
   db,
@@ -182,11 +185,15 @@ export function PlaceMapPart({
   nameOf,
   keyOf,
   onOpen,
+  held = false,
+  onRead,
 }: {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   place: Pick<Place, 'id' | 'name' | 'version' | 'pack'>;
+  held?: boolean;
+  onRead?: () => void;
   /** Opens the GM's big map in place of the pop-up (dungeon-maps DM4, #957): a level with a grid. The tile only opens it. */
   onOpen?: () => void;
   upTrail?: UpTrail;
@@ -288,6 +295,7 @@ export function PlaceMapPart({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the copy and the try
   }, [db, campaignId, linkKey]);
   const [open, setOpen] = useState(false);
+  if (held && open) setOpen(false);
   const { glow, glowClass } = useTapGlow();
 
   // A level's map file (DM-D #956; frame 82-7): the pack names the level's VTT file and the level keeps no grid yet.
@@ -309,6 +317,14 @@ export function PlaceMapPart({
   // The pack's own picture of the level (#2044); the map above stands in where the pack's files don't hold it.
   const levelPicture = usePackPicture(db, state?.level?.source ?? null, null);
   const level = state?.level && levelPicture.read?.state !== 'missing' ? { ...state.level, read: levelPicture.read } : null;
+
+  // A level's file brings its own picture, so the tile stands where "+ Map" would (nothing until the level is read).
+  const levelToRead = state?.kind === 'wanted' && !level && !tying && gm && levelHere === undefined;
+  const allRead = read?.placeKey === placeKey && !levelToRead;
+  useLayoutEffect(() => {
+    if (allRead) onRead?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each place read
+  }, [allRead, placeKey]);
 
   if (!state) return null;
   const levelSource: MapSource | null = level && { src: level.read?.state === 'ready' ? level.read.src : null, alt: level.alt, failed: level.read?.state === 'failed' };
@@ -338,8 +354,7 @@ export function PlaceMapPart({
   // While the pack's map is tied, its spot says so in one quiet line (B14 audit 2, Francis's words 2026-11-24).
   if (state.kind === 'wanted' && tying)
     return <MapWanted title={state.map.title} file={state.map.file} packed sending sendingWords="Fetching the pack's map…" onAdd={() => undefined} />;
-  // A level's file brings its own picture, so the tile stands where "+ Map" would (nothing until the level is read).
-  if (state.kind === 'wanted' && gm && levelHere === undefined) return null;
+  if (levelToRead) return null;
   if (state.kind === 'wanted' && levelFile) return addLevelFile(state.map.title, null);
   if (state.kind === 'wanted') return <AddPlaceMap db={db} user={user} campaignId={campaignId} place={place} map={state.map} packMap={place.pack ? { packId: place.pack.packId, mapId: state.map.id } : undefined} packed={state.packed} fetchFailed={!!tieFailed} onChanged={again} />;
 

@@ -19,6 +19,11 @@
   display: none;
 }
 
+/* The last place's map while the party moves (#2345): its room stays, and nothing in it is seen, tapped or read out. */
+.scene-page__area[data-held] {
+  visibility: hidden;
+}
+
 .scene-page__tiles {
   display: flex;
   flex-direction: column;

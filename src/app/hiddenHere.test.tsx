@@ -6,8 +6,8 @@
 //     and its die glyph where the pack gives one, each with a bare eye, closed;
 //   * it says who searched here and on which turn, from Player Actions, and never a replaced choice or another action;
 //   * a tap on a route's eye shows the way to the players through way.reveal with no toast, and a second tap hides it;
-//   * a tap on a hazard's eye shows its look as the piece eye does, with no toast; a hazard with no look says why and
-//     changes nothing;
+//   * a tap on a hazard's eye shows the group the one row of the book that describes it and nothing else (#2346), with no
+//     toast; a hazard with no row that one eye can show says why and changes nothing;
 //   * a place that hides nothing says so;
 //   * outside a dungeon (#1669) the button stands only where the pack hides a way or gives a hazard, or can't be read,
 //     and a step of the clock never asks the pack again.
@@ -19,6 +19,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { HIDDEN_HERE_WORDS } from '../modules/expedition/hiddenHere.ts';
+import { hideBookRow, loadShownBookRows, showBookRow } from '../modules/expedition/bookRowShows.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import { loadGroupPlaces, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -44,7 +45,16 @@ const db = () => world.db as unknown as Db;
 const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
 const names = new Map<string, string>();
 
-/** The tower's Gate hall, a hidden way from it to the Hidden store, and two hazards: one with a look, one without. */
+/** The Gate hall's book text: the flagstone's row among words that players must not get with it. */
+const BLOCKS: Record<string, unknown>[] = [
+  { id: 'arrive', aloud: true, p: 'Rain drums on the slates.' },
+  { id: 'flagstone', lead: 'Flagstone', text: 'One sits lower than the rest.' },
+  { p: 'The warden sank it to drown thieves.' },
+  { title: 'Danger', box: [{ p: 'An eel waits in the mud.' }, { statLine: 'Mud eel: armour 7', statBlockId: 'mud-eel' }], tap: { fight: ['mud-eel'] }, id: 'eel' },
+  { id: 'finds', table: { title: 'In the mud', columns: ['Thing'], rows: [['A boot']] } },
+];
+
+/** The tower's Gate hall, a hidden way from it to the Hidden store, and two hazards: one with a row, one without. */
 function tower({ hides = true }: { hides?: boolean } = {}) {
   world = createFakeDb();
   gmId = world.addPerson('priya@lantern.example', 'Priya');
@@ -61,11 +71,11 @@ function tower({ hides = true }: { hides?: boolean } = {}) {
     world.tables.library_entries.push({ id: `entry-${kind}-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name, data: { id, name, ...data } });
   const hazards = hides
     ? [
-        { name: 'The sinking flagstone', appearance: 'One flagstone sits low', trigger: 'Stepped on', chance: { die: 'd8', on: [1, 2, 3] } },
+        { name: 'The sinking flagstone', appearance: 'One flagstone sits low', trigger: 'Stepped on', effect: 'Mud floods in', chance: { die: 'd8', on: [1, 2, 3] }, row: 'flagstone' },
         { name: 'A draught of bad air', trigger: 'Lingering' },
       ]
     : [];
-  entry('location', 'gate', 'Gate hall', { key: '1', hazards });
+  entry('location', 'gate', 'Gate hall', { key: '1', hazards, gm: { text: { blocks: BLOCKS } } });
   entry('location', 'store', 'Hidden store', { key: '5' });
   entry('location', 'stair', 'Stair hall', { key: '4' });
   entry('route', 'gate-stair', 'gate-stair', { from: 'gate', to: 'stair', travel: { value: 1, unit: 'turn' } });
@@ -224,24 +234,103 @@ describe('what is hidden here (82-3)', () => {
     expect(eye.getAttribute('aria-checked')).toBe('false');
   });
 
-  // Purpose (DT3; page 92 part 2): a hazard's eye shows its look to the group as the piece eye does, with no toast (the
-  // log's Undo hides it again); one with no look says why under it and writes nothing.
-  it('shows a hazard’s look with no toast, and says why one with no look can’t be shown', async () => {
+  /** All that the player Sam reads of the book's text, as their device gets it. */
+  async function playerReads() {
+    world.signInAs(String(world.tables.actors.find((a) => a.id === pell)!.owner_user_id));
+    const rows = await loadShownBookRows(db(), campaign);
+    world.signInAs(gmId);
+    return rows!.flatMap((p) => p.rows.map((r) => r.block));
+  }
+  const flagstoneEye = (sheet: HTMLElement) => within(sheet).findByRole('switch', { name: 'Show players: The sinking flagstone' });
+
+  // Purpose (#2346; Francis, 28 Dec 2026: "The book's row about the trap"; hard rule 5): players read nothing of a hazard
+  // before its eye opens, then the one row that describes it and no other word of the place, its name, trigger, effect and
+  // old look included; the log's Undo hides it again. No toast.
+  it('shows players the row of the book that describes the hazard, and nothing else', async () => {
     const sheet = await draw();
-    const shows = () => world.tables.piece_shows.filter((s) => s.piece_id === 'piece-flag' && s.shown === true && !s.undone);
-    await userEvent.click(await within(sheet).findByRole('switch', { name: 'Show players: The sinking flagstone' }));
-    await waitFor(() => expect(shows()).toHaveLength(1));
-    expect(screen.queryByText('Shown to the players: The sinking flagstone')).toBeNull();
+    expect(await playerReads()).toEqual([]);
+    await userEvent.click(await flagstoneEye(sheet));
+    await waitFor(async () => expect(await playerReads()).toEqual([{ kind: 'lead', lead: 'Flagstone', text: 'One sits lower than the rest.' }]));
+    expect(world.tables.piece_shows).toEqual([]);
     expect(document.querySelector('.toast')).toBeNull();
-    // The log's Undo of that show's own line hides the look again.
-    const show = world.tables.piece_shows.find((s) => s.piece_id === 'piece-flag' && s.shown === true)!;
-    const line = [...world.tables.events].reverse().find((e) => e.target_table === 'piece_shows' && e.target_id === show.id)!;
+    const show = world.tables.place_row_shows[0]!;
+    const line = [...world.tables.events].reverse().find((e) => e.target_table === 'place_row_shows' && e.target_id === show.id)!;
     expect(await runCommand(createAppRegistry(), world.db, gm(), undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gmId })).toMatchObject({ ok: true });
-    await waitFor(() => expect(shows()).toHaveLength(0));
-    const before = world.tables.piece_shows.length;
-    await userEvent.click(within(sheet).getByRole('switch', { name: 'Show players: A draught of bad air' }));
-    expect(await within(sheet).findByText(HIDDEN_HERE_WORDS.noLook)).toBeTruthy();
-    expect(world.tables.piece_shows.length).toBe(before);
+    expect(await playerReads()).toEqual([]);
+  });
+
+  // Purpose (#2346): the hazard's eye and its row's own eye on the card are one: a row shown there stands open here, a tap
+  // here hides it, and one hidden there is shut when the pop-up opens again.
+  it('stands as the row’s own eye stands', async () => {
+    const row = { campaignId: campaign, placeId: 'place-gate', group: 1, rowId: 'flagstone' };
+    const onCard = (show: boolean) => act(async () => void (await runCommand(createAppRegistry(), world.db, gm(), show ? showBookRow : hideBookRow, row)));
+    await onCard(true);
+    let sheet = await draw();
+    await waitFor(async () => expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('true'));
+    await userEvent.click(await flagstoneEye(sheet));
+    await waitFor(async () => expect(await playerReads()).toEqual([]));
+    expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('false');
+    await onCard(true);
+    await waitFor(async () => expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('true'));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await onCard(false);
+    await userEvent.click(screen.getByRole('button', { name: HIDDEN_HERE_WORDS.open }));
+    sheet = await screen.findByRole('dialog', { name: /Hidden here/ });
+    expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('false');
+  });
+
+  // Purpose (#2346, review of PR 2350; #1962): a hazard whose row is a table stands open while players read a row of it,
+  // though its own tap shows and hides none: the tap says where, and what players read stays.
+  it('stands open while a row of the hazard’s table is shown', async () => {
+    const gate = world.tables.library_entries.find((e) => e.pack_entry_id === 'gate')!.data as { hazards: { row?: string }[] };
+    gate.hazards[0]!.row = 'finds';
+    await act(async () => void (await runCommand(createAppRegistry(), world.db, gm(), showBookRow, { campaignId: campaign, placeId: 'place-gate', group: 1, rowId: 'finds', tableRow: 0 })));
+    const read = await playerReads();
+    expect(read).toMatchObject([{ kind: 'table', rows: [['A boot']] }]);
+    const sheet = await draw();
+    expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(await flagstoneEye(sheet));
+    expect(await within(sheet).findByText(HIDDEN_HERE_WORDS.tableRow)).toBeTruthy();
+    expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('true');
+    expect(await playerReads()).toEqual(read);
+  });
+
+  // Purpose (#2346): an eye never opens where players would read nothing. A hazard with no row, or whose row is a Danger
+  // box, a table with nothing shown or no row of the text, says why under it; its eye stays shut and nothing is written.
+  it.each([
+    ['no row', undefined, HIDDEN_HERE_WORDS.noRow],
+    ['a Danger box', 'eel', HIDDEN_HERE_WORDS.noRow],
+    ['a table', 'finds', HIDDEN_HERE_WORDS.tableRow],
+    ['a row the text has not', 'gone', HIDDEN_HERE_WORDS.noRow],
+  ])('keeps the eye shut and says why for a hazard with %s', async (_what, rowId, why) => {
+    const gate = world.tables.library_entries.find((e) => e.pack_entry_id === 'gate')!.data as { hazards: { row?: string }[] };
+    gate.hazards[0]!.row = rowId;
+    const sheet = await draw();
+    await userEvent.click(await flagstoneEye(sheet));
+    expect(await within(sheet).findByText(why)).toBeTruthy();
+    expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('false');
+    expect([world.tables.place_row_shows, world.tables.piece_shows]).toEqual([[], []]);
+  });
+
+  // Purpose (#2346): a row whose box holds a stat line alone is one the database refuses: the eye goes back to shut and
+  // says why, and players read nothing.
+  it('shuts the eye again when the row has no words players may read', async () => {
+    const gate = world.tables.library_entries.find((e) => e.pack_entry_id === 'gate')!.data as { gm: { text: { blocks: unknown[] } } };
+    gate.gm = { text: { blocks: [{ id: 'flagstone', box: [{ statLine: 'Mud eel: armour 7', statBlockId: 'mud-eel' }] }] } };
+    const sheet = await draw();
+    await userEvent.click(await flagstoneEye(sheet));
+    expect(await screen.findByText('That row has no words players may read.')).toBeTruthy();
+    expect((await flagstoneEye(sheet)).getAttribute('aria-checked')).toBe('false');
+    expect(await playerReads()).toEqual([]);
+  });
+
+  // Purpose (#2346; #1962): while the eyes can't be read no hazard's eye is drawn shut on a guess; the pop-up says so.
+  it('says so when it can’t read which rows are shown', async () => {
+    const from = world.db.from.bind(world.db);
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'place_row_shows' ? { select: () => failed } : from(table as never))) as never);
+    const sheet = await draw();
+    expect(await within(sheet).findByText(HIDDEN_HERE_WORDS.notRead)).toBeTruthy();
+    expect(within(sheet).queryByRole('switch')).toBeNull();
   });
 
   // Purpose (#1962, B7): a way whose hidden mark and type the pack keeps for the GM is a secret door to the GM, never

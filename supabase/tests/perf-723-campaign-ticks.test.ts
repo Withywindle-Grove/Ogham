@@ -5,7 +5,7 @@
 // words only. What it checks, in plain words:
 //   * one transaction makes one tick, however many rows and tables it changes; a second makes a second;
 //   * every member reads the campaign's tick; someone outside reads nothing of it, nor anyone's own row;
-//   * the tick carries no values: its row is its keys and a number;
+//   * the tick carries no values: its row is its keys and three numbers;
 //   * a removed member hears their own row, and no longer the campaign's; a role change ticks that person's row;
 //   * a campaign being deleted makes no tick (and its delete goes through);
 //   * every stored table of a campaign carries the tick's trigger, so a later table cannot be missed.
@@ -82,15 +82,15 @@ describe('the tick (P1)', () => {
     expect(await readable(world.outsider)).toEqual([]);
   });
 
-  // Purpose: the tick carries no values: every row a player reads is its keys and a number, and none of the words just
-  // written appears in it.
+  // Purpose: the tick carries no values: every row a player reads is its keys and three numbers (the tick, and the ticks
+  // at which the place and the rest last changed, #2336), and none of the words just written appears in it.
   it('carries no values', async () => {
     must(await world.admin.from('companies').insert(company('The Whispering Ferry')).select());
     const rows = await readable(world.playerA);
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
-      expect(Object.keys(row).sort()).toEqual(['campaign_id', 'id', 'tick', 'user_id']);
-      expect(typeof row.tick).toBe('number');
+      expect(Object.keys(row).sort()).toEqual(['campaign_id', 'id', 'place_at', 'rest_at', 'tick', 'user_id']);
+      for (const number of [row.tick, row.place_at, row.rest_at]) expect(typeof number).toBe('number');
     }
     expect(JSON.stringify(rows)).not.toContain('Whispering');
   });
@@ -106,7 +106,9 @@ describe('the tick (P1)', () => {
     expect(await ownTick(world.newcomer)).toBe(joined + 1);
     expect(await campaignTick(world.newcomer)).toBeNull();
     const theirs = await readable(world.newcomer);
-    expect(theirs).toEqual([{ id: theirs[0]!.id, campaign_id: campaignId, user_id: world.newcomer.id, tick: joined + 1 }]);
+    const { place_at: placeAt, rest_at: restAt, ...row } = theirs[0]!;
+    expect([theirs.length, typeof placeAt, typeof restAt]).toEqual([1, 'number', 'number']);
+    expect(row).toEqual({ id: row.id, campaign_id: campaignId, user_id: world.newcomer.id, tick: joined + 1 });
     expect((await readable(world.playerA)).some((row) => row.user_id === world.newcomer.id)).toBe(false);
   });
 

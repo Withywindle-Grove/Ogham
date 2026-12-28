@@ -4858,7 +4858,7 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //   &send=offline  the send fails as it does when the connection drops: the device reads offline, the send errors.
 //                  The device stays offline for the page's life, so Try again never succeeds in this world.
 //   &slow=1        every answer from the database waits 600 ms, past the 300 ms before creation's loading state shows
-//   &reads=…       the campaign store's read functions (scene_for_players, player_tab_for_players, pack_for_players;
+//   &reads=…       the campaign store's read functions (scene_for_players and its two small ones, player_tab_for_players, pack_for_players;
 //                  page 71, perf P8) from the first: `none` gets no answer, `offline` too with the device offline (for
 //                  the page's life), `refuse` is refused. A check that wants them answered first and then not sets
 //                  `window.harnessReads` to `hold` (never answers: catching up), `none` or `refuse` and wakes the page
@@ -4880,7 +4880,7 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //   &actors=live   every read of `actors` fails ("Failed to fetch") once a check sets `window.harnessActors` to `fail`:
 //                  a sheet opened then shows its can't-read state (the GM's view, PR 1182 delta review, Important 3).
 // With none of them, the database itself, untouched.
-const STORE_READS = new Set(['scene_for_players', 'player_tab_for_players', 'pack_for_players']);
+const STORE_READS = new Set(['scene_for_players', 'scene_now_for_players', 'scene_ways_for_players', 'player_tab_for_players', 'pack_for_players']);
 // `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
 // `purse_give`, `purse_take` and the light's writes: a give, a stash's Take of coin and a light tap, shown at once (DC7,
 // #892; review S5; page 71's states on these values). `use_ability`: a use spent or given back (#2210).
