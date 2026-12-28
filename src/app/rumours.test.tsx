@@ -151,6 +151,8 @@ describe('who hears a rumour (frame 6) and giving it (rumour.give)', () => {
     const table = await openTable();
     await userEvent.click(within(table).getByRole('button', { name: /^3: There is a light/ }));
     const who = screen.getByRole('dialog', { name: 'Who hears it?' });
+    // A spoken name, and no title drawn (Francis, 2026-12-28).
+    expect(within(who).queryByRole('heading', { name: 'Who hears it?' })).toBeNull();
     expect(within(who).getByRole('button', { name: 'Back to What they say in Reedmouth' }).className).toBe('dialog__back');
     expect(within(who).queryByRole('button', { name: 'Back' })).toBeNull();
     expect(within(who).getByText('“There is a light in the shed some nights.”')).toBeTruthy();

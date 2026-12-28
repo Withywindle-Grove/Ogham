@@ -6,6 +6,7 @@
 //     with the number in its field, Set, and the line "The next session will be 3.";
 //   * a number another session holds adds "Session 1 is in the log already: both stay, each with its date.";
 //   * Set with the field empty, 0 or not a whole number stays a button and says why in a pop-up, changing nothing;
+//   * − and + step the number by one (Francis, 2026-12-28); below 1 the number stays and the same pop-up says why;
 //   * Set changes the header ("Session 1") with no toast (the header shows it, 92-T; #1342), and the log's Undo puts 2
 //     back;
 //   * a player's header has the same words with no button.
@@ -87,6 +88,26 @@ describe('the session number (FX2-14; 72-G2, G3)', () => {
     await user.clear(field);
     await user.type(field, '999');
     expect(sheet().getByText('The next session will be 1000.')).toBeTruthy();
+  });
+
+  // Purpose (Francis, 2026-12-28: "the number field needs steppers"): + and − step the number and its line; at 1, −
+  // keeps the number and says why.
+  it('steps the number with + and −, and says why below 1', async () => {
+    const { gm } = table();
+    const user = await openScene(gm);
+    await user.click(await screen.findByRole('button', { name: 'Session 2. Change the number' }));
+    const field = sheet().getByRole('textbox', { name: 'Session number' }) as HTMLInputElement;
+    await user.click(sheet().getByRole('button', { name: 'Raise Session number' }));
+    expect(field.value).toBe('3');
+    expect(sheet().getByText('The next session will be 4.')).toBeTruthy();
+    const less = sheet().getByRole('button', { name: 'Lower Session number' });
+    await user.click(less);
+    await user.click(less);
+    expect(field.value).toBe('1');
+    await user.click(less);
+    expect(within(screen.getByRole('dialog', { name: 'A whole number first' })).getByText('A session number is a whole number, 1 or more.')).toBeTruthy();
+    expect(field.value).toBe('1');
+    expect(world.tables.events.some((e) => e.type === 'session.setNumber')).toBe(false);
   });
 
   // Purpose (hard rule 10): Set with no whole number stays a button and says why; nothing changes.

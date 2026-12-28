@@ -291,8 +291,9 @@ export function PurseSheet({
     );
   }
 
+  // No title: what was tapped says it (Francis, 2026-12-28); a screen reader still hears the name.
   return (
-    <Dialog label={page === 'add' ? 'Give coin' : page === 'remove' || page === 'take' ? 'Take coin' : page === 'spend' ? 'Spend' : 'Give to'} onClose={onClose} onBack={() => go('coin')} backTo={`${possessive(name)} coin`}>
+    <Dialog firstRow={null} label={page === 'add' ? 'Give coin' : page === 'remove' || page === 'take' ? 'Take coin' : page === 'spend' ? 'Spend' : 'Give to'} onClose={onClose} onBack={() => go('coin')} backTo={`${possessive(name)} coin`}>
       <div className="purse-sheet__rows" role="group" aria-label="How much">
         {rows.map(({ coin, has }) => {
           const box = `${id}-${coin.key}`;

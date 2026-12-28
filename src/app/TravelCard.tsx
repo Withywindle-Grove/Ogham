@@ -729,7 +729,7 @@ export function MoveDialog({
     <PlacePickerBody places={packPlaces} recent={recent} current={current} onPick={pickPlace} />
   );
   return (
-    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} onClose={onClose} onBack={picking ? () => setPicking(false) : undefined} backTo="the move" wide>
+    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} firstRow={picking ? null : undefined} onClose={onClose} onBack={picking ? () => setPicking(false) : undefined} backTo="the move" wide>
       {blocked.sheet}
       {picking ? picker : moveForm}
     </Dialog>

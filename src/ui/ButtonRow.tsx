@@ -89,6 +89,8 @@ export interface RowOption<T extends string> {
   said?: string;
   /** The option's icon from the app's set, at the left of its word (09 `la-1130-icon-left`). */
   icon?: IconName | SetIconName;
+  /** A state's colour (the trap's): picked, its wash and edge take it: `danger` red, `safe` green, `spent` blue. */
+  tone?: 'danger' | 'safe' | 'spent';
   /** A reaction's range and meaning (`reaction` only). */
   range?: string;
   meaning?: string | null;
@@ -125,6 +127,7 @@ export function ButtonRow<T extends string>({
           type="button"
           aria-label={reaction ? [o.range, o.label, o.meaning].filter(Boolean).join(', ') : o.said}
           aria-pressed={answers ? undefined : value === o.value}
+          data-tone={o.tone}
           onClick={(event) => onChange(o.value, event.currentTarget)}
         >
           {reaction ? (

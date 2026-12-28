@@ -126,7 +126,8 @@ for (const size of SIZES) {
         await tap(page, /^Saltwick, /);
         await tap(page, /^17: /);
         const who = page.getByRole('dialog', { name: 'Who hears it?' });
-        await expect(who.locator('.dialog__title')).toHaveText('Who hears it?');
+        // No title of its own (Francis, 2026-12-28).
+        await expect(who.locator('.dialog__title')).toHaveCount(0);
         const people = who.getByRole('radio');
         await expect(people.first()).toHaveAttribute('aria-checked', 'true');
         const edge = await colourOf(page, '--selected-edge');

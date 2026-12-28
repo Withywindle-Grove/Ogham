@@ -8,7 +8,7 @@
 //     crossed eye, its words, and a tick on one already heard;
 //   "Who hears it?" (97-G44): the words, then the party (chosen at first) or one character, and Tell. Its ✕ goes back to
 //     the row it came from. It also lists who has it already; there the GM ends a hook (scn-16).
-// No title repeats what was tapped (#1745): only "Who hears it?" has one. Escape goes back a step; the ✕ of the others closes
+// No title repeats what was tapped (#1745), "Who hears it?" included (Francis, 2026-12-28). Escape goes back a step; the ✕ of the others closes
 // the sheet. Telling is Calls to adventure's own commands (`hook.send`, `rumour.give`), with no toast: the row says it,
 // and its Undo is the log's (92-7). The words sent are the book's. Nothing here is ever a player's (hard rule 5): the
 // database sends a hook's words or a rumour's row, never its truth or the "may suit" line.
@@ -94,12 +94,12 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
   const [folds, setFolds] = useState<Partial<Record<PackKind, boolean>>>({});
 
   // Every step is a pop-up of its own (its `key`), so each one starts at its top with the focus inside it.
-  const sheet = (key: string, dialog: { label?: string; first?: ReactNode; title?: boolean; back?: () => void; onClose?: () => void; onEscape?: () => void }, children: ReactNode) => (
+  const sheet = (key: string, dialog: { label?: string; first?: ReactNode; back?: () => void; onClose?: () => void; onEscape?: () => void }, children: ReactNode) => (
     <Dialog
       key={key}
       label={dialog.label ?? NAME}
       wide
-      {...(dialog.title ? {} : { firstRow: dialog.first ?? null })}
+      firstRow={dialog.first ?? null}
       {...(dialog.back ? { onBack: dialog.back, backTo: NAME } : {})}
       onClose={dialog.onClose ?? onClose}
       onEscape={dialog.onEscape}
@@ -153,10 +153,10 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
 
   const tell = { db, user, campaignId, units, read, refusal, onChanged: again, onTold: answered };
   if (adventure && hook) {
-    return sheet(`who ${view.who}`, { label: 'Who hears it?', title: true, onClose: answered }, <WhoHears {...tell} subject={hookSubject(adventure, hook, read, tell)} />);
+    return sheet(`who ${view.who}`, { label: 'Who hears it?', onClose: answered }, <WhoHears {...tell} subject={hookSubject(adventure, hook, read, tell)} />);
   }
   if (table && rumour) {
-    return sheet(`who ${view.who}`, { label: 'Who hears it?', title: true, onClose: answered }, <WhoHears {...tell} subject={rumourSubject(table, rumour, read, tell)} />);
+    return sheet(`who ${view.who}`, { label: 'Who hears it?', onClose: answered }, <WhoHears {...tell} subject={rumourSubject(table, rumour, read, tell)} />);
   }
 
   if (adventure && list.at === 'hooks') {

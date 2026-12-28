@@ -47,16 +47,15 @@ async function addEffect(page: Page, sheet: Locator, who: string, effect: string
   await expect(list).toBeHidden();
 }
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/trap-${name}.png` });
-/** Not armed: no chance is said, the ring is this token's colour, and the state is the shared row's picked part (105-3). */
+/** The ring is this token's colour, and the picked state has a light wash of the same colour (Francis, 2026-12-28). */
 async function inItsColour(popUp: Locator, token: string) {
-  await expect(popUp.getByText(/Springs on/)).toHaveCount(0);
   const drawn = await popUp.evaluate((e, name) => {
     const probe = e.appendChild(document.createElement('i'));
-    const colourOf = (token: string) => {
-      probe.style.color = `var(${token})`;
+    const colourOf = (colour: string) => {
+      probe.style.color = colour;
       return getComputedStyle(probe).color;
     };
-    const wanted = { ring: colourOf(name), state: colourOf('--selected') };
+    const wanted = { ring: colourOf(`var(${name})`), state: colourOf(`color-mix(in srgb, var(${name}) 18%, var(--popup))`) };
     probe.remove();
     const state = getComputedStyle(e.querySelector('.trap-sheet__foot [aria-pressed="true"]')!).backgroundColor;
     return { wanted, drawn: { ring: getComputedStyle(e.querySelector('.trap-kind__ring')!).color, state } };
@@ -143,10 +142,11 @@ for (const width of [1180, 375] as const) {
         const row = await popUp.getByRole('button', { pressed: true }).evaluate((e) => ({ picked: getComputedStyle(e).backgroundColor, ground: getComputedStyle(e.closest('[role="dialog"]')!).backgroundColor, face: getComputedStyle(e).fontFamily }));
         expect(row.picked).not.toBe(row.ground);
         expect(row.face).toMatch(/^"?Bitter/);
+        await inItsColour(popUp, '--danger');
       });
 
-      // Purpose (97-G73, 97-G74; 97-H29, 97-H30; 105-3): disarmed is green and sprung blue on the ring, the state itself
-      // is picked as in every row of choices, and neither says a chance.
+      // Purpose (97-G73, 97-G74; 97-H29, 97-H30; 105-3; Francis, 2026-12-28): disarmed is green and sprung blue, on the
+      // ring and in the picked state's wash, and neither says a chance.
       test('its pop-up, disarmed and sprung', async ({ page }) => {
         await openPlace(page);
         await (await openTrap(page)).getByRole('button', { name: 'Disarmed' }).click();
@@ -154,6 +154,7 @@ for (const width of [1180, 375] as const) {
         const disarmed = await openTrap(page);
         await expect(disarmed.getByRole('button', { pressed: true })).toHaveText('Disarmed');
         await checked(page, `disarmed-${width}-${scheme}`);
+        await expect(disarmed.getByText(/Springs on/)).toHaveCount(0);
         await inItsColour(disarmed, '--safe');
         await disarmed.getByRole('button', { name: 'Close' }).click();
         await (await openTrap(page, 'Oil jar')).getByRole('button', { name: 'Sprung' }).click();
@@ -165,6 +166,7 @@ for (const width of [1180, 375] as const) {
         const sprung = await openTrap(page, 'Oil jar');
         await expect(sprung.getByRole('button', { pressed: true })).toHaveText('Sprung');
         await checked(page, `sprung-${width}-${scheme}`);
+        await expect(sprung.getByText(/Springs on/)).toHaveCount(0);
         await inItsColour(sprung, '--spent');
       });
 

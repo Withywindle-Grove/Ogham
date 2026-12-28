@@ -910,8 +910,9 @@ describe("Buy it's toast (TC13 piece C)", () => {
     expect(events('purse.spend')).toHaveLength(0);
 
     await player.click(within(toast).getByRole('button', { name: 'Spend 1 heron' }));
-    const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).getByRole('heading', { name: 'Spend' })).toBeTruthy();
+    // The sheet has a spoken name and draws no title (Francis, 2026-12-28).
+    const sheet = await screen.findByRole('dialog', { name: 'Spend' });
+    expect(within(sheet).queryByRole('heading', { name: 'Spend' })).toBeNull();
     expect((within(sheet).getByRole('textbox', { name: 'Herons' }) as HTMLInputElement).value).toBe('1');
     expect((within(sheet).getByLabelText('What for') as HTMLInputElement).value).toBe('Coil of rope');
     expect(purse()).toEqual({ heron: 1000 });
@@ -946,8 +947,9 @@ describe("Buy it's toast (TC13 piece C)", () => {
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     expect(screen.queryByRole('article', { name: "The GM's answer" })).toBeNull();
     await user.click(within(await shownToast()).getByRole('button', { name: 'Spend 1 heron' }));
-    const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).getByRole('heading', { name: 'Spend' })).toBeTruthy();
+    // The sheet has a spoken name and draws no title (Francis, 2026-12-28).
+    const sheet = await screen.findByRole('dialog', { name: 'Spend' });
+    expect(within(sheet).queryByRole('heading', { name: 'Spend' })).toBeNull();
     expect((within(sheet).getByRole('textbox', { name: 'Herons' }) as HTMLInputElement).value).toBe('1');
     expect((within(sheet).getByLabelText('What for') as HTMLInputElement).value).toBe('Coil of rope');
     await user.click(within(sheet).getByRole('button', { name: 'Spend 1 heron' }));

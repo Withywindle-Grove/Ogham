@@ -302,7 +302,7 @@ function CallsSheetSteps({
   // Which character (SC-1 for a hook; the same step for a rumour): the characters in play; a tap sends at once. The
   // way back is the Back in the head, to where it came from (wh-1, prt-7), for a hook and a rumour alike.
   const whoStep = (from: string, onPick: (actorId: string) => void, backTo: View) => (
-    <Dialog label="Who hears it?" onClose={onClose} {...wayBack(backTo, from)}>
+    <Dialog label="Who hears it?" firstRow={null} onClose={onClose} {...wayBack(backTo, from)}>
       {tip}
       {hearers === null ? (
         <SkeletonRows rows={3} label="Loading the characters" />
@@ -499,7 +499,7 @@ function CallsSheetSteps({
     const row = table.rows.find((r) => r.min === view.min && r.max === view.max);
     if (!row) {
       return (
-        <Dialog label="Who hears it?" onClose={onClose} {...wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}>
+        <Dialog label="Who hears it?" firstRow={null} onClose={onClose} {...wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}>
           <p className="calls__line">That rumour isn't in its table any more.</p>
         </Dialog>
       );
@@ -509,7 +509,7 @@ function CallsSheetSteps({
     if (view.at === 'rumourWho') return whoStep(kicker, (actorId) => void give(table, row, actorId), { at: 'rumour', ...rowView });
     // Frame 6: the rumour's words, Character or Party, and its truth's mark, which stays behind.
     return (
-      <Dialog label="Who hears it?" onClose={onClose} {...wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}>
+      <Dialog label="Who hears it?" firstRow={null} onClose={onClose} {...wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}>
         {tip}
         <p className="rumour-words">{`“${row.words}”`}</p>
         <div className="calls__answers">

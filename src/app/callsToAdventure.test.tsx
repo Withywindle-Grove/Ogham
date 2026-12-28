@@ -197,6 +197,8 @@ describe('one adventure (mc-62: straight to its hooks) and one hook (mc-63, mc-6
     await userEvent.click(screen.getByRole('button', { name: /^The lost lantern/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Character' }));
     const sheet = await screen.findByRole('dialog', { name: 'Who hears it?' });
+    // A spoken name, and no title drawn (Francis, 2026-12-28).
+    expect(within(sheet).queryByRole('heading', { name: 'Who hears it?' })).toBeNull();
     const rows = within(within(sheet).getByRole('radiogroup', { name: 'Characters' })).getAllByRole('radio');
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Send to Ash, you', 'Send to Wren, Tam']);
     expect(rows.every((r) => r.classList.contains('option-row'))).toBe(true);

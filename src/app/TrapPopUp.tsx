@@ -31,9 +31,9 @@ import { WhoIsCaughtSheet } from './WhoIsCaughtSheet.tsx';
 import './TrapPopUp.css';
 
 const STATES: readonly RowOption<TrapState>[] = [
-  { value: 'armed', label: 'Armed' },
-  { value: 'disarmed', label: 'Disarmed' },
-  { value: 'sprung', label: 'Sprung' },
+  { value: 'armed', label: 'Armed', tone: 'danger' },
+  { value: 'disarmed', label: 'Disarmed', tone: 'safe' },
+  { value: 'sprung', label: 'Sprung', tone: 'spent' },
 ];
 
 const ARM_FIRST = { title: 'Arm the trap first', why: 'A disarmed trap can’t spring. Tap Armed, then open it again and tap Sprung.' } as const;
