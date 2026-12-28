@@ -4,7 +4,7 @@
 // browser on a phone (375 px) and a tablet held sideways (1180 px), in light and dark. Purposes, in plain words:
 //   1. On a tablet, "Take back" in the notices opens "Only Sam can take back this change", centred; its foot is "Go to
 //      Waiting for approval" alone (the place its words name, audit fix 1; no "Got it", onp-5), plain, 44 px high, at the
-//      right. Its title is the Plain title (audit fix 4): ink, sentence case, 20 px, not the book's red capitals. No
+//      right. Its title is the one title of every pop-up (std-5, #2321): red, sentence case, 24 px. No
 //      sideways scrolling, no text under 14 px, no serious accessibility problem.
 //   2. The view's top row carries ⋯ alone at the right, at both sizes (M3j; 99-G1). On a phone the row has no Notices
 //      (99-H3), so the pop-up of purpose 1 cannot be opened there.
@@ -52,13 +52,16 @@ for (const size of [PHONE, TABLET]) {
       const title = pop.getByRole('heading', { name: 'Only Sam can take back this change' });
       const look = await title.evaluate((el) => {
         const css = getComputedStyle(el);
-        const why = getComputedStyle(el.closest('.dialog')!);
-        return { transform: css.textTransform, size: css.fontSize, color: css.color, card: why.color };
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--book-label)';
+        el.parentElement!.append(probe);
+        const red = getComputedStyle(probe).color;
+        probe.remove();
+        return { transform: css.textTransform, size: css.fontSize, color: css.color, red };
       });
       expect(look.transform).toBe('none');
-      expect(look.size).toBe('20px');
-      // Ink: the card's own text colour, not the book's red.
-      expect(look.color).toBe(look.card);
+      expect(look.size).toBe('24px');
+      expect(look.color).toBe(look.red);
       await expect(foot).toHaveClass(/button-secondary/);
       const go = await foot.evaluate((el) => {
         const own = el.getBoundingClientRect();
