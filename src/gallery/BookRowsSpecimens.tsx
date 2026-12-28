@@ -31,7 +31,7 @@ function Place({ of, eyes }: { of: keyof typeof BOOK_PLACES; eyes: BookRowEyes |
   const all = entries.map((entry) => ({ ...entry, packId: PACK, packEntryId: entry.id }));
   return (
     <section className="place-page__card">
-      <BookRows card={bookCardOf(bookRowsOf(place, all), bookPicturesOf(place))} tableEntry={tableEntriesOf(all, PACK)} eyes={eyes} pictures={PICTURES} onTap={nothing} onCreature={nothing} />
+      <BookRows card={bookCardOf(bookRowsOf(place, all), bookPicturesOf(place))} tableEntry={tableEntriesOf(all, PACK)} eyes={eyes} pictures={PICTURES} onTap={nothing} onCreature={nothing} links={{ canOpen: ({ kind, id }) => all.some((e) => e.kind === kind && e.id === id), onOpen: nothing }} />
     </section>
   );
 }
@@ -56,6 +56,9 @@ export function BookRowsSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       </Specimen>
       <Specimen name="A tall picture before any heading, and the longest text round it">
         <Place of="picturesLong" eyes={EYES} />
+      </Specimen>
+      <Specimen name="The book's bold, italic and underlined words, with a link and links inside them, in each kind of row">
+        <Place of="marks" eyes={EYES} />
       </Specimen>
     </BookFaces>
   );

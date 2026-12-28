@@ -8,6 +8,7 @@
 //   * each heading folds its section (sfm-1, #2038; page 102, 102-G1, 102-G2 and 102-H1; `folds`, the long store): shut at
 //     first, at least 56 px high, a hair rule between two, its words in the frame's colour, "1 shown" at its right;
 //   * a box's tap covers the box, and the stat line in it is a button of its own that lies over it and takes its own tap;
+//   * a name the pack links is the Link in text, over the box's tap, and opens what it names (#2355);
 //   * nothing is cut or runs out of the card, nothing scrolls sideways, and axe finds no serious problem.
 // Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
@@ -201,7 +202,7 @@ test('no row moves when the eyes come', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/gallery.html?theme=light');
   const rows = page.locator('#book-rows .book-rows');
-  await expect(rows).toHaveCount(6);
+  await expect(rows).toHaveCount(7);
   await page.evaluate(() => document.fonts.ready);
   await expect(rows.nth(0).getByRole('switch').first()).toBeVisible();
   await expect(rows.nth(2).getByRole('switch')).toHaveCount(0);
@@ -220,6 +221,47 @@ test('an eye’s tap opens it, with its glow and no toast', async ({ page }) => 
   await expect(page.locator('.toast')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/layout-screens/gm-place-book-eye-tapped-1180.png' });
 });
+
+for (const width of [1180, 375] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`the linked names (${width} px, ${scheme})`, () => {
+      test.use({ viewport: { width, height: 820 }, colorScheme: scheme, reducedMotion: 'reduce' });
+
+      // Purpose (#2355; 55-8 A): each name the packs can open is the Link in text, dotted in the accent and not bold, with
+      // a tap at least 44 px each way; one that nothing answers is words. In the danger's box the creature's name takes
+      // its own tap, over the box's, and the box keeps the rest of its line: the stat block opens, not the encounter.
+      test('take their own taps over the row’s', async ({ page }) => {
+        await openCard(page, '1');
+        const links = page.locator('.book-rows .link-in-text');
+        await expect(links).toHaveText(['ferryman', 'What rises', 'drowned lantern', 'tide crabs']);
+        await expect(page.locator('.book-rows .book-rows__name')).toHaveCount(0);
+        const drawn = await links.evaluateAll((all) =>
+          all.map((link) => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--accent)';
+            link.parentElement!.appendChild(probe);
+            const accent = getComputedStyle(probe).color;
+            probe.remove();
+            const style = getComputedStyle(link);
+            const over = getComputedStyle(link, '::after');
+            return { accent: style.color === accent, dotted: style.textDecorationStyle === 'dotted', light: style.fontWeight === getComputedStyle(link.parentElement!).fontWeight, high: link.getBoundingClientRect().height >= 43.5, wide: Math.max(link.getBoundingClientRect().width, parseFloat(over.width)) >= 43.5 };
+          }),
+        );
+        for (const link of drawn) expect(link).toEqual({ accent: true, dotted: true, light: true, high: true, wide: true });
+        const crabs = links.last();
+        await crabs.scrollIntoViewIfNeeded();
+        const at = (await crabs.boundingBox())!;
+        const hit = (x: number, y: number) => page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.className ?? '', [x, y]);
+        expect(await hit(at.x + at.width / 2, at.y + at.height / 2)).toBe('link-in-text');
+        const danger = (await box(page, 'Danger.').boundingBox())!;
+        expect(await hit(danger.x + 12, danger.y + 8)).toBe('book-rows__tap');
+        await shot(page, `links-${width}-${scheme}`);
+        await crabs.click();
+        await expect(page.getByRole('dialog')).toContainText('A clicking shore scavenger.');
+      });
+    });
+  }
+}
 
 test.describe('a box’s taps', () => {
   test.use({ viewport: { width: 375, height: 820 }, reducedMotion: 'reduce' });
