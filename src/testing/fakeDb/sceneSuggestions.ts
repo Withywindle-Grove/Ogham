@@ -1,6 +1,6 @@
 // The stand-in's copy of a player's suggestions (M8 part 2 of the Scene build, #1661; …_m8s_1661_suggestions.sql). Held to
 // the database by src/testing/scenarios/sceneSuggestions.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.scene_player_group from 20261226021550_m8s_1661_suggestions.sql
+// mirrors: private.scene_player_group from 20270102000180_town_2245_who_is_where.sql
 // mirrors: private.scene_caller from 20261226021550_m8s_1661_suggestions.sql
 // mirrors: private.suggested_travel from 20261226021550_m8s_1661_suggestions.sql
 // mirrors: private.scene_suggestion_rules from 20261226021550_m8s_1661_suggestions.sql
@@ -9,10 +9,12 @@
 // mirrors: public.put_away_scene_suggestion from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
 // mirrors: public.scene_suggestions_now from 20261226021550_m8s_1661_suggestions.sql
 // mirrors: private.end_scene_suggestions from 20261226021550_m8s_1661_suggestions.sql
+import { staysBehind, type WhereTables } from './townWhere.ts';
+
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
-export interface SceneSuggestionTables {
+export interface SceneSuggestionTables extends WhereTables {
   scene_suggestions: Row[];
   scene_suggestions_put_away: Row[];
   actors: Row[];
@@ -38,7 +40,7 @@ const live = (row: Row) => row.ended_at === null && row.undone !== true;
 const playerGroup = (tables: SceneSuggestionTables, actor: unknown): number | null => {
   const a = tables.actors.find((x) => x.id === actor);
   const plays = !!a && (a.kind ?? 'pc') === 'pc' && (a.owner_type ?? 'user') === 'user' && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active';
-  if (!plays || memberOf(tables, a.campaign_id, a.owner_user_id)?.base_role !== 'player') return null;
+  if (!plays || staysBehind(tables, actor) || memberOf(tables, a.campaign_id, a.owner_user_id)?.base_role !== 'player') return null;
   return Number(tables.party_group_members.find((m) => m.actor_id === actor)?.group_number ?? 1);
 };
 

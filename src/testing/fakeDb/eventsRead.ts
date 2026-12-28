@@ -29,6 +29,7 @@
 // supabase/migrations/20261226000810_audit_87_taken_back_lines.sql, caught by src/testing/scenarios/takenBack.scenario.ts:
 // mirrors: private.taken_back_line_hidden from 20261226000810_audit_87_taken_back_lines.sql
 import { locationNow } from './bookRowShows.ts';
+import { staysBehind } from './townWhere.ts';
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
 type Row = Record<string, unknown>;
@@ -51,6 +52,8 @@ export interface EventReadTables extends StatusLineTables {
   library_entry_secrets: Row[];
   actors: Row[];
   party_group_members: Row[];
+  expeditions: Row[];
+  character_settlements: Row[];
   messages: Row[];
   hook_sends: Row[];
 }
@@ -102,7 +105,7 @@ const trapRowShown = (tables: TrapTables, place: Row, rowId: unknown, userId: st
       s.campaign_id === place.campaign_id && s.place_id === place.id && s.row_id === rowId && !s.undone && !s.replaced &&
       tables.actors.some(
         (a) =>
-          a.campaign_id === place.campaign_id && a.owner_user_id === userId && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active' &&
+          a.campaign_id === place.campaign_id && a.owner_user_id === userId && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active' && !staysBehind(tables, a.id) &&
           Number(tables.party_group_members.find((m) => m.actor_id === a.id)?.group_number ?? 1) === Number(s.group_number),
       ),
   );
@@ -135,7 +138,7 @@ function trapRevealed(tables: TrapTables, campaignId: unknown, key: string, trap
 
 type TrapTables = Pick<
   EventReadTables,
-  'places' | 'group_places' | 'place_pieces' | 'piece_shows' | 'check_results' | 'trap_answer_rows' | 'place_row_shows' | 'actors' | 'party_group_members'
+  'places' | 'group_places' | 'place_pieces' | 'piece_shows' | 'check_results' | 'trap_answer_rows' | 'place_row_shows' | 'actors' | 'party_group_members' | 'character_settlements' | 'expeditions' | 'events'
 >;
 
 /** Like private.check_result_hidden_trap (#1193): the check result is a trap's answer whose trap is not revealed to this member yet. */

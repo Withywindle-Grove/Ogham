@@ -5,6 +5,7 @@
 // and a spell book's name and a failed spell, which another player never reads. And 74 to 78, the Pack tab's (PR 2193):
 // what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
 // And 79 and 80, the town's (#2243): two places in the market, one hidden, with the key of its map open.
+// And 81 (#2245): the place without a name that the GM moved a character to, after the expedition ended in the market.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -14,7 +15,7 @@ import { copySpell, renameSpellBook } from '../../src/modules/characters/spellBo
 import { addItem, tellItem, untellItem, type CarrierRef } from '../../src/modules/inventory/inventory.ts';
 import { endCondition, markCondition } from '../../src/modules/inventory/markCondition.ts';
 import { findHomebrewItem, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
-import { undoLatest } from '../../src/core/undo.ts';
+import { latestChange, undoChange, undoLatest } from '../../src/core/undo.ts';
 import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
 import { loadBigMapLevels } from '../../src/modules/expedition/bigMap.ts';
 import { showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
@@ -27,9 +28,11 @@ import { showMagicRow, tableKey } from '../../src/modules/expedition/magicItemRo
 import { shareMap } from '../../src/modules/expedition/placeMap.ts';
 import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { setCheckInForce, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
+import { endExpedition, loadScene } from '../../src/modules/expedition/play.ts';
 import type { TownPlaceRef } from '../../src/modules/expedition/town.ts';
 import { showTownKey } from '../../src/modules/expedition/townNames.ts';
 import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
+import { moveInTown } from '../../src/modules/expedition/townWhere.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
@@ -98,6 +101,7 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
   79: { what: "a hidden place of a town, with its number, while the key of the town's map is open (#2243)", told: [], gm: 'table library_entries, column data' },
   80: { what: 'the place beside it that the key names (#2243)', told: ['A', 'B'], tells: 'function town_names_for_players', by: ['function town_names_for_players'], gm: 'table library_entries, column data' },
+  81: { what: 'the place of a town, named to nobody, that the GM moved Ash to (#2245)', told: ['B'], tells: 'table character_settlements, column spot', gm: 'table character_settlements, column spot' },
 };
 
 /**
@@ -292,6 +296,7 @@ function laterPack(updated: boolean) {
           ? [
               { id: `cn-${idMark(79)}`, name: `The ${mark(79)} cellar`, type: 'location', parentId: 'cn-market', key: `9${idMark(79)}`, hidden: true, offers: 'shop' },
               { id: 'cn-jetty', name: `The ${mark(80)} jetty`, type: 'location', parentId: 'cn-market', key: '2' },
+              { id: `cn-${idMark(81)}`, name: `The ${mark(81)} loft`, type: 'location', parentId: 'cn-market' },
             ]
           : []),
         { id: 'cn-tower', name: 'The Heron Tower', type: 'area' },
@@ -384,6 +389,12 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   expect(await eye(INN, true), 'the first place opens the town').toBe(true);
   await gm(showTownKey, { campaignId, place: (await loadGroupPlaces(db, campaignId, expedition))!.get(1)!.place!, shown: true });
   await sweepHere('the market');
+  // The expedition ends there and the GM moves Ash to a place without a name: Ash's player alone learns it, and Wren's
+  // reads that Ash is in the town. Then the end is undone, and the party goes on.
+  await gm(endExpedition, { campaignId, expedition: (await loadScene(db, campaignId))!.expedition! });
+  await gm(moveInTown, { campaignId, who: [{ id: world.ashId, campaignId, ownerUserId: world.playerB.id }], to: `place:cn-${idMark(81)}` });
+  await sweepHere('the market, each on their own');
+  await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.end', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });
 
   // Back at the hut, and Ash sets off alone there: the new group's rows stand on the old group's visits.
   await goTo(hut, 'The Heron Hut');

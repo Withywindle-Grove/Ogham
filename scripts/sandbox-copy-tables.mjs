@@ -68,6 +68,8 @@ export const COPY_TABLES = [
   'travel_groups',
   'travel_group_secrets',
   'expedition_places',
+  // #2245: where each character is in a town, after the places and the expeditions.
+  'character_settlements',
   'weather_rolls',
   'group_lost',
   'camps',

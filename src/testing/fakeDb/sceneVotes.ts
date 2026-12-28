@@ -1,6 +1,6 @@
 // The stand-in's copy of votes and secret ballots (M8 of the Scene build, #1660; …_m8v_1660_votes.sql). Held to the
 // database by src/testing/scenarios/sceneVotes.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.scene_voters from 20261226021545_m8v_1660_votes.sql
+// mirrors: private.scene_voters from 20270102000180_town_2245_who_is_where.sql
 // mirrors: private.finish_scene_vote from 20261226021545_m8v_1660_votes.sql
 // mirrors: public.call_scene_vote from 20261226021600_m9_1666_timers.sql
 // mirrors: public.cast_scene_ballot from 20261226021545_m8v_1660_votes.sql
@@ -8,9 +8,11 @@
 // mirrors: public.scene_votes_now from 20261226021600_m9_1666_timers.sql
 import { sceneVoteSeconds, secondsLeft, timeOver } from './timers.ts';
 
+import { staysBehind, type WhereTables } from './townWhere.ts';
+
 type Row = Record<string, unknown>;
 
-export interface SceneVoteTables {
+export interface SceneVoteTables extends WhereTables {
   scene_votes: Row[];
   scene_ballots: Row[];
   campaign_timers: Row[];
@@ -37,7 +39,7 @@ const plays = (a: Row) => (a.kind ?? 'pc') === 'pc' && (a.owner_type ?? 'user') 
 const votersOf = (tables: SceneVoteTables, campaign: unknown, group: number): string[] => [
   ...new Set(
     tables.actors
-      .filter((a) => a.campaign_id === campaign && plays(a) && groupOf(tables, a.id) === group && memberOf(tables, campaign, a.owner_user_id)?.base_role === 'player')
+      .filter((a) => a.campaign_id === campaign && plays(a) && groupOf(tables, a.id) === group && !staysBehind(tables, a.id) && memberOf(tables, campaign, a.owner_user_id)?.base_role === 'player')
       .map((a) => String(a.owner_user_id)),
   ),
 ];

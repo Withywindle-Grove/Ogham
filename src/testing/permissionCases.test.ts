@@ -81,6 +81,7 @@ const world: CaseWorld = {
   freshTimer: async () => campaignId,
   freshSceneSuggestion: async () => ({ id: 'suggestion-fresh', campaignId, caller: character('actor-caller', 'playerA', 'approved') }),
   freshCharacterSwitch: async () => ({ id: 'switch-fresh', campaignId, playerUserId: users.playerA.id, actorId: 'actor-moss', status: 'waiting', endReason: null, createdAt: '2026-12-25T09:00:00Z', version: 1 }),
+  freshInTown: async () => ({ campaignId, wren: character('actor-wren', 'playerA', 'approved'), ash: character('actor-ash', 'playerB', 'approved') }),
   freshAttachedPack: async () => ({ campaignPackId: 'campaign-pack-fresh', packId: 'pack-fresh', ownerUserId: users.gm.id }),
   freshHomebrewEntry: async () => 'dazed',
   carrier: async (of) => carriers[of],

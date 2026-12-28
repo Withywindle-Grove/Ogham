@@ -217,8 +217,8 @@ describe('the kinds are safe (the catalogue)', () => {
     const [clocks, places, places2, events] = lists() as [ReturnType<typeof lists>[number], ReturnType<typeof lists>[number], ReturnType<typeof lists>[number], ReturnType<typeof lists>[number]];
     expect(lists()).toHaveLength(4);
     expect(clocks).toMatchObject({ insertOnly: false });
-    expect(clocks.tables).toEqual(expect.arrayContaining(['campaign_clocks', 'requests', 'scene_suggestions', 'scene_suggestions_put_away']));
-    expect(places.tables).toEqual(expect.arrayContaining(['group_places', 'place_moves']));
+    expect(clocks.tables).toEqual(expect.arrayContaining(['campaign_clocks', 'requests', 'scene_suggestions', 'scene_suggestions_put_away', 'town_shop_marks']));
+    expect(places.tables).toEqual(expect.arrayContaining(['group_places', 'place_moves', 'character_settlements']));
     expect(places2).toEqual({ tables: ['places', 'place_pieces'], insertOnly: true });
     expect(events).toEqual({ tables: ['events'], insertOnly: true });
     const [items, ways] = [ITEMS, WAYS].map((parts) => new Set(names(reached(parts).filter((r) => r.is_table)))) as [Set<string>, Set<string>];
@@ -228,6 +228,7 @@ describe('the kinds are safe (the catalogue)', () => {
 
     const harmless = [...clocks.tables, ...places.tables, ...places2.tables, ...events.tables];
     expect(harmless.filter((table) => items.has(table)).sort()).toEqual([
+      'character_settlements', // Only through private.in_my_group, for one who stayed: an expedition changes that answer (the rest), a move in a town does not.
       'events', // public.item_truths: the lines of items and those that take one back, which count as the rest.
       'group_places', // Only by the read rule of `events`, which public.item_truths does not go through (its owner's rights).
       'place_pieces', // A new piece alone counts as the place's; it names an item only once shown (piece_shows, the rest).
