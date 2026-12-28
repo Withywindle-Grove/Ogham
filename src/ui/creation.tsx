@@ -1667,12 +1667,13 @@ export interface BookTapRow {
 }
 
 /**
- * The range column's width for a whole table, in characters (dec-10 F-a, the lead on #786): its widest range
- * ("100–149"), so every row's words start at one place; the column's own least width (6ch) below that.
+ * The range column's width for a whole table, in `ch` (dec-10 F-a, the lead on #786), so every row's words start at one
+ * place: its widest range ("100–149"), and 1.3 `ch` a character, because the book's figures of one width are wider than
+ * the `0` that `ch` measures ("11–12" is 50 px where 6ch is 48). Up to four characters the column's own 6ch is enough.
  */
 export function rangeWidthOf(ranges: readonly string[]): number | undefined {
   const widest = Math.max(0, ...ranges.map((range) => range.length));
-  return widest > 6 ? widest : undefined;
+  return widest > 4 ? Math.ceil(widest * 1.3) : undefined;
 }
 
 /**
