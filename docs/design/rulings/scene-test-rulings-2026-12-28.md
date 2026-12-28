@@ -84,7 +84,7 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 |---|---|---|
 | tsr-18 | + at the maximum adds a temporary point; below it, + heals. A typed number above the maximum becomes the maximum and temporary points. − takes temporary points first. The pop-up has a line "Temporary" with its own − and +. The word "temporary" replaces "bonus" for hit points | Francis, "approve", 20:43 |
 | tsr-19 | Points by hand stay until used or set to 0. Points from an ability end as the ability says | Francis, on the same drawing |
-| tsr-20 | Points by hand that are added to an ability's points join them and end with them. A new use of an ability replaces what is left. No book says it | Francis: this limit stood in the message with the drawing Francis approved, 20:43. Asked again after tsr-1: yes, number 13, that points from two sources add up. The second sentence is page 66's (6 Dec), as built |
+| tsr-20 | Points by hand that are added to an ability's points join them and end with them. A new use of an ability replaces what is left. No book says it | Francis: this limit stood in the message with the drawing Francis approved, 20:43. Asked again after tsr-1: yes, number 13, that points from two sources add up. The second sentence is page 66's (6 Dec), as built; that it still holds after number 13, for points by hand before an ability and for two abilities, is Claude's reading |
 
 ## Notifications
 
