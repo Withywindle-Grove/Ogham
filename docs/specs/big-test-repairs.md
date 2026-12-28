@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-28 from the `/to-spec` step (Francis typed it, 22:25 UTC). No interview: each line was ruled on 28 December, or is marked "(Claude)". Five answers of Francis are owed: "Owed before a ticket starts"
+status: written 2026-12-28 from the `/to-spec` step (Francis typed it, 22:25 UTC). No interview: each line was ruled on 28 December, or is marked "(Claude)". Francis answered the last lines with "Approve all" (22:41 UTC)
 loop: the feedback loop of 28 December 2026, findings F1 to F67 of the big test of the live app
 parent: #2369
 rulings: `docs/design/rulings/scene-test-rulings-2026-12-28.md` (tsr-1 to tsr-39), `move-by-map-2026-12-28.md` (mbm-1 to mbm-9), `character-creation-2026-12-28.md` (crs-1 to crs-15), `requests-as-quests-2026-12-28.md` (raq-1 to raq-7). Of the town, on the branch `town`: twn-53, twn-59, twn-64
@@ -29,7 +29,7 @@ Players meet smaller faults. A button casts a spell that they only wanted to rea
 - **Fewer taps.** Next turn and Move on stand beside Rules. "Hidden here" goes. The eye of the book's own line does its work.
 - **Move by the map.** The GM taps the map's key or a number and reads that place ahead. A red Relocate party asks for the turns. The caller taps the map to suggest a place.
 - **No rule of our own.** Where a pack is silent, the app asks the GM.
-- **Weather outdoors, Light in the dark,** in each way of exploring, where the campaign has weather rules.
+- **Weather outdoors, where the campaign has weather rules, and Light in the dark or while something is lit,** in each way of exploring.
 - **A person's request is a hook** that players find in Quest.
 - **For players:** temporary hit points by hand, Reverse turns a spell's page, notifications go when they are read, one link invites the whole table, and creation takes the standard look.
 
@@ -108,7 +108,7 @@ Players meet smaller faults. A button casts a spell that they only wanted to rea
 
 **The players' Scene**
 
-57. As a player, I want Weather outside and Light in the dark, so that the tiles say what matters now.
+57. As a player, I want Weather outside, and Light in the dark or while a light burns, so that the tiles say what matters now.
 58. As a player, I want the book's bold and italics in what I am shown.
 59. As the caller, I want to tap a place on the map and suggest it, so that I point at the place we mean.
 60. As a player, I want nothing on my device that I have not found, so that there is no secret to see.
@@ -192,13 +192,14 @@ Pictures: private notes, `scratch/give-treasure-sign/pictures/`: `choice-*`, `bo
 
 | Campaign | Where the party is | GM | Player |
 |---|---|---|---|
-| with weather rules | outdoors by day | Weather | Weather |
-| with weather rules | outdoors in the dark | Weather | Weather and Light |
-| no weather rules | outdoors by day | nothing | nothing |
+| with weather rules | outdoors by day | Weather; Light too while something is lit | Weather; Light too while something is lit |
+| with weather rules | outdoors in the dark | Weather; Light too while something is lit (Claude) | Weather and Light |
+| no weather rules | outdoors by day | Light while something is lit, else nothing | Light while something is lit, else nothing |
 | no weather rules | outdoors in the dark | Light | Light |
 | either | in a dungeon, indoors or underground | Light | Light |
 
-- A player outdoors by day sees no Light tile, also with a light lit (F58; the lit light is Claude's). The Player tab puts it out, and the circle keeps its flame.
+- **Light by day outdoors** stands only while a light of the party burns, for the GM and for players, because a torch burns down by day too. Its tap and its list, with the carriers and the turns left, are as today. When the last light goes out, the tile goes (Francis, 22:41 UTC). This replaces "nothing stands in its place by day" of tsr-22 while something is lit.
+- The GM in the dark, with weather rules, has both tiles while something is lit: the same reason holds there (Claude). So the GM's top row can hold four tiles: Caller, Weather, Light, Encounter. No drawing shows four; the picture of the built screen shows this state to Francis before the merge.
 - With weather rules and nothing to show, the tile says "Weather", and its sheet says why. A failed read says that it failed.
 - Until BT10 is in, "outdoors" means each way of exploring but a Dungeon. So a place played as a Dungeon shows Light, also under the open sky.
 
@@ -225,7 +226,7 @@ Pictures: private notes, `scratch/give-treasure-sign/pictures/`: `choice-*`, `bo
 - **Any other hidden way that no line names:** the GM tells the players. It never stands in their list, also after they used it (mbm-9).
 - A look of a hazard shown before #2346 joins "Players still see", so that the GM can hide it. The chance of a Search stays in its rule.
 - Each word that sends the GM to "Hidden here" changes, the door's pop-up too.
-- **The lines "Wren searched here on turn 4"** stand in that pop-up alone (owed, Q2). The log keeps that Wren chose Search on that turn. It does not name the place.
+- **The lines "Wren searched here on turn 4"** and "No one has searched here yet." go from the place (Francis, 22:41 UTC). The log's line of a Search gets the place: "Ana chose Search for Wren this turn, Flooded cellar." The logged event holds the place's id already. The name is the one that the reader may read: a reader whose group was not shown the place reads the line with no place. An old line that has the id gets the name too. **Printed by:** `turnActionSentence` (`clockLog.ts`). The clock's own line ("This turn: Wren (Search, Flooded cellar)") names the place today and stays. Other Player Actions keep their words (Claude).
 
 Pictures: private notes, `scratch/move-by-map/pictures/H1-*`, `H2-*` (Francis, 2026-12-28, 21:31 UTC).
 
@@ -318,6 +319,7 @@ Page 106 draws each step; crs-1 to crs-15 rule it.
 
 - **Every step:** raised tiles, two columns on a tablet, one on a phone or beside an open entry. The rules text is 16 px and as wide as its table. The Pick button of a row, the foot, and the move on after a pick stay (crs-12).
 - **Scores** stand three and three. **Who they are:** the fields stand side by side where they fit. **Gear:** the load stands beside the starting coin.
+- **A kit's button** is two coins and the price too; a free kit keeps "Pick" (#2400; Francis, 22:41 UTC).
 - **The shop's button** is two coins and the price. The form for a thing with a count shows the price of the whole count.
 - **Take it** on a table's sheet has the tick; so have Take it and Take these under Gear.
 - **The review:** one page for player and GM, in the order of the steps.
@@ -443,7 +445,7 @@ Hit points stored above the maximum before this keep the words "over max" until 
 
 **BT3 and BT9: nothing goes.** In BT3 one thing changes: Destroy takes the number picked, not always all that is left (Francis, 21:20 UTC). BT9: raq, "What goes: nothing."
 
-**BT4, BT7, BT14 and BT15's first Scene** have the four lists A to D below. They are copied from the private notes, `scratch/big-test-repairs/WHAT-GOES.md`, made from the code on `main` (340d6c10e) and the running screens. "Built" there means on a branch, not on `main`. A line marked "owed, Q1" to "owed, Q5" goes without Francis's words. Until Francis answers it, a builder does not remove that thing.
+**BT4, BT7, BT14 and BT15's first Scene** have the four lists A to D below. They are copied from the private notes, `scratch/big-test-repairs/WHAT-GOES.md`, made from the code on `main` (340d6c10e) and the running screens. "Built" there means on a branch, not on `main`. The lines marked Q1 to Q5 had no words of Francis. Francis answered them at 22:41 UTC ("Approve all"), and the lists hold that answer.
 
 ### A. #2357: the GM's Scene tiles, behind Rules, a player's top tiles
 
@@ -457,9 +459,9 @@ Francis: "Remove "Travel" and let Move On function as Travel as it originally di
 | In the weather sheet: effects, "Lasts until the next weather roll.", who rolled, Change weather, Which season?, Which table, a row picked by hand, info icons | stays | |
 | "Roll for weather" with its die, when a roll is due | stays | |
 | "No weather to roll now." | stays; a failed read gets words of its own | #2357 point 4 |
-| Light tile outside by day, when there is no weather to show | goes | F14 |
-| The pop-up behind that tile, outside by day: each light in the party, its carrier, the turns left, burnt out | goes from the Scene by day; each circle still shows its flame, with no list and no turns | **owed, Q1** (follows from F14, not said) |
-| Light tile outside in the dark | stays without weather rules. With them Weather has the place, also when there is no weather to show: the list of lights then goes from the Scene in the dark too | tsr-22; the list: **owed, Q1** |
+| Light tile outside by day, when there is no weather to show | goes while nothing is lit; stays while something is | F14; Francis, 22:41 (Q1) |
+| The pop-up behind that tile, outside by day: each light in the party, its carrier, the turns left, burnt out | stays while something is lit; else it goes with the tile | Francis, 22:41 (Q1) |
+| Light tile outside in the dark | stays without weather rules. With them Weather has its place, and Light stands beside it while something is lit | tsr-22; Claude, from Q1 |
 | Light tile in a Dungeon, with its pop-up | stays | |
 | Encounter; it glows when a check is due | stays | |
 
@@ -485,9 +487,9 @@ Francis: "Remove "Travel" and let Move On function as Travel as it originally di
 |---|---|---|
 | Caller, with Vote and Notes | stays | |
 | Weather, only when the Scene has weather | stays; with weather rules it stands outside at all times. Without weather rules: no tile | F58, tsr-22 |
-| Light outside by day, when the group has a light lit | goes | F58 |
-| Its tap: puts out the player's own light, with Undo, or asks "Light which?" | moves to the Player tab, by day | F58 (the tile); the Player tab has the action today |
-| Its pop-up for a player with no light of their own: the group's lights | goes from the Scene by day | **owed, Q1** |
+| Light outside by day, when the group has a light lit | stays | Francis, 22:41 (Q1), in place of F58 |
+| Its tap: puts out the player's own light, with Undo, or asks "Light which?" | stays | Francis, 22:41 (Q1) |
+| Its pop-up for a player with no light of their own: the group's lights | stays | Francis, 22:41 (Q1) |
 | Light outside in the dark; Light in a Dungeon | stays | |
 | The tiles in a town | stay | |
 | Bottom tiles: Quest, Adventure, Move on with Rest, Wait, Travel | stay, the word "Travel" too: #2357 does not name them (Claude) | |
@@ -507,8 +509,8 @@ Francis: "Remove it that button at all locations. it serves no purpose as it's i
 | Each hazard: its name, what springs it, its chance | goes; the place's text has it where the book says it. `pack:check` notes a hazard with no line | F3 |
 | A hazard's eye | moves to its line's eye (there today) | F3 |
 | Closing an old hazard look that players still see | moves to ⋯, Players still see | #2364 point 4 |
-| "Pell searched here on turn 12.", one line for each search on this expedition | goes from the place; the log keeps who searched and on which turn, not the place | **owed, Q2** |
-| "No one has searched here yet." | goes; nothing says it | **owed, Q2** |
+| "Pell searched here on turn 12.", one line for each search on this expedition | goes from the place; the log's line of a Search gets the place's name | Francis, 22:41 (Q2) |
+| "No one has searched here yet." | goes; nothing says it | Francis, 22:41 (Q2) |
 | "The pack hides nothing here.", "A place typed by hand hides nothing the app knows of.", the reading and failed-read words | go with the pop-up | F3 |
 
 ### C. #2372: the Notifications menu (a player; built on `scene-2372-notifications-go`)
@@ -522,14 +524,14 @@ Francis: "tapping the note or the X on the detail screen should make the notific
 | Reading a level again there | moves to the level tile on the Player tab | F57 |
 | Reading a vote's result again there | moves to the log | F57 |
 | Reading again what a trap did | moves to the log: who was caught, the hit points lost, the statuses | F57 |
-| The words that the GM typed for that player in a trap's alert | goes once the alert is put away: the players' log does not have them, only the GM's | **owed, Q3** |
+| The words that the GM typed for that player in a trap's alert | goes once the alert is put away: the players' log does not have them, only the GM's | Francis, 22:41 (Q3) |
 | A tap on a row opens a call, a rumour or a level | stays; closing it now puts it away | F57 |
 | "Got it" and ✕ on the Scene's notices | stay; they now put away for good | F57 |
 | The toast "Put away under Notices" with Undo | stays, new words: "Kept in the Quest sheet" or "Put away" | #2372 point 6 |
 | "No closed notifications." | goes; "Nothing new." stands there | #2372 point 6 |
 | The count "N waiting" | stays | |
 | The row to the Player tab's own notices (no light, a change that waits, a level) | stays; each goes when its matter is done, as today | |
-| On the Scene, Notices opens this menu | goes; it opens the Player tab's own notices alone, as the Scene's tiles show the rest | **owed, Q4** |
+| On the Scene, Notices opens this menu | goes; it opens the Player tab's own notices alone, as the Scene's tiles show the rest | Francis, 22:41 (Q4) |
 | Notices put away before this change | go from the menu at once; calls and rumours are in Quest | F57 |
 | The GM's view of a player: rows open to read | stays; it puts nothing away | |
 
@@ -545,7 +547,7 @@ Francis: "Players should get the option to create a character and then go to pla
 | Mentors: the list, each mentor's Show players | goes until after the first expedition; no other screen shows a mentor to players | the same words |
 | "Mark a person as a mentor", with its info icon; "No mentors yet." | goes until after the first expedition | the same words |
 | Table library ›: every table, Find, each table's rows | moves to the GM reference (the open book), panel Tables, which has a search | the drawing has no link |
-| Pin a table, in the Table library only | goes until after the first expedition: during an expedition no pin can be set today either | **owed, Q5** |
+| Pin a table, in the Table library only | goes until after the first expedition: during an expedition no pin can be set today either | Francis, 22:41 (Q5) |
 | The line of facts between expeditions | goes; the card "Where does the campaign start?", "When?" stands there | the drawing |
 | Caller, Encounter, Weather if any | stay | |
 | Marching order with Edit | stays; empty, it has "Invite a player ›" | the drawing |
@@ -559,19 +561,7 @@ Francis: "Players should get the option to create a character and then go to pla
 
 ## Owed before a ticket starts
 
-**Francis's answer to five lines of the "What goes" lists.** The advice is Claude's; it is not an answer.
-
-| | What goes | Claude's advice |
-|---|---|---|
-| Q1 | Outside, the list of the party's lights with the turns left: by day for the GM and players; for the GM also in the dark, in a campaign with weather rules | Let it go. The circle still shows the flame, and each player has their own light on the Player tab. When weather shows, the GM's Scene has no list today either |
-| Q2 | "Pell searched here on turn 12." and "No one has searched here yet." at a place | Let it go. The log keeps who searched and on which turn, but not the place |
-| Q3 | A player can't read again the GM's typed words of a trap's alert, once it is put away | Let it go. Notifications are "a temporary holding zone", and the GM's log keeps the words |
-| Q4 | On a player's Scene, Notices no longer opens the menu of notifications | Let it go. The Scene's own tiles show the same ones |
-| Q5 | The GM can't pin a table before the first expedition, so the first expedition has no pinned tables | Let it go. Every table can still be read in the GM reference |
-
-#2364 is not built before Q2 is answered. #2357 (Q1), #2372 (Q3, Q4) and #2381 (Q5) are in work or built: they do not merge into `main` before theirs are.
-
-The other input, what the packs in use hold (#2293), is in: "Shapes that the packs in use hold today".
+Nothing. Francis answered the five lines of the "What goes" lists that had no answer ("Approve all", 22:41 UTC): Q1, Light stays outdoors by day while something is lit; Q2, the searched lines go from the place and the log's line gets the place's name; Q3, Q4 and Q5 go. What the packs in use hold (#2293) is in: "Shapes that the packs in use hold today". The drawings that some tickets still wait for stand under "Open places".
 
 ## Testing Decisions
 
@@ -622,7 +612,6 @@ A good test states a rule that a person can see, or a rule that the database mus
 | #2432 | the special season; the outdoors mark |
 
 - **On water** the tile and sheet may have no place for two results (#2416). Then the builder stops before the screen and asks for a drawing.
-- **A kit with a price** in creation: its button says "Pick" today. Whether it shows the price is a question for Francis.
 
 ## Further Notes
 
@@ -671,4 +660,4 @@ The coordinator decides which branch takes what is not in the first two. The sta
 
 ### Readings of Claude that a table would notice
 
-Francis can change each one at the check after the review: a resolved row can still be picked; the page read ahead asks for no turns with a split party; a player outdoors by day sees no Light tile with a lit light; a hit takes the newest temporary points first; the shop's Ask keeps its word.
+Francis approved these four (22:41 UTC): a resolved row can still be picked; the page read ahead asks for no turns with a split party; a hit takes the newest temporary points first; the shop's Ask keeps its word. Two came with that answer, and Francis can change them at the check after the review: the GM has Weather and Light in the dark while something is lit; only a Search gets the place's name in its line.
