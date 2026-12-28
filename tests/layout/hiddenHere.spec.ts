@@ -3,7 +3,7 @@
 // What it checks, in plain words:
 //   1. 82-3, with no title and no place's name to see (#1745), the ✕ at the right, 44 px; the secret door with the Search chance and its d8 glyph, the trap
 //      with its chance, each row inside the card; each eye bare (no box) and a 44 px target, closed; who searched here.
-//   2. A tap on the door's eye opens it (the eye open).
+//   2. A tap on the door's eye, and on the trap's (#2346), opens it.
 //   3. Messy data: a 45-letter place, long notes and names, turn 999 wrap inside the card; the why of an eye with
 //      nothing to show stands under its row.
 //   4. A place that hides nothing says so; the button that opens it is 44 px tall.
@@ -64,8 +64,11 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/82-3-hidden-here-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        await rows.nth(0).getByRole('switch').click();
-        await expect(rows.nth(0).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+        for (const i of [0, 1]) {
+          await rows.nth(i).getByRole('switch').click();
+          await expect(rows.nth(i).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+        }
+        await page.screenshot({ path: `test-results/layout-screens/82-3-hidden-here-open-${size.name}-${scheme}.png` });
       });
 
       // Purpose 3: messy words wrap inside the card, and the why of a blocked eye stands under its row.
