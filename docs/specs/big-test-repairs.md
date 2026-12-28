@@ -277,7 +277,7 @@ Pictures: private notes, `scratch/requests-as-quests/pictures/q1-quest-*` (part 
 ### BT11. Nights (#2424, #2425, #2426)
 
 - **The waking hour** (tsr-28): the choice "Until morning" is named "Sleep", and the GM sets the hour there, at "Rest until". The notice says the hour that was set ("Party rests until 21:00"). 8 hours are filled in, and the hour of study when a caster is there. A night may end before dawn. **Read by:** the time strip and the players' Rest sheet, which shows the length and cannot set it. Lights and timed effects follow the clock.
-- **A condition from a bad night** (tsr-29) ends at that character's next good night, where the pack's condition says that it lasts until a good night's rest. Any other ends as the pack says (Claude, from tsr-1). The builder names the field that says so; where the pack is silent, the GM is asked, as for the other effects. Bad nights add up where the pack marks the condition so. One that the GM put on by hand is not taken off.
+- **A condition from a bad night** (tsr-29) ends at that character's next good night, where the pack's condition says that it lasts until a good night's rest. Any other ends as the pack says (Claude, from tsr-1). The builder names the field that says so; where the pack is silent, the condition stays after any night, the app asks nothing, and the GM takes it off by hand, as any other status (the coordinator's choice; Francis can change it). Bad nights add up where the pack marks the condition so. One that the GM put on by hand is not taken off.
 - **For a bad sleeper** the GM is asked, for each other effect "until rest", if it ends or stays. Nothing is picked before. For a good sleeper they end, as today. One Undo takes the night back.
 - **The chance that a spell fails:** the pack says the chance, its words, and what gives it (a bad night, a watch). Only then can the GM mark who stood watch. That character's cast shows the words until the next good night. The table rolls; the app rolls nothing and takes no spell. A watch still does not break the night.
 - **The limit** (tsr-49): "Approve spells after a bad night, only for settings that use that rule". Without the pack's rule there is no watch row, no rule line on the notice and no line at the cast. The watch row shows only characters who cast spells.
@@ -638,7 +638,6 @@ A good test states a rule that a person can see, or a rule that the database mus
 |---|---|
 | #2432 | the outdoors mark (it is with Francis). The special season is approved (23:18 UTC): private notes, `scratch/loop-last-screens/sheets/2432-special-season-*` |
 
-- **After a quiet night** (#2425): where the pack does not say when the tiredness ends, the GM is asked about a tired character who then slept well. The approved pictures show that question on the broken night alone, and a quiet night has only Morning. This part waits for a picture that Francis approves.
 - **On water** the tile and sheet may have no place for two results (#2416). Then the builder stops before the screen and asks for a drawing.
 
 ## Further Notes
@@ -694,4 +693,4 @@ The coordinator decides which branch takes what is in none of these three. The s
 
 ### Readings of Claude that a table would notice
 
-Francis approved these four (22:41 UTC): a resolved row can still be picked; the page read ahead asks for no turns with a split party; a hit takes the newest temporary points first; the shop's Ask keeps its word. Francis can change these at the check after the review: the GM has Weather and Light in the dark while something is lit; only a Search gets the place's name in its line; the ring of an unexplored place shows where that way leads on the caller's map; a level drawn from a pack's squares keeps 5 ft until the GM changes them; a dice result's box has no − and +.
+Francis approved these four (22:41 UTC): a resolved row can still be picked; the page read ahead asks for no turns with a split party; a hit takes the newest temporary points first; the shop's Ask keeps its word. Francis can change these at the check after the review: the GM has Weather and Light in the dark while something is lit; only a Search gets the place's name in its line; the ring of an unexplored place shows where that way leads on the caller's map; a level drawn from a pack's squares keeps 5 ft until the GM changes them; a dice result's box has no − and +; a bad night's condition stays until the GM takes it off, where the pack does not say when it ends.
