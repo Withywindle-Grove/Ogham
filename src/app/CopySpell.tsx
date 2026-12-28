@@ -360,7 +360,7 @@ export function CopyRoll({
             {!rolls ? (
               <div className="dialog__actions thing-popup__foot">{copiedButton}</div>
             ) : (
-              <div className="dialog__actions copy-answers">
+              <div className="dialog__actions dialog__actions--touching">
                 <StackedButton icon="cancel" label="Failed" busy={sending} onClick={() => void answer(false)} />
                 {copiedButton}
               </div>

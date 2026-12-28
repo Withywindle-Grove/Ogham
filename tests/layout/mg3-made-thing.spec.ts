@@ -3,7 +3,7 @@
 // words:
 //   1. A tap on the made thing's card in Notices ("Made: …") opens its sheet: the name as a pop-up's one title (red,
 //      as the item sheet's), "Made by …, today. Waiting in Notices.", Type and Weight, its words, and Edit,
-//      Send back and Approve as one group of one height and width, 44 px targets, Approve the one accent.
+//      Send back and Approve as the shared foot's equal parts (#2321), 56 px targets, Approve the one accent.
 //   2. Edit turns the sheet into the make form (MG-2's `MakeItemFields`).
 //   3. A 45-letter name, 999 of them at 999 coins, wraps: nothing is cut off or scrolls sideways.
 //   4. Each passes the page's checks and axe finds no serious problem.
@@ -71,7 +71,7 @@ for (const size of SIZES) {
     test.describe(`${size.name} px, ${scheme}`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose 1 and 4: the sheet, its words and its one group.
+      // Purpose 1 and 4: the sheet, its words and its foot.
       test('85-D2: the made thing’s sheet from its card in Notices', async ({ page }) => {
         const sheet = await openSheet(page, '1', 'Lantern of the drowned ferryman');
         await expect(sheet.getByText('Made by Wren of the Lantern Wardens, today. Waiting in Notices.')).toBeVisible();
@@ -80,13 +80,13 @@ for (const size of SIZES) {
         await headingIsTheItemSheets(sheet, /^Lantern of the drowned ferryman/);
         await expect(sheet.getByText('Type')).toBeVisible();
         await expect(sheet.getByText(/Hooded, its glass green/)).toBeVisible();
-        const buttons = sheet.locator('.dialog__actions .button-group > button');
+        const buttons = sheet.locator('.dialog__actions > button');
         await expect(buttons).toHaveText(['Edit', 'Send back', 'Approve']);
         const boxes = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ w: r.width, h: r.height })));
         for (const b of boxes) {
           expect(Math.abs(b.w - boxes[0]!.w)).toBeLessThanOrEqual(1);
           expect(Math.abs(b.h - boxes[0]!.h)).toBeLessThanOrEqual(1);
-          expect(b.h).toBeGreaterThanOrEqual(44);
+          expect(b.h).toBeGreaterThanOrEqual(56);
         }
         await expect(sheet.locator('.button-primary')).toHaveText(['Approve']);
         expect(await layoutProblems(page)).toEqual([]);
@@ -98,7 +98,7 @@ for (const size of SIZES) {
       test('85-D2: the made thing’s sheet from the GM’s view of the pack', async ({ page }) => {
         const sheet = await openFromPack(page, 'Lantern of the drowned ferryman');
         await headingIsTheItemSheets(sheet, /^Lantern of the drowned ferryman/);
-        await expect(sheet.locator('.dialog__actions .button-group > button')).toHaveText(['Edit', 'Send back', 'Approve']);
+        await expect(sheet.locator('.dialog__actions > button')).toHaveText(['Edit', 'Send back', 'Approve']);
         await expect(sheet.locator('.button-primary')).toHaveText(['Approve']);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -111,7 +111,7 @@ for (const size of SIZES) {
         await sheet.getByRole('button', { name: 'Edit' }).click();
         await expect(sheet.getByLabel('Name')).toHaveValue('Lantern of the drowned ferryman');
         await expect(sheet.getByRole('textbox', { name: 'Weight in coins' })).toHaveValue('3');
-        await expect(sheet.locator('.dialog__actions .button-group > button')).toHaveText(['Send back', 'Approve']);
+        await expect(sheet.locator('.dialog__actions > button')).toHaveText(['Send back', 'Approve']);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/85-D2-made-thing-edit-${size.name}-${scheme}.png` });

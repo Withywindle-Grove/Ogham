@@ -3,7 +3,7 @@
 // checks, in plain words:
 //   * Yes and No sit side by side, equal; the obstacle block comes before the sheet's short lines;
 //   * the step of a way the GM decides (sf-15, PU1; the only step left since sl-9) is centred on a tablet and a sheet
-//     from the foot on a phone, Back alone at its foot's left; a plain way has no step (moveOnOneTap.spec.ts);
+//     from the foot on a phone, Back alone, the foot's full width (std-6, #2321); a plain way has no step (moveOnOneTap.spec.ts);
 //   * nothing scrolls sideways and axe finds no serious problem, in light and dark, on every state of the page.
 import { expect, type Locator } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -32,14 +32,14 @@ for (const size of [
         await page.goto('/layout.html?moveOn=obstacle');
         const step = page.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
         await step.getByRole('button', { name: 'Yes' }).waitFor();
-        expect(await step.locator('.move-sheet__split button').allInnerTexts()).toEqual(['Back']);
+        expect(await step.locator('.dialog__actions button').allInnerTexts()).toEqual(['Back']);
         expect(await step.locator('.move-summary dt').allInnerTexts()).toEqual(['Takes', 'Then']);
       });
 
       // Purpose (sf-15; page 44, PU1 A and D; sf-28): a decided way's step is the standard pop-up, as tall as its words:
-      // centred on a tablet, a sheet from the foot on a phone, the screen's width; one foot row, Back at its left edge,
-      // a 44 px target, level with nothing else (sl-9 took Move away); the checks pass.
-      test('a way’s step: centred, or a sheet from the foot; Back at the left', async ({ page }) => {
+      // centred on a tablet, a sheet from the foot on a phone, the screen's width; one foot row, Back its full width
+      // (std-6, #2321), 56 px high, level with nothing else (sl-9 took Move away); the checks pass.
+      test('a way’s step: centred, or a sheet from the foot; Back fills the foot', async ({ page }) => {
         await page.goto('/layout.html?moveOn=obstacle');
         const step = page.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
         await step.getByRole('button', { name: 'Yes' }).waitFor();
@@ -55,9 +55,10 @@ for (const size of [
           expect(Math.abs(card.y + card.height - size.height)).toBeLessThanOrEqual(1);
           expect(Math.abs(card.width - size.width)).toBeLessThanOrEqual(1);
         }
-        const [foot, back] = await Promise.all([box(step.locator('.move-sheet__split')), box(step.getByRole('button', { name: 'Back' }))]);
-        expect(Math.abs(back.x - foot.x)).toBeLessThanOrEqual(1);
-        expect(back.height).toBeGreaterThanOrEqual(44);
+        const [lines, back] = await Promise.all([box(step.locator('.move-summary')), box(step.getByRole('button', { name: 'Back' }))]);
+        expect(Math.abs(back.x - lines.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(back.width - lines.width)).toBeLessThanOrEqual(1);
+        expect(back.height).toBeGreaterThanOrEqual(56);
         await expect(step.getByRole('button', { name: 'Move', exact: true })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/move-on-step-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
@@ -75,6 +76,7 @@ for (const size of [
         expect(lines.y).toBeGreaterThan(block.y + block.height - 1);
         expect(Math.abs(yes.width - no.width)).toBeLessThan(1);
         expect(Math.abs(yes.y - no.y)).toBeLessThan(1);
+        expect(yes.x, 'Yes at the right of No (#2321)').toBeGreaterThan(no.x);
         expect(yes.height).toBeGreaterThanOrEqual(44);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

@@ -122,7 +122,7 @@ export function styleRules(css: string): StyleRule[] {
 }
 
 /**
- * The classes that screens put beside `dialog__actions` on one element (`hp__foot`): a rule for one of them styles a
+ * The classes that screens put beside `dialog__actions` on one element (`spread-reader__foot`): a rule for one of them styles a
  * pop-up's foot. Read from each string that names both, so a class added in another way is not found.
  */
 export function footClassesIn(screens: Readonly<Record<string, string>>): Set<string> {

@@ -14,7 +14,7 @@ import { ConditionPlus, ConditionRow, ConditionRows } from '../ui/ConditionRows.
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { HowMany } from '../ui/LimitStepper.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
-import { ActionBar, StackedButton } from '../ui/parts.tsx';
+import { StackedButton } from '../ui/parts.tsx';
 import { useErrorToast } from '../ui/ToastHost.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { BookEntry } from './playerPage/BookEntry.tsx';
@@ -138,14 +138,14 @@ export function AlterCondition({ line, rules, setting, links, busy, onMark, onEn
           <HowMany of={line.qty} value={howMany} onChange={setQty} none="To mark none, close this." />
           <p className="auth__meta">{howMany === line.qty ? `all ${countWords(line, howMany)}` : countWords(line, howMany)}</p>
         </div>
-        <ActionBar stacked>
+        <div className="dialog__actions">
           <button type="button" className="button-secondary" onClick={() => setStep(from)}>
             Not now
           </button>
           <button type="button" className="button-primary" aria-busy={busy} onClick={() => void mark(howMany, ask, called, from)}>
             Mark {howMany}
           </button>
-        </ActionBar>
+        </div>
       </Dialog>
     );
   }
@@ -162,7 +162,7 @@ export function AlterCondition({ line, rules, setting, links, busy, onMark, onEn
           <textarea className="field__input field__textarea custom-condition__words" aria-label="What changed" placeholder="What changed" rows={1} value={words} onChange={(event) => setWords(event.target.value)} />
         </div>
         {blocked.sheet}
-        <div className="dialog__actions custom-condition__foot" data-toast-above="">
+        <div className="dialog__actions" data-toast-above="">
           <StackedButton variant="primary" icon="plus" label="Add" busy={busy} onClick={addCustom} />
         </div>
       </Dialog>

@@ -26,7 +26,6 @@ import type { NamedCarrier } from '../modules/inventory/inventory.ts';
 import { addCoin, AMOUNT, coinKey, giveCoin, heldNow, purseKey, removeCoin, spendCoin, takeCoin, type CoinNames, type Coins } from '../modules/inventory/purse.ts';
 import { TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -275,8 +274,8 @@ export function PurseSheet({
             </RowList>
           )
         ) : (
-          // The Pack's leaving buttons, as the item sheet's Give to and Drop: half the row each (FB-12, F-087).
-          <ButtonGroup>
+          // The Pack's leaving buttons, as the item sheet's Give to and Drop: halves of the foot (#2321).
+          <div className="dialog__actions">
             <button type="button" className={LEAVING} onClick={() => go('spend')}>
               <Icon name="two-coins" size={24} />
               Spend
@@ -285,7 +284,7 @@ export function PurseSheet({
               <Icon name="open-palm" size={24} />
               Give to
             </button>
-          </ButtonGroup>
+          </div>
         )}
         {blocked.sheet}
       </Dialog>
@@ -345,13 +344,12 @@ export function PurseSheet({
           onBlocked={(why) => blocked.explain(why, '', tappedButton())}
         />
       ) : null}
-      <div className="dialog__actions purse-sheet__foot">
+      <div className="dialog__actions">
         {/* Stacked (ic-1, stk-1): the icon at the left of the words (#1130), which keep the amount on one line (the lead, 2026-11-14). */}
         <StackedButton
           variant="primary"
           icon={page === 'spend' ? 'two-coins' : page === 'remove' || page === 'take' ? 'grab' : page === 'add' ? 'receive-money' : !chosen?.locationId ? 'open-palm' : 'open-chest'}
           label={verb}
-          className="purse-sheet__go"
           onClick={() => void confirm()}
         />
       </div>

@@ -325,7 +325,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[];
       </div>
       {other !== null && <SomethingField label="What you're after" value={other} onChange={setOther} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"
@@ -396,7 +396,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
       </div>
       {buyer === 'person' && <SomethingField label="Who" value={person} onChange={setPerson} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"
@@ -450,7 +450,7 @@ function WhereYouStay({
       </div>
       {pick === 'elsewhere' && <SomethingField label="Where" value={elsewhere} onChange={setElsewhere} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"
@@ -498,7 +498,7 @@ function ThingsToDo({ todo, onSend, onClose }: { todo: readonly TodoItem[]; onSe
       {chosen?.rule && <p className="request__note">{chosen.rule}</p>}
       {pick === 'other' && <SomethingField label="What you do" value={other} onChange={setOther} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"

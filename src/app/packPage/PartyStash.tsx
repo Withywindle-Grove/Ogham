@@ -281,7 +281,7 @@ export function PartyStash({
         ))}
       </div>
       <div className="dialog__actions">
-        <StackedButton variant="primary" icon="three-friends" label="Divide" className="party-stash__divide" onClick={() => open({ on: 'divide' })} />
+        <StackedButton variant="primary" icon="three-friends" label="Divide" onClick={() => open({ on: 'divide' })} />
       </div>
       {blocked.sheet}
     </Dialog>

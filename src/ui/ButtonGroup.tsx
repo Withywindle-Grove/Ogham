@@ -70,7 +70,7 @@ function useGroupList(): [RefObject<HTMLDivElement | null>, boolean] {
   return [ref, list];
 }
 
-export function ButtonGroup({ children, note, className, variant, several, rowsOfThree, evenRows }: {
+export function ButtonGroup({ children, note, className, variant, several, rowsOfThree }: {
   /** The buttons, as built (`.button-secondary`, its small size, an icon and a word): the group sets only their layout. */
   children: ReactNode;
   /** A count or a note that stands in the row but outside the group (la-4: "4 of 4 shown"), after it. */
@@ -90,16 +90,11 @@ export function ButtonGroup({ children, note, className, variant, several, rowsO
    * group into the list (B19).
    */
   rowsOfThree?: boolean;
-  /**
-   * Variant "Even rows" (#1133 rule 3, a pop-up's foot): as the list, every row stands as tall as the tallest button,
-   * so an accent, a plain button and a small one stay one height one under another, as they are side by side.
-   */
-  evenRows?: boolean;
 }) {
   const [ref, list] = useGroupList();
   const track = variant ? ` button-group--track${variant === 'tabs' ? ' button-group--tabs' : ''}${several ? ' button-group--several' : ''}` : '';
   const group = (
-    <div ref={ref} className={`button-group${track}${rowsOfThree ? ' button-group--threes' : ''}${evenRows ? ' button-group--even' : ''}${list ? ' button-group--list' : ''}${className && !note ? ` ${className}` : ''}`}>
+    <div ref={ref} className={`button-group${track}${rowsOfThree ? ' button-group--threes' : ''}${list ? ' button-group--list' : ''}${className && !note ? ` ${className}` : ''}`}>
       {children}
     </div>
   );

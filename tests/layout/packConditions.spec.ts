@@ -2,7 +2,7 @@
 // Q9 to Q11, approved 2026-12-22), the app's own screen on the layout page
 // (`?new=pack&p1=four&packPage=conditions|conditionslong`, src/testing/layoutPackPage.ts), in light and dark. In plain words:
 //   1. The rows stand over the places in one panel; the way back is at the row's end, and under the words on a phone.
-//   2. Alter condition, Give and Drop are thirds of one row; on a phone Alter condition has a line of its own.
+//   2. Alter condition, Give and Drop are thirds of one row; on a phone, where the words don't fit, a list (prt-6, #2321).
 //   3. The list has the ✕ over it and takes the full width (std-2). A long one scrolls by itself: the ✕ and Custom
 //      condition stay.
 //   4. The custom form's first box ends before the ✕, its second takes the full width (std-2), and Add is under them.
@@ -93,12 +93,13 @@ async function footStands(popup: Locator, phone: boolean) {
   expect(Math.abs(alter.x - foot.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(drop.right - foot.right)).toBeLessThanOrEqual(1);
   expect(Math.abs(give.width - drop.width)).toBeLessThanOrEqual(1);
-  expect(Math.abs(give.y - drop.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(alter.width - give.width)).toBeLessThanOrEqual(1);
   if (phone) {
     expect(Math.abs(alter.width - foot.width)).toBeLessThanOrEqual(1);
     expect(give.y).toBeGreaterThanOrEqual(alter.bottom + 7);
+    expect(drop.y).toBeGreaterThanOrEqual(give.bottom + 7);
   } else {
-    expect(Math.abs(alter.width - give.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(give.y - drop.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(alter.y - give.y)).toBeLessThanOrEqual(1);
   }
 }
@@ -106,8 +107,8 @@ type Box = Awaited<ReturnType<typeof box>>;
 
 /** Purpose 3: the ✕ and Custom condition are on screen, and the list stands under the ✕, as wide as the ✕ reaches. */
 async function listStands(popup: Locator, size: { width: number; height: number }) {
-  const close = await box(popup.getByRole('button', { name: 'Close' }));
   const rows = await box(popup.locator('.condition-list__rows .condition-rows'));
+  const close = await box(popup.getByRole('button', { name: 'Close' }));
   const custom = await box(popup.getByRole('button', { name: 'Custom condition' }));
   expect((await box(popup.locator('.condition-list__rows'))).y).toBeGreaterThanOrEqual(close.bottom - 8.5);
   expect(rows.right, 'no free strip under the ✕').toBeGreaterThan(close.x);

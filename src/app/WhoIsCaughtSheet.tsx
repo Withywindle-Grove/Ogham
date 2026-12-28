@@ -213,7 +213,7 @@ export function WhoIsCaughtSheet({ db, user, campaignId, group, trap, at, words,
                     under={underOf}
                   />
                 )}
-                <div className="dialog__actions who-is-caught__foot">
+                <div className="dialog__actions">
                   <button type="button" className="button-primary" onClick={() => void apply()}>
                     {saving ? 'Saving…' : <FitWords words={applyWords(names)} shorter={applyCountWords(names)} />}
                   </button>

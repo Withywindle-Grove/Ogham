@@ -25,7 +25,6 @@ import {
 } from '../modules/expedition/placePlay.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -305,11 +304,8 @@ export function PictureSection({
             </p>
           ) : (
             <div className="dialog__actions">
-              {/* One button group in the foot's own box (la-4; 79-4 G2; #1121): the icon beside the word. */}
-              <ButtonGroup>
-                <StackedButton icon="easel" label="Change" aria-label="Change the picture" onClick={() => picker.current?.click()} />
-                <StackedButton icon="cancel" label="Take it off" aria-label="Take the picture off" onClick={() => void takeOff()} />
-              </ButtonGroup>
+              <StackedButton icon="easel" label="Change" aria-label="Change the picture" onClick={() => picker.current?.click()} />
+              <StackedButton icon="cancel" label="Take it off" aria-label="Take the picture off" onClick={() => void takeOff()} />
             </div>
           )}
         </Dialog>

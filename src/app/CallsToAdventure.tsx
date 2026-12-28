@@ -292,7 +292,7 @@ function CallsSheetSteps({
 
   // Back at the foot of B's sheets (the adventures' list, an adventure, a hook).
   const back = (to: View) => (
-    <div className="calls__foot">
+    <div className="dialog__actions">
       <button type="button" className="button-secondary" onClick={() => setView(to)}>
         Back
       </button>
@@ -649,7 +649,7 @@ function EditWords({ hook, words, onUse, onCancel, onClose }: { hook: StoredHook
             Back to the book's words
           </button>
         </div>
-        <div className="calls__foot">
+        <div className="dialog__actions">
           {/* #1133 R3-3 (Francis, 2026-12-19): icon left of each word. */}
           <button type="button" className="button-secondary" onClick={onCancel}>
             <Icon name="cancel" size={20} />

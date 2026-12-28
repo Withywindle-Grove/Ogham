@@ -18,8 +18,3 @@
 .chip.who-is-caught__add:active {
   background: var(--tint);
 }
-
-.who-is-caught__foot > .button-primary {
-  flex: 1;
-  min-inline-size: 0;
-}

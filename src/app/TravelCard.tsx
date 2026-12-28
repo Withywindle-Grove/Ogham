@@ -568,14 +568,14 @@ function NumberDialog({
         <input className="travel__roll-input travel__roll-input--wide" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-label={label} />
         <InfoWords title={label} words={hint} />
       </span>
-      <div className="travel__actions">
-        <button type="button" className="button-primary" onClick={(event) => save(event.currentTarget)}>
-          <Icon name="check-mark" size={24} />
-          Save
-        </button>
+      <div className="dialog__actions">
         <button type="button" className="button-secondary" onClick={onClose}>
           <Icon name="cancel" size={24} />
           Cancel
+        </button>
+        <button type="button" className="button-primary" onClick={(event) => save(event.currentTarget)}>
+          <Icon name="check-mark" size={24} />
+          Save
         </button>
       </div>
     </Dialog>
@@ -711,14 +711,14 @@ export function MoveDialog({
           {w}
         </Note>
       ))}
-      <div className="travel__actions">
-        <button type="button" className="button-primary" onClick={(event) => go(event.currentTarget)}>
-          <StepIcon name="travel" size={24} />
-          Move
-        </button>
+      <div className="dialog__actions">
         <button type="button" className="button-secondary" onClick={onClose}>
           <Icon name="cancel" size={24} />
           Cancel
+        </button>
+        <button type="button" className="button-primary" onClick={(event) => go(event.currentTarget)}>
+          <StepIcon name="travel" size={24} />
+          Move
         </button>
       </div>
     </>
@@ -727,7 +727,7 @@ export function MoveDialog({
   const picker = (
     <>
       <PlacePickerBody places={packPlaces} recent={recent} current={current} onPick={pickPlace} />
-      <div className="travel__actions">
+      <div className="dialog__actions">
         <button type="button" className="button-secondary" onClick={() => setPicking(false)}>
           Back to the move
         </button>

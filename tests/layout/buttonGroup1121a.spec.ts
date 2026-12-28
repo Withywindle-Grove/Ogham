@@ -5,9 +5,9 @@
 //      words, side by side (read on the Players tab, whose panel stays at every width: the place page has none since
 //      #1334, notices-for-the-gm).
 //   2. The camp's talk, It worked and It didn't work, is one group across the step's row: one height, one width.
-//   3. The notices sheet's lone Next (the first of two notices) and lone Back (the last) stand at the foot's right
-//      (ft-1), as before the group, never at its left; Back carries its arrow and Next its chevron (#1133 C-29).
-//   4. With three notices, the second's Back and Next are one group across the foot (one height, one width), and Next
+//   3. The notices sheet's lone Next (the first of two notices) and lone Back (the last) fill the foot (std-6, #2321);
+//      Back carries its arrow and Next its chevron (#1133 C-29).
+//   4. With three notices, the second's Back and Next are equal halves of the foot (one height, one width), and Next
 //      pressed from the keyboard, which brings Back in, keeps the focus.
 // The notices open from the top row's Notices of the new Player tab (`&new=player`; page 99) at both widths.
 // Named pictures go to test-results/layout-screens for sitting C. Every name is invented (hard rule 2).
@@ -30,7 +30,11 @@ async function group(where: Locator) {
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height };
     };
-    return { row: box(g.parentElement!), group: box(g), buttons: [...g.children].map((b) => ({ words: (b.textContent ?? '').trim(), size: getComputedStyle(b).fontSize, ...box(b) })) };
+    const parent = g.parentElement!;
+    const pad = getComputedStyle(parent);
+    const row = box(parent);
+    // The room the group has: its parent less the padding (a pop-up's foot stands inside the card's).
+    return { row: { ...row, width: row.width - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) }, group: box(g), buttons: [...g.children].map((b) => ({ words: (b.textContent ?? '').trim(), size: getComputedStyle(b).fontSize, ...box(b) })) };
   });
 }
 
@@ -91,11 +95,11 @@ for (const size of SIZES) {
       await shot.screenshot({ path: `test-results/layout-screens/1121a-camp-talk-${size.name}-light.png` });
     });
 
-    test("the notices sheet: a lone Next or Back stands at the foot's right", async ({ page }) => {
+    test('the notices sheet: a lone Next or Back fills the foot', async ({ page }) => {
       await openCampaign(page, '/layout.html?as=player&new=player&p1=finish', /The Storm Lantern Road/);
       await noticesOpener(page).click();
       const sheet = page.getByRole('dialog', { name: 'Notices' });
-      const foot = sheet.locator('.notices__foot');
+      const foot = sheet.locator('.dialog__actions');
       await expect(sheet.getByText('1 of 2')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       for (const [words, picture] of [
@@ -105,10 +109,12 @@ for (const size of SIZES) {
         const m = await foot.evaluate((f, w) => {
           const b = [...f.querySelectorAll('button')].find((x) => (x.textContent ?? '').trim() === w)!;
           const pad = parseFloat(getComputedStyle(f).paddingRight) || 0;
-          return { buttons: f.querySelectorAll('button').length, right: b.getBoundingClientRect().right, footRight: f.getBoundingClientRect().right - pad, icon: !!b.querySelector('svg') };
+          const [button, row] = [b.getBoundingClientRect(), f.getBoundingClientRect()];
+          return { buttons: f.querySelectorAll('button').length, left: button.left, right: button.right, footLeft: row.left + pad, footRight: row.right - pad, icon: !!b.querySelector('svg') };
         }, words);
         expect(m.buttons, `${words} alone (${size.name})`).toBe(1);
-        expect(Math.abs(m.footRight - m.right), `${words} at the foot's right (${size.name})`).toBeLessThanOrEqual(1);
+        expect(Math.abs(m.footRight - m.right), `${words} reaches the foot's right (${size.name})`).toBeLessThanOrEqual(1);
+        expect(Math.abs(m.footLeft - m.left), `${words} reaches the foot's left (${size.name})`).toBeLessThanOrEqual(1);
         expect(m.icon, `Back carries its arrow, Next its chevron (#1133 C-29) (${size.name})`).toBe(true);
         await sheet.screenshot({ path: `test-results/layout-screens/1121a-notices-${picture}-${size.name}-light.png` });
         if (words === 'Next') {
@@ -118,7 +124,7 @@ for (const size of SIZES) {
       }
     });
 
-    test("the notices sheet with three: Back and Next together are one group across the foot", async ({ page }) => {
+    test('the notices sheet with three: Back and Next together are equal halves of the foot', async ({ page }) => {
       await openCampaign(page, '/layout.html?as=player&new=player&p1=finish', /The Storm Lantern Road/);
       // The page has two notices; a third comes from the player's own Max HP change, sent to the GM through Edit on
       // Your characters (no state of the layout page has three).
@@ -139,7 +145,7 @@ for (const size of SIZES) {
       await page.keyboard.press('Enter');
       await expect(sheet.getByText('2 of 3')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      oneShape(await group(sheet.locator('.notices__foot > .button-group')), ['Back', 'Next'], size.name);
+      oneShape(await group(sheet.locator('.dialog__actions')), ['Back', 'Next'], size.name);
       await expect(sheet.getByRole('button', { name: 'Next' }), `Next keeps the focus (${size.name})`).toBeFocused();
       expect(await layoutProblems(page)).toEqual([]);
       await sheet.screenshot({ path: `test-results/layout-screens/1121a-notices-both-${size.name}-light.png` });

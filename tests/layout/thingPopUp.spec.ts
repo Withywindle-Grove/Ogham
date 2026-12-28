@@ -2,7 +2,7 @@
 // page 100, 100-P26, Q26), the app's own screen on the layout page (`?new=player&p1=spells&left=popup|popuplong`,
 // src/testing/layoutPlayerLeft.ts), in light and dark. In plain words:
 //   1. A weapon: the grip switch the whole width with the side in use filled, then its two rolls (side by side; on a phone
-//      one under the other), its words, then Put away, Give and Drop at the right (on a phone the whole width).
+//      one under the other), its words, then the foot: Put away, Give and Drop fill it in equal parts (#2321).
 //   2. A bow has its arrows as the switch, a rod its charges, each with its own button at the right of what is left.
 //   3. An item: what is left at the left and its own button at the right of one line, under the name; Give and Drop.
 //   4. Long names, 999 and 0, and larger text keep inside the screen.
@@ -78,13 +78,13 @@ async function oneLine(popup: Locator) {
   expect(Math.abs((left.y + left.bottom) / 2 - (act.y + act.bottom) / 2)).toBeLessThanOrEqual(2);
 }
 
-/** The foot's buttons: at the right; on a phone the whole width. */
-async function footStands(popup: Locator, phone: boolean) {
+/** The foot's buttons fill it at every width: equal parts of one row, or a list where the words don't fit (#2321). */
+async function footStands(popup: Locator) {
   const buttons = await allOf(popup.locator('.thing-popup__foot button'), { atLeast: 2 });
   const [foot, first, last] = [await box(popup.locator('.thing-popup__foot')), await box(buttons[0]!), await box(buttons.at(-1)!)];
   expect(Math.abs(last.right - foot.right)).toBeLessThanOrEqual(1);
-  if (phone) expect(Math.abs(first.x - foot.x)).toBeLessThanOrEqual(1);
-  else expect(first.x).toBeGreaterThan(foot.x + 1);
+  expect(Math.abs(first.x - foot.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(first.width - last.width), 'equal parts').toBeLessThanOrEqual(1);
 }
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -114,7 +114,7 @@ for (const scheme of ['light', 'dark'] as const) {
           expect(Math.round(damage.y)).toBe(Math.round(hit.y));
           expect(damage.x).toBeGreaterThanOrEqual(hit.right);
         }
-        await footStands(popup, phone);
+        await footStands(popup);
         await sound(page, popup);
         await grips.getByRole('button', { name: 'Two hands, d8' }).click();
         await expect(popup.locator('.item-popup__figure').last()).toHaveText('d8 damage');
@@ -175,7 +175,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await openPage(page, 'popup');
         const draught = await openThing(page, 'Moss draught');
         await oneLine(draught);
-        await footStands(draught, phone);
+        await footStands(draught);
         await shot(page, 'P26-item');
         await sound(page, draught);
         await close(page);

@@ -10,7 +10,7 @@ import type { ItemFields } from '../modules/library/itemFields.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { HandRowAct } from '../ui/HandRow.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
-import { Breakdown, ButtonRow, StackedButton, StackedGroup, WarningLine } from '../ui/parts.tsx';
+import { Breakdown, ButtonRow, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { PlaceTiles, type PlaceTile } from '../ui/PlaceTiles.tsx';
 import { ThingPopUp } from '../ui/ThingPopUp.tsx';
@@ -171,12 +171,12 @@ export function ItemPopUp({
       condition={onAlter && <StackedButton icon="anvil-impact" label="Alter condition" aria-label={`Alter condition of ${name}`} aria-haspopup="dialog" onClick={onAlter} />}
       foot={
         (onPutAway || pack?.onTake || onGive || onDrop) && (
-          <StackedGroup>
+          <>
             {onPutAway && <StackedButton icon="knapsack" label="Put away" aria-label={`Put away ${name}`} onClick={onPutAway} />}
             {pack?.onTake && <StackedButton icon="knapsack" label="Take" aria-label={`Take ${name}`} onClick={pack.onTake} />}
             {onGive && <StackedButton icon="open-palm" label="Give" aria-label={`Give ${name}`} aria-haspopup="dialog" onClick={onGive} />}
             {onDrop && <StackedButton icon="drop-weapon" label="Drop" aria-label={`Drop ${name}`} onClick={onDrop} />}
-          </StackedGroup>
+          </>
         )
       }
       onClose={onClose}

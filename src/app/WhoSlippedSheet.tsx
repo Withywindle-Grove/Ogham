@@ -173,7 +173,7 @@ export function WhoSlippedSheet({ db, user, campaignId, group, placeId, entryId,
                 onPick={pick}
                 {...(effect.damage ? { beside: (p) => <DamageStepper name={p.name} value={picked.get(p.id) ?? 0} onChange={(value) => setPicked(new Map(picked).set(p.id, value))} /> } : {})}
               />
-              <div className="dialog__actions who-slipped__foot">
+              <div className="dialog__actions">
                 <button type="button" className="button-primary" onClick={tapButton}>
                   <HitIcon rule={rule} condition={condition} />
                   <span>{saving ? 'Saving…' : hitButtonWords(names, effect)}</span>

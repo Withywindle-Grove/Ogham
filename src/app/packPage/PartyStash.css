@@ -39,27 +39,11 @@
   padding: var(--space-3);
 }
 
-.party-stash__divide.button-primary {
-  min-block-size: var(--tap-hp);
-  gap: var(--space-4);
-  padding-inline: var(--space-6);
-  font-size: var(--text-20);
-}
-
-.party-stash__divide > svg {
-  inline-size: calc(var(--space-5) + var(--space-4));
-  block-size: calc(var(--space-5) + var(--space-4));
-}
-
 /* Page 100's space inside a pop-up, and on a phone the ✕ on a line of its own over the tiles (100-Q16), as the coin's. */
 .dialog:has(> .party-stash) {
   --dialog-pad: var(--space-4);
   --dialog-pad-side: var(--space-4);
   --dialog-pad-foot: var(--space-5);
-}
-
-.party-stash + .dialog__actions {
-  margin-block-start: var(--space-5);
 }
 
 @media (min-width: 700px) {

@@ -45,16 +45,3 @@
   min-block-size: var(--space-7);
   max-block-size: calc(var(--space-7) * 5);
 }
-
-.custom-condition__foot > .stacked-button {
-  min-block-size: calc(var(--tap) + var(--space-3));
-  padding-inline: var(--space-5);
-  font-size: var(--text-16);
-}
-
-@media (max-width: 699px) {
-
-  .custom-condition__foot > .stacked-button {
-    inline-size: 100%;
-  }
-}

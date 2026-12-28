@@ -1831,16 +1831,6 @@ function CreateCharacterSteps({
           <div className="dialog__actions">
             <button
               type="button"
-              className="button-primary"
-              onClick={() => {
-                setContinueKept(true);
-                setPath('guided');
-              }}
-            >
-              Continue
-            </button>
-            <button
-              type="button"
               className="button-secondary"
               onClick={() => {
                 forgetKept(user.id, campaign.id);
@@ -1848,6 +1838,16 @@ function CreateCharacterSteps({
               }}
             >
               Start again
+            </button>
+            <button
+              type="button"
+              className="button-primary"
+              onClick={() => {
+                setContinueKept(true);
+                setPath('guided');
+              }}
+            >
+              Continue
             </button>
           </div>
         </Dialog>
@@ -3387,6 +3387,9 @@ function CharacterReview({
           </ul>
           <p className="reading">{draft ? 'You can send now; the GM will see these marked.' : 'You can resend now; the GM will see these marked.'}</p>
           <div className="dialog__actions">
+            <button type="button" className={firstFix ? 'button-secondary button-secondary--small' : 'button-primary'} onClick={() => void send()}>
+              Send anyway
+            </button>
             {firstFix && (
               <button
                 type="button"
@@ -3399,9 +3402,6 @@ function CharacterReview({
                 Fix {stepTitle(firstFix.step).toLowerCase()}
               </button>
             )}
-            <button type="button" className={firstFix ? 'button-secondary button-secondary--small' : 'button-primary'} onClick={() => void send()}>
-              Send anyway
-            </button>
           </div>
         </Dialog>
       )}

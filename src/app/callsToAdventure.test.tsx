@@ -203,7 +203,7 @@ describe('one adventure (mc-62: straight to its hooks) and one hook (mc-63, mc-6
     expect(within(rows[1]!).getByText('Tam')).toBeTruthy();
     // The way back is the link under the title (wh-1; page 19's TW9b, ap-12), with no Back in the foot.
     expect(within(sheet).getByRole('button', { name: 'Back to The lost lantern' }).textContent).toBe('‹ The lost lantern');
-    expect(sheet.querySelector('.calls__foot')).toBeNull();
+    expect(sheet.querySelector('.dialog__actions')).toBeNull();
     expect(sheet.querySelector('.row-list')).toBeNull();
   });
 

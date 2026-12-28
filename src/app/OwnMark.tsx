@@ -78,7 +78,7 @@ export function OwnMark({ what, effects: asked = [], taken, onAdd, onClose }: {
         )}
       </div>
       {/* What Add says is wrong stands above it, never over it. */}
-      <div className="dialog__actions own-mark__foot" data-toast-clear="">
+      <div className="dialog__actions" data-toast-clear="">
         <StackedButton variant="primary" icon="plus" label="Add" onClick={add} />
       </div>
     </Dialog>

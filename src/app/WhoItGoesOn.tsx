@@ -143,7 +143,7 @@ function WhoItGoesOnSheet({ db, request, onClose }: { db: Db; request: WhoReques
                       line={(p) => party.has.get(p.id) ?? null}
                     />
                   )}
-                  <div className="dialog__actions who-goes-on__foot">
+                  <div className="dialog__actions">
                     <StackedButton icon="magic-palm" label="Cast" variant="primary" busy={casting} aria-label={`Cast ${name}`} onClick={() => void cast(party.people)} />
                   </div>
                 </>

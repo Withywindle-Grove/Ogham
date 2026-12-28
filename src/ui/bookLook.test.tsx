@@ -84,15 +84,16 @@ describe('the sub-headings and the labelled lines (finding 1, finding 2, cef-10)
 });
 
 describe('the foot (cef-7)', () => {
-  it("an entry's foot and a reading pop-up's foot have no rule over them, and keep their padding", () => {
-    // Purpose: nothing cuts Pick or Move points off from what they act on; the padding still keeps reading and acting apart.
-    for (const [path, selector] of [
-      ['src/ui/creation.css', '.entry-panel__foot'],
-      ['src/ui/Dialog.css', '.dialog__reading-foot'],
+  it("an entry's foot and a pop-up's foot have no rule over them, and keep their space", () => {
+    // Purpose: nothing cuts Pick or Move points off from what they act on; the space still keeps reading and acting
+    // apart. A reading pop-up's foot is the one foot since #2321 (105-2: 8 px over it, beside the card's own gap).
+    for (const [path, selector, space] of [
+      ['src/ui/creation.css', '.entry-panel__foot', 'padding-block-start: var(--space-3);'],
+      ['src/ui/Dialog.css', '.dialog__actions', 'margin-block-start: var(--space-2);'],
     ] as const) {
       const look = rule(path, selector);
       expect(look).not.toMatch(/border/);
-      expect(look).toContain('padding-block-start: var(--space-3);');
+      expect(look).toContain(space);
     }
   });
 
@@ -106,8 +107,8 @@ describe('the foot (cef-7)', () => {
     expect(text).not.toMatch(/:not\(\.dialog__reading-foot\)/);
   });
 
-  it("a reading pop-up's own button stands alone at its foot, at the right", () => {
-    // Purpose: a pop-up you only read closes by its ✕; a foot holds only a button that does more (ft-1, onp-5).
+  it("a reading pop-up's own button stands alone in the one foot", () => {
+    // Purpose: a pop-up you only read closes by its ✕; a foot holds only a button that does more (std-6, onp-5).
     render(
       <Dialog label="Bog lurker" reading readingAction={<button type="button">Move points</button>} onClose={() => {}}>
         <p>Waits under the reeds.</p>
@@ -115,7 +116,7 @@ describe('the foot (cef-7)', () => {
     );
     const foot = screen.getByRole('dialog').querySelector('.dialog__reading-foot')!;
     expect(within(foot as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Move points']);
-    expect(rule('src/ui/Dialog.css', '.dialog__actions')).toContain('justify-content: flex-end;');
+    expect(foot.classList.contains('dialog__actions')).toBe(true);
   });
 });
 

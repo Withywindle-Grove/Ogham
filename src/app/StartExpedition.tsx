@@ -17,7 +17,7 @@ import type { WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon, StepIcon } from '../ui/icons.tsx';
-import { ActionBar, ButtonRow, Note } from '../ui/parts.tsx';
+import { ButtonRow, Note } from '../ui/parts.tsx';
 import { PlacePicker, type PickedPlace } from './PlacePicker.tsx';
 import './StartExpedition.css';
 
@@ -146,12 +146,12 @@ export function StartExpedition({ db, campaignId, modes, recent, onReadRules, on
               )}
               {way && !start?.marked && <ButtonRow joined pairs label="Way of exploring" options={EXPLORING_CHOICES} value={way} onChange={setTapped} />}
             </div>
-            <ActionBar stacked>
+            <div className="dialog__actions">
               <button type="button" className="button-primary" onClick={(event) => begin(event.currentTarget)}>
                 <Icon name="campfire" size={24} />
                 Start
               </button>
-            </ActionBar>
+            </div>
           </Dialog>
         </SheetScope.Provider>
       </BookFacesScope.Provider>

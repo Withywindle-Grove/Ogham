@@ -282,11 +282,6 @@
   overflow-wrap: anywhere;
 }
 
-.top-sheet__foot {
-  display: flex;
-  justify-content: flex-end;
-}
-
 /* The Compact time strip (DG2), under the top row on the GM's other screens: one row that wraps on a phone. */
 .time-strip--compact {
   flex-direction: row;

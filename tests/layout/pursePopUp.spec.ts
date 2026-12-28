@@ -94,9 +94,11 @@ for (const scheme of ['light', 'dark'] as const) {
           for (const b of buttons) expect([Math.abs(b.width - buttons[0]!.width) <= 1, b.height]).toEqual([true, 56]);
           const last = tiles[tiles.length - 1]!;
           expect(buttons[0]!.y).toBeGreaterThanOrEqual(last.y + last.height);
-          // The buttons end where the tiles do; with three coins each is as wide as the coin over it.
+          // The buttons start and end where the tiles do. With three coins each stands under its coin; the shared foot's
+          // gap is 8 px and the tiles' 12 px, so the widths differ by up to 3 px (#2321).
+          expect(Math.abs(buttons[0]!.x - tiles[0]!.x)).toBeLessThanOrEqual(1);
           expect(Math.abs(buttons[2]!.x + buttons[2]!.width - (last.x + last.width))).toBeLessThanOrEqual(1);
-          if (across === 3) expect(Math.abs(buttons[0]!.width - tiles[0]!.width)).toBeLessThanOrEqual(1);
+          if (across === 3) expect(Math.abs(buttons[0]!.width - tiles[0]!.width)).toBeLessThanOrEqual(3);
           const close = (await page.getByRole('dialog').getByRole('button', { name: 'Close' }).boundingBox())!;
           expect(close.y + close.height).toBeLessThanOrEqual(tiles[0]!.y);
           // No strip kept beside the tiles for the ✕ (std-2): they end where its 44 px box does, less the 8 px it reaches out.

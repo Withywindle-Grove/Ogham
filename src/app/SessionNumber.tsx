@@ -57,27 +57,27 @@ export function SessionNumberSheet({
   return (
     <Dialog label="Session number" onClose={onClose}>
       <form className="session-number" onSubmit={submit}>
-        <div className="session-number__row">
-          <input
-            id={id}
-            className="field__input field__input--short session-number__input"
-            inputMode="numeric"
-            autoComplete="off"
-            aria-label="Session number"
-            aria-describedby={line ? `${id}-line` : undefined}
-            maxLength={10}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <button type="submit" className="button-primary">
-            Set
-          </button>
-        </div>
+        <input
+          id={id}
+          className="field__input field__input--short session-number__input"
+          inputMode="numeric"
+          autoComplete="off"
+          aria-label="Session number"
+          aria-describedby={line ? `${id}-line` : undefined}
+          maxLength={10}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
         {line && (
           <p id={`${id}-line`} className="session-number__line">
             {line}
           </p>
         )}
+        <div className="dialog__actions">
+          <button type="submit" className="button-primary">
+            Set
+          </button>
+        </div>
       </form>
       {why && (
         // Set with no whole number stays a button and says why (hard rule 10).

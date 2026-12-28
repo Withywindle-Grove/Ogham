@@ -97,7 +97,7 @@ function PricePopUp({ heading, packPrice, onSend, onClose }: { heading: string; 
           </p>
         )}
       </div>
-      <div className="pack__actions request__send">
+      <div className="dialog__actions">
         <StackedButton
           icon="two-coins"
           label="Send price"

@@ -87,7 +87,6 @@ import { useKeyboardCover } from '../ui/keyboardCover.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { Icon } from '../ui/icons.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
@@ -839,25 +838,24 @@ function StatusSheet({
           </>
         )}
         {viewer === 'gm' && may && onSetTime && <TimeLeftStepper status={status} book={book} onSetTime={onSetTime} />}
-        <div className="dialog__actions status-sheet__actions">
-          {/* #1133 C-24 (Francis, 2026-12-19): plus, minus and the cross at the left of the words. With levels, the three
-              are one button group (la-4; #1133 rule 3), one height and one width, as the list too (`evenRows`); alone, End
-              it now (or Remove) keeps its own width at the foot's right (ft-1). */}
-          {may && levels && (
-            <ButtonGroup evenRows>
-              <button type="button" className="button-secondary" onClick={() => onStep(1)}>
-                <Icon name="plus" size={20} />
-                Step up
-              </button>
-              <button type="button" className="button-secondary" onClick={() => onStep(-1)}>
-                <Icon name="minus" size={20} />
-                {at <= 0 ? 'Step down (ends it)' : 'Step down'}
-              </button>
-              {remove}
-            </ButtonGroup>
-          )}
-          {may && !levels && remove}
-        </div>
+        {may && (
+          <div className="dialog__actions">
+            {/* #1133 C-24 (Francis, 2026-12-19): plus, minus and the cross at the left of the words. */}
+            {levels && (
+              <>
+                <button type="button" className="button-secondary" onClick={() => onStep(1)}>
+                  <Icon name="plus" size={20} />
+                  Step up
+                </button>
+                <button type="button" className="button-secondary" onClick={() => onStep(-1)}>
+                  <Icon name="minus" size={20} />
+                  {at <= 0 ? 'Step down (ends it)' : 'Step down'}
+                </button>
+              </>
+            )}
+            {remove}
+          </div>
+        )}
       </div>
     </Dialog>
   );
@@ -1035,17 +1033,14 @@ export function LengthAsk({
       )}
       <div className="dialog__actions">
         {/* #1133 C-25 (Francis, 2026-12-19): the back arrow and the plus at the left of the words. */}
-        {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`evenRows`). */}
-        <ButtonGroup evenRows>
-          <button type="button" className="button-secondary" onClick={onBack}>
-            <Icon name="back" size={20} />
-            Back
-          </button>
-          <button type="button" className="button-primary" onClick={add}>
-            <Icon name="plus" size={20} />
-            {busy ? 'Saving…' : `Add ${condition.name}`}
-          </button>
-        </ButtonGroup>
+        <button type="button" className="button-secondary" onClick={onBack}>
+          <Icon name="back" size={20} />
+          Back
+        </button>
+        <button type="button" className="button-primary" onClick={add}>
+          <Icon name="plus" size={20} />
+          {busy ? 'Saving…' : `Add ${condition.name}`}
+        </button>
       </div>
     </div>
   );
@@ -1302,9 +1297,11 @@ export function AddStatusSheet({
         {howLong}
         <Switch label="Stacks" on={stacks} onChange={setStacks} />
         {errorLine}
-        <button type="submit" className="button-primary add-status__save">
-          {busy ? 'Saving…' : name ? `Add ${name}` : 'Add'}
-        </button>
+        <div className="dialog__actions">
+          <button type="submit" className="button-primary">
+            {busy ? 'Saving…' : name ? `Add ${name}` : 'Add'}
+          </button>
+        </div>
       </form>
     );
   } else if (view.kind === 'family' && family) {

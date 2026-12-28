@@ -95,7 +95,7 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(words!.left).toBe(name!.left);
         // Under the first row the form takes the full width: to 8 px inside the ✕'s 44 px box, which reaches the card's edge.
         expect(Math.abs(words!.right - (close!.right - 8))).toBeLessThanOrEqual(1);
-        const [copy, add] = await rects(page, '.custom-item__foot .stacked-button');
+        const [copy, add] = await rects(page, '.dialog__actions .stacked-button');
         expect(copy!.top).toBe(add!.top);
         expect(add!.right).toBe(words!.right);
         await clean(page);

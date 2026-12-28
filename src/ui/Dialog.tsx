@@ -148,32 +148,43 @@ export function giveFocusBack(openers: readonly HTMLElement[]): void {
   }
 }
 
+const LESS = 'dialog__actions--less';
+const LIST = 'dialog__actions--stacked';
+const MEASURE = 'dialog__actions--measure';
+
+/** Whether every button's words stand on one line in an equal part of the foot, as its classes now draw it. */
+function wordsFit(foot: HTMLElement, buttons: readonly Element[]): boolean {
+  const parts = foot.children.length;
+  const gaps = (parseFloat(getComputedStyle(foot).columnGap) || 0) * (parts - 1);
+  const part = (foot.getBoundingClientRect().width - gaps) / parts;
+  foot.classList.add(MEASURE);
+  const widest = Math.max(...buttons.map((b) => b.getBoundingClientRect().width));
+  foot.classList.remove(MEASURE);
+  return widest <= part + 0.5;
+}
+
 /**
- * The foot's one rule (ft-1, "buttons are right justified"): two or more buttons sit side by side at the right, in
- * code order; when they don't fit one row they stack, each at the right, in the same order. Measured in the row: any
- * button that starts below the first one's foot has wrapped, so the foot stacks (`.dialog__actions--stacked`). The
- * foot's width is the card's, never its buttons', so stacking can't change the answer and set off another measure.
- * A group of stacked buttons (stk-2, `StackedGroup`) is one row that never wraps, so it stacks when it is wider than
- * the foot; stacked, it is one column of buttons at the widest one's width.
+ * The foot's one rule (prt-6; page 105, 105-2 and 105-2P): its buttons are equal parts of one row. Their words are 20 px;
+ * where one's do not fit its part, the whole foot takes 16 px (`.dialog__actions--less`); where 16 px does not fit, the
+ * list (`.dialog__actions--stacked`), in the same order, at 20 px. A button alone has the whole row, so it is never a list:
+ * its words wrap. Each try reads the room afresh, as a pop-up that fits its content is narrower at 16 px; it starts from
+ * the plain row each time, so the answer depends on the words and the screen alone and can't set off another measure.
  */
 export function stackFeet(card: HTMLElement): void {
   for (const foot of card.querySelectorAll<HTMLElement>('.dialog__actions')) {
-    foot.classList.remove('dialog__actions--stacked');
-    const buttons = [...foot.children];
-    const room = foot.getBoundingClientRect().width;
-    const groupTooWide = room > 0 && buttons.some((b) => b.classList.contains('stacked-group') && b.children.length > 1 && b.getBoundingClientRect().width > room + 0.5);
-    if (groupTooWide) {
-      foot.classList.add('dialog__actions--stacked');
-      continue;
-    }
-    if (buttons.length < 2) continue;
-    const first = buttons[0]!.getBoundingClientRect();
-    if (buttons.some((b) => b.getBoundingClientRect().top >= first.bottom - 0.5 && first.height > 0)) foot.classList.add('dialog__actions--stacked');
+    foot.classList.remove(LESS, LIST);
+    const buttons = [...foot.children].filter((part) => part.tagName === 'BUTTON');
+    // No button to measure, or not drawn.
+    if (buttons.length === 0 || foot.getBoundingClientRect().width === 0) continue;
+    if (wordsFit(foot, buttons)) continue;
+    foot.classList.add(LESS);
+    if (foot.children.length < 2 || wordsFit(foot, buttons)) continue;
+    foot.classList.replace(LESS, LIST);
   }
 }
 
 /**
- * Keeps every foot in this card stacked only while its buttons don't fit one row (ft-1): on open, on a resize, when a
+ * Keeps every foot in this card at the size its words fit (prt-6): on open, on a resize, when a
  * button comes or goes or its words change (a foot's buttons can change without the card changing size), and once
  * more when the webfonts have loaded (they change the buttons' widths).
  */
@@ -188,7 +199,7 @@ function useStackedFeet(card: RefObject<HTMLElement | null>) {
     run();
     const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(run) : null;
     size?.observe(el);
-    // Elements and words only, never attributes: the stacked class is ours, so the measure can't set itself off.
+    // Elements and words only, never attributes: the foot's classes are ours, so the measure can't set itself off.
     const content = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
     content?.observe(el, { subtree: true, childList: true, characterData: true });
     void (typeof document !== 'undefined' ? document.fonts?.ready.then(run) : undefined);
@@ -430,8 +441,9 @@ export function Dialog({
     const el = card.current;
     if (el) openersOf.set(el, openers);
     // The first control, past the ✕ (tf-8): Close sits first, at the top right, but focus starts on the content. A wide
-    // table's box is a stop only to scroll it, not a control (RuleText, #1952), so a pop-up never opens on it.
-    const first = [...(card.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].find((el) => !el.hasAttribute('data-close') && !el.hasAttribute('data-scroll-stop')) ?? null;
+    // table's box is a stop only to scroll it, not a control (RuleText, #1952), so a pop-up never opens on it. A hidden
+    // file field, which a button opens, takes no focus at all.
+    const first = [...(card.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].find((el) => !el.hidden && !el.hasAttribute('data-close') && !el.hasAttribute('data-scroll-stop')) ?? null;
     (first && !opensKeyboard(first) ? first : card.current)?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       // A pop-up opened from inside another (Where now? from the location view's sheet) takes the keys: Escape closes
@@ -439,7 +451,7 @@ export function Dialog({
       if (!onTop(card.current)) return;
       if (event.key === 'Escape') (escape.current ?? leave.current ?? close.current)();
       else if (event.key === 'Tab' && card.current) {
-        const stops = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'));
+        const stops = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hidden && !el.hasAttribute('disabled'));
         if (stops.length === 0) return;
         const at = document.activeElement;
         // From the card itself (a pop-up that opened on a field), Shift+Tab goes round to the last stop.

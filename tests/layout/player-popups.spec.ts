@@ -9,9 +9,8 @@
 //      button should be aligned right. Portrait circle should be centered and larger."); the buttons block is
 //      centred under the circle, its middle the circle's, while the title and ✕ keep the pop-up's full width (Francis
 //      on the next pictures, 19 Nov: "keep relative positions and center").
-//   3. In the Hit points pop-up, "Set" and "Cancel" measure one height (p2p-16), Set first, in one row directly under
-//      the number box, the pair ending at the box's right edge (Francis, 19 Nov: "the buttons should be under the
-//      fillable box"). "Max hit points" draws the same form and foot (`HpFoot` in HpInPlace.tsx).
+//   3. In the Hit points pop-up, "Cancel" and "Set" are equal halves of one row, Set at the right (prt-5, #2321), directly
+//      under the number box and as wide as it (Francis, 19 Nov: "the buttons should be under the fillable box"). "Max hit points" draws the same form and foot (`HpFoot` in HpInPlace.tsx).
 //   4. On a tablet the Hit points pop-up is no wider than its content: no empty area right of the box (Francis, 19 Nov:
 //      "why is the box so wide? ... too much blank space at the top right"); on a phone its column (label, box, Set
 //      and Cancel) is centred in the sheet as one group, the label still starting where the box starts.
@@ -131,14 +130,14 @@ for (const size of [
     expect(Math.abs(m.headRight - m.contentRight), 'the ✕ at the right').toBeLessThanOrEqual(1);
   });
 
-  test(`the Hit points pop-up's Set and Cancel share one height, in one row directly under the box, Set first (${size.name}, ${size.width} px)`, async ({ page }) => {
+  test(`the Hit points pop-up's Cancel and Set are equal halves of one row directly under the box, Set at the right (${size.name}, ${size.width} px)`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     await openPlayer(page);
     const dialog = await openHitPoints(page);
     const measured = await dialog.evaluate((card) => {
       const read = (el: Element) => {
         const r = el.getBoundingClientRect();
-        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height };
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
       };
       const style = getComputedStyle(card);
       const contentLeft = card.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
@@ -158,19 +157,20 @@ for (const size of [
         buttons: [...foot.querySelectorAll(':scope > button')].map((b) => ({ ...read(b), text: b.textContent })),
       };
     });
-    expect(measured.buttons.map((b) => b.text)).toEqual(['Set', 'Cancel']);
-    const [set, cancel] = measured.buttons as [(typeof measured.buttons)[number], (typeof measured.buttons)[number]];
+    expect(measured.buttons.map((b) => b.text)).toEqual(['Cancel', 'Set']);
+    const [cancel, set] = measured.buttons as [(typeof measured.buttons)[number], (typeof measured.buttons)[number]];
     expect(Math.abs(set.height - cancel.height), `Set ${set.height} px, Cancel ${cancel.height} px`).toBeLessThanOrEqual(0.5);
     expect(set.height, 'a 44 px tap').toBeGreaterThanOrEqual(43.5);
     expect(Math.abs(set.top - cancel.top), 'side by side in one row').toBeLessThanOrEqual(0.5);
-    expect(set.right, 'Set before Cancel').toBeLessThan(cancel.left);
-    expect(cancel.left - set.right, '8 px between').toBeGreaterThanOrEqual(7.5);
+    expect(cancel.right, 'Cancel before Set').toBeLessThan(set.left);
+    expect(set.left - cancel.right, '8 px between').toBeGreaterThanOrEqual(7.5);
+    expect(Math.abs(set.width - cancel.width), 'equal halves').toBeLessThanOrEqual(0.5);
     // Directly under the box: the next line down, one gap below it, in the box's own column.
     expect(Math.abs(measured.foot.top - measured.input.bottom - measured.gap), 'directly under the box').toBeLessThanOrEqual(1);
     expect(Math.abs(measured.foot.left - measured.input.left), 'the foot starts where the box starts').toBeLessThanOrEqual(1);
     expect(Math.abs(measured.foot.right - measured.input.right), 'the foot is as wide as the box').toBeLessThanOrEqual(1);
-    expect(Math.abs(cancel.right - measured.input.right), `Cancel ends at ${cancel.right}, the box at ${measured.input.right}`).toBeLessThanOrEqual(1);
-    expect(set.left, "Set within the box's column").toBeGreaterThanOrEqual(measured.input.left - 0.5);
+    expect(Math.abs(set.right - measured.input.right), `Set ends at ${set.right}, the box at ${measured.input.right}`).toBeLessThanOrEqual(1);
+    expect(cancel.left, "Cancel within the box's column").toBeGreaterThanOrEqual(measured.input.left - 0.5);
     if (size.width >= 700) {
       // On a tablet the pop-up is no wider than its content: the box's column reaches the card's right edge.
       expect(Math.abs(measured.contentRight - measured.input.right), `the box ends at ${measured.input.right}, the pop-up's edge at ${measured.contentRight}`).toBeLessThanOrEqual(1);
