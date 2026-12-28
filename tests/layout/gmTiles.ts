@@ -1,35 +1,30 @@
-// The GM's Scene page's two bottom tiles (#1669, #1742; 97-G67, 97-G25), for layout checks that tap through them. As the
-// unit tests' src/testing/nextStep.ts and regionTile.ts. Rules holds Region and Adventure; Move on holds the step and
-// Travel, or opens Travel at once where the scene has no step.
+// The GM's Scene page's bottom tiles (#1669, #1742, #2357; 97-G67), for layout checks that tap through them. As the unit
+// tests' src/testing/nextStep.ts and regionTile.ts. Rules holds Region and Adventure; the step and Move on are one tap each.
 import { expect, type Locator, type Page } from '@playwright/test';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 
-/** Unfolds a tile's small ones, unless they show. */
-async function unfold(page: Page, name: 'Move on' | 'Rules', within: Page | Locator = page) {
+/** Unfolds Rules' small tiles, unless they show. */
+async function unfold(page: Page, name: 'Rules', within: Page | Locator = page) {
   const tile = within.getByRole('button', { name, exact: true });
   await expect(tile).toHaveAttribute('aria-expanded', /true|false/);
   if ((await tile.getAttribute('aria-expanded')) === 'false') await tile.click();
 }
 
-/** The step's button ("Next turn"), Move on unfolded. */
+/** The step's tile ("Next turn"), between Rules and Move on. */
 export async function stepTile(page: Page, name: string | RegExp = 'Next turn') {
-  await unfold(page, 'Move on');
-  return button(page, name);
+  const step = button(page, name);
+  await step.first().waitFor();
+  return step;
 }
 
-/** Opens Travel, the sheet Move on opened before the page had tiles. */
-export async function travelOn(page: Page) {
-  const moveOn = button(page, 'Move on');
-  await moveOn.waitFor();
-  if ((await moveOn.getAttribute('aria-expanded')) !== 'true') await moveOn.click();
-  if ((await moveOn.getAttribute('aria-expanded')) !== null) await button(page, 'Travel').click();
-}
+/** Taps Move on, which opens the ways on. */
+export const travelOn = (page: Page) => button(page, 'Move on').click();
 
 /** Moves the party from the jetty to the wreck (the page needs `&ways=1`), so the harbour's check on every move comes due. */
 export async function moveToWreck(page: Page) {
   await travelOn(page);
-  const list = page.getByRole('dialog', { name: 'Travel', exact: true });
+  const list = page.getByRole('dialog', { name: 'Move on', exact: true });
   await list.getByRole('button', { name: /^2\. The wreck – rowing/ }).click();
   await expect(list).toHaveCount(0);
   await expect(button(page, 'Encounter: a check is due')).toBeVisible();

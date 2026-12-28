@@ -219,7 +219,7 @@ for (const size of [
         await clean(page);
       });
 
-      // Purpose (97-G39): with no caller a player's suggestion is the GM's line; its tap opens the GM's Travel.
+      // Purpose (97-G39): with no caller a player's suggestion is the GM's line; its tap opens the GM's ways on (#2357).
       test('the GM’s line', async ({ page }) => {
         await openScene(page, '&ways=1&suggest=way', 'gm');
         const line = page.getByRole('button', { name: /Party will travel to the wreck\./ }).first();
@@ -228,7 +228,7 @@ for (const size of [
         await shot(page, 'gm');
         await clean(page);
         await line.click();
-        await expect(page.getByRole('dialog', { name: /Travel/ })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Move on', exact: true })).toBeVisible();
         await shot(page, 'gm-travel');
       });
     });

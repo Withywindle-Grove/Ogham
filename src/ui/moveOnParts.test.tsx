@@ -31,7 +31,7 @@ describe('the obstacle block (mc-41, mc-41a)', () => {
   });
 });
 
-describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
+describe('the GM’s Move on (#1681, #2357; frame 97-G26; the step, frame 13)', () => {
   const rowOf = (id: string, key: string, place: string, words: string, more: Partial<TravelRow> = {}): TravelRow => ({ id, key, place, words, locked: false, opens: null, ...more });
   const ROWS: TravelRow[] = [
     rowOf('wreck', 'row', '2. The wreck', 'rowing, 10 minutes'),
@@ -50,7 +50,7 @@ describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
   // gives one (a Location the pack marks a way out).
   it('lists a row a way, with no title, the ✕ beside the first row, and no Somewhere else', () => {
     render(sheet());
-    const dialog = screen.getByRole('dialog', { name: 'Travel' });
+    const dialog = screen.getByRole('dialog', { name: 'Move on' });
     expect(within(dialog).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
       '2. The wreck – rowing, 10 minutes',
       'Close',
@@ -102,7 +102,7 @@ describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
     render(sheet({ onMove }));
     await userEvent.click(screen.getByRole('button', { name: '2. The wreck – swimming, 30 minutes' }));
     expect(onMove).toHaveBeenCalledWith('wreck', 'swim');
-    expect(screen.getByRole('dialog', { name: 'Travel' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Move on' })).toBeTruthy();
     expect(document.querySelector('.move-summary')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Move' })).toBeNull();
   });
@@ -114,7 +114,7 @@ describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
     render(sheet({ onMove, moveOf: () => ({ ...GAP, obstacle: { ...GAP.obstacle!, needsApproval: false } }) }));
     await userEvent.click(screen.getByRole('button', { name: CAVE }));
     expect(onMove).toHaveBeenCalledWith('cave', 'row');
-    expect(screen.queryByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' })).toBeNull();
   });
 
   // Purpose (sf-15; elb-6, 81-4 L): with an obstacle the GM decides, the tap still opens its step, and nothing moves
@@ -124,10 +124,10 @@ describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
     render(sheet({ onMove }));
     await userEvent.click(screen.getByRole('button', { name: CAVE }));
     expect(onMove).not.toHaveBeenCalled();
-    const dialog = screen.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
+    const dialog = screen.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
     expect([...dialog.querySelectorAll('.move-sheet__split button')].map((b) => b.textContent)).toEqual(['Back']);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('dialog', { name: 'Travel' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Move on' })).toBeTruthy();
   });
 
   // Purpose (frame 13): a way with an obstacle the GM decides says the obstacle first, then asks "Do they get through?"
@@ -136,7 +136,7 @@ describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
     const onAnswer = vi.fn();
     render(sheet({ onAnswer }));
     await userEvent.click(screen.getByRole('button', { name: CAVE }));
-    const dialog = screen.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
+    const dialog = screen.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
     const block = within(dialog).getByRole('group', { name: 'Obstacle: the breakwater’s gap' });
     const lines = dialog.querySelector('.move-summary')!;
     expect(block.compareDocumentPosition(lines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -153,12 +153,12 @@ describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
   it('keeps the focus inside the pop-up after a way and after Back', async () => {
     render(sheet());
     await userEvent.click(screen.getByRole('button', { name: CAVE }));
-    const step = screen.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
+    const step = screen.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
     expect(step.contains(document.activeElement)).toBe(true);
     await userEvent.tab();
     expect(step.contains(document.activeElement)).toBe(true);
     await userEvent.click(within(step).getByRole('button', { name: 'Back' }));
-    const list = screen.getByRole('dialog', { name: 'Travel' });
+    const list = screen.getByRole('dialog', { name: 'Move on' });
     expect(list.contains(document.activeElement)).toBe(true);
     expect(document.activeElement).not.toBe(document.body);
   });
@@ -168,7 +168,7 @@ describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
   it('at a way out, ends with End expedition', async () => {
     const onEnd = vi.fn();
     render(sheet({ onEnd }));
-    const dialog = screen.getByRole('dialog', { name: 'Travel' });
+    const dialog = screen.getByRole('dialog', { name: 'Move on' });
     const buttons = within(dialog).getAllByRole('button');
     const end = within(dialog).getByRole('button', { name: 'End expedition' });
     expect(buttons.at(-1)).toBe(end);
@@ -182,7 +182,7 @@ describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
   it('with no ways on, says so in one sentence and offers Somewhere else, over End expedition', async () => {
     const onElsewhere = vi.fn();
     const onMove = vi.fn();
-    const words = () => within(screen.getByRole('dialog', { name: 'Travel' })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    const words = () => within(screen.getByRole('dialog', { name: 'Move on' })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
     const { rerender } = render(sheet({ rows: [], onElsewhere, onMove }));
     expect(screen.getByText('No ways on from here in your packs.')).toBeTruthy();
     expect(words()).toEqual(['Close', 'Somewhere else – no time passes']);
@@ -198,7 +198,7 @@ describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
   it('Yes and No carry the tick and the cross', async () => {
     render(sheet());
     await userEvent.click(screen.getByRole('button', { name: CAVE }));
-    const dialog = screen.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
+    const dialog = screen.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
     const yes = within(dialog).getByRole('button', { name: 'Yes' });
     const no = within(dialog).getByRole('button', { name: 'No' });
     expect(yes.firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);

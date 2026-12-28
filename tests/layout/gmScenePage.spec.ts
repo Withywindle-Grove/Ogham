@@ -7,7 +7,8 @@
 //     phone the two rows of tiles, the marching order, the card, the map;
 //   * the tiles' words are whole, never cut; in a dungeon Light takes the weather's place;
 //   * one tile glows at a time: Encounter when a check is due, none while the encounter's own card stands;
-//   * Rules (97-G67, #1742) and Move on open their small tiles, one row at a time;
+//   * Rules, the step and Move on are one row of one size (#2357): Rules opens its small tiles (97-G67, #1742), Move on
+//     the ways on at once;
 //   * a split party shows one group; a settlement and downtime keep their parts and their time under the card;
 //   * outside a dungeon, "Hidden here" stands on the card where the pack hides a way, and nowhere else;
 //   * a day's travel keeps the header's day on one line, however long the place's name (#1063, #1670);
@@ -81,7 +82,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await openScene(page, DAY);
         await expect(area(page, 'map').locator('.map-tile img')).toBeVisible();
         await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Freezing fog', 'Encounter']);
-        await expect(words(page, 'bottom')).toHaveText(['Rules', 'Move on']);
+        await expect(words(page, 'bottom')).toHaveText(['Rules', 'Next day', 'Move on']);
         await expect(page.locator('.scene-bar__date')).toContainText('Day 999');
         if (wide) {
           const boxes = await oneUnderAnother(page, ['top', 'map', 'marching', 'bottom']);
@@ -120,21 +121,43 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
       });
 
-      // Purpose (97-G67, 97-G25): Rules and Move on open their small tiles under the row, one row at a time, and a second
-      // tap hides them. (The three places under Rules, their sheets and pictures: gmRulesTiles.spec.ts.)
-      test('Rules and Move on open their small tiles', async ({ page }) => {
+      // Purpose (97-G67, #2357): Rules opens its small tiles under the row, and a second tap hides them; Move on opens the
+      // ways on at once, with no small tile, and puts Rules' away. (Their sheets and pictures: gmRulesTiles.spec.ts.)
+      test('Rules opens its small tiles, Move on the ways on', async ({ page }) => {
         await openScene(page, DAY);
         const small = area(page, 'bottom').locator('.raised-tiles').nth(1).locator('.raised-tile__word');
         await tile(page, 'Rules').click();
         await expect(small).toHaveText(['Region', 'Adventure']);
+        await shot(page, `rules-open-${width}-${scheme}`);
         await clean(page);
-        await tile(page, 'Move on').click();
-        await expect(small).toHaveText(['Next day', 'Travel']);
-        await expect(tile(page, 'Rules')).toHaveAttribute('aria-expanded', 'false');
-        await shot(page, `move-on-${width}-${scheme}`);
-        await clean(page);
-        await tile(page, 'Move on').click();
+        await tile(page, 'Rules').click();
         await expect(small).toHaveCount(0);
+        await tile(page, 'Rules').click();
+        await tile(page, 'Move on').click();
+        await expect(page.getByRole('dialog', { name: 'Move on', exact: true })).toBeVisible();
+        await expect(small).toHaveCount(0);
+      });
+
+      // Purpose (#2357, F5): the bottom row's three tiles are of one size on one line, and the longest step word stands
+      // whole on one line, smaller rather than broken.
+      test('the bottom row: three of one size, the step word on one line', async ({ page }) => {
+        await openScene(page, `${DAY}&hour=16&hours=4`);
+        await expect(words(page, 'bottom')).toHaveText(['Rules', 'Next 4 hours', 'Move on']);
+        await shot(page, `long-step-${width}-${scheme}`);
+        const row = await area(page, 'bottom').locator('.raised-tile').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { y: number; width: number }));
+        expect(row).toHaveLength(3);
+        for (const b of row) {
+          expect(Math.abs(b.y - row[0]!.y)).toBeLessThanOrEqual(1);
+          expect(Math.abs(b.width - row[0]!.width)).toBeLessThanOrEqual(1);
+        }
+        const lines = await words(page, 'bottom').evaluateAll((els) =>
+          els.map((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el.firstChild!);
+            return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+          }),
+        );
+        expect(lines).toEqual([1, 1, 1]);
       });
 
       // Purpose (SB2, "Only one tile glows at a time"; SB7): with a check due the Encounter tile glows, and it alone; the
@@ -142,12 +165,11 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       test('a check due: the Encounter tile glows alone', async ({ page }) => {
         await openScene(page, DUNGEON);
         const encounter = tile(page, /^Encounter/);
-        // A turn on from 148, the setting's wandering check comes due; Move on is folded again for the picture.
+        // A turn on from 148, the setting's wandering check comes due.
         // Scrolled down (an upright tablet) the header is folded to its strip, which has a Next turn too: the tile's is last.
         // Folded, the strip says the turn; whole, the header's words do.
         await (await stepTile(page)).last().click();
         await expect(page.locator('.scene-bar__session, .top-row__fold-turn').first()).toContainText('turn 149', { ignoreCase: true });
-        if ((await tile(page, 'Move on').getAttribute('aria-expanded')) === 'true') await tile(page, 'Move on').click();
         await expect(page.locator('.raised-tile--glowing')).toHaveCount(1);
         await expect(encounter).toHaveClass(/raised-tile--glowing/);
         await expect(encounter).toHaveAccessibleName('Encounter: a check is due');

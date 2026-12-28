@@ -119,7 +119,7 @@ describe('the map of a step: Move on', () => {
   it('through a locked door: the toast says the door is open; one Undo locks it again', async () => {
     const { t, s, list } = await inTheHall();
     await s.user.click(list.getByRole('button', { name: travelRow('4. The Vault') }));
-    const door = within(await screen.findByRole('dialog', { name: 'Travel: Walk to 4. The Vault' }));
+    const door = within(await screen.findByRole('dialog', { name: 'Move on: Walk to 4. The Vault' }));
     await s.record.quiet();
     expect(s.record.shown()).toEqual([]);
     await s.user.click(door.getByRole('button', { name: 'Yes' }));

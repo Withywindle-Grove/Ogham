@@ -5,8 +5,8 @@
 // `&lights=` block). What it checks, in plain words:
 //   1. Lit: beside the Caller tile, the same height, the word "Light", its spoken name counts the lit lights; the ring
 //      in the light's glow.
-//   2. No light: the ring in the no-light colours, its spoken name says so; in daylight with nothing lit, the quiet
-//      look instead (gpp-18; the harbour by day, `&daylight=1&outdoors=1`).
+//   2. No light: the ring in the no-light colours, its spoken name says so; outside at night with nothing lit, the
+//      quiet look instead (gpp-18; the harbour at 20:00, `&daylight=1&outdoors=1&hour=20`); by day outside no tile (#2357).
 //   3. The pop-ups (93-21p, 93-21pb): "Lights in the party" with a row per light, "Last turn" with the warning sign on its last, the burnt
 //      out after; "No light in the party" with the lights out and burnt out, and what the dark means.
 //   4. Ten lights (messy data, a 45-letter carrier): the pop-up holds them all inside the screen.
@@ -31,8 +31,9 @@ const box = async (l: Locator) => {
   return b;
 };
 
-// gpp-18: the harbour in a day mode at 16:00 in daylight (`&daylight=1&outdoors=1`), nothing lit (`&lights=out`).
-const DAYLIGHT_BASE = 'as=gm&placePage=spots&session=running&daylight=1&outdoors=1&caller=1&lights=out';
+// gpp-18: the harbour outside at 20:00 (`&daylight=1&outdoors=1&hour=20`), nothing lit (`&lights=out`); by day no Light
+// tile stands there (#2357).
+const NIGHT_BASE = 'as=gm&placePage=spots&session=running&daylight=1&outdoors=1&hour=20&caller=1&lights=out';
 
 const callerTile = (page: Page) => page.getByRole('button', { name: /^Caller: / });
 const topRow = (page: Page) => page.locator('.scene-page__area[data-area="top"]');
@@ -113,10 +114,10 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose 2b (gpp-18; Francis, 20 Dec 2026): in daylight with nothing lit the tile takes the quiet look: the
-      // Caller tile's plain ground, the ring and outline flame in the Caller icon's own ink, never the no-light colours.
-      test('daylight, nothing lit: the quiet look', async ({ page }) => {
-        await openPage(page, '', DAYLIGHT_BASE);
+      // Purpose 2b (gpp-18; Francis, 20 Dec 2026): outside at night with nothing lit the tile takes the quiet look:
+      // the Caller tile's plain ground, the ring and outline flame in the Caller icon's own ink, never the no-light colours.
+      test('outside at night, nothing lit: the quiet look', async ({ page }) => {
+        await openPage(page, '', NIGHT_BASE);
         const tile = page.getByRole('button', { name: 'Light: no light in the party. Show why' });
         await expect(tile).toBeVisible();
         await expect(page.locator('.light-tile')).toHaveClass(/light-tile--quiet/);

@@ -3566,9 +3566,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // before the expedition; &session=paused ends it again. Without it, no session has been played ("No session yet").
   // &daylight=1 (the whole Scene's S16; page 16, T8a): the setting gives daylight from 06:00 to 18:00 and the clock
   // stands at 16:00 on day 1, so the band's date line carries what is left of the light ("2 hours of light left.").
+  // &hour=<n> with it stands the clock at that hour instead (#2357: 20 is night); with &outdoors=1 the walk then goes by
+  // the hour, or by &hours=<n> of them ("Next 4 hours").
   if (new URLSearchParams(window.location.search).get('daylight') === '1') {
     world.tables.library_entries.push({ id: 'entry-fen-daylight', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-daylight', name: 'Fen daylight', data: { id: 'fen-daylight', name: 'Fen daylight', daylight: { sunrise: '06:00', sunset: '18:00' } } });
-    world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = 16 * HOUR;
+    world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = Number(new URLSearchParams(window.location.search).get('hour') ?? 16) * HOUR;
     // The date line's light is the sun's (the setting's daylight and the clock); the Light fact is the party's own,
     // and a turn mode is dark with nobody's light lit. So the party carries a lit torch here: without one the band said
     // "2 hours of light left." beside "No light" (the approval's fix 1, 2026-11-18: the fixture, not the readers).
@@ -3760,6 +3762,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // date line keeps the sun's light left (in a dungeon it is hidden and Light is the only light fact).
   const outdoors = new URLSearchParams(window.location.search).get('outdoors') === '1';
   const daylightRules = world.tables.library_entries.find((e) => e.id === 'entry-fen-daylight');
+  const hourly = new URLSearchParams(window.location.search).has('hour');
   // &travel=1 with &outdoors=1 (review of #1280, round 2, Important 6): the walk has a travel budget, so the GM's Scene
   // is the wilderness day's view, its place page in one column beside the day's controls.
   const travelDay = new URLSearchParams(window.location.search).get('travel') === '1';
@@ -3772,7 +3775,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         {
           id: 'fen-walk',
           name: 'Walking the fen',
-          step: { value: 1, unit: 'day' },
+          step: hourly ? { value: Number(new URLSearchParams(window.location.search).get('hours') ?? 1), unit: 'hour' } : { value: 1, unit: 'day' },
           procedure: [],
           checks: walkCheck ? [{ id: 'fen-wander', name: 'Wandering things', every: { value: 1, unit: 'day' }, chance: { die: 'd6', on: [1] } }] : [],
           ...(travelDay ? { movement: { kind: 'budget', name: 'Travel points', unit: 'points' } } : {}),
@@ -3797,6 +3800,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       exploration: { modes: [{ id: 'dungeon', name: 'Down the wells', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], rest: { every: { value: 6, unit: 'turn' } }, camp: { procedure: [], ...quickCamp } }] },
       dungeonExit: { safePaths: 'Back the way the party came, one turn a level.' },
     });
+  // &sky=none with &outdoors=1 (#2357): weather rules for a boat trip alone, so on this walk there is none to roll.
+  if (outdoors && daylightRules && new URLSearchParams(window.location.search).get('sky') === 'none')
+    (daylightRules.data as unknown as { exploration: { modes: unknown[] } }).exploration.modes.push({ id: 'fen-boat', name: 'Boating the fen', step: { value: 1, unit: 'day' }, procedure: [], checks: [], weather: { tables: { any: 'harbour-sky' } } });
   const modeId = outdoors ? 'fen-walk' : 'dungeon';
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: modeId } as never)) as unknown as { data: { id: string } | null };
   // &scene=messy (scene-build, #1669): the spec's messy data, the caller's long name, session 12, turn 148; with &outdoors=1
@@ -3805,9 +3811,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     const { messyScene } = await import('./messyScene.ts');
     messyScene(world, campaign, started.data.id, wren, outdoors && daylightRules ? (daylightRules.data as Record<string, unknown>) : null);
   }
-  // &sky=due|in|session|messy with &outdoors=1 and &daylight=1, and &gmNotes=1 (#1677): the GM's top tiles' weather and notes.
+  // &sky=due|in|session|messy|none with &outdoors=1 and &daylight=1, and &gmNotes=1 (#1677): the GM's top tiles' weather and notes.
   const sky = new URLSearchParams(window.location.search).get('sky');
-  if (started.data && outdoors && daylightRules && sky) (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky);
+  if (started.data && outdoors && daylightRules && sky && sky !== 'none') (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky);
   if (new URLSearchParams(window.location.search).get('gmNotes') === '1') (await import('./gmTopScene.ts')).harbourNotes(world, campaign);
   if (placePageFlag === 'hand') await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
   if (placePageFlag === 'wreck' && started.data) {
