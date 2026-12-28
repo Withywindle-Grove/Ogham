@@ -68,6 +68,16 @@ Build each from the book, in every setting that has the rule; the shapes are 07'
 4. **A night's rest:** on every camp's sleep step (the step with the id `sleep`, or of kind `roll` with the icon `rest`), `newSpellsOnBadRest: true` only where the book lets a caster who slept badly still get new spells; a chance that such a spell fails is a condition in `onBadRest`. On each class that studies or prays in the morning, `spellcasting.recoverMinutes` beside `recover`: the book's time in whole minutes. Where the book gives no time, leave it out; where the time varies, by level or by spell, leave it out too and list the doubt ([Camp](../../../../docs/07-content-packs.md#exploration-rules-sets), [`spellcasting.recover`](../../../../docs/07-content-packs.md#characters-xp-and-spells-m7-and-m7b)).
 5. **Escape and pursuit:** `pursuit`, with `note` for the rule and one entry of `parts` for each procedure the book sets apart (in a dungeon, in the wilderness, on water, running), each under the book's heading, in its words and order. A part whose chance the book sets out as a table names it: that table is a table of the same pack, and the part's `tableId` is its id; keep the table's rows out of `text`. A part that is a heading and a table with no words: list the doubt (the app leaves out a part with no `text`) ([`pursuit`](../../../../docs/07-content-packs.md#encounters-and-fights-rules-sets-stat-blocks-new-kinds-ruled-2026-10-26-the-engine-built-in-m6-no-screen-runs-it-yet)).
 
+## A setting's town fields
+
+Build each from the book, in every setting or homebrew that has the rule; the shapes are 07's. Where the book does not say, leave the field out: the app has a default for each ([Between adventures](../../../../docs/07-content-packs.md#exploration-rules-sets), under Settlements).
+
+1. **The parts of the day:** `betweenAdventures.time`, only where the book names them, with the hours it gives. The part that starts at dawn has the id `dawn`, and the one that starts at dusk the id `dusk`, whatever the book calls them: the app takes a room's price at dawn and ends an unpaid room at dusk by these ids.
+2. **Paying for a room and changing coins:** `lodging.pay`, each way the book allows; `coinChanging: true` only where the book lets a character change coins.
+3. **The town's encounter checks:** one entry of `checks` for the day and one for the night, each with its `parts`, its `chance` and its table in `onHit.tableId`; `onlyWhen: "active"` where the book checks only for characters who are out and about.
+4. **A common service:** `sizes`, the settlement sizes the book gives it, in the words the places' `settlement.size` uses; a money changer is `kind: "change"`, its share in `fee`.
+5. **A stored place:** in `downtime.storedPlaces`, its `fee`, and `freeAfter` where the book ends the fee after a time, in the book's own unit (a month is `{ "amount": 1, "unit": "month" }`, never 30 days).
+
 ## Before handing back
 
 - Every entry carries its printed page.

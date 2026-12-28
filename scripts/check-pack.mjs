@@ -43,7 +43,7 @@ import { procedureErrors } from './pack-procedure.mjs';
 import { ruleTextErrors } from './pack-rule-text.mjs';
 import { rollsErrors } from './pack-rolls.mjs';
 import { abilityRollErrors } from './pack-ability-rolls.mjs';
-import { shopPlaceErrors } from './pack-town.mjs';
+import { shopPlaceErrors } from './pack-town.mjs'; import { betweenAdventuresFindings } from './pack-between-adventures.mjs'; // #2241; one line: the file is at its 400
 import { groupReplacesErrors, replacesErrors } from '../src/modules/library/replaces.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from './pack-built-shapes.mjs';
 import { tableRowErrors } from './pack-stack.mjs';
@@ -159,7 +159,7 @@ async function checkOne(path) {
   notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries), ...placeActionNotes(file)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7); SC4 (#912)
   notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
-  notes.push(...listFormNotes(file), ...twoGateNotes(file, entries), ...magicTabNotes(file)); // and the Magic tab's fields (#1738)
+  notes.push(...listFormNotes(file), ...twoGateNotes(file, entries), ...magicTabNotes(file), ...betweenAdventuresFindings(file).notes); // and the Magic tab's fields (#1738); the town's (#2241)
   // A kit line's `added` that is not a plain true (cl-5, #610).
   notes.push(...kitAddedNotes(file), ...sceneFormatNotes(file, { stacked, previous: previousFile, picture: picked.picture })); // and the new Scene's (PF1 on)
   const shownNotes = accepts.fold(notes);
@@ -257,7 +257,7 @@ async function checkOne(path) {
   // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
   // two entries claim. A group's `replaces` the same (07 groups[].replaces).
   // A table whose rows the app can't all show (T9), by pack and table id; a place's unknown `exploration` (SB1).
-  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...classMarkErrors(entries), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file), ...explorationErrors(file), ...entrySizeErrors(entries)]);
+  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...betweenAdventuresFindings(file).errors, ...classMarkErrors(entries), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file), ...explorationErrors(file), ...entrySizeErrors(entries)]);
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   accepts.errors(problems);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);
