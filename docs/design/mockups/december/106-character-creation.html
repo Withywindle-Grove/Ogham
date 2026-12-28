@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 106, character creation in the standard look. Drawn and approved by Francis 2026-12-28.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on page 103. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .phone img { width:375px; }
+  .clip img { width:600px; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+<h1>Page 106: character creation in the standard look</h1>
+<div class="note"><p><b>Approved 2026-12-28.</b> Francis approved 106-1 to 106-6b, each on a card. Claude approved the phone and the states S1 to S4. Rulings: <code>docs/design/rulings/character-creation-2026-12-28.md</code>.</p>
+<p><b>Why.</b> Francis, 28 Dec 2026: "Character creation needs to be updated to our current common design standards".</p>
+<p><b>How it was drawn.</b> The running app on the branch <code>shared-parts</code>, with an invented world, and a style laid over it. The shared parts (page 105) are the app's own.</p>
+<p><b>On each step.</b> Raised tiles with no edge. A picked tile has the wash and one even edge. Info icons are ink. Back is the arrow and the word. "Help me choose" has its own width. Field names are small names, and group names are section headings. A tablet has two columns; it has one while an entry is open beside them.</p>
+<p><b>What stays.</b> The Pick button of each row (ct-1, cs-3). The foot: what is left on its own line, then Decide later, Back and Next on one line (G-208, ct3-5). A pick on Kindred or Class moves on at once, with Undo (ct-1).</p></div>
+
+<h2>106-1 · Class, and each step where you pick from a list</h2>
+<div class="note"><p><b>Approved by Francis</b>, 2026-12-28, 20:52 UTC. Method, Kindred, Class, Patron, First spells, Languages, Weapon skills and Backgrounds take this page.</p><ul><li><b>Goes:</b> nothing.</li><li><b>Moves, on a tablet:</b> "Step N" to the right end of the scores line; "Help me choose" to the right end of the step's own line. A phone keeps both places.</li><li>The row keeps its Pick button, and a tap on its words opens the entry (ct-1, cs-3). A tap on the whole tile picks in a pop-up only (std-16).</li></ul></div>
+<div class="row" data-frame="106-1"><div class="frame half"><p class="cap">106-1 · tablet 1180 · light</p><img src="png/106-1-1180-light.png" alt="Class, and each step where you pick from a list, tablet, light"></div><div class="frame half"><p class="cap">106-1 · tablet 1180 · dark</p><img src="png/106-1-1180-dark.png" alt="Class, and each step where you pick from a list, tablet, dark"></div><div class="frame phone"><p class="cap">106-1 · phone 375 · light</p><img src="png/106-1-375-light.png" alt="Class, and each step where you pick from a list, phone, light"></div></div>
+
+<h2>106-2a · Scores</h2>
+<div class="note"><p><b>Approved by Francis</b>, 2026-12-28, 20:55 UTC. Three scores in a row, twice, on a tablet and on a phone (ct3-2).</p><ul><li><b>Goes:</b> nothing. The prime score loses its dark edge and the box round "Prime"; the word and its +1 stay.</li></ul></div>
+<div class="row" data-frame="106-2a"><div class="frame half"><p class="cap">106-2a · tablet 1180 · light</p><img src="png/106-2a-1180-light.png" alt="Scores, tablet, light"></div><div class="frame half"><p class="cap">106-2a · tablet 1180 · dark</p><img src="png/106-2a-1180-dark.png" alt="Scores, tablet, dark"></div><div class="frame phone"><p class="cap">106-2a · phone 375 · light</p><img src="png/106-2a-375-light.png" alt="Scores, phone, light"></div></div>
+
+<h2>106-2b · Adjust scores</h2>
+<div class="note"><p><b>Approved by Francis</b>, 2026-12-28, 20:55 UTC. The same tiles. The experience table loses its box.</p><ul><li><b>Goes:</b> nothing.</li><li>A score with no trade stands on a white patch today (<code>.stepper__value</code> without its pill). The build mends it.</li></ul></div>
+<div class="row" data-frame="106-2b"><div class="frame half"><p class="cap">106-2b · tablet 1180 · light</p><img src="png/106-2b-1180-light.png" alt="Adjust scores, tablet, light"></div><div class="frame half"><p class="cap">106-2b · tablet 1180 · dark</p><img src="png/106-2b-1180-dark.png" alt="Adjust scores, tablet, dark"></div><div class="frame phone"><p class="cap">106-2b · phone 375 · light</p><img src="png/106-2b-375-light.png" alt="Adjust scores, phone, light"></div></div>
+
+<h2>106-3 · Who they are</h2>
+<div class="note"><p><b>Approved by Francis</b>, 2026-12-28, 20:59 UTC. The fields come from the pack and the campaign. "Motto" is an invented field.</p><ul><li><b>Goes:</b> the heading "Who they are" inside the step (only where a group of fields has the step's own name; the other group names stay); the word "(optional)" after "Add a portrait".</li><li><b>Moves:</b> the portrait, to beside "Roll for a name"; hit points, to the right of the starting level; the backstory, to the right of the first own field.</li><li>Three choices of alignment stand three in a row; two, four or more stand in two columns.</li><li>The backstory's box is 88 px high in place of about 118 px.</li></ul></div>
+<div class="row" data-frame="106-3"><div class="frame half"><p class="cap">106-3 · tablet 1180 · light</p><img src="png/106-3-1180-light.png" alt="Who they are, tablet, light"></div><div class="frame half"><p class="cap">106-3 · tablet 1180 · dark</p><img src="png/106-3-1180-dark.png" alt="Who they are, tablet, dark"></div><div class="frame phone"><p class="cap">106-3 · phone 375 · light</p><img src="png/106-3-375-light.png" alt="Who they are, phone, light"></div></div>
+
+<h2>106-4a · Gear</h2>
+<div class="note"><p><b>Approved by Francis</b>, 2026-12-28, 21:07 UTC. The load stands beside the starting coin.</p><ul><li><b>Goes:</b> nothing.</li><li><b>Moves:</b> the load, "Undo last" and "Last taken", from under the choices to a tile right of the starting coin (a phone: under the coin).</li><li>The heading "Starting coin" becomes the tile's small name. The tile "Load" gets a small name: a new word on the screen.</li><li>Odds and ends, Trinket and The shop stand three in a row. Two kits or more stand in two columns.</li></ul></div>
+<div class="row" data-frame="106-4a"><div class="frame half"><p class="cap">106-4a · tablet 1180 · light</p><img src="png/106-4a-1180-light.png" alt="Gear, tablet, light"></div><div class="frame half"><p class="cap">106-4a · tablet 1180 · dark</p><img src="png/106-4a-1180-dark.png" alt="Gear, tablet, dark"></div><div class="frame phone"><p class="cap">106-4a · phone 375 · light</p><img src="png/106-4a-375-light.png" alt="Gear, phone, light"></div></div>
+
+<h2>106-4b · The shop</h2>
+<div class="note"><p><b>Approved by Francis</b>, 2026-12-28, 21:17 UTC. Two coins and the price are the button. Francis, 21:09 UTC: "cost should be in the button with coins next to it instead of "buy"".</p><ul><li><b>Goes:</b> the word "Buy" and the price under a row; the link back to the campaign; the Log's button (no other step has them).</li><li><b>Comes:</b> the ⋯ menu of the steps, with Your characters, Setting rules and Save and leave.</li><li><b>Moves:</b> "gp to spend" to the right of the search. "‹ Gear" becomes "Back". The groups stand in two columns.</li><li>All the buttons have one width. The spoken name stays "Buy &lt;thing&gt;, &lt;price&gt;". The row is one part, <code>StockRow</code>; the town's market uses it too.</li></ul></div>
+<div class="row" data-frame="106-4b"><div class="frame half"><p class="cap">106-4b · tablet 1180 · light</p><img src="png/106-4b-1180-light.png" alt="The shop, tablet, light"></div><div class="frame half"><p class="cap">106-4b · tablet 1180 · dark</p><img src="png/106-4b-1180-dark.png" alt="The shop, tablet, dark"></div><div class="frame phone"><p class="cap">106-4b · phone 375 · light</p><img src="png/106-4b-375-light.png" alt="The shop, phone, light"></div></div>
+
+<h2>106-4c · Details</h2>
+<div class="note"><p><b>Approved by Francis</b>, 2026-12-28, 21:18 UTC. Age, height and weight stand three in a row.</p><ul><li><b>Goes:</b> the die alone beside the info icon under Body; the second roll line above the last table, where that table's own tile already says its die.</li><li><b>Moves:</b> the info icon, to beside "Body".</li></ul></div>
+<div class="row" data-frame="106-4c"><div class="frame half"><p class="cap">106-4c · tablet 1180 · light</p><img src="png/106-4c-1180-light.png" alt="Details, tablet, light"></div><div class="frame half"><p class="cap">106-4c · tablet 1180 · dark</p><img src="png/106-4c-1180-dark.png" alt="Details, tablet, dark"></div><div class="frame phone"><p class="cap">106-4c · phone 375 · light</p><img src="png/106-4c-375-light.png" alt="Details, phone, light"></div></div>
+
+<h2>106-5 · The review</h2>
+<div class="note"><p><b>Approved by Francis</b>, 2026-12-28, 21:21 UTC. One page for the player and for the GM. Only the words of the foot differ ("Send to the GM", "Add to the party").</p><ul><li><b>Goes:</b> "From your class" under each spell: the spells of one source stand in one line, with the source once under it (a spell put off keeps its reason); the commas between the language buttons.</li><li><b>Moves:</b> the tiles stand in two columns on a tablet, in the order of the steps, the left column first. Each Change stays.</li></ul></div>
+<div class="row" data-frame="106-5"><div class="frame half"><p class="cap">106-5 · tablet 1180 · light</p><img src="png/106-5-1180-light.png" alt="The review, tablet, light"></div><div class="frame half"><p class="cap">106-5 · tablet 1180 · dark</p><img src="png/106-5-1180-dark.png" alt="The review, tablet, dark"></div><div class="frame phone"><p class="cap">106-5 · phone 375 · light</p><img src="png/106-5-375-light.png" alt="The review, phone, light"></div></div>
+
+<h2>106-6a · Freeform, like the printed character sheet</h2>
+<div class="note"><p><b>Approved by Francis</b>, 2026-12-28, 21:25 UTC. Francis, 21:22 UTC: "Make the free form page look like the setting character sheet". The sheet here is the invented one of page 101 (101-1).</p><ul><li><b>The rule:</b> the groups, their order and what stands side by side come from the setting's printed sheet (the pack's <code>printed.boxes</code>). The look is the app's own: raised tiles, our type. A line to write on for words; a box with its name under it for a number.</li><li><b>Which boxes show:</b> only those that the page asks for: name, kindred, class, scores, hit points, level, and the campaign's own fields. A box that the app works out, or that play fills, is left out. A field with no box stands last, under "Not on the sheet"; then the backstory, if the sheet has no place for it.</li><li><b>A setting with no printed sheet</b> takes the same look, with the groups of its sheet layout and without the heading "Not on the sheet" (Claude's reading).</li><li><b>Goes:</b> the line "New character in …", the Log's button, the link to the campaign, "(optional)" after the portrait, and the group headings of the layout.</li><li><b>Comes:</b> Kindred and Class, picked from the pack's lists, as docs/05 (Freeform) says.</li></ul></div>
+<div class="row" data-frame="106-6a"><div class="frame half"><p class="cap">106-6a · tablet 1180 · light</p><img src="png/106-6a-1180-light.png" alt="Freeform, like the printed character sheet, tablet, light"></div><div class="frame half"><p class="cap">106-6a · tablet 1180 · dark</p><img src="png/106-6a-1180-dark.png" alt="Freeform, like the printed character sheet, tablet, dark"></div><div class="frame phone"><p class="cap">106-6a · phone 375 · light</p><img src="png/106-6a-375-light.png" alt="Freeform, like the printed character sheet, phone, light"></div></div>
+
+<h2>106-6b · The first page</h2>
+<div class="note"><p><b>Approved by Francis</b>, 2026-12-28, 21:26 UTC. Guided or Freeform.</p><ul><li><b>Goes:</b> the line "New character in &lt;campaign&gt;", which repeats the title; the Log's button; the link to the campaign; the underlined Back at the foot. Back stands at the top left.</li><li><b>Moves:</b> the title's question becomes the line under the title.</li></ul></div>
+<div class="row" data-frame="106-6b"><div class="frame half"><p class="cap">106-6b · tablet 1180 · light</p><img src="png/106-6b-1180-light.png" alt="The first page, tablet, light"></div><div class="frame half"><p class="cap">106-6b · tablet 1180 · dark</p><img src="png/106-6b-1180-dark.png" alt="The first page, tablet, dark"></div><div class="frame phone"><p class="cap">106-6b · phone 375 · light</p><img src="png/106-6b-375-light.png" alt="The first page, phone, light"></div></div>
+
+<h2>106-S1 · State: Help me choose, open</h2>
+<div class="note"><p><b>Approved by Claude</b>, 2026-12-28: a state of an approved page, with its parts. Francis sees it in the built screen.</p><ul><li>The help stands in one tile under the step's own line, on the same page.</li></ul></div>
+<div class="row" data-frame="106-S1"><div class="frame half"><p class="cap">106-S1 · tablet 1180 · light</p><img src="png/106-S1-1180-light.png" alt="State: Help me choose, open, tablet, light"></div><div class="frame phone"><p class="cap">106-S1 · phone 375 · light</p><img src="png/106-S1-375-light.png" alt="State: Help me choose, open, phone, light"></div></div>
+
+<h2>106-S2 · State: Next before a pick</h2>
+<div class="note"><p><b>Approved by Claude</b>, 2026-12-28: a state of an approved page, with its parts. Francis sees it in the built screen.</p><ul><li>The words say the step's own word ("kindred", not "race"). No warning stands there before a tap on Next.</li></ul></div>
+<div class="row" data-frame="106-S2"><div class="frame half"><p class="cap">106-S2 · tablet 1180 · light</p><img src="png/106-S2-1180-light.png" alt="State: Next before a pick, tablet, light"></div><div class="frame phone"><p class="cap">106-S2 · phone 375 · light</p><img src="png/106-S2-375-light.png" alt="State: Next before a pick, phone, light"></div></div>
+
+<h2>106-S3 · State: "Other" open, and Literacy</h2>
+<div class="note"><p><b>Approved by Claude</b>, 2026-12-28: a state of an approved page, with its parts. Francis sees it in the built screen. Languages, Weapon skills and Backgrounds.</p><ul><li>"Other" is a raised tile with a round +, in place of the dashed box. Literacy is a tile. A group's heading takes the whole row.</li></ul></div>
+<div class="row" data-frame="106-S3"><div class="frame half"><p class="cap">106-S3 · tablet 1180 · light</p><img src="png/106-S3-1180-light.png" alt="State: &quot;Other&quot; open, and Literacy, tablet, light"></div><div class="frame phone"><p class="cap">106-S3 · phone 375 · light</p><img src="png/106-S3-375-light.png" alt="State: &quot;Other&quot; open, and Literacy, phone, light"></div></div>
+
+<h2>106-S4 · State: the review with Derived values open</h2>
+<div class="note"><p><b>Approved by Claude</b>, 2026-12-28: a state of an approved page, with its parts. Francis sees it in the built screen.</p><ul><li>The figures inside the tile have no box of their own: no box stands in a tile.</li></ul></div>
+<div class="row" data-frame="106-S4"><div class="frame half"><p class="cap">106-S4 · tablet 1180 · light</p><img src="png/106-S4-1180-light.png" alt="State: the review with Derived values open, tablet, light"></div><div class="frame half"><p class="cap">106-S4 · tablet 1180 · dark</p><img src="png/106-S4-1180-dark.png" alt="State: the review with Derived values open, tablet, dark"></div><div class="frame phone"><p class="cap">106-S4 · phone 375 · light</p><img src="png/106-S4-375-light.png" alt="State: the review with Derived values open, phone, light"></div></div>
+
+<h2>Not drawn: they keep their words and controls, in the parts of this page</h2>
+<div class="note"><ul>
+<li><b>Each step:</b> the fold "needs the GM's approval", a closed choice, offline, a step opened from the review.</li>
+<li><b>Scores:</b> a weak roll, a score under the floor, a capped score, the line of scores kept as rolled.</li>
+<li><b>Who they are:</b> a portrait added, the weak hit point roll, closed alignments, a field filled from a table, a save that failed.</li>
+<li><b>Gear:</b> "Yours already" with its folds, the things bought with "Put back", a kit that needs approval, coin out of range, over the coin, no coin roll, no load rule, "Your picks add".</li>
+<li><b>Review:</b> the To finish box, a tile with a warning, "Given" folded, a send that failed, Start over?.</li>
+<li><b>Freeform:</b> a long list of alignments, a field from a table, an error on a line, "Sending…", no pack.</li>
+<li><b>First page:</b> an open draft (continue it, or start another).</li>
+</ul><p>The builder shows each of these in the ticket's pictures. One that needs a new part or a new place comes back to the designer.</p></div>
+
+<h2>Audit (impeccable audit, by Claude)</h2>
+<div class="note"><ol>
+<li>Every drawing at 1180 px and 375 px: nothing runs over the side.</li>
+<li>The phone, light, measured by script: no cut word, no type under 14 px.</li>
+<li><b>Found:</b> Back at the top is 36 px wide. The build gives it 44 px or more.</li>
+<li><b>Found:</b> in Derived values, three names to tap are 29 to 42 px wide. The build gives each a 44 px target.</li>
+<li><b>Not measured:</b> contrast (the drawings use tokens only), the phone in dark, and names of 60 letters or more. The build's layout checks hold these.</li>
+</ol>
+<p><b>Phone frames approved by Claude</b> on 2026-12-28, with the two findings to mend in the build.</p></div>
+</body>
+</html>
