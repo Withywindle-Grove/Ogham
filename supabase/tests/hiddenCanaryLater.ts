@@ -6,6 +6,7 @@
 // what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
 // And 79 and 80, the town's (#2243): two places in the market, one hidden, with the key of its map open.
 // And 81 and 82 (#2244): two paragraphs of the market's own text, one open.
+// And 83 and 84, a town's shop (#2257): a merchant's closed make, and an item the GM added to it.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -34,6 +35,7 @@ import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { addShopItem, loadOpenShop, merchantShop, showShopMake } from '../../src/modules/requests/townShops.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { CISTERN_DOOR, HALL_AND_STORE, SIZE, STORE_DOOR, WALLS } from '../../src/testing/scenarios/gullTower.ts';
 import type { SceneRun, SceneSecret, SceneTools } from './hiddenCanaryScene.ts';
@@ -101,6 +103,9 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   80: { what: 'the place beside it that the key names (#2243)', told: ['A', 'B'], tells: 'function town_names_for_players', by: ['function town_names_for_players'], gm: 'table library_entries, column data' },
   81: { what: "a shut paragraph of a town, with its row's id, beside an open one (#2244)", told: [], gm: 'table library_entries, column data' },
   82: { what: "the town's open paragraph beside it (#2244)", told: ['A', 'B'], tells: 'function scene_place_rows', gm: 'table place_row_shows, column words' },
+  // What a town's shop holds (#2257).
+  83: { what: "a make of an open merchant whose eye the GM has not opened (#2257)", told: [], gm: 'function town_shop_for_gm' },
+  84: { what: "an item the GM wrote into that make (#2257)", told: [], gm: 'table town_shop_marks, column value' },
 };
 
 /**
@@ -295,6 +300,7 @@ function laterPack(updated: boolean) {
           ? [
               { id: `cn-${idMark(79)}`, name: `The ${mark(79)} cellar`, type: 'location', parentId: 'cn-market', key: `9${idMark(79)}`, hidden: true, offers: 'shop' },
               { id: 'cn-jetty', name: `The ${mark(80)} jetty`, type: 'location', parentId: 'cn-market', key: '2' },
+              { id: 'cn-stall', name: 'The tool stall', type: 'location', parentId: 'cn-market', offers: 'shop' },
             ]
           : []),
         { id: 'cn-tower', name: 'The Heron Tower', type: 'area' },
@@ -309,6 +315,8 @@ function laterPack(updated: boolean) {
         { id: 'cn-gate', from: 'cn-mere', to: 'cn-hall', type: 'path', toSquare: { x: 0, y: 0 }, travel: travel('Gate') },
         { id: `cn-guess-${idMark(52)}`, from: 'cn-hall', to: 'cn-store', type: 'secret', hidden: true, travel: travel('Behind a panel') },
       ],
+      // The merchant of a stall in the market (#2257).
+      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(83)}` }] }] }] } : {}),
     }),
   );
   if (!read.ok) throw new Error(read.message);
@@ -385,6 +393,16 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   };
   await eye(SMITHY, false);
   expect(await eye(INN, true), 'the first place opens the town').toBe(true);
+  // The stall's merchant: the stall open to players, one make open and one closed, and an item of the GM's own in the
+  // closed one (#2257).
+  run.shopTown = market;
+  await eye({ key: 'place:cn-stall', name: 'The tool stall', group: 'shop' }, true);
+  const forge = { campaignId, townId: market, shop: merchantShop('cn-forge'), trade: 'cn-tools' };
+  await gm(showShopMake, { ...forge, make: 'cn-plain', shown: true });
+  for (const shown of [true, false]) await gm(showShopMake, { ...forge, make: 'cn-odd', shown });
+  await gm(addShopItem, { ...forge, make: 'cn-odd', add: { made: { name: `Bell ${mark(84)}` } } });
+  const counter = await loadOpenShop(world.playerA.db as unknown as typeof db, { campaignId, group: 1, key: 'place:cn-stall' });
+  expect(counter?.shop?.trades[0]?.makes.map((make) => make.id), 'a player reads the open counter, so the sweep asks of a full one').toEqual(['cn-plain']);
   await gm(showTownKey, { campaignId, place: (await loadGroupPlaces(db, campaignId, expedition))!.get(1)!.place!, shown: true });
   // One paragraph of the town's own text opened, for everyone (#2244); the other stays shut.
   await gm(showBookRow, { campaignId, placeId: market, group: 1, rowId: 'cn-planks' });

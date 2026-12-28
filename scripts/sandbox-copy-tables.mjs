@@ -98,6 +98,8 @@ export const COPY_TABLES = [
   'reminders',
   'table_pins',
   'shop_stock',
+  // #2257: what the GM set at a town's shops, after the places they are in.
+  'town_shop_marks',
   'hook_sends',
   // M7 of the Scene build (#1658): the place each hook or rumour was given at.
   'hook_send_places',

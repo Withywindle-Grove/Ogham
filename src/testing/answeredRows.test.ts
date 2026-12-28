@@ -21,6 +21,7 @@ import { SCENE_VOTE_ROW_CASES } from './answeredRows/sceneVotes.ts';
 import { CHARACTER_SWITCH_ROW_CASES } from './answeredRows/characterSwitches.ts';
 import { SENT_HOOK_ROW_CASES } from './answeredRows/sentHooks.ts';
 import { PICTURE_ROW_CASES } from './answeredRows/pictures.ts';
+import { TOWN_SHOP_ROW_CASES } from './answeredRows/townShops.ts';
 import { rowWorld, type RowCase } from './answeredRows.ts';
 
 const CASES: RowCase[] = [
@@ -29,6 +30,7 @@ const CASES: RowCase[] = [
   ...CHARACTER_SWITCH_ROW_CASES,
   ...SENT_HOOK_ROW_CASES,
   ...PICTURE_ROW_CASES,
+  ...TOWN_SHOP_ROW_CASES,
   ...PLAYER_MARK_ROW_CASES,
   ...INVENTORY_ROW_CASES,
   ...CLOCK_AND_SESSION_ROW_CASES,

@@ -7165,6 +7165,76 @@ export type Database = {
           },
         ]
       }
+      town_shop_marks: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          item: string
+          make: string
+          shop: string
+          town_id: string
+          trade: string
+          undone: boolean
+          updated_at: string
+          value: Json | null
+          what: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          item?: string
+          make?: string
+          shop: string
+          town_id: string
+          trade?: string
+          undone?: boolean
+          updated_at?: string
+          value?: Json | null
+          what: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          item?: string
+          make?: string
+          shop?: string
+          town_id?: string
+          trade?: string
+          undone?: boolean
+          updated_at?: string
+          value?: Json | null
+          what?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "town_shop_marks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_shop_marks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_shop_marks_town_id_fkey"
+            columns: ["town_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trainings: {
         Row: {
           actor_id: string
@@ -8180,6 +8250,38 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      add_to_town_shop: {
+        Args: {
+          campaign: string
+          item?: string
+          made?: Json
+          make?: string
+          shop: string
+          town: string
+          trade: string
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          item: string
+          make: string
+          shop: string
+          town_id: string
+          trade: string
+          undone: boolean
+          updated_at: string
+          value: Json | null
+          what: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "town_shop_marks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       destroy_treasure: {
         Args: {
           campaign: string
@@ -8597,6 +8699,39 @@ export type Database = {
       go_on_timer: { Args: { campaign: string }; Returns: undefined }
       pause_scene_vote: { Args: { vote: string }; Returns: undefined }
       pause_timer: { Args: { campaign: string }; Returns: undefined }
+      set_in_town_shop: {
+        Args: {
+          campaign: string
+          item?: string
+          make?: string
+          shop: string
+          town: string
+          trade?: string
+          value: Json
+          what: string
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          item: string
+          make: string
+          shop: string
+          town_id: string
+          trade: string
+          undone: boolean
+          updated_at: string
+          value: Json | null
+          what: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "town_shop_marks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_vote_minutes: {
         Args: { campaign: string; minutes: number }
         Returns: undefined
@@ -8633,6 +8768,19 @@ export type Database = {
           group_number: number
           way: string
         }[]
+      }
+      town_shop_for_gm: {
+        Args: { campaign: string; shop: string; town: string }
+        Returns: Json
+      }
+      town_shop_for_players: {
+        Args: {
+          as_player?: string
+          campaign: string
+          entry_key: string
+          group_no: number
+        }
+        Returns: Json
       }
       visited_place_names: {
         Args: { as_player?: string; campaign: string }
