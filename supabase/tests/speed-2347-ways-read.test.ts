@@ -72,9 +72,11 @@ describe.each(['dungeon', 'wilderness'] as const)('#2347:the ways on of a split 
   const places: Record<string, string> = {};
   const routes = new Map<string, string>();
 
-  /** The ways one reader is sent, as "group:route", in the order sent. */
+  /** The ways one reader is sent, as "group:route", sorted by those words; checks first that they came by group, then route. */
   const sent = async (person: Person, asPlayer?: Person) => {
     const rows = must(await person.db.rpc('campaign_ways_on', { campaign, ...(asPlayer ? { as_player: asPlayer.id } : {}) })) as { group_number: number; route_id: string }[];
+    const inOrder = [...rows].sort((a, b) => a.group_number - b.group_number || (a.route_id < b.route_id ? -1 : 1));
+    expect(rows.map((r) => r.route_id), 'the order sent').toEqual(inOrder.map((r) => r.route_id));
     return rows.map((r) => `${r.group_number}:${routes.get(r.route_id)}`).sort();
   };
   const everyReader = async () => ({
