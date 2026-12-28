@@ -97,6 +97,7 @@ function Host({ standing, read }: { standing: Standing; read: AtHandRead | null 
     chain: [],
     read,
     packs: { card: 'pack-fen', party: 'pack-fen' },
+    linked: { places: [], shown: null, onPlace: () => undefined },
     cardData: {},
     hoards: { hoardNamed: (name) => (name === 'The sunken chest' ? openHoard : null), itemNamed: (id) => (id === 'reed-flute' ? openItem : null) },
     person: { open: openPerson, close: () => undefined } as never,
