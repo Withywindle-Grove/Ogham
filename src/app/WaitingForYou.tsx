@@ -173,20 +173,23 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
   const logVersion = useLogVersion();
   // logVersion: an undo from the log reloads the list.
   const load = useCallback(async () => {
-    const [inventory, carriers] = await Promise.all([inventoryNow(db, campaign.id), loadCarriers(db, campaign.id)]);
-    if (!inventory || !carriers) return null;
-    return inventory.lines
-      .filter((l) => l.approval === 'pending')
-      .flatMap((line) => {
-        const carrier = carriers.find((c) => (c.actorId ? c.actorId === line.actorId : c.locationId === line.locationId));
-        return carrier ? [{ line, carrier }] : [];
-      });
+    const inventory = await inventoryNow(db, campaign.id);
+    if (!inventory) return null;
+    const pending = inventory.lines.filter((l) => l.approval === 'pending');
+    // Who carries them is read only while one waits (#2304).
+    const carriers = pending.length > 0 ? await loadCarriers(db, campaign.id) : [];
+    if (!carriers) return null;
+    return pending.flatMap((line) => {
+      const carrier = carriers.find((c) => (c.actorId ? c.actorId === line.actorId : c.locationId === line.locationId));
+      return carrier ? [{ line, carrier }] : [];
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, campaign.id, logVersion]);
 
   const loadBases = useCallback(async () => {
-    const [inventory, carriers] = await Promise.all([inventoryNow(db, campaign.id), loadCarriers(db, campaign.id)]);
-    const list = (inventory?.lines ?? []).filter(waitingForBase).flatMap((line) => {
+    const unbased = ((await inventoryNow(db, campaign.id))?.lines ?? []).filter(waitingForBase);
+    const carriers = unbased.length > 0 ? await loadCarriers(db, campaign.id) : [];
+    const list = unbased.flatMap((line) => {
       const carrier = (carriers ?? []).find((c) => c.actorId === line.actorId);
       const choices = baseArmourChoices(line.details.armour);
       return carrier && choices ? [{ line, carrier, choices }] : [];

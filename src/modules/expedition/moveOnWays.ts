@@ -15,7 +15,7 @@ import { toSeconds, type TimeUnits } from './clock.ts';
 import { leftLandingsOf, loadLeftPlaces } from './leftLandings.ts';
 import { loadGroupsInPlay } from './groupPlay.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
-import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
+import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type LocationsAtHand, type RuleSwitch } from './placeRules.ts';
 import { packHidesWay } from './packWays.ts';
 import { waysInPlay } from './placesInPlay.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
@@ -210,10 +210,11 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
  * place's pack, and each far end's name, number, campaign place and whether it was shown. Null when the party is at
  * no pack place, or when something can't be read. `asked`: the row of the route a waiting ask names, there though it is
  * switched off: until `campaign_ways_on` leaves such a way out too, the caller can ask for it (#2086).
+ * `atHand`: a pack's places the device holds, which the chains are read from (#2314).
  */
-export async function loadMoveOn(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom, asked?: string): Promise<MoveOnRead | null> {
+export async function loadMoveOn(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom, asked?: string, atHand?: (packId: string) => LocationsAtHand | null): Promise<MoveOnRead | null> {
   const start = await moveOnStart(db, campaignId, expeditionId, from);
-  return start && readWaysOn(db, campaignId, start, from, asked);
+  return start && readWaysOn(db, campaignId, start, from, asked, atHand);
 }
 
 /**
@@ -228,9 +229,10 @@ export async function hasWayOn(db: Db, campaignId: string, { packId, entryId, pl
 }
 
 /** `loadMoveOn`'s read for a party known to stand at a pack's place (`start`). */
-async function readWaysOn(db: Db, campaignId: string, { visits, herePlace }: NonNullable<Awaited<ReturnType<typeof moveOnStart>>>, from?: MoveOnFrom, asked?: string): Promise<MoveOnRead | null> {
+async function readWaysOn(db: Db, campaignId: string, { visits, herePlace }: NonNullable<Awaited<ReturnType<typeof moveOnStart>>>, from?: MoveOnFrom, asked?: string, atHand?: (packId: string) => LocationsAtHand | null): Promise<MoveOnRead | null> {
   const packId = String(herePlace.data.pack_id);
   const herePlaceId = String(herePlace.data.id);
+  const held = atHand?.(packId) ?? null;
   // The groups whose current place is this one (each group's newest visit not moved on).
   const groupsHere = new Set<number>();
   const seenGroups = new Set<number>();
@@ -249,7 +251,7 @@ async function readWaysOn(db: Db, campaignId: string, { visits, herePlace }: Non
   // FB-3 (#1369): every read that needs nothing read before it is sent now, beside the first ones, and waited for only
   // where its answer is used: the GM's switches and the chain of the party's place (read from
   // the id the place was made with, which the chain follows to the entry that replaced it, as below).
-  const early = Promise.all([loadRuleSwitches(db, campaignId), loadPlaceChain(db, packId, madeAs, oldIdsReads)]);
+  const early = Promise.all([loadRuleSwitches(db, campaignId), loadPlaceChain(db, packId, madeAs, oldIdsReads, held)]);
   // A load that stops early leaves them unwaited: never an unhandled failure.
   early.catch(() => undefined);
   const routeRead = readEntries(db, { packIds: [packId], kinds: ['route'], hidden: true }).then(rowsOf);
@@ -291,7 +293,7 @@ async function readWaysOn(db: Db, campaignId: string, { visits, herePlace }: Non
   // The keys and the chains of the places the ways pass and lead to need only the ways: sent now, beside the far ends' reads.
   const throughIds = [...new Set(ways.flatMap((w) => (w.barrier?.through ? [w.barrier.through] : [])))];
   const chainIds = [...throughIds, ...farIds];
-  const late = Promise.all([loadKeysHeld(db, campaignId, packId, keyIds, groupsHere.size > 0 ? groupsHere : undefined), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
+  const late = Promise.all([loadKeysHeld(db, campaignId, packId, keyIds, groupsHere.size > 0 ? groupsHere : undefined), ...chainIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads, held))]);
   late.catch(() => undefined);
 
   const farEnds = new Map<string, FarEnd>();

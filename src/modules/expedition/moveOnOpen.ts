@@ -6,6 +6,7 @@ import type { Db } from '../../core/supabase.ts';
 import { readablePart } from '../library/entryRead.ts';
 import { loadMoveOn, type MoveOnRead } from './moveOnWays.ts';
 import type { PackPlaceEntry } from './placeFromPack.ts';
+import type { LocationsAtHand } from './placeRules.ts';
 import { moveOnStart, wayStatesOf, type MoveOnFrom, type WayStates } from './wayStates.ts';
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((x) => b.has(x));
@@ -21,12 +22,13 @@ const startKey = (start: Start) => {
  * ST3c), so the ways' reads start at once, while the same rows are read afresh beside them; the read from the slice is
  * kept only where the fresh rows match it, and read again from them where they don't (a slice not yet answered after
  * a change). So it answers as `loadMoveOn` without `from` does, two round trips sooner when the slice is current.
- * Without `from`, it is `loadMoveOn`.
+ * Without `from`, it is `loadMoveOn`. `atHand` is `loadMoveOn`'s.
  */
-export async function loadMoveOnChecked(db: Db, campaignId: string, expeditionId: string, from: MoveOnFrom | null): Promise<MoveOnRead | null> {
-  if (!from) return loadMoveOn(db, campaignId, expeditionId);
+export async function loadMoveOnChecked(db: Db, campaignId: string, expeditionId: string, from: MoveOnFrom | null, atHand?: (packId: string) => LocationsAtHand | null): Promise<MoveOnRead | null> {
+  const fromFresh = () => loadMoveOn(db, campaignId, expeditionId, undefined, undefined, atHand);
+  if (!from) return fromFresh();
   const [guess, fresh, freshStates, sliceStart] = await Promise.all([
-    loadMoveOn(db, campaignId, expeditionId, from),
+    loadMoveOn(db, campaignId, expeditionId, from, undefined, atHand),
     moveOnStart(db, campaignId, expeditionId),
     db.from('way_states').select('route_entry_id, state, pack_id').eq('campaign_id', campaignId).eq('undone', false),
     moveOnStart(db, campaignId, expeditionId, from),
@@ -35,7 +37,7 @@ export async function loadMoveOnChecked(db: Db, campaignId: string, expeditionId
   const packId = String(fresh.herePlace.data.pack_id);
   const statesOf = (rows: readonly Record<string, unknown>[]) => wayStatesOf(rows.filter((w) => w.pack_id === packId), []);
   const same = guess !== null && sliceStart !== null && !freshStates.error && startKey(fresh) === startKey(sliceStart) && sameStates(statesOf(freshStates.data ?? []), statesOf(from.wayStates));
-  return same ? guess : loadMoveOn(db, campaignId, expeditionId);
+  return same ? guess : fromFresh();
 }
 
 /**

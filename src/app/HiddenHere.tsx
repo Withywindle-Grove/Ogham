@@ -4,12 +4,13 @@
 // its chance and die where the pack gives one and the app's bare eye (ds-2: closed, hidden from the players; open,
 // shown), then who searched here on which turn. No Found or Nothing buttons: the GM tells the find in the story.
 //   * A route's eye runs DT-A's `way.reveal` (the GM's, logged); its toast's Undo hides it again. Shown, the players'
-//     Move on gains the way (campaign_ways_on) and the GM's own Move on stops marking it hidden (moveOnWays.ts).
+//     Move on gains the way (campaign_ways_on) and the GM's own Move on stops marking it hidden (moveOnWays.ts). The
+//     eye turns at the tap, before the database answers (`useEyeTaps`; #2315).
 //   * A hazard's eye is the built piece eye (place.showPiece / place.hidePiece) on its look's piece for this visit; a
 //     hazard with no look has nothing to show, and its eye says so.
 // Opened by a small button (`HiddenHereButton`) on the GM's place page: always in a dungeon (#952), elsewhere only where
 // the pack hides a way or gives a hazard (`onlyWhereHidden`, #1669), so a way can be shown in every way of exploring.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { revealWay } from '../modules/expedition/dungeonTurn.ts';
@@ -22,6 +23,7 @@ import { EyeToggle, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
+import { useEyeTaps } from './eyeTaps.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
@@ -38,6 +40,9 @@ export type HiddenHereState =
       hazards: readonly HiddenHazard[];
       searched: readonly string[];
     };
+
+/** What is read of the place: its hazards as its book has them, without the pieces the page holds (`withPieces`). */
+type ReadHere = Omit<Extract<HiddenHereState, { kind: 'read' }>, 'hazards'> & { hazards: Parameters<typeof withPieces>[0]; appearances: Parameters<typeof withPieces>[1] };
 
 /**
  * The pop-up as drawn (82-3), but with no title and no place over it (#1745): words in, taps out. `counter` the party's place ("1. Gate hall"); `onRoute` and
@@ -163,11 +168,11 @@ export function GmHiddenHere({
   const show = useToast();
   const tip = useBlockedSheet();
   const { glow, glowClass } = useTapGlow();
+  const routeEyes = useEyeTaps(tip.explain);
   const logChanged = useLogChanged();
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<HiddenHereState>({ kind: 'reading' });
+  const [state, setState] = useState<Exclude<HiddenHereState, { kind: 'read' }> | ReadHere>({ kind: 'reading' });
   const [blocked, setBlocked] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const place = row.place;
   const pack = place?.pack ?? null;
 
@@ -186,21 +191,24 @@ export function GmHiddenHere({
 
   // Read on opening, and again after each change here (`tick`).
   const [tick, setTick] = useState(0);
+  // A read asked before a tap's own answer would show the eye as it was: only the newest read counts.
+  const reads = useRef(0);
   useEffect(() => {
     if (!open || !place || !pack) return;
-    let current = true;
+    const newest = reads;
+    const mine = ++newest.current;
     void loadHiddenHere(db, campaignId, { id: place.id, packId: pack.packId, entryId: pack.entryId }).then((found) => {
-      if (!current) return;
+      if (newest.current !== mine) return;
       setState(
         found
-          ? { kind: 'read', routes: found.routes, routeChance: searchChance(setting), hazards: withPieces(found.hazards, found.appearances, row.pieces), searched: searchedLines(found.searches, nameOf, stepAt) }
+          ? { kind: 'read', routes: found.routes, routeChance: searchChance(setting), hazards: found.hazards, appearances: found.appearances, searched: searchedLines(found.searches, nameOf, stepAt) }
           : { kind: 'failed' },
       );
     });
     return () => {
-      current = false;
+      newest.current++;
     };
-  }, [open, tick, db, campaignId, place, pack, setting, row.pieces, nameOf, stepAt]);
+  }, [open, tick, db, campaignId, place, pack, setting, nameOf, stepAt]);
 
   const changed = () => {
     onChanged();
@@ -208,40 +216,35 @@ export function GmHiddenHere({
     setTick((n) => n + 1);
   };
 
-  async function toggleRoute(route: HiddenRoute) {
-    if (!pack || busy) return;
-    setBusy(true);
-    const result = await runCommand(registry, db, user, revealWay, {
-      campaignId,
-      packId: pack.packId,
-      route: route.routeId,
-      label: route.label,
-      shown: !route.shown,
+  // On/off (page 92 part 2, nfg-7g, 92-6): no toast; the eye glows once, a second tap hides it; the log keeps the Undo.
+  function toggleRoute(route: HiddenRoute) {
+    if (!pack) return;
+    const send = (shown: boolean) => runCommand(registry, db, user, revealWay, { campaignId, packId: pack.packId, route: route.routeId, label: route.label, shown });
+    void routeEyes.tap(route.routeId, route.shown, send, (shown) => {
+      reads.current++;
+      setState((was) => (was.kind === 'read' ? { ...was, routes: was.routes.map((r) => (r.routeId === route.routeId ? { ...r, shown } : r)) } : was));
+      changed();
     });
-    setBusy(false);
-    changed();
-    if (!result.ok) return show({ text: result.message, error: true });
-    // On/off (page 92 part 2, nfg-7g, 92-6): no toast; the eye glows once, a second tap hides it; the log keeps the Undo.
-    glow(route.routeId);
   }
 
+  // It turns at the tap (`place.showPiece` is shown at once; #2315); taps go one after the other, so the last one stays.
   async function toggleHazard(hazard: HiddenHazard) {
     if (!hazard.piece) return setBlocked(hazard.key);
-    if (busy) return;
     setBlocked(null);
-    setBusy(true);
     const command = hazard.piece.shown ? hidePiece : showPiece;
     const result = await runCommand(registry, db, user, command, {
       campaignId,
       row,
       piece: { id: hazard.piece.id },
     });
-    setBusy(false);
-    changed();
+    onChanged();
     if (!result.ok) return show({ text: result.message, error: true });
     glow(hazard.key);
   }
 
+  // The hazards' eyes are their pieces' on this visit as the page holds them now.
+  const drawn: HiddenHereState =
+    state.kind === 'read' ? { ...state, routes: state.routes.map((r) => ({ ...r, shown: routeEyes.asked.get(r.routeId) ?? r.shown })), hazards: withPieces(state.hazards, state.appearances, row.pieces) } : state;
   if (onlyWhereHidden && !(hides?.key === packKey && hides.any)) return null;
   return (
     <>
@@ -255,7 +258,7 @@ export function GmHiddenHere({
         }}
       />
       {open && place && (
-        <HiddenHereSheet counter={place.name} state={state} blockedHazard={blocked} onRoute={(route) => void toggleRoute(route)} onHazard={(hazard) => void toggleHazard(hazard)} onClose={() => setOpen(false)} glowClass={glowClass} />
+        <HiddenHereSheet counter={place.name} state={drawn} blockedHazard={blocked} onRoute={toggleRoute} onHazard={(hazard) => void toggleHazard(hazard)} onClose={() => setOpen(false)} glowClass={(className, key) => glowClass(routeEyes.glowClass(className, key), key)} />
       )}
       {tip.sheet}
     </>

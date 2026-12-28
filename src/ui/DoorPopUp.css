@@ -15,9 +15,13 @@
   gap: var(--space-4);
 }
 
-/* The Button group's row (la-4), its buttons a step taller; one alone takes the whole width too (97-G101, Reveal). */
+/* The Button group's row (la-4), its buttons a step taller. */
 .door-pop__acts > .button-group > button {
-  flex: 1 1 auto;
   min-block-size: var(--tap-step);
   padding-inline: var(--space-2);
+}
+
+/* One alone (97-G101: Reveal, Unblock, Block) takes the row's width, where a lone button of a group keeps its own. */
+.door-pop__acts > .button-group > :only-child {
+  justify-self: stretch;
 }
