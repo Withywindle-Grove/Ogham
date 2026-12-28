@@ -19,7 +19,7 @@
 // mirrors: private.note_line_readable from 20261222122000_fix_1585_note_follows_line.sql
 // A trap's answer is told only to the group that was shown its row (#1668), caught by src/testing/scenarios/trapTold.scenario.ts.
 // mirrors: private.trap_revealed from 20261226021618_scene_2070_trap_answer_name.sql
-// mirrors: private.trap_row_shown from 20261226021559_m1b_1668_trap_told.sql
+// mirrors: private.trap_row_shown from 20270102000170_town_2244_eyes.sql
 // mirrors: private.keep_trap_row from 20261226021618_scene_2070_trap_answer_name.sql
 // mirrors: private.trap_answer_name from 20261226021642_scene_2045_no_room_numbers.sql
 // A spring's line waits for its row the same way (#1796), by a policy of its own: "events: a sprung trap waits for its row",
@@ -28,7 +28,7 @@
 // The lines of a message or a call to adventure taken back (audit row 87, #2032), newest text of the policy in
 // supabase/migrations/20261226000810_audit_87_taken_back_lines.sql, caught by src/testing/scenarios/takenBack.scenario.ts:
 // mirrors: private.taken_back_line_hidden from 20261226000810_audit_87_taken_back_lines.sql
-import { locationNow } from './bookRowShows.ts';
+import { locationNow, wasRightThere } from './bookRowShows.ts';
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
 type Row = Record<string, unknown>;
@@ -41,6 +41,7 @@ export interface EventReadTables extends StatusLineTables {
   check_results: Row[];
   places: Row[];
   group_places: Row[];
+  expeditions: Row[];
   place_pieces: Row[];
   piece_shows: Row[];
   trap_answer_rows: Row[];
@@ -95,17 +96,20 @@ export function keepTrapRow(tables: EventReadTables, result: Row): void {
   tables.trap_answer_rows.push({ check_result_id: result.id, campaign_id: result.campaign_id, row_id: trim(hazard.row), created_at: result.created_at });
 }
 
-/** Like private.trap_row_shown (#1668), for a member: the row has a show, neither undone nor an earlier group's, to a group they are in now. */
-const trapRowShown = (tables: TrapTables, place: Row, rowId: unknown, userId: string | null) =>
-  tables.place_row_shows.some(
+/**
+ * Like private.trap_row_shown (#1668), for a member: the row has a show, neither undone nor an earlier group's, to a group
+ * they are in now; or, in a town, to everyone (#2244), with a visit of such a group that counts at the place.
+ */
+const trapRowShown = (tables: TrapTables, place: Row, rowId: unknown, userId: string | null) => {
+  const groups = tables.actors
+    .filter((a) => a.campaign_id === place.campaign_id && a.owner_user_id === userId && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active')
+    .map((a) => Number(tables.party_group_members.find((m) => m.actor_id === a.id)?.group_number ?? 1));
+  return tables.place_row_shows.some(
     (s) =>
-      s.campaign_id === place.campaign_id && s.place_id === place.id && s.row_id === rowId && !s.undone && !s.replaced &&
-      tables.actors.some(
-        (a) =>
-          a.campaign_id === place.campaign_id && a.owner_user_id === userId && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active' &&
-          Number(tables.party_group_members.find((m) => m.actor_id === a.id)?.group_number ?? 1) === Number(s.group_number),
-      ),
+      s.campaign_id === place.campaign_id && s.place_id === place.id && s.row_id === rowId && !s.undone && !s.replaced && !s.stands_only &&
+      groups.some((group) => group === Number(s.group_number) || (Number(s.group_number) === 0 && wasRightThere(tables, place, group))),
   );
+};
 
 /**
  * Like private.trap_revealed, for a member (#1193, #1668): each answer with that key and name is about a row shown to
@@ -135,7 +139,7 @@ function trapRevealed(tables: TrapTables, campaignId: unknown, key: string, trap
 
 type TrapTables = Pick<
   EventReadTables,
-  'places' | 'group_places' | 'place_pieces' | 'piece_shows' | 'check_results' | 'trap_answer_rows' | 'place_row_shows' | 'actors' | 'party_group_members'
+  'places' | 'group_places' | 'expeditions' | 'place_pieces' | 'piece_shows' | 'check_results' | 'trap_answer_rows' | 'place_row_shows' | 'actors' | 'party_group_members'
 >;
 
 /** Like private.check_result_hidden_trap (#1193): the check result is a trap's answer whose trap is not revealed to this member yet. */

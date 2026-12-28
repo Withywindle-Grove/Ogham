@@ -95,7 +95,9 @@ describe('a group split from another', () => {
   it('keeps them through a second split and in a town, until the visit behind them is undone', async () => {
     const town = await place('Fenwick', 'fenwick', { safety: 'safe', town: { 'place:chapel': { name: 'The Lantern Chapel', kind: 'other', shown: true, open: true } } });
     const chapel = await place('The Lantern Chapel', 'chapel', { pack_parent_id: 'fenwick' });
-    const inTown = await visit(town);
+    // In a town a row is read by who was at the place itself (twn-55, #2244).
+    await visit(town);
+    const inTown = await visit(chapel);
     await show(chapel, 'glass');
     await visit(await place('The Long Weir', 'weir'));
     // A character of Player B's of old goes with Ash, and Ash then leaves that group too.

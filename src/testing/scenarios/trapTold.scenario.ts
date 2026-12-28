@@ -52,13 +52,13 @@ interface Chapel {
 }
 
 /** The chapel, map key 3, with Player A's Wren there in the party and Player B's Ash there in a group of their own. */
-async function atTheChapel(ctx: ScenarioContext, pack: ReadPack): Promise<Chapel> {
+async function atTheChapel(ctx: ScenarioContext, pack: ReadPack, values: Row = {}): Promise<Chapel> {
   const campaign = await ctx.build.campaign({ mode: 'adventure' });
   await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
   const ash = await ctx.build.character(campaign, { owner: 'playerB', name: 'Ash of the Reedmouth' });
   const packId = await ctx.as('gm', importPack, { pack });
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
-  const chapel = await ctx.build.place(campaign, { name: 'The Reed Chapel', pack_id: packId, pack_entry_id: 'chapel', pack_key: '3' });
+  const chapel = await ctx.build.place(campaign, { name: 'The Reed Chapel', pack_id: packId, pack_entry_id: 'chapel', pack_key: '3', ...values });
   const visit = await ctx.build.visit(chapel);
   const two = (await ctx.as('playerB', chooseGroup, { character: { id: ash.id, campaignId: campaign.id, ownerUserId: ash.ownerId }, group: null })) as number;
   await ctx.build.visit(chapel, { group_number: two });
@@ -115,6 +115,27 @@ export const scenarios: Scenario[] = [
       expect(leaksIn(await everything(ctx, 'playerB', c), [...SECRETS, 'Now they look down']), `Player B, the other group (${ctx.side})`).toEqual([]);
       expect(leaksIn(await everything(ctx, 'gm', c), SECRETS), `the GM reads it all (${ctx.side})`).toEqual(SECRETS);
       expect((await ctx.read('gm', (db) => loadBookRowEyes(db, c.chapel.id, c.two)))?.length, `group 2 has no row shown (${ctx.side})`).toBe(0);
+    },
+  },
+  {
+    says: "in a town the trap's row is shown to everyone: its answer reaches the players of each group that was there, and Undo of the show hides it from all; a member who was never there reads none of it",
+    mirrors: { rule: 'private.trap_row_shown in the migration of #2244 (…_town_2244_eyes.sql)', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const c = await atTheChapel(ctx, chapelPack([FLAGSTONE, NET]), { settlement: { size: 'Village' } });
+      const pit = await answer(ctx, c, 0, 'The mud pit');
+      expect(await both(ctx, c, pit.id), `nothing shown (${ctx.side})`).toEqual([NO, NO]);
+      const show = await ctx.as('gm', showBookRow, row(c, 'flagstone'));
+      expect(await both(ctx, c, pit.id), `shown to everyone (${ctx.side})`).toEqual([YES, YES]);
+      // Group 2's own arrival undone: its player was never there.
+      const [came] = await ctx.stored('group_places', { campaign_id: c.campaign.id, group_number: c.two, undone: false });
+      const elsewhere = await ctx.build.place(c.campaign, { name: 'The Eel Hut' });
+      await ctx.build.visit(elsewhere, { group_number: c.two });
+      expect(came!.place_id).toBe(c.chapel.id);
+      await ctx.as('gm', hideBookRow, row(c, 'flagstone'));
+      expect(await both(ctx, c, pit.id), `a hide changes nothing (${ctx.side})`).toEqual([YES, YES]);
+      await ctx.undo('gm', { campaignId: c.campaign.id, eventId: await lineOf(ctx, c, 'place_row_shows', String(show), 'place.hideRow') });
+      await ctx.undo('gm', { campaignId: c.campaign.id, eventId: await lineOf(ctx, c, 'place_row_shows', String(show), 'place.showRow') });
+      expect(await both(ctx, c, pit.id), `the show undone (${ctx.side})`).toEqual([NO, NO]);
     },
   },
   {

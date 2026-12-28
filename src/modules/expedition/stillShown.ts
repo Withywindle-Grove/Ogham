@@ -21,6 +21,7 @@ import { tableEntriesOf, type TableEntry } from './placeRules.ts';
 export interface LiveShow {
   showId: string;
   campaignId: string;
+  /** Who sees it; EVERYONE (0): a town's, open to the whole campaign (#2244). */
   group: number;
   /** The pack it came from; null: its place has none any more. */
   packId: string | null;
@@ -112,6 +113,8 @@ export async function loadLiveShows(db: Db, campaignId: string): Promise<LiveSho
       const place = places.get(row.place_id);
       // Players read nothing of a place whose making was undone.
       if (!place || place.undone) return [];
+      // A merchant's special line (#2244) is no row of the place's text, and its players' read is not this one.
+      if (row.row_id.startsWith('service:')) return [];
       const what = { kind: 'row' as const, placeId: row.place_id, entryId: place.pack_entry_id, rowId: row.row_id, tableRow: row.table_row };
       return [{ showId: row.id, campaignId, group: row.group_number, packId: place.pack_id, words: shownWords(row.words), of: place.name, what }];
     }),

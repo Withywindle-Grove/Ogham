@@ -5,6 +5,7 @@
 // and a spell book's name and a failed spell, which another player never reads. And 74 to 78, the Pack tab's (PR 2193):
 // what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
 // And 79 and 80, the town's (#2243): two places in the market, one hidden, with the key of its map open.
+// And 81 and 82 (#2244): two paragraphs of the market's own text, one open.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -98,6 +99,8 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
   79: { what: "a hidden place of a town, with its number, while the key of the town's map is open (#2243)", told: [], gm: 'table library_entries, column data' },
   80: { what: 'the place beside it that the key names (#2243)', told: ['A', 'B'], tells: 'function town_names_for_players', by: ['function town_names_for_players'], gm: 'table library_entries, column data' },
+  81: { what: "a shut paragraph of a town, with its row's id, beside an open one (#2244)", told: [], gm: 'table library_entries, column data' },
+  82: { what: "the town's open paragraph beside it (#2244)", told: ['A', 'B'], tells: 'function scene_place_rows', gm: 'table place_row_shows, column words' },
 };
 
 /**
@@ -286,7 +289,7 @@ function laterPack(updated: boolean) {
         ...(updated ? [{ id: 'cn-bog', replaces: ['cn-old-marsh'], name: 'The bog', type: 'area' }] : []),
         { id: 'cn-byre', name: 'The byre', type: 'location', parentId: marsh, gm: { text: { blocks: [{ id: 'cn-hay', p: 'Wet hay.' }] } } },
         { id: 'cn-mere', name: 'The mere', type: 'location' },
-        { id: updated ? 'cn-market' : 'cn-old-market', ...(updated ? { replaces: ['cn-old-market'] } : {}), name: 'Stilt Market', type: 'location', encounterCheck: checkEvery(66) },
+        { id: updated ? 'cn-market' : 'cn-old-market', ...(updated ? { replaces: ['cn-old-market'] } : {}), name: 'Stilt Market', type: 'location', encounterCheck: checkEvery(66), gm: { text: { blocks: [{ id: 'cn-planks', p: `Planks of ${mark(82)} creak.` }, { id: `cn-${idMark(81)}`, p: `The ${mark(81)} sleep below.` }] } } },
         // Two places in the market, once it has its id of now: the key of its map names one, and the pack hides the other.
         ...(updated
           ? [
@@ -383,6 +386,9 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   await eye(SMITHY, false);
   expect(await eye(INN, true), 'the first place opens the town').toBe(true);
   await gm(showTownKey, { campaignId, place: (await loadGroupPlaces(db, campaignId, expedition))!.get(1)!.place!, shown: true });
+  // One paragraph of the town's own text opened, for everyone (#2244); the other stays shut.
+  await gm(showBookRow, { campaignId, placeId: market, group: 1, rowId: 'cn-planks' });
+  run.places.push(market);
   await sweepHere('the market');
 
   // Back at the hut, and Ash sets off alone there: the new group's rows stand on the old group's visits.

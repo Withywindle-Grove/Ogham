@@ -9,7 +9,7 @@ import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, PARTY } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { hideBookRow } from '../modules/expedition/bookRowShows.ts';
+import { EVERYONE, hideBookRow } from '../modules/expedition/bookRowShows.ts';
 import { inSentence } from '../modules/expedition/moveOn.ts';
 import { hidePicture } from '../modules/expedition/pictureShows.ts';
 import { hideStillShown, loadStillShown, type LiveShow } from '../modules/expedition/stillShown.ts';
@@ -33,11 +33,12 @@ const things = (count: number) => (count === 1 ? '1 thing' : `${count.toLocaleSt
 /** The line that opens the list: on a pack's own card, and in the Scene's ⋯. */
 export const stillSeeWords = (count: number, pack: 'this pack' | 'the pack') => `${STILL_SEE} ${things(count)} that ${pack} no longer has`;
 
-const groupWords = (group: number) => (group === PARTY ? 'the party' : groupName(group));
+/** Who sees it: the party, a group, or, of a town's rows (#2244), all the players. */
+const groupWords = (group: number) => (group === EVERYONE ? 'players' : group === PARTY ? 'the party' : groupName(group));
 /** The quiet line under the words: what it is, whose place, who sees it. */
 export function whereWords({ what, of, group, campaign }: StillShown): string {
   const kind = `${what.kind === 'row' ? 'Words' : 'A picture'}${of === null ? '' : ` of ${inSentence(of)}`}`;
-  return [kind, group === PARTY ? 'The party' : groupName(group), ...(campaign ? [campaign] : [])].join('. ');
+  return [kind, group === EVERYONE ? 'All players' : group === PARTY ? 'The party' : groupName(group), ...(campaign ? [campaign] : [])].join('. ');
 }
 
 const bookOf = (db: Db, user: CurrentUser, campaignId: string) => async () => {

@@ -17,7 +17,7 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { mayReadAsset, mayReadAssetRow, type AssetReader } from './fakeDb/assets.ts';
 import { mapTitles } from './fakeDb/mapTitles.ts';
-import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShow, rowWords, shownBookRows, locationNow, placeClaims } from './fakeDb/bookRowShows.ts';
+import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShows, placeInTown, rowWords, shownBookRows, specialLine, locationNow, placeClaims } from './fakeDb/bookRowShows.ts';
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
 import { addedNotes, markThatStands, playerAdds, putAwayUpTo, takeBackAnswer, takenBack } from './fakeDb/addedNotes.ts';
@@ -1214,6 +1214,12 @@ export function createFakeDb(): FakeWorld {
     changes = changes.filter((e) => !(['inventory_lines', 'inventory_line_secrets'].includes(String(e.target_table)) && garbIds.has(e.target_id)));
     // Like private.place_row_show_rules (M1 of the Scene build) and private.picture_show_rules (M3): what an earlier group of that number was shown is kept as it is.
     if (changes.some((e) => ['place_row_shows', 'picture_shows'].includes(String(e.target_table)) && rowOf(e)?.replaced === true)) return refused('That group has changed since.');
+    // And a row shown to one group is not shut by an Undo while it is open to everyone (#2244).
+    if (changes.some((e) => {
+      const row = e.target_table === 'place_row_shows' ? rowOf(e) : undefined;
+      const shuts = row?.shown === true && !row.undone && Number(row.group_number) > 0 && (e.before as Row | null)?.shown !== true;
+      return shuts && tables.place_row_shows.some((z) => z.place_id === row.place_id && Number(z.group_number) === 0 && z.row_id === row.row_id && (z.table_row ?? null) === (row.table_row ?? null) && z.shown === true && !z.undone && !z.replaced);
+    })) return refused('Everyone can read that now. Hide it with its eye.');
     // Like private.place_units_gone_rules (M5 of the Scene build): a destroy undone never comes back. Nor does a hook's
     // end (#1728, private.hook_send_end_rules).
     if (changes.some((e) => ['place_units_gone', 'hook_send_ends'].includes(String(e.target_table)) && rowOf(e)?.undone === true && e.before)) return refused("That can't be changed.");
@@ -2847,16 +2853,23 @@ export function createFakeDb(): FakeWorld {
       if (!place || !isGmOf(place.campaign_id)) return refused("You don't have permission to do that.");
       const made = madeBy('place_row_shows', tag);
       if (made) return copy(tables.place_row_shows.find((s) => s.id === made.target_id));
-      const group = Number(party_group);
+      // In a town the tap is for everyone, under the number 0, and asks for no visit (#2244).
+      const inTown = placeInTown(tables, place);
+      const group = inTown ? 0 : Number(party_group);
       const tapped = typeof tapped_row === 'number' ? tapped_row : null;
-      const row = liveShow(tables, place, group, String(book_row), tapped);
       if (show_it !== true) {
-        if (row?.shown === true) changeRow('place_row_shows', row, { shown: false }, tag);
-        return copy(row);
+        const rows = liveShows(tables, place, inTown ? null : [0, group], String(book_row), tapped);
+        const shut = rows[0];
+        for (const one of rows) if (one.shown === true) changeRow('place_row_shows', one, { shown: false }, tag);
+        return copy(shut);
       }
-      if (!beenThere(tables, place, group)) return raised("That group hasn't been there.");
-      if (row?.shown === true) return copy(row);
-      const said = rowWords(tables, place, String(book_row), tapped, plainText);
+      if (inTown ? place.undone : !beenThere(tables, place, group)) return raised("That group hasn't been there.");
+      const rows = liveShows(tables, place, [0, group], String(book_row), tapped);
+      if (rows[0]?.shown === true) return copy(rows[0]);
+      const row = rows.find((s) => Number(s.group_number) === group);
+      const line = String(book_row).startsWith('service:');
+      const special = line && inTown && tapped === null ? specialLine(tables, place, String(book_row), plainText) : null;
+      const said = special ? { words: special, at: 0 } : rowWords(tables, place, String(book_row), tapped, plainText);
       if (typeof said === 'string') return raised(said);
       const at = new Date(Date.now() + nextId).toISOString();
       const kept = withMagicNames(tables, place, said.words, () => newId('magic-item'));
@@ -2864,7 +2877,7 @@ export function createFakeDb(): FakeWorld {
         changeRow('place_row_shows', row, { shown: true, shown_at: at, words: kept, book_order: said.at }, tag);
         return copy(row);
       }
-      const shown: Row = { id: newId('place-row-show'), campaign_id: place.campaign_id, place_id: place.id, group_number: group, row_id: book_row, table_row: tapped, words: kept, book_order: said.at, shown: true, shown_at: at, undone: false, replaced: false, replaced_at: null, carried: false, stands_on: [], created_by: me(), created_at: rowMoment(seq) };
+      const shown: Row = { id: newId('place-row-show'), campaign_id: place.campaign_id, place_id: place.id, group_number: group, row_id: book_row, table_row: tapped, words: kept, book_order: said.at, shown: true, shown_at: at, undone: false, replaced: false, replaced_at: null, carried: false, stands_on: [], stands_only: false, created_by: me(), created_at: rowMoment(seq) };
       tables.place_row_shows.push(shown);
       log('place_row_shows', null, structuredClone(shown), tag);
       return copy(shown);

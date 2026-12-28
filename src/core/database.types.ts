@@ -5484,6 +5484,7 @@ export type Database = {
           shown: boolean
           shown_at: string
           stands_on: string[]
+          stands_only: boolean
           table_row: number | null
           undone: boolean
           updated_at: string
@@ -5504,6 +5505,7 @@ export type Database = {
           shown?: boolean
           shown_at?: string
           stands_on?: string[]
+          stands_only?: boolean
           table_row?: number | null
           undone?: boolean
           updated_at?: string
@@ -5524,6 +5526,7 @@ export type Database = {
           shown?: boolean
           shown_at?: string
           stands_on?: string[]
+          stands_only?: boolean
           table_row?: number | null
           undone?: boolean
           updated_at?: string

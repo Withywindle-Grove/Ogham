@@ -203,7 +203,7 @@ export const bookRowSentence =
   (entry, { by }) => {
     const change = entry.events.find((e) => e.targetTable === 'place_row_shows');
     const after = change?.after ?? {};
-    const group = typeof after.group_number !== 'number' ? 'players' : after.group_number !== 1 ? groupName(after.group_number) : 'the party';
+    const group = typeof after.group_number !== 'number' || after.group_number === 0 ? 'players' : after.group_number !== 1 ? groupName(after.group_number) : 'the party';
     const words = ruleTextParagraphs(readRuleText(after.words).value).join(' ');
     const what = words ? `“${words.length > 80 ? `${words.slice(0, 79).trimEnd()}…` : words}”` : 'a row of a place’s book text';
     return by(show ? `showed ${group} ${what}` : `hid ${what} from ${group}`);
