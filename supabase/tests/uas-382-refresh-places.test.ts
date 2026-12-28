@@ -13,7 +13,8 @@
 //   6. A campaign whose GM is someone else, and a retired one, are left as they are; the result counts the first.
 //   7. The database checks for itself: outside an Update the pack's words of a place can't be written; inside one, a place
 //      of another GM and a piece players were shown keep their words whatever the request says.
-//   8. The next Update refreshes the same place again (its words still read as the book's).
+//   8. The next Update refreshes the same place again (its words still read as the book's), and one whose shown piece
+//      kept its old words: the rest of it follows, a new piece is stored unshown (#2423).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -61,7 +62,7 @@ function fen(version: '1' | '2' | '3'): ReadPack {
           ...(two ? { hazards: [{ name: 'Wheel', appearance: 'The wheel groans', trigger: 'Touched', effect: 'It turns' }] } : { clues: [{ text: 'Flour on the stairs.' }] }),
         },
         { id: 'fen-lock', name: 'The Fen Lock', type: 'site', playerView: { text: words('A stone lock.') }, gm: { notes: 'Rusted shut.' } },
-        { id: 'ferry-house', name: 'The Ferry House', type: 'site', playerView: { name: two ? 'A tarred house' : 'A low house', text: words('A lamp in the window.'), exits: [{ text: words('A jetty.') }] } },
+        { id: 'ferry-house', name: 'The Ferry House', type: 'site', playerView: { name: two ? 'A tarred house' : 'A low house', text: words('A lamp in the window.'), exits: [{ text: words('A jetty.') }] }, ...(version === '3' ? { clues: [{ text: 'A wet boot by the door.' }] } : {}) },
         { id: 'fenwick', name: 'Fenwick', type: 'area', playerView: { text: 'Stalls under a clock tower.' } },
         { id: 'reed-chapel', name: 'The Reed Chapel', type: 'site', parentId: 'fenwick', playerView: { text: words('Candles in green glass.'), exits: [{ text: words('A vestry door.') }] } },
       ],
@@ -232,11 +233,16 @@ describe('an Update and its Undo', () => {
     await update(fen('2'));
     const third = await update(fen('3'));
     expect((await bodies(placeId['sunken-mill']!))[0]).toBe('Black water laps at a rotted millwheel. Reeds choke it now, and frost.');
+    // A shown piece that kept version 1's words does not stop version 3 (#2423): the rest follows, and players read nothing new.
+    expect(await bodies(placeId['ferry-house']!)).toEqual(['A lamp in the window.', 'A jetty. Reeds choke it now, and frost.', 'A wet boot by the door.']);
+    expect(await bodies(placeId['reed-chapel']!)).toEqual(['Candles in green glass.', 'A vestry door. Reeds choke it now, and frost.']);
+    expect((await known()).map((r) => r.body)).toEqual(['A lamp in the window.']);
     const mill = await ok(as(world.gm, placeFromPack, { campaignId: world.campaignId, entry: (await loadReadablePlaceEntry(asDb(world.gm), packId, 'sunken-mill'))! }));
     await ok(as(world.gm, editPlace, { campaignId: world.campaignId, place: mill, notes: { traps: 'The loft floor is rotten.' } }));
     await third.undo();
     expect((await wordsOf(placeId['sunken-mill']!)).notes.traps).toBe('The loft floor is rotten.');
     expect((await bodies(placeId['sunken-mill']!))[0]).toBe('Black water laps at a rotted millwheel. Reeds choke it now.');
+    expect(await bodies(placeId['ferry-house']!)).toEqual(['A lamp in the window.', 'A jetty. Reeds choke it now.']);
   });
 });
 

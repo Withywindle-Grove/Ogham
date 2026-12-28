@@ -6,6 +6,7 @@
 //     a piece once shown counts as seen, and a GM's picture is kept apart with where it stands;
 //   * the pack's places as the library holds them include an entry an earlier version removed and the library kept;
 //   * a refresh numbers the pieces around the GM's pictures, so no piece ties with a picture;
+//   * a piece taken off since is read apart, and the refresh leaves it off (#2423);
 //   * a read that fails gives null.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
@@ -88,6 +89,24 @@ describe('loadMadePlaces: the places an Update reaches', () => {
       ['description', 'A tall mill.'],
       ['other', 'A reed whistles.'],
     ]);
+  });
+
+  // Purpose (#2423): a piece taken off since is read apart from the live ones, a picture taken off not at all, and the
+  // refresh neither stores that piece again nor names it to the database; notes never written since the place was made
+  // are marked so.
+  it('reads a piece taken off apart, and the refresh leaves it off', async () => {
+    const gone = world.tables.place_pieces.find((p) => p.id === 'place-mill-piece-0')!;
+    gone.undone = true;
+    world.tables.place_pieces.push({ ...gone, id: 'pic-gone', kind: 'picture', body: '' });
+    const place = (await loadMadePlaces(world.db, 'pack-fen', priya))?.places[0];
+    expect(place?.pieces).toEqual([]);
+    expect(place?.pictures).toEqual([]);
+    expect(place?.removed?.map((p) => p.id)).toEqual(['place-mill-piece-0']);
+    expect(place?.notesAsMade).toBe(true);
+    const refreshes = (await refreshesOf(world.db, priya, 'pack-fen', [mill('A tall mill.', ['A plank bridge east.'])])) as { pieces: { id: string | null; body: string }[] }[];
+    expect(refreshes[0]?.pieces.map((p) => [p.id, p.body])).toEqual([[null, 'A plank bridge east.']]);
+    world.tables.place_notes.find((n) => n.id === 'place-mill')!.version = 2;
+    expect((await loadMadePlaces(world.db, 'pack-fen', priya))?.places[0]?.notesAsMade).toBe(false);
   });
 
   // Purpose: a read that fails gives null, so the preview says it couldn't load and the Update writes nothing.

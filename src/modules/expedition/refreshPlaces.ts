@@ -18,6 +18,7 @@ export interface MadePlace extends StoredPackPlace {
   version: number;
   notesVersion: number;
   pieces: (StoredPackPiece & { version: number })[];
+  removed: (StoredPackPiece & { version: number })[];
   /** The GM's pictures among the pieces, in order: each one's position, and how many pieces come before it. */
   pictures: { position: number; after: number }[];
 }
@@ -33,7 +34,8 @@ export interface PackPlaces {
  * The one read of the places an Update reaches, for its preview and for the Update itself (review of #476): the places
  * made from the pack in the campaigns using it where this person is the GM and that are not retired, as
  * `private.refresh_places` reaches them; and the pack's places as stored. A piece counts as shown once any group has
- * been shown it, at the place or from its town, hidden again or not. Null if any part couldn't be read.
+ * been shown it, at the place or from its town, hidden again or not. A piece taken off since is read apart (`removed`):
+ * the refresh must not take it for one the place never got (#2423). Null if any part couldn't be read.
  */
 export async function loadMadePlaces(db: Db, packId: string, userId: string): Promise<PackPlaces | null> {
   const [links, gmOf, stored] = await Promise.all([
@@ -57,9 +59,8 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
     allRows((from, to) =>
       db
         .from('place_pieces')
-        .select('id, place_id, kind, body, lead, position, gm_value, gm_trigger, gm_stat_line, version')
+        .select('id, place_id, kind, body, lead, position, gm_value, gm_trigger, gm_stat_line, version, undone')
         .in('campaign_id', campaigns)
-        .eq('undone', false)
         .order('position')
         .order('created_at')
         .order('id')
@@ -71,16 +72,16 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
   if (!places || !notes || !pieces || !shows || !townShows) return null;
   const shown = new Set([...shows, ...townShows].map((s) => s.piece_id));
   const notesOf = new Map(notes.map((n) => [n.id, n]));
-  const piecesOf = new Map<string, Pick<MadePlace, 'pieces' | 'pictures'>>();
+  const piecesOf = new Map<string, Pick<MadePlace, 'pieces' | 'removed' | 'pictures'>>();
   for (const p of pieces) {
-    const of = piecesOf.get(p.place_id) ?? { pieces: [], pictures: [] };
+    const of = piecesOf.get(p.place_id) ?? { pieces: [], removed: [], pictures: [] };
     piecesOf.set(p.place_id, of);
     // A picture is the GM's own, never the pack's words: only where it stands counts.
     if (p.kind === 'picture') {
-      of.pictures.push({ position: p.position, after: of.pieces.length });
+      if (!p.undone) of.pictures.push({ position: p.position, after: of.pieces.length });
       continue;
     }
-    of.pieces.push({
+    (p.undone ? of.removed : of.pieces).push({
       id: p.id,
       kind: asKind(p.kind),
       text: p.body,
@@ -103,10 +104,11 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
           name: p.name,
           playersName: p.players_name,
           notes: { traps: n.traps, puzzles: n.puzzles, encounters: n.encounters, treasure: n.treasure, doors: n.doors },
-          ...(piecesOf.get(p.id) ?? { pieces: [], pictures: [] }),
+          ...(piecesOf.get(p.id) ?? { pieces: [], removed: [], pictures: [] }),
           pack: { packId, entryId: p.pack_entry_id },
           version: p.version,
           notesVersion: n.version,
+          notesAsMade: n.version === 1,
         },
       ];
     }),
