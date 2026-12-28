@@ -2037,6 +2037,12 @@ if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSe
   spell('smoke-reading', 'Smoke Reading', 'Learn which way a fire’s maker went.', '1 turn', '30 feet');
   add('spellList', { id: 'marsh-rites', name: 'Marsh rites', blurb: 'Old prayers of the fen: mending, warding, calm water.', levels: [{ level: 1, spells: ['still-water', 'mend-net', 'herons-patience', 'fog-hand'] }] });
   add('spellList', { id: 'lamp-lore', name: 'Lamp lore of the Lantern Wardens’ Long Night, as the zine’s last issue writes it', blurb: 'Lights, signs and the reading of smoke.', levels: [{ level: 1, spells: ['glimmer-spark', 'smoke-reading'] }] });
+  // With &later=1 the chaplain rolls one marsh rite at level 1 and gains one more at level 2, on the same table (#2379).
+  if (new URLSearchParams(window.location.search).get('later') === '1') {
+    chaplain.data = { ...data, spellcasting: { listId: 'marsh-rites', known: { listLevel: 1, byLevel: [{ level: 2, count: 1 }] }, firstSpells: { rollTable: 'first-rite', note } } };
+    const rites = [['still-water', 'Still Water'], ['mend-net', 'Mend the Net'], ['herons-patience', 'Heron’s Patience'], ['fog-hand', 'Fog Hand']];
+    add('table', { id: 'first-rite', name: 'Marsh rites', die: 'd4', gmOnly: false, rows: rites.map(([id, result], i) => ({ min: i + 1, max: i + 1, result, spells: [id] })) });
+  }
 }
 
 // A capped score (cl-7, cl-11; frames 63-C1 to C5), only with ?gear=1&capped=1: in The Fen Muster the stone kin change
