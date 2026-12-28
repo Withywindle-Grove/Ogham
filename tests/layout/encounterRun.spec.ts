@@ -107,11 +107,20 @@ for (const { width, height } of [
         for (let i = 1; i < answers.length; i++) expect(answers[i]!.left - answers[i - 1]!.right).toBeLessThan(1.5);
       }
 
-      // Purpose (97-G14, 97-G16): the roll beside its die, joined answers, no accent.
+      // Purpose (97-G14, 97-G16; #2358): the roll beside its die, Surprise's box over its words, joined answers, no accent.
       test('Surprise and Initiative', async ({ page }) => {
         await open(page, '1');
         await expect(sheet(page, 'Surprise').locator('.encounter-roll .die-glyph')).toBeVisible();
         const surprise = await drawn(page, 'Surprise', 'surprise');
+        // The roll's box over the words, as wide as they are (#2358).
+        const [roll, words] = await sheet(page, 'Surprise').evaluate((card) => {
+          const run = card.querySelector('.encounter-run')!.getBoundingClientRect();
+          const box = card.querySelector('.encounter-run__box')!.getBoundingClientRect();
+          const under = card.querySelector('.encounter-run__box ~ *')!.getBoundingClientRect();
+          return [{ wide: Math.round(run.width - box.width), bottom: box.bottom }, { top: under.top }] as const;
+        });
+        expect(roll.wide).toBeLessThanOrEqual(1);
+        expect(words.top).toBeGreaterThanOrEqual(roll.bottom);
         expect(surprise.accents).toEqual([]);
         joined(surprise.answers, 4);
         await toInitiative(page);
