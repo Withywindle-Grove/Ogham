@@ -132,11 +132,15 @@ insert into public.undoable_makings (name) values
 
 -- 2. The price ------------------------------------------------------------------------------------------------------------
 
--- A whole number from 0 as a pack writes it, or null.
+-- A whole number from 0 as a pack writes it, or null. In plpgsql, which keeps its plan: a large shop asks it about six
+-- times for each item, and in SQL that was a third of the whole read (measured with 2,000 items).
 create function private.whole_number(value jsonb) returns numeric
-language sql immutable set search_path = '' as $$
-  select case when jsonb_typeof(value) = 'number' then
-    case when (value #>> '{}')::numeric >= 0 and (value #>> '{}')::numeric % 1 = 0 then trunc((value #>> '{}')::numeric) end end;
+language plpgsql immutable set search_path = '' as $$
+declare
+  n numeric := case when jsonb_typeof(value) = 'number' then (value #>> '{}')::numeric end;
+begin
+  return case when n >= 0 and n % 1 = 0 then trunc(n) end;
+end;
 $$;
 revoke execute on function private.whole_number(jsonb) from public, anon, authenticated;
 
