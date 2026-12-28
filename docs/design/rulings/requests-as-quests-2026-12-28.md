@@ -17,7 +17,7 @@ From the big test's finding F39. Francis: requests that people make "are mini-qu
 | raq-4 | Players get the book's words without its asides to the GM and its page references. The GM reads the aside under the crossed eye, and the book's whole words at the place. The eye of that row still shows the whole row, asides too, when the GM taps it, as for every row | Francis, the picture; Claude, the page references (hard rule 5) |
 | raq-5 | The request's name is the person's name as players may read it (`playerView.name`, else `name`) and the book's own label ("Odo Marsh: Requests"), never a made-up title. Where the pack keeps the person's name for the GM and gives players no other, it is the label alone ("Requests"): a send copies the name to the player's device (hard rule 5) | Claude, from Francis's "App should not create new rules or infer with very few exceptions" (28 December) |
 | raq-6 | Only what the book itself writes as a request is one. A want, a fear or a claim is none | Claude, from the same words |
-| raq-7 | At a place outside a settlement, a hook that the place's own text links does not bring up the line "Calls to adventure": the note says it already. Any other hook of a person there does, as before | Claude, to be seen by Francis on the built screen |
+| raq-7 | At a place outside a settlement, a hook that the place's own text links does not bring up the line "Calls to adventure": the note says it already. Any other hook of a person there does, as before | Claude's reading; not yet seen by Francis |
 
 The pop-up's title is not ruled here: Francis took "Who hears it?" out on 28 December, and PR #2319 carries that.
 
