@@ -5,8 +5,8 @@
 //   Purpose:
 //   1. Nobody writes what the GM set but through the functions, the GM neither; a player reads no row of it, and nobody
 //      signed in calls the inner functions, where a hidden make or the share could be read whole.
-//   2. What the GM sets asks no player's device to read the campaign again: the only count that moves is the one that every
-//      log line moves, a bare number, and a player reads neither the line nor the row.
+//   2. What the GM sets moves the campaign's tick, as every table does, and that bare number is all a player gets: no live
+//      message holds the row, their own tick stands still, and the log's lines are the GM's.
 //   3. The same request twice is one change, for a first setting, a change and an added item.
 //   4. Two first settings at once make one row.
 //   5. The table takes no value that its kind does not have, and a row's shop or item never changes.
@@ -20,6 +20,8 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import { addShopItem, loadTownShop, merchantShop, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShop, type TownShopRef } from '../../src/modules/requests/townShops.ts';
+import { runSql } from './sqlQuery.mjs';
+import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 type Row = Record<string, unknown>;
@@ -93,17 +95,17 @@ describe("what the GM set in a town's shop, in the database", () => {
   });
 
   // Purpose: 2.
-  it('asks no player’s device to read again, and its log lines are the GM’s', async () => {
-    // `rest_at` and `place_at` say when a device must read more than the clock; Player A's own row is theirs alone.
-    const tick = async () => {
-      const rows = must(await world.admin.from('campaign_ticks').select('user_id, tick, rest_at, place_at').eq('campaign_id', campaignId)) as Row[];
-      const { rest_at, place_at } = rows.find((r) => r.user_id === null)!;
-      return { rest_at, place_at, playerA: rows.find((r) => r.user_id === world.playerA.id)?.tick };
+  it('tells a player no more than that something changed, and its log lines are the GM’s', async () => {
+    const ticks = async () => {
+      const rows = must(await world.admin.from('campaign_ticks').select('user_id, tick').eq('campaign_id', campaignId)) as Row[];
+      return { campaign: rows.find((r) => r.user_id === null)!.tick as number, playerA: rows.find((r) => r.user_id === world.playerA.id)?.tick };
     };
-    const before = await tick();
+    const before = await ticks();
     expect((await run(setShopPrice, { ...knife(), price: { heron: 2 } })).ok).toBe(true);
     expect((await run(addShopItem, { ...marl, trade: 'blades', make: 'plain', add: { itemId: 'rope' } })).ok).toBe(true);
-    expect(await tick()).toEqual(before);
+    // One tick for each command, its log line with it.
+    expect(await ticks()).toEqual({ campaign: before.campaign + 2, playerA: before.playerA });
+    expect(runSql(sqlTarget(), "select count(*)::int as n from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'town_shop_marks'")).toMatch(/"n":\s*0/);
     expect(must(await world.playerA.db.from('events').select('id').eq('campaign_id', campaignId).eq('target_table', 'town_shop_marks'))).toEqual([]);
     const lines = must(await world.admin.from('events').select('audience').eq('campaign_id', campaignId).eq('target_table', 'town_shop_marks')) as Row[];
     expect(new Set(lines.map((line) => line.audience))).toEqual(new Set(['gm']));

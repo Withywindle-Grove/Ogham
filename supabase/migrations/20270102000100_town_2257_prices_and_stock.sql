@@ -4,7 +4,8 @@
 -- (`service:<id>`), in one town: the same common shop in two towns keeps two sets of prices.
 --   1. public.town_shop_marks: what the GM set in a shop, one row for each thing set: an item's stock, an item's price, a
 --      make's eye, whether the shop buys used items, the share it pays, an item added. No row: what the pack says.
---      WHO MAY READ IT: the GM alone. No player reads a row, a count or a line of the log, and no live message goes to one.
+--      WHO MAY READ IT: the GM alone. No player reads a row, a count or a line of the log. A write moves the
+--      campaign's tick, as on every table: a bare number that says that something changed, never what.
 --   2. private.town_price: a price is the pack's price, times the make, times the town's rule, in whole smallest coins,
 --      rounded up. The readers of the app (src/modules/library/packShops.ts) say which price is an Ask, and this follows:
 --      src/testing/townPriceCases.ts holds both to one table of cases.
@@ -110,6 +111,8 @@ create trigger town_shop_mark_by_functions before insert or update on public.tow
   for each row execute function private.town_shop_mark_by_functions();
 create trigger refuse_when_retired before insert or update or delete on public.town_shop_marks
   for each row execute function private.refuse_when_retired();
+create constraint trigger tick_campaign after insert or update or delete on public.town_shop_marks
+  deferrable initially deferred for each row execute function private.tick_campaign_row();
 -- No audience function, so its lines are the GM's alone (private.log_audience).
 create trigger log_change after insert or update on public.town_shop_marks
   for each row execute function private.log_change();
