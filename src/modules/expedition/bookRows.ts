@@ -23,6 +23,9 @@ export const MARK_KEYS = ['id', 'aloud', 'tap'] as const;
 
 /** The blocks that may be a row: any block but a source line or a stat line (PF1). */
 const NO_ROW: readonly RuleBlock['kind'][] = ['source', 'statLine'];
+/** Whether a row shows by one eye, whole: a table shows a row at a time, each by its own (#1657). */
+export const showsWhole = (block: RuleBlock): boolean => block.kind !== 'table' && block.kind !== 'tableRef';
+
 /** The blocks `aloud` is read on, and the blocks `tap` is read on (PF1). */
 export const ALOUD_ON: readonly RuleBlock['kind'][] = ['p', 'box'];
 export const TAP_ON: readonly RuleBlock['kind'][] = ['box', 'lead', 'p'];

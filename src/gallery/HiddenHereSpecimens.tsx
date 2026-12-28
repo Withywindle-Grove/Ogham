@@ -1,7 +1,7 @@
 // Hidden here (DT3, #949; frame 82-3 of december/82, approved 2026-12-10), on the layout page (`layout.html?hiddenHere=
 // list`, `shown`, `messy`, `none`, `button`; src/testing/layoutHarness.tsx). An invented tower; nothing is sent (an eye
 // flips here only). Not in the gallery: the gallery's pictures are unchanged.
-//   list    82-3: a secret door with the Search chance and its die, a trap with its chance, one with no look; Pell
+//   list    82-3: a secret door with the Search chance and its die, a trap with its chance, one with no row; Pell
 //           searched here on turn 12
 //   shown   the same, the door's eye open (shown to the players)
 //   messy   a 45-letter place, long notes and names, turn 999, three searches; the eye with nothing to show tapped
@@ -27,14 +27,18 @@ const PIT: HiddenHazard = {
   name: 'The pit',
   trigger: 'Stepped on',
   chance: '1–3 on d8',
-  piece: { id: 'piece-pit', shown: false },
+  row: 'gate-pit',
+  shown: false,
+  lookShown: null,
 };
 const AIR: HiddenHazard = {
   key: 'hazard-1',
   name: 'A draught of bad air',
   trigger: 'Lingering',
   chance: null,
-  piece: null,
+  row: null,
+  shown: false,
+  lookShown: null,
 };
 
 const STATES: Record<string, { counter: string; state: HiddenHereState; blocked?: string }> = {
@@ -114,11 +118,11 @@ function Sheet({ counter, state: first, blocked = null }: { counter: string; sta
         })
       }
       onHazard={(hazard) => {
-        if (!hazard.piece) return setWhy(hazard.key);
+        if (hazard.row === null) return setWhy(hazard.key);
         if (state.kind === 'read')
           setState({
             ...state,
-            hazards: state.hazards.map((h) => (h.key === hazard.key && h.piece ? { ...h, piece: flip(h.piece) } : h)),
+            hazards: state.hazards.map((h) => (h.key === hazard.key ? flip(h) : h)),
           });
       }}
       onClose={() => setOpen(false)}
