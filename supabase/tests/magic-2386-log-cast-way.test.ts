@@ -3,9 +3,9 @@
 // proved by src/testing/scenarios/castStatuses.scenario.ts; here, what only direct calls can show.
 //   Purpose:
 //   1. The app of today, which sends no `reversed_at_cast`, casts as before: one function answers, and no line has a mark.
-//   2. A cast the reversed way keeps "way:reversed" on its own line alone: not on the light it changes, the status it
-//      puts on, the empty play row made before a first cast, or a cast after it.
-//   3. A give-back and a cast with the argument null keep no mark.
+//   2. A cast the reversed way keeps "way:reversed" on its own line alone: not on the light it changes, the empty play
+//      row made before a first cast, or a cast after it. (The status it puts on: the scenario.)
+//   3. A give-back, a cast with the argument null, and a cast of a spell memorised its reversed way keep no mark.
 //   4. The mark wins over the reason of a GM's ruling, as a purse's words do, and the line stays a ruling.
 //   5. Undo of a reversed cast gives the casting back, once.
 //   6. Nobody signed in may call it; another player is refused and nothing is logged; an outsider does not
@@ -97,6 +97,13 @@ describe('2. and 3. the mark', () => {
     expect(said(await cast(odo, { reversed_at_cast: null }))).toEqual([['character_play', null]]);
     expect(said(await cast(odo, { change: -1, reversed_at_cast: true }))).toEqual([['character_play', null]]);
     expect(await spent(odo)).toEqual({});
+  });
+
+  it('is on no cast of a spell memorised its reversed way, whose key says it', async () => {
+    const odo = await hero();
+    must(await world.admin.from('character_play').update({ prepared: [{ spell: 'unmake-fear', level: 1, reversed: true }] }).eq('actor_id', odo).select('actor_id'));
+    expect(said(await cast(odo, { reversed: true, reversed_at_cast: true }))).toEqual([['character_play', null]]);
+    expect(await spent(odo)).toEqual({ '~1:unmake-fear': 1 });
   });
 });
 

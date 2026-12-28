@@ -8,6 +8,8 @@ import { addStatus, removeStatus } from '../../modules/expedition/statusPlay.ts'
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
+import { retireCampaign } from '../../core/campaignCommands.ts';
+import { RETIRED } from '../../core/commands.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames, type LogNames } from '../../core/events.ts';
 import { CAST_AGAIN_CASES } from '../castAgainCases.ts';
 import { CAST_SECRETS, castPack, conditionFor, spellFor } from './castPack.ts';
@@ -342,6 +344,18 @@ export const scenarios: Scenario[] = [
       }
       await undoCast(ctx, wren);
       expect([await spent(ctx, wren), await names(ctx, ash)], ctx.side).toEqual([{ '1:unmake-fear': 1 }, []]);
+    },
+  },
+  {
+    says: 'a cast in a retired campaign is refused by the database too, and spends no casting and puts nothing on anyone',
+    mirrors,
+    async run(ctx) {
+      const { campaignId, wren, ash } = await party(ctx);
+      await ctx.as('gm', retireCampaign, { campaignId });
+      // Called directly: runCommand would refuse on the device, before the database is asked.
+      const said = await ctx.read('playerA', async (db) => await db.rpc('cast_spell', { actor: wren.id, spell: 'fen-ward', spell_level: 1, change: 1, targets: [ash.id], condition_id: 'reed-warded' }));
+      expect(said.error?.message, ctx.side).toBe(RETIRED);
+      expect([await spent(ctx, wren), await names(ctx, ash)], ctx.side).toEqual([{}, []]);
     },
   },
   {
