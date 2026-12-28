@@ -1,6 +1,7 @@
 // What a link in the GM's place text opens (#2355; Francis, 2026-12-28): a place its page read ahead, a creature its stat
-// block, a person their sheet, a thing what its box's tap opens, a table its rows. A link to what no pack in the campaign
-// has, to a place not in play, to the place the card already shows, or of another kind, opens nothing: it is words.
+// block, a person their sheet, a thing what its box's tap opens, a table its rows, any other kind the words that a note's
+// link opens (`linkDetail`). A link to what no pack in the campaign has, to a place not in play or to the place the card
+// already shows opens nothing: it is words.
 import { useMemo } from 'react';
 import type { BookFoe } from '../modules/expedition/bookRows.ts';
 import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
@@ -8,15 +9,19 @@ import { listedPlaces, placeOf, type PackPlace } from '../modules/expedition/pla
 import { readTable } from '../modules/expedition/tables.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { BookLinks } from '../ui/bookLinks.ts';
-import { bookReader, type AtHandRead } from './placeLinesAtHand.ts';
+import { bookReader, linkDetail, type AtHandRead } from './placeLinesAtHand.ts';
+
+/** The words that a note's link opens. */
+type BookDetail = NonNullable<ReturnType<typeof linkDetail>>;
 
 /** What a link opens; `home` the pack it is looked for in first. */
-export type LinkTarget = { kind: 'place'; place: PackPlace } | { kind: 'statBlock' | 'npc' | 'item' | 'table'; id: string; home: string | null };
+export type LinkTarget = { kind: 'place'; place: PackPlace } | { kind: 'statBlock' | 'npc' | 'item' | 'table'; id: string; home: string | null } | { kind: 'detail'; detail: BookDetail };
 
 /** Where the links of one card lead: each is looked up once and kept. `card` the pack of its words, `shown` its own place. */
 export function linkTargetsOf(read: AtHandRead | null, places: readonly PackPlace[] | null, card: string | null, shown: PackPlace | null): (link: LinkMark) => LinkTarget | null {
   const inPlay = listedPlaces(places ?? []);
-  const targetOf = ({ kind, packId, id }: LinkMark): LinkTarget | null => {
+  const targetOf = (link: LinkMark): LinkTarget | null => {
+    const { kind, packId, id } = link;
     // Another pack is named by its `meta.id`; the entry must then be that pack's.
     const home = packId ? (read?.packs.find((p) => p.refId === packId || p.packId === packId)?.packId ?? null) : card;
     if (!read || (packId && home === null)) return null;
@@ -37,8 +42,10 @@ export function linkTargetsOf(read: AtHandRead | null, places: readonly PackPlac
         const table = tableEntriesOf(read.entries, home)(id);
         return table && held(table) && readTable(table.packEntryId, table.name, table.data) ? { kind, id, home } : null;
       }
-      default:
-        return null;
+      default: {
+        const detail = linkDetail(link, card, read);
+        return detail && { kind: 'detail', detail };
+      }
     }
   };
   const kept = new Map<string, LinkTarget | null>();
@@ -59,9 +66,10 @@ export interface LinkOpeners {
   openEntry: (kind: 'statBlock' | 'npc', id: string, at: Element, box: Foes | undefined, home: string | null) => void;
   openItem: (id: string, at: Element, home: string | null) => void;
   openTable: (id: string, at: Element, home: string | null) => void;
+  openDetail: (detail: BookDetail) => void;
 }
 
-export function useBookLinks({ read, card, places, shown, onPlace }: { read: AtHandRead | null; card: string | null; places: readonly PackPlace[] | null; shown: PackPlace | null; onPlace: (place: PackPlace) => void }, { openEntry, openItem, openTable }: LinkOpeners): BookLinks {
+export function useBookLinks({ read, card, places, shown, onPlace }: { read: AtHandRead | null; card: string | null; places: readonly PackPlace[] | null; shown: PackPlace | null; onPlace: (place: PackPlace) => void }, { openEntry, openItem, openTable, openDetail }: LinkOpeners): BookLinks {
   const targetOf = useMemo(() => linkTargetsOf(read, places, card, shown), [read, places, card, shown]);
   return {
     canOpen: (link) => targetOf(link) !== null,
@@ -78,6 +86,8 @@ export function useBookLinks({ read, card, places, shown, onPlace }: { read: AtH
           return openItem(target.id, at, target.home);
         case 'table':
           return openTable(target.id, at, target.home);
+        case 'detail':
+          return openDetail(target.detail);
       }
     },
   };

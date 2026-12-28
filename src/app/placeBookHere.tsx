@@ -16,16 +16,16 @@ import type { PackPlace } from '../modules/expedition/placeTree.ts';
 import { loadReadAhead, type ReadAhead } from '../modules/expedition/readAhead.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import type { BookLinks } from '../ui/bookLinks.ts';
-import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
+import { useBookDetail } from './bookItemTap.tsx';
 import { useRulesEpoch } from './campaignSetting.ts';
 import { CreatureSheet, type EntrySheetAt } from './EntrySheet.tsx';
 import { entryWordsOf, type EntryWords } from './entryWords.ts';
 import { useBookLinks } from './bookLinkTaps.ts';
 import type { useHoards } from './HoardSheet.tsx';
 import type { useMeetAtPlace } from './MeetAtPlace.tsx';
-import { personIdOf, type usePersonThings } from './PersonSheet.tsx';
+import { personIdOf, type HeldThingAt, type usePersonThings } from './PersonSheet.tsx';
 import type { BookEntry } from './PlaceBook.tsx';
-import { bookReader, type AtHandRead } from './placeLinesAtHand.ts';
+import type { AtHandRead } from './placeLinesAtHand.ts';
 import { entryToMeet, foesToMeet, type Meetable } from './placeMeet.ts';
 import { openedTable, PlaceTableSheet, type OpenedTable, type RowFoes } from './PlaceTableSheet.tsx';
 import { WhoSlippedSheet } from './WhoSlippedSheet.tsx';
@@ -295,7 +295,6 @@ export function useBookTaps({
   onChanged: () => void;
 }): BookTaps {
   const [creature, setCreature] = useState<{ words: EntryWords; who: Meetable[] } | null>(null);
-  const [bookEntry, setBookEntry] = useState<BookDetail | null>(null);
   const [openTable, setOpenTable] = useState<(OpenedTable & { ahead: boolean }) | null>(null);
   /** The rule whose box asks who it caught, at the place it was opened at. */
   const [hitting, setHitting] = useState<{ placeId: string; entryId: string; rule: PlaceRule } | null>(null);
@@ -320,14 +319,15 @@ export function useBookTaps({
   };
   const meetFoes = (named: RowFoes, button: Element | null) => meetWho(foesToMeet(named), button);
 
-  const openEntry: BookTaps['openEntry'] = (kind, id, button, box, home = packs.card) => {
+  /** `held`: a thing of the person's, opened in place of their sheet (#2356). */
+  const openEntry = (kind: 'statBlock' | 'npc', id: string, button: Element, box?: RowFoes, home = packs.card, held?: HeldThingAt) => {
     if (!read) return explain(STILL_READING, '', button);
     const words = entryWordsOf(read, home, kind, id);
     const who = entryToMeet(read, home, cardData ?? {}, kind, id, box);
     if (!words) return explain(NOT_IN_PACKS, '', button);
     if (kind === 'statBlock') return setCreature({ words, who });
     const piece = standing.ahead ? null : (pieces.find((p) => personIdOf(p) === id) ?? null);
-    person.open({ words, piece, at: sheetAt, onFight: (from) => fight(who, from, person.close) });
+    person.open({ words, piece, at: sheetAt, onFight: (from) => fight(who, from, person.close) }, held);
   };
   /** A sheet's Fight: the panel opens with them and the sheet closes, unless it says why not. */
   const fight = (who: Meetable[], from: Element, close: () => void) => {
@@ -336,12 +336,7 @@ export function useBookTaps({
   };
 
   /** An item's own words, from the card's pack first; the pop-up from the box where no attached pack has it. */
-  const readBookEntry = (id: string, button: Element, home = packs.card) => {
-    if (!read) return explain(STILL_READING, '', button);
-    const detail = bookReader(read, home).lineOf(`item/${id}`)?.detail;
-    if (detail) setBookEntry(detail);
-    else explain(NOT_IN_PACKS, '', button);
-  };
+  const detail = useBookDetail(read, { reading: (at) => explain(STILL_READING, '', at), notInPacks: (at) => explain(NOT_IN_PACKS, '', at) });
 
   const openRows: BookTaps['openRows'] = (tableId, from, button, home = packs[from]) => {
     if (!read) return explain(STILL_READING, '', button);
@@ -357,12 +352,14 @@ export function useBookTaps({
     if (place?.pack) setHitting({ placeId: place.id, entryId: chain[0]?.entryId ?? place.pack.entryId, rule });
   };
 
-  /** Treasure still here is given or destroyed from its own sheet (#1674); any other item is read, one read ahead too. */
+  /** Treasure still here is given or destroyed from its own sheet (#1674), a thing a person here holds is given from its own words (#2356); any other is read. */
   const openItem = (id: string, button: Element, home = packs.card) => {
     const open = refusedAt(standing, 'hoard') ? null : hoards.itemNamed(id);
-    return open ? open() : readBookEntry(id, button, home);
+    if (open) return open();
+    const people = cardData && standing.underWay && !refusedAt(standing, 'hoard') ? { pack: packs.party, data: cardData, pieces } : null;
+    detail.readItem(id, button, home, people, (personId, thing) => openEntry('npc', personId, button, undefined, packs.party, thing));
   };
-  const links = useBookLinks({ read, card: packs.card, ...linked }, { openEntry, openItem, openTable: (id, at, home) => openRows(id, 'card', at, home) });
+  const links = useBookLinks({ read, card: packs.card, ...linked }, { openEntry, openItem, openDetail: detail.open, openTable: (id, at, home) => openRows(id, 'card', at, home) });
 
   const tapBox: BookTaps['tapBox'] = (tap, button) => {
     switch (tap.kind) {
@@ -385,7 +382,7 @@ export function useBookTaps({
 
   const sheets = (
     <>
-      {bookEntry && <BookDetailPopUp detail={bookEntry} onClose={() => setBookEntry(null)} />}
+      {detail.sheet}
       {creature && <CreatureSheet words={creature.words} at={sheetAt} onFight={(from) => fight(creature.who, from, () => setCreature(null))} onClose={() => setCreature(null)} />}
       {openTable && <PlaceTableSheet db={db} user={user} campaignId={campaignId} opened={openTable} held={openTable.ahead || standing.coming ? () => say(refusedAt(standing, 'use') ?? NOT_HERE) : null} onFoes={meetFoes} explain={explain} onClose={() => setOpenTable(null)} />}
       {hitting && hitting.placeId === place?.id && !refusedAt(standing, 'hit') && (

@@ -8,7 +8,7 @@ import { useState } from 'react';
 import type { Figure, StatBlockShown } from '../modules/library/statBlockLayout.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { SourceLine } from '../ui/parts.tsx';
+import { ActionBar, SourceLine } from '../ui/parts.tsx';
 import { StatBlock, StatLine } from './StatBlock.tsx';
 import './BookDetail.css';
 import '../ui/creation.css';
@@ -96,9 +96,10 @@ export function titleWithCount(name: string, count?: string | null): string {
 /**
  * The one pop-up a detail row opens (frame EN3): its count in the title (ff-1), then the detail's own words as a stat block; a named
  * character's descriptor first, then the block they use under its name, or one line when the packs have none. A sheet
- * from the foot on a phone and a centred card on a tablet (EN4 D), wherever it is opened from.
+ * from the foot on a phone and a centred card on a tablet (EN4 D), wherever it is opened from. `onGive`: only for a thing
+ * that a person at the party's place holds (#2356): Give at the foot, the one accent. Anywhere else there is no foot.
  */
-export function BookDetailPopUp({ detail, onClose, preview = false }: { detail: BookDetail; onClose: () => void; preview?: boolean }) {
+export function BookDetailPopUp({ detail, onClose, preview = false, onGive = null }: { detail: BookDetail; onClose: () => void; preview?: boolean; onGive?: (() => void) | null }) {
   const { shown, uses } = detail;
   // "p." never parts from its page (finding 12).
   const source = detail.source?.replace(/\bp\. /g, 'p.\u00a0') ?? null;
@@ -119,6 +120,14 @@ export function BookDetailPopUp({ detail, onClose, preview = false }: { detail: 
           {uses === null && <p className="book-detail__quiet">{NO_STAT_LINE}</p>}
           {character && source && <SourceLine>{source}</SourceLine>}
         </div>
+        {onGive && (
+          <ActionBar pair>
+            <button type="button" className="button-primary" onClick={onGive}>
+              <Icon name="open-palm" size={24} />
+              Give
+            </button>
+          </ActionBar>
+        )}
       </Dialog>
     </SheetScope.Provider>
   );
