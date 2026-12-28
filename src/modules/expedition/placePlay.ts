@@ -73,6 +73,10 @@ export interface Place {
   terrainId?: string;
   /** The pack marks it a settlement (07 G-157; M8b slice 0, pull request 2): the town screen shows here. Null: not one. */
   settlement?: Settlement | null;
+  /** The key of the town's map is shown to players (#2243). Left out: it is not. */
+  keyShown?: true;
+  /** A town from before the eyes: a common shop or service that nobody touched is shut (#2243). Left out: it is open. */
+  commonShut?: true;
 }
 
 /** A settlement as the pack marks it: its size (one of the rules set's sizes) and, for the GM's card, its population. */
@@ -91,7 +95,7 @@ export interface PackLink {
 }
 
 /** The columns of a place the GM's screens read. */
-export const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town, pack_id, pack_entry_id, pack_type, pack_parent_id, pack_key, players_name, region_id, terrain_id, settlement';
+export const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town, pack_id, pack_entry_id, pack_type, pack_parent_id, pack_key, players_name, region_id, terrain_id, settlement, key_shown, common_shut';
 
 const asSettlement = (value: unknown): Settlement | null => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -195,6 +199,8 @@ export function toPlace(row: Record<string, unknown>, notes: Record<string, unkn
     regionId: text(row.region_id),
     terrainId: text(row.terrain_id),
     settlement: asSettlement(row.settlement),
+    ...(row.key_shown === true ? { keyShown: true as const } : {}),
+    ...(row.common_shut === true ? { commonShut: true as const } : {}),
   };
 }
 

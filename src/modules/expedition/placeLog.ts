@@ -171,6 +171,13 @@ export const townPlaceSentence =
     return by(on ? `opened ${what} in ${place}` : `closed ${what} in ${place}`);
   };
 
+/** The key's eye of a town's map (#2243): the GM's lines alone. */
+export const townKeySentence: LogSentence = (entry, { by, names, named }) => {
+  const { main, after } = changeOf(entry);
+  const place = named(names.placeNames ?? new Map(), main.targetId, 'a town');
+  return by(after.key_shown === true ? `showed players the names in the key of ${place}` : `hid the names in the key of ${place} from players`);
+};
+
 /**
  * A piece of a place in town shown or hidden (W4c, ge-1): the GM's lines alone. The piece's words when this line made
  * the show (its first show on the visit); otherwise "a piece of a place in town" (the store's change holds only shown).

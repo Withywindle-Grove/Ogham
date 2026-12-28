@@ -14,7 +14,7 @@ import { withEntry, type TownPlaceRef, type TownState } from './town.ts';
 import { townPlaceSentence } from './placeLog.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
-const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town';
+const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town, key_shown, common_shut';
 
 type Change = { campaignId: string; place: Place; entry: TownPlaceRef };
 
