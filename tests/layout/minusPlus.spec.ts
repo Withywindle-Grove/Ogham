@@ -134,6 +134,11 @@ for (const size of SIZES) {
           [56, 56],
         ]);
         await pad.screenshot({ path: `test-results/layout-screens/damage-pad-${size.width}-${scheme}.png` });
+        // The number typed: its field keeps the number's place in the pill.
+        await pad.locator('.damage-pad__stepper > :nth-child(3)').click();
+        const field = await pad.getByRole('textbox', { name: 'Amount' }).boundingBox();
+        expect([Math.round(field!.width), Math.round(field!.height)]).toEqual([80, 56]);
+        await pad.screenshot({ path: `test-results/layout-screens/damage-pad-typed-${size.width}-${scheme}.png` });
       });
     });
   }

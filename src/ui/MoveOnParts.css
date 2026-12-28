@@ -90,6 +90,12 @@
   align-self: stretch;
 }
 
+/* In a pop-up the pair has the typeface of the foot under it (105-2, prt-10): one pop-up, one face for its buttons. */
+.dialog .move-sheet__two > button {
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+}
+
 .move-sheet__count {
   align-self: center;
   padding-block-start: var(--space-2);

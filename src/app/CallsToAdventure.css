@@ -115,7 +115,9 @@
   justify-content: center;
   gap: var(--space-1);
   min-height: calc(2 * var(--tap));
-  font-family: var(--font-heading);
+  /* The typeface of the pop-up's foot under it (105-2, prt-10). */
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
   font-size: var(--text-20);
 }
 
