@@ -114,8 +114,8 @@ for (const size of [
       journey.expectWithin({ taps: 1, screens: 0 });
     });
 
-    test('2. Turn, nothing due (GM): 2 taps the first time, then 1, 0 screen changes', async ({ page }) => {
-      // Move on, Next turn (97-G25, #1669); the small tiles stay open, so each turn after it is one tap. (The fallback
+    test('2. Turn, nothing due (GM): 1 tap each time, 0 screen changes', async ({ page }) => {
+      // Next turn is a tile of the bottom row (#2357), so the first turn is one tap as each after it. (The fallback
       // Dungeon mode has no checks, so nothing falls due.)
       await gmScene(page, true);
       await openDepart(page);
@@ -123,10 +123,9 @@ for (const size of [
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
-      await journey.tap(page.getByRole('button', { name: 'Move on' }));
       await journey.tap(page.getByRole('button', { name: 'Next turn' }));
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
-      journey.expectWithin({ taps: 2, screens: 0 });
+      journey.expectWithin({ taps: 1, screens: 0 });
       const next = new Journey(page);
       await next.start();
       await next.tap(page.getByRole('button', { name: 'Next turn' }));

@@ -455,7 +455,7 @@ describe('the GM’s place page', () => {
     await user.click(screen.getByRole('heading', { name: 'Fenwick Hole', level: 2 }));
     await user.click(screen.getByRole('button', { name: 'Move on' }));
     expect(await screen.findByRole('dialog', { name: 'Where now?' })).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Move on' })).toBeNull();
   });
 
   // Purpose (#1669): with no place yet the card asks for one, and Move on, the accent, leads to the picker.
@@ -1343,7 +1343,7 @@ describe('the trail and reading ahead (SB5)', () => {
     await user.dblClick(await screen.findByRole('button', { name: travelRow('3. The Breakwater', 'no time given') }));
     const card = await screen.findByRole('region', { name: 'Where the party is' });
     expect(await within(card).findByRole('heading', { name: '3. The Breakwater', level: 2 })).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Move on' })).toBeNull();
     expect(world.tables.group_places).toHaveLength(visits + 1);
     expect(clock()).toEqual(before);
   });
@@ -1376,8 +1376,8 @@ describe('the trail and reading ahead (SB5)', () => {
     expect(world.tables.requests.find((r) => r.id === 'ask-1')).toMatchObject({ status: 'answered', answer: { kind: 'yesNo', yes: true } });
   });
 
-  // Purpose (#2177): at a pack's place with no ways on that sits in no other place, so with no trail to leave by, Travel's
-  // Somewhere else closes Travel and opens the picker, and the place picked there is the party's at once, with no time.
+  // Purpose (#2177): at a pack's place with no ways on that sits in no other place, so with no trail to leave by, Move on's
+  // Somewhere else closes the list and opens the picker, and the place picked there is the party's at once, with no time.
   it('no ways on and no trail: Somewhere else opens the picker, and the party moves with no time passing', async () => {
     const user = userEvent.setup();
     const tower = { id: 'tallow-tower', name: 'The Tallow Tower', type: 'location', identity: 'A candle in every window.' };
@@ -1392,7 +1392,7 @@ describe('the trail and reading ahead (SB5)', () => {
     await user.click(await screen.findByRole('button', { name: 'Somewhere else – no time passes' }));
     const picker = await screen.findByRole('dialog', { name: 'Where now?' });
     expect(screen.queryByRole('navigation', { name: 'Where it sits' })).toBeNull();
-    expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Move on' })).toBeNull();
     await user.type(within(picker).getByRole('textbox'), 'breakwater');
     await user.click(await within(picker).findByRole('button', { name: /^3\. The Breakwater|^The Breakwater/ }));
     expect(await screen.findByRole('heading', { name: '3. The Breakwater', level: 2 })).toBeTruthy();
@@ -1418,7 +1418,7 @@ describe('the trail and reading ahead (SB5)', () => {
     await user.click(await screen.findByRole('button', { name: 'Move on' }));
     await user.dblClick(await screen.findByRole('button', { name: travelRow('12. The Reed Weir', 'no time given') }));
     expect(await screen.findByRole('dialog', { name: "That place isn't in an attached pack any more." })).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Move on' })).toBeNull();
     expect(world.tables.group_places).toHaveLength(visits);
   });
 
@@ -1429,7 +1429,7 @@ describe('the trail and reading ahead (SB5)', () => {
     render(<LivePage trip={trip} first={row} units={null} />);
     await user.click(await screen.findByRole('button', { name: 'Move on' }));
     expect(await screen.findByText(/The campaign's rules can't be read just now/)).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Move on' })).toBeNull();
   });
 
   // Purpose (hard rule 10): with no expedition under way Relocate says why in a pop-up and moves nobody.

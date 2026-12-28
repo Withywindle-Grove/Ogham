@@ -137,7 +137,7 @@ export function moveTime(way: Pick<RouteWay, 'value' | 'unit'>, extraTurns: numb
   const own = toSeconds({ value: way.value, unit: way.unit }, units);
   if (!turn || own === null) return { refusal: `This way’s time can’t be read in turns. Check the adventure pack.` };
   const seconds = own + Math.max(0, extraTurns) * turn;
-  if (seconds === 0) return { refusal: 'This way takes no time: a move with time takes at least 1 turn. Use Travel instead.' };
+  if (seconds === 0) return { refusal: 'This way takes no time: a move with time takes at least 1 turn.' };
   if (seconds % turn !== 0) return { refusal: 'This way’s time isn’t a whole number of turns. Check the adventure pack.' };
   return { turns: seconds / turn, seconds };
 }

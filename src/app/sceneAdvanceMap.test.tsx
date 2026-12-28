@@ -90,7 +90,7 @@ describe('the map of a step: Next turn', () => {
     expect(t.clock()).toBe(TURN);
   });
 
-  // Purpose 2 (#1213; #1693): Next turn under Move on, on a place's page, asks the Scene's mover for the band's Next turn.
+  // Purpose 2 (#1213; #1693): Next turn beside Move on, on a place's page, asks the Scene's mover for the band's Next turn.
   it('through the Scene’s mover: a place page’s Next turn moves the clock one step, with no toast', async () => {
     const t = stepTable(world);
     fenRules(world, t);
@@ -98,7 +98,7 @@ describe('the map of a step: Next turn', () => {
     const s = await openScene(world, t);
     expect(screen.queryByRole('group', { name: 'This turn' })).toBeNull();
     const next = await nextStep();
-    expect(within(screen.getByRole('group', { name: 'Move on' })).getByRole('button', { name: 'Next turn' })).toBe(next);
+    expect(within(screen.getByRole('group', { name: 'Where to' })).getByRole('button', { name: 'Next turn' })).toBe(next);
     await s.record.quiet();
     s.record.lines.length = 0;
     await s.user.click(next);

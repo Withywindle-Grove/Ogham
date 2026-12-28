@@ -66,7 +66,7 @@ for (const scheme of ['light', 'dark'] as const) {
     // GM and the players, and a player's Light tile names the torch.
     for (const as of ['gm', 'player'] as const) {
       test(`underground, no sun's line for the ${as}`, async ({ page }) => {
-        await openScene(page, as, 'placePage=spots&session=running&daylight=1');
+        await openScene(page, as, 'placePage=spots&session=running&daylight=1&explored=dungeon');
         await expect(page.getByText(/of light left/)).toHaveCount(0);
         if (as === 'player') await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Light:.*torch/ })).toBeVisible();
         else await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);
