@@ -342,7 +342,7 @@ Page 106 draws each step; crs-1 to crs-15 rule it.
 - **An Update** follows the pack at each place where the only difference is a line that players were shown, or a line that the place never got. A shown line keeps its row, its words and its state. A line that the GM reworded stays, and the rest is updated (tsr-37). A line that the GM removed does not come back. A place that the GM edited in another way stays whole.
 - **The pack creation skill** lists each misprint and each gap of the book, with its page, and corrects or fills none by itself. The owner decides (tsr-6). An obstacle, a time, an approval, a chance or a "once only" with no line of the book is an Important finding of the reviewer.
 - **The pack work** is done on Francis's PC, never in this repository. Our obstacles and estimated times go out of the packs (tsr-3); the times go only when a way with no time asks the GM (BT8). The 31 approved corrections stay (tsr-7). No import of the adventure pack on the main project before #2423 is live (tsr-35). The four lines that two campaigns lost stay lost (tsr-36).
-- **The packs get the new fields** in #2439 (a bad night) and #2440 (places outdoors, `rows`, `pins`, second encounter tables, and the end of the estimated times). #2447 marks the creatures that are met only by chance. #2439 also puts the book's own words on foes in the note that stands under the XP table.
+- **The packs get the new fields** in #2439 (a bad night) and #2440 (places outdoors, `rows`, `pins`, second encounter tables, and the end of the estimated times). #2447 marks the creatures that are met only by chance. #2439 also fills the field of #2425 that says when the tiredness ends, and puts the book's own words on foes in the note that stands under the XP table.
 - **The real packs are tried on the new app** on the PC, on the test database, before each review: #2441 for `scene-repairs` and `text-marks`, each in its own turn; #2442 for what comes after them. The review starts with the list of faults (#2293).
 - **The Scene's lights** come in one fixed order, so that two reads of one state are equal (#2414). The other lists of the Scene's read follow (#2443).
 
@@ -638,6 +638,7 @@ A good test states a rule that a person can see, or a rule that the database mus
 |---|---|
 | #2432 | the outdoors mark (it is with Francis). The special season is approved (23:18 UTC): private notes, `scratch/loop-last-screens/sheets/2432-special-season-*` |
 
+- **After a quiet night** (#2425): where the pack does not say when the tiredness ends, the GM is asked about a tired character who then slept well. The approved pictures show that question on the broken night alone, and a quiet night has only Morning. This part waits for a picture that Francis approves.
 - **On water** the tile and sheet may have no place for two results (#2416). Then the builder stops before the screen and asks for a drawing.
 
 ## Further Notes
