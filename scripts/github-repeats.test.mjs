@@ -33,16 +33,16 @@ describe('where the five runs on GitHub apply', () => {
     for (const branch of ['scene-build', 'scene-1742', 'magic-tab-1002', 'null']) expect(repeatsRole(branch, {})).toBeNull();
   });
 
-  // Purpose: the switch covers the Scene, its speed, and the Magic, Player and Pack tabs at most, the loops Francis said
-  // yes to, each with its ticket branches. Every other loop repeats its tests on the machine that merges.
-  it('names the Scene, its speed, and the Magic, Player and Pack tabs at most', () => {
-    const tickets = { 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', 'player-tab': 'player-tab-1833-page', 'pack-tab': 'pack-tab-1873-page' };
+  // Purpose: the switch covers the Scene, its speed, the Magic, Player and Pack tabs, and the town at most, the loops
+  // Francis said yes to, each with its ticket branches. Every other loop repeats its tests on the machine that merges.
+  it('names the Scene, its speed, the Magic, Player and Pack tabs, and the town at most', () => {
+    const tickets = { 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', 'player-tab': 'player-tab-1833-page', 'pack-tab': 'pack-tab-1873-page', town: 'town-2241-pack-fields' };
     for (const loop of Object.keys(REPEATS_LOOPS)) {
       expect(Object.keys(tickets)).toContain(loop);
       expect(repeatsRole(loop)).toBe('loop');
       expect(repeatsRole(tickets[loop])).toBe('ticket');
     }
-    for (const branch of ['main', 'player-tab-page', 'player-tab-1833b', 'fix-player-tab-1833', 'pack-tab-page', 'pack-tab-1873b', 'scene-advance', 'scene-build-1742', 'scene-1742b', 'magic-tab-page', 'magic-tab-1002b', 'fix-magic-tab-1002'])
+    for (const branch of ['main', 'player-tab-page', 'player-tab-1833b', 'fix-player-tab-1833', 'pack-tab-page', 'pack-tab-1873b', 'scene-advance', 'scene-build-1742', 'scene-1742b', 'magic-tab-page', 'magic-tab-1002b', 'fix-magic-tab-1002', 'town-settlement', 'town-2241b', 'fix-town-2241'])
       expect(repeatsRole(branch), branch).toBeNull();
   });
 });
