@@ -22,7 +22,7 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SETTLED } from './checked-tree.mjs';
-import { branchNow, branchRole, gh, git, inCloud, line, MAGIC_TICKET, PLAYER_TICKET, SCENE_TICKET } from './github-check.mjs';
+import { branchNow, branchRole, gh, git, inCloud, line, MAGIC_TICKET, PLAYER_TICKET, SCENE_TICKET, TOWN_TICKET } from './github-check.mjs';
 
 /** The one switch: each integration branch this covers, with the names of its ticket branches. {} is off. */
 export const REPEATS_LOOPS = {
@@ -33,6 +33,8 @@ export const REPEATS_LOOPS = {
   'player-tab': PLAYER_TICKET,
   // Not in the GitHub check trial: its commits keep the full check on the machine that makes them.
   'pack-tab': /^pack-tab-\d+(-|$)/,
+  // The town's build (#2238), this loop only: its line comes out when the loop is on main.
+  town: TOWN_TICKET,
 };
 
 /** The jobs of repeats.yml that together are the five runs. */

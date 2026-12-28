@@ -1,4 +1,4 @@
-// The full check on GitHub in place of the one before each commit: a trial on four loops (Francis, 23 Dec 2026, "Try
+// The full check on GitHub in place of the one before each commit: a trial on named loops (Francis, 23 Dec 2026, "Try
 // it on the Player tab", #1899, and "Yes, for the Scene too", #1918; the Magic tab, his decision card, 25 Dec 2026;
 // retro of Scene advance, finding 4; docs/testing.md, The GitHub check trial). On a ticket branch of a loop named in TRIAL_LOOPS, in a cloud session, the pre-commit hook
 // runs the quick check. The full check is then a run of .github/workflows/check.yml, started by hand on the pushed
@@ -38,6 +38,9 @@ export const MAGIC_TICKET = /^magic-tab-\d+(-|$)/;
 /** The Player tab's, in the same way: `player-tab-<number>` or `player-tab-<number>-<words>`. */
 export const PLAYER_TICKET = /^player-tab-\d+(-|$)/;
 
+/** The town's (#2238), in the same way: `town-<number>` or `town-<number>-<words>`; never `town-settlement`. */
+export const TOWN_TICKET = /^town-\d+(-|$)/;
+
 /** The trial's one switch: each loop's integration branch, with the names of its ticket branches. {} is off. */
 export const TRIAL_LOOPS = {
   'player-tab': PLAYER_TICKET,
@@ -45,6 +48,8 @@ export const TRIAL_LOOPS = {
   // The Scene's speed (#2298), under Francis's standing yes to these checks on GitHub (25 Dec 2026, 16:16 UTC).
   'scene-speed': SCENE_TICKET,
   'magic-tab': MAGIC_TICKET,
+  // The town's build (#2238), this loop only: its line comes out when the loop is on main.
+  town: TOWN_TICKET,
 };
 
 const REPO = 'Withywindle-Grove/Ogham';
