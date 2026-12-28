@@ -10,7 +10,8 @@
 --      one with a hidden shop give the same rows.
 --   6. An eye tells the devices of the groups in the town.
 --   7. The logged command town.showKey.
--- Replaces no function, and drops, renames and deletes nothing. It adds two columns, and step 2 changes stored rows.
+--   8. private.gm_scene_part_places_here and private.gm_scene_part_recent_places carry the two new columns to the GM.
+-- Replaces the two functions of step 8, and drops, renames and deletes nothing. It adds two columns, and step 2 changes stored rows.
 
 -- 1. --------------------------------------------------------------------------------------------------------------------
 
@@ -364,3 +365,36 @@ create trigger tick_town_names after update of town, key_shown on public.places
 -- 7. --------------------------------------------------------------------------------------------------------------------
 
 insert into public.logged_commands (name, level, gm_only) values ('town.showKey', 'verbose', true);
+
+-- 8. --------------------------------------------------------------------------------------------------------------------
+
+-- The GM's one read of the Scene names the columns of a place one by one (placePlay.ts's PLACE_COLUMNS), so the two new
+-- ones join both lists. The rest is word for word as before; the grants stay as they were.
+-- builds on: private.gm_scene_part_places_here from 20261212120000_st3a_1200_scene_for_gm.sql
+create or replace function private.gm_scene_part_places_here(campaign uuid) returns jsonb
+language sql stable security invoker set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id, 'campaign_id', p.campaign_id, 'name', p.name, 'description', p.description, 'version', p.version,
+    'safety', p.safety, 'town', p.town, 'pack_id', p.pack_id, 'pack_entry_id', p.pack_entry_id, 'pack_type', p.pack_type,
+    'pack_parent_id', p.pack_parent_id, 'pack_key', p.pack_key, 'players_name', p.players_name, 'region_id', p.region_id,
+    'terrain_id', p.terrain_id, 'settlement', p.settlement, 'key_shown', p.key_shown, 'common_shut', p.common_shut
+  )), '[]'::jsonb)
+  from public.places p
+  where p.campaign_id = campaign and p.id in (
+    select g.place_id from public.group_places g
+    where g.campaign_id = campaign and g.expedition_id = private.gm_scene_part_newest_expedition(campaign)
+      and not g.undone and not g.moved_on
+  );
+$$;
+
+-- builds on: private.gm_scene_part_recent_places from 20261212120000_st3a_1200_scene_for_gm.sql
+create or replace function private.gm_scene_part_recent_places(campaign uuid) returns jsonb
+language sql stable security invoker set search_path = '' as $$
+  select coalesce(jsonb_agg(to_jsonb(r) order by r.updated_at desc), '[]'::jsonb)
+  from (
+    select p.id, p.campaign_id, p.name, p.description, p.version, p.safety, p.town, p.pack_id, p.pack_entry_id,
+      p.pack_type, p.pack_parent_id, p.pack_key, p.players_name, p.region_id, p.terrain_id, p.settlement, p.key_shown,
+      p.common_shut, p.updated_at
+    from public.places p where p.campaign_id = campaign and not p.undone order by p.updated_at desc limit 8
+  ) r;
+$$;
