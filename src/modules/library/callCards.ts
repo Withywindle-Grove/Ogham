@@ -70,7 +70,7 @@ export const markCallSeen = defineCommand({
 /** A player's calls: the live sends they read, and their own marks. Null if they couldn't be read. */
 export async function loadPlayerCalls(db: Db, campaignId: string, userId: string): Promise<{ sends: CallSend[]; seen: Map<string, string> } | null> {
   const [sends, marks] = await Promise.all([
-    db.from('hook_sends').select('id, campaign_id, actor_id, player_user_id, body, pays, kind, created_at').eq('campaign_id', campaignId).eq('undone', false),
+    db.from('hook_sends').select('id, campaign_id, actor_id, player_user_id, body, pays, kind, created_at').eq('campaign_id', campaignId).eq('undone', false).order('created_at').order('id'),
     db.from('calls_seen').select('send_id, seen_at').eq('campaign_id', campaignId).eq('player_user_id', userId),
   ]);
   if (sends.error || marks.error) return null;

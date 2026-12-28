@@ -60,7 +60,7 @@ import { withPackTable } from '../modules/expedition/tableRef.ts';
 import { undoClockMove } from '../modules/expedition/clockUndo.ts';
 import { timeWords as amountWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import { loadClockMoves, rollBack, rollBackPlan, rolledBackWords, ROLL_BACK_WORDS } from '../modules/expedition/rollBack.ts';
-import { advanceStep, type StepAsked, type StepUndoChain } from '../modules/expedition/stepAdvance.ts';
+import { advanceStep, type MoveOnStep, type StepAsked, type StepUndoChain } from '../modules/expedition/stepAdvance.ts';
 import { TRAVEL_UNREAD } from '../modules/expedition/stepSaid.ts';
 import { campaignDay, expeditionDay, minuteOfDay, sceneReading } from '../modules/expedition/sceneReading.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
@@ -169,11 +169,13 @@ import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
 import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { Icon as UiIcon } from '../ui/icons.tsx';
 import { StartExpedition, type StartPick } from './StartExpedition.tsx';
-import { loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
+import { PLACE_GONE } from '../modules/expedition/placeMove.ts';
+import { readableEntryAtHand, type Place } from '../modules/expedition/placePlay.ts';
+import { placeByLink } from '../modules/expedition/placeTaps.ts';
 import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, regionAllows, type ChainEntry, type PlaceCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
-import { placeFromPack, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
+import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadMoveOn, moveTime, stepUnitHere } from '../modules/expedition/moveOnWays.ts';
 import { loadRecharging } from '../modules/expedition/recharging.ts';
 import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
@@ -184,6 +186,7 @@ import { usePartRefusal } from './refusal.tsx';
 import { useTabRef } from '../ui/tabShown.ts';
 import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
+import { useGmSettings } from './gmSettings.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { groupOfEncounter, whoIsInEncounter } from '../modules/expedition/encounterWho.ts';
@@ -254,7 +257,6 @@ interface CardStep {
 /** The most steps whose lines are kept for a clock that goes back. */
 const STEPS_KEPT = 100;
 const STEP_UNREAD = "This mode's step can't be read. Check its setting rules.";
-const PLACE_GONE = "That place isn't in an attached pack any more.";
 const STILL_SAVING = 'Still saving…';
 
 export function SceneTime({
@@ -918,15 +920,22 @@ export function SceneTime({
     if (gmOnStore && version + ownWrites > 0) retryGmScene();
   }, [gmOnStore, version, ownWrites, retryGmScene]);
   // The campaign's settings stay outside the store (pa-9); on it they read again with each of its answers, not the log.
+  // On the GM's own Scene, only when they change (#2304), taken once per read: a tap here sets them at once meanwhile.
+  const gmSettings = useGmSettings(db, campaign.id, gmOnStore);
+  const [settingsSeen, setSettingsSeen] = useState<typeof gmSettings>(null);
+  if (gmSettings && settingsSeen !== gmSettings) {
+    setSettingsSeen(gmSettings);
+    setSettings(gmSettings.value);
+  }
   const settingsKey = onStore ? storeTime : logVersion;
   useEffect(() => {
-    if (settingsKey === null) return;
+    if (gmOnStore || settingsKey === null) return;
     let current = true;
     void loadCampaignSettings(db, campaign.id).then((found) => current && setSettings(found));
     return () => {
       current = false;
     };
-  }, [db, campaign.id, settingsKey]);
+  }, [db, campaign.id, gmOnStore, settingsKey]);
   useEffect(() => {
     if (onStore || gmOnStore) return;
     let current = true;
@@ -1215,11 +1224,11 @@ export function SceneTime({
    * until the next session (ruled 2026-10-30). The day the advance lands on (the day whose steps run) becomes the
    * chosen season's first day (ruled 2026-10-30).
    */
-  function withSeason(plan: (engine: Running) => ProcedureSummary | null, title: string, step: StepAsked): Promise<boolean> {
+  function withSeason(plan: (engine: Running) => ProcedureSummary | null, title: string, step: StepAsked, sending?: () => void): Promise<boolean> {
     // Resolves when the advance is done: true once the clock moved (Move on closes its sheet only then), false when it
     // was refused or held. While "Which season?" waits, it waits with it.
     return new Promise((resolve) => {
-      const go = (season: string | null) => void advance(plan(running(season)!), title, step).then(resolve);
+      const go = (season: string | null) => void advance(plan(running(season)!), title, step, sending).then(resolve);
       const engine = running();
       if (engine && months.length > 0 && !start && !seasonDeclined && seasonsOf(months).length > 0 && needsSeason(engine)) {
         waitingForSeason.current = { go, landsAt: plan(engine)?.to ?? now };
@@ -1330,7 +1339,7 @@ export function SceneTime({
    * sends it (`advanceStep`); here the time shows at the tap, the command is queued, and what came back is drawn. True
    * once the clock moved.
    */
-  async function advance(summary: ProcedureSummary | null, title: string, step: StepAsked): Promise<boolean> {
+  async function advance(summary: ProcedureSummary | null, title: string, step: StepAsked, sending?: () => void): Promise<boolean> {
     const season = seasonSaved.current;
     /** The step's one Undo: the clock, then the season set for it. */
     const takeBack = (undo: StepUndoChain) =>
@@ -1365,6 +1374,7 @@ export function SceneTime({
       },
       sending: () => {
         seasonSaved.current = null;
+        sending?.();
       },
     });
     if (got.result === 'refused') {
@@ -1950,7 +1960,7 @@ export function SceneTime({
   const moveRoll = moveRollTable ? (tables.get(moveRollTable)?.name ?? null) : null;
   const moveCheck: MoveCheck | null = moveCheckFirst && moveCheckFirst.kind === 'check' ? { name: moveCheckFirst.name, chance: moveCheckFirst.chance, ...(moveRoll ? { roll: moveRoll } : {}) } : null;
   const mover: SceneMover = {
-    move: async (request) => {
+    move: async (request, shown) => {
       if (busy.current || heldByNight()) return false;
       const time = moveTime(request.time, request.extraTurns, units);
       if ('refusal' in time) {
@@ -1961,20 +1971,21 @@ export function SceneTime({
         refusal.refuse(STEP_UNREAD);
         return false;
       }
-      // A far end the campaign hasn't made yet is made from the pack first (place.fromPack, its own line).
-      let placeId = request.to.placeId;
+      // A far end the campaign hasn't made yet is made from the pack by the move itself, first (place.fromPack, its own
+      // line), so the page shows it at the tap (#2302).
+      const { placeId } = request.to;
+      let makes: MoveOnStep['makes'] = null;
       if (!placeId) {
-        const entry = request.to.entry ?? (await loadReadablePlaceEntry(db, request.to.packId, request.to.entryId));
+        const entry = request.to.entry ?? (await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, request.to.packId, request.to.entryId));
         if (!entry) {
           refusal.failed(PLACE_GONE);
           return false;
         }
-        const made = await act(placeFromPack, { campaignId: campaign.id, entry, regionalTables: regionalTablesOfRulesSets(setting) });
-        if (!made) return false;
-        placeId = made.id;
+        makes = { entry, regionalTables: regionalTablesOfRulesSets(setting) };
       }
-      const moveOn = { placeId, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
-      return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn });
+      const place = placeId ? placeByLink(campaign.id, placeId, request.to) : null;
+      const moveOn = { placeId, makes, place, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
+      return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn }, shown);
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
     // menu's End expedition does at once (its command, its toast "Expedition ended. …" with Undo, the summary card),
@@ -2968,7 +2979,7 @@ export function SceneTime({
   // expeditions, so it is not asked (mc-24). In town and in downtime.
   async function depart({ place: picked, words: where, mode: startMode, exploration: way }: StartPick) {
     if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return refusal.refuse(`A place's name is at most ${PLACE_NAME_MAX} characters.`);
-    const entry = picked.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
+    const entry = picked.kind === 'pack' ? await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, picked.place.packId, picked.place.entryId) : null;
     if (picked.kind === 'pack' && !entry) return refusal.failed(PLACE_GONE);
     // A second tap while a command runs (act would answer null, busy) leaves the hold to the call that set it.
     if (busy.current) return;

@@ -42,8 +42,11 @@ export interface PlaceBookProps {
   packId: string;
   /** The campaign's entries: what a box opens, and the tables; null while they are read. */
   read: AtHandRead | null;
-  /** The place and the group the eyes show to; or why an eye shows nothing here (read ahead, between expeditions). */
-  eyes: { placeId: string; group: number } | { blocked: () => void; group: number };
+  /**
+   * The place and the group the eyes show to; or why an eye shows nothing here (read ahead, between expeditions); or the
+   * party is on its way there (#2302): which eyes are open is not known, so none is drawn on a row, and a picture's says so.
+   */
+  eyes: { placeId: string; group: number } | { blocked: () => void; group: number } | { coming: () => void; group: number };
   /** The screen's pop-up for a refusal. */
   explain: (title: string, why: string, button?: Element | null) => void;
   onTap: (tap: BookTap<BookEntry>, button: Element) => void;
@@ -77,7 +80,7 @@ export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, expl
   const hasRows = parts.some(({ row, under }) => row.id !== null || under.some((list) => list.row.id !== null));
   const live = useEyes({ db, user, campaignId, at: hasRows && 'placeId' in eyes ? eyes : null, explain });
   const pictures = allPictures(card);
-  const drawn = usePlacePictures({ db, user, at: { campaignId, group: eyes.group, packId }, pictures, held: 'blocked' in eyes ? eyes.blocked : null, explain });
+  const drawn = usePlacePictures({ db, user, at: { campaignId, group: eyes.group, packId }, pictures, held: 'blocked' in eyes ? eyes.blocked : 'coming' in eyes ? eyes.coming : null, explain });
 
   if (parts.length === 0 && pictures.length === 0) return <p className="place-page__hint">{NO_BOOK_TEXT}</p>;
   const shownEyes = 'blocked' in eyes ? shutEyes(eyes.blocked) : live.eyes;

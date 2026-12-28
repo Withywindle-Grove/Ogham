@@ -15,6 +15,8 @@
 //      reads as its row says, and as armed with none (#1796).
 //   6. Move on starts from the slice's rows with no read of its own: the expedition's visits only, and the first
 //      group's place; a place that is not a pack's gives nothing.
+//   7. Each group's place comes with the GM's notes, its pieces and their eyes, and who meets (#2300); an answer without
+//      them (an older one kept on the device) gives null, never a place with its eyes shut.
 // Invented names only.
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
@@ -118,6 +120,26 @@ describe("the GM's place, travel, rest and camp from his Scene's one read (ST3c,
     expect(placed.whoWent.map((r) => r.id)).toEqual(['wren']);
     expect(placed.moveOnFrom.wayStates).toEqual([{ pack_id: 'pack-reed', route_entry_id: 'route-1', state: 'opened' }]);
     expect(['plank', 'net'].map((row) => trapStateOf(placed.trapStates, 'place-jetty', row))).toEqual(['sprung', 'armed']);
+  });
+
+  // Purpose 7.
+  it("gives each group's place with its words and eyes, and none from an answer without them", () => {
+    const parts = {
+      scene_time: time,
+      group_places: [visit(1, 'place-jetty', '2026-12-01T11:00:00Z'), visit(2, null, '2026-12-01T12:00:00Z')],
+      places_here: [place('place-jetty', 'pack-reed')],
+      groups_meeting: [{ group_number: 1, meets: 1 }, { group_number: 2, meets: 2 }],
+      place_notes: [{ id: 'place-jetty', traps: 'A loose plank', puzzles: '', encounters: '', treasure: '', doors: '', version: 3 }],
+      place_pieces: [{ id: 'piece-1', place_id: 'place-jetty', kind: 'clue', body: 'Nine notches', version: 1, asset_id: null }],
+      piece_shows: [{ group_place_id: 'visit-1-2026-12-01T11:00:00Z', piece_id: 'piece-1', shown: true, shown_at: '2026-12-01T11:05:00Z' }],
+    };
+    const placed = gmPlaceOf(parts, {});
+    expect(placed.groupPlaces!.get(1)).toMatchObject({ placeId: 'place-jetty', place: { notes: { traps: 'A loose plank' }, notesVersion: 3 }, pieces: [{ id: 'piece-1', text: 'Nine notches', shown: true }], picture: null });
+    expect(placed.groupPlaces!.get(2)).toMatchObject({ placeId: null, place: null, pieces: [] });
+    expect([...placed.meeting!]).toEqual([[1, 1], [2, 2]]);
+    expect(gmPlaceOf({ ...parts, groups_meeting: undefined }, {}).meeting).toBeNull();
+    // Without its notes, pieces or eyes a place is not whole: a shut eye must never be a guess.
+    for (const part of ['place_notes', 'place_pieces', 'piece_shows'] as const) expect(gmPlaceOf({ ...parts, [part]: undefined }, {}).groupPlaces, part).toBeNull();
   });
 
   // Purpose 6.

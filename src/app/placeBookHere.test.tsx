@@ -1,0 +1,210 @@
+// @vitest-environment jsdom
+// The taps on a place's book, asked of their own module (#2303), not of the whole page. In plain words:
+//   * what is refused where the reader stands (at the party's place, reading ahead, between expeditions), one table;
+//   * a town's page can ask for eyes that work wherever the reader stands (#2246), and nothing else changes with it;
+//   * a tap on a box, a row or a table does what it names, or says why not and does nothing.
+// Invented names only.
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CurrentUser } from '../core/commands.ts';
+import type { BookTap } from '../modules/expedition/bookRows.ts';
+import type { PlaceRule } from '../modules/expedition/placeRules.ts';
+import { createFakeDb } from '../testing/fakeDb.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import type { BookEntry } from './PlaceBook.tsx';
+import { NOT_HERE, NOT_SHOWN_YET, NOT_UNDER_WAY, refusedAt, useBookTaps, type BookDeed, type BookTaps, type Standing } from './placeBookHere.tsx';
+import type { AtHandRead } from './placeLinesAtHand.ts';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+afterEach(cleanup);
+
+const HERE: Standing = { ahead: false, underWay: true };
+const AHEAD: Standing = { ahead: true, underWay: true };
+const BETWEEN: Standing = { ahead: false, underWay: false };
+const AHEAD_BETWEEN: Standing = { ahead: true, underWay: false };
+
+describe('what is refused where the reader stands (#2303)', () => {
+  // Purpose: the whole table: at the party's place on an expedition nothing is refused; reading ahead everything that
+  // changes the place is; between expeditions, what the database refuses then, and no more. A share between expeditions
+  // says that first, ahead or not.
+  it.each<[BookDeed, string | null, string | null, string | null]>([
+    ['eye', NOT_HERE.title, NOT_SHOWN_YET.title, NOT_HERE.title],
+    ['section', NOT_HERE.title, NOT_SHOWN_YET.title, NOT_SHOWN_YET.title],
+    ['region', NOT_HERE.title, null, NOT_HERE.title],
+    ['fight', NOT_HERE.title, NOT_UNDER_WAY.title, NOT_HERE.title],
+    ['hoard', NOT_HERE.title, null, NOT_HERE.title],
+    ['hit', NOT_HERE.title, NOT_UNDER_WAY.title, NOT_HERE.title],
+    ['trap', NOT_HERE.title, NOT_UNDER_WAY.title, NOT_HERE.title],
+    ['use', NOT_HERE.title, null, NOT_HERE.title],
+  ])('%s: ahead %s, between %s, both %s', (deed, ahead, between, both) => {
+    const title = (standing: Standing) => refusedAt(standing, deed)?.title ?? null;
+    expect([title(HERE), title(AHEAD), title(BETWEEN), title(AHEAD_BETWEEN)]).toEqual([null, ahead, between, both]);
+  });
+
+  // Purpose (#2246): with `eyesAnywhere` an eye works reading ahead and between expeditions; everything else is refused
+  // as before.
+  it('lets a town ask for eyes that work anywhere, and changes nothing else', () => {
+    for (const standing of [HERE, AHEAD, BETWEEN, AHEAD_BETWEEN]) {
+      const town = { ...standing, eyesAnywhere: true };
+      expect(refusedAt(town, 'eye')).toBeNull();
+      for (const deed of ['section', 'region', 'fight', 'hoard', 'hit', 'trap', 'use'] as const) expect(refusedAt(town, deed)).toEqual(refusedAt(standing, deed));
+    }
+  });
+});
+
+const entry = (kind: string, packEntryId: string, name: string, data: Record<string, unknown>) => ({ packId: 'pack-fen', kind, packEntryId, name, data: { id: packEntryId, name, ...data } });
+const READ: AtHandRead = {
+  packs: [{ packId: 'pack-fen' }],
+  entries: [
+    entry('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A grey shape.' }),
+    entry('item', 'reed-flute', 'Reed flute', { description: 'It hums in the rain.' }),
+    entry('table', 'fen-finds', 'Finds in the fen', { die: 'd4', rows: [{ min: 1, max: 4, result: 'Bog lurkers rise', statBlockId: 'bog-lurker' }] }),
+  ],
+};
+const LURKER = READ.entries[0]!;
+const RULE: PlaceRule = { id: 'slick-steps', name: 'Slick steps', blocks: [], button: null, gmOnly: false };
+
+const fight: BookTap<BookEntry> = { kind: 'fight', foes: [{ statBlockId: 'bog-lurker', count: '2', entry: LURKER }] } as unknown as BookTap<BookEntry>;
+const box = (id: string): BookTap<BookEntry> => ({ kind: 'item', id, entry: null });
+const hoard: BookTap<BookEntry> = { kind: 'hoard', name: 'The sunken chest', found: true };
+
+let taps: BookTaps;
+const explain = vi.fn();
+const meet = vi.fn();
+const openHoard = vi.fn();
+const openItem = vi.fn();
+const openPerson = vi.fn();
+
+beforeEach(() => {
+  for (const spy of [explain, meet, openHoard, openItem, openPerson]) spy.mockReset();
+});
+
+function Host({ standing, read }: { standing: Standing; read: AtHandRead | null }) {
+  const world = createFakeDb();
+  const now = useBookTaps({
+    db: world.db,
+    user: { id: 'gm', roles: { fen: 'gm' } } as unknown as CurrentUser,
+    campaignId: 'fen',
+    group: 1,
+    standing,
+    place: { id: 'place-jetty', pack: { packId: 'pack-fen', entryId: 'jetty' } } as never,
+    pieces: [],
+    chain: [],
+    read,
+    packs: { card: 'pack-fen', party: 'pack-fen' },
+    cardData: {},
+    hoards: { hoardNamed: (name) => (name === 'The sunken chest' ? openHoard : null), itemNamed: (id) => (id === 'reed-flute' ? openItem : null) },
+    person: { open: openPerson, close: () => undefined } as never,
+    meeting: { meet },
+    explain,
+    onChanged: () => undefined,
+  });
+  useEffect(() => {
+    taps = now;
+  });
+  return <>{now.sheets}</>;
+}
+
+/** The module alone, with a button to tap from. */
+function stand(standing: Standing, read: AtHandRead | null = READ) {
+  render(
+    <ToastHost>
+      <button type="button">Box</button>
+      <Host standing={standing} read={read} />
+    </ToastHost>,
+  );
+  return screen.getByRole('button', { name: 'Box' });
+}
+
+describe('a tap on the book (#2303)', () => {
+  // Purpose: at the party's place on an expedition a Danger box meets who it names, and a treasure's box opens its hoard.
+  it('acts at the party’s place', () => {
+    const button = stand(HERE);
+    act(() => taps.tapBox(fight, button));
+    expect(meet).toHaveBeenCalledTimes(1);
+    expect(meet.mock.calls[0]![0].map((m: { name: string }) => m.name)).toEqual(['Bog lurker']);
+    act(() => taps.tapBox(hoard, button));
+    act(() => taps.tapBox(box('reed-flute'), button));
+    expect([openHoard.mock.calls.length, openItem.mock.calls.length]).toEqual([1, 1]);
+    expect(explain).not.toHaveBeenCalled();
+  });
+
+  // Purpose: reading ahead, a box that would change something says that the party isn't here, in the middle of the
+  // screen, and does nothing; an item is read, not handed out.
+  it('says that the party isn’t here, and still reads an item, reading ahead', () => {
+    const button = stand(AHEAD);
+    for (const tap of [fight, hoard, { kind: 'rule', id: RULE.id, rule: RULE } as BookTap<BookEntry>]) act(() => taps.tapBox(tap, button));
+    expect(explain.mock.calls.map((c) => [c[0], c[2] ?? null])).toEqual([
+      [NOT_HERE.title, null],
+      [NOT_HERE.title, null],
+      [NOT_HERE.title, null],
+    ]);
+    expect([meet.mock.calls.length, openHoard.mock.calls.length]).toEqual([0, 0]);
+    act(() => taps.tapBox(box('reed-flute'), button));
+    expect(openItem).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Reed flute' })).toBeTruthy();
+  });
+
+  // Purpose: between expeditions an encounter and a rule say so from their box; a hoard still opens.
+  it('says that no expedition is under way, and still opens a hoard, between expeditions', () => {
+    const button = stand(BETWEEN);
+    act(() => taps.tapBox(fight, button));
+    act(() => taps.tapBox({ kind: 'rule', id: RULE.id, rule: RULE }, button));
+    expect(explain.mock.calls.map((c) => [c[0], c[2]])).toEqual([
+      [NOT_UNDER_WAY.title, button],
+      [NOT_UNDER_WAY.title, button],
+    ]);
+    expect(meet).not.toHaveBeenCalled();
+    act(() => taps.tapBox(hoard, button));
+    expect(openHoard).toHaveBeenCalledTimes(1);
+  });
+
+  // Purpose: a box, a table or a rule that no attached pack has says so, and one tapped before the entries are read says
+  // that they are being read.
+  it('says when a thing isn’t in the packs, and when they are still being read', () => {
+    const button = stand(HERE);
+    act(() => taps.tapBox(box('lost-crown'), button));
+    act(() => taps.openRows('no-such-table', 'card', button));
+    act(() => taps.openEntry('statBlock', 'no-such-beast', button));
+    act(() => taps.tapBox({ kind: 'rule', id: 'gone', rule: null }, button));
+    expect(explain.mock.calls.map((c) => c[0])).toEqual(Array(4).fill('That isn’t in your packs.'));
+    cleanup();
+    explain.mockReset();
+    const early = stand(HERE, null);
+    act(() => taps.tapBox(box('reed-flute-two'), early));
+    act(() => taps.openRows('fen-finds', 'card', early));
+    act(() => taps.openEntry('statBlock', 'bog-lurker', early));
+    expect(explain.mock.calls.map((c) => c[0])).toEqual(Array(3).fill('Still reading the pack…'));
+  });
+
+  // Purpose: a creature's line opens its sheet, and the page is told, since the sheet's button then holds the accent.
+  it('opens a creature’s sheet and says that it is open', () => {
+    const button = stand(HERE);
+    expect(taps.creatureOpen).toBe(false);
+    act(() => taps.openEntry('statBlock', 'bog-lurker', button));
+    expect(screen.getByRole('dialog', { name: 'Bog lurker' })).toBeTruthy();
+    expect(taps.creatureOpen).toBe(true);
+  });
+
+  // Purpose: reading ahead, a row of the card's own table says that the party isn't here; a row of the party's own table
+  // (Tables, under the card) still meets who it names.
+  it('holds the rows of a table read ahead, and not those of the party’s own', () => {
+    const button = stand(AHEAD);
+    act(() => taps.openRows('fen-finds', 'card', button));
+    act(() => screen.getByRole('radio').click());
+    expect(explain.mock.calls.map((c) => c[0])).toEqual([NOT_HERE.title]);
+    expect(meet).not.toHaveBeenCalled();
+    cleanup();
+    explain.mockReset();
+    const again = stand(AHEAD);
+    act(() => taps.openRows('fen-finds', 'party', again));
+    act(() => screen.getByRole('radio').click());
+    expect(explain).not.toHaveBeenCalled();
+    expect(meet).toHaveBeenCalledTimes(1);
+  });
+});
