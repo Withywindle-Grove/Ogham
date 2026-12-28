@@ -1,6 +1,6 @@
 // A level's map file (dungeon-maps DM1; frame 82-7, approved 2026-12-10; DM-D #956), in a real browser on the layout
-// page's invented Gull Tower (`?mapParts=levelFile`, `levelFileLong`, `levelFileFound`, `levelFilePicture`). What it
-// checks, in plain words:
+// page's invented Gull Tower (`?mapParts=levelFile`, `levelFileLong`, `levelFileFound`, `levelFileNoSize`, `levelFileKept`,
+// `levelFilePicture`). What it checks, in plain words:
 //   * the tile: its title, the pack's file named, "Add the map file…" a 44 px target; a long file name wraps inside it;
 //   * the pop-up of a file with a grid: the file's name over "What the file holds", its four lines, then "Pick another
 //     file" and "Use this map", each 44 px high;
@@ -55,6 +55,37 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/level-file-found-${size.width}-${scheme}.png` });
+      });
+
+      // Purpose (#2429, approved 28 Dec 2026): with no size from the pack the pop-up asks "Feet in one square" in an empty
+      // box; ⓘ stands on the ✕'s row; the words stand beside the pill on a tablet and over it on a phone, and what stops
+      // "Use this map" is said in a pop-up. The same row stands on the tile of a level that keeps its map, with its size.
+      test('the feet in one square, asked for and on the tile', async ({ page }) => {
+        await page.goto('/layout.html?mapParts=levelFileNoSize');
+        const dialog = page.getByRole('dialog');
+        const box = dialog.getByRole('textbox', { name: 'Feet in one square' });
+        await expect(box).toHaveValue('');
+        const boxOf = async (at: ReturnType<typeof dialog.getByRole>) => (await at.boundingBox())!;
+        const [info, close] = [await boxOf(dialog.getByRole('button', { name: 'About what happens next' })), await boxOf(dialog.getByRole('button', { name: 'Close' }))];
+        expect(Math.abs(info.y + info.height / 2 - (close.y + close.height / 2))).toBeLessThanOrEqual(2);
+        expect(info.x + info.width).toBeLessThanOrEqual(close.x);
+        const [words, pill] = [await boxOf(dialog.locator('.square-feet__words')), await boxOf(dialog.locator('.typed-stepper'))];
+        if (size.name === 'phone') expect(words.y + words.height).toBeLessThanOrEqual(pill.y);
+        else expect(words.x + words.width).toBeLessThan(pill.x);
+        expect(pill.height).toBeGreaterThanOrEqual(44);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/level-file-no-size-${size.width}-${scheme}.png` });
+        await dialog.getByRole('button', { name: 'Use this map' }).click();
+        await expect(page.getByText('Type the feet in one square first.')).toBeVisible();
+        expect(await layoutProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/level-file-no-size-why-${size.width}-${scheme}.png` });
+
+        await page.goto('/layout.html?mapParts=levelFileKept');
+        await expect(page.getByRole('textbox', { name: 'Feet in one square' })).toHaveValue('5');
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await page.locator('.level-file').screenshot({ path: `test-results/layout-screens/level-file-kept-${size.width}-${scheme}.png` });
       });
 
       // Purpose (82-7): a picture with no grid says so and offers "Pick another file" and "Use it as a picture".

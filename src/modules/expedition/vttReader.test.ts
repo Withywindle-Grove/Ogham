@@ -90,18 +90,14 @@ describe('a VTT file with a grid', () => {
 });
 
 describe('the size of a square', () => {
-  // Purpose: the pack's square size wins, with no note.
+  // Purpose: the pack's square size is the map's.
   it('takes the pack’s feet per square', () => {
-    const m = map(read(gullGround, { squareFeet: 10 }));
-    expect(m.squareFeet).toBe(10);
-    expect(m.squareFeetNote).toBeUndefined();
+    expect(map(read(gullGround, { squareFeet: 10 })).squareFeet).toBe(10);
   });
 
-  // Purpose: with no size from the pack a square counts as 5 ft, and a line says so.
-  it('counts 5 ft a square when the pack gives none, and says so', () => {
-    const m = map(read(gullGround));
-    expect(m.squareFeet).toBe(5);
-    expect(m.squareFeetNote).toBe('The pack gives no square size, so each square counts as 5 ft.');
+  // Purpose (tsr-34, #2429): with no size from the pack the read gives none, so the app never makes one up.
+  it('gives no size when the pack gives none', () => {
+    expect(map(read(gullGround)).squareFeet).toBeNull();
   });
 });
 

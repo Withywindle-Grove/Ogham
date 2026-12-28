@@ -5580,6 +5580,15 @@ export function createFakeDb(): FakeWorld {
       log('level_grids', null, structuredClone(row), tag);
       return copy(row);
     },
+    // mirrors: public.set_grid_feet from 20270102000250_scene_2429_square_feet.sql
+    set_grid_feet: ({ grid, feet }, tag) => {
+      const level = tables.level_grids.find((g) => g.id === grid);
+      if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
+      if (level.replaced || level.undone) return raised('That map has changed since.');
+      if (!Number.isInteger(feet) || Number(feet) < 1 || Number(feet) > 1000) return raised('A square is 1 to 1000 feet.');
+      if (level.feet !== feet) changeRow('level_grids', level, { feet }, tag);
+      return copy(level);
+    },
     // Like public.level_take_backs (#1925): each level's take-backs, for the GM alone.
     level_take_backs: ({ campaign }) => ({
       data: isGmOf(campaign) ? tables.level_grids.filter((g) => g.campaign_id === campaign && levelTakeBacks.has(String(g.id))).map((g) => ({ grid_id: g.id, take_backs: levelTakeBacks.get(String(g.id)) })) : [],
