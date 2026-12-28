@@ -92,7 +92,7 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 |---|---|---|
 | tsr-21 | No "Quest" row in Notifications: "not approved. Notifications are a temporary holding zone." A rumour that was read and closed is found again in the Quest tile on the Scene; so is a call to adventure | Francis, 20:57; the call is Claude's, from finding F56 |
 
-## Later answers of the same day (22:12 to 23:18 UTC)
+## Later answers of the same day (22:12 to 23:46 UTC)
 
 "Approve all" (22:41) answers the coordinator's numbered list, each line with one advice; the words of those rows are Claude's.
 
@@ -110,6 +110,7 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 | tsr-49 | "Approve spells after a bad night, only for settings that use that rule" (#2426) | Francis, 23:03 |
 | tsr-50 | The word beside a − + control is bold, everywhere | Francis, card "Bold, everywhere", 23:03 |
 | tsr-51 | The sign of Reverse is the two-faced mask (#2430) | Francis, card, 23:17 |
+| tsr-52 | The book's underlines show on the text that players read, too (#2366, #2367) | Francis, card "Show underlines to players too", 23:46. The card said that an underline can tell players that the GM holds more |
 
 ## Docs to update
 

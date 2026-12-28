@@ -2,9 +2,9 @@
 status: written 2026-12-28 from the `/to-spec` step (Francis typed it, 22:25 UTC). No interview: each line was ruled on 28 December, or is marked "(Claude)". Francis answered the last lines with "Approve all" (22:41 UTC)
 loop: the feedback loop of 28 December 2026, findings F1 to F67 of the big test of the live app
 parent: #2369
-rulings: `docs/design/rulings/scene-test-rulings-2026-12-28.md` (tsr-1 to tsr-51), `move-by-map-2026-12-28.md` (mbm-1 to mbm-9), `character-creation-2026-12-28.md` (crs-1 to crs-15), `requests-as-quests-2026-12-28.md` (raq-1 to raq-7). Of the town, on the branch `town`: twn-53, twn-59
+rulings: `docs/design/rulings/scene-test-rulings-2026-12-28.md` (tsr-1 to tsr-52), `move-by-map-2026-12-28.md` (mbm-1 to mbm-9), `character-creation-2026-12-28.md` (crs-1 to crs-15), `requests-as-quests-2026-12-28.md` (raq-1 to raq-7). Of the town, on the branch `town`: twn-53, twn-59
 mockups: `docs/design/mockups/december/106-character-creation.html` (Francis, 2026-12-28). The other approved pictures hold a private book's words, so they stand in the private notes repository; each part below names its folder. What is not drawn: "Open places"
-branches: `scene-repairs` (PR 2407), then `text-marks` (PR 2394), then `place-page`; pull requests of their own: #2378 (PR 2391), #2386 (PR 2409), #2423. What comes after them: "Order"
+branches: `scene-repairs` (PR 2407), then `text-marks` (PR 2394), then `place-page`; pull requests of their own: #2378 (PR 2391), #2386 (PR 2409), #2416, #2423, #2446. What comes after them: "Order"
 migrations: "The database", below. None drops, renames or deletes data
 ---
 
@@ -167,7 +167,7 @@ Players meet smaller faults. A button casts a spell that they only wanted to rea
 - Marks stand in rule text, in table rows and in a place's book text. Never in a name, a title, an id or a lead.
 - The screens draw the marks on the GM's card, in rule text, in an entry's notes and on a player's card. The app adds no look that the book lacks: item boxes are not italic by themselves, and a stat line's labels are bold only where the pack marks them.
 - **Readers that keep plain words:** a log line, a toast, a list's one line, names and titles, and the entries that the Player, Pack and Magic tabs read (a later step).
-- **Open, asked of Francis:** does a player's copy keep the underline? It points to a detail that players may not have yet, so it can tell them that more waits. #2366 and #2367 show it as built. Until the answer, neither goes to `main` with it.
+- **A player's copy keeps the underline too** (tsr-52), as #2366 and #2367 have it. Known and accepted: an underline can tell a player that the GM holds more on that word. It never carries that detail, an id or a name.
 - **A player's copy** keeps the marks in a shown row and in a place's rules; each link becomes its label. A magic thing's true name stays covered with a mark round it, inside it or across it.
 - **A row with the small arrow** may have a bold lead and a tap. A lead may end as the book prints it: a comma, a colon or nothing. The app then adds no full stop. A pack of today reads as before.
 
@@ -261,21 +261,21 @@ Pictures: private notes, `scratch/move-by-map/pictures/R1-*`, `R2-*`, `C1-*`, `C
 
 Pictures: private notes, `scratch/requests-as-quests/pictures/q1-quest-*` (part A, 21:47 UTC), `q2-gm-*` (21:53), approved by Francis 2026-12-28.
 
-### BT10. Weather (#2416, #2431, #2432, #2438)
+### BT10. Weather (#2416, #2431, #2432, #2438, #2450)
 
 - **Only a campaign with weather rules has weather** (tsr-9): an active pack holds a weather block, or a way of exploring with its own. Any other campaign has no tile, no line and no question.
 - **Any active pack** may give it. A rules set that extends another joins its base: seasons and special seasons by id, `weather` field by field. So the homebrew pack's copied tables work (tsr-23). The last pack in the campaign's order wins. A mode's own block still wins. The app and the database give the same answer.
 - **One day has one weather,** in every way of exploring (tsr-8). Outdoors shows it, an adventure place too. Indoors and underground shows Light (tsr-12).
 - **Outdoors:** the pack says it with one optional field (#2438); the GM's own mark (#2432) wins and an Update keeps it (tsr-24). With no mark: Light where the place is played as a Dungeon, else Weather, as BT4 has it. No field of today means it: `exploration: "wilderness"` stands over houses too, and so does `terrain`.
 - **When the app asks:** at a new day, and at a session's start when the day has no weather. The second roll at each session's start goes (tsr-10, tsr-11).
-- **On water** the wind and the weather are both rolled (tsr-26). This is a ticket of its own, not #2416: the database keeps one live roll for a step, and no drawing shows two results. Until it is built, a wind step works as today.
+- **On water** the wind and the weather are both rolled (tsr-26). The weather is asked for once a day, the wind as its step says. Each keeps its own effects, "Change", line in the log and Undo. This is #2450, after #2416: the database keeps one live roll for a step today (`weather_rolls_one_per_step`), and no drawing shows two results. Until it is built, a wind step works as today.
 - **The GM's own mark** (#2432) is a switch "Outdoors" at the foot of the Weather and the Light pop-up, only in a campaign with weather rules.
-
-Pictures: private notes, `scratch/loop-last-screens/sheets/2432-special-season-*` and `2432-outdoors-*`, approved by Francis 2026-12-28, 23:18 and 23:44 UTC (the phone: Claude).
 - **An effect with no number in the rule set** is the book's words, and the GM decides (tsr-25).
 - **A special season:** the GM picks one on the weather card and ends it. Its table is rolled, and the pack's words on its start stand beside it. The app starts none (tsr-27).
 - **Read by:** the Weather tile and sheet for the GM and players, the travel view, the day's question, and the weather functions of the database. The town's reader is #2421, in the town's loop.
 - **"Until dusk" and "Until dawn"** use the hours of the town's #2271: the GM's, else the pack's, else 06:00 and 18:00. Daylight and darkness do not change.
+
+Pictures: private notes, `scratch/loop-last-screens/sheets/2432-special-season-*` and `2432-outdoors-*`, approved by Francis 2026-12-28, 23:18 and 23:44 UTC (the phone: Claude).
 
 ### BT11. Nights (#2424, #2425, #2426)
 
@@ -400,14 +400,15 @@ The date part of each stamp is 20270102. The coordinator gives the stamps. The n
 | from the coordinator, at the start | #2390 | a new read, the rings of the caller's map |
 | from the coordinator, at the start | #2411 | replaces `private.route_ways` |
 | 000190 | #2414 | replaces `private.scene_part_lights` |
-| from the coordinator, at the start | #2416 | replaces `private.weather_every` |
+| 000260 | #2416 | replaces `private.weather_every` |
+| from the coordinator, at the start | #2450 | two live rolls for a step, wind and weather; each roll of today keeps its meaning |
 | from the coordinator, at the start | #2425 | replaces `private.apply_rest_flow` and `public.end_night` |
 | from the coordinator, at the start | #2426, likely | builds on #2425's `public.end_night` |
 | from the coordinator, at the start | #2432, if needed | the GM's outdoors mark and the picked season |
 | from the coordinator, at the start | #2443 | a fixed order in 16 more `private.scene_part_…` functions |
 
 - **The main database goes first,** then the merge, for #2378 and #2386, and for `text-marks`.
-- The town's #2274 may replace `private.apply_rest_flow` too, and its #2421 the weather functions. They never run beside #2425, #2416 or #2432.
+- The town's #2274 may replace `private.apply_rest_flow` too, and its #2421 the weather functions. They never run beside #2425, #2416, #2432 or #2450. #2450 never runs beside #2432 or #2443 either.
 
 ### What is built (28 December 2026, 22:30 UTC)
 
@@ -598,7 +599,7 @@ Francis: "Players should get the option to create a character and then go to pla
 
 ## Owed before a ticket starts
 
-One question is with Francis: the underline in a player's copy (BT2; #2366, #2367). Francis answered the five lines of the "What goes" lists that had no answer ("Approve all", 22:41 UTC): Q1, Light stays outdoors by day while something is lit; Q2, the searched lines go from the place and the log's line gets the place's name; Q3, Q4 and Q5 go. What the packs in use hold (#2293) is in: "Shapes that the packs in use hold today". The drawings that some tickets still wait for stand under "Open places".
+No question is open. The underline in a player's copy stays (tsr-52, 23:46 UTC). Francis answered the five lines of the "What goes" lists that had no answer ("Approve all", 22:41 UTC): Q1, Light stays outdoors by day while something is lit; Q2, the searched lines go from the place and the log's line gets the place's name; Q3, Q4 and Q5 go. What the packs in use hold (#2293) is in: "Shapes that the packs in use hold today". The drawings that some tickets still wait for stand under "Open places".
 
 ## Testing Decisions
 
@@ -638,7 +639,7 @@ A good test states a rule that a person can see, or a rule that the database mus
 
 Francis has approved every drawing of this loop but one:
 
-- **On water:** two results at once, the wind and the weather. Its ticket waits for that drawing and for more database work.
+- **On water:** two results at once, the wind and the weather. #2450 waits for that drawing, and has one migration.
 
 ## Further Notes
 
@@ -669,15 +670,15 @@ Francis has approved every drawing of this loop but one:
 1. `scene-repairs`: #2355 to #2363, #2370 to #2377, #2379, #2381. It goes to `main` first.
 2. `text-marks`: #2365, #2382, #2366, #2367, #2395, #2410, #2414, then #2383. Its database part goes to the main project before its merge.
 3. After PR 2319 is on `main`: #2368, #2380.
-4. `place-page` starts from the tip of `text-marks` when #2383 is in it, and takes in `scene-repairs` before #2364 starts. It holds:
+4. `place-page` starts from the tip of `text-marks` when #2383 is in it, and takes in `scene-repairs` before #2364 starts. It takes in `main` with #2416 before #2411 starts. It holds:
    - #2384 and #2364; then #2385 (after #2364), then #2437 and #2415
    - #2387 (after #2364), then #2411 (also after #2416 and #2437), #2389, #2390, one after the other
    - #2417 after #2415 and #2389; #2388 after #2417 and #2437, because they share the GM's place page
    - #2434 after #2416, #2368, #2375 and #2411, because they share files
 
    The blocker links on the tickets hold this order.
-5. Creation: #2396 after #2368, then #2397 to #2402 one after the other; #2400 also after #2380. #2403 also waits for the pack part of PR 2088. #2404 waits for #2379 and #2396.
-6. #2416 has a pull request of its own, from `main` after `scene-repairs` is there; it can be built from the tip of #2357 before that. #2411 waits for it. #2438 after #2416, then #2432. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop. Pull requests of their own: #2423, now; #2446, from `main` after `text-marks` is there, never beside another ticket that adds a pack field. #2418 after #2382 and #2395. #2443 after #2416 and the town's #2243, #2245 and #2421.
+5. Creation: #2396 from the pushed tip of #2368, with `scene-repairs` taken in; it does not wait for `main`. Then #2397 to #2402 one after the other; #2400 also after #2380. #2403 also waits for the pack part of PR 2088. #2404 waits for #2379 and #2396.
+6. #2416 has a pull request of its own, from `main` after `scene-repairs` is there; it is built from the tip of #2357, on the branch `scene-2416-weather`. #2411, and the town's #2421 and #2246, wait for that pull request. #2438 after #2416, then #2432. #2450 after #2416 and its drawing, never beside #2421, #2432 or #2443. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop. Pull requests of their own: #2423, now; #2446, from `main` after `text-marks` is there, never beside another ticket that adds a pack field. #2418 after #2382 and #2395. #2443 after #2416 and the town's #2243, #2245 and #2421.
 7. The packs, on the PC: the marks and links after BT2 is live; the taps on lists after #2382; #2439 after #2393, #2425 and #2426; #2440 after #2439, #2389, #2411, #2434, #2437 and #2438; #2447 after #2446; #2419 after #2417 and #2418. #2441 before the review of `scene-repairs` and of `text-marks`; #2442 before the review of what comes after them.
 
 The coordinator decides which branch takes what is in none of these three. The state of each ticket: private notes, `scratch/big-test-repairs/PLAN.md`.
