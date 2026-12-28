@@ -1,4 +1,4 @@
-// The full check on GitHub in place of the one before each commit: a trial on three loops (Francis, 23 Dec 2026, "Try
+// The full check on GitHub in place of the one before each commit: a trial on four loops (Francis, 23 Dec 2026, "Try
 // it on the Player tab", #1899, and "Yes, for the Scene too", #1918; the Magic tab, his decision card, 25 Dec 2026;
 // retro of Scene advance, finding 4; docs/testing.md, The GitHub check trial). On a ticket branch of a loop named in TRIAL_LOOPS, in a cloud session, the pre-commit hook
 // runs the quick check. The full check is then a run of .github/workflows/check.yml, started by hand on the pushed
@@ -42,6 +42,8 @@ export const PLAYER_TICKET = /^player-tab-\d+(-|$)/;
 export const TRIAL_LOOPS = {
   'player-tab': PLAYER_TICKET,
   'scene-build': SCENE_TICKET,
+  // The Scene's speed (#2298), under Francis's standing yes to these checks on GitHub (25 Dec 2026, 16:16 UTC).
+  'scene-speed': SCENE_TICKET,
   'magic-tab': MAGIC_TICKET,
 };
 

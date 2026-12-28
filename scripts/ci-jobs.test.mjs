@@ -471,7 +471,13 @@ describe('the workflow uses the plan', () => {
     expect(workflow).toMatch(/\n {2}layout-shard:\n {4}needs: \[pick, changes\]\n {4}if: needs\.changes\.outputs\.layout_plan == 'run'/);
     expect(workflow).toContain('name: layout shard ${{ matrix.shard }}/12');
     expect(workflow).toContain('shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]');
-    expect(workflow).toContain('npm run test:layout -- --update-snapshots=missing --shard=${{ matrix.shard }}/12');
+    // Shared out by measured time (#2341): the part's list on a line of its own, so a failure there stops the step, and
+    // Playwright's own look at all twelve parts on the last shard. A change of the sharing itself runs the pictures.
+    expect(workflow).toContain(
+      '      - run: |\n          part=$(node scripts/layout-parts.mjs --part ${{ matrix.shard }})\n          case "$part" in --test-list*=*) ;; *) echo "::error::No list of tests for this shard."; exit 1 ;; esac\n          npm run test:layout -- --update-snapshots=missing "$part"\n',
+    );
+    expect(workflow).toContain('        if: matrix.shard == 12\n        run: node scripts/layout-parts.mjs --check\n');
+    expect(workflow).toContain("grep -qE '^(src/|tests/layout/|scripts/layout-part|");
     expect(workflow).toContain('All twelve layout shards passed.');
     // The database shards stay at three.
     expect(workflow).toContain('npm run test:db -- --shard=${{ matrix.shard }}/3');

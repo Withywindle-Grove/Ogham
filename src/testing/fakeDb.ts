@@ -8315,11 +8315,18 @@ export function createFakeDb(): FakeWorld {
       .filter((w) => open && w.expedition_id === open.id && w.state === 'waiting' && !w.undone)
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
     const placeIds = new Set(visits.map((g) => g.place_id));
+    const visitIds = new Set(visits.map((g) => g.id));
     const metIds = new Set(waiting.filter((w) => w.check_result_id == null).map((w) => w.place_id));
     const hitIds = new Set(waiting.map((w) => w.check_result_id));
     return structuredClone({
       group_places: visits,
       places_here: mine(tables.places as Row[]).filter((p) => placeIds.has(p.id)),
+      // The words and the eyes of those places (#2300; …_scene_2300_gm_place_parts.sql).
+      place_notes: mine(tables.place_notes as Row[]).filter((n) => placeIds.has(n.id)),
+      place_pieces: mine(tables.place_pieces as Row[])
+        .filter((p) => !p.undone && placeIds.has(p.place_id))
+        .sort((a, b) => Number(a.position) - Number(b.position) || String(a.created_at).localeCompare(String(b.created_at))),
+      piece_shows: mine(tables.piece_shows as Row[]).filter((s) => !s.undone && visitIds.has(s.group_place_id)),
       rule_switches: mine(tables.place_rule_switches as Row[])
         .filter((w) => !w.undone)
         .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))
@@ -8415,6 +8422,7 @@ export function createFakeDb(): FakeWorld {
             // The card, the checks and the encounter (ST3b, #1202), as the SQL's parts send them.
             ...gmCardParts(campaign),
             group_exploration: ((await db.rpc('group_exploration', { campaign: id })) as Result).data,
+            groups_meeting: ((await db.rpc('groups_meeting', { campaign: id })) as Result).data,
             // The place, the travel, the rest and the camp (ST3c, #1203), as the SQL's parts send them.
             ...(await gmPlaceParts(campaign)),
           },

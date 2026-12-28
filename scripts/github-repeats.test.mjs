@@ -33,10 +33,10 @@ describe('where the five runs on GitHub apply', () => {
     for (const branch of ['scene-build', 'scene-1742', 'magic-tab-1002', 'null']) expect(repeatsRole(branch, {})).toBeNull();
   });
 
-  // Purpose: the switch covers the Scene and the Magic, Player and Pack tabs at most, the loops Francis said yes to, each
-  // with its own ticket branches. Every other loop repeats its tests on the machine that merges.
-  it('names the Scene and the Magic, Player and Pack tabs at most', () => {
-    const tickets = { 'scene-build': 'scene-1742-tiles', 'magic-tab': 'magic-tab-1002-cast-statuses', 'player-tab': 'player-tab-1833-page', 'pack-tab': 'pack-tab-1873-page' };
+  // Purpose: the switch covers the Scene, its speed, and the Magic, Player and Pack tabs at most, the loops Francis said
+  // yes to, each with its ticket branches. Every other loop repeats its tests on the machine that merges.
+  it('names the Scene, its speed, and the Magic, Player and Pack tabs at most', () => {
+    const tickets = { 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', 'player-tab': 'player-tab-1833-page', 'pack-tab': 'pack-tab-1873-page' };
     for (const loop of Object.keys(REPEATS_LOOPS)) {
       expect(Object.keys(tickets)).toContain(loop);
       expect(repeatsRole(loop)).toBe('loop');

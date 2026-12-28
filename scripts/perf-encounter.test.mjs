@@ -13,9 +13,10 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TIMED_STEPS } from './perf-count.mjs';
 import { saveUntimed, timeEncounterTaps, timeGmTimer, UNTIMED_TAPS } from './perf-encounter.mjs';
+import { SHOWN_LIMIT_MS } from './perf-shown.mjs';
 
 /** A stand-in locator: a click that works or fails, a mark that shows or not. */
 function locator({ clicks = true, shows = true } = {}) {
@@ -28,6 +29,7 @@ function locator({ clicks = true, shows = true } = {}) {
     waitFor: async () => {
       if (!shows) throw new Error('not shown');
     },
+    isVisible: async () => shows,
   };
   return self;
 }
@@ -95,7 +97,12 @@ describe('the GM’s encounter taps in the run (ST4, #1204)', () => {
   // Purpose 3.
   it('says only the take-back is not timed when the open eye cannot be tapped', async () => {
     const { page, card, quiet } = stage(['the open eye']);
-    const shown = await timeEncounterTaps(page, card, quiet);
+    // The clock is the test's: a mark that never shows is looked for until SHOWN_LIMIT_MS.
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const run = timeEncounterTaps(page, card, quiet);
+    await vi.advanceTimersByTimeAsync(SHOWN_LIMIT_MS + 1_000);
+    const shown = await run;
     // The open eye is the reveal's mark too: never shown, the reveal is measured as not shown (ms null), not "untimed".
     expect(shown.map(({ step, untimed }) => ({ step, untimed: untimed ?? false }))).toEqual([
       { step: 'reveal', untimed: false },

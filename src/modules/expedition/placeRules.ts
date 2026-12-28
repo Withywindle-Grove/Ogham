@@ -16,7 +16,7 @@
 //   are the GM's view of the same rules and the words both screens show. Pure, apart from the loaders and commands.
 import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { readEntry } from '../library/entryRead.ts';
+import { readEntry, type EntryRead, type WholeEntryRow } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { loadFormatVersions, readsAs, withPlaceType } from './placePlay.ts';
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
@@ -506,16 +506,27 @@ export function toRuleSwitch(r: Record<string, unknown>): RuleSwitch {
   return { packId: String(r.pack_id), entryId: String(r.entry_id), ruleId: String(r.rule_id), which, value: r.value === true };
 }
 
+/** A pack's places as the device holds them already, whole for the GM, by their id in the pack; and its format version. */
+export interface LocationsAtHand {
+  version: number;
+  byId: ReadonlyMap<string, { packEntryId: string; name: string; data: WholeEntryRow['data'] }>;
+}
+
 /**
  * The chain the GM's device reads from the library (location entries are the GM's): the place, then the places it sits
  * in, each `type` in the new words by its pack's format version (`withPlaceType`, E-D2). `oldIdsReads` is the load's
- * own, where it loads more than one chain.
+ * own, where it loads more than one chain. `atHand`: the pack's places the device holds already, asked in place of the
+ * database (#2314).
  */
-export async function loadPlaceChain(db: Db, packId: string, entryId: string, oldIdsReads: PackLocationReads = new Map()): Promise<ChainEntry[] | null> {
-  const location = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id, hidden: true });
+export async function loadPlaceChain(db: Db, packId: string, entryId: string, oldIdsReads: PackLocationReads = new Map(), atHand: LocationsAtHand | null = null): Promise<ChainEntry[] | null> {
+  const location = async (id: string): Promise<EntryRead<Pick<WholeEntryRow, 'packEntryId' | 'name' | 'data'>>> => {
+    if (!atHand) return readEntry(db, { packId, kind: 'location', entryId: id, hidden: true });
+    const row = atHand.byId.get(id);
+    return row ? { kind: 'found', row } : { kind: 'nothing' };
+  };
   // The pack's format version and the place itself are asked for at once (FB-3, #1369: one round trip fewer).
   let first: ReturnType<typeof location> | null = entryId ? location(entryId) : null;
-  const versions = await loadFormatVersions(db, [packId]);
+  const versions = atHand ? new Map([[packId, atHand.version]]) : await loadFormatVersions(db, [packId]);
   if (!versions) return null;
   const version = versions.get(packId) ?? 1;
   const chain: ChainEntry[] = [];
