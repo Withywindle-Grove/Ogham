@@ -270,5 +270,7 @@ describe('its words', () => {
     expect([stillSeeWords(1, 'the pack'), stillSeeWords(1000, 'this pack')]).toEqual(['Players still see 1 thing that the pack no longer has', 'Players still see 1,000 things that this pack no longer has']);
     const row: StillShown = { showId: 's', campaignId: 'c', group: 3, packId: null, words: 'x', of: 'The Long Store', what: { kind: 'row', placeId: 'p', entryId: null, rowId: 'x', tableRow: null } };
     expect(whereWords(row)).toBe('Words of the Long Store. Group 3');
+    // A town's row is open to everyone (#2244).
+    expect(whereWords({ ...row, group: 0 })).toBe('Words of the Long Store. All players');
   });
 });

@@ -289,7 +289,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "a row is shown only at a place the group has been to, or in a town it has been to, and there it waits for the place's own row in the town; a pack's public mark shows nothing",
+    says: "a row is shown only at a place the group has been to; at a place in a town it can be opened before, and it waits for the group to come to that place, though the place is named (twn-55, #2244); a pack's public mark shows nothing",
     mirrors: mirrors('public.show_place_row, public.scene_place_rows'),
     async run(ctx) {
       const m = await atTheMill(ctx, TEXT, false);
@@ -303,7 +303,9 @@ export const scenarios: Scenario[] = [
       expect(await reads(ctx, 'playerA', m), `the place is not shown in the town yet (${ctx.side})`).toEqual([]);
       const [row] = await ctx.stored('places', { id: town.id });
       await ctx.as('gm', showTownPlace, { campaignId: m.campaign.id, place: toPlace(row!, null), entry: { key: 'place:chapel', name: 'The Lantern Chapel', group: 'other' }, shown: true });
-      expect(words(await reads(ctx, 'playerA', m)), `once the place is shown (${ctx.side})`).toEqual(['Candles in green glass.']);
+      expect(await reads(ctx, 'playerA', m), `the place is named, and the group is in the town (${ctx.side})`).toEqual([]);
+      await ctx.build.visit(chapel);
+      expect(words(await reads(ctx, 'playerA', m)), `once the group is there (${ctx.side})`).toEqual(['Candles in green glass.']);
     },
   },
   {

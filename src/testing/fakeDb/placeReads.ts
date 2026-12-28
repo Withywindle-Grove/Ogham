@@ -4,7 +4,7 @@
 // Which rules carry the mark is the app's own reader's (`encounterRuleIds`), so only the database holds a second copy of
 // it, under the case table src/testing/encounterRuleCases.ts. Held to the database by
 // src/testing/scenarios/placeReads.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.place_shown from 20270102000005_speed_2310_players_scene_plans.sql
+// mirrors: private.place_shown from 20270102000170_town_2244_eyes.sql
 // mirrors: private.place_number from 20261226021558_reads_1924_new_eyes.sql
 // mirrors: private.encounter_marks from 20261226021558_reads_1924_new_eyes.sql
 // mirrors: public.visited_place_names from 20261226021642_scene_2045_no_room_numbers.sql
@@ -54,7 +54,7 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
       parts.visits(campaign, group, placeId).some((v) => parts.visitShown(v.id)) ||
       (!!place &&
         recordVisits(tables, place, group).some((v) => v.place_id === placeId) &&
-        tables.place_row_shows.some((s) => s.campaign_id === campaign && s.place_id === placeId && Number(s.group_number) === group && s.shown === true && !s.undone && !s.replaced))
+        tables.place_row_shows.some((s) => s.campaign_id === campaign && s.place_id === placeId && [0, group].includes(Number(s.group_number)) && s.shown === true && !s.undone && !s.replaced && !String(s.row_id).startsWith('service:')))
     );
   };
 

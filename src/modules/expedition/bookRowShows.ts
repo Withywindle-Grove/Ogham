@@ -5,6 +5,9 @@
 // so a device names a row and never sends its words, and a pack update changes nothing shown. Each tap is one Verbose
 // line of the GM's, with Undo. Players read the words alone, through public.scene_place_rows: never a row's id, nor
 // that other rows exist (hard rule 5).
+// In a town, and at a place in one, a row has one eye for the whole campaign (#2244; docs/specs/town.md, TWN4): the
+// database keeps it under the group number 0 (EVERYONE), whichever group the tap names, and asks for no visit. A line of a
+// merchant's services that the book marks as special has such an eye too (serviceRowId).
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Database } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -14,13 +17,19 @@ import { readsAs, showIdOf } from './placePlay.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
+/** The group number of a row that is open to the whole campaign: a town's (#2244). No group has it. */
+export const EVERYONE = 0;
+
+/** The row id of a merchant's service line that the book marks as special (`ShopService.special`): it starts shut. */
+export const serviceRowId = (shopId: string, lineId: string): string => `service:${shopId}:${lineId}`;
+
 export interface BookRowInput {
   campaignId: string;
-  /** The place (its places row): one the group has been to, or one in a town it has been to. */
+  /** The place (its places row): one the group has been to, a town, or one in a town. */
   placeId: string;
-  /** The group on the page (1 is the party). */
+  /** The group on the page (1 is the party). In a town the tap is for everyone. */
   group: number;
-  /** The row's id in the pack's book text. */
+  /** The row's id in the pack's book text, or a special service line's (`serviceRowId`). */
   rowId: string;
   /**
    * A table's row, counted from 0 in the list the pack wrote (`rows`, a row the app can't read counted too): the one the
@@ -67,18 +76,21 @@ export interface BookRowEye {
   tableRow: number | null;
 }
 
-/** The rows of a place's book text one group is shown now (the GM's); null if they couldn't be loaded. */
+/** The rows of a place's book text one group is shown now (the GM's), those open to everyone among them; null if they couldn't be loaded. */
 export async function loadBookRowEyes(db: Db, placeId: string, group: number): Promise<BookRowEye[] | null> {
   const { data, error } = await db
     .from('place_row_shows')
     .select('id, row_id, table_row')
     .eq('place_id', placeId)
-    .eq('group_number', group)
+    .in('group_number', [EVERYONE, group])
     .eq('shown', true)
     .eq('undone', false)
-    .eq('replaced', false);
+    .eq('replaced', false)
+    .order('group_number');
   if (error) return null;
-  return data.map((row) => ({ showId: row.id, rowId: row.row_id, tableRow: row.table_row }));
+  // A row shown to the group before the GM opened it to everyone is one eye, not two.
+  const eyes = data.map((row): BookRowEye => ({ showId: row.id, rowId: row.row_id, tableRow: row.table_row }));
+  return eyes.filter((eye, i) => eyes.findIndex((e) => e.rowId === eye.rowId && e.tableRow === eye.tableRow) === i);
 }
 
 /** A row of a place's book text, as a player reads it. */

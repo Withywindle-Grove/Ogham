@@ -221,6 +221,8 @@ describe('places in plain words (M5 step 11)', () => {
     const made = (group: number, block: object) => event('place.showRow', { targetTable: 'place_row_shows', targetId: 'row-show-1', before: null, after: { group_number: group, row_id: 'arrive', words: { blocks: [block] }, shown: true } });
     expect(sayP(made(1, { p: 'Rain drums on a slate roof.' }))).toBe('Priya showed the party “Rain drums on a slate roof.”.');
     expect(sayP(made(2, { table: { title: 'Mire hazards', columns: [], rows: [['Sinkhole']] } }))).toBe('Priya showed Group 2 “Mire hazards”.');
+    // A town's row is open to everyone (#2244): no group has the number 0.
+    expect(sayP(made(0, { p: 'Lamps hang from every stilt.' }))).toBe('Priya showed players “Lamps hang from every stilt.”.');
     expect(sayP(made(1, { p: 'w'.repeat(200) }))).toBe(`Priya showed the party “${'w'.repeat(79)}…”.`);
     const changed = (type: string, shown: boolean) => event(type, { targetTable: 'place_row_shows', targetId: 'row-show-1', before: { shown: !shown }, after: { shown } });
     expect(sayP(changed('place.showRow', true))).toBe('Priya showed players a row of a place’s book text.');
