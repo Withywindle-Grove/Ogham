@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: repairs after the big test (parent #2369)
-absorbed-into: `docs/06-screens-and-design.md`, Book rows, Quest sheet, Calls to adventure, Hooks and rumours (2026-12-28); still open: `docs/07-content-packs.md` §7a (#2418)
+absorbed-into: the rows of `docs/06-screens-and-design.md` (Book rows, Quest sheet, Calls to adventure, Hooks and rumours) follow in a second pull request, after PR #2319; `docs/07-content-packs.md` §7a follows with #2418
 supersedes: in part p2p-15, ⚑ 8 (where the line "Calls to adventure" shows; raq-7)
 ---
 
