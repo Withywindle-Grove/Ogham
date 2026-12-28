@@ -9,11 +9,12 @@
 //     first, at least 56 px high, a hair rule between two, its words in the frame's colour, "1 shown" at its right;
 //   * a box's tap covers the box, and the stat line in it is a button of its own that lies over it and takes its own tap;
 //   * a name the pack links is the Link in text, over the box's tap, and opens what it names (#2355);
+//   * a thing that a person here holds opens its details with Give at the foot (#2356);
 //   * nothing is cut or runs out of the card, nothing scrolls sideways, and axe finds no serious problem.
 // Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
 
 async function openCard(page: Page, words: '1' | 'folds' | 'long') {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
@@ -258,6 +259,28 @@ for (const width of [1180, 375] as const) {
         await shot(page, `links-${width}-${scheme}`);
         await crabs.click();
         await expect(page.getByRole('dialog')).toContainText('A clicking shore scavenger.');
+      });
+
+      // Purpose (#2356; Francis, 28 Dec 2026): the box of a thing that a person here holds opens its details with Give at the
+      // foot, the one accent, as wide as the card's words and with the open hand before its word; Give opens the Give sheet.
+      test('and a held thing’s details, with Give at the foot', async ({ page }) => {
+        await openCard(page, '1');
+        await page.getByRole('button', { name: 'Open Drowned lantern', exact: true }).click();
+        const details = page.getByRole('dialog', { name: 'Drowned lantern' });
+        const give = details.locator('.button-primary');
+        await expect(give).toHaveText('Give');
+        await expect(give.locator('svg')).toHaveCount(1);
+        const name = `held-details-${width}-${scheme}`;
+        await waitForSettled(page, name);
+        const [foot, body] = [(await give.boundingBox())!, (await details.locator('.book-detail__body').boundingBox())!];
+        expect(Math.abs(foot.width - body.width)).toBeLessThanOrEqual(1);
+        expect(foot.height).toBeGreaterThanOrEqual(44);
+        expect(foot.y).toBeGreaterThanOrEqual(body.y + body.height);
+        await page.screenshot({ path: `test-results/layout-screens/gm-place-book-${name}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+        await give.click();
+        await expect(page.getByRole('dialog', { name: 'Give the drowned lantern' })).toBeVisible();
       });
     });
   }
