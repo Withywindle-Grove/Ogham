@@ -29,7 +29,7 @@
   padding-inline-start: calc(var(--space-7) + var(--space-1));
 }
 
-.dialog__head--row:has(> .spell-levels__search) > .rule-book {
+.spell-levels__search + .rule-book {
   color: var(--info);
 }
 

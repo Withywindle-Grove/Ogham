@@ -94,12 +94,13 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
   const [folds, setFolds] = useState<Partial<Record<PackKind, boolean>>>({});
 
   // Every step is a pop-up of its own (its `key`), so each one starts at its top with the focus inside it.
-  const sheet = (key: string, dialog: { label?: string; first?: ReactNode; title?: boolean; onClose?: () => void; onEscape?: () => void }, children: ReactNode) => (
+  const sheet = (key: string, dialog: { label?: string; first?: ReactNode; title?: boolean; back?: () => void; onClose?: () => void; onEscape?: () => void }, children: ReactNode) => (
     <Dialog
       key={key}
       label={dialog.label ?? NAME}
       wide
-      {...(dialog.title ? { largeTitle: true } : { firstRow: dialog.first ?? null })}
+      {...(dialog.title ? {} : { firstRow: dialog.first ?? null })}
+      {...(dialog.back ? { onBack: dialog.back, backTo: NAME } : {})}
       onClose={dialog.onClose ?? onClose}
       onEscape={dialog.onEscape}
     >
@@ -143,13 +144,6 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
     setCameFrom(view.who);
     setView({ list: view.list, who: null });
   };
-  const wayBack = (
-    <button type="button" className="hooks-sheet__back" aria-label={`Back to ${NAME}`} onClick={back}>
-      <Icon name="back" size={20} />
-      {NAME}
-    </button>
-  );
-
   // An adventure, a table or a row that has gone from the campaign meanwhile: the step before it.
   const { list } = view;
   const adventure = list.at === 'all' ? null : (calls.adventures.find((a) => a.packId === list.packId) ?? null);
@@ -168,7 +162,7 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
   if (adventure && list.at === 'hooks') {
     return sheet(
       rowOf(list),
-      { label: adventure.name, first: wayBack, onEscape: back },
+      { label: adventure.name, back, onEscape: back },
       <Cards>
         {adventure.hooks.map((h, i) => {
           const lines = givenLines(sendsOf(calls.sends, adventure.packId, h.id), read, units);
@@ -179,7 +173,7 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
     );
   }
   if (table) {
-    return sheet(rowOf(list), { label: table.name, first: wayBack, onEscape: back }, <Rumours table={table} read={read} units={units} onAsk={ask} />);
+    return sheet(rowOf(list), { label: table.name, back, onEscape: back }, <Rumours table={table} read={read} units={units} onAsk={ask} />);
   }
 
   const hookCards = (packs: readonly Adventure[]) =>

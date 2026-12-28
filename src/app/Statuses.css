@@ -187,9 +187,6 @@
     --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom) + var(--keyboard-cover, 0px));
   }
 
-  .dialog__head--row:has(> .add-status__custom) {
-    gap: var(--space-2);
-  }
 }
 
 /* The rows, a hair rule between them. The whole pop-up scrolls: the list keeps no height of its own. */
@@ -298,15 +295,6 @@
 
 .add-status__save {
   inline-size: 100%;
-  overflow-wrap: anywhere;
-}
-
-.add-status__title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: var(--text-20);
   overflow-wrap: anywhere;
 }
 

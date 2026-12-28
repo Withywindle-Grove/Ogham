@@ -1220,17 +1220,10 @@ export function AddStatusSheet({
     );
   };
 
-  /** The arrow at the head's left, and the words beside it (none where the tap already said them). */
-  const back = (to: string, onBack: () => void, title: ReactNode) => (
-    <>
-      <button type="button" className="dialog__back" aria-label={`Back to ${to}`} onClick={onBack}>
-        <Icon name="back" size={20} />
-      </button>
-      {title}
-    </>
-  );
+  /** The step before this one, by its name: the head's Back goes to it. */
+  let back: { to: string; go: () => void } | null = null;
   const toList = () => go({ kind: 'list' });
-  const title = (words: string) => <h2 className="add-status__title">{words}</h2>;
+  const title = (words: string) => <h2 className="dialog__title">{words}</h2>;
 
   const family = view.kind === 'family' ? rows.flatMap((r) => (r.kind === 'family' && r.name === view.name ? [r] : []))[0] : undefined;
 
@@ -1255,7 +1248,8 @@ export function AddStatusSheet({
     // what they have running under it; a tap goes on to the length, as a condition's row does.
     const asked = view.condition;
     const from = view.from;
-    head = back(from === 'list' ? 'the list' : from, () => go(from === 'list' ? { kind: 'list' } : { kind: 'family', name: from }), title('Whose?'));
+    back = { to: from === 'list' ? 'the list' : from, go: () => go(from === 'list' ? { kind: 'list' } : { kind: 'family', name: from }) };
+    head = title('Whose?');
     body = (
       <div className="add-status">
         {/* #1133 C-69 (Francis, 2026-12-19): the fact stays; the cap's rule behind an ⓘ beside it. */}
@@ -1287,9 +1281,8 @@ export function AddStatusSheet({
     );
   } else if (view.kind === 'custom') {
     const name = customName.trim();
-    head = back(
-      'the list',
-      toList,
+    back = { to: 'the list', go: toList };
+    head = (
       <input
         className="field__input add-status__field"
         aria-label="Name"
@@ -1301,7 +1294,7 @@ export function AddStatusSheet({
           setCustomName(e.target.value);
           setProblem(null);
         }}
-      />,
+      />
     );
     body = (
       <form className="add-status" id="add-status-custom" onSubmit={addCustom} noValidate>
@@ -1316,7 +1309,8 @@ export function AddStatusSheet({
     );
   } else if (view.kind === 'family' && family) {
     // The tapped row said which family, so its name is heard, not drawn (Francis, 22 Dec: no header that repeats the tap).
-    head = back('the list', toList, <h2 className="visually-hidden">{family.name}</h2>);
+    back = { to: 'the list', go: toList };
+    head = <h2 className="visually-hidden">{family.name}</h2>;
     body = (
       <div className="add-status">
         <ul className="add-status__list" aria-label={`Kinds of ${family.name}`}>
@@ -1328,7 +1322,7 @@ export function AddStatusSheet({
     );
   } else {
     head = (
-      <>
+      <div className="dialog__line">
         <input
           className="field__input add-status__field"
           type="search" {...searchDone}
@@ -1353,7 +1347,7 @@ export function AddStatusSheet({
           <Icon name="quill-ink" size={20} />
           Custom
         </button>
-      </>
+      </div>
     );
     body = (
       <div className="add-status">
@@ -1401,7 +1395,7 @@ export function AddStatusSheet({
   return (
     // A sheet from the foot on a phone, wherever it opens (97-H32); the wide card from 700 px.
     <SheetScope.Provider value>
-      <Dialog label={view.kind === 'custom' ? `A custom status for ${who}` : `Add ${noun} to ${who}`} onClose={onClose} wide headRow={head}>
+      <Dialog label={view.kind === 'custom' ? `A custom status for ${who}` : `Add ${noun} to ${who}`} onClose={onClose} wide firstRow={head} onBack={back?.go} backTo={back?.to}>
         {body}
       </Dialog>
     </SheetScope.Provider>

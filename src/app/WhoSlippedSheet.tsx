@@ -154,7 +154,7 @@ export function WhoSlippedSheet({ db, user, campaignId, group, placeId, entryId,
   return (
     <SheetScope.Provider value>
       <BookFacesScope.Provider value>
-        <Dialog wide largeTitle label={title} onClose={onClose} headAction={<RuleBook name={rule.name} blocks={rule.blocks} />} {...(asking ? { onEscape: () => setAsking(false) } : {})}>
+        <Dialog wide label={title} onClose={onClose} headAction={<RuleBook name={rule.name} blocks={rule.blocks} />} {...(asking ? { onEscape: () => setAsking(false) } : {})}>
           {read === null ? (
             <SkeletonRows rows={3} label="Reading the party" />
           ) : read === 'failed' ? (

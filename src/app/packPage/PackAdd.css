@@ -26,19 +26,8 @@
   font-family: var(--font-book-text);
 }
 
-/* The rows' names keep the edge of the search, clear of the ✕'s column. */
 .pack-add__list {
   flex: none;
-}
-
-@media (min-width: 600px) {
-  .pack-add__list {
-    margin-inline-end: var(--tap);
-  }
-
-  .dialog__actions.pack-add__foot {
-    padding-inline-end: var(--tap);
-  }
 }
 
 /* The first row has no rule over it. */
@@ -63,9 +52,7 @@
   overflow-wrap: anywhere;
 }
 
-/* On a phone the types take the ✕'s column too: they stand under it. */
-@media (max-width: 599px) {
-  .pack-add__head > .type-strip {
-    margin-inline-end: calc(0px - var(--tap) - var(--space-1));
-  }
+/* The types take the ✕'s column too: they stand under it (std-2). */
+.pack-add__head > .type-strip {
+  margin-inline-end: calc(0px - var(--tap) - var(--space-1));
 }

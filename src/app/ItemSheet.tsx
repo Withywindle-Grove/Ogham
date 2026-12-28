@@ -59,7 +59,7 @@ import { keptKind } from './lastPlace.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { useHandsFull } from './useHandsFull.tsx';
 import { PackDressScope } from './PackParts.tsx';
-import { BookTypeScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Breakdown, FillBar, ListRow, PinStar, RowList, Spark, Stepper, WarningSign } from '../ui/parts.tsx';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { RollCard } from '../ui/dice.tsx';
@@ -242,7 +242,6 @@ export function ItemSheet(props: ItemSheetProps) {
     rulesSets = [],
   } = props;
   const id = useId();
-  const inBook = useContext(BookTypeScope);
   const dressed = useContext(PackDressScope);
   const blocked = useBlockedSheet();
   const hands = useHandsFull();
@@ -915,7 +914,7 @@ export function ItemSheet(props: ItemSheetProps) {
     // psw-4). Only in the Pack's dress does it lose its panel and take 16 px rows (PK8; the Player tab keeps pq-1's).
     // A container's sheet on the Pack tab shows its bag before its name (85-B2; ruling 14 of sitting C), the icon its
     // Move to buttons give a container.
-    <Dialog label={title} onClose={onClose} bookHeading={inBook} titleIcon={dressed && room ? <Icon name="swap-bag" size={24} /> : spark}>
+    <Dialog label={title} onClose={onClose} titleIcon={dressed && room ? <Icon name="swap-bag" size={24} /> : spark}>
       <div id={id} className={`pack__sheet${dressed ? ' pack__sheet--thing' : ''}`} role="region" aria-label={title}>
         {problem && (
           <p className="pack__problem" role="note">

@@ -78,7 +78,7 @@ export function StashCoin({
   }
 
   return (
-    <Dialog label="Coin in the stash" untitled onClose={onClose}>
+    <Dialog label="Coin in the stash" firstRow={null} onClose={onClose}>
       <CoinForm coins={rows.length}>
         <CoinBoxes
           rows={rows}

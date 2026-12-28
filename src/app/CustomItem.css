@@ -140,11 +140,6 @@
 }
 
 @media (min-width: 700px) {
-  /* What stands under the name ends where its box ends: the ✕ has a column of its own. */
-  .custom-item,
-  .custom-item__foot {
-    padding-inline-end: calc(var(--tap) + var(--space-3));
-  }
 
   .custom-item__types {
     grid-template-columns: repeat(6, minmax(0, 1fr));

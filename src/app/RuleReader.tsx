@@ -80,7 +80,7 @@ export function RuleReader({ setting, gm, figures, openAt, onClose }: { setting:
   const back = pageAlone ? () => turnTo(null) : undefined;
 
   const heading = shown && (
-    <h2 className="dialog__title dialog__title--large rule-reader__title">
+    <h2 className="dialog__title rule-reader__title">
       {shown.section.title}
       {shown.section.gmOnly && <GmMark />}
     </h2>

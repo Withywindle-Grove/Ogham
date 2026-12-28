@@ -22,6 +22,7 @@ import { HP_MAX_FIELD, requestSheetChange } from '../modules/characters/sheetCha
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { HpBox } from '../ui/HpBox.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
 import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { registry } from './services.ts';
@@ -331,11 +332,16 @@ export function HpInPlace({
         </button>
       )}
       {open === 'type' && (
-        <Dialog label="Hit points" onClose={() => setOpen(null)}>
-          <form className="hp__keypad hp__keypad--fit" onSubmit={(event) => void submit(event)} noValidate>
-            <label className="label" htmlFor="hp-typed">
-              {max === null ? 'Current HP' : `Current HP (max ${max})`}
+        <Dialog
+          label="Hit points"
+          firstRow={
+            <label htmlFor="hp-typed" /* No title, only the field's small name (prt-1). */>
+              <SmallName>{max === null ? 'Current HP' : `Current HP (max ${max})`}</SmallName>
             </label>
+          }
+          onClose={() => setOpen(null)}
+        >
+          <form className="hp__keypad hp__keypad--fit" onSubmit={(event) => void submit(event)} noValidate>
             <input id="hp-typed" className="field__input hp__input" type="number" step={1} value={typed} onChange={(event) => setTyped(event.target.value)} />
             {error && (
               <p className="form-error" role="alert">

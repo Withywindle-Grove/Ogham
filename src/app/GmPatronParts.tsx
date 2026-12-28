@@ -297,7 +297,7 @@ export function ReducedSpellcastingSheet({
   onClose: () => void;
 }) {
   return (
-    <Dialog label="Reduced spellcasting" onClose={onClose} largeTitle>
+    <Dialog label="Reduced spellcasting" onClose={onClose}>
       <div className="gm-patron__reduced">
         <p className="gm-patron__reduced-note">{`${who} can pray for this many spells a day until the GM lifts the penalty.`}</p>
         <RowList>

@@ -148,7 +148,9 @@ for (const size of [
         contentLeft,
         contentRight,
         form: read(card.querySelector('form')!),
-        label: read(card.querySelector('form > label')!),
+        // The field's small name is the pop-up's first row, level with the ✕ (prt-1, #2321).
+        label: read(card.querySelector('.dialog__first-row .small-name')!),
+        close: read(card.querySelector('.close-button')!),
         head: { right: card.querySelector('.dialog__head')!.getBoundingClientRect().right + parseFloat(getComputedStyle(card.querySelector('.dialog__head')!).marginRight) },
         gap: parseFloat(getComputedStyle(card.querySelector('form')!).rowGap),
         input: read(card.querySelector('input')!),
@@ -173,12 +175,13 @@ for (const size of [
       // On a tablet the pop-up is no wider than its content: the box's column reaches the card's right edge.
       expect(Math.abs(measured.contentRight - measured.input.right), `the box ends at ${measured.input.right}, the pop-up's edge at ${measured.contentRight}`).toBeLessThanOrEqual(1);
     }
-    // The column is one group centred in the pop-up (on a tablet it fills it), the label starting where the box starts.
+    // The column fills the pop-up, on a phone too (105-R3), so the box starts where its small name does.
     const formMiddle = (measured.form.left + measured.form.right) / 2;
     const cardMiddle = (measured.contentLeft + measured.contentRight) / 2;
     expect(Math.abs(formMiddle - cardMiddle), `the column's middle ${formMiddle}, the pop-up's ${cardMiddle}`).toBeLessThanOrEqual(1);
     expect(Math.abs(measured.label.left - measured.input.left), 'the label left-aligned with the box').toBeLessThanOrEqual(1);
-    expect(Math.abs(measured.head.right - measured.contentRight), 'the title and ✕ across the whole pop-up').toBeLessThanOrEqual(1);
+    expect(Math.abs((measured.label.top + measured.label.bottom - measured.close.top - measured.close.bottom) / 2), 'the label level with the ✕').toBeLessThanOrEqual(2);
+    expect(Math.abs(measured.head.right - measured.contentRight), 'the small name and ✕ across the whole pop-up').toBeLessThanOrEqual(1);
     await page.screenshot({ path: `test-results/layout-screens/player-popup-hit-points-${size.width}-light.png` });
   });
 }

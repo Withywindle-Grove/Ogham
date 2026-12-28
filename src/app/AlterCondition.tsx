@@ -37,7 +37,7 @@ function useRule({ setting, links }: Pick<Shared, 'setting' | 'links'>) {
     // Cards of their own over a phone's sheet.
     <SheetScope.Provider value={false}>
       {rule && (
-        <Dialog label={rule.name} bookHeading onClose={() => setRule(null)}>
+        <Dialog label={rule.name} onClose={() => setRule(null)}>
           <BookEntry blocks={rule.blocks} source={rule.source} packId={rule.packId} setting={setting} links={links} onOpenLink={setLinked} />
         </Dialog>
       )}
@@ -156,7 +156,7 @@ export function AlterCondition({ line, rules, setting, links, busy, onMark, onEn
         label="Custom condition"
         wide
         onClose={first === 'list' ? () => setStep('list') : onClose}
-        headRow={<input className="field__input custom-condition__name" aria-label="Name" placeholder="Name" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />}
+        firstRow={<input className="field__input custom-condition__name" aria-label="Name" placeholder="Name" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />}
       >
         <div className="custom-condition">
           <textarea className="field__input field__textarea custom-condition__words" aria-label="What changed" placeholder="What changed" rows={1} value={words} onChange={(event) => setWords(event.target.value)} />
@@ -171,7 +171,7 @@ export function AlterCondition({ line, rules, setting, links, busy, onMark, onEn
 
   const offeredIds = new Set(rules.offered.map((r) => r.id));
   return (
-    <Dialog label="Alter condition" wide untitled onClose={onClose}>
+    <Dialog label="Alter condition" wide firstRow={null} onClose={onClose}>
       <div className="condition-list" data-toast-above="">
         <div className="condition-list__rows">
           <ConditionRows label="Conditions" list>

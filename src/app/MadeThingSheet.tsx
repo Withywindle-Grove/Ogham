@@ -112,7 +112,7 @@ export function MadeThingSheet({ line, carrier, rules, madeAt, editing: startEdi
     onApprove(madeEdits(line, made, rules));
   };
   return (
-    <Dialog label={`${line.name}${qtyWords(line)}`} bookHeading wide={draft !== null} onClose={onClose} onBack={draft && !startEditing ? () => setDraft(null) : undefined} backTo={draft && !startEditing ? line.name : undefined} onEscape={draft && !startEditing ? () => setDraft(null) : undefined}>
+    <Dialog label={`${line.name}${qtyWords(line)}`} wide={draft !== null} onClose={onClose} onBack={draft && !startEditing ? () => setDraft(null) : undefined} backTo={draft && !startEditing ? line.name : undefined} onEscape={draft && !startEditing ? () => setDraft(null) : undefined}>
       {problem && (
         <p className="pack__problem" role="note">
           <WarningSign /> {problem}
@@ -169,7 +169,7 @@ export function MadeThingDoor({ db, userId, campaignId, line, ...sheet }: Omit<P
   }, [db, userId, campaignId, line.id]);
   if (read === null || read === 'failed') {
     return (
-      <Dialog label={`${line.name}${qtyWords(line)}`} bookHeading onClose={sheet.onClose}>
+      <Dialog label={`${line.name}${qtyWords(line)}`} onClose={sheet.onClose}>
         <div className="made-thing">
           {read === null ? (
             <SkeletonRows rows={3} label="Loading the made thing" />

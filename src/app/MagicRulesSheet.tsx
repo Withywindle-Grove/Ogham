@@ -57,9 +57,7 @@ export function MagicRulesSheet({
 
   if (groups.length === 0)
     return (
-      <Dialog label={label} untitled onClose={onClose} preview={preview}>
-        <p>Your setting has no magic rules to read here.</p>
-      </Dialog>
+      <Dialog label={label} firstRow={<p>Your setting has no magic rules to read here.</p>} onClose={onClose} preview={preview} />
     );
 
   return (

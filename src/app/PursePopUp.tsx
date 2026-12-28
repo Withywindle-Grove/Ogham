@@ -138,7 +138,7 @@ export function PursePopUp({
   }
 
   return (
-    <Dialog label="Purse" untitled onClose={onClose}>
+    <Dialog label="Purse" firstRow={null} onClose={onClose}>
       <CoinForm coins={rows.length}>
         {rows.length === 0 ? (
           <p>This setting names no coin.</p>

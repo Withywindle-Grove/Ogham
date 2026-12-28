@@ -217,7 +217,7 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
       label="Custom item"
       wide
       onClose={onClose}
-      headRow={<input className="field__input custom-item__name" aria-label="Name" placeholder="Name" autoComplete="off" maxLength={120} value={values.name} onChange={(event) => set({ name: event.target.value })} />}
+      firstRow={<input className="field__input custom-item__name" aria-label="Name" placeholder="Name" autoComplete="off" maxLength={120} value={values.name} onChange={(event) => set({ name: event.target.value })} />}
     >
       <div className="custom-item">
         <div className="custom-item__types" role="group" aria-label="Type">

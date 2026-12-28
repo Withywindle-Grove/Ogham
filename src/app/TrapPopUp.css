@@ -59,7 +59,7 @@
   align-items: center;
 }
 
-.dialog__lead:has(> .trap-kind) {
+.dialog__first-row:has(> .trap-kind) {
   padding-block-start: 0;
 }
 

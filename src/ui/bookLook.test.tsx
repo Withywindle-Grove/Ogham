@@ -41,20 +41,22 @@ describe("the entry's name (cef-2)", () => {
       </BookType>,
     );
     const name = within(screen.getByRole('dialog')).getByRole('heading', { name: 'Warden of the Drowned Lantern Fen' });
-    expect(name.className).toContain('book-heading');
+    expect(name.className).toBe('dialog__title');
     expect(name.textContent).toBe('Warden of the Drowned Lantern Fen');
-    const look = rule('src/ui/creation.css', '.book-heading');
-    for (const line of ['font-family: var(--font-book-text);', 'font-weight: var(--weight-book-name);', 'font-size: var(--text-24);', 'color: var(--book-label);']) expect(look).toContain(line);
-    expect(look).not.toContain('text-transform');
-    expect(look).not.toContain('letter-spacing');
+    // A pop-up's title (std-5) and an entry's name beside a step: one look, two rules.
+    for (const look of [rule('src/ui/Dialog.css', '.dialog__title'), rule('src/ui/creation.css', '.book-heading')]) {
+      for (const line of ['font-family: var(--font-book-text);', 'font-weight: var(--weight-book-name);', 'font-size: var(--text-24);', 'color: var(--book-label);']) expect(look).toContain(line);
+      expect(look).not.toContain('text-transform');
+      expect(look).not.toContain('letter-spacing');
+    }
   });
 
   it('sits 8 px over what follows: the head row of a book pop-up adds nothing to the card’s 8 px gap', () => {
-    // Purpose: a two-line name keeps its distance (finding 4): the card's gap is --space-2, and a head that holds the
-    // book's heading takes no margin of its own under it.
+    // Purpose: a two-line name keeps its distance (finding 4): the card's gap is --space-2, and no head takes a margin of
+    // its own under it.
     expect(css('src/ui/tokens.css')).toContain('--gap: var(--space-2);');
     expect(rule('src/ui/Dialog.css', '.dialog')).toContain('gap: var(--gap);');
-    expect(rule('src/ui/Dialog.css', '.dialog__head:has(> .book-heading, > .dialog__titles > .book-heading)')).toContain('margin-block-end: 0;');
+    expect(rule('src/ui/Dialog.css', '.dialog__head')).not.toMatch(/margin-block-end|margin:/);
   });
 });
 

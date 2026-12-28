@@ -1,18 +1,18 @@
 /* The mage's own spell books (SpellBookSheet.tsx; page 104, frames 104-D1 to D4 and Q9). Tokens only. */
 
 /* The books fill the pop-up; it is as wide as its one or two columns. */
-.dialog:has(> .dialog__head > .dialog__lead > .spell-books) {
+.dialog:has(> .dialog__head > .dialog__first-row > .spell-books) {
   inline-size: 100%;
   max-inline-size: var(--spell-book-width);
 }
 
-.dialog:has(> .dialog__head > .dialog__lead > .spell-books--two) {
+.dialog:has(> .dialog__head > .dialog__first-row > .spell-books--two) {
   max-inline-size: var(--spell-books-width);
 }
 
 /* No title (mgt-55): the book icon and the ✕ stand in the first row, over the last column's first box. They stay in
    view while the books scroll under them, on the box's own ground. */
-.dialog > .dialog__head:has(> .dialog__lead > .spell-books) {
+.dialog > .dialog__head:has(> .dialog__first-row > .spell-books) {
   position: static;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -21,12 +21,12 @@
   padding: 0;
 }
 
-.dialog__lead:has(> .spell-books) {
+.dialog__first-row:has(> .spell-books) {
   grid-area: 1 / 1 / 2 / -1;
   padding: 0;
 }
 
-.dialog__lead:has(> .spell-books) ~ button {
+.dialog__first-row:has(> .spell-books) ~ button {
   position: sticky;
   z-index: 1;
   inset-block-start: 0;
@@ -36,7 +36,7 @@
   background: var(--surface);
 }
 
-.dialog__lead:has(> .spell-books) ~ .close-button {
+.dialog__first-row:has(> .spell-books) ~ .close-button {
   grid-column: 3;
   margin-inline-end: var(--space-1);
 }

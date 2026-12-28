@@ -24,7 +24,7 @@ export function SceneLightSheet({ view, casts, onClose }: { view: CharacterLight
   if (lit) return null;
   if (view.light === undefined || view.light === 'error') {
     return (
-      <Dialog label="Light which?" largeTitle onClose={onClose}>
+      <Dialog label="Light which?" onClose={onClose}>
         {view.light === undefined ? (
           <SkeletonRows rows={3} label="Loading your lights" />
         ) : (
@@ -44,13 +44,13 @@ export function SceneLightSheet({ view, casts, onClose }: { view: CharacterLight
   const ways = sheet?.ways ?? castWays(casts);
   if (ways.length === 0) {
     return (
-      <Dialog label="Nothing to light" largeTitle onClose={onClose}>
+      <Dialog label="Nothing to light" onClose={onClose}>
         <p className="scene-light__none">{sheet ? 'No refills, and nothing else to light.' : 'No light in your pack.'}</p>
       </Dialog>
     );
   }
   return (
-    <Dialog label="Light which?" largeTitle onClose={onClose}>
+    <Dialog label="Light which?" onClose={onClose}>
       <div className="scene-light">
         <RowList label="Ways to light">
           {ways.map((way) => {

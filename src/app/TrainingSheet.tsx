@@ -135,7 +135,7 @@ export function TrainingSheet({
 
   const dice = opening.dice;
   return (
-    <Dialog label={`Training for level ${level}`} bookHeading onClose={onClose} preview={preview}>
+    <Dialog label={`Training for level ${level}`} onClose={onClose} preview={preview}>
       <div className="training">
         {rule.note && <p className="reading training__quote">{rule.note}</p>}
         <div className="training__who">
@@ -254,7 +254,7 @@ export function TrainingSheet({
           />
         )}
         {rules && rule.note && (
-          <Dialog label={rule.name || 'Training'} bookHeading onClose={() => setRules(false)} reading>
+          <Dialog label={rule.name || 'Training'} onClose={() => setRules(false)} reading>
             <p className="reading training__quote">{rule.note}</p>
             {plan.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${plan.source}`} end />}
           </Dialog>
@@ -284,7 +284,7 @@ export function MentorsPopUp({
 }) {
   const who = article(plan.className);
   return (
-    <Dialog label="Mentors" bookHeading onClose={onClose} preview={preview} reading={mentors.length === 0}>
+    <Dialog label="Mentors" onClose={onClose} preview={preview} reading={mentors.length === 0}>
       <div className="training">
         <p className="reading">
           {mentors.length > 0

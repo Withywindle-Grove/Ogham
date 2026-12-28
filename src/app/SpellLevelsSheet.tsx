@@ -124,14 +124,14 @@ export function SpellLevelsSheet({
         <Dialog
           label={label}
           onClose={onClose}
-          headRow={
-            <>
+          firstRow={
+            <div className="dialog__line">
               <div className="spell-levels__search">
                 <Icon name="search" size={24} />
                 <input className="field__input" type="search" {...searchDone} aria-label="Search spells" placeholder="Search spells" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} />
               </div>
               {rules && <RuleBookButton label={rules.label} onOpen={rules.onOpen} />}
-            </>
+            </div>
           }
         >
           <div className="spell-levels">

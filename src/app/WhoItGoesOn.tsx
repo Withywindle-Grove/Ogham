@@ -108,7 +108,6 @@ function WhoItGoesOnSheet({ db, request, onClose }: { db: Db; request: WhoReques
         <BookTypeScope.Provider value>
           <Dialog
             label={name}
-            bookHeading
             titleIcon={
               <span className="thing-popup__icon thing-popup__icon--spell">
                 <Icon name="crystal-shine" size={32} />

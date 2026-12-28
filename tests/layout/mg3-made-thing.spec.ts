@@ -1,14 +1,14 @@
 // The GM's sheet for a made thing (MG-3, #1033; page 85, 85-D2, approved 2026-12-10, redrawn and approved 17 Dec 2026;
 // its card in Notices, page 92, 92-2), read in a real browser at 1180 and 375 px, light and dark. Purposes, in plain
 // words:
-//   1. A tap on the made thing's card in Notices ("Made: …") opens its sheet: the name in the book's heading (in the
-//      accent, as the item sheet's), "Made by …, today. Waiting in Notices.", Type and Weight, its words, and Edit,
+//   1. A tap on the made thing's card in Notices ("Made: …") opens its sheet: the name as a pop-up's one title (red,
+//      as the item sheet's), "Made by …, today. Waiting in Notices.", Type and Weight, its words, and Edit,
 //      Send back and Approve as one group of one height and width, 44 px targets, Approve the one accent.
 //   2. Edit turns the sheet into the make form (MG-2's `MakeItemFields`).
 //   3. A 45-letter name, 999 of them at 999 coins, wraps: nothing is cut off or scrolls sideways.
 //   4. Each passes the page's checks and axe finds no serious problem.
 //   5. From the GM's own view of Wren's pack (Players › Inventory, its row), the made thing opens the same sheet
-//      (#1456): the heading in the accent, as the item sheet's, and the same one group.
+//      (#1456): the same red title, as the item sheet's, and the same one group.
 // Named pictures go to test-results/layout-screens for sitting C. Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -33,21 +33,21 @@ async function openSheet(page: Page, madeUp: '1' | 'messy', name: string) {
 }
 
 /**
- * The sheet's heading is the book's, in the colour the item sheet's heading has: the accent (ItemSheet.css), read from a
- * probe on the page so the light and dark accents are both checked (delta review of PR 1060, finding 2).
+ * The sheet's heading is a pop-up's one title (std-5, #2321), as the item sheet's: the book's label red, read from a
+ * probe on the page so the light and dark reds are both checked (delta review of PR 1060, finding 2).
  */
 async function headingIsTheItemSheets(sheet: ReturnType<Page['getByRole']>, name: RegExp) {
   const heading = sheet.getByRole('heading', { name });
-  await expect(heading).toHaveClass(/book-heading/);
-  const [colour, accent] = await heading.evaluate((el) => {
+  await expect(heading).toHaveClass(/dialog__title/);
+  const [colour, red] = await heading.evaluate((el) => {
     const probe = document.createElement('span');
-    probe.style.color = 'var(--accent)';
+    probe.style.color = 'var(--book-label)';
     document.body.append(probe);
     const want = getComputedStyle(probe).color;
     probe.remove();
     return [getComputedStyle(el).color, want];
   });
-  expect(colour).toBe(accent);
+  expect(colour).toBe(red);
 }
 
 /** The GM's own view of Wren's pack (Players › Inventory › Whose pack), the made thing's own row tapped (#1456, #1887). */
@@ -75,8 +75,8 @@ for (const size of SIZES) {
       test('85-D2: the made thing’s sheet from its card in Notices', async ({ page }) => {
         const sheet = await openSheet(page, '1', 'Lantern of the drowned ferryman');
         await expect(sheet.getByText('Made by Wren of the Lantern Wardens, today. Waiting in Notices.')).toBeVisible();
-        // The name in the book's heading, as the item sheet's (review of PR 1060, finding 4), in its accent colour
-        // (delta review, finding 2).
+        // The name is the one title, as the item sheet's (review of PR 1060, finding 4), in its red (delta review,
+        // finding 2).
         await headingIsTheItemSheets(sheet, /^Lantern of the drowned ferryman/);
         await expect(sheet.getByText('Type')).toBeVisible();
         await expect(sheet.getByText(/Hooded, its glass green/)).toBeVisible();

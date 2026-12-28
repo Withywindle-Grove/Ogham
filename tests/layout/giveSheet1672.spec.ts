@@ -6,9 +6,9 @@
 //        hireling, the animal and Someone else; each row a raised tile and the picked one with the wash, a 2 px edge and
 //        no shadow, "Hireling" quiet under a hireling's name (105-6, #2325); Send to party stash, then Give, the
 //        one accent, side by side (one above the other on a phone), in view as the sheet opens and scrolled to its end.
-//        The title is ink. A stack's title holds the count between − and +, all of it at first (pk-5, 2026-12-22).
+//        The title is the pop-up's one red title (std-5, #2321). A stack's title holds the count between − and +, all of it at first (pk-5, 2026-12-22).
 //   Someone else: the name field and the foot are both in view once it is chosen.
-//   97-G28. Every treasure at the place in a box, its hand 44 px or more at the right; the title in the accent; Send all
+//   97-G28. Every treasure at the place in a box, its hand 44 px or more at the right; the one red title; Send all
 //        to party stash the one accent. Something of 999 and long words wrap inside their box.
 //   97-G30. A treasure's own sheet: no title (Francis, 2026-12-22, #1745), its words beside the ✕, Destroy and Give at
 //        the foot.
@@ -148,7 +148,7 @@ for (const size of SIZES) {
 
       // Purpose: 97-G27 with 105-6's rows, raised tiles with circles in two columns (one on a phone), the picked one with
       // the wash and its edge and no shadow, a long name wrapped beside its circle, "Hireling" under the hireling's; the
-      // foot in view as it opens and at the list's end; the title ink.
+      // foot in view as it opens and at the list's end; the one red title.
       test('97-G27: who gets it, and the foot in view', async ({ page }) => {
         const list = await openWreck(page, scheme);
         await list.getByRole('button', { name: 'Give bronze ring' }).click();
@@ -166,7 +166,7 @@ for (const size of SIZES) {
         await rows.filter({ hasText: LONG }).click();
         await expectPick(page, rows.filter({ hasText: LONG }), rows.first());
         await expectWrapped(rows.filter({ hasText: LONG }));
-        expect(await titleColour(sheet)).toBe(await colourOf(page, '--ink'));
+        expect(await titleColour(sheet)).toBe(await colourOf(page, '--book-label'));
         await expect(sheet.locator('.button-primary')).toHaveCount(1);
         await drawn(page, '97-G27', size.width, scheme);
         await sheet.evaluate((card) => card.scrollTo({ top: card.scrollHeight }));
@@ -192,7 +192,7 @@ for (const size of SIZES) {
         expect(Math.abs(less.mid - more.mid)).toBeLessThan(1);
         // Beside them, or whole under them where the line is short.
         expect(thing.x >= more.right || thing.mid > more.bottom).toBe(true);
-        expect(await titleColour(sheet)).toBe(await colourOf(page, '--ink'));
+        expect(await titleColour(sheet)).toBe(await colourOf(page, '--book-label'));
         await sheet.getByRole('radio', { name: 'Someone else' }).click();
         const field = sheet.getByLabel('Who or what gets it');
         await field.fill('A ferryman on the Low Fen');
@@ -228,7 +228,7 @@ for (const size of SIZES) {
         await drawn(page, '97-G28-outside', size.width, scheme);
       });
 
-      // Purpose: 97-G28, each treasure in its box with its hand, the title and the one button in the accent.
+      // Purpose: 97-G28, each treasure in its box with its hand, the one red title and the one button in the accent.
       test('97-G28: all treasure here', async ({ page }) => {
         const list = await openWreck(page, scheme);
         await expect(list.locator('.treasure-row')).toHaveCount(8);
@@ -240,7 +240,7 @@ for (const size of SIZES) {
           expect(hand.h).toBeGreaterThanOrEqual(44);
           expect(hand.inside).toBe(true);
         }
-        expect(await titleColour(list)).toBe(await colourOf(page, '--accent'));
+        expect(await titleColour(list)).toBe(await colourOf(page, '--book-label'));
         await expect(list.locator('.button-primary')).toHaveCount(1);
         await expectFoot(page, list, ['Send all to party stash'], phone);
         await drawn(page, '97-G28', size.width, scheme);
