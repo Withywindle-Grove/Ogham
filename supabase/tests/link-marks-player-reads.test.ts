@@ -100,6 +100,7 @@ const READS = [
   'place_rules_for_players',
   'encounter_check_for_players',
   'scene_town',
+  'town_names_for_players',
   'scene_town_pieces',
   'scene_town_pictures',
   // M4 (#1663): the names of the places visited.

@@ -40,6 +40,12 @@ export function settledKeyOn(tables: Record<string, Row[]>, campaign: unknown, k
   return byOptionKeyOn(key, settingInPlay(packs, all, null).choices);
 }
 
+/** The campaign's settled choices, as the app reads them. */
+export function campaignChoices(tables: Record<string, Row[]>, campaign: unknown) {
+  const { links, packs, asEntry } = appView(tables, campaign);
+  return settingInPlay(packs, tables.library_entries!.filter((e) => e.kind === 'option' && !e.removed && links.some((cp) => cp.pack_id === e.pack_id)).map(asEntry), null).choices;
+}
+
 /** `anyPart`: leave the entry's part out of it. */
 export function entryInPlay(tables: Record<string, Row[]>, campaign: unknown, entry: Row, anyPart = false): boolean {
   const { links, packs, asEntry } = appView(tables, campaign);

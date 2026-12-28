@@ -5683,11 +5683,13 @@ export type Database = {
       places: {
         Row: {
           campaign_id: string
+          common_shut: boolean
           created_at: string
           created_by: string | null
           description: string
           id: string
           image_asset_id: string | null
+          key_shown: boolean
           map_asset_id: string | null
           name: string
           pack_entry_id: string | null
@@ -5707,11 +5709,13 @@ export type Database = {
         }
         Insert: {
           campaign_id: string
+          common_shut?: boolean
           created_at?: string
           created_by?: string | null
           description?: string
           id?: string
           image_asset_id?: string | null
+          key_shown?: boolean
           map_asset_id?: string | null
           name: string
           pack_entry_id?: string | null
@@ -5731,11 +5735,13 @@ export type Database = {
         }
         Update: {
           campaign_id?: string
+          common_shut?: boolean
           created_at?: string
           created_by?: string | null
           description?: string
           id?: string
           image_asset_id?: string | null
+          key_shown?: boolean
           map_asset_id?: string | null
           name?: string
           pack_entry_id?: string | null
@@ -13723,6 +13729,20 @@ export type Database = {
       tell_item: {
         Args: { facts: string[]; line: string; seen_version?: number }
         Returns: number
+      }
+      town_names_for_players: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          common: boolean
+          entry_key: string
+          group_number: number
+          in_key: boolean
+          listed: boolean
+          map_number: string
+          name: string
+          service: boolean
+          shop: boolean
+        }[]
       }
       town_parts_shown: {
         Args: { visit: string }

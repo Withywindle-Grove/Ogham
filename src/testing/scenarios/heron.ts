@@ -48,7 +48,7 @@ export interface Heron {
   packId: string;
   wren: CharacterHandle;
   ash: CharacterHandle;
-  place(entryId: string, values?: { name?: string; players_name?: string; pack_key?: string; map_asset_id?: string; safety?: string }): Promise<PlaceHandle>;
+  place(entryId: string, values?: { name?: string; pack_entry_id?: string; pack_parent_id?: string; players_name?: string; pack_key?: string; map_asset_id?: string; safety?: string; settlement?: Row; town?: Row; common_shut?: boolean }): Promise<PlaceHandle>;
 }
 
 /** A campaign with the pack (`more`: its other parts, such as routes), Wren (Player A's) and Ash (Player B's), both in the party. */
