@@ -23,6 +23,7 @@ import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, rea
 import { addedNotes, markThatStands, playerAdds, putAwayUpTo, takeBackAnswer, takenBack } from './fakeDb/addedNotes.ts';
 import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
 import { timerRpcs } from './fakeDb/timers.ts';
+import { townShopRpcs } from './fakeDb/townShops.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { characterSwitchReadable, characterSwitchRpcs, characterSwitchUndoRefusal, endSwitchOfCharacter, switchAtTripEnd, switchGivenBack, switchRefusedOnTrip, type ChangeSwitchRow } from './fakeDb/characterSwitches.ts';
@@ -194,6 +195,7 @@ export interface FakeWorld {
     | 'finds_seen'
     | 'calls_seen'
     | 'shop_stock'
+    | 'town_shop_marks'
     | 'check_reveals'
     | 'party_xp_lines'
     | 'party_xp_counts'
@@ -446,6 +448,8 @@ export function createFakeDb(): FakeWorld {
     calls_seen: [],
     // A shop's stock for the day (W12): written only by set_shop_stock and reset_shop_stock.
     shop_stock: [],
+    // What the GM set in a town's shops (#2257): written only by its functions (./fakeDb/townShops.ts).
+    town_shop_marks: [],
     // A reveal of a hit's words (sf-7a): written only by show_check_words and take_back_check_words.
     check_reveals: [],
   };
@@ -739,6 +743,8 @@ export function createFakeDb(): FakeWorld {
             table === 'knowledge_shares' ||
             // Like the database (W12): a shop's stock lines are the GM's alone (whether players read a thing coming in is open).
             table === 'shop_stock' ||
+            // Like the database (#2257): what the GM set in a town's shop is the GM's alone.
+            table === 'town_shop_marks' ||
             // Like the database (M5b step g3): pins and rows read by hand are the GM's alone.
             table === 'table_pins' ||
             table === 'table_reads' ||
@@ -1225,7 +1231,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = lists.makings.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['added_note_marks', 'character_switches', 'sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups', 'spell_books', 'spell_failures'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['added_note_marks', 'character_switches', 'sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'town_shop_marks', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups', 'spell_books', 'spell_failures'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1782,6 +1788,7 @@ export function createFakeDb(): FakeWorld {
       | 'messages'
       | 'hook_sends'
       | 'shop_stock'
+      | 'town_shop_marks'
       | 'purses'
       | 'inventory_line_secrets'
       | 'party_xp_lines',
@@ -3682,6 +3689,25 @@ export function createFakeDb(): FakeWorld {
       change: (row, patch, tag) => changeRow('campaign_timers', row, patch, tag),
       logPause: (vote, timer, paused, tag) =>
         log('campaign_timers', { id: timer.id, campaign_id: timer.campaign_id, paused_seconds: vote.paused_seconds }, { id: timer.id, campaign_id: timer.campaign_id, vote: vote.id, paused_seconds: paused }, tag),
+    }),
+    // A town's shops: prices, stock and what the GM sets there (#2257): src/testing/fakeDb/townShops.ts.
+    ...townShopRpcs<Tag>(tables, {
+      newId: () => newId('town-shop-mark'),
+      isGm: isGmOf,
+      isRetired: (campaign) => tables.campaigns.some((c) => c.id === campaign && c.retired_at),
+      retired: { data: null, error: { message: RETIRED } },
+      madeBefore: (tag) => madeBy('town_shop_marks', tag)?.target_id,
+      repeated,
+      change: (row, patch, tag) => changeRow('town_shop_marks', row, patch, tag),
+      logMade: (row, tag) => log('town_shop_marks', null, structuredClone(row), tag),
+      me,
+      rulesSets: (campaign) => rulesSetsOf(campaign),
+      winningItem,
+      whole: (entry) => wholeEntry(entry),
+      forSale: (whole) => entryForSale(whole),
+      readablePrice: (campaign, whole) => (startsUnidentified(whole, unidentifiedCategories(tables, campaign)) ? undefined : visiblePart(whole).value),
+      entryNow: fakeLocationNow,
+      chain: fakeChain,
     }),
     // Dies (#1828, KM2 #1870): src/testing/fakeDb/characterDies.ts.
     character_dies: (args, tag) => death.dies(args, tag),
@@ -9702,6 +9728,8 @@ class Query implements PromiseLike<Result> {
         return this.isGm(row.campaign_id);
       });
     }
+    // Like the access rules (#2257): only the GM reads what they set in a town's shop, and nothing is written through the table.
+    if (this.table === 'town_shop_marks') rows = rows.filter((row) => !this.patch && !this.deleting && this.isGm(row.campaign_id));
     // Like the access rules (dec-12 B): the GM reads every send; a player a live send to the party, or to a character
     // whose player they were when it was sent; nothing is written through the table (send_hook does it).
     if (this.table === 'hook_sends') {
@@ -10053,7 +10081,7 @@ const LOGGED = [
   'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'campaign_timers', 'scene_suggestions', 'scene_suggestions_put_away', 'character_switches', 'place_moves', 'purses',
-  'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',
+  'finds_seen', 'calls_seen', 'shop_stock', 'town_shop_marks', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
   'trainings', 'mentors',
   // LU12a (#1329), LU12b (#834): the level-up record, so level.confirm's Undo marks it undone here too.

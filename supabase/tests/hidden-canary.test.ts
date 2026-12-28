@@ -384,7 +384,7 @@ let stairPackId = '';
 let gridId = '';
 let hooksSent = 0;
 /** The new Scene's secrets as its steps left them (#1959). */
-const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', town: '', deck: '' };
+const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', town: '', deck: '', shopTown: '' };
 const itemEntries = new Map<number, string>();
 let wrenRef: CharacterRef;
 
@@ -858,6 +858,9 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   visit: () => sceneRun.town || '00000000-0000-0000-0000-000000000000',
   // The read behind Draw (#1871), asked of Wren's thing with a table (PR 2193); of no line until it is given out.
   the_line: () => sceneRun.deck || '00000000-0000-0000-0000-000000000000',
+  // The merchant of the later secrets' town (#2257); of no town until it is made.
+  town: () => sceneRun.shopTown || '00000000-0000-0000-0000-000000000000',
+  shop: () => 'shop:cn-forge',
 };
 /** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
 const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId].filter(Boolean).map((grid) => ({ grid }));

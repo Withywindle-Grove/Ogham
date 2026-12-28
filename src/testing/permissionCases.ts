@@ -56,6 +56,7 @@ import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { giveRumour } from '../modules/library/rumours.ts';
 import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
+import { addShopItem, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShopRef } from '../modules/requests/townShops.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
 import { arrangeScreen } from '../modules/characters/screenLayout.ts';
 import { movePin, pinToAtHand } from '../modules/characters/pins.ts';
@@ -268,6 +269,8 @@ export interface CaseWorld {
   freshSceneVote(over: boolean): Promise<SceneVoteRef>;
   /** A fresh caller's campaign (its id) whose GM's timer is this: none, running or paused (M9 of the Scene build, #1666). */
   freshTimer(state: 'none' | 'running' | 'paused'): Promise<string>;
+  /** Marl's forge in a town of a fresh campaign (#2257): a knife in a plain make, in the trade "blades"; its pack has a rope too. */
+  freshTownShop(): Promise<TownShopRef>;
   /** Player B's suggestion to wait until dusk, in a fresh caller's campaign (M8 part 2 of the Scene build, #1661): with the caller, Player A. */
   freshSceneSuggestion(): Promise<{ id: string; campaignId: string; caller: CharacterRef }>;
   /** Player A's request to play another of their characters, waiting, in a fresh campaign on an expedition (PM4 of the Player tab, #1827). */
@@ -1922,6 +1925,17 @@ export const permissionCases: PermissionCase[] = [
   // Nothing to put back on "?" in a fresh shop: allowed, and no line written.
   quiet(rule("the GM can reset a shop's stock", 'gm', resetStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', day: 1, itemIds: ['perm-rope'] }), true)),
   rule("a player can't reset a shop's stock", 'playerA', resetStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', day: 1, itemIds: ['perm-rope'] }), false),
+  // A town's shop (#2257): its stock, its prices, a make's eye, what it buys and an item more are the GM's to set.
+  ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => {
+    const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
+    return [
+      rule(`${may} put an item out of stock at a town's shop`, who, setShopStock, async (w) => ({ ...(await w.freshTownShop()), ...knife, inStock: false }), who === 'gm'),
+      rule(`${may} set a price at a town's shop`, who, setShopPrice, async (w) => ({ ...(await w.freshTownShop()), ...knife, price: { heron: 3 } }), who === 'gm'),
+      rule(`${may} show players a make at a town's shop`, who, showShopMake, async (w) => ({ ...(await w.freshTownShop()), trade: 'blades', make: 'plain', shown: true }), who === 'gm'),
+      rule(`${may} stop a town's shop buying used items`, who, setShopBuying, async (w) => ({ ...(await w.freshTownShop()), set: { buys: false } }), who === 'gm'),
+      rule(`${may} add an item to a town's shop`, who, addShopItem, async (w) => ({ ...(await w.freshTownShop()), trade: 'blades', make: 'plain', add: { itemId: 'rope' } }), who === 'gm'),
+    ];
+  }),
   rule('the GM can hide every piece at once', 'gm', hideAllPieces, async (w) => ({ campaignId: w.campaignId, row: await w.freshPlace(true) }), true),
   rule("a player can't hide every piece", 'playerA', hideAllPieces, async (w) => ({ campaignId: w.campaignId, row: await w.freshPlace(true) }), false),
   rule("the GM can write the place's description and notes", 'gm', editPlace, async (w) => {

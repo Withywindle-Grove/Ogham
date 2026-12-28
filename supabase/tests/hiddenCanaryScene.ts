@@ -126,7 +126,7 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
     gm: 'table magic_row_shows, column words',
   },
   40: { what: 'the hit points of a creature met at a place (#2010)', told: [], gm: 'table waiting_encounters, column pieces' },
-  // 41 to 78: the last tickets' secrets, with the steps that keep them (hiddenCanaryLater.ts).
+  // 41 to 80: the last tickets' secrets, with the steps that keep them (hiddenCanaryLater.ts).
   ...LATER_SECRETS,
 };
 /** How many feathers lie in the mill: nine digits, as a number can hold no mark (secret 37). */
@@ -158,6 +158,8 @@ export interface SceneRun {
   town: string;
   /** Wren's thing with a table of its own ('' until then: hiddenCanaryLater.ts). */
   deck: string;
+  /** The later secrets' town with a merchant in it (#2257; '' until then: hiddenCanaryLater.ts). */
+  shopTown: string;
 }
 
 /** Each of the Scene's secrets that some text holds, with where in it. */

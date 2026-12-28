@@ -157,6 +157,18 @@ beforeAll(async () => {
       must(await world.admin.from('library_entries').insert({ pack_id: pack.id, kind: 'table', pack_entry_id: 'bog-things', name: 'Bog things', data: table }).select());
       return campaignId;
     },
+    async freshTownShop() {
+      // #2257: a pack with the coins, a town, two items and the forge, and the town's place in a fresh campaign.
+      const campaignId = await this.freshCampaign(false);
+      const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The forge', kind: 'homebrew' }).select('id').single()).id as string;
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
+      const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+      const forge = { locationId: 'market', trades: [{ id: 'blades', name: 'Blades', goods: [{ itemId: 'knife' }], makes: [{ id: 'plain', name: 'Plain' }] }] };
+      const entries = [entry('rulesSet', 'rules', { currency: [{ key: 'heron', valueInBase: 1 }] }), entry('item', 'knife', { category: 'gear' }), entry('item', 'rope', { category: 'gear' }), entry('location', 'market', {}), entry('shop', 'marl', forge)];
+      must(await world.admin.from('library_entries').insert(entries).select('id'));
+      const townId = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', pack_id: packId, pack_entry_id: 'market', safety: 'safe' }).select('id').single()).id as string;
+      return { campaignId, townId, shop: 'shop:marl' };
+    },
     async freshTablePin(campaignId) {
       return toTablePin(must(await world.admin.from('table_pins').insert({ campaign_id: campaignId, table_id: 'bog-things' }).select().single()));
     },

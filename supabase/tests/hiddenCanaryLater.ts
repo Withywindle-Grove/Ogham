@@ -4,6 +4,7 @@
 // 69 to 73, the Magic tab's (PR 2182): a cast and a copy by a player, whose answers could tell what a pack keeps closed,
 // and a spell book's name and a failed spell, which another player never reads. And 74 to 78, the Pack tab's (PR 2193):
 // what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
+// And 79 and 80, the town's (#2257): a merchant's closed make, and an item the GM added to the shop.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -31,6 +32,7 @@ import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { addShopItem, merchantShop, showShopMake } from '../../src/modules/requests/townShops.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { CISTERN_DOOR, HALL_AND_STORE, SIZE, STORE_DOOR, WALLS } from '../../src/testing/scenarios/gullTower.ts';
 import type { SceneRun, SceneSecret, SceneTools } from './hiddenCanaryScene.ts';
@@ -94,6 +96,9 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   76: { what: "an unidentified thing's own quality that is a name alone (PR 2193)", told: [], gm: 'table library_entries, column data' },
   77: { what: "a row that a thing's own table keeps for the GM, asked by its holder (#1871)", told: [], gm: 'function item_table' },
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
+  // What a town's shop holds (#2257).
+  79: { what: "a make of a merchant whose eye the GM has not opened (#2257)", told: [], gm: 'function town_shop_for_gm' },
+  80: { what: "an item the GM wrote into a merchant's trade (#2257)", told: [], gm: 'table town_shop_marks, column value' },
 };
 
 /**
@@ -295,6 +300,8 @@ function laterPack(updated: boolean) {
         { id: 'cn-gate', from: 'cn-mere', to: 'cn-hall', type: 'path', toSquare: { x: 0, y: 0 }, travel: travel('Gate') },
         { id: `cn-guess-${idMark(52)}`, from: 'cn-hall', to: 'cn-store', type: 'secret', hidden: true, travel: travel('Behind a panel') },
       ],
+      // The market's merchant, by the id the market has after the update (#2257).
+      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-market', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(79)}` }] }] }] } : {}),
     }),
   );
   if (!read.ok) throw new Error(read.message);
@@ -371,6 +378,12 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   };
   await eye(SMITHY, false);
   expect(await eye(INN, true), 'the first place opens the town').toBe(true);
+  // The market's merchant: one make open and one closed, and an item of the GM's own in the closed one (#2257).
+  run.shopTown = market;
+  const forge = { campaignId, townId: market, shop: merchantShop('cn-forge'), trade: 'cn-tools' };
+  await gm(showShopMake, { ...forge, make: 'cn-plain', shown: true });
+  for (const shown of [true, false]) await gm(showShopMake, { ...forge, make: 'cn-odd', shown });
+  await gm(addShopItem, { ...forge, make: 'cn-odd', add: { made: { name: `Bell ${mark(80)}` } } });
   await sweepHere('the market');
 
   // Back at the hut, and Ash sets off alone there: the new group's rows stand on the old group's visits.
