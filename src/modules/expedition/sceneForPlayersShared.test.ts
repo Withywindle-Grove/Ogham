@@ -96,7 +96,18 @@ describe("the shared readers' parts (P3b)", () => {
   it('takes the time, the lights and the finds’ reader from the small answer of the same tick, and nothing else', () => {
     const small = { messages: [], stashes: [], actors: [actor('wren', 'Wren')], purses: [{ id: 'purse-wren', actor_id: 'wren' }], scene_time: { clock: { seconds: 600 } } };
     const answer = (more: Record<string, unknown>) => playersSceneOf({ role: 'player', campaign: {}, parts: { ...small, ...more } }, 'c1', 0);
-    const [shown, whole] = [answer({}), answer({ inventory_lines: [lineRow('l1', 'Reed rope')], campaign_ways_on: [] })];
+    // Each of the eight parts that the small read leaves out has a row here.
+    const left = {
+      inventory_lines: [lineRow('l1', 'Reed rope')],
+      stashes: [{ id: 'stash-1', name: 'Party stash' }],
+      item_truths: [{ line_id: 'l1', name: 'Eel-warden’s rope', body: 'Never frays.' }],
+      magic_rows_shown: [{ line_id: 'l1', name: 'Eel-warden’s rope', properties: [{ lead: 'Keen', text: 'It holds.' }] }],
+      field_definitions: [{ id: 'field-1', name: 'Omen', kind: 'text' }],
+      companies: [{ id: 'company-1', name: 'The First Lantern' }],
+      campaign_ways_on: [{ group_number: 1, key: 'way-1', name: 'The Wreck' }],
+      visited_place_names: [{ at: 1, group_number: 1, place_id: 'place-1', place_name: 'The Wreck' }],
+    };
+    const [shown, whole] = [answer({}), answer(left)];
     const [time, finds] = [whole.time, whole.shared!.finds('wren')];
     // What the whole answer gives for the two is what the small one gives: no left-out part is in them.
     expect(shown.time).not.toBeNull();
@@ -107,7 +118,7 @@ describe("the shared readers' parts (P3b)", () => {
     expect(whole.time).toBe(shown.time);
     expect(whole.shared!.finds).toBe(shown.shared!.finds);
     expect(whole.shared!.lights).toBe(shown.shared!.lights);
-    expect(whole.shared!.inventory!.lines.map((l) => l.name)).toEqual(['Reed rope']);
+    expect(whole.shared!.inventory!.lines.map((l) => l.name)).toEqual(['Eel-warden’s rope']);
     expect(whole.shared!.carriers).not.toBe(shown.shared!.carriers);
   });
 });

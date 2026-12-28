@@ -15,10 +15,10 @@ const resultOf = (records, others = { at: 100, endAt: 200 }) => ({ devices: DEVI
 const HEARD = [rec('player-1', 'player_tab_for_players', 120), rec('pack-1', 'pack_for_players', 120)];
 
 describe("another player's change in the request counter (#2328)", () => {
-  // Purpose: the open Scene reads the whole Scene and the two tabs only their own reads: it passes; what comes before
-  // the change, or after its end (the one read that waited), counts in nothing.
+  // Purpose: the open Scene reads the Scene (its small first read, #2318, or the whole one) and the two tabs only their
+  // own reads: it passes; what comes before the change, or after its end (the one read that waited), counts in nothing.
   it('passes when the Player and Pack tabs do not read the Scene for it', () => {
-    const result = resultOf([rec('player-1', 'scene_for_players', 50), rec('scene-1', 'scene_for_players', 110), ...HEARD, rec('pack-1', 'scene_for_players', 300)]);
+    const result = resultOf([rec('player-1', 'scene_for_players', 50), rec('scene-1', 'scene_now_for_players', 110), rec('scene-1', 'scene_for_players', 150), ...HEARD, rec('pack-1', 'scene_for_players', 300)]);
     expect(othersFails(result)).toEqual([]);
     expect(othersLines(result)).toContain('- player-1 (player-tab): 1 requests: rpc player_tab_for_players ×1');
     expect(othersLines(result).at(-1)).toBe('Passes.');

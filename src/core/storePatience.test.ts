@@ -15,6 +15,7 @@
 //   8. On a screen with small reads (#2318), a change that may wait sends no small read either, and the read that ends the
 //      wait is one whole read. A change that no line explains, heard while one waits, sends the small read at once, and
 //      the whole one follows it, so the changes that waited come with it and no second read is left.
+//   9. A change that waits is still read when a small read, sent before it, answers with what was before it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { campaignStore, clearCampaignStores, TICK_SETTLE, type StoreAnswer, type StoreReader } from './campaignStore.ts';
 import { watchLog } from './events.ts';
@@ -138,6 +139,25 @@ describe('a screen with small reads (#2318)', () => {
     vi.advanceTimersByTime(3000);
     expect(sent()).toEqual({ whole: 2, small: 1 });
     await read.answer({ value: 'the jetty, a spear', tick: 3, kept: 'the jetty, a spear' });
+    vi.advanceTimersByTime(WAIT * 3);
+    expect(sent()).toEqual({ whole: 2, small: 1 });
+  });
+
+  // Purpose 9.
+  it('still reads a change that waits when a small read sent before it answers', async () => {
+    const { store, read, answerSmall, sent } = await patientWithSmall();
+    tick(2, 'a');
+    settle();
+    line('a');
+    line('b');
+    tick(3, 'b');
+    settle();
+    expect(sent()).toEqual({ whole: 1, small: 1 });
+    await answerSmall(2, 1, 'the jetty');
+    vi.advanceTimersByTime(WAIT);
+    expect(sent()).toEqual({ whole: 2, small: 1 });
+    await read.answer({ value: 'the jetty, a spear', tick: 3, kept: 'the jetty, a spear' });
+    expect(store.snapshot('scene').value).toBe('the jetty, a spear');
     vi.advanceTimersByTime(WAIT * 3);
     expect(sent()).toEqual({ whole: 2, small: 1 });
   });

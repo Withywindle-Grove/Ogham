@@ -104,6 +104,11 @@ export class FirstReads {
     return true;
   }
 
+  /** Somebody asked for a read: its answer keeps no piece, so what the screen reads beside one is read again too. */
+  asked(): void {
+    this.shown = null;
+  }
+
   /** A whole read was sent: the one that waited is not needed. */
   wholeSent(): void {
     clearTimeout(this.timer);

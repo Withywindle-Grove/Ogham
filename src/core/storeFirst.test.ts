@@ -18,9 +18,12 @@
 //      That holds too when a whole read, sent before the change, was still out and answers later: the page never rests on it.
 //  10. A complete answer of the very tick of the small one on the screen takes that one's pieces, so a screen that reads
 //      something beside such a piece reads it once for a change; an answer of a later tick takes none.
+//  11. A read that somebody asks for (Try again, a return to the app) takes no pieces either, though nothing changed: what
+//      the screen reads beside them is read again, as it may be that very read that failed.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { campaignStore, clearCampaignStores, TICK_SETTLE, type StoreAnswer, type StoreReader } from './campaignStore.ts';
-import { registerStoreCopy, type StoreCopy } from './storeCopy.ts';
+import { RETURN_WINDOW } from './comingBack.ts';
+import { registerStoreCopy,type StoreCopy } from './storeCopy.ts';
 import { WHOLE_WAIT, type SmallAnswer } from './storeFirst.ts';
 import { noteOwnRequest, OWN_WRITE_LATELY } from './ownWrites.ts';
 import type { Db } from './supabase.ts';
@@ -418,6 +421,36 @@ describe('no whole read when nothing in it changed (#2336)', () => {
     await read.now('the cove', 4, { placeAt: 2, restAt: 4 });
     vi.advanceTimersByTime(MIDDLE);
     await read.whole(page('the mill', 'to the cove'), 5);
+    expect(keeps).toHaveLength(2);
+  });
+
+  // Purpose 11: before the whole answer came, after it, and after a complete answer with no whole read.
+  it.each(['Try again', 'the return to the app'])('takes no piece of the small answer for a read asked by %s', async (what) => {
+    const { store, read } = await atTheJetty();
+    const ask = () => {
+      if (what === 'Try again') return store.refresh('scene');
+      // Two returns this near each other would count as one (comingBack.ts).
+      vi.advanceTimersByTime(RETURN_WINDOW);
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    changed(2);
+    await read.now('the cove', 2, { placeAt: 2, restAt: 2 });
+    ask();
+    await read.whole(page('the cove', 'to the jetty'), 2);
+    expect(keeps).toEqual([]);
+    changed(3);
+    await read.now('the mill', 3, { placeAt: 3, restAt: 3 });
+    vi.advanceTimersByTime(MIDDLE);
+    await read.whole(page('the mill', 'to the cove'), 3);
+    expect(keeps).toHaveLength(1);
+    ask();
+    await read.whole(page('the mill', 'to the cove'), 3);
+    expect(keeps).toHaveLength(1);
+    changed(4);
+    await read.now('the mill', 4, { placeAt: 3, restAt: 3 });
+    expect(keeps).toHaveLength(2);
+    ask();
+    await read.whole(page('the mill', 'to the cove'), 4);
     expect(keeps).toHaveLength(2);
   });
 

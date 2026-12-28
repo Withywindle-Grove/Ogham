@@ -9,6 +9,9 @@
 //     but for those with a reason written here; and none of them reads the time.
 //   - After each action of the GM, and an Undo of each, a page that follows the numbers holds what a fresh whole read gives,
 //     for two players in two groups; a turn reads nothing more, a move to a new place the ways alone, an eye the whole.
+//   - A move along a way, which the GM's Move on makes, reads the ways alone for every player of the party, and tells none
+//     of them the way taken or what waits at the place. It reads the whole where it touches an item or an eye: a light
+//     used up, and what was shown at the place before. An ask to move on, a suggestion, and what the move makes of both, add no whole read.
 //   - What the GM takes back is gone from the small answer itself, and no way stands on the page before it is read anew.
 //   - The numbers tell a member the kind of a change and nothing else, the same to every member, and nobody outside any.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,11 +25,14 @@ import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { giveFind } from '../../src/modules/expedition/findSend.ts';
 import { hideMagicRow, showMagicRow } from '../../src/modules/expedition/magicItemRows.ts';
 import { hidePiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
-import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { lightLight, type LightOption } from '../../src/modules/expedition/lightPlay.ts';
+import { moveOn } from '../../src/modules/expedition/placeMove.ts';
+import { startExpedition, toClock } from '../../src/modules/expedition/play.ts';
 import { readSceneForPlayers } from '../../src/modules/expedition/sceneForPlayers.ts';
 import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { sendRequest } from '../../src/modules/requests/requests.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -65,6 +71,7 @@ const harbour = () =>
       }),
       place('the-wreck', 'The Wreck'),
       place('the-tower', 'The Tower'),
+      place('the-mill', 'The Mill'),
     ],
     routes: [route('jetty-to-wreck', 'the-jetty', 'the-wreck', false), route('jetty-to-tower', 'the-jetty', 'the-tower', true)],
   });
@@ -210,8 +217,8 @@ describe('the kinds are safe (the catalogue)', () => {
     const [clocks, places, places2, events] = lists() as [ReturnType<typeof lists>[number], ReturnType<typeof lists>[number], ReturnType<typeof lists>[number], ReturnType<typeof lists>[number]];
     expect(lists()).toHaveLength(4);
     expect(clocks).toMatchObject({ insertOnly: false });
-    expect(clocks.tables).toContain('campaign_clocks');
-    expect(places.tables).toContain('group_places');
+    expect(clocks.tables).toEqual(expect.arrayContaining(['campaign_clocks', 'requests', 'scene_suggestions', 'scene_suggestions_put_away']));
+    expect(places.tables).toEqual(expect.arrayContaining(['group_places', 'place_moves']));
     expect(places2).toEqual({ tables: ['places', 'place_pieces'], insertOnly: true });
     expect(events).toEqual({ tables: ['events'], insertOnly: true });
     const [items, ways] = [ITEMS, WAYS].map((parts) => new Set(names(reached(parts).filter((r) => r.is_table)))) as [Set<string>, Set<string>];
@@ -328,5 +335,113 @@ describe('what is taken back, and what the numbers tell', () => {
       expect(JSON.stringify(answer)).not.toContain('ledger');
       expect(Object.keys(answer).sort()).toEqual([...(name === 'scene_now_for_players' ? ['campaign'] : []), 'parts', 'place_at', 'rest_at', 'role', 'tick']);
     }
+  });
+});
+
+// Last: it joins the party up, which the tests above need split.
+describe('a move along a way', () => {
+  const TURN = 600;
+  // The GM's own name for the way taken: no player may read it.
+  const WAY = 'The smugglers’ tunnel';
+  const clockOf = async () => toClock(must(await world.admin.from('campaign_clocks').select('*').eq('campaign_id', campaignId).single()));
+  const placeOf = async (id: string) => must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('pack_entry_id', id).eq('undone', false).limit(1))[0]!.id as string;
+  const inGroup = (group: number) => ok(chooseGroup, { character: { id: world.ashId, campaignId, ownerUserId: world.playerB.id }, group });
+  /** Moves the party on along a way, as the GM's Move on does: the place, the move's record and the clock in one request. */
+  const along = async (id: string, ask: string | null = null) => ok(moveOn, { campaignId, placeId: await placeOf(id), turns: 1, seconds: TURN, clock: await clockOf(), way: { by: 'row', name: WAY }, ask });
+  const visits = async () => must(await world.admin.from('place_moves').select('id').eq('campaign_id', campaignId)).length;
+  let pages: Page[] = [];
+  /** What each of the two players' pages read for the last change; each is checked against a fresh whole read. */
+  const follow = async () => {
+    const read = [];
+    for (const page of pages) read.push(await page.follow());
+    return read;
+  };
+
+  beforeAll(async () => {
+    // The whole party in one group (Move on takes no split one), and a place with a clue on it that nobody was shown.
+    await inGroup(1);
+    await moveTo(1, 'the-mill');
+    must(await world.admin.from('place_pieces').insert({ campaign_id: campaignId, place_id: await placeOf('the-mill'), kind: 'clue', body: 'A miller under the floor.' }).select());
+    await moveTo(1, 'the-jetty');
+    pages = [new Page(world.playerA), new Page(world.playerB)];
+    for (const page of pages) await page.open();
+  }, 60_000);
+
+  it('#2336:reads the ways alone, for both players, and tells neither the way taken nor what waits there', async () => {
+    const [before, moves] = [(await told(world.gm))!, await visits()];
+    await along('the-mill');
+    expect(await visits()).toBe(moves + 1);
+    const after = (await told(world.playerA))!;
+    expect(after).toEqual({ tick: after.tick, place_at: after.tick, rest_at: before.rest_at });
+    expect(await told(world.playerB)).toEqual(after);
+    expect(await told(world.outsider)).toBeNull();
+    for (const person of [world.playerA, world.playerB]) {
+      for (const read of [readSceneForPlayers.first.now, readSceneForPlayers.first.moved]) {
+        const answer = JSON.stringify(await read(asDb(person), campaignId));
+        expect(answer).toContain('The Mill');
+        for (const secret of ['smugglers', 'miller', 'place_moves']) expect(answer, secret).not.toContain(secret);
+      }
+    }
+    expect(await follow()).toEqual(['ways', 'ways']);
+    // Before the ways were read, none of the old place's stood on the page.
+    for (const page of pages) expect(page.ways).toBeNull();
+    await undoLast();
+    expect(await follow()).toEqual(['whole', 'whole']);
+  });
+
+  it('#2336:brings back at a return what was shown there, and not what was hidden again', async () => {
+    const LOOK = 'The Mill in the fog.';
+    const holds = () => pages.map((page) => JSON.stringify(page.held.parts).includes(LOOK));
+    await along('the-mill');
+    await eye(1, true);
+    await follow();
+    expect(holds()).toEqual([true, true]);
+    await eye(1, false);
+    await follow();
+    await along('the-tower');
+    expect(await follow()).toEqual(['ways', 'ways']);
+    await along('the-mill');
+    for (const page of pages) expect(JSON.stringify(await readSceneForPlayers.first.now(asDb(page.person), campaignId))).not.toContain(LOOK);
+    expect(await follow()).toEqual(['ways', 'ways']);
+    expect(holds()).toEqual([false, false]);
+    await eye(1, true);
+    await follow();
+    await along('the-tower');
+    expect(await follow()).toEqual(['ways', 'ways']);
+    await along('the-mill');
+    expect(await follow()).toEqual(['whole', 'whole']);
+    expect(holds()).toEqual([true, true]);
+  });
+
+  it('#2336:reads the whole when the move uses up a light', async () => {
+    const line = must(
+      await world.admin.from('inventory_lines').insert({ campaign_id: campaignId, actor_id: world.wrenId, name: 'Rushlight', category: 'light', weight_coin: 1, stack: 1, qty: 1, how_got: 'found', item_data: { lightTypeId: 'rushlight' } }).select('id, name, qty, version').single(),
+    ) as { id: string; name: string; qty: number; version: number };
+    const option: LightOption = { line, type: { id: 'rushlight', name: 'Rushlight', seconds: TURN, warnSeconds: TURN, consumed: true, fuel: null }, unit: { name: 'turn', seconds: TURN }, radius: null };
+    const lit = await runCommand(registry, asDb(world.playerA), await userOf(world.playerA), lightLight, { character: { id: world.wrenId, campaignId, ownerUserId: world.playerA.id }, light: null, option });
+    if (!lit.ok) throw new Error(lit.message);
+    await follow();
+    expect(JSON.stringify(pages[0]!.held.parts.inventory_lines)).toContain('Rushlight');
+    await along('the-tower');
+    expect(await follow()).toEqual(['whole', 'whole']);
+    expect(JSON.stringify(pages[0]!.held.parts.inventory_lines)).not.toContain('Rushlight');
+  });
+
+  it('#2336:reads nothing more for an ask to move on and for a suggestion, and the ways alone for the move that answers both', async () => {
+    const { settings } = must(await world.admin.from('campaigns').select('settings').eq('id', campaignId).single()) as { settings: Record<string, unknown> };
+    must(await world.admin.from('campaigns').update({ settings: { ...settings, caller: world.wrenId } }).eq('id', campaignId).select());
+    await follow();
+    const character = { id: world.wrenId, campaignId, ownerUserId: world.playerA.id };
+    const asked = await runCommand(registry, asDb(world.playerA), await userOf(world.playerA), sendRequest, { character, kind: 'moveOn', text: 'The Wreck', prompt: { place: 'The Wreck' }, callerId: world.wrenId });
+    if (!asked.ok) throw new Error(asked.message);
+    expect(await follow()).toEqual(['small', 'small']);
+    must(await world.playerB.db.rpc('send_scene_suggestion', { actor: world.ashId, what: { kind: 'rest', rest: 'due' } }));
+    expect(await follow()).toEqual(['small', 'small']);
+    // Nothing is shown at the wreck any more, so nothing comes back there.
+    const [{ id: ask }] = must(await world.admin.from('requests').select('id').eq('campaign_id', campaignId).eq('kind', 'moveOn')) as [{ id: string }];
+    await along('the-wreck', ask);
+    expect(must(await world.admin.from('requests').select('status, answer').eq('id', ask))).toMatchObject([{ status: 'answered', answer: { yes: true } }]);
+    expect(must(await world.admin.from('scene_suggestions').select('ended_by').eq('campaign_id', campaignId))).toEqual([{ ended_by: 'moved' }]);
+    expect(await follow()).toEqual(['ways', 'ways']);
   });
 });

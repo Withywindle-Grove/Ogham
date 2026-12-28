@@ -234,6 +234,7 @@ export class CampaignStore {
     // Changes that may wait do so before a small read is sent; the read that ends their wait is the whole one.
     if (why === 'change' && !slice.reading && upTo > slice.tick && this.patience.waits(slice, upTo)) return;
     if (why === 'change' && slice.first.takes(upTo)) return;
+    if (why !== 'change') slice.first.asked();
     if (slice.reading) {
       if (why === 'wake' && slice.wakeRead) return;
       slice.againAtOnce ||= why !== 'change';
@@ -263,7 +264,7 @@ export class CampaignStore {
       complete: (answer) => {
         const slice = of();
         slice.tick = answer.tick;
-        slice.askAgain.startAnew();
+        slice.askAgain.answeredAt(answer.tick);
         this.set(slice, { status: 'read', value: answer.value, failed: false });
         this.copy.answered(slice.screen, answer, () => slice.state.value === answer.value);
       },

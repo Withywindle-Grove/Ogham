@@ -44,6 +44,11 @@ export class AskAgain {
     this.othersUpTo = Math.max(this.othersUpTo ?? upTo, upTo);
   }
 
+  /** An answer of tick `tick` came with no read of its own (storeFirst.ts): changes newer than it go on waiting. */
+  answeredAt(tick: number): void {
+    if (this.othersUpTo === null || this.othersUpTo <= tick) this.startAnew();
+  }
+
   /** Forgets a waiting read, and starts from the first wait next time. */
   startAnew(): void {
     clearTimeout(this.timer);
