@@ -1016,7 +1016,18 @@ With no `condition` that the packs have and no `damage`, the app only logs who t
 | Stat line (PF1) | `{ "statLine": "…", "statBlockId": "<stat block id>" }` | `statLine`; inside a place's `gm.text` box only (§2, Marks in a place's book text) |
 | Picture (#2046) | `{ "picture": "<image id>" }` | `picture`; in a place's own `gm.text` only, never inside a box (§2, A picture in a place's text) |
 
-One level of nesting: a box holds blocks, never another box; a list holds strings only; a list that belongs under a lead-in is written as the lead-in, then a separate list block. Inside any text the one mark is the link (Links, above), read in plain strings too; no bold or italic inside text: bold exists only as a lead-in's term.
+One level of nesting: a box holds blocks, never another box; a list holds strings only; a list that belongs under a lead-in is written as the lead-in, then a separate list block. Inside a text stand two marks, read in plain strings too: the link (Links, above), and the book's bold, italic and underline (next).
+
+**Bold, italic and underline inside a text** (#2365; Francis, 28 Dec 2026: a text keeps the source's formatting and words exactly). `[[mark:<letters>|words]]`; the letters are `b` (bold), `i` (italic) and `u` (underline), each at most once and in that order. Invented: `"[[mark:b|Low hall]] (knee-deep in black water). An [[mark:bu|[[npc:hamo|old man]]]] mends a [[mark:u|net]]."`
+
+| Rule | What it says |
+|---|---|
+| Where | In every text read as rule text (this section's fields, their lists and cells), in a table's rows and in a place's book text. Never in a name, a title, a heading, a lead or an id |
+| What it holds | Words and whole links. No `]` and no `\|` in the words, no space at either end. A link never holds a mark, and a mark never holds a mark |
+| Underline | An underline alone points to a detail in the same text, and is no tap. A link leads elsewhere, and is one |
+| A hidden thing's true name | Whole inside one mark, or outside all: the app hides the name by finding it whole |
+
+*What the app does with it:* one reader, `textRuns` (`src/modules/library/linkMarks.ts`), cuts a text into runs, each with its letters and its link or none. A reader of links alone, or of plain words, passes the marks by, and an app or a database function that does not know them prints the words. The screens print the words alone until #2366, and a player's copy holds the words alone until #2367. A mark in a wrong form prints its words; one that never closes stays as written. `pack:check` refuses each wrong form, with its place.
 
 A trait's text takes the shape too (tfb-5): a class's or a kindred's `abilities[].note`. A trait written as a plain string always reads as today. In the ability's entry on the Player tab the links open their entries (07 Links).
 
