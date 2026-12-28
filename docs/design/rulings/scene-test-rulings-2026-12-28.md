@@ -2,16 +2,16 @@
 status: pending
 milestone: repairs after the big test (parent #2369)
 absorbed-into: none yet; each ticket below changes the lines of its own part, and the docs agent writes the rest
-supersedes: in part `docs/specs/scene-build.md` (SB6, "and each session"; SB10, "moves the party with no time"; reading 7 on the night; encounter reading 3); `scene-redesign-pack-2026-12-21.md`, Weather tile, "and each session", with the `docs/09` line of 2026-12-23 (#1677); `dec-pack-formats-2026-11-11.md`, points 3 and 6 of the standard for maps that draw no links; `docs/09`, 2026-12-23 (#1674), Destroy takes all that is left; the word "bonus" for hit points and "over max" (page 92, 92-8; page 66, 66-R2 and 66-D4)
+supersedes: in part `docs/specs/scene-build.md` (SB6, "and each session" and "Light takes Weather's place in a Dungeon"; SB10, "moves the party with no time"; readings 7 and 8 on the night; encounter reading 3); `scene-redesign-pack-2026-12-21.md`, Weather tile, "and each session", and Light tile, "underground only", with the `docs/09` line of 2026-12-23 (#1677); `dec-pack-formats-2026-11-11.md`, points 3 and 6 of the standard for maps that draw no links; `docs/09`, 2026-12-23 (#1674), Destroy takes all that is left; the word "bonus" for hit points and "over max" (page 92, 92-8; page 66, 66-R2 and 66-D4)
 ---
 
 # Rulings after the big test, with no file of their own (2026-12-28)
 
 Francis tested the live app on 28 December 2026 and answered the questions that came from it on the same day. This file holds the answers that have no file of their own. Times are UTC. Some pictures hold words of a private book, so they stand in grimoire-notes, never here. The phone is Claude's to approve.
 
-The other rulings of that day have their own files: moving by the map (`move-by-map-2026-12-28.md`), character creation (`character-creation-2026-12-28.md`), requests as quests (`requests-as-quests-2026-12-28.md`, PR #2420; it holds number 38), the shared parts (`shared-parts-2026-12-28.md`, PR #2319) and the town (`town-2026-12-27.md`, on the branch `town`; twn-45 to twn-63 hold numbers 1 to 8, 12, 14, 20 to 22, 25, 26 and 29 to 34).
+The other rulings of that day have their own files: moving by the map (`move-by-map-2026-12-28.md`), character creation (`character-creation-2026-12-28.md`), requests as quests (`requests-as-quests-2026-12-28.md`; it holds number 38), the shared parts (`shared-parts-2026-12-28.md`, PR #2319) and the town (`town-2026-12-27.md`, on the branch `town`; twn-45 to twn-63 hold numbers 1 to 8, 12, 14, 20 to 22, 25, 26 and 29 to 34).
 
-**The numbers:** at 22:03 Francis answered "yes to all" to a list of 41 numbered questions, each with one advice. A row below that says "number 9" is that advice, and the words of the row are Claude's. "First set" and "second set" are the two rule sets that Francis plays.
+**The numbers:** at 22:03 Francis answered "yes to all" to a list of 41 numbered questions, each with one advice. A row below that says "number 9" is that advice, and the words of the row are Claude's. "First set" is `classic-advanced` and "second set" is `fae-woodland`. Numbers 39 (two merges) and 41 (a test change taken off the test database) are orders, not rulings, so no file holds them.
 
 ## Rules of play
 
@@ -34,7 +34,7 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 | tsr-10 | "if weather is not established at the start of a session, that counts as "start of day" for the purposes of rolling weather" | Francis, 21:55 |
 | tsr-11 | When the day's weather is set, a session's start asks for no second roll | Claude, from tsr-10 |
 | tsr-12 | Outdoors shows the day's weather, an adventure place too. Indoors and underground shows Light | Claude, from tsr-8; Francis was told, 21:53 |
-| tsr-22 | A campaign without weather rules has no Weather tile, no weather line and no question. By day outdoors nothing stands in its place; in the dark Light stands, as today | Francis for a town (number 30; twn-59). For every other place outdoors it is Claude's reading, from that answer and from findings F14 and F58 |
+| tsr-22 | A campaign without weather rules has no Weather tile, no weather line and no question. In a town nothing stands in its place. At every other place outdoors, nothing stands in its place by day, and Light stands in the dark, as #2357 has it for players | Francis, 21:56 (tsr-9), the first sentence; Francis, number 30 (twn-59), the town; Claude, the last sentence, from that answer and from findings F14 and F58 |
 | tsr-23 | The homebrew pack gets a word-for-word copy of the other setting's weather tables. The app joins a homebrew pack's seasons and weather to the rules that it extends | Francis, 21:54, the copy; Claude, the second sentence |
 | tsr-24 | The pack says which place is outdoors, and the GM can change it. Until a pack says it, the GM sets it | Francis, number 27; the second sentence is Claude's |
 | tsr-25 | A weather effect that costs travel points, in a rule set that has none: the app shows the book's words, and the GM decides | Francis, number 19, choice A |
@@ -84,7 +84,7 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 |---|---|---|
 | tsr-18 | + at the maximum adds a temporary point; below it, + heals. A typed number above the maximum becomes the maximum and temporary points. − takes temporary points first. The pop-up has a line "Temporary" with its own − and +. The word "temporary" replaces "bonus" for hit points | Francis, "approve", 20:43 |
 | tsr-19 | Points by hand stay until used or set to 0. Points from an ability end as the ability says | Francis, on the same drawing |
-| tsr-20 | Points by hand that are added to an ability's points join them and end with them. A new use of an ability replaces what is left. No book says it | Francis: this limit stood in the message with the drawing Francis approved, 20:43. Asked again after tsr-1: yes, number 13 |
+| tsr-20 | Points by hand that are added to an ability's points join them and end with them. A new use of an ability replaces what is left. No book says it | Francis: this limit stood in the message with the drawing Francis approved, 20:43. Asked again after tsr-1: yes, number 13, that points from two sources add up. The second sentence is page 66's (6 Dec), as built |
 
 ## Notifications
 
@@ -94,6 +94,6 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 
 ## Docs to update
 
-- `docs/09-decisions-log.md`, Standing rulings: tsr-1, with its exceptions: tsr-20, tsr-30, tsr-33, the 7 days of tsr-34, tsr-39, and those of the town.
+- `docs/09-decisions-log.md`, Standing rulings: tsr-1, with its exceptions: tsr-20, tsr-30, tsr-33, the 7 days of tsr-34, and those of the town. tsr-39 is an exception to the rule on the book's formatting.
 - `docs/05-features.md` (Bonus HP; weather; XP; the night), `docs/03-roles-permissions.md` and `docs/04-data-model.md` (`bonusHp`), `docs/06-screens-and-design.md` (HP bar, HP box, Treasure here, Give sheet), `docs/07-content-packs.md` (which pack gives the weather; places outdoors; "Maps that draw no links" and Routes), `docs/specs/scene-build.md` (SB6, SB10, SB14, SB26 and the readings on the night and on encounters): each with its ticket.
 - `docs/09-new/claude-project-thread-ha7sw2.md`: the lines of this file.
