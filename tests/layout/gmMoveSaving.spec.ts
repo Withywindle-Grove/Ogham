@@ -7,6 +7,8 @@
 //   2. A refused eye on the Region sheet and in Hidden here (`&taps=live` with `window.harnessTaps`): the eye is back as
 //      it was, and a pop-up at it says why.
 //   3. Everywhere: nothing runs past the screen, no target under 44 px (layoutProblems), and no serious accessibility problem.
+//   4. Move on keeps its place while a move is saved and while the new place's map is read (#2345): the map's room
+//      stands, empty.
 // Named pictures go to test-results/layout-screens (2338-…).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -69,6 +71,47 @@ for (const size of [
           await travelOn(page);
           await expect(travel).toBeVisible({ timeout: 500 });
         }).toPass({ timeout: 15_000 });
+      });
+
+      // Purpose 4.
+      test('Move on keeps its place from the tap on a way until the new place’s map is read', async ({ page }) => {
+        test.setTimeout(90_000);
+        // The map's file is served: a map that fails to load says so in words, which take more room than the picture.
+        await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
+        const picture = page.locator('.map-tile__picture[data-ready]');
+        await openScene(page, '&net=live');
+        await expect(picture).toBeVisible();
+        await moveToWreck(page);
+        await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+        await expect(picture).toBeVisible();
+        await travelOn(page);
+        const travel = page.getByRole('dialog', { name: 'Travel', exact: true });
+        await flag(page, 'harnessNet', 'move_between_places');
+        // Where Move on stands, noted at each frame the browser draws: a jump that lasts one frame counts.
+        await page.evaluate(() => {
+          const w = window as unknown as { movedTo: number[] };
+          w.movedTo = [];
+          const look = () => {
+            const tile = [...document.querySelectorAll('.scene-page button')].find((b) => b.textContent?.trim() === 'Move on');
+            const at = tile ? Math.round(tile.getBoundingClientRect().top + window.scrollY) : -1;
+            if (w.movedTo.at(-1) !== at) w.movedTo.push(at);
+            requestAnimationFrame(look);
+          };
+          look();
+        });
+        const stoodAt = () => page.evaluate(() => (window as unknown as { movedTo: number[] }).movedTo);
+        await travel.getByRole('button', { name: /^1\. The jetty – rowing/ }).click();
+        await expect(page.locator('.place-page__name')).toContainText('The jetty');
+        // The old place's map is not shown under the new name: its room is empty.
+        await expect(page.locator('.map-tile')).toHaveCount(1);
+        await expect(page.locator('.map-tile')).toBeHidden();
+        await shoot(page, 'move-keeps-its-place');
+        await page.evaluate(() => (window as unknown as { harnessRelease: () => void }).harnessRelease());
+        await expect(page.locator('.place-page__card .eye-toggle')).not.toHaveCount(0);
+        await expect(picture).toBeVisible();
+        const places = await stoodAt();
+        expect(places[0]).toBeGreaterThan(0);
+        expect(places).toHaveLength(1);
       });
 
       /** Taps the first eye of `sheet`, refused: it stands as before, and the pop-up at it says why. */

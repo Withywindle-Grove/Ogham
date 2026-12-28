@@ -53,6 +53,7 @@ import { SkeletonRows } from '../ui/parts.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { CallsLine, type CallsAt } from './CallsToAdventure.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
+import { useMapRoom } from './placeMapRoom.ts';
 import { TableListItem } from './EncounterTables.tsx';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { levelsAt } from '../modules/expedition/placeLevels.ts';
@@ -214,11 +215,16 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   // The pack's places (the trail, the spots, the place's kind and pack).
   const [packPlaces, setPackPlaces] = useState<readonly PackPlace[] | null>(null);
+  const [packPlacesTried, setPackPlacesTried] = useState(false);
   const fromPack = !!place?.pack;
   useEffect(() => {
     if (!fromPack) return;
     let live = true;
-    void loadPackPlaces(db, campaign.id).then((found) => live && setPackPlaces(found));
+    void loadPackPlaces(db, campaign.id).then((found) => {
+      if (!live) return;
+      setPackPlaces(found);
+      setPackPlacesTried(true);
+    });
     return () => {
       live = false;
     };
@@ -462,10 +468,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     return actions.move({ kind: 'pack', place: far }, markRoom, ask);
   };
   // The place's map (S13): the page's map tile. It waits for the pack's places, so a spot finds the map of the place it
-  // is in.
-  const mapPart = place && !coming && (!place.pack || packPlaces) && (
-    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} {...(bigHere ? { onOpen: () => setBigOpen(true) } : {})} />
-  );
+  // is in. While a move is saved, the last place's map keeps its room (#2345).
+  const mapRoom = useMapRoom(place, coming ? 'wait' : !place?.pack || packPlaces ? 'read' : packPlacesTried ? 'never' : 'wait');
+  const mapPart = mapRoom.maps.map(({ place: at, held }) => (
+    <PlaceMapPart key={at.id} db={db} user={user} campaignId={campaign.id} place={at} held={held} onRead={() => mapRoom.onRead(at)} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} {...(bigHere ? { onOpen: () => setBigOpen(true) } : {})} />
+  ));
 
   const spotsCard = spots.length > 0 && (
     <section className="place-page__box" aria-label="Locations">
@@ -750,6 +757,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           </>
         }
         map={mapPart}
+        mapHeld={mapRoom.held}
       />
       {finding && packPlaces && <PlacesSheet of={finding} places={packPlaces} partyAt={current} onRead={readAhead} onClose={() => setFinding(null)} />}
       {blocked.sheet}

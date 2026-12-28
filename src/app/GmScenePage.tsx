@@ -37,7 +37,7 @@ import './GmScenePage.css';
 const TILE_ICON = 56;
 
 /** The page's areas, in the phone's order; the stylesheet places them on a wider screen. An empty area takes no room. */
-export function GmScenePage({ top, bottom, marching, card, map }: { top: ReactNode; bottom?: ReactNode; marching: ReactNode; card?: ReactNode; map?: ReactNode }) {
+export function GmScenePage({ top, bottom, marching, card, map, mapHeld = false }: { top: ReactNode; bottom?: ReactNode; marching: ReactNode; card?: ReactNode; map?: ReactNode; /** The map only keeps its room, unseen, while the party moves (#2345). */ mapHeld?: boolean }) {
   const fold = useHeaderFoldSlots();
   // First of all on a phone, above the card elsewhere.
   const phone = usePhone();
@@ -62,7 +62,7 @@ export function GmScenePage({ top, bottom, marching, card, map }: { top: ReactNo
         {!phone && <GmNoticeTiles />}
         {card}
       </div>
-      <div className="scene-page__area" data-area="map">
+      <div className="scene-page__area" data-area="map" data-held={mapHeld || undefined}>
         {map}
       </div>
     </div>
