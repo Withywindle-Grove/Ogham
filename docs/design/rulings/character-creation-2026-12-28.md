@@ -25,6 +25,7 @@ Page 106, `docs/design/mockups/december/106-character-creation.html`, draws each
 | crs-12 | What stays: the Pick button of each row (ct-1, cs-3; std-16's tap on the tile is for pop-ups), the creation foot (G-208, ct3-5; std-6's equal parts are for pop-ups), and the move to the next step after a pick on Kindred or Class | Claude, from Francis's earlier rulings |
 | crs-13 | "Pick a race first." says the step's own word, and the warning comes only after a tap on Next | Claude, from the voice guide (06, Words and voice) |
 | crs-14 | The phone, and the states 106-S1 to 106-S4. Two findings to mend in the build: Back is at least 44 px wide; the three narrow names in Derived values get a 44 px target | Claude, after the audit on page 106 |
+| crs-15 | At level up, a class that has a roll table with the same powers rolls its new power on that table, as 106-7 (#2404). A class that chooses keeps the rows with Pick (68-C1) | Francis, card, 21:41 |
 
 What each page loses and what moves: the notes under each picture of page 106. Each was shown to Francis with its picture (std-14).
 

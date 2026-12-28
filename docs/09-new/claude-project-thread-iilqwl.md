@@ -2,3 +2,4 @@
 - 2026-12-28 — [ui] In the shop the button is two coins and the price, in place of "Buy"; the town's market takes the same row (crs-5, Francis) — the price and the tap are one thing to look at
 - 2026-12-28 — [ui] Freeform looks like the setting's printed character sheet: groups and order from the pack's `printed.boxes`, the look the app's own, with Kindred and Class (crs-8, Francis; crs-10 and crs-11, Claude) — a player who copies a paper sheet finds each box in its place
 - 2026-12-28 — [ui] Creation keeps the Pick button of each row and its own foot (crs-12, Claude) — Francis ruled both earlier; the standard's tile to tap and its equal foot are for pop-ups
+- 2026-12-28 — [ui] At level up, a class with a roll table for its powers rolls the new one on the same table as in creation; a class that chooses keeps the rows with Pick (crs-15, Francis, on a card; #2404) — one list had two looks
