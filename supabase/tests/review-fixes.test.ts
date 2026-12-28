@@ -78,10 +78,31 @@ describe("2. a player's undo follows the normal rules", () => {
   it("can't undo an entry you can't see, like your own use of an invite", async () => {
     const invite = must(await world.admin.from('invites').insert({ campaign_id: world.campaignId }).select().single());
     expect((await world.newcomer.db.rpc('redeem_invite', { invite_code: invite.code })).error).toBeNull();
-    const used = await latest(invite.id);
-    expect(used.actor_user_id).toBe(world.newcomer.id);
+    // Since #2378 a join writes nothing on the invite. The logs still hold the uses written before it: one like those.
+    must(await world.admin.from('invites').update({ status: 'accepted' }).eq('id', invite.id).select());
+    const used = must(
+      await world.admin
+        .from('events')
+        .insert({
+          campaign_id: world.campaignId, type: 'invite.redeem', level: 'simple', actor_user_id: world.newcomer.id, target_table: 'invites', target_id: invite.id, fiat: false,
+          audience: 'gm', reveal_at: 'now', request_id: crypto.randomUUID(), before: { status: 'pending' }, after: { status: 'accepted' },
+        })
+        .select('id, type, level, request_id, actor_user_id')
+        .single(),
+    ) as Row;
     expect(await undoAs(world.newcomer, used)).toMatchObject({ ok: false, reason: 'not-allowed' });
-    expect(must(await world.admin.from('invites').select('status').eq('id', invite.id).single()).status).not.toBe('pending');
+    expect(must(await world.admin.from('invites').select('status').eq('id', invite.id).single()).status).toBe('accepted');
+  });
+
+  // Purpose (#2378): the join's one line is on the membership, which the player can read; Undo there must not take them out.
+  it("can't undo your own join", async () => {
+    const mine = () => world.admin.from('members').select('id').eq('campaign_id', world.campaignId).eq('user_id', world.newcomer.id).single();
+    const member = must(await mine());
+    const joined = await latest(member.id);
+    // This join came without the app's tag, so the line carries the table's own name.
+    expect(joined).toMatchObject({ type: 'members.insert', actor_user_id: world.newcomer.id });
+    expect(await undoAs(world.newcomer, joined)).toMatchObject({ ok: false });
+    expect(must(await mine()).id).toBe(member.id);
   });
 });
 
