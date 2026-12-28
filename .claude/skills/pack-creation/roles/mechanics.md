@@ -17,6 +17,7 @@ These hold for every role that cuts the book into entries ([`places.md`](places.
 - **Lines printed under an entry's table** are that table's notes, not the entry's parts.
 - **A sidebar's table** becomes a pack table, not text pasted into the nearest entry.
 - **Every string is in scope:** list items (a class's restrictions, a procedure's steps) and short rules lines, not only the long texts; table cells in every form, column headings included.
+- **Bold, italic and underline** (Francis, 28 Dec 2026: always keep the source's formatting, and its words exactly): every word the book prints so inside a text takes its mark, `[[mark:b|words]]` ([Bold, italic and underline inside a text](../../../../docs/07-content-packs.md#rule-text-set-out-like-the-book-pf-18)). Find them by script from the PDF's fonts and drawn lines, over the whole population, never by eye. A marked name that is a link too takes the mark round the link. Mark nothing the book does not, and never a whole text whose style is only its box's own (a read-aloud font). A lead, a heading and a title take no mark.
 - **A stat block's traits** are split into separate notes only where the book prints a bold term with a colon, or a sub-heading, found from the fonts; the words unchanged.
 - **Words the app matches.** Before changing a cell's words, check whether the app or another field matches them (encounter columns, keys a table's rows are looked up by, kit lines); keep those, and say why in a note.
 
