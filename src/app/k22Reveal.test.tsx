@@ -245,13 +245,13 @@ describe('K22c: "Edit what players see" and its form', () => {
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
     await user.click(screen.getByRole('button', { name: 'Edit what players see' }));
     const form = within(await screen.findByRole('dialog', { name: 'What players see' }));
-    expect((form.getByLabelText('Appears as') as HTMLTextAreaElement).value).toBe('Bronze ring');
+    expect((form.getByLabelText('Appearance') as HTMLTextAreaElement).value).toBe('Bronze ring');
     expect((form.getByLabelText('What you notice') as HTMLTextAreaElement).value).toBe(RING.noticed);
     // What an empty box does is behind each field's ⓘ (#1133 C-74), not on the face.
     expect(form.queryByText('Left empty, it reads as “Ring”.')).toBeNull();
     expect(form.getByRole('button', { name: 'Left empty, it reads as “Ring”.' })).toBeTruthy();
     expect(form.getByRole('button', { name: 'Left empty, players see no such line.' })).toBeTruthy();
-    await user.clear(form.getByLabelText('Appears as'));
+    await user.clear(form.getByLabelText('Appearance'));
     await user.clear(form.getByLabelText('What you notice'));
     await user.click(form.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(ring()).toMatchObject({ appears_as: '', noticed: '', name: 'Ring' }));

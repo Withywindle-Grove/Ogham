@@ -14,7 +14,7 @@ import type { Db } from '../core/supabase.ts';
 import { loadShownBookRows, type ShownBookPlace, type ShownBookRow } from '../modules/expedition/bookRowShows.ts';
 import { loadVisitedPlaces, type VisitedPlace } from '../modules/expedition/exploration.ts';
 import { loadPlayersKnowledge, loadPlayersPlaceCards, type KnownPlace, type PlayersPlaceCard as CardRead, type SharedKnowledge } from '../modules/expedition/placeKnowledge.ts';
-import type { PlayersRule } from '../modules/expedition/placeRules.ts';
+import { blocksUnderName, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { ancestorsOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { knowledgeAt, playersBookOf, visitedTreeOf } from '../modules/expedition/playersBook.ts';
 import { PlayersBookRows } from '../ui/BookRows.tsx';
@@ -115,7 +115,7 @@ export function PlayersPlaceCard({ here, bookRows, visited, knowledge, rules, pi
             {sections(shared)}
             {rules.map((rule, i) => (
               <HeadedPiece key={i} heading={rule.name} className={withRevealGlow('', glowing.has(ruleId(rule))).trim()}>
-                {rule.blocks.length > 0 ? <RuleText blocks={rule.blocks} /> : <p className="auth__meta">The pack gives no words for this rule.</p>}
+                {rule.blocks.length > 0 ? <RuleText blocks={blocksUnderName(rule.name, rule.blocks)} /> : <p className="auth__meta">The pack gives no words for this rule.</p>}
               </HeadedPiece>
             ))}
             {others}
