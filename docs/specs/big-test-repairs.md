@@ -292,7 +292,7 @@ Pictures: private notes, `scratch/loop-last-screens/sheets/2424-*`, `2425-*`, `2
 
 - **Foes who were not killed** (tsr-31): the XP step stays as it is today. The number starts at all that were met, and the GM changes it. The app does not ask, and no pack field says which foes count. The pack's own words stand under the table. #2427 is not built.
 - **Treasure** (tsr-32): with no figure in the pack (`xp.treasure.perGp`), or a figure of 0, treasure gives no XP, whatever the stored setting says. With a figure: as today. The GM adds other XP under Additional XP. No switch and no figure to type. XP given before does not change. Logic only.
-- **A square** (tsr-34): a map file with no size waits until the GM types the feet, at "Feet in one square". The same line stands on the level's page, and the GM can change it there. Maps from before keep 5 ft until the GM changes them (Claude). A level that the app draws from a pack's squares, with no file, has no such moment: `packGrid.ts` takes 5 ft there today. Its level's page has the same line. It keeps 5 ft until the GM changes them, like a map from before (Claude). **Read by:** the light's reach, the fog, the marker's walk and the map's words, for the GM and players.
+- **A square** (tsr-34): a map file with no size waits until the GM types the feet, at "Feet in one square". The same line stands on the level's page, and the GM can change it there. Maps from before keep 5 ft until the GM changes them (Claude). A level that the app draws from a pack's squares, with no file, is not in this loop: no campaign has one yet. The rule for it stays (Claude): it takes 5 ft, its page has the same line, and the GM's number is kept. It is built with #1864, on the grid of #1862. **Read by:** the light's reach, the fog, the marker's walk and the map's words, for the GM and players.
 
 Pictures: private notes, `scratch/loop-last-screens/sheets/2429-*`, approved by Francis 2026-12-28, 23:12 UTC.
 
@@ -633,6 +633,7 @@ A good test states a rule that a person can see, or a rule that the database mus
 - The marks in the entries that the Player, Pack and Magic tabs read on a player's device.
 - A way to take a player out of a campaign.
 - Showing in the log of today which old casts were reversed: the way was not kept.
+- The size of a square on a level that the app draws from a pack's squares: #1864.
 - F48 (withdrawn), F49 and F50 (questions, answered).
 
 ## Open places
@@ -694,4 +695,4 @@ The coordinator decides which branch takes what is in none of these three. The s
 
 ### Readings of Claude that a table would notice
 
-Francis approved these four (22:41 UTC): a resolved row can still be picked; the page read ahead asks for no turns with a split party; a hit takes the newest temporary points first; the shop's Ask keeps its word. Francis can change these at the check after the review: the GM has Weather and Light in the dark while something is lit; only a Search gets the place's name in its line; the ring of an unexplored place shows where that way leads on the caller's map; a level drawn from a pack's squares keeps 5 ft until the GM changes them; a dice result's box has no − and +; a bad night's condition stays until the GM takes it off, where the pack does not say when it ends.
+Francis approved these four (22:41 UTC): a resolved row can still be picked; the page read ahead asks for no turns with a split party; a hit takes the newest temporary points first; the shop's Ask keeps its word. Francis can change these at the check after the review: the GM has Weather and Light in the dark while something is lit; only a Search gets the place's name in its line; the ring of an unexplored place shows where that way leads on the caller's map; a dice result's box has no − and +; a bad night's condition stays until the GM takes it off, where the pack does not say when it ends.
