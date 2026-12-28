@@ -7,7 +7,7 @@ import { buildWorld, must, tearDownWorld, type World } from './world.ts';
 
 describe("the order of the Scene's lights (fix)", () => {
   // Purpose: the lights are sent in the order of their ids, whatever order the database holds them in.
-  it.fails(
+  it(
     '#2414:sends the lights in the order of their ids, whichever was stored or changed last',
     async () => {
       let world: World | undefined;
