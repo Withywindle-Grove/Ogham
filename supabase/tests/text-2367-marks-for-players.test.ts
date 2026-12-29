@@ -29,7 +29,7 @@ describe("the book's marks in what players are sent, in the database", () => {
     const read = query<{ said: string; head: string }>(
       `select private.plain_link_text(t.x) as said, private.book_block(jsonb_build_object('h', t.x)) ->> 'h' as head from jsonb_array_elements_text(${quoted(BROKEN_CASES.map((c) => c.text))}::jsonb) with ordinality t(x, n) order by t.n`,
     );
-    expect(read).toEqual(BROKEN_CASES.map((c) => ({ said: c.read, head: c.read.trim() })));
+    expect(read).toEqual(BROKEN_CASES.map((c) => ({ said: c.read, head: c.read.trim() || null })));
     const [mark] = query<{ said: string }>("select private.plain_link_text('a[[mark:b|]]b [[mark:i|wet ]]c') as said");
     expect(mark!.said).toBe('ab wet c');
   }, 60_000);

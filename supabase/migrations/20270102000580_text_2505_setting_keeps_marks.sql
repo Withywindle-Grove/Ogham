@@ -272,7 +272,7 @@ begin
     if turns > 200 then
       return regexp_replace(done, '\[\[[A-Za-z]+:.*$', '');
     end if;
-    done := regexp_replace(done, '^(.*)\[\[[A-Za-z]+:(?:[^][|\n\u0001\u0002\u0006\u0007]*\||[^][|:[:space:]\u0001\u0002\u0006\u0007]*:)?[[:space:]]*(?:\](?!\])[[:space:]]*)?[^][:space:]\u0001\u0002\u0006\u0007]*(?:\]\])?', '\1');
+    done := regexp_replace(done, '^(.*)\[\[[A-Za-z]+:(?:[[:space:]]|\](?!\]))*(?:[^][|\n\u0001\u0002\u0006\u0007]*\||[^][|:[:space:]\u0001\u0002\u0006\u0007]*[[:space:]]*:)?[[:space:]]*[^][:space:]\u0001\u0002\u0006\u0007]*(?:\]\])?', '\1');
   end loop;
   return done;
 end;

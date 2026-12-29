@@ -21,7 +21,7 @@ export function plainText(value: string): string {
   for (let turns = 1; /\[\[[A-Za-z]+:/.test(done); turns += 1) {
     if (turns > 200) return done.replace(/\[\[[A-Za-z]+:[\s\S]*$/, '');
     // eslint-disable-next-line no-control-regex
-    done = done.replace(/^([\s\S]*)\[\[[A-Za-z]+:(?:[^\][|\n\u0001\u0002\u0006\u0007]*\||[^\][|:\s\u0001\u0002\u0006\u0007]*:)?\s*(?:\](?!\])\s*)?[^\]\s\u0001\u0002\u0006\u0007]*(?:\]\])?/, '$1');
+    done = done.replace(/^([\s\S]*)\[\[[A-Za-z]+:(?:\s|\](?!\]))*(?:[^\][|\n\u0001\u0002\u0006\u0007]*\||[^\][|:\s\u0001\u0002\u0006\u0007]*\s*:)?\s*[^\]\s\u0001\u0002\u0006\u0007]*(?:\]\])?/, '$1');
   }
   return done;
 }
