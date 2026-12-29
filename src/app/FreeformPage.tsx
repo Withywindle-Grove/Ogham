@@ -20,7 +20,7 @@ export interface FreeformPick {
   onChange: (id: string) => void;
 }
 
-export function FreeformPage({ name, onName, kindred, klass, level, onLevel, levels, hp, backstory, onBackstory, fields, inputs, onField, traitLists, abilities, portrait, sendWords, onSend, onBack }: {
+export function FreeformPage({ name, onName, kindred, klass, level, onLevel, levels, hp, backstory, onBackstory, fields, inputs, onField, traitLists, abilities, portrait, sendWords, sending, onSend, onBack }: {
   name: string;
   onName: (value: string) => void;
   /** With no options (no pack, or none in it) it is not asked. */
@@ -42,6 +42,8 @@ export function FreeformPage({ name, onName, kindred, klass, level, onLevel, lev
   /** The portrait's picker. */
   portrait: ReactNode;
   sendWords: string;
+  /** On its way: the button says "Sending…" and keeps its width. */
+  sending: boolean;
   onSend: (event?: FormEvent) => void;
   onBack: () => void;
 }) {
@@ -116,7 +118,7 @@ export function FreeformPage({ name, onName, kindred, klass, level, onLevel, lev
   return (
     // A form, so that Enter in a field sends, as it always did; the shell's foot draws the button to tap.
     <form className="freeform" onSubmit={onSend} noValidate>
-      <CreationStep title="Who are they?" why={null} help={null} hint="" onBack={onBack} nextLabel={sendWords} onNext={() => onSend()}>
+      <CreationStep title="Who are they?" why={null} help={null} hint="" onBack={onBack} nextLabel={sendWords} waitWords={sending ? 'Sending…' : undefined} onNext={() => onSend()}>
         <div className="freeform-page">
           {rowsOf(groups).map((row, at) => (
             <div key={at} className="freeform-row">

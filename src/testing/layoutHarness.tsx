@@ -2202,6 +2202,15 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     const list = entryOf('traitList', 'fen-backgrounds-stone-kin');
     more(list, { entries: (list.data as { entries: Record<string, unknown>[] }).entries.map((e) => (e.id === 'causeway-mason' ? { ...e, money: 15 } : e)) });
   }
+  // With &review2401=<states, by commas> (#2401): atonce: the campaign needs no approval, so the review and Freeform read
+  // "Add to the party"; coat: the witch's kit holds a coat that her class can't wear.
+  const reviewStates = (new URLSearchParams(window.location.search).get('review2401') ?? '').split(',');
+  if (reviewStates.includes('atonce')) Object.assign((world.tables.campaigns.find((c) => c.id === census) as { settings: Record<string, unknown> }).settings, { characterApproval: false });
+  if (reviewStates.includes('coat')) {
+    const kit = entryOf('startingKit', 'witch-kit');
+    more(kit, { items: [...(kit.data as { items: unknown[] }).items, { itemId: 'bog-iron-coat', qty: 1 }] });
+    more(entryOf('class', 'reed-witch'), { armourAllowed: { types: [], note: 'Iron drowns the whisper.' } });
+  }
   // With &ownFields=1|long (#2399, #2483; layoutOwnFields.ts): the campaign asks more of its own on Who they are.
   const ownFlag = new URLSearchParams(window.location.search).get('ownFields');
   const ownFields = ownFlag ? await import('./layoutOwnFields.ts') : null;

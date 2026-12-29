@@ -352,7 +352,7 @@ export function ToFinishCard({
     );
   }
   return (
-    <section className="to-finish" aria-label="To finish">
+    <section className={`to-finish${action ? ' tile-surface' : ''}`} aria-label="To finish">
       <h2 className="to-finish__title">{title}</h2>
       <ul className="to-finish__lines">
         {steps.map((step) => (

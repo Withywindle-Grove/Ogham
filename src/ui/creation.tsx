@@ -21,7 +21,7 @@
 //   typed entry the list doesn't have, with an optional note (cr-15, cr-17). ReviewSections: the review's read-only
 //   cards, each with a small Change button back to its step (cr-18, cw-11).
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { BackButton, BookPopUpScope, BookTypeScope, Dialog, SheetScope } from './Dialog.tsx';
+import { BackButton, BookPopUpScope, BookTypeScope, Dialog, SheetScope, useStackedFeet } from './Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
@@ -233,6 +233,7 @@ export function CreationStep({
   footExtra,
   hint,
   nextLabel = 'Next',
+  waitWords,
   onNext,
   busy,
   wide,
@@ -278,6 +279,8 @@ export function CreationStep({
    */
   stop?: boolean;
   nextLabel?: string;
+  /** Said in place of `nextLabel` while it goes ("Sending…"): the button keeps the width of its own words (#2401). */
+  waitWords?: string | undefined;
   onNext: () => void;
   busy?: boolean;
   /** The Scores step: wide enough for three roomy score tiles on an iPad's landscape row (3 + 3, ct3-2). */
@@ -298,8 +301,8 @@ export function CreationStep({
    */
   nextAccent?: boolean;
   /**
-   * The review's foot (final drafts D, mockup creation/final/07): quiet buttons under Next (Save and leave, Start
-   * over). The foot stacks on a phone (Next full width, these side by side) and the foot's Back is left to the bar's ←.
+   * The review's foot (final drafts D; cs-36): quiet buttons before Next (Start over, Save and leave), a fragment of
+   * buttons. On a phone these are halves of one row and Next has the row under them; the foot's Back is left to the bar's ←.
    */
   footQuiet?: ReactNode;
   /** A step opened from the review with nothing changed (P22): Next reads Back to review too. */
@@ -344,6 +347,9 @@ export function CreationStep({
   const offline = waitsOnline && !online;
   // Offline, Next says why from the button (page 92 part 2, 92-8), not in a toast.
   const { tip, refuse } = useRefusal();
+  // The foot is a pop-up's foot: equal parts, and smaller words, then a list, where they do not fit (prt-6; #2401).
+  const foot = useRef<HTMLDivElement>(null);
+  useStackedFeet(foot);
   // Each step opens at its top (the second test, 2026-11-02): a long step scrolled down must not leave the next one
   // opening half-way. Runs when the step appears and whenever the shell is reused for another step.
   const at = counter?.at;
@@ -402,7 +408,7 @@ export function CreationStep({
           stacked foot keeps its own (cs-36). A foot with an extra
           button (the New campaign steps) keeps the older order: the extra, the hint, then Back and Next (ex-9 rules on
           creation steps only; #1093 review, 3). */}
-      <div className={`creation-step__foot${footQuiet ? ' creation-step__foot--stacked' : ''}${footExtra ? ' creation-step__foot--extra' : ''}`}>
+      <div ref={foot} className={`creation-step__foot${footQuiet ? ' creation-step__foot--stacked' : ''}${footExtra ? ' creation-step__foot--extra' : ''}`}>
         {!footExtra && footHint}
         {decideLater && (
           <button type="button" className="button-secondary button-secondary--small creation-step__later" onClick={decideLater.onPick}>
@@ -411,8 +417,8 @@ export function CreationStep({
         )}
         {footExtra}
         {footExtra && footHint}
-        {/* Back beside Next on every step after the first (ct3-5); one height for the pair. */}
-        <div className="creation-step__actions">
+        {/* Back beside Next on every step after the first (ct3-5); one height and one width for the pair (#2401). */}
+        <div className={`dialog__actions dialog__actions--page${decideLater ? ' dialog__actions--later' : skipped ? ' dialog__actions--beside' : ''} creation-step__actions`}>
           {footBack && !oneWayBack && (
             <button type="button" className="button-secondary creation-step__foot-back" aria-label={backWord ?? (backInFoot && !leave ? 'Back' : 'Back to the step before')} onClick={onBack}>
               {/* #1133 R3-11 (Francis, 2026-12-19): icon left of each word in the foot. */}
@@ -424,7 +430,7 @@ export function CreationStep({
             </button>
           )}
           {/* The review's quiet pair before its accent (cs-36): Start over and Save and leave, then Send outermost. */}
-          {footQuiet && <div className="creation-step__quiet">{footQuiet}</div>}
+          {footQuiet}
           {/* The first step's Back reads Leave and does what Leave does (final drafts A1, cw-13). */}
           {!footBack && !footQuiet && leave && (
             <button type="button" className="button-secondary creation-step__foot-back creation-step__foot-leave" onClick={leave}>
@@ -434,7 +440,13 @@ export function CreationStep({
           )}
           <button type="button" className={`${nextAccent && !offline && !oneWayBack ? 'button-primary' : 'button-secondary'} creation-step__next`} onClick={offline ? (e) => refuse(OFFLINE_LINE, e.currentTarget) : onNext}>
             {nextIcon && <Icon name={nextIcon} size={20} />}
-            {nextWords}
+            {waitWords ? (
+              <span className="creation-step__wait" data-own-words={nextWords}>
+                {waitWords}
+              </span>
+            ) : (
+              nextWords
+            )}
           </button>
         </div>
       </div>
@@ -1996,7 +2008,7 @@ export interface ReviewValue {
 }
 
 /**
- * The review's cards (cr-18, cw-11; mockup creation/12): one per step walked, in the order walked; each a title with
+ * The review's cards (cr-18, cw-11; 106-5): raised tiles, one per step walked, in the order walked; each a title with
  * **Change** at its top right (a small secondary button, 44 px, no "›"), the only way to change anything here, then its
  * lines. A pack-list value is a Tap value (ct3-11) that hands its entry to `onEntry`, which opens it to read. A folded
  * card (Derived values) or row (Given) unfolds in place with its + square (cw-11).
@@ -2011,12 +2023,19 @@ export function ReviewSections({
   onBreakdown?: (breakdown: NonNullable<ReviewValue['breakdown']>) => void;
 }) {
   const id = useId();
+  const taps = (v: ReviewValue | undefined) => !!v && ((!!onEntry && !!v.entry) || (!!onBreakdown && !!v.breakdown));
+  // Beside a button its shape sets the value apart, so the comma is only said (106-5); between plain words it is seen.
+  const joinerOf = (line: ReviewPart['lines'][number], i: number) => {
+    const joiner = line.joiner ?? ' ';
+    if (!joiner.trim() || !(taps(line.values?.[i]) || taps(line.values?.[i - 1]))) return joiner;
+    return <span className="creation-review__said"><span className="visually-hidden">{joiner.trimEnd()}</span> </span>;
+  };
   const lineOf = (line: ReviewPart['lines'][number], n: number) => {
     if (line.tiles) {
       const t = line.tiles;
       return (
         <div key={n} className="creation-review__tiles-block" role="group" aria-label={t.label ?? 'Figures'}>
-          {t.label && <p className="creation-review__tiles-label">{t.label}</p>}
+          {t.label && <SmallName>{t.label}</SmallName>}
           <div className={`creation-review__tiles${t.saves ? ' creation-review__tiles--saves' : ''}`}>
             {t.items.map((tile) => (
               <StatTile
@@ -2048,8 +2067,8 @@ export function ReviewSections({
       <>
         {line.strong ? <strong>{line.text}</strong> : line.text}
         {line.values?.map((v, i) => (
-          <span key={i}>
-            {i > 0 ? (line.joiner ?? ' ') : line.text ? ' ' : ''}
+          <span key={i} className="creation-review__value">
+            {i > 0 ? joinerOf(line, i) : line.text ? ' ' : ''}
             {onEntry && v.entry ? (
               <TapValue pill label={`${v.text}: open its entry`} onTap={() => onEntry(v.entry!)}>
                 {v.text}
@@ -2100,32 +2119,44 @@ export function ReviewSections({
       </div>
     );
   };
+  const tileOf = (part: ReviewPart) =>
+    part.folded ? (
+      <section key={part.id} aria-label={part.title}>
+        <FoldedGroup label={part.title} note={part.note} tile>
+          {part.lines.map(lineOf)}
+        </FoldedGroup>
+      </section>
+    ) : (
+      <section key={part.id} className="creation-review__part tile-surface" aria-labelledby={`${id}-${part.id}`}>
+        <div className="creation-review__head">
+          <SectionHeading level={2} id={`${id}-${part.id}`}>
+            {part.warn ? <WarningLine>{part.title}</WarningLine> : part.title}
+            {part.note && <span className="creation-review__note">, {part.note}</span>}
+          </SectionHeading>
+          {part.onChange && (
+            <button type="button" className="button-secondary button-secondary--small creation-review__change" aria-label={`Change ${part.title}`} onClick={part.onChange}>
+              Change
+            </button>
+          )}
+        </div>
+        {part.lines.map(lineOf)}
+      </section>
+    );
+  // Two columns on a tablet, in the order of the steps, the left one first (106-5); what the GM must approve is above both.
+  const steps = parts.filter((part) => !part.warn);
+  const half = Math.ceil(steps.length / 2);
   return (
     <div className="creation-review">
-      {parts.map((part) =>
-        part.folded ? (
-          <section key={part.id} className="creation-review__part" aria-label={part.title}>
-            <FoldedGroup label={part.title} note={part.note}>
-              {part.lines.map(lineOf)}
-            </FoldedGroup>
-          </section>
-        ) : (
-          <section key={part.id} className="creation-review__part" aria-labelledby={`${id}-${part.id}`}>
-            <div className="creation-review__head">
-              <h2 id={`${id}-${part.id}`} className="creation-review__title">
-                {part.warn ? <WarningLine>{part.title}</WarningLine> : part.title}
-                {part.note && <span className="creation-review__note">, {part.note}</span>}
-              </h2>
-              {part.onChange && (
-                <button type="button" className="button-secondary button-secondary--small creation-review__change" aria-label={`Change ${part.title}`} onClick={part.onChange}>
-                  Change
-                </button>
-              )}
+      {parts.filter((part) => part.warn).map(tileOf)}
+      <div className="creation-review__columns">
+        {[steps.slice(0, half), steps.slice(half)]
+          .filter((column) => column.length > 0)
+          .map((column) => (
+            <div key={column[0]!.id} className="creation-review__column">
+              {column.map(tileOf)}
             </div>
-            {part.lines.map(lineOf)}
-          </section>
-        ),
-      )}
+          ))}
+      </div>
     </div>
   );
 }
@@ -2608,7 +2639,7 @@ export function RollSequence({
         <p className="roll-sequence__status" role="status" aria-label="Roll status">
           {status}
         </p>
-        <div className="creation-step__actions">
+        <div className="dialog__actions dialog__actions--near">
           {/* #1133 R3-11 (Francis, 2026-12-19): icon left of each word. */}
           <button type="button" className="button-secondary creation-step__foot-back" onClick={onBack}>
             <Icon name="back" size={20} />

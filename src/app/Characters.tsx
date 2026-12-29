@@ -76,7 +76,7 @@ import { abilityKeys, abilityNames, classKindredId, classLevelCap, classRace, ho
 import { kindredItems } from '../modules/characters/startingGear.ts';
 import { GEAR_TITLE, coinsOf, kitsOffered, startingEquipment, startingPicks } from '../modules/characters/startingGear.ts';
 import { CreationReview, SEND_OFFLINE, type ReviewBuilt, type ReviewData } from './CreationReview.tsx';
-import { averageScoresLine, cantUseLine, exceptionsPart, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, spellSources, type StepCheck } from './creationReview.ts';
+import { averageScoresLine, cantUseLine, exceptionsPart, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, spellLines, spellSources, type StepCheck } from './creationReview.ts';
 import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
 import { showFilled } from '../modules/library/fills.ts';
 import { entriesInPlay, fieldsInPlay, fieldsOffFor, type FieldFor } from '../modules/library/optionGate.ts';
@@ -1208,9 +1208,9 @@ function CreateCharacterSteps({
       if (step === 'spells' && spellPlan) {
         const book = spellsKnown(c.spellBook);
         const nameOf = (id: string) => entryByRef(setting?.all, 'spell', id)?.name ?? id;
-        // By source (cw-11): each spell over "From your kindred" or "From your class".
+        // By source (cw-11): the spells over "From your kindred" or "From your class", a line for each source (106-5).
         const kindred = { given: spellPlan.kindredGiven, rolled: spellPlan.rolls.flatMap((g) => (g.from === 'kindred' && !g.unreadable ? g.rows.flatMap((r) => r.spells) : [])) };
-        const bySource = spellSources(book, kindred).map((s) => ({ text: nameOf(s.id), sub: s.from }));
+        const bySource = spellLines(spellSources(book, kindred).map((s) => ({ name: nameOf(s.id), from: s.from })));
         parts.push({ id: 'spells', title: spellsTitle(rs, spellPlan), lines: bySource.length > 0 ? bySource.map((l, n) => (n === 0 && putOff('spells') ? { ...l, why: putOff('spells') } : l)) : [{ text: 'None yet', why: putOff('spells') }], onChange: open('spells') });
         if (!putOffs.includes('spells')) {
           const problem = firstSpellsProblem(spellPlan, picksFromBook(spellPlan, book));
@@ -2482,7 +2482,8 @@ function CreateCharacterSteps({
         traitLists={lists}
         abilities={abilityKeys(setting?.rulesSets ?? [])}
         portrait={<PortraitPicker db={db} campaignId={campaign.id} name={name} currentAssetId={null} choice={portrait} onChoice={setPortraitChoice} asButton />}
-        sendWords={busy ? 'Sending…' : atOnce ? 'Add to the party' : 'Send to the GM'}
+        sendWords={atOnce ? 'Add to the party' : 'Send to the GM'}
+        sending={busy}
         onSend={(event) => void send(event)}
         // To "How do you want to make them?" when the setting offers Guided; else out, as there is no step before.
         onBack={() => (freeformOnly ? (hostLeave ?? onDone)() : setPath('start'))}

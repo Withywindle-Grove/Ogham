@@ -171,24 +171,16 @@
   min-inline-size: 0;
 }
 
+/* The status on its own line, then the shared foot of a pop-up (Dialog.css; #2401). */
 .roll-sequence__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
   margin-block-start: var(--space-3);
   padding-block-start: var(--space-3);
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
-/* A sheet's foot (ft-1; the lead, 2026-11-14: the roll sequence is a sheet): Next or Done at the right at its own width,
-   Back before it, on a phone as on a tablet; the phone's full-width accent (App.css) does not reach it. */
-.roll-sequence__foot .button-primary {
-  width: auto;
-}
-
 .roll-sequence__status {
-  flex: 1 1 160px;
   margin: 0;
   min-inline-size: 0;
   color: var(--muted);

@@ -1943,9 +1943,17 @@ details[open] > summary > .disclosure::before {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
+}
+
+/* Its box, unless it is a raised tile (`tile-surface`; the review of character creation). */
+.to-finish:not(.tile-surface) {
   border: var(--line-control) solid var(--outline);
   border-radius: var(--radius-card);
   background: var(--surface);
+}
+
+.to-finish.tile-surface {
+  padding: var(--space-3);
 }
 
 .to-finish__title {
@@ -1971,7 +1979,7 @@ details[open] > summary > .disclosure::before {
 
 /* The notice variant (the Player tab's notices sheet, frame M1e; Francis's fix of 2026-11-20): no card; "You can play
    now." a plain line, then the steps as dotted List rows with their chevrons. */
-.to-finish--notice {
+.to-finish.to-finish--notice {
   padding: 0;
   border: none;
   border-radius: 0;
