@@ -29,9 +29,10 @@
   min-width: 0;
 }
 
+/* The land's color, as End expedition in the menu (std-24, #2455). */
 .end-card__mark {
   display: flex;
-  color: var(--muted);
+  color: var(--sky-coral);
 }
 
 .end-card__title {

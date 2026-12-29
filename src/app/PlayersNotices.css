@@ -276,6 +276,11 @@
     padding-block: var(--space-3);
   }
 
+  /* Its buttons follow the title: their own space is enough. */
+  .notice-tile__open:has(~ .notice-tile__below) > .notice-tile__title {
+    padding-block-end: 0;
+  }
+
   .notice-tile {
     padding: var(--space-3) var(--space-4);
   }
