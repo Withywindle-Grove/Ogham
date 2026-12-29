@@ -87,7 +87,7 @@ export function playerLinkText(text: string, open: readonly string[]): string {
 const KEPT_MARK = /^\[\[mark:(b?i?u?)\|([^\][|]+)\]\]$/;
 
 /** private.marked_text: a text as a player reads it, its bold, italic and underline marks kept and each link its label (#2367). */
-// mirrors: private.marked_text from 20270102000110_text_2367_marks_for_players.sql
+// mirrors: private.marked_text from 20270102000320_text_2367_marks_for_players.sql
 export function markedText(text: string): string {
   if (!text.includes('[[mark:')) return playerLinkText(text, []);
   // eslint-disable-next-line no-control-regex
@@ -114,7 +114,7 @@ const innermost = (text: string): string | undefined => /\[\[[A-Za-z]+:(?:(?!\[\
 const PLAIN_KEYS = ['id', 'name', 'title', 'heading', 'lead', 'group', 'source', 'columns', 'die', 'tableRef', 'statBlockId'];
 
 /** private.plain_link_marks: a rule's JSON as a player reads it, each text through markedText. */
-// mirrors: private.plain_link_marks from 20270102000110_text_2367_marks_for_players.sql
+// mirrors: private.plain_link_marks from 20270102000320_text_2367_marks_for_players.sql
 export function markedDeep(value: unknown): unknown {
   if (typeof value === 'string') return markedText(value);
   if (Array.isArray(value)) return value.map(markedDeep);

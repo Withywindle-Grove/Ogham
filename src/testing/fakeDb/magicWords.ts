@@ -56,7 +56,7 @@ export const says = (said: unknown, name: string): boolean => JSON.stringify(mas
  * private.words_masked: every string of `value` with the name's finds replaced. One that holds a mark (#2367) is searched
  * with each mark's two ends as a word's end, then as plain words; with a find it goes out as plain words.
  */
-// mirrors: private.words_masked from 20270102000110_text_2367_marks_for_players.sql
+// mirrors: private.words_masked from 20270102000320_text_2367_marks_for_players.sql
 export function masked(value: unknown, pattern: RegExp, face: string): unknown {
   if (typeof value === 'string') {
     if (!value.includes('[[mark:')) return value.replace(pattern, () => face);
