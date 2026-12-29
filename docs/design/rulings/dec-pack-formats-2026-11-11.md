@@ -3,6 +3,7 @@ status: pending
 milestone: December first play (`docs/plans/december-first-play.md`), steps 2, 3, 5 and 6
 absorbed-into: pending, with the pull requests that read each field (07 locations, settlements, shops, npcs, tables, links; 05 the town page and the place panel); docs/09-decisions-log.md (2026-11-11)
 supersedes: nothing; every field is optional and a pack without them reads as today
+superseded-in-part-by: `scene-test-rulings-2026-12-28.md`, tsr-3 and tsr-4: points 3 and 6 of the standard for maps that draw no links (an added obstacle, an estimated time) fell on 28 December 2026
 ---
 
 # Pack format rulings for the December campaign (2026-11-11)

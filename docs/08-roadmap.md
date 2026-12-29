@@ -33,6 +33,7 @@ The tables below are the plan of early November 2026. Since 27 November the work
 | Not built: start-up straight into the last campaign | #895 |
 | Being built: the new Scene. Its pack format is built (PR 1570) | `specs/scene-build.md` (#1582), `specs/pack-format-for-the-scene.md` |
 | Planned, after the new Scene's dungeon map: maps the app draws (built: only the pack fields, CM1) | `specs/crosshatch-maps.md` |
+| Being built: the repairs after the big test of 28 December, the feedback loop (#2369) | `specs/big-test-repairs.md` |
 | Planned: print a character on the setting's own sheet; its row in ⋯ comes after the Player tab | `specs/print-sheets.md` |
 | Not built: the fight screens (below), money (M7b), titles and votes (M8) | the rows below |
 

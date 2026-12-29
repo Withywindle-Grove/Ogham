@@ -2,7 +2,7 @@
 status: written 2026-12-28 from the `/to-spec` step (Francis typed it, 22:25 UTC). No interview: each line was ruled on 28 December, or is marked "(Claude)". Francis answered the last lines with "Approve all" (22:41 UTC)
 loop: the feedback loop of 28 December 2026, findings F1 to F67 of the big test of the live app
 parent: #2369
-rulings: `docs/design/rulings/scene-test-rulings-2026-12-28.md` (tsr-1 to tsr-52), `move-by-map-2026-12-28.md` (mbm-1 to mbm-9), `character-creation-2026-12-28.md` (crs-1 to crs-15), `requests-as-quests-2026-12-28.md` (raq-1 to raq-7). Of the town, on the branch `town`: twn-53, twn-59
+rulings: `docs/design/rulings/scene-test-rulings-2026-12-28.md` (tsr-1 to tsr-57), `design-standard-2026-12-27.md` (std-18 to std-33), `move-by-map-2026-12-28.md` (mbm-1 to mbm-9), `character-creation-2026-12-28.md` (crs-1 to crs-15), `requests-as-quests-2026-12-28.md` (raq-1 to raq-7). Of the town, on the branch `town`: twn-53, twn-59
 mockups: `docs/design/mockups/december/106-character-creation.html` (Francis, 2026-12-28). The other approved pictures hold a private book's words, so they stand in the private notes repository; each part below names its folder. What is not drawn: "Open places"
 branches: `scene-repairs` (PR 2407), then `text-marks` (PR 2394), then `place-page`; pull requests of their own: #2378 (PR 2391), #2386 (PR 2409), #2416, #2423, #2446. What comes after them: "Order"
 migrations: "The database", below. None drops, renames or deletes data
@@ -25,11 +25,11 @@ Players meet smaller faults. A button casts a spell that they only wanted to rea
 ## Solution
 
 - **The book's words, whole.** A text keeps the book's bold, italics and underline. A name that the pack links opens what it names.
-- **Treasure you can see.** A row, a box or a word that can give something now has a thin silver outline and an open hand. When all is given, it says "✓ Given".
+- **Treasure you can see.** A row, a box or a word that can give something now has an open hand after its last word. When all is given, it says "✓ Given".
 - **Fewer taps.** Next turn and Move on stand beside Rules. "Hidden here" goes. The eye of the book's own line does its work.
 - **Move by the map.** The GM taps the map's key or a number and reads that place ahead. A red Relocate party asks for the turns. The caller taps the map to suggest a place.
 - **No rule of our own.** Where a pack is silent, the app asks the GM.
-- **Weather outdoors, where the campaign has weather rules, and Light in the dark or while something is lit,** in each way of exploring.
+- **Weather outdoors, where the campaign has weather rules,** in each way of exploring. For players also Light, in the dark or while something is lit; the GM reads it in the marching order.
 - **A person's request is a hook** that players find in Quest.
 - **For players:** temporary hit points by hand, Reverse turns a spell's page, notifications go when they are read, one link invites the whole table, and creation takes the standard look.
 
@@ -175,7 +175,7 @@ Players meet smaller faults. A button casts a spell that they only wanted to rea
 
 - **The tap stands on the row that names the treasure** (tsr-14). A point of a list may carry it, for a hoard or an item only.
 - **A held thing** opens its details, with Give at the foot. A magic item that the pack marks in rows opens its own sheet, which has Give already. The order of the look-up: treasure still here, then what a person here holds, then the plain details. If two people hold the same thing, there is no Give.
-- **The sign** (tsr-13): a 1 px silver outline with one soft shine, and the open hand after the last word. On a box it goes round the box. No word moves when it comes. It is no link, no underline and no focus ring.
+- **The sign** (tsr-13, tsr-57): the open hand after the last word, alone. No line stands round the row or the box; a box that the book prints keeps its own plain edge (std-22). No word moves when the hand comes. It is no link and no underline.
 - **Which row has it:** a row whose tap can give something now. A fight, a person, a rule and a trap never have it. One function answers "to give", "given" or "neither".
 - **When all is given:** the sign goes and "✓ Given" stands there. Where all was destroyed, or went outside the party, nothing stands there. While the sends are not read, neither shows and the room is kept.
 - **On a word** (tsr-16, tsr-17): the thing must lie in this place's treasure, or be in the hands of a person who is here. A mere mention is a plain link, with Give on its details. After a give, "✓ Given" follows the word and Give stays, because the app does not know how many the text means. A link inside a row that has the sign has none of its own.
@@ -183,27 +183,27 @@ Players meet smaller faults. A button casts a spell that they only wanted to rea
 - **The worth:** "50 herons each, 400 herons in all". A lot's price is divided only where nothing is left over; else "47 of them were worth 1,000 herons". **Printed by:** the hoard's rows and sheet, an encounter's treasure, what a person holds, and the row "How many". The GM's alone.
 - At a place read ahead there is no sign and no Give. A player's card never has either.
 
-Pictures: private notes, `scratch/give-treasure-sign/pictures/`: `choice-*`, `box-*` (21:08 UTC), `number-tablet-*` (21:20), `named-B-tablet-*`, `gloves-tablet-light` (21:22), approved by Francis 2026-12-28.
+Pictures (those of 28 December still show the silver outline, which went on 29 December, tsr-57): private notes, `scratch/give-treasure-sign/pictures/`: `choice-*`, `box-*` (21:08 UTC), `number-tablet-*` (21:20), `named-B-tablet-*`, `gloves-tablet-light` (21:22), approved by Francis 2026-12-28.
 
 ### BT4. The tiles of the Scene (#2357)
 
 - **The GM's bottom row:** Rules, Next turn, Move on. Next turn passes the step at once. Move on opens the ways at once and keeps the accent. Where the way of exploring has no step: Rules and a wide Move on.
 - On the GM's Scene the word "Travel" goes, and "Move on" takes its place. **Printed by:** the tile, the sheet's spoken name and the step's small line. **A player's bottom tiles do not change:** the word "Travel" stays there, and in the player's suggestion sheet. #2357 does not name them (Claude).
 - **Behind Rules:** Region and Adventure alone.
-- **The top tile** (tsr-22; outside a town, the rows with no weather rules are Claude's):
+- **The top tile** (tsr-22, tsr-54; outside a town, the rows with no weather rules are Claude's). The GM has no Light tile anywhere: "no need for the light tile. we have light shown in the marching order" (Francis, 29 December):
 
 | Campaign | Where the party is | GM | Player |
 |---|---|---|---|
-| with weather rules | outdoors by day | Weather; Light too while something is lit | Weather; Light too while something is lit |
-| with weather rules | outdoors in the dark | Weather; Light too while something is lit (Claude) | Weather and Light |
-| no weather rules | outdoors by day | Light while something is lit, else nothing | Light while something is lit, else nothing |
-| no weather rules | outdoors in the dark | Light | Light |
-| either | in a dungeon, indoors or underground | Light | Light |
+| with weather rules | outdoors by day | Weather | Weather; Light too while something is lit |
+| with weather rules | outdoors in the dark | Weather | Weather and Light |
+| no weather rules | outdoors by day | nothing | Light while something is lit, else nothing |
+| no weather rules | outdoors in the dark | nothing | Light |
+| either | in a dungeon, indoors or underground | nothing | Light |
 
-- **Light by day outdoors** stands only while a light of the party burns, for the GM and for players, because a torch burns down by day too. Its tap and its list, with the carriers and the turns left, are as today. When the last light goes out, the tile goes (tsr-42).
-- The GM in the dark, with weather rules, has both tiles while something is lit: the same reason holds there (Claude). So the GM's top row can hold four tiles: Caller, Weather, Light, Encounter. No drawing shows four; the picture of the built screen shows this state to Francis before the merge.
+- **Light by day outdoors** is for players only (tsr-54). It stands only while a light of the party burns, because a torch burns down by day too. Its tap and its list, with the carriers and the turns left, are as today. When the last light goes out, the tile goes (tsr-42).
+- The GM's top row is Caller, Weather and Encounter. In a Dungeon, or with no weather rules, it is Caller and Encounter.
 - With weather rules and nothing to show, the tile says "Weather", and its sheet says why. A failed read says that it failed.
-- Until BT10 is in, "outdoors" means each way of exploring but a Dungeon. So a place played as a Dungeon shows Light, also under the open sky.
+- **"Outdoors"** is the rule of BT10 (`outdoors`, #2438). Until BT10 is in, it means each way of exploring but a Dungeon: a place played as a Dungeon has no Weather, also under the open sky.
 
 ### BT5. Encounters (#2358, #2368, #2375, #2434, #2446)
 
@@ -261,15 +261,18 @@ Pictures: private notes, `scratch/move-by-map/pictures/R1-*`, `R2-*`, `C1-*`, `C
 
 Pictures: private notes, `scratch/requests-as-quests/pictures/q1-quest-*` (part A, 21:47 UTC), `q2-gm-*` (21:53), approved by Francis 2026-12-28.
 
-### BT10. Weather (#2416, #2431, #2432, #2438, #2450)
+### BT10. Weather (#2416, #2431, #2432, #2438, #2464)
+
+The order: #2416, #2438, #2464, #2432, then the town's #2421.
 
 - **Only a campaign with weather rules has weather** (tsr-9): an active pack holds a weather block, or a way of exploring with its own. Any other campaign has no tile, no line and no question.
 - **Any active pack** may give it. A rules set that extends another joins its base: seasons and special seasons by id, `weather` field by field. So the homebrew pack's copied tables work (tsr-23). The last pack in the campaign's order wins. A mode's own block still wins. The app and the database give the same answer.
-- **One day has one weather,** in every way of exploring (tsr-8). Outdoors shows it, an adventure place too. Indoors and underground shows Light (tsr-12).
-- **Outdoors:** the pack says it with one optional field (#2438); the GM's own mark (#2432) wins and an Update keeps it (tsr-24). With no mark: Light where the place is played as a Dungeon, else Weather, as BT4 has it. No field of today means it: `exploration: "wilderness"` stands over houses too, and so does `terrain`.
+- **One day has one weather,** in every way of exploring (tsr-8). Outdoors shows it, an adventure place too. Indoors and underground shows no weather; players read Light there (tsr-12, tsr-54).
+- **A new day of weather starts at dawn,** in town and on the road (tsr-53, #2464), not at the hour the party left. Only where the weather is rolled once a day; another step still counts from the start of the expedition.
+- **Outdoors:** the pack says it with one optional field on a place, `outdoors` (#2438): `true` is outdoors, `false` is indoors. A mark counts for the places inside too, and the nearest one holds. The name, the `false` and the reach inside are Claude's choice. The GM's own mark (#2432) wins and an Update keeps it (tsr-24). With no mark, a place played as a Dungeon is indoors and any other is outdoors. No field of today means it: `exploration: "wilderness"` stands over houses too, and so does `terrain`.
 - **When the app asks:** at a new day, and at a session's start when the day has no weather. The second roll at each session's start goes (tsr-10, tsr-11).
-- **On water** the wind and the weather are both rolled (tsr-26). The weather is asked for once a day, the wind as its step says. Each keeps its own effects, "Change", line in the log and Undo. This is #2450, after #2416: the database keeps one live roll for a step today (`weather_rolls_one_per_step`), and no drawing shows two results. Until it is built, a wind step works as today.
-- **The GM's own mark** (#2432) is a switch "Outdoors" at the foot of the Weather and the Light pop-up, only in a campaign with weather rules.
+- **On water** the wind and the weather are both rolled (tsr-26). **Not in this loop** (Francis, 29 December 2026): it waits for the design of water exploration (#2450). Until then a wind step works as today. The wind then gets its own tile. What follows is for that later work. The weather is asked for once a day, the wind as its step says. Each keeps its own effects, "Change", line in the log and Undo. This is #2450, after #2416: the database keeps one live roll for a step today (`weather_rolls_one_per_step`), and no drawing shows two results.
+- **The GM's own mark** (#2432) is a switch "Outdoors" at the foot of the Weather pop-up, only in a campaign with weather rules. The GM has no Light pop-up any more (tsr-54), so where the switch stands while no Weather tile shows is open: it needs a new picture.
 - **An effect with no number in the rule set** is the book's words, and the GM decides (tsr-25).
 - **A special season:** the GM picks one on the weather card and ends it. Its table is rolled, and the pack's words on its start stand beside it. The app starts none (tsr-27).
 - **Read by:** the Weather tile and sheet for the GM and players, the travel view, the day's question, and the weather functions of the database. The town's reader is #2421, in the town's loop.
@@ -277,11 +280,13 @@ Pictures: private notes, `scratch/requests-as-quests/pictures/q1-quest-*` (part 
 
 Pictures: private notes, `scratch/loop-last-screens/sheets/2432-special-season-*` and `2432-outdoors-*`, approved by Francis 2026-12-28, 23:18 and 23:44 UTC (the phone: Claude).
 
-### BT11. Nights (#2424, #2425, #2426)
+### BT11. Nights (#2424, #2425, #2426, #2462)
 
 - **The waking hour** (tsr-28): the choice "Until morning" is named "Sleep", and the GM sets the hour there, at "Rest until". The notice says the hour that was set ("Party rests until 21:00"). 8 hours are filled in, and the hour of study when a caster is there. A night may end before dawn. **Read by:** the time strip and the players' Rest sheet, which shows the length and cannot set it. Lights and timed effects follow the clock.
 - **A condition from a bad night** (tsr-29) ends at that character's next good night, where the pack's condition says that it lasts until a good night's rest. Any other ends as the pack says (Claude, from tsr-1). The builder names the field that says so; where the pack is silent, the condition stays after any night, the app asks nothing, and the GM takes it off by hand, as any other status (the coordinator's choice; Francis can change it). Bad nights add up where the pack marks the condition so. One that the GM put on by hand is not taken off.
-- **For a bad sleeper** the GM is asked, for each other effect "until rest", if it ends or stays. Nothing is picked before. For a good sleeper they end, as today. One Undo takes the night back.
+- **For a bad sleeper** the GM is asked if an effect "until rest" ends or stays, but only where the book leaves it open whether it lasts through the night (#2462; tsr-29 and its notes). The row shows the book's words. Nothing is picked before. An end that the book fixes gets no row: "until dawn" ends, "one full day of rest" stays. One Undo takes the night back.
+- **"Until dawn" ends at dawn,** not only at Morning, also for someone who did not sleep (#2462).
+- **For a good sleeper** each effect "until rest" ends without a question (#2462). One that the pack marks as "stays" stays for a good sleeper too (Claude).
 - **The chance that a spell fails:** the pack says the chance, its words, and what gives it (a bad night, a watch). Only then can the GM mark who stood watch. That character's cast shows the words until the next good night. The table rolls; the app rolls nothing and takes no spell. A watch still does not break the night.
 - **The limit** (tsr-49): "Approve spells after a bad night, only for settings that use that rule". Without the pack's rule there is no watch row, no rule line on the notice and no line at the cast. The watch row shows only characters who cast spells.
 - **Pack work of its own, on the PC (#2439, for #2426):** the setting pack `fae-woodland` holds the chance as words in a condition that `onBadRest` names. It lacks `newSpellsOnBadRest`, so a bad night gives no spells back today, and a watch stands only as words in a note. The pack needs that field and the new one. The app's part alone changes nothing at the table.
@@ -362,7 +367,7 @@ Page 106 draws each step; crs-1 to crs-15 rule it.
 | `pins` on a map | BT8 | `[{ "locationId", "x", "y" }]` |
 | a way with a name and no value | BT8 | `{ "by": "climb", "name": "Climbing" }` |
 | a request as a hook | BT9 | `adventureHooks`, as today |
-| a place outdoors | BT10 | new; named at the build |
+| a place outdoors or indoors | BT10 | `outdoors`: `true` or `false`; it counts for the places inside too, the nearest one holds |
 | the chance that a spell fails | BT11 | named at the build |
 
 Each is optional, and a pack without it reads as today. Each goes into `docs/07-content-packs.md`, the checker, and the skill's role file, reviewer list and team file, together.
@@ -401,14 +406,13 @@ The date part of each stamp is 20270102. The coordinator gives the stamps. The n
 | from the coordinator, at the start | #2411 | replaces `private.route_ways` |
 | 000190 | #2414 | replaces `private.scene_part_lights` |
 | 000260 | #2416 | replaces `private.weather_every` |
-| from the coordinator, at the start | #2450 | two live rolls for a step, wind and weather; each roll of today keeps its meaning |
 | from the coordinator, at the start | #2425 | replaces `private.apply_rest_flow` and `public.end_night` |
 | from the coordinator, at the start | #2426, likely | builds on #2425's `public.end_night` |
 | from the coordinator, at the start | #2432, if needed | the GM's outdoors mark and the picked season |
 | from the coordinator, at the start | #2443 | a fixed order in 16 more `private.scene_part_…` functions |
 
 - **The main database goes first,** then the merge, for #2378 and #2386, and for `text-marks`.
-- The town's #2274 may replace `private.apply_rest_flow` too, and its #2421 the weather functions. They never run beside #2425, #2416, #2432 or #2450. #2450 never runs beside #2432 or #2443 either.
+- The town's #2274 may replace `private.apply_rest_flow` too, and its #2421 the weather functions. They never run beside #2425, #2416 or #2432.
 
 ### What is built (28 December 2026, 22:30 UTC)
 
@@ -476,7 +480,7 @@ Hit points stored above the maximum before this keep the words "over max" until 
 | BT8 | Relocate party at once, with no time (97-G37); the key as words only (fx3-6) | "Turns of travel", at once only at 0 turns or with a split party; each row a tap | #2387; F19 |
 | BT8 | "The party isn't here" on the eye of a line read ahead | the eye works, and the words wait for the arrival | #2388; mbm-5 |
 | BT10 | the second weather roll at each session's start | the app asks only when the day has no weather | #2416; tsr-10, tsr-11 |
-| BT10 | "and each session" in the line under the weather table; "Change weather" moves to the foot of the pop-up, at its full width | the weather is rolled once a day; the switch "Outdoors" stands there too | #2432; the approved drawings |
+| BT10 | "and each session" in the line under the weather table; "Change weather" moves to the foot of the pop-up, at its full width | the weather is rolled once a day; the switch "Outdoors" stands there too (but see BT10: its place needs a new picture) | #2432; the approved drawings |
 | BT12 | the line "each square counts as 5 ft"; the i mark of that pop-up moves beside the ✕ | "Feet in one square" | #2429; the approved drawing |
 | BT13 | the cast button for each way of a spell (104-B2); the turning arrow on Reverse | Reverse and Cast; the two-faced mask | #2370, #2430; F51, tsr-51 |
 | BT15 | "a used invite never opens again" | one link lets each player join | #2378; F66 |
@@ -490,6 +494,9 @@ Hit points stored above the maximum before this keep the words "over max" until 
 Francis: "Remove "Travel" and let Move On function as Travel as it originally did." (F4) "Place "Next Turn" between Rules and Move On" (F5) "This should be showing weather, not light. we are outside and it's daytime" (F14) "missing weather, showing light outside during day" (F58, a player's Scene) "remove the wizard hat icon under rules for now" (F59)
 
 #### GM, top tiles
+
+**Changed on 29 December (tsr-54):** the GM's Light tile goes everywhere, with its pop-up. The four rows below that keep it hold no longer. Gone with it: one list of all the lights. The marching order shows each light.
+
 | Today | Then | Words or ruling |
 |---|---|---|
 | Caller: the name or "No caller"; its tap opens Elect caller and Notes | stays | |
@@ -599,7 +606,7 @@ Francis: "Players should get the option to create a character and then go to pla
 
 ## Owed before a ticket starts
 
-No question is open. The underline in a player's copy stays (tsr-52, 23:46 UTC). Francis answered the five lines of the "What goes" lists that had no answer ("Approve all", 22:41 UTC): Q1, Light stays outdoors by day while something is lit; Q2, the searched lines go from the place and the log's line gets the place's name; Q3, Q4 and Q5 go. What the packs in use hold (#2293) is in: "Shapes that the packs in use hold today". The drawings that some tickets still wait for stand under "Open places".
+No question is open. The underline in a player's copy stays (tsr-52, 23:46 UTC). Francis answered the five lines of the "What goes" lists that had no answer ("Approve all", 22:41 UTC): Q1, Light stays outdoors by day while something is lit (since 29 December for players only, tsr-54); Q2, the searched lines go from the place and the log's line gets the place's name; Q3, Q4 and Q5 go. What the packs in use hold (#2293) is in: "Shapes that the packs in use hold today". The drawings that some tickets still wait for stand under "Open places".
 
 ## Testing Decisions
 
@@ -628,6 +635,7 @@ A good test states a rule that a person can see, or a rule that the database mus
 - An obstacle that the GM adds by hand: later, with the GM toolkit (#2412, tsr-5).
 - A Quest row in Notifications: refused (tsr-21).
 - The shared parts, with the range buttons of a long table (F62): PR 2319 and `shared-parts-2026-12-28.md`.
+- The wind and the weather both on water (#2450): it waits for the design of water exploration.
 - A light that throws a beam (#2435): the app does not know where a beam points, so it needs a design sitting.
 - The town (#2238), with its weather (#2421) and its hours of dawn and dusk (#2271).
 - The marks in the entries that the Player, Pack and Magic tabs read on a player's device.
@@ -638,9 +646,9 @@ A good test states a rule that a person can see, or a rule that the database mus
 
 ## Open places
 
-Francis has approved every drawing of this loop but one:
+One drawing of this loop is not approved:
 
-- **On water:** two results at once, the wind and the weather. #2450 waits for that drawing, and has one migration.
+- **The switch "Outdoors"** (#2432): where it stands, now that the GM has no Light pop-up (tsr-54).
 
 ## Further Notes
 
@@ -679,7 +687,7 @@ Francis has approved every drawing of this loop but one:
 
    The blocker links on the tickets hold this order.
 5. Creation: #2396 from the pushed tip of #2368, with `scene-repairs` taken in; it does not wait for `main`. Then #2397 to #2402 one after the other; #2400 also after #2380. #2403 also waits for the pack part of PR 2088. #2404 waits for #2379 and #2396.
-6. #2416 has a pull request of its own, from `main` after `scene-repairs` is there; it is built from the tip of #2357, on the branch `scene-2416-weather`. #2411, and the town's #2421 and #2246, wait for that pull request. #2438 after #2416, then #2432. #2450 after #2416 and its drawing, never beside #2421, #2432 or #2443. #2425, then #2426; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop. Pull requests of their own: #2423, now; #2446, from `main` after `text-marks` is there, never beside another ticket that adds a pack field. #2418 after #2382 and #2395. #2443 after #2416 and the town's #2243, #2245 and #2421.
+6. #2416 has a pull request of its own, from `main` after `scene-repairs` is there; it is built from the tip of #2357, on the branch `scene-2416-weather`. #2411, and the town's #2421 and #2246, wait for that pull request. #2438 after #2416, then #2464, #2432 and the town's #2421. #2450 is not in this loop. #2425, then #2426, then #2462, which also waits for #2464; #2424 not beside them. #2431 after the town is on `main`; it does not hold up the loop. Pull requests of their own: #2423, now; #2446, from `main` after `text-marks` is there, never beside another ticket that adds a pack field. #2418 after #2382 and #2395. #2443 after #2416 and the town's #2243, #2245 and #2421.
 7. The packs, on the PC: the marks and links after BT2 is live; the taps on lists after #2382; #2439 after #2393, #2425 and #2426; #2440 after #2439, #2389, #2411, #2434, #2437 and #2438; #2447 after #2446; #2419 after #2417 and #2418. #2441 before the review of `scene-repairs` and of `text-marks`; #2442 before the review of what comes after them.
 
 The coordinator decides which branch takes what is in none of these three. The state of each ticket: private notes, `scratch/big-test-repairs/PLAN.md`.
@@ -695,4 +703,4 @@ The coordinator decides which branch takes what is in none of these three. The s
 
 ### Readings of Claude that a table would notice
 
-Francis approved these four (22:41 UTC): a resolved row can still be picked; the page read ahead asks for no turns with a split party; a hit takes the newest temporary points first; the shop's Ask keeps its word. Francis can change these at the check after the review: the GM has Weather and Light in the dark while something is lit; only a Search gets the place's name in its line; the ring of an unexplored place shows where that way leads on the caller's map; a dice result's box has no − and +; a bad night's condition stays until the GM takes it off, where the pack does not say when it ends.
+Francis approved these four (22:41 UTC): a resolved row can still be picked; the page read ahead asks for no turns with a split party; a hit takes the newest temporary points first; the shop's Ask keeps its word. Francis can change these at the check after the review: only a Search gets the place's name in its line; the ring of an unexplored place shows where that way leads on the caller's map; a dice result's box has no − and +; a bad night's condition stays until the GM takes it off, where the pack does not say when it ends.
