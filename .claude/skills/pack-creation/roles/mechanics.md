@@ -72,6 +72,8 @@ Build each from the book, in every setting that has the rule; the shapes are 07'
 
 **The limit of each power** picked from a list (a class with powers and no slots): `usage` on the spell, read from the power's own entry and from the general rule of its kind. Where the book gives a count, `per` with `times` or `byLevel`; where it gives a limit that is no count ("once per traveller"), or where its words say more than the count, `text` in the book's words, short, with no full stop at its end. With neither the app says "at will", so leave `usage` out only where the book gives no limit, and list each power without one ([`spells[].usage`](../../../../docs/07-content-packs.md#characters-xp-and-spells-m7-and-m7b)).
 
+**A second list of powers** (runes learned beside the class's own): `spellcasting.runesListId` on the class names its spell list, with the book's name for each level in `levelNames`. Write a rune's limit as `usage.text` only: the app reads no count on a rune ([`runesListId`](../../../../docs/07-content-packs.md#characters-xp-and-spells-m7-and-m7b)).
+
 ## Before handing back
 
 - Every entry carries its printed page.

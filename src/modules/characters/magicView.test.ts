@@ -333,6 +333,15 @@ describe('the pinned spells At hand (Player sitting piece 2; pss-5, psb-5, psb-6
     ]);
   });
 
+  // Purpose (#2521): a pinned rune's block says it is a rune and has no level to cast at, whatever casts are stored.
+  it('a rune: to read, with no Cast', () => {
+    const cantrips = { group: { level: 1, ready: 'always' as const, size: 2, usesPerDay: null }, book: [], limits: new Map(), limitWords: new Map([['hush', 'Once a season']]), runes: [{ level: 2, book: ['hush', 'marsh-light'] }] };
+    expect(pinnedSpellBlocks([pin('hush'), pin('marsh-light')], { prepared: [], spellsCast: { [castKey(2, 'hush')]: 1 } }, book(), cantrips)).toEqual([
+      { spell: 'hush', ready: true, level: 2, times: 1, left: 1, castLevel: null, atWill: true, limitWords: 'Once a season', rune: true },
+      { spell: 'marsh-light', ready: true, level: 2, times: 1, left: 1, castLevel: null, atWill: true, rune: true },
+    ]);
+  });
+
   // Purpose: a pinned spell in the book but not ready today keeps its block, not ready (psb-5); one that has left the
   // book is ignored, and a trait pin is not a spell block.
   it('in the book, not ready: kept; gone from the book: ignored; traits: not here', () => {

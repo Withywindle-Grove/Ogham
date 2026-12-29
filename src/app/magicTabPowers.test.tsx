@@ -50,12 +50,14 @@ interface Table {
   as?: 'player' | 'gm';
   /** A power's `usage` in place of its own, by its id. */
   usage?: Record<string, unknown>;
+  /** The spell book, in place of the five moss knacks. */
+  book?: string[];
   /** The powers pinned to the Player tab. */
   pins?: string[];
 }
 
 /** Sedge, a level 2 Marsh keeper, in the campaign as its player or its GM opens it. */
-async function sedge({ casting = POWERS, slots = [], turns = false, activities = [], cast = {}, as = 'player', usage = {}, pins = [] }: Table = {}) {
+async function sedge({ casting = POWERS, slots = [], turns = false, activities = [], cast = {}, as = 'player', usage = {}, pins = [], book = ['call-the-eels', 'read-the-mud', 'still-as-a-heron', 'reed-breath', 'tide-call'] }: Table = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -78,6 +80,12 @@ async function sedge({ casting = POWERS, slots = [], turns = false, activities =
   entry('spell', 'still-as-a-heron', 'Still as a heron', { usage: { times: 1, per: 'rest' }, conditionId: 'heron-still', targets: { text: 'a friend', mayIncludeCaster: true }, notes: 'Nobody sees you.' });
   entry('spell', 'reed-breath', 'Reed breath', { usage: { times: 1, per: 'week' }, notes: 'You breathe through a reed.' });
   entry('spell', 'tide-call', 'Tide call', { usage: { per: 'day', byLevel: [{ level: 3, times: 1 }] }, notes: 'The tide comes early.' });
+  entry('spellList', 'eel-runes', 'Eel runes', { levels: [{ level: 1, spells: ['rune-of-the-knot'] }, { level: 2, spells: ['rune-of-salt'] }, { level: 3, spells: ['rune-of-tides'] }], levelNames: { '1': { one: 'lesser rune', many: 'lesser runes' } } });
+  entry('spellList', 'reed-charms', 'Reed charms', { levels: [{ level: 1, spells: ['reed-whisper'] }] });
+  entry('spell', 'rune-of-the-knot', 'Rune of the knot', { duration: '1 hour', notes: 'A rope holds.' });
+  entry('spell', 'rune-of-salt', 'Rune of salt', { usage: { times: 1, per: 'day', text: 'Once a season.' }, notes: 'The water keeps nothing.' });
+  entry('spell', 'rune-of-tides', 'Rune of tides', { notes: 'The tide waits.' });
+  entry('spell', 'reed-whisper', 'Reed whisper', { notes: 'A reed speaks.' });
   for (const [id, own] of Object.entries(usage)) (world.tables.library_entries.find((e) => e.id === `entry-${id}`)!.data as Record<string, unknown>).usage = own;
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
   const actor = world.addCharacter(campaign, 'Sedge', { ownerId: me });
@@ -87,7 +95,7 @@ async function sedge({ casting = POWERS, slots = [], turns = false, activities =
     hp_max: 6,
     fields: { STR: 10 },
     classes: [{ classRef: 'marsh-keeper', level: 2, xp: 0 }],
-    spell_book: casting ? ['call-the-eels', 'read-the-mud', 'still-as-a-heron', 'reed-breath', 'tide-call'] : [],
+    spell_book: casting ? book : [],
   });
   world.tables.character_play.push({ actor_id: actor, campaign_id: campaign, prepared: [], chosen: null, spells_cast: cast, uses_spent: {}, ac_override: null, form_id: null, version: 1, rested_once: false, pins: pins.map((key) => ({ kind: 'spell', key })) });
   world.addMember(campaign, me, 'player', actor);
@@ -222,6 +230,64 @@ describe('the tab of a class with powers and no slots (104-A8, Q17)', () => {
     expect(tileNames()).toEqual(['Sedge, open the Player tab', 'Spellcasting']);
     await user.click(use('Call the eels'));
     await waitFor(() => expect(castsStored()).toEqual({ '1:call-the-eels': 1 }));
+  });
+});
+
+describe('the runes of the class’s second list, under its powers (#2521; 104-A8)', () => {
+  const RUNES = { ...POWERS, runesListId: 'eel-runes' };
+  const held = ['rune-of-tides', 'rune-of-the-knot', 'read-the-mud', 'rune-of-salt', 'reed-whisper'];
+
+  // Purpose: each rune held is a row under the class's powers, by the list's level, with the rune list's own word for it
+  // (the list's name where it names no level) and its limit in the book's words; one with a count in the pack has no
+  // embers and no Use, one with no words never says "at will", and a spell of a third list has no row.
+  it('rows by level, to read', async () => {
+    await magicTab({ casting: RUNES, book: held });
+    expect(rowNames()).toEqual(['Read the mud, Moss knack, at will, At once', 'Rune of the knot, Lesser rune, 1 hour', 'Rune of salt, Eel runes, Once a season', 'Rune of tides, Eel runes']);
+    expect(list().queryByRole('button', { name: /^(Use|Cast) / })).toBeNull();
+    expect(embers()).toEqual([0, 0]);
+    expect(document.querySelector('.prepared-spell--blocked')).toBeNull();
+    expect(tileNames()).toEqual(['Sedge, open the Player tab', 'Spellcasting']);
+  });
+
+  // Purpose: a tap opens the rune with the book's words and no Use, and its star pins it.
+  it('a tap opens it, and the star pins it', async () => {
+    const user = await magicTab({ casting: RUNES, book: held });
+    await user.click(list().getByRole('button', { name: /^Rune of salt/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: /^Rune of salt/ }));
+    expect(sheet.getByText('The water keeps nothing.')).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: /^(Use|Cast)/ })).toBeNull();
+    await user.click(sheet.getByRole('button', { name: /pin/i }));
+    await waitFor(() => expect(world.tables.character_play[0]!.pins).toEqual([{ kind: 'spell', key: 'rune-of-salt' }]));
+  });
+
+  // Purpose: a pinned rune on the Player tab opens to read and offers no Cast, in its row and in its pop-up; it says its
+  // limit in the book's words, or nothing, never "At will".
+  it('pinned: a row to read, with no Cast', async () => {
+    const user = await sedge({ casting: RUNES, book: held, pins: ['rune-of-salt', 'rune-of-tides'] });
+    const row = async (name: RegExp) => (await screen.findByRole('button', { name })).closest('.hand-row')!;
+    expect((await row(/^Rune of salt/)).textContent).toContain('Once a season');
+    expect((await row(/^Rune of tides/)).textContent).not.toMatch(/at will|ready/i);
+    expect(screen.queryByRole('button', { name: /^Cast Rune/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Rune of salt/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: /^Rune of salt/ }));
+    expect(sheet.queryByRole('button', { name: /^Cast/ })).toBeNull();
+  });
+
+  const LATER = { ...RUNES, known: { ...POWERS.known, byLevel: [{ level: 5, count: 1 }] } };
+
+  // Purpose: where the class's picks start later, one who holds a rune has the tab, as its player and as the GM opens it.
+  it.each(['player', 'gm'] as const)('the first power is a rune: the tab, for the %s', async (as) => {
+    await magicTab({ casting: LATER, book: ['rune-of-the-knot'], as });
+    expect(rowNames()).toEqual(['Rune of the knot, Lesser rune, 1 hour']);
+    expect(screen.queryByText('Nothing ready')).toBeNull();
+  });
+
+  // Purpose: one who holds no rune yet has no tab, so nobody opens a page that says "Nothing ready".
+  it('no rune and no pick yet: no tab', async () => {
+    const user = await sedge({ casting: LATER, book: [] });
+    const sections = await openSections(user);
+    expect(await sections.findByRole('button', { name: /^Player/ })).toBeTruthy();
+    expect(sections.queryByRole('button', { name: /^Magic/ })).toBeNull();
   });
 });
 

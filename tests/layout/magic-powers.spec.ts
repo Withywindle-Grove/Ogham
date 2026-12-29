@@ -14,6 +14,9 @@
 //      works (#2332).
 //   7. A limit in the book's words stands whole in its row, beside a count or alone, and "at will" only where the pack
 //      gives none (#2520).
+//   8. The runes of the class's second list stand under its powers, by level, each with its list's word and neither embers
+//      nor Use; a tap opens one to read (#2521).
+//   9. A pinned rune on the Player tab is a row with its limit's words and no Cast (#2521).
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks (contrast with them) find nothing.
 // Each run saves its picture (`layout-screens/1998-<frame>-<width>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -31,7 +34,7 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 type Scheme = (typeof SCHEMES)[number];
 
-async function openMagic(page: Page, scheme: Scheme, powers: 'frame' | 'messy' | 'lamp' | 'rolled' | 'limits', larger = false) {
+async function openMagic(page: Page, scheme: Scheme, powers: 'frame' | 'messy' | 'lamp' | 'rolled' | 'limits' | 'runes', larger = false) {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=player&magic=1&magicTab=1&embers=none&powers=${powers}`);
@@ -170,6 +173,35 @@ for (const { width, height } of SIZES) {
         for (const line of await allOf(lines, { atLeast: 4 })) expect(await line.evaluate((el) => [el.scrollWidth <= el.clientWidth + 1, el.scrollHeight <= el.clientHeight + 1, getComputedStyle(el).textOverflow]), await line.innerText()).toEqual([true, true, 'clip']);
         await sound(page);
         await save(page, 'limits', scheme);
+      });
+
+      test(`8. the runes under the powers (${width}, ${scheme})`, async ({ page }) => {
+        await openMagic(page, scheme, 'runes');
+        const runes = ['Rune of the knot', 'Rune of salt', 'Rune of the lamp', 'Rune of the tide that comes back to the drowned abbey’s last gate'];
+        await expect(page.locator('.prepared-spell__name')).toHaveText(['Call the eels', 'Read the mud', ...runes]);
+        await pageStands(page, ['Spellcasting'], ['Read the mud', ...runes]);
+        await expect(page.locator('.prepared-spell__line')).toHaveText(['Moss knack, once a day, 1 turn, 60 paces', 'Moss knack, at will, tracks up to a day old', 'Lesser rune, a rope', 'Lesser rune', 'Greater rune, Once a season, 3 turns', 'Mighty rune, 1 hour']);
+        await sound(page);
+        await save(page, 'runes', scheme);
+        await page.getByRole('button', { name: /^Rune of the knot/ }).click();
+        const sheet = page.getByRole('dialog', { name: /^Rune of the knot/ });
+        await expect(sheet.getByText('Draw the knot on a rope')).toBeVisible();
+        await expect(sheet.getByRole('button', { name: /^Use/ })).toHaveCount(0);
+        await waitForSettled(page, 'the rune');
+        await sound(page, '[role="dialog"]');
+        await save(page, 'runes-open', scheme, false);
+      });
+
+      test(`9. a pinned rune is a row to read (${width}, ${scheme})`, async ({ page }) => {
+        await openMagic(page, scheme, 'runes');
+        await openTab(page, 'Player');
+        const row = page.locator('.hand-row').filter({ hasText: 'Rune of the lamp' });
+        await expect(row).toContainText('Once a season');
+        await expect(row.getByRole('button', { name: /^Cast/ })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Cast Call the eels' })).toBeVisible();
+        await waitForSettled(page, 'the Player tab');
+        await sound(page);
+        await save(page, 'runes-pinned', scheme);
       });
     });
   }

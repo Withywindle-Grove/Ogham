@@ -2,7 +2,7 @@
 // rule 2): the Marsh keeper picks from the Moss knacks; the Reed charmer has minor spells only.
 import { describe, expect, it } from 'vitest';
 import { isMinorCaster, isPowersClass } from '../library/minorCaster.ts';
-import { powersGroupOf, powersOf, spentPowers, type PowersFrom } from './powers.ts';
+import { holdsRunes, powersGroupOf, powersOf, spentPowers, type PowersFrom } from './powers.ts';
 
 const known = { listLevel: 1, memorise: 'all', byLevel: [{ level: 2, count: 2 }, { level: 5, count: 3 }] };
 const klass = (casting: Record<string, unknown> = {}, progression: Record<string, unknown>[] = [{ level: 1, spellSlots: [] }]) => ({ id: 'marsh-keeper', spellcasting: { listId: 'moss-knacks', known, ...casting }, progression });
@@ -91,6 +91,47 @@ describe('the powers a character holds', () => {
     const uses = (level: number) => powersOf(from(level), ['heron-stance'])!.limits!.get('heron-stance')?.times ?? null;
     expect(powersOf(from(2), ['heron-stance'])!.book).toEqual([]);
     expect([uses(3), uses(5), uses(6)]).toEqual([1, 1, 3]);
+  });
+});
+
+describe('the runes a character holds, of the class’s second list (#2521)', () => {
+  const RUNES = [
+    ...ALL,
+    entry('spellList', 'eel-runes', 'Eel runes', { levels: [{ level: 3, spells: ['rune-of-tides'] }, { level: 1, spells: ['rune-of-the-knot', 'rune-of-the-lamp', 'read-the-mud', 'heron-stance'] }, { level: 2, spells: ['rune-of-salt'] }] }),
+    entry('spellList', 'reed-charms', 'Reed charms', { levels: [{ level: 1, spells: ['reed-whisper'] }] }),
+    ...['rune-of-the-knot', 'rune-of-the-lamp', 'rune-of-tides', 'reed-whisper'].map((id) => entry('spell', id, id, {})),
+    entry('spell', 'rune-of-salt', 'Rune of salt', { usage: { times: 1, per: 'day', text: 'Once a season.' } }),
+  ];
+  const withRunes = (level = 2, casting: Record<string, unknown> = {}) => from(level, { klass: klass({ runesListId: 'eel-runes', ...casting }), all: RUNES });
+
+  // Purpose: the runes of every level of the list are held, lowest level first whatever the list's order, then in the
+  // book's order; a spell of a third list is not there. A rune has words for its limit, and no count.
+  it('by the list’s level, then in the book’s order', () => {
+    const held = powersOf(withRunes(), ['rune-of-tides', 'reed-whisper', 'rune-of-the-lamp', 'rune-of-salt', 'call-the-eels', 'rune-of-the-knot'])!;
+    expect(held.book).toEqual(['call-the-eels']);
+    expect(held.runes).toEqual([{ level: 1, book: ['rune-of-the-lamp', 'rune-of-the-knot'] }, { level: 2, book: ['rune-of-salt'] }, { level: 3, book: ['rune-of-tides'] }]);
+    expect([...held.limits!.keys()]).toEqual(['call-the-eels']);
+    expect(held.limitWords!.get('rune-of-salt')).toBe('Once a season');
+  });
+
+  // Purpose: a spell on both lists is the class's own power alone, also while its first use is at a later level.
+  it('not one that is on the class’s own list too', () => {
+    const held = powersOf(withRunes(), ['read-the-mud', 'heron-stance'])!;
+    expect([held.book, held.runes]).toEqual([['read-the-mud'], []]);
+  });
+
+  // Purpose: a class without a list of runes, or with one that no pack has, holds none.
+  it('none without the list', () => {
+    for (const runesListId of [undefined, '', 7, 'gone']) expect(powersOf(withRunes(2, { runesListId }), ['rune-of-the-knot'])!.runes, String(runesListId)).toEqual([]);
+  });
+
+  // Purpose: the first power may be a rune, so one who holds a rune has its powers' page before the class's first pick;
+  // one who holds none does not, and the class's `fromLevel` still holds.
+  it('before the first pick, for one who holds a rune alone', () => {
+    expect(powersOf(withRunes(1), ['rune-of-the-knot'])!.runes).toEqual([{ level: 1, book: ['rune-of-the-knot'] }]);
+    expect(powersOf(withRunes(1), ['call-the-eels', 'reed-whisper'])).toBeNull();
+    expect(powersOf(withRunes(1, { fromLevel: 2 }), ['rune-of-the-knot'])).toBeNull();
+    expect([['rune-of-the-knot'], ['read-the-mud'], []].map((book) => holdsRunes(withRunes(1), book))).toEqual([true, false, false]);
   });
 });
 

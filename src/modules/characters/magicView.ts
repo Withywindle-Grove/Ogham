@@ -34,7 +34,7 @@ export interface MagicTabRow {
    * `true`); one cast of three reads filled, filled, hollow. Empty for a spell prepared once: it has no dots (mm-1).
    */
   dots: boolean[];
-  /** The row still offers Cast: a casting is left (mm-1). */
+  /** The row still offers Cast: a casting is left (mm-1); never a rune's (#2521). */
   offersCast: boolean;
   /** No casting is left: the screen crosses it out and says it is cast (mm-1). */
   spent: boolean;
@@ -43,8 +43,11 @@ export interface MagicTabRow {
    * one; the cast passes it on to the database (SB-5). Absent everywhere else.
    */
   usesPerDay?: number;
-  /** A power of a class with no slots (#1998): when its uses come back (null with no count), and its limit in the book's words (#2520). */
-  power?: { per: string | null; words?: string };
+  /**
+   * A power of a class with no slots (#1998): when its uses come back (null with no count), and its limit in the book's
+   * words (#2520). A `rune` (#2521) is one of the class's second list: the app keeps no count of it and offers no Use.
+   */
+  power?: { per: string | null; words?: string; rune?: true };
   /** Memorised its reversed way (MP-2): a row of its own beside the normal way's, cast that way. Absent for the normal way. */
   reversed?: true;
 }
@@ -70,6 +73,8 @@ export interface TabCantrips {
   limits?: ReadonlyMap<string, PowerLimit | null>;
   /** With `limits`: each one's limit in the book's words (#2520); '' where the pack writes none. */
   limitWords?: ReadonlyMap<string, string>;
+  /** With `limits`: the runes held of the class's second list, by list level, lowest first (#2521). */
+  runes?: readonly { level: number; book: readonly string[] }[];
 }
 
 /**
@@ -102,7 +107,7 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
   const spellLevels = [...levels].sort(([a], [b]) => a - b).map(([level, rows]) => ({ level, slots: slots[level - 1] ?? 0, rows }));
   if (!cantrips) return spellLevels;
   // The cantrip group first, before the spell levels (mg-2).
-  const { group, book, limits, limitWords } = cantrips;
+  const { group, book, limits, limitWords, runes = [] } = cantrips;
   if (group.ready === 'prepared') {
     const chosen = spellLevels.find((l) => l.level === group.level);
     // Nothing chosen: no empty group, as a spell level with nothing ready is not shown (MG2).
@@ -112,17 +117,19 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
   // Always ready: each book spell once, Cast offered, never crossed out (mg-10). With uses a day (MG3, 68-A4) a dot a
   // use, counted in the casts under "<level>:<spell>" as a ready spell's are; the last use crosses the row out until
   // the caster's rest clears the casts (SB-4). Without, a count kept for the log is never shown.
+  const wordsOf = (spell: string) => (limitWords?.get(spell) ? { words: limitWords.get(spell)! } : {});
   const rows = [...new Set(book)].map((spell): MagicTabRow => {
     const limit = limits?.get(spell) ?? null;
     const uses = limits ? (limit?.times ?? null) : group.usesPerDay;
-    const words = limitWords?.get(spell);
-    const power = limits ? { power: { per: limit?.per ?? null, ...(words ? { words } : {}) } } : {};
+    const power = limits ? { power: { per: limit?.per ?? null, ...wordsOf(spell) } } : {};
     if (uses === null) return { spell, level: group.level, inPack: inPack(spell), times: 1, cast: 0, left: 1, dots: [], offersCast: true, spent: false, ...power };
     const cast = Math.min(uses, play.spellsCast[castKey(group.level, spell)] ?? 0);
     const left = uses - cast;
     return { spell, level: group.level, inPack: inPack(spell), times: uses, cast, left, dots: Array.from({ length: uses }, (_, i) => i >= left), offersCast: left > 0, spent: left === 0, usesPerDay: uses, ...power };
   });
-  return rows.length > 0 ? [{ level: group.level, slots: group.usesPerDay ?? 0, rows, group: 'always' }, ...spellLevels] : spellLevels; // slots: M4
+  // The runes under the class's own (#2521): to read, with nothing to count and no Use.
+  const runeLevels = runes.map(({ level, book: held }): MagicTabLevel => ({ level, slots: 0, group: 'always', rows: [...new Set(held)].map((spell) => ({ spell, level, inPack: inPack(spell), times: 1, cast: 0, left: 1, dots: [], offersCast: false, spent: false, power: { per: null, ...wordsOf(spell), rune: true as const } })) }));
+  return [...(rows.length > 0 ? [{ level: group.level, slots: group.usesPerDay ?? 0, rows, group: 'always' as const }] : []), ...runeLevels, ...spellLevels]; // slots: M4
 }
 
 // ---------------------------------------------------------------------------------------------------------------
