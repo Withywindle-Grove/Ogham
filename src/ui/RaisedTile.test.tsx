@@ -12,6 +12,7 @@
 //   7. The row is measured again when the fonts arrive, in WebKit too, which fires no `loadingdone`.
 //   8. Beside a portrait the tiles are a named group; a washed tile and a red or gold icon take their tone's class.
 //   9. A word too wide by less than a pixel shrinks the row too, or its last letter falls on a second line.
+//  10. An unavailable tile with a reason keeps its name and its tap, tells a screen reader why, and is never the accent.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RaisedTile, RaisedTiles } from './RaisedTile.tsx';
@@ -71,6 +72,18 @@ describe('the raised tile', () => {
     );
     expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Drizzle', 'Caller: No caller']);
     fireEvent.click(screen.getByRole('button', { name: 'Caller: No caller' }));
+    expect(tapped).toHaveBeenCalledOnce();
+  });
+
+  it('unavailable with a reason: its name stays its word, the reason is its description, it loses the accent, and a tap still runs', () => {
+    const tapped = vi.fn();
+    render(<RaisedTile icon={<svg />} look="accent" word="Drizzle" unavailable="The sky is asleep." onClick={tapped} />);
+    const tile = screen.getByRole('button', { name: 'Drizzle' });
+    expect(tile.getAttribute('aria-disabled')).toBe('true');
+    expect(tile.hasAttribute('disabled')).toBe(false);
+    expect(document.getElementById(tile.getAttribute('aria-describedby')!)?.textContent).toBe('The sky is asleep.');
+    expect(tile.className).not.toContain('raised-tile--accent');
+    fireEvent.click(tile);
     expect(tapped).toHaveBeenCalledOnce();
   });
 

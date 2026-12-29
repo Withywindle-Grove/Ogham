@@ -134,8 +134,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       });
 
       // Purpose (#2424): at noon, with a caster, the sleep ends at 21:00. The line stands inside the sheet over the
-      // button, its words bold, − and + 44 px or more; at an hour of rest − says why; the tile names the hour; and Next
-      // turn, held while the party sleeps, says the hour too.
+      // button, its words bold, − and + 44 px or more; at an hour of rest − says why; the tile names the hour; and
+      // Next turn and Set place, which wait for the night, look inactive, say nothing by themselves, and answer a tap.
       test('the GM sets the hour a sleep ends', async ({ page }) => {
         await open(page, 'gm', 'noon');
         const sheet = await startNight(page);
@@ -165,8 +165,18 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await tile.scrollIntoViewIfNeeded();
         await checked(page, `2424-notice-${at}`);
         await page.getByRole('button', { name: 'Move on', exact: true }).click();
-        await page.getByRole('group', { name: 'Move on' }).getByRole('button', { name: 'Next turn' }).click();
-        await expect(page.getByText('The party rests until 21:00. End the night, or put it away.')).toBeVisible();
+        const moves = page.getByRole('group', { name: 'Move on' });
+        const inactive = [moves.getByRole('button', { name: 'Next turn' }), moves.getByRole('button', { name: 'Set place' })];
+        for (const one of inactive) {
+          await expect(one).toHaveAttribute('aria-disabled', 'true');
+          await expect(one).toHaveAccessibleDescription('End the night first.');
+          await expect(one).toHaveCSS('box-shadow', 'none');
+        }
+        await expect(page.locator('.button-tip')).toHaveCount(0);
+        await checked(page, `2424-inactive-${at}`);
+        // Playwright waits for `aria-disabled` to go before a click; a finger does not.
+        await inactive[0]!.click({ force: true });
+        await expect(page.getByText('End the night first.').filter({ visible: true })).toHaveCount(1);
         await checked(page, `2424-held-${at}`);
       });
 
@@ -181,7 +191,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
         await expect(page.getByRole('group', { name: 'Group 2 rests until 05:00' })).toBeVisible();
         await page.getByRole('button', { name: 'Change groups' }).click();
-        await expect(page.getByText('The party rests until 05:00. End the night, or put it away.')).toBeVisible();
+        await expect(page.getByText('End the night first.').filter({ visible: true })).toHaveCount(1);
         await checked(page, `2424-change-groups-${at}`);
         await page.keyboard.press('Escape');
         await groups.getByRole('button', { name: /Group 1/ }).click();

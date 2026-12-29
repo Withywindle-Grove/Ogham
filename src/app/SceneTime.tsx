@@ -1166,7 +1166,7 @@ export function SceneTime({
   };
   const sleepingAs = (g: { number: number }): Sleeping => ({ name: groupName(g.number), until: nightUntil(g.number) });
   const heldByNight = (): boolean => {
-    if (nightHere) refusal.refuse(NIGHT_WORDS.open(nightUntil(nightGroup)));
+    if (nightHere) refusal.refuse(NIGHT_WORDS.open);
     return nightHere !== undefined;
   };
   /** The end of the expedition is every group's: a night open on another page holds it too, or that group gets no morning. */
@@ -1843,7 +1843,7 @@ export function SceneTime({
    * the app fills in; the clock stays. The camp has a night of its own, so with one open for the group this explains that.
    */
   async function startTheNight(group: number, endsAt = nightEnd(now, units, studyMinutes(setting, restFacts(group).group))) {
-    if (nights.has(group)) return refusal.refuse(NIGHT_WORDS.open(nightUntil(group)));
+    if (nights.has(group)) return refusal.refuse(NIGHT_WORDS.open);
     if ((openCamps ?? []).some((c) => c.camp.group === group)) return refusal.refuse(NIGHT_WORDS.camp.title, NIGHT_WORDS.camp.why);
     const started = await act(startNight, { campaignId: campaign.id, group, endsAt }, (message) => (message === NIGHT_REFUSALS.again ? NIGHT_WORDS.already : message));
     if (started) putNight(group, started);
@@ -2317,7 +2317,7 @@ export function SceneTime({
     let made = false;
     for (const g of groupsInPlay.filter((each) => !asleep.has(each.number))) {
       // Another device may have begun this group's night a moment ago: on another group's page the refusal names it.
-      const named = (message: string) => (message !== NIGHT_REFUSALS.camp ? message : g.number === nightGroup ? NIGHT_WORDS.open(null) : NIGHT_WORDS.others([{ name: groupName(g.number), until: null }]));
+      const named = (message: string) => (message !== NIGHT_REFUSALS.camp ? message : g.number === nightGroup ? NIGHT_WORDS.open : NIGHT_WORDS.others([{ name: groupName(g.number), until: null }]));
       if (await actOn(openCamp, { target: { campaignId: campaign.id, group: g.number, mine: false }, day, quick, fire }, named)) made = true;
     }
     // Said once the camps are sent: Make camp's own sheet has closed by then, so the reason does not go with it.
@@ -3117,7 +3117,7 @@ export function SceneTime({
           checks: checksDue,
           session: sessionNow === 'running' ? null : sessionNow === 'none' ? 'start' : 'resume',
           encounter: encounterNow(),
-          nights: expedition ? [...nights.values()].map((n) => ({ group: n.group, until: untilWords(n.endsAt, units) })) : [],
+          nights: expedition ? [...nights.keys()] : [],
         }}
       />
       {stripRow}

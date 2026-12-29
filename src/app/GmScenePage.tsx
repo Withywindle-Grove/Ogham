@@ -171,6 +171,8 @@ export interface GmBottomTilesProps {
   /** The step's words ("Next turn"); null where Move on has Travel alone behind it, which its tap then opens. */
   step: string | null;
   onStep: (tile: Element) => void;
+  /** Why neither the step nor the way on can run now (the group's night, #2424): both look inactive, and a tap says it. */
+  held?: string | undefined;
   /** "Travel"; "Set place" while the party is at no place yet. */
   travel: string;
   onTravel: () => void;
@@ -180,7 +182,7 @@ export interface GmBottomTilesProps {
  * Rules, Move on. While no session runs Move on is Resume (97-G40; Start before the first one), one tap. Each shows its small tiles under the row (97-G67, 97-G25), one row at a time; a second tap hides them.
  * The step leaves them open, for the next one. Rules' three places: one kept for later, Region, Adventure (pts-4).
  */
-export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, step, onStep, travel, onTravel }: GmBottomTilesProps) {
+export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, step, onStep, held, travel, onTravel }: GmBottomTilesProps) {
   const [open, setOpen] = useState<'rules' | 'move' | null>(null);
   const [reading, setReading] = useState(false);
   const session = useGmScenePage()?.now?.session ?? null;
@@ -210,8 +212,8 @@ export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, s
       )}
       {open === 'move' && step !== null && !session && (
         <RaisedTiles columns={2} label="Move on">
-          <RaisedTile icon={small('hourglass')} word={step} onClick={(event) => onStep(event.currentTarget)} />
-          <RaisedTile icon={small('leather-boot')} word={travel} onClick={() => shut(onTravel)} />
+          <RaisedTile icon={small('hourglass')} word={step} unavailable={held ?? false} onClick={(event) => onStep(event.currentTarget)} />
+          <RaisedTile icon={small('leather-boot')} word={travel} unavailable={held ?? false} onClick={() => shut(onTravel)} />
         </RaisedTiles>
       )}
       {reading && <CampaignRuleReader db={db} userId={user.id} campaignId={campaignId} gm party={party} onClose={() => setReading(false)} />}

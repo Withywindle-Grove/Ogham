@@ -445,12 +445,12 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // With no units read, a way's time can't be said: it says so, never a tap with no answer.
   const openTravel = () => (units ? setMoveOpen(true) : blocked.explain("The campaign's rules can't be read just now. Try again in a moment.", ''));
   const strip = useGmScenePage()?.now ?? null;
-  const night = strip?.nights.find((n) => n.group === group);
-  const travelOn = () => (night ? blocked.explain(NIGHT_WORDS.open(night.until), '') : coming ? stillSaving() : between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : place?.pack ? openTravel() : setElsewhere(true));
+  const night = strip?.nights.includes(group) === true;
+  const travelOn = () => (night ? blocked.explain(NIGHT_WORDS.open, '') : coming ? stillSaving() : between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : place?.pack ? openTravel() : setElsewhere(true));
   /** A way with no time (SB10), from Travel or from the caller's ask (`ask`, #2288): the lock first, then the party is there. */
   const moveNoTime = async (to: MoveRequest['to'], openLock: () => Promise<boolean>, ask: string | null = null): Promise<boolean> => {
     if (night) {
-      blocked.explain(NIGHT_WORDS.open(night.until), '');
+      blocked.explain(NIGHT_WORDS.open, '');
       return false;
     }
     if (coming) {
@@ -705,6 +705,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       accent={moveOnAccent}
       step={between ? null : (strip?.step ?? null)}
       onStep={(tile) => nextTurn({ currentTarget: tile })}
+      held={night ? NIGHT_WORDS.open : undefined}
       travel={place ? 'Travel' : 'Set place'}
       onTravel={travelOn}
     />
@@ -765,7 +766,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {meeting.sheet}
       {editSheet}
       {/* What the players suggest (SB16, #1690): a line of the GM's notices. */}
-      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night !== undefined} onTravel={travelOn} onRest={(length) => sceneMover()?.rest(group, length)} />}
+      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={travelOn} onRest={(length) => sceneMover()?.rest(group, length)} />}
       {/* The caller's ask (sl-1, #911; 81-3 C): an item of Notices, Move making the GM's move as built. */}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} onNoTime={moveNoTime} />
       <ExploringOffer now={coming || (!between && way === undefined) ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), groupLabel, expeditionId, settlement: atSettlement }} />
@@ -814,6 +815,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           party={callerNow.people}
           keyOf={keyOf}
           {...(strip?.step ? { nextLabel: strip.step } : {})}
+          nextHeld={night ? NIGHT_WORDS.open : undefined}
           onNextTurn={(button) => nextTurn({ currentTarget: button })}
           onClose={() => setBigOpen(false)}
           onChanged={changed}

@@ -29,7 +29,7 @@ const rests = (groups: readonly Sleeping[]): string => {
 
 /** A night's rest (SB26, #1805; the hour, #2424). `open`: why a tap that would move a sleeping group does nothing. */
 export const NIGHT_WORDS = {
-  open: (until: string | null) => `${rests([{ name: 'The party', until }])}. End the night, or put it away.`,
+  open: 'End the night first.',
   /** End expedition, tapped on an awake group's page while others sleep. */
   others: (groups: readonly Sleeping[]) => `${rests(groups)}. End the night there first, or put it away.`,
   camp: { title: 'Sleep', why: 'The party has made camp. The camp’s own night gives the morning.' },
