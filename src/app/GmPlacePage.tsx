@@ -815,6 +815,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           party={callerNow.people}
           keyOf={keyOf}
           {...(strip?.step ? { nextLabel: strip.step } : {})}
+          nextHeld={night ? NIGHT_WORDS.open : undefined}
           onNextTurn={(button) => nextTurn({ currentTarget: button })}
           onClose={() => setBigOpen(false)}
           onChanged={changed}
