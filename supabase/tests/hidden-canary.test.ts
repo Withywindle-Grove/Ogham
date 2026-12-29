@@ -89,6 +89,9 @@
 //      excuses too much, would pass S1. Each sequence of its own (#1631) ran to its end, and the GM's sweep finds what it
 //      holds. Each secret of the Scene (#1959) is found by the GM's sweep in the read its row names, and by each player
 //      its row names in the read that must tell it; and each sweep on the way reads a shown row.
+//   S4 A player whom the GM has removed (#2453) gets from each of those reads what an outsider gets, and no direct write
+//      and no other function they may call changes a row of the campaign. The tables and functions come from the
+//      database's own lists, and the player reads them before the removal.
 //
 // The sequences of their own (#1631), one each, not an order of steps, and never told:
 //   homebrew   a homebrew item masked only by `startsUnidentified`, saved, changed and deleted (#1584);
@@ -125,8 +128,10 @@
 // 40 status orders, 135 s (76726f0e, 21 Dec 2026: 81 s of steps, 43 s of the players' sweep, the rest the GM's).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
+import { removePlayer } from '../../src/core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { taggedDb } from '../../src/core/eventTags.ts';
 import { addNote } from '../../src/core/notes.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { latestChange, undoChange } from '../../src/core/undo.ts';
@@ -1503,4 +1508,82 @@ describe('the hidden-values canary (#1496)', () => {
       expect([...outcome!.told].sort(), `${kind} ${order}`).toEqual([...told].sort());
     }
   });
+
+  // Last: it removes player A from the campaign that all the tests above read.
+  it('S4: a player the GM has removed reads and changes nothing of this campaign, on the same sign-in', async () => {
+    const campaign = world.campaignId;
+    const rowsRead = async (person: Person) =>
+      new Map((await inTurn(readables.map(({ table, columns }) => async () => {
+        const { data, error } = await person.db.from(table).select(columns.map((c) => `"${c}"`).join(',')).limit(1000);
+        return [table, error ? [] : (data as unknown as Record<string, unknown>[])] as const;
+      }), 8)).filter(([, rows]) => rows.length > 0));
+    /** What each read function answers, asked by both of the same things: Player A's character, Player A. */
+    const answers = async (person: Person) =>
+      new Map(await inTurn(reads.filter(sweepable).map((read) => async () => {
+        const args = Object.fromEntries(read.args.slice(0, read.required).map((a) => [a.name!, READ_ARGS[a.name!]!(world.playerA)]));
+        const said: string[] = [];
+        for (const more of ASKED_AGAIN[read.name]?.() ?? ('grid' in args ? levels() : [{}])) {
+          const { data, error } = await person.db.rpc(read.name, { ...args, ...more });
+          said.push(error ? `refused ${error.code}` : JSON.stringify(data));
+        }
+        return [read.name, said.join('\n')] as const;
+      }), 8));
+
+    // An outsider is the measure: what anyone signed in may read, and no more.
+    const outside = { rows: await rowsRead(world.outsider), said: await answers(world.outsider) };
+    const before = { rows: await rowsRead(world.playerA), said: await answers(world.playerA) };
+    const more = (said: Map<string, string>) => [...said].filter(([name, text]) => text !== outside.said.get(name)).map(([name]) => name);
+    // Before, the player reads: else the reads after it would prove nothing.
+    expect([...before.rows.keys()].filter((table) => !outside.rows.has(table)).length).toBeGreaterThan(30);
+    expect(more(before.said).length).toBeGreaterThan(20);
+    expect(more(before.said)).toEqual(expect.arrayContaining(PLAYERS_SCENE_READS));
+
+    /** The campaign's files that the player can open, in every bucket (the rules of the files are not a table's). */
+    const files = query<{ bucket_id: string; name: string }>(`select bucket_id, name from storage.objects where split_part(name, '/', 1) = '${campaign}'`);
+    const opens = async () => (await inTurn(files.map(({ bucket_id, name }) => async () => ((await world.playerA.db.storage.from(bucket_id).createSignedUrl(name, 60)).error ? [] : [name])), 8)).flat();
+    expect((await opens()).length).toBeGreaterThan(0);
+
+    const removed = await as(world.gm, removePlayer, { campaignId: campaign, userId: world.playerA.id, closeLinks: true }, crypto.randomUUID());
+    expect(removed).toMatchObject({ ok: true });
+
+    const after = { rows: await rowsRead(world.playerA), said: await answers(world.playerA) };
+    expect(more(after.said)).toEqual([]);
+    expect(await opens()).toEqual([]);
+    // The lists of the app itself, the person's own profile and their own tick (three numbers; Francis, 6 Dec 2026).
+    const own: Record<string, (row: Record<string, unknown>) => boolean> = {
+      profiles: (row) => row.id === world.playerA.id,
+      campaign_ticks: (row) => row.user_id === world.playerA.id,
+    };
+    const left = [...after.rows].filter(([table, rows]) => (own[table] ? !rows.every(own[table]) : JSON.stringify(rows) !== JSON.stringify(outside.rows.get(table)))).map(([table]) => table);
+    expect(left).toEqual([]);
+
+    // And they change nothing: no row of any table that names the campaign, and no function they may call.
+    const kept = query<{ table_name: string }>(
+      `select c.table_name from information_schema.columns c join information_schema.tables t using (table_schema, table_name)
+       where c.table_schema = 'public' and c.column_name = 'campaign_id' and t.table_type = 'BASE TABLE' and c.table_name <> 'campaign_ticks' order by 1`,
+    ).map((r) => r.table_name);
+    const print = () => query<{ name: string; rows: string }>(kept.map((t) => `select '${t}' as name, count(*) || ' ' || coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text))), '') as rows from public."${t}" x where campaign_id = '${campaign}'`).join(' union all '));
+    const stood = print();
+    expect(stood.filter(({ rows }) => !rows.startsWith('0 ')).length).toBeGreaterThan(40);
+    await inTurn(kept.map((table) => async () => {
+      await world.playerA.db.from(table).update({ campaign_id: campaign }).eq('campaign_id', campaign);
+      await world.playerA.db.from(table).delete().eq('campaign_id', campaign);
+      await world.playerA.db.from(table).insert({ campaign_id: campaign });
+    }), 8);
+    const calls = query<{ name: string; args: { name: string; type: string }[] | string }>(
+      `select p.proname as name, (select coalesce(json_agg(json_build_object('name', p.proargnames[i], 'type', format_type(p.proargtypes[i - 1], null)) order by i), '[]'::json)
+         from generate_series(1, p.pronargs) i) as args
+       from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.provolatile = 'v' and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+         and p.proname not in ('create_campaign', 'import_pack', 'redeem_invite', 'peek_invite') order by 1`,
+    ).map((c) => ({ name: c.name, args: (typeof c.args === 'string' ? JSON.parse(c.args) : c.args) as { name: string; type: string }[] }));
+    expect(calls.length).toBeGreaterThan(150);
+    const filled = ({ name, type }: { name: string; type: string }): unknown => {
+      if (name in READ_ARGS) return READ_ARGS[name]!(world.playerA);
+      const one = type.startsWith('uuid') ? world.wrenId : /^(integer|bigint|smallint|numeric)/.test(type) ? 1 : type.startsWith('boolean') ? true : type.startsWith('json') ? {} : type.startsWith('text') ? 'describe' : null;
+      return type.endsWith('[]') ? [one] : one;
+    };
+    await inTurn(calls.map(({ name, args }) => async () => void (await (taggedDb(asDb(world.playerA), { type: name, level: 'simple' }) as unknown as Person['db']).rpc(name,Object.fromEntries(args.map((a) => [a.name, filled(a)]))))), 8);
+    const now = new Map(print().map(({ name, rows }) => [name, rows]));
+    expect(stood.filter(({ name, rows }) => now.get(name) !== rows).map(({ name }) => name)).toEqual([]);
+  }, 300_000);
 });
