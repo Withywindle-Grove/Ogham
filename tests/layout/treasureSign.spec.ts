@@ -1,92 +1,84 @@
-// The sign on a row that gives treasure (#2383; approved by Francis, 28 Dec 2026), in a real browser on the layout page's
-// invented loft (`&bookRows=treasure`) and in the gallery. In plain words:
-//   * the outline is one hair line on all four sides, 6 px above and below the words and 8 px at their sides, never round
-//     the eye, and no other row's; on a box it is the box's own line;
-//   * the open hand stands after the last word, 24 px, and the row's own tap still lies over the whole row;
-//   * a row with the sign stands 12 px from its neighbours, and two outlines never touch;
-//   * no word moves when the sign comes: the hand's room is kept while what went is read;
+// The sign on a row that gives treasure (#2383; Francis, 29 Dec 2026: the open hand alone, with no line round the row), in a
+// real browser on the layout page's invented loft (`&bookRows=treasure`) and in the gallery. In plain words:
+//   * the open hand stands after the last word of every row, list and box that gives, 24 px, and the row's own tap still
+//     lies over the whole row;
+//   * no line stands round a row; a box that gives has the same plain edge as any other box;
+//   * a row that gives stands as far from its neighbours as any other row;
+//   * no word moves when the hand comes: its room is kept while what went is read;
 //   * nothing is cut, nothing scrolls sideways, and axe finds no serious problem.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
 
-async function openLoft(page: Page) {
-  await page.goto('/layout.html?as=gm&session=running&placePage=spot&map=added&party=six&caller=1&check=none&coin=1&bookRows=treasure');
+async function openLoft(page: Page, words = 'treasure') {
+  await page.goto(`/layout.html?as=gm&session=running&placePage=spot&map=added&party=six&caller=1&check=none&coin=1&bookRows=${words}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.locator('.book-rows__row--gives')).toHaveCount(6);
+  await expect(page.locator('.book-rows .eye-toggle').first()).toBeVisible();
   await expect(page.locator('section.marching .party-circle').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Each outline as drawn: the box of the line, its widths, and the words it goes round. */
-const outlines = (page: Page) =>
-  page.locator('.book-rows__row--gives:not(.book-rows__box)').evaluateAll((rows) =>
-    rows.map((row) => {
-      const words = row.querySelector('.book-rows__words')!;
-      const line = getComputedStyle(words, '::before');
-      const at = words.getBoundingClientRect();
-      const px = (value: string) => parseFloat(value);
-      const list = row.classList.contains('book-rows__row--gives-list');
-      const eye = row.querySelector('.eye-toggle')?.getBoundingClientRect();
-      return {
-        out: { top: -px(line.top), bottom: -px(line.bottom), right: -px(line.right), left: list ? 8 : -px(line.left) },
-        widths: [line.borderTopWidth, line.borderRightWidth, line.borderBottomWidth, line.borderLeftWidth],
-        top: at.top + px(line.top),
-        bottom: at.bottom - px(line.bottom),
-        clearOfEye: !eye || at.right - px(line.right) <= eye.left,
-      };
-    }),
-  );
-
 for (const width of [1180, 375] as const) {
   for (const scheme of ['light', 'dark'] as const) {
-    for (const deviceScaleFactor of [1, 2] as const) {
-      test.describe(`the sign of a row that gives (${width} px, ${scheme}, ${deviceScaleFactor}x)`, () => {
-        test.use({ viewport: { width, height: 820 }, colorScheme: scheme, reducedMotion: 'reduce', deviceScaleFactor });
+    test.describe(`the sign of a row that gives (${width} px, ${scheme})`, () => {
+      test.use({ viewport: { width, height: 820 }, colorScheme: scheme, reducedMotion: 'reduce', deviceScaleFactor: 2 });
 
-        // Purpose: the outline is even on all four sides, clear of the eye and of the next outline; the hand follows the
-        // last word at its size; the row's tap covers its words; nothing is cut.
-        test('is even, clear of the eye, and ends in the open hand', async ({ page }) => {
-          await openLoft(page);
-          const drawn = await outlines(page);
-          expect(drawn).toHaveLength(4);
-          for (const one of drawn) {
-            expect(one.out).toEqual({ top: 6, bottom: 6, right: 8, left: 8 });
-            expect(new Set(one.widths)).toEqual(new Set(['1px']));
-            expect(one.clearOfEye).toBe(true);
-          }
-          for (const [at, one] of drawn.entries()) if (at > 0) expect(one.top - drawn[at - 1]!.bottom).toBeGreaterThanOrEqual(4);
-          const hands = await page.locator('.book-rows__hand > .icon').evaluateAll((all) => all.map((hand) => [hand.getBoundingClientRect().width, hand.getBoundingClientRect().height]));
-          expect(hands).toEqual(Array(6).fill([24, 24]));
-          await page.locator('.book-rows').scrollIntoViewIfNeeded();
-          await waitForSettled(page, `treasure-sign-${width}-${scheme}`);
-          await page.locator('section.place-page__card').first().screenshot({ path: `test-results/layout-screens/treasure-sign-${width}-${scheme}-${deviceScaleFactor}x.png` });
-          expect(await layoutProblems(page)).toEqual([]);
-          expect(await accessibilityProblems(page)).toEqual([]);
-        });
+      // Purpose: every row and box whose tap opens treasure ends in the hand, at its size; no line is drawn round any
+      // row's words; nothing is cut.
+      test('is the open hand after the last word, with no line round the row', async ({ page }) => {
+        await openLoft(page);
+        const hands = page.locator('.book-rows__hand:not(.book-rows__hand--unread) > .icon');
+        await expect(hands).toHaveCount(6);
+        expect(await hands.evaluateAll((all) => all.map((hand) => [hand.getBoundingClientRect().width, hand.getBoundingClientRect().height]))).toEqual(Array(6).fill([24, 24]));
+        const rows = await page.locator('.book-rows__row').evaluateAll((all) =>
+          all.map((row) => ({ taps: !!row.querySelector('.book-rows__tap'), hand: !!row.querySelector('.book-rows__hand'), drawn: getComputedStyle(row.querySelector('.book-rows__words')!, '::before').content })),
+        );
+        expect(rows.filter((row) => row.taps)).toHaveLength(6);
+        for (const row of rows) expect(row).toEqual({ taps: row.taps, hand: row.taps, drawn: 'none' });
+        await page.locator('.book-rows').scrollIntoViewIfNeeded();
+        await waitForSettled(page, `treasure-sign-${width}-${scheme}`);
+        await page.locator('section.place-page__card').first().screenshot({ path: `test-results/layout-screens/treasure-sign-${width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
       });
-    }
+    });
   }
 }
 
-// Purpose: the row's plain neighbour has no outline and stands 12 px away, and a tap on the sign opens the treasure.
-test('the sign is the row’s own tap, and the plain row keeps its distance', async ({ page }) => {
+// Purpose: a box that gives has the edge and the ground of a box that opens a rule, so nothing but the hand marks it.
+test('a box that gives looks like any other box', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const look = (words: string) =>
+    page
+      .locator('.book-rows__box')
+      .filter({ hasText: words })
+      .evaluate((el) => {
+        const { borderTopColor, borderTopWidth, backgroundColor, backgroundImage } = getComputedStyle(el);
+        return { borderTopColor, borderTopWidth, backgroundColor, backgroundImage };
+      });
+  await openLoft(page);
+  const gives = await look('Net locker');
+  await openLoft(page, '1');
+  expect(gives).toEqual(await look('Slick planks'));
+});
+
+// Purpose: every row, giving or not, stands 12 px from the next (4 px from the list under it), and a tap on the hand
+// opens the treasure.
+test('the hand is the row’s own tap, and no row takes more room', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await openLoft(page);
-  // A row is as high as its eye's tap, 44 px, where its words are one line.
-  const row = async (words: string) => (await page.locator('.book-rows__row').filter({ hasText: words }).boundingBox())!;
-  const [bed, under, window] = [await row('Straw and a wool blanket'), await row('40 herons'), await row('Looks down')];
-  expect([under.y - bed.y - bed.height, window.y - under.y - under.height].map(Math.round)).toEqual([12, 12]);
-  await expect(page.locator('.book-rows__row').filter({ hasText: 'Straw and a wool blanket' })).not.toHaveClass(/--gives/);
+  await expect(page.locator('.book-rows__hand--unread')).toHaveCount(0);
+  const gaps = await page.locator('.book-rows__row').evaluateAll((all) => all.slice(1).map((row, at) => Math.round(row.getBoundingClientRect().top - all[at]!.getBoundingClientRect().bottom)));
+  expect(gaps).toEqual([12, 12, 12, 4, 12, 12, 12, 12]);
   const hand = (await page.locator('.book-rows__hand').first().boundingBox())!;
   await page.mouse.click(hand.x + hand.width / 2, hand.y + hand.height / 2);
   await expect(page.getByRole('dialog', { name: 'Treasure here' })).toBeVisible();
 });
 
-// Purpose: the gallery draws the same rows with the sign and with what went still unread: every row stands at the same
-// place in both, so no word moves under a finger when the sign comes.
+// Purpose: the gallery draws the same rows with the hand and with what went still unread: every row stands at the same
+// place in both, so no word moves under a finger when the hand comes.
 for (const width of [1180, 375] as const) {
-  test(`no word moves when the sign comes (${width} px)`, async ({ page }) => {
+  test(`no word moves when the hand comes (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 820 });
     await page.goto('/gallery.html?theme=light');
     await page.evaluate(() => document.fonts.ready);
