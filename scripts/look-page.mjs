@@ -16,6 +16,7 @@ export const LOOK_PAGE = 'docs/design/look.md';
  */
 export function git(args, cwd, timeout = 20_000) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !REPOSITORY_VARIABLES.includes(name)));
+  env.GIT_TERMINAL_PROMPT = '0'; // A missing sign-in must fail, not wait for a password.
   return execFileSync('git', args, { cwd, env, encoding: 'utf8', timeout, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
@@ -62,24 +63,33 @@ export function lookPageProblems(page) {
   return problems;
 }
 
-/** How often a session's record says its history was replaced by a summary: the page went with it. */
-export function compactions(record) {
-  return record.split('\n').filter((line) => {
-    if (!line.includes('compact_boundary')) return false;
+/**
+ * Which summary last replaced a session's history (the page went with it), or '' when this part of its record names none.
+ * `record` is the end of the record: a summary is there when the next message comes.
+ */
+export function lastSummary(record) {
+  for (const line of record.split('\n').reverse()) {
+    if (!line.includes('compact_boundary')) continue;
     try {
-      return JSON.parse(line).subtype === 'compact_boundary';
+      const entry = JSON.parse(line);
+      if (entry.subtype === 'compact_boundary') return String(entry.uuid ?? entry.timestamp ?? 'summary');
     } catch {
-      return false;
+      // A line cut in half, or one that only speaks of a summary.
     }
-  }).length;
+  }
+  return '';
 }
+
+/** How long a session with no record to read keeps the page, in ms: three hours. */
+export const AGAIN_AFTER = 3 * 60 * 60 * 1000;
 
 /**
  * The page as a session should read it now, or '' when the session has it already. A session gets it with its first
- * message, again after a summary replaced its history, and again when the page changed. `cwd` is the Ogham checkout;
- * `notes` is where the last page given to each session is noted down.
+ * message, again after a summary replaced its history, and again when the page changed. A cloud session keeps no record
+ * on its machine (`record` is null; seen 29 Dec 2026), so a summary cannot be seen there: it gets the page again after
+ * `AGAIN_AFTER`. `cwd` is the Ogham checkout; `notes` is where the last page given to each session is noted down.
  */
-export function pageForSession({ session, record, cwd, notes = join(tmpdir(), 'ogham-look') }) {
+export function pageForSession({ session, record, cwd, notes = join(tmpdir(), 'ogham-look'), time = Date.now() }) {
   if (!/^[\w-]+$/.test(session ?? '')) return '';
   const note = join(notes, session);
   let given = '';
@@ -96,8 +106,13 @@ export function pageForSession({ session, record, cwd, notes = join(tmpdir(), 'o
     }
   }
   const page = lookPage(cwd, 2_000);
-  const now = `${createHash('sha256').update(page).digest('hex')} ${compactions(record)}`;
-  if (now === given) return '';
-  writeFileSync(note, now);
+  // A summary that has moved out of the end of the record is the one noted down already.
+  const [givenPage, givenSummary, givenAt] = given.split(' ');
+  const summary = lastSummary(record ?? '') || (givenSummary ?? '');
+  const hash = createHash('sha256').update(page).digest('hex');
+  // A note with no time, from before there was one, counts as old.
+  const old = record === null && !(time - Number(givenAt) <= AGAIN_AFTER);
+  if (hash === givenPage && summary === givenSummary && !old) return '';
+  writeFileSync(note, `${hash} ${summary} ${time}`);
   return `The app's look, from ${LOOK_PAGE} on main. It holds for every screen you draw, build or check; other work can pass it by.\n\n${page}`;
 }
