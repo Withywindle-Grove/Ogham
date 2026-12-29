@@ -32,7 +32,7 @@ import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupVisits } from './fakeDb/groupRecord.ts';
 import { oldPieces, visitReads } from './fakeDb/oldPieces.ts';
 import { placeReads, toldPieceKind } from './fakeDb/placeReads.ts';
-import { groupNightRpcs, isNightResult, nightUndoRefusal } from './fakeDb/groupNights.ts';
+import { groupNightRpcs, isNightResult, nightUndoRefusal, riskStands } from './fakeDb/groupNights.ts';
 import { harmSteps, ruleHitRpcs } from './fakeDb/ruleHits.ts';
 import { TRAP_TABLES, trapRpcs, trapStatesPart, trapUndoRefusal } from './fakeDb/traps.ts';
 import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
@@ -111,6 +111,7 @@ export interface FakeWorld {
     | 'patron_standings'
     | 'spell_books'
     | 'spell_failures'
+    | 'spell_risks'
     | 'company_invitations'
     | 'campaign_clocks'
     | 'sessions'
@@ -285,6 +286,8 @@ export function createFakeDb(): FakeWorld {
     // MGT2 (#996; …_mgt2_996_spell_books.sql): a character's spell books, and the spells it failed to learn.
     spell_books: [],
     spell_failures: [],
+    // Why a caster's spells may fail (#2426; …_scene_2426_spell_risk.sql).
+    spell_risks: [],
     company_invitations: [],
     // The clock, sessions and expeditions (M5 step 5).
     campaign_clocks: [],
@@ -695,7 +698,7 @@ export function createFakeDb(): FakeWorld {
             : 'gm'
         : // Like the database (MP-1): a patron standing's lines are its character's player's and the GM's. So are a spell
           // book's and a failed spell's (#996, private.log_audience_spell_books and log_audience_spell_failures).
-          table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures'
+          table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'spell_risks'
           ? markOwner(row)
             ? 'owner'
             : 'gm'
@@ -820,7 +823,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'spell_risks' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: suggestionLine ? suggestionLine.group : groupLine ? Number(row.group_number) : null,
@@ -1725,6 +1728,7 @@ export function createFakeDb(): FakeWorld {
   type Tag = ReturnType<typeof readTag>;
   const changeRow = (
     table:
+      | 'spell_risks'
       | 'campaign_clocks'
       | 'patron_standings'
       | 'sessions'
@@ -9429,7 +9433,7 @@ class Query implements PromiseLike<Result> {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     // Like the database (#996): the books and the failed spells are written by the database's functions alone.
-    if ((this.table === 'spell_books' || this.table === 'spell_failures') && (this.inserted || this.patch || this.deleting)) {
+    if ((this.table === 'spell_books' || this.table === 'spell_failures' || this.table === 'spell_risks') && (this.inserted || this.patch || this.deleting)) {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     if (this.inserted && this.duplicate) {
@@ -9602,6 +9606,7 @@ class Query implements PromiseLike<Result> {
     }
     // Like the access rules (#996; hard rule 5): the GM and the character's player, and never a row marked undone.
     if (this.table === 'spell_books' || this.table === 'spell_failures') rows = rows.filter((row) => bookRowReadable(this.tables, row, this.me()));
+    if (this.table === 'spell_risks') rows = rows.filter((row) => bookRowReadable(this.tables, row, this.me()) && riskStands(this.tables, row));
     // Like the access rule (LU7b; hard rule 5): the mentors are the GM's; a member reads those shown through shown_mentors.
     if (this.table === 'mentors') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'party_xp_counts') rows = rows.filter((row) => this.isMember(row.campaign_id));
@@ -9847,6 +9852,7 @@ class Query implements PromiseLike<Result> {
       // Like the database: its books and failed spells go with it.
       this.tables.spell_books = this.tables.spell_books.filter((row) => !gone.has(row.actor_id));
       this.tables.spell_failures = this.tables.spell_failures.filter((row) => !gone.has(row.actor_id));
+      this.tables.spell_risks = this.tables.spell_risks.filter((row) => !gone.has(row.actor_id));
       for (const member of this.tables.members) if (gone.has(member.active_actor_id)) member.active_actor_id = null;
       return { data: rows.map((row) => ({ ...row })), error: null };
     }
@@ -10067,7 +10073,7 @@ const LOGGED = [
   // LU12a (#1329), LU12b (#834): the level-up record, so level.confirm's Undo marks it undone here too.
   'level_ups',
   'patron_standings',
-  'spell_books', 'spell_failures',
+  'spell_books', 'spell_failures', 'spell_risks',
 ] as const;
 
 type EventLog = (

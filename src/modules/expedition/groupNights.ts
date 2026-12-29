@@ -14,6 +14,7 @@ import { statusRowName, type LogEntry, type LogSentence, type LogWords } from '.
 import { groupName } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { SpellsBack } from '../characters/nightRest.ts';
+import type { SpellRisk } from './modes.ts';
 import { afterMove, readyDays, toClock, type Clock, type StepExtras } from './play.ts';
 import { ranOutWords } from './ranOutLog.ts';
 import type { NextDue, RestApply } from './restFlow.ts';
@@ -46,6 +47,8 @@ export interface NightResult {
   stays?: readonly string[];
   /** A bad sleeper's bonus hit points "until rest" stay. */
   bonusStays?: true;
+  /** Why this caster's spells may fail until the next good night (#2426). Left out: they may not, after a good night. */
+  spellRisk?: SpellRisk;
 }
 
 /**
@@ -177,7 +180,7 @@ export type EndNight = OneNight & Omit<StepExtras, 'camps'> & {
 
 /** What each character got, as public.end_night reads it: a key left out here is left out there. Pure. */
 export const nightResultsSent = (results: readonly NightResult[]): Json =>
-  results.map(({ characterId, well, spells, uses, heal, conditions, stays, bonusStays }) => ({
+  results.map(({ characterId, well, spells, uses, heal, conditions, stays, bonusStays, spellRisk }) => ({
     actor: characterId,
     well,
     ...(spells ? { spells: { ready: spells.ready, ...(spells.chosen ? { chosen: spells.chosen } : {}) } } : {}),
@@ -186,6 +189,7 @@ export const nightResultsSent = (results: readonly NightResult[]): Json =>
     ...(conditions?.length ? { conditions } : {}),
     ...(stays?.length ? { stays } : {}),
     ...(bonusStays ? { bonusStays } : {}),
+    ...(spellRisk ? { spellRisk } : {}),
   })) as unknown as Json;
 
 /** night.end: the morning (the header). Answers the clock, moved or not. */
@@ -221,4 +225,14 @@ export async function loadGroupNights(db: Db, campaignId: string): Promise<Map<n
   const { data, error } = await db.rpc('group_nights_now', { campaign: campaignId });
   if (error) return null;
   return new Map(((data ?? []) as Record<string, unknown>[]).map(toGroupNight).map((night) => [night.group, night]));
+}
+
+/**
+ * Why a character's spells may fail now (#2426): null when they may not, and for a reader who is neither its player nor
+ * the GM. 'error': not read.
+ */
+export async function loadSpellRisk(db: Db, characterId: string): Promise<SpellRisk | null | 'error'> {
+  const { data, error } = await db.from('spell_risks').select('reason').eq('actor_id', characterId).maybeSingle();
+  if (error) return 'error';
+  return data?.reason === 'badRest' || data?.reason === 'watch' ? data.reason : null;
 }

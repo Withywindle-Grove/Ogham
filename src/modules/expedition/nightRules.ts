@@ -10,6 +10,9 @@
 //   nightPeople   who has a circle in "Who slept well?"
 //   nightResults  what each one gets in the morning, as night.end sends it
 //   nightLines    "Slept well." and "Slept badly." in the app's short words
+//   watchPeople   who has a circle in "Who stood watch?" (#2426)
+//   riskLine      the setting's rule on a spell that may fail, under those lines
+//   spellRiskWords  its words at the cast
 import { restApply } from '../characters/nightRest.ts';
 import { restRows, type RestCharacter } from '../characters/magicView.ts';
 import type { Choices } from '../library/options.ts';
@@ -17,7 +20,7 @@ import { clockWords, partOf } from './camp.ts';
 import { isPartOfDay, morningStarts, toSeconds, type TimeUnits } from './clock.ts';
 import type { NightResult } from './groupNights.ts';
 import type { NightEffect } from './nightEffects.ts';
-import { campOf, optionOn, type Chance, type Mode, type Step } from './modes.ts';
+import { campOf, optionOn, type Chance, type Mode, type SpellRisk, type Step } from './modes.ts';
 import { facesWords } from './play.ts';
 import { stepSeconds } from './procedure.ts';
 import type { RestLength } from './sceneSuggestions.ts';
@@ -117,6 +120,8 @@ export interface NightRule {
   conditions: readonly Condition[];
   /** A bad night still gives new spells (07 `newSpellsOnBadRest`). */
   spellsAfterBad: boolean;
+  /** After what sort of night a caster's spells may fail, and the book's words for it (07 `spellRisk`, #2426). */
+  spellRisk: Step['spellRisk'] | null;
   /** A quiet night asks for the roll too (nrs-12). */
   rolls: boolean;
 }
@@ -146,6 +151,7 @@ export function nightRuleOf({ mode, modes, choices, conditions, withheld }: { mo
       heal: typeof heal === 'number' ? Math.min(heal, HEAL_MOST) : typeof heal === 'string' ? (/^\s*\d+\s*$/.test(heal) ? Math.min(Number(heal), HEAL_MOST) || null : heal.trim()) : null,
       conditions: [...new Set(step.onBadRest.map((r) => r.condition))].filter((id) => !withheld?.has(id)).slice(0, CONDITIONS_MOST).map((id) => conditionNamed(id, conditions)),
       spellsAfterBad: step.newSpellsOnBadRest === true,
+      spellRisk: step.spellRisk ?? null,
       rolls: step.kind === 'roll',
     };
   }
@@ -162,18 +168,32 @@ export function nightPeople(characters: readonly RestCharacter[], rule: NightRul
   return characters.filter((c) => everyone || own.has(c.id)).map((c) => c.id);
 }
 
+/** The words at the cast: those of the first way of exploring whose sleep step gives this risk; null: none does (#2426). */
+export function spellRiskWords(modes: readonly Mode[], choices: Choices, reason: SpellRisk): string | null {
+  const risk = modes.map((way) => sleepStepOf(way, modes, choices)?.spellRisk).find((r) => r?.after.includes(reason));
+  return risk ? plainTrimmed(risk.text) || null : null;
+}
+
+const castersOf = (characters: readonly RestCharacter[]) => restRows(characters).flatMap((row) => (row.caster ? [row.characterId] : []));
+
+/** Who is asked about a watch: the casters, where the setting gives a risk after one (#2426). */
+export const watchPeople = (characters: readonly RestCharacter[], rule: NightRule | null): string[] => (rule?.spellRisk?.after.includes('watch') ? castersOf(characters) : []);
+
 /**
  * What each one gets in the morning. Uses "a day" come back for everyone, uses "a rest" for who slept well; spells for
  * who slept well, and for who slept badly where the setting says so. Who has no circle slept well. Healing in dice is the
  * table's, so it is not sent. Whoever slept well is always sent: a bad night's condition ends for them (#2425). `effects`:
- * the group's effects "until rest"; `stays`: the ids of those that stay on for a bad sleeper.
+ * the group's effects "until rest"; `stays`: the ids of those that stay on for a bad sleeper. `watched`: who stood watch;
+ * a caster's spells may fail after it, or after a bad night, where the setting says so (#2426).
  */
-export function nightResults(characters: readonly RestCharacter[], sleptWell: ReadonlySet<string>, rule: NightRule | null, effects: readonly NightEffect[] = [], stays: ReadonlySet<string> = new Set()): NightResult[] {
+export function nightResults(characters: readonly RestCharacter[], sleptWell: ReadonlySet<string>, rule: NightRule | null, effects: readonly NightEffect[] = [], stays: ReadonlySet<string> = new Set(), watched: ReadonlySet<string> = new Set()): NightResult[] {
   const asked = nightPeople(characters, rule, effects);
   const well = Object.fromEntries(characters.map((c) => [c.id, sleptWell.has(c.id) || !asked.includes(c.id)]));
   const { spells: earned, refills } = restApply(characters, well, true);
   // A caster's spells alone come back after a bad night too; a power's uses "a rest" do not (#1998).
-  const casters = new Set(rule?.spellsAfterBad ? restRows(characters).flatMap((row) => (row.caster ? [row.characterId] : [])) : []);
+  const casters = new Set(rule?.spellsAfterBad ? castersOf(characters) : []);
+  const atRisk = new Set(rule?.spellRisk ? castersOf(characters) : []);
+  const watchers = watchPeople(characters, rule);
   const spells = [...earned.filter((s) => !casters.has(s.characterId)), ...restApply(characters.filter((c) => casters.has(c.id)), {}, true).spells];
   return characters.flatMap(({ id }): NightResult[] => {
     const back = spells.find((s) => s.characterId === id);
@@ -182,7 +202,8 @@ export function nightResults(characters: readonly RestCharacter[], sleptWell: Re
     const conditions = well[id] ? [] : (rule?.conditions ?? []);
     const staying = well[id] ? [] : effects.filter((e) => e.characterId === id && stays.has(e.id));
     const kept = staying.filter((e) => !e.bonus).map((e) => e.id);
-    if (!well[id] && !back && !uses && conditions.length === 0 && staying.length === 0) return [];
+    const spellRisk = !well[id] && atRisk.has(id) && rule?.spellRisk?.after.includes('badRest') ? 'badRest' : watched.has(id) && watchers.includes(id) ? 'watch' : null;
+    if (!well[id] && !back && !uses && conditions.length === 0 && staying.length === 0 && !spellRisk) return [];
     return [
       {
         characterId: id,
@@ -193,6 +214,7 @@ export function nightResults(characters: readonly RestCharacter[], sleptWell: Re
         ...(conditions.length > 0 ? { conditions: conditions.map((c) => ({ name: c.name, conditionId: c.id, icon: c.icon, stacks: c.stacks, levels: c.levels, note: c.note })) } : {}),
         ...(kept.length > 0 ? { stays: kept } : {}),
         ...(staying.some((e) => e.bonus) ? { bonusStays: true } : {}),
+        ...(spellRisk ? { spellRisk } : {}),
       },
     ];
   });
@@ -223,8 +245,17 @@ export function nightLines(characters: readonly RestCharacter[], rule: NightRule
     ...(again ? ['New spells.'] : []),
     ...(lost.length > 0 ? [sentence(listed(lost))] : []),
     ...(rule?.conditions ?? []).map((c) => sentence(conditionWords(c))),
+    // A risk after a bad night alone is one more thing that a bad night does.
+    ...(casters && rule?.spellRisk && !rule.spellRisk.after.includes('watch') ? [plainTrimmed(rule.spellRisk.text)] : []),
   ];
   return { well: good.length > 0 ? sentence(listed(good)) : 'Nothing more.', badly: bad.length > 0 ? bad.join(' ') : 'Nothing comes back.' };
+}
+
+/** The setting's rule on a watch, for a group with a caster (#2426); a rule on a bad night alone stands in `nightLines`. */
+export function riskLine(characters: readonly RestCharacter[], rule: NightRule | null): { name: string; words: string } | null {
+  const risk = rule?.spellRisk;
+  if (!risk || watchPeople(characters, rule).length === 0) return null;
+  return { name: risk.after.includes('badRest') ? 'Slept badly or stood watch.' : 'Stood watch.', words: plainTrimmed(risk.text) };
 }
 
 /** The place's own check, rolled once for the whole night (nrs-3); null where it has no odds to roll. */

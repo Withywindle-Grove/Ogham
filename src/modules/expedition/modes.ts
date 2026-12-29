@@ -26,6 +26,10 @@ export interface Chance {
   on: number[];
 }
 
+/** Why a character's spells may fail until its next good night (#2426). */
+export type SpellRisk = 'badRest' | 'watch';
+const SPELL_RISKS: readonly SpellRisk[] = ['badRest', 'watch'];
+
 export interface Step {
   id: string;
   name: string;
@@ -45,6 +49,8 @@ export interface Step {
   onBadRest: { condition: string }[];
   /** A bad night still gives new spells (07 `newSpellsOnBadRest`, G-317; SB26 of spec scene-build). Absent: it gives none. */
   newSpellsOnBadRest?: true;
+  /** After what sort of night a spell may fail, and the book's words for the chance (07 `spellRisk`, #2426). */
+  spellRisk?: { after: SpellRisk[]; text: string };
   /** Only while this optional rule is on (07 `option`, WA1: any camp step may carry it); missing or null: always. */
   onlyWithOption?: string | null;
   /** The book's page for the step (07 `source`, G-07); absent when the pack gives none. */
@@ -374,8 +380,18 @@ function readStep(data: Record<string, unknown>, i: number): Step | null {
     onGoodRest: records(data.onGoodRest),
     onBadRest: records(data.onBadRest).flatMap((r) => (text(r.condition) ? [{ condition: r.condition as string }] : [])),
     ...(data.newSpellsOnBadRest === true ? { newSpellsOnBadRest: true as const } : {}),
+    ...spellRiskOf(data.spellRisk),
     onlyWithOption: optionSpecOf(data),
   };
+}
+
+/** Both parts or nothing: words with no night, or a night with no words, say nothing at the table. */
+function spellRiskOf(value: unknown): { spellRisk?: { after: SpellRisk[]; text: string } } {
+  if (!isRecord(value) || !Array.isArray(value.after)) return {};
+  const named: unknown[] = value.after;
+  const after = SPELL_RISKS.filter((risk) => named.includes(risk));
+  const words = text(value.text);
+  return words && after.length > 0 ? { spellRisk: { after, text: words } } : {};
 }
 
 const stepsOf = (value: unknown) => records(value).flatMap((s, i) => readStep(s, i) ?? []);

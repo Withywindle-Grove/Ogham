@@ -103,6 +103,22 @@ describe('reading modes (G-07)', () => {
     }
   });
 
+  // Purpose (#2426): a sleep step says when a spell may fail and the book's words for it; a word the app does not know is
+  // left out, and with no words, or no night it knows, there is no rule.
+  it('spellRisk: read from a sleep step with its nights and its words, or not at all', () => {
+    const riskOf = (spellRisk: unknown) => {
+      const step = { id: 'sleep', kind: 'roll', onBadRest: [{ condition: 'weary' }], ...(spellRisk === undefined ? {} : { spellRisk }) };
+      const rules = { exploration: { modes: [{ id: 'fen', name: 'Fen', step: { value: 1, unit: 'day' }, camp: { procedure: [step] } }] } };
+      return campOf(readExploration([rules]).modes[0]!, [])!.procedure[0]!.spellRisk;
+    };
+    const text = 'Roll 1d8 for each spell you cast. On a 1 it fizzles.';
+    expect(riskOf({ after: ['watch', 'badRest'], text })).toEqual({ after: ['badRest', 'watch'], text });
+    expect(riskOf({ after: ['watch', 'rain'], text })).toEqual({ after: ['watch'], text });
+    for (const value of [undefined, null, true, text, { after: ['watch'] }, { after: ['watch'], text: ' ' }, { after: ['rain'], text }, { after: [], text }, { after: 'watch', text }, { text }]) {
+      expect(riskOf(value), JSON.stringify(value)).toBeUndefined();
+    }
+  });
+
   it('a camp naming itself, or a missing mode, gives just the note (no loop)', () => {
     const loop = { ...creep, camp: { procedure: [], quickOption: null, note: 'Here.', sameAs: 'creep' } };
     expect(campOf(loop, fen.modes)).toMatchObject({ procedure: [], note: 'Here.' });

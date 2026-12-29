@@ -9,6 +9,7 @@
 //   * the GM's tile: Encounter and Quiet night, one size, on one line; the place's check under them;
 //   * who slept well: a circle each, a tap of 44 px or more, and Morning across the tile;
 //   * each effect "until rest" of a bad sleeper (#2425): its words, and Ends and Stays with nothing picked;
+//   * who stood watch (#2426): a circle for each caster, off, under who slept well, in one size, and the setting's rule;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
 // Each test saves its picture, to stand beside its frame.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -320,6 +321,40 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
           await checked(page, `${picture}-${at}`);
         });
       }
+
+      // Purpose (#2426, approved 2026-12-28): under "Who slept well?" the two casters alone have a circle for the watch, off,
+      // with its question at the same left and its circles at the same right edge as the row above; a tap gives the picked
+      // look; the setting's rule is the last line, over Morning.
+      test('who of the casters stood watch', async ({ page }) => {
+        await open(page, 'gm', 'watch');
+        const sheet = await startNight(page);
+        await sheet.getByText('Sleep', { exact: true }).click();
+        await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
+        await page.getByRole('button', { name: 'Quiet night' }).click();
+        const tile = page.getByRole('group', { name: 'A quiet night' });
+        const [slept, watch] = [tile.getByRole('group', { name: 'Who slept well?' }), tile.getByRole('group', { name: 'Who stood watch?' })];
+        await expect(slept.getByRole('button')).toHaveCount(4);
+        const circles = await allOf(watch.getByRole('button'), { atLeast: 2 });
+        expect(await Promise.all(circles.map((c) => c.getAttribute('aria-label')))).toEqual(['Tamsin', 'Briar']);
+        await expect(watch.locator('[aria-pressed="true"]')).toHaveCount(0);
+        const tamsin = watch.getByRole('button', { name: 'Tamsin' });
+        await tamsin.click();
+        await expect(tamsin).toHaveAttribute('aria-pressed', 'true');
+        await expect(tamsin).toHaveCSS('background-color', await colour(page, '--selected'));
+        await expect(tamsin).toHaveCSS('border-top-color', await colour(page, '--selected-edge'));
+        const [first, second, circle, above] = [await box(tile.getByText('Who slept well?')), await box(tile.getByText('Who stood watch?')), await box(tamsin), await box(slept.getByRole('button').first())];
+        expect(Math.abs(first.x - second.x)).toBeLessThanOrEqual(1);
+        expect(second.y).toBeGreaterThan(above.y + above.height);
+        expect([Math.round(circle.width), Math.round(circle.height)]).toEqual([Math.round(above.width), Math.round(above.height)]);
+        const [upper, lower] = [await box(slept.getByRole('button').last()), await box(watch.getByRole('button').last())];
+        if (width !== 375) expect(Math.abs(upper.x + upper.width - (lower.x + lower.width))).toBeLessThanOrEqual(1);
+        const rule = tile.locator('.night__lines p').last();
+        await expect(rule).toHaveText('Slept badly or stood watch. Roll 1d8 for each spell you cast. On a 1 it fizzles.');
+        expect((await box(rule)).y).toBeLessThan((await box(tile.getByRole('button', { name: 'Morning' }))).y);
+        await tile.scrollIntoViewIfNeeded();
+        await checked(page, `2426-watch-${at}`);
+        await tile.screenshot({ path: `test-results/layout-screens/2426-watch-notice-${at}.png` });
+      });
 
       // Purpose (SB16, SB26): with no caller a player's sleep is the GM's line, and its tap starts the night.
       test('the GM’s line starts the night', async ({ page }) => {

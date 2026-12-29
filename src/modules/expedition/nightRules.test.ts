@@ -5,7 +5,7 @@ import type { RestCharacter } from '../characters/magicView.ts';
 import { castKey } from '../characters/magicState.ts';
 import { timeUnits } from './clock.ts';
 import { modeById, readExploration, type Mode } from './modes.ts';
-import { nightCheckWords, nightEnd, nightLines, nightPeople, nightResults, nightRuleOf, restOffers, untilWords, wakingHour, type NightRule } from './nightRules.ts';
+import { nightCheckWords, nightEnd, nightLines, nightPeople, nightResults, nightRuleOf, restOffers, riskLine, spellRiskWords, untilWords, wakingHour, watchPeople, type NightRule } from './nightRules.ts';
 import type { Condition } from './statusPlay.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
@@ -30,7 +30,7 @@ const pike = plain('pike', [{ name: 'Bird friend', uses: 1, refill: 'rest' }, { 
 /** Ash's effect "until rest". */
 const luck = { id: 'luck', characterId: 'ash', name: 'Marsh luck', bonus: false };
 
-const rule = (over: Partial<NightRule> = {}): NightRule => ({ modeId: 'creep', text: null, source: null, heal: null, conditions: [], spellsAfterBad: false, rolls: false, ...over });
+const rule = (over: Partial<NightRule> = {}): NightRule => ({ modeId: 'creep', text: null, source: null, heal: null, conditions: [], spellsAfterBad: false, spellRisk: null, rolls: false, ...over });
 
 describe("the night's length (nrs-4)", () => {
   // Purpose (tsr-28): eight hours of sleep, whatever the hour they start at: a sleep at noon ends in the evening, and
@@ -202,6 +202,66 @@ describe('who has a circle, and what the morning gives', () => {
     expect(night('day', false)).toEqual([{ ...back, well: true }]);
     expect(night('week', true)).toEqual([{ characterId: 'sedge', well: true }]);
     expect(['rest', 'day', 'week'].map((refill) => nightPeople([used(refill)], null))).toEqual([['sedge'], [], []]);
+  });
+});
+
+describe('a spell that may fail after a bad night or a watch (#2426)', () => {
+  const WORDS = 'Roll 1d8 for each spell you cast. On a 1 it fizzles.';
+  const risk = (...after: ('badRest' | 'watch')[]) => rule({ conditions: [weary], spellRisk: { after, text: `${WORDS} ` } });
+  const riskOf = (own: NightRule | null, well: string[], watched: string[]) =>
+    Object.fromEntries(nightResults([wren, ash], new Set(well), own, [], new Set(), new Set(watched)).map((r) => [r.characterId, r.spellRisk ?? null]));
+
+  // Purpose: the watch is asked of the casters alone, and only where the setting gives a risk after one.
+  it('asks the casters alone about a watch, where the setting has the rule', () => {
+    expect(watchPeople([wren, ash], risk('watch'))).toEqual(['wren']);
+    expect(watchPeople([ash], risk('watch'))).toEqual([]);
+    expect(watchPeople([wren, ash], risk('badRest'))).toEqual([]);
+    expect(watchPeople([wren, ash], rule())).toEqual([]);
+    expect(watchPeople([wren], null)).toEqual([]);
+  });
+
+  // Purpose: a caster who slept badly, or stood watch, wakes with the risk the setting gives for it; both at once is the
+  // bad night where the setting names it, else the watch; a watch by one who casts nothing gives none.
+  it('gives each caster the risk that the setting names', () => {
+    const both = risk('badRest', 'watch');
+    expect(riskOf(both, ['wren', 'ash'], ['wren', 'ash'])).toEqual({ wren: 'watch', ash: null });
+    expect(riskOf(both, [], ['wren'])).toEqual({ wren: 'badRest', ash: null });
+    expect(riskOf(both, [], [])).toEqual({ wren: 'badRest', ash: null });
+    expect(riskOf(both, ['wren'], [])).toEqual({ wren: null, ash: null });
+    expect(riskOf(risk('watch'), [], [])).toEqual({ wren: null, ash: null });
+    expect(riskOf(risk('watch'), [], ['wren'])).toEqual({ wren: 'watch', ash: null });
+    expect(riskOf(risk('badRest'), ['wren'], ['wren'])).toEqual({ wren: null, ash: null });
+    expect(riskOf(rule({ conditions: [weary] }), [], ['wren'])).toEqual({ wren: null, ash: null });
+  });
+
+  // Purpose: a bad night that brings a caster nothing but the risk is still sent.
+  it('sends a bad sleeper who gets the risk alone', () => {
+    expect(nightResults([wren], new Set(), rule({ spellRisk: { after: ['badRest'], text: WORDS } }))).toEqual([{ characterId: 'wren', well: false, spellRisk: 'badRest' }]);
+  });
+
+  // Purpose: the setting's words stand once under the night's lines, named by when they hold; a risk after a bad night
+  // alone is a part of "Slept badly."; a group with no caster, and a setting without the rule, read nothing of it.
+  it('says the rule once, by when it holds, to a group with a caster', () => {
+    expect(riskLine([wren, ash], risk('badRest', 'watch'))).toEqual({ name: 'Slept badly or stood watch.', words: WORDS });
+    expect(riskLine([wren], risk('watch'))).toEqual({ name: 'Stood watch.', words: WORDS });
+    expect(nightLines([wren], risk('badRest', 'watch')).badly).not.toContain(WORDS);
+    expect(riskLine([wren], risk('badRest'))).toBeNull();
+    expect(nightLines([wren], risk('badRest')).badly).toBe(`No new spells. Weary, slow and sore. ${WORDS}`);
+    expect(nightLines([ash], risk('badRest')).badly).toBe('Weary, slow and sore.');
+    expect([riskLine([ash], risk('watch')), riskLine([wren], rule()), riskLine([wren], null)]).toEqual([null, null, null]);
+  });
+
+  // Purpose: a pack may have a sleep step, with its bad night, on more than one way of exploring. The words at the cast
+  // are those of the first way whose step gives this risk; a step whose optional rule is off gives none.
+  it('finds the words at the cast in the first way of exploring that gives the risk', () => {
+    const bad = { onBadRest: [{ condition: 'weary' }] };
+    const words = (over: Record<string, unknown>) => {
+      const modes = modesOf(way('creep', sleep(bad)), way('roam', sleep({ ...bad, spellRisk: { after: ['watch'], text: 'Roll 1d8.' }, ...over })), way('sail', sleep({ ...bad, spellRisk: { after: ['badRest', 'watch'], text: 'Roll 1d10.' } })));
+      return (['watch', 'badRest'] as const).map((reason) => spellRiskWords(modes, {}, reason));
+    };
+    expect(words({})).toEqual(['Roll 1d8.', 'Roll 1d10.']);
+    expect(words({ onlyWithOption: 'hard-nights:on' })).toEqual(['Roll 1d10.', 'Roll 1d10.']);
+    expect(spellRiskWords(modesOf(way('creep', sleep(bad))), {}, 'watch')).toBeNull();
   });
 });
 

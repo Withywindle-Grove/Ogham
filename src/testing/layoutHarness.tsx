@@ -685,6 +685,16 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       warden.spellcasting.recover = embersFlag === 'divine' ? 'prayer' : 'restAndStudy';
       warden.spellcasting.castingNeeds = 'Speak the words aloud and move both hands freely.';
       world.tables.library_entries.push({ id: 'entry-fen-magic', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-magic', name: 'Fen magic', data: { id: 'fen-magic', name: 'Fen magic', magic: { text: { blocks: [{ h: 'Memorising spells' }, { p: 'A caster studies at dawn.' }, { h: 'Casting spells' }, { p: 'A caster speaks the words aloud.' }] } } } });
+      // Spells that may fail after a bad night or a watch (#2426), with &spellRisk=watch|badRest too: the setting's sleep
+      // step says so, an expedition is under way, and Wren has the risk. Invented words.
+      const riskFlag = new URLSearchParams(window.location.search).get('spellRisk');
+      if (riskFlag === 'watch' || riskFlag === 'badRest') {
+        const sleep = { id: 'sleep', name: 'Sleep', icon: 'rest', kind: 'note', spellRisk: { after: ['badRest', 'watch'], text: 'Roll 1d8 for each spell you cast. On a 1 it fizzles.' } };
+        const nights = { exploration: { modes: [{ id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], camp: { procedure: [sleep] } }] } };
+        world.tables.library_entries.push({ id: 'entry-fen-nights', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-nights', name: 'Fen nights', data: { id: 'fen-nights', name: 'Fen nights', ...nights } });
+        world.tables.expeditions.push({ id: 'expedition-risk', campaign_id: campaign, session_id: null, mode: 'creep', started_at: 0, ended_at: null, who_went: [wren], summary: null, undone: false, version: 1, created_at: '2026-12-28T10:00:00Z' });
+        world.tables.spell_risks.push({ id: 'risk-wren', campaign_id: campaign, actor_id: wren, reason: riskFlag, expedition_id: 'expedition-risk' });
+      }
       // Spell save (84-R1, `magic-bento-18-dec`), with &spellSave=1 too: a save against spells, 13 at level 3, rolled on
       // a d20 at or over, so the tile reads "Roll d20: 13+ saves.". Invented words.
       if (new URLSearchParams(window.location.search).get('spellSave') === '1') {

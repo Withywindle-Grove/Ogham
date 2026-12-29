@@ -2,7 +2,7 @@
 // of a call that pays, of a rumour, of a level, and messy data (a very long name and a long text). The GM's, one line and a
 // long one (scene-build SB2; #1670; 97-G39, approved 2026-12-21). A rest's two tiles and the GM's answers in a split party
 // (scene-build SB11; #1684; 97-P19, 97-P20, approved 2026-12-21; no frame draws the GM's answers). The GM's night (SB26;
-// #1805; 97-G95 to 97-G97, 97-G99, approved 2026-12-22). Invented words.
+// #1805; 97-G95 to 97-G97, 97-G99, approved 2026-12-22; who stood watch, #2426, approved 2026-12-28). Invented words.
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { GmNoticeTile } from '../app/gmNotices.tsx';
 import { NightAsk, nightNotice, NightSlept, type Sleeper } from '../app/GmNight.tsx';
@@ -56,6 +56,9 @@ const EFFECTS = [
   { id: 'gallery-long', characterId: 'Briar', who: 'Briar', name: 'The blessing of the Old Lantern over the Long Causeway at Saltwick Stair', bonus: false },
 ];
 
+/** The casters, who of them stood watch, and the setting's rule. */
+const watchOf = (casters: Sleeper[], stood: string[]) => ({ casters, stood: new Set(stood), rule: { name: 'Slept badly or stood watch.', words: 'Roll 1d8 for each spell you cast. On a 1 it fizzles.' } });
+
 export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {
   const tile = (name: string, notice: PlayersNotice) => (
     <Specimen name={name}>
@@ -75,8 +78,8 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
       </BookFaces>
     </Specimen>
   );
-  const slept = (sleepers: Sleeper[], well: string[], lines: { well: string; badly: string }, effects: ComponentProps<typeof NightSlept>['effects'] = []) => (
-    <NightSlept db={{} as Db} campaignId="gallery" sleepers={sleepers} well={new Set(well)} lines={lines} effects={effects} answers={new Map([['gallery-lame', 'stays']])} onAnswer={nothing} onToggle={nothing} onMorning={nothing} />
+  const slept = (sleepers: Sleeper[], well: string[], lines: { well: string; badly: string }, effects: ComponentProps<typeof NightSlept>['effects'] = [], watch: ComponentProps<typeof NightSlept>['watch'] = null) => (
+    <NightSlept db={{} as Db} campaignId="gallery" sleepers={sleepers} well={new Set(well)} lines={lines} effects={effects} answers={new Map([['gallery-lame', 'stays']])} watch={watch} onAnswer={nothing} onToggle={nothing} onMorning={nothing} />
   );
   const night = (name: string, now: GroupNight, quiet: boolean, below: ReactElement) => {
     const { icon, words, side, below: drawn } = nightNotice({ night: now, until: '21:00', quiet, split: false, rule: NIGHT_RULE, below, onClose: nothing });
@@ -127,6 +130,8 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
       {night('A quiet night where the table rolls (97-G99)', NIGHT, true, slept(FEW, ['Wren', 'Ash', 'Briar', 'Moss'], { well: '1 HP back, and new spells.', badly: 'No new spells. Weary, slow and sore.' }))}
       {night('The night is broken, many sleepers', { ...NIGHT, broken: true }, false, slept(MANY, ['Ivo'], { well: '1d4 HP back, rolled at the table, new spells, and rest abilities back.', badly: 'No new spells, and no rest abilities back. Weary, slow and sore. Sore feet.' }))}
       {night('The night is broken, effects until rest (#2425)', { ...NIGHT, broken: true }, false, slept(FEW, ['Ash', 'Moss'], { well: '1 HP back.', badly: 'Weary, slow and sore, until a good night’s rest.' }, EFFECTS))}
+      {night('A quiet night, who stood watch (#2426)', NIGHT, true, slept(FEW, ['Wren', 'Ash', 'Briar', 'Moss'], { well: '1 HP back, and new spells.', badly: 'No new spells. Weary, slow and sore.' }, [], watchOf(FEW.slice(0, 2), ['Ash'])))}
+      {night('A quiet night, many on watch', NIGHT, true, slept(MANY, ['Ivo'], { well: 'New spells.', badly: 'No new spells.' }, [], watchOf(MANY, ['Tallow', 'Moss'])))}
       {night('The night is broken, nobody to ask', { ...NIGHT, broken: true }, false, slept([], [], { well: '', badly: '' }))}
       <Specimen name="A rest due, the GM’s answers in a split party">
         <BookFaces>

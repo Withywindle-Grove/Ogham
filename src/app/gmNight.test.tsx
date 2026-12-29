@@ -11,6 +11,8 @@
 //   - The GM says which effects "until rest" of a bad sleeper end (#2425); a good night ends the setting's tiredness, only
 //     where the setting says so.
 //   - Where the setting's sleepers roll, a quiet night asks first, with every circle on.
+//   - Where a spell may fail after a watch (#2426), each caster is asked if they stood one, and the rule stands under the
+//     night's lines; nothing of it where the setting lacks the rule.
 //   - Nobody to ask: one tap to the morning. The camp has its own night. A party that can't be read has no morning.
 //   - In a split party the other group plays on. With no rest rule the sheet has the night alone.
 import { act, cleanup, render,screen, waitFor, within } from '@testing-library/react';
@@ -50,8 +52,8 @@ const HOUR = 3600;
 const HELD = 'End the night first.';
 const SLEEP = { id: 'sleep', name: 'Sleep', icon: 'rest', kind: 'note', note: 'Whoever sleeps the night through wakes stronger.', source: 'Fen Rules, page 12', onGoodRest: [{ heal: 1 }], onBadRest: [{ condition: 'weary' }] };
 
-/** Wren and Ash on an expedition, both hurt, at midnight: a night is eight hours. `sleep`: the setting's sleep step. */
-async function table({ sleep = SLEEP as object | null, rest = true, check = false, quick = false } = {}) {
+/** Wren and Ash on an expedition, both hurt, at midnight: a night is eight hours. `sleep`: the setting's sleep step. `singer`: Wren casts spells. */
+async function table({ sleep = SLEEP as object | null, rest = true, check = false, quick = false, singer = false } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -71,6 +73,11 @@ async function table({ sleep = SLEEP as object | null, rest = true, check = fals
   entry('rulesSet', 'fen-rules', 'Fen rules', { exploration: { modes: [creep] } });
   entry('condition', 'weary', 'Weary', { stacks: true, notes: 'Slow and sore.' });
   if (quick) entry('option', 'quick-camp', 'Quick camp', {});
+  if (singer) {
+    entry('class', 'reed-singer', 'Reed singer', { spellcasting: { listId: 'reed-songs', type: 'book', fromLevel: 1 }, progression: [{ level: 1, spellSlots: [1] }] });
+    entry('hook', 'reed-slots', 'reed-slots', { kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['spellSlots'] });
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { level: 1, classes: [{ classRef: 'reed-singer', level: 1, xp: 0 }] });
+  }
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: quick ? { 'quick-camp': 'on' } : {}, overrides: {}, priority: 1 });
   world.signInAs(gm);
   for (const [name, args] of [['start_session', { campaign }], ['start_expedition', { campaign, mode_id: 'creep' }]] as const) {
@@ -474,6 +481,77 @@ describe('a broken night (97-G96, 97-G97)', () => {
     expect(broken.queryByText('Who slept well?')).toBeNull();
     await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
     expect(hp(t)).toEqual([2, 2]);
+  });
+});
+
+describe('who stood watch (#2426)', () => {
+  const WORDS = 'Roll 1d8 for each spell you cast. On a 1 it fizzles.';
+  const RISKY = { ...SLEEP, spellRisk: { after: ['badRest', 'watch'], text: WORDS } };
+  const STOOD = 'Who stood watch?';
+  const risks = (t: Table) => [t.wren, t.ash].map((id) => world.tables.spell_risks.find((r) => r.actor_id === id)?.reason ?? null);
+  const next = { quiet: 'Quiet night', broken: 'Encounter' } as const;
+  const end = async (user: User, until: string, how: keyof typeof next) => {
+    await startSleep(user);
+    await user.click((await tile(until)).getByRole('button', { name: next[how] }));
+    return tile(how === 'quiet' ? 'A quiet night' : 'The night is broken');
+  };
+
+  // Purpose: a quiet night asks each caster, and nobody else, if they stood watch, with nobody picked, and says the
+  // setting's rule; the one picked slept well and has the risk; the next quiet night with no watch takes it away.
+  it('asks the casters alone, and the next good night takes the risk away', async () => {
+    const t = await table({ sleep: RISKY, singer: true });
+    const user = scene(t);
+    const quiet = await end(user, NIGHT, 'quiet');
+    const watch = within(await quiet.findByRole('group', { name: STOOD }));
+    expect(watch.getAllByRole('button').map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])).toEqual([['Wren', 'false']]);
+    expect(within(quiet.getByRole('group', { name: 'Who slept well?' })).getAllByRole('button')).toHaveLength(2);
+    expect(quiet.getByText('Slept badly or stood watch.').closest('p')!.textContent).toBe(`Slept badly or stood watch. ${WORDS}`);
+    await user.click(watch.getByRole('button', { name: 'Wren' }));
+    expect(watch.getByRole('button', { name: 'Wren' }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(quiet.getByRole('button', { name: 'Morning' }));
+    await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
+    expect([risks(t), weary(t)]).toEqual([['watch', null], [false, false]]);
+
+    const later = await end(user, 'Party rests until 16:00', 'quiet');
+    // A new night begins with nobody on watch.
+    expect(within(await later.findByRole('group', { name: STOOD })).getByRole('button', { name: 'Wren' }).getAttribute('aria-pressed')).toBe('false');
+    await user.click(later.getByRole('button', { name: 'Morning' }));
+    await waitFor(() => expect(seconds(t)).toBe(16 * HOUR));
+    expect(risks(t)).toEqual([null, null]);
+  });
+
+  // Purpose: a caster who slept badly has the risk with no more taps, and one who casts nothing has none; the log's one
+  // Undo of the night takes it away.
+  it('a bad night gives the caster the risk, and one Undo takes it away', async () => {
+    const t = await table({ sleep: RISKY, singer: true });
+    const user = scene(t);
+    const broken = await end(user, NIGHT, 'broken');
+    await broken.findByRole('group', { name: STOOD });
+    await user.click(broken.getByRole('button', { name: 'Morning' }));
+    await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
+    expect([risks(t), weary(t)]).toEqual([['badRest', null], [true, true]]);
+    expect((await undoNewestFromLog(world, t.user, t.campaign, 'night.end')).ok).toBe(true);
+    expect([risks(t), weary(t)]).toEqual([[null, null], [false, false]]);
+  });
+
+  // Purpose: the setting without the rule, and the group with no caster, have a night as before: a quiet one is one tap,
+  // a broken one has no row and no rule, and no risk is kept.
+  it.each([
+    ['a setting without the rule', { sleep: SLEEP, singer: true }],
+    ['a group with no caster', { sleep: RISKY, singer: false }],
+  ])('changes nothing for %s', async (_, given) => {
+    const t = await table(given);
+    const user = scene(t);
+    await startSleep(user);
+    await user.click((await tile(NIGHT)).getByRole('button', { name: 'Quiet night' }));
+    await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
+    const broken = await end(user, 'Party rests until 16:00', 'broken');
+    await broken.findByRole('group', { name: 'Who slept well?' });
+    expect(broken.queryByRole('group', { name: STOOD })).toBeNull();
+    expect(broken.queryByText(/stood watch|fizzles/)).toBeNull();
+    await user.click(broken.getByRole('button', { name: 'Morning' }));
+    await waitFor(() => expect(seconds(t)).toBe(16 * HOUR));
+    expect(world.tables.spell_risks).toEqual([]);
   });
 });
 

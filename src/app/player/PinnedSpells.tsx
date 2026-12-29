@@ -13,6 +13,7 @@ import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
 import { chooseIn } from '../chooseWords.ts';
 import { SpellSheet, useCast } from '../MagicTab.tsx';
+import { useCastRisk } from '../SpellRisk.tsx';
 import type { ServedPatron } from '../patronStandingRead.ts';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
@@ -93,6 +94,7 @@ export function usePinnedSpells({
   moves?: ((spell: string, name: string) => ReactNode) | undefined;
 }): { views: PinnedSpellView[]; popUps: ReactNode } {
   const [open, setOpen] = useState<string | null>(null);
+  const risk = useCastRisk(db, setting, character.id);
   const blocked = useBlockedSheet();
   const facts = spellFacts(setting, figures, character);
   const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits });
@@ -156,7 +158,7 @@ export function usePinnedSpells({
           choice={choiceOf(shown)}
           spell={shown.spell}
           // The Player tab keeps the count in words (99-P19) until question 6 of specs/magic-tab.md is answered.
-          cast={shown.ready ? { kind, castings: shown.atWill ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, { reversed }) } : null}
+          cast={shown.ready ? { kind, castings: shown.atWill ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, { reversed }), risk } : null}
           countInWords
           memorisedReversed={shown.ready && !!shown.castReversed}
           staysReady={shown.ready && !!(shown.atWill || shown.usesPerDay)}

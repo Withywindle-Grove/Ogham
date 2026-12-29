@@ -10,7 +10,7 @@ import type { RestCharacter } from '../modules/characters/magicView.ts';
 import type { GroupNight, NightResult } from '../modules/expedition/groupNights.ts';
 import { loadMarchingOrders, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import type { NightEffect } from '../modules/expedition/nightEffects.ts';
-import { nightLines, nightPeople, nightResults, type NightRule } from '../modules/expedition/nightRules.ts';
+import { nightLines, nightPeople, nightResults, riskLine, watchPeople, type NightRule } from '../modules/expedition/nightRules.ts';
 import { ruleBlocks, type RuleBlock } from '../modules/expedition/placeRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { ButtonRow } from '../ui/ButtonRow.tsx';
@@ -33,6 +33,22 @@ export interface Sleeper {
   name: string;
   initials: string;
   portraitAssetId: string | null;
+}
+
+/** One question of the night, with a circle for each it is asked of. */
+function Circles({ db, campaignId, question, people, picked, onToggle }: { db: Db; campaignId: string; question: string; people: readonly Sleeper[]; picked: ReadonlySet<string>; onToggle: (id: string) => void }) {
+  return (
+    <div className="night__who">
+      <p>{question}</p>
+      <div className="night__circles" role="group" aria-label={question}>
+        {people.map(({ id, name, initials, portraitAssetId }) => (
+          <button key={id} type="button" className="night__circle" aria-label={name} aria-pressed={picked.has(id)} onClick={() => onToggle(id)}>
+            <Portrait db={db} campaignId={campaignId} assetId={portraitAssetId} name={name} initials={initials} size="medium" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function Line({ name, words }: { name: string; words: string }) {
@@ -72,7 +88,8 @@ const ANSWERS = [{ value: 'ends', label: 'Ends' }, { value: 'stays', label: 'Sta
 
 /**
  * Who slept well, what each answer does in this setting, whether each bad sleeper's effect "until rest" ends or stays
- * (#2425), and Morning (97-G96, 97-G97, 97-G99). With nobody to ask, Morning alone.
+ * (#2425), and Morning (97-G96, 97-G97, 97-G99). With nobody to ask, Morning alone. Where the setting's spells may fail
+ * after a watch, who of the casters stood one, and the rule under the lines (#2426).
  */
 export function NightSlept({
   db,
@@ -82,9 +99,11 @@ export function NightSlept({
   lines,
   effects,
   answers,
+  watch = null,
   focus = false,
   onAnswer,
   onToggle,
+  onWatch = () => undefined,
   onMorning,
 }: {
   db: Db;
@@ -95,10 +114,13 @@ export function NightSlept({
   /** The bad sleepers' effects "until rest", and the GM's answer to each; none is picked before. */
   effects: readonly (NightEffect & { who: string })[];
   answers: ReadonlyMap<string, EffectAnswer>;
+  /** The casters, those of them who stood watch, and the setting's rule; null: the setting has none. */
+  watch?: { casters: readonly Sleeper[]; stood: ReadonlySet<string>; rule: { name: string; words: string } } | null;
   /** The GM's own tap brought it: the first circle takes the focus from the button that is gone. */
   focus?: boolean;
   onAnswer: (id: string, answer: EffectAnswer) => void;
   onToggle: (id: string) => void;
+  onWatch?: (id: string) => void;
   onMorning: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -109,19 +131,12 @@ export function NightSlept({
     <div className="night" ref={box}>
       {sleepers.length > 0 && (
         <>
-          <div className="night__who">
-            <p>{NIGHT_WORDS.who}</p>
-            <div className="night__circles" role="group" aria-label={NIGHT_WORDS.who}>
-              {sleepers.map(({ id, name, initials, portraitAssetId }) => (
-                <button key={id} type="button" className="night__circle" aria-label={name} aria-pressed={well.has(id)} onClick={() => onToggle(id)}>
-                  <Portrait db={db} campaignId={campaignId} assetId={portraitAssetId} name={name} initials={initials} size="medium" />
-                </button>
-              ))}
-            </div>
-          </div>
+          <Circles db={db} campaignId={campaignId} question={NIGHT_WORDS.who} people={sleepers} picked={well} onToggle={onToggle} />
+          {watch && <Circles db={db} campaignId={campaignId} question={NIGHT_WORDS.watch} people={watch.casters} picked={watch.stood} onToggle={onWatch} />}
           <div className="night__lines">
             <Line name="Slept well." words={lines.well} />
             <Line name="Slept badly." words={lines.badly} />
+            {watch && <Line {...watch.rule} />}
           </div>
           {effects.length > 0 && (
             <div className="night__effects">
@@ -199,6 +214,8 @@ export function GmNight({ db, campaignId, setting, now: { night, until, split, g
   // Everyone sleeps well through a quiet night until the GM taps one off; through a broken one nobody does (nrs-2).
   const [tapped, setTapped] = useState<{ broken: boolean; ids: ReadonlySet<string> }>({ broken: night.broken, ids: new Set() });
   const [answers, setAnswers] = useState<ReadonlyMap<string, EffectAnswer>>(new Map());
+  // Who of the casters stood watch: nobody until the GM taps.
+  const [stood, setStood] = useState<ReadonlySet<string>>(new Set());
   const ending = useRef(false);
   const members = group.map((m) => m.id).join(' ');
   useEffect(() => {
@@ -222,6 +239,9 @@ export function GmNight({ db, campaignId, setting, now: { night, until, split, g
     const who = asked.includes(id) ? group.find((m) => m.id === id) : undefined;
     return who ? [{ id, name: who.name, initials: letters.get(id) ?? '?', portraitAssetId: who.portraitAssetId ?? null }] : [];
   });
+  const risk = read && riskLine(read.people, rule);
+  const watchers = read ? watchPeople(read.people, rule) : [];
+  const watch = risk ? { casters: sleepers.filter((s) => watchers.includes(s.id)), stood, rule: risk } : null;
   const changed = tapped.broken === night.broken ? tapped.ids : new Set<string>();
   const well = night.broken ? changed : new Set(asked.filter((id) => !changed.has(id)));
   const toggle = (id: string) => {
@@ -245,7 +265,7 @@ export function GmNight({ db, campaignId, setting, now: { night, until, split, g
     const characters = people.map((p) => p.rest);
     // Through a quiet night whoever the GM did not tap off slept well, also one who joined since the circles were drawn.
     const slept = night.broken ? well : new Set(characters.map((c) => c.id).filter((id) => everyone || !changed.has(id)));
-    onMorning(nightResults(characters, slept, rule, effects ?? [], new Set([...answers].flatMap(([id, answer]) => (answer === 'stays' ? [id] : [])))));
+    onMorning(nightResults(characters, slept, rule, effects ?? [], new Set([...answers].flatMap(([id, answer]) => (answer === 'stays' ? [id] : []))), stood));
   }
 
   const asks = !night.broken && !quiet;
@@ -253,11 +273,12 @@ export function GmNight({ db, campaignId, setting, now: { night, until, split, g
     <NightAsk
       check={check}
       onEncounter={onEncounter}
-      // The party not read yet counts as one with a circle: the next step asks, and its circles come with the read.
-      onQuiet={() => (rule?.rolls && (!read || asked.length > 0) ? setQuiet(true) : void morning(true))}
+      // The party not read yet counts as one with a circle: the next step asks, and its circles come with the read. A
+      // caster's watch through a quiet night is asked too (#2426).
+      onQuiet={() => ((rule?.rolls && (!read || asked.length > 0)) || (rule?.spellRisk?.after.includes('watch') && (!read || watch)) ? setQuiet(true) : void morning(true))}
     />
   ) : read ? (
-    <NightSlept db={db} campaignId={campaignId} sleepers={sleepers} well={well} lines={nightLines(read.people, rule)} effects={doubted} answers={answers} focus={quiet} onAnswer={(id, answer) => setAnswers((was) => new Map(was).set(id, answer))} onToggle={toggle} onMorning={() => void morning(false)} />
+    <NightSlept db={db} campaignId={campaignId} sleepers={sleepers} well={well} lines={nightLines(read.people, rule)} effects={doubted} answers={answers} watch={watch} focus={quiet} onAnswer={(id, answer) => setAnswers((was) => new Map(was).set(id, answer))} onToggle={toggle} onWatch={(id) => setStood((was) => (was.has(id) ? new Set([...was].filter((other) => other !== id)) : new Set([...was, id])))} onMorning={() => void morning(false)} />
   ) : failed ? (
     <RefreshFailedRow words={NIGHT_WORDS.unread} onRetry={() => setTries((n) => n + 1)} />
   ) : (

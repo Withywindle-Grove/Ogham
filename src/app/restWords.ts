@@ -39,6 +39,8 @@ export const NIGHT_WORDS = {
   already: 'The party rests already.',
   unread: 'The party couldn’t be read. Check your connection and try again.',
   who: 'Who slept well?',
+  /** Asked of the casters, where the setting's spells may fail after a watch (#2426). */
+  watch: 'Who stood watch?',
   /** Morning, tapped while an effect "until rest" of a bad sleeper has no answer (#2425). */
   unanswered: 'Say for each effect if it ends or stays.',
 } as const;

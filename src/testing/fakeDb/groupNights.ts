@@ -10,8 +10,9 @@
 // mirrors: public.break_night from 20261226021555_m13_1804_group_nights.sql
 // mirrors: public.put_night_away from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.night_spells_ok from 20261226021555_m13_1804_group_nights.sql
-// mirrors: private.night_result_ok from 20270102000280_scene_2425_until_good_rest.sql
-// mirrors: public.end_night from 20270102000280_scene_2425_until_good_rest.sql
+// mirrors: private.night_result_ok from 20270102000370_scene_2426_spell_risk.sql
+// mirrors: public.end_night from 20270102000370_scene_2426_spell_risk.sql
+// mirrors: private.set_spell_risk from 20270102000370_scene_2426_spell_risk.sql
 // mirrors: private.night_marks from 20270102000280_scene_2425_until_good_rest.sql
 // mirrors: private.is_night_result from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.undo_check_night from 20261226021555_m13_1804_group_nights.sql
@@ -32,9 +33,10 @@ export interface GroupNightTables {
   party_groups: Row[];
   party_group_members: Row[];
   group_nights: Row[];
+  spell_risks: Row[];
 }
 
-type Changed = 'group_nights' | 'character_play' | 'actors' | 'character_statuses';
+type Changed = 'group_nights' | 'character_play' | 'actors' | 'character_statuses' | 'spell_risks';
 
 /** What the stand-in gives the functions below: who asks, the built functions a morning calls, and the log. */
 export interface GroupNightParts<Tag> {
@@ -83,7 +85,7 @@ const conditionOk = (c: unknown): boolean =>
   maybe(c.levels, Array.isArray) && maybe(c.note, (v) => text(v, 0, 2000));
 
 const resultOk = (part: unknown): part is Row => {
-  if (!isRow(part) || !only(part, ['actor', 'well', 'spells', 'uses', 'heal', 'conditions', 'stays', 'bonusStays'])) return false;
+  if (!isRow(part) || !only(part, ['actor', 'well', 'spells', 'uses', 'heal', 'conditions', 'stays', 'bonusStays', 'spellRisk'])) return false;
   // The stand-in's ids are no uuids, so only that there is one.
   if (!text(part.actor, 1, 200) || typeof part.well !== 'boolean') return false;
   if ('spells' in part) {
@@ -92,7 +94,8 @@ const resultOk = (part: unknown): part is Row => {
   }
   const list = (key: string, most: number, is: (v: unknown) => boolean) => !(key in part) || (Array.isArray(part[key]) && part[key].length >= 1 && part[key].length <= most && part[key].every(is));
   return list('uses', 200, (u) => text(u, 1, 200)) && (!('heal' in part) || (part.well && whole(part.heal, 1, 9999))) && list('conditions', 5, conditionOk) &&
-    (!('stays' in part) || (!part.well && list('stays', 200, (id) => text(id, 1, 200)))) && (!('bonusStays' in part) || (!part.well && part.bonusStays === true));
+    (!('stays' in part) || (!part.well && list('stays', 200, (id) => text(id, 1, 200)))) && (!('bonusStays' in part) || (!part.well && part.bonusStays === true)) &&
+    (!('spellRisk' in part) || part.spellRisk === 'watch' || (!part.well && part.spellRisk === 'badRest'));
 };
 
 /** Whether the clock is before a night's start, or was put back before it since (that change not undone). */
@@ -217,6 +220,13 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
       if (putOn.has(id)) return plain(UNREAD);
       putOn.add(id);
     }
+    // private.set_spell_risk: the empty row has no line; a good night with no watch takes the risk away.
+    if ('spellRisk' in part || part.well === true) {
+      const reason = part.spellRisk ?? null;
+      let risk = tables.spell_risks.find((r) => r.actor_id === actor.id);
+      if (!risk && reason) tables.spell_risks.push((risk = { id: parts.newId(), campaign_id: campaign, actor_id: actor.id, reason: null, expedition_id: null }));
+      if (risk && (risk.reason || reason)) parts.change('spell_risks', risk, { reason, expedition_id: reason ? tripOf(campaign)?.id : null }, tag);
+    }
     return null;
   };
 
@@ -290,3 +300,6 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
     },
   };
 }
+
+/** Like the access rule of spell_risks (#2426): while its expedition is under way. Whose row it is, `bookRowReadable` says. */
+export const riskStands = (tables: Pick<GroupNightTables, 'expeditions'>, row: Row): boolean => tables.expeditions.some((x) => x.id === row.expedition_id && x.ended_at === null && !x.undone);

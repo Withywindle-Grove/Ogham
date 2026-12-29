@@ -8,6 +8,7 @@
 //   &night=line    with no caller, Tamsin's sleep is the GM's line;
 //   &night=effects the same as `1`; the setting's tiredness lasts until a good night, Tamsin has two effects "until
 //                  rest" and Briar one (#2425);
+//   &night=watch   `rolls`, Tamsin and Briar cast spells, and a spell may fail after a bad night or a watch (#2426);
 //   &night=long    `rolls` with ten sleepers, one of a very long name, and three things a bad night does.
 // Invented words. The suggestion is sent through the app's own command, as its player.
 import type { FakeWorld } from './fakeDb.ts';
@@ -21,6 +22,7 @@ type Row = Record<string, unknown>;
 
 export async function addNight(world: FakeWorld, { campaign, caller, asks, askedBy, flag }: { campaign: string; caller: string; asks: string; askedBy: string; flag: string }): Promise<void> {
   const long = flag === 'long';
+  const watch = flag === 'watch';
   const rules = world.tables.library_entries.find((e) => e.id === 'entry-causeway-rules')!.data as { exploration: { modes: Row[] } };
   const more = long ? [{ condition: 'sore-footed' }, { condition: 'soaked' }] : [];
   Object.assign(rules.exploration.modes[0]!, {
@@ -28,7 +30,7 @@ export async function addNight(world: FakeWorld, { campaign, caller, asks, asked
     checks: [{ id: 'reeds', name: 'Something in the reeds', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] }, onHit: { note: 'Something comes.' } }],
     camp: {
       procedure: [
-        { id: 'sleep', name: 'Sleep', icon: 'rest', kind: flag === 'rolls' || long ? 'roll' : 'note', note: RULE, source: 'Causeway Rules, page 15', onGoodRest: [{ heal: 1 }], onBadRest: [{ condition: 'weary' }, ...more] },
+        { id: 'sleep', name: 'Sleep', icon: 'rest', kind: flag === 'rolls' || watch || long ? 'roll' : 'note', note: RULE, source: 'Causeway Rules, page 15', onGoodRest: [{ heal: 1 }], onBadRest: [{ condition: 'weary' }, ...more], ...(watch ? { spellRisk: { after: ['badRest', 'watch'], text: 'Roll 1d8 for each spell you cast. On a 1 it fizzles.' } } : {}) },
       ],
     },
   });
@@ -57,12 +59,12 @@ export async function addNight(world: FakeWorld, { campaign, caller, asks, asked
     for (const who of world.tables.actors.filter((a) => a.campaign_id === campaign && ['Moss', 'Briar'].includes(String(a.name))))
       world.tables.party_group_members.push({ id: who.id, actor_id: who.id, campaign_id: campaign, group_number: 2, version: 1 });
   }
-  if (flag === 'noon') {
+  if (flag === 'noon' || watch) {
     const entry = (kind: string, id: string, data: Row) =>
       world.tables.library_entries.push({ id: `entry-causeway-${id}`, pack_id: 'pack-causeway', kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
     entry('class', 'reed-singer', { spellcasting: { listId: 'reed-songs', type: 'book', fromLevel: 1, recoverMinutes: 60 }, progression: [{ level: 1, spellSlots: [1] }] });
     entry('hook', 'reed-slots', { kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['spellSlots'] });
-    Object.assign(world.tables.actors.find((a) => a.id === asks)!, { classes: [{ classRef: 'reed-singer', level: 1, xp: 0 }] });
+    for (const singer of world.tables.actors.filter((a) => a.campaign_id === campaign && (a.id === asks || (watch && a.name === 'Briar')))) Object.assign(singer, { classes: [{ classRef: 'reed-singer', level: 1, xp: 0 }] });
   }
   if (flag !== 'line') Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { caller } });
 
