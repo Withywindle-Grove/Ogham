@@ -190,6 +190,9 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         // Gloam's pack says nothing of it, so the book leaves it out.
         await expect(rule.getByRole('heading', { level: 3 })).toHaveText(['Cindermoult', 'Longdusk', 'Brume']);
         await expect(rule.getByText('Lasts. 1d6 days.')).toBeVisible();
+        // Each season's name is red, as the book's labels and the pop-up's title are.
+        const colour = (l: Locator) => l.first().evaluate((el) => getComputedStyle(el).color);
+        expect(await colour(rule.getByRole('heading', { level: 3 }))).toBe(await colour(rule.locator('.book-label')));
         await shot(page, 'weather-season-book');
         await clean(page);
       });

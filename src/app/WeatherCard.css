@@ -183,6 +183,11 @@
   margin-block: 0 var(--space-1);
 }
 
+/* A season's name is a red heading, as every heading of the standard look. */
+.weather-sheet__season-rule > .rule-text__heading {
+  color: var(--book-label);
+}
+
 /* The Roll row with its ⓘ beside it (#1133 C-49, C-50), the ⓘ's 44 px reach kept out of the line. */
 .weather-sheet__roll {
   display: inline-flex;
