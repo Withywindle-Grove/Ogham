@@ -1,0 +1,74 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": {
+    "id": "fixture-river-open",
+    "name": "Invented open river rules",
+    "shortName": "River",
+    "version": "0.1",
+    "kind": "setting",
+    "author": "Invented for the app's tests",
+    "description": "An invented setting whose book prefers no choice for three rules (noDefault, PB1), in the three shapes the packs in use have, beside one plain rule."
+  },
+  "rulesSets": [
+    {
+      "id": "river-rules",
+      "name": "River rules",
+      "abilities": [{ "key": "MUS", "name": "Muscle" }, { "key": "WIT", "name": "Wit" }]
+    }
+  ],
+  "options": [
+    {
+      "id": "hold-room",
+      "name": "What fits in the hold",
+      "ruleKey": "hold",
+      "noDefault": true,
+      "default": "baskets",
+      "category": "Items and treasure",
+      "choices": [
+        { "id": "baskets", "name": "Count the baskets", "short": "Baskets", "notes": "Each basket takes one place in the hold." },
+        { "id": "stones", "name": "Weigh in river stones", "short": "Stones", "notes": "Each thing weighs so many stones." },
+        { "id": "sight", "name": "Judge it by sight", "short": "By sight", "notes": "The ferryman says when the boat sits too low." }
+      ],
+      "notes": "How the hold of a boat fills."
+    },
+    {
+      "id": "ferry-order",
+      "name": "Who boards first",
+      "ruleKey": "boarding",
+      "manual": true,
+      "noDefault": true,
+      "default": "elders",
+      "category": "Adventuring",
+      "choices": [
+        { "id": "elders", "name": "The elders board first", "short": "Elders first", "notes": "The oldest steps aboard, then the next." },
+        { "id": "lots", "name": "Draw lots", "notes": "Each draws a reed; the longest boards first." }
+      ],
+      "notes": "Who steps aboard when all want to go at once."
+    },
+    {
+      "id": "lost-current",
+      "name": "Losing the current",
+      "manual": true,
+      "noDefault": true,
+      "default": "told",
+      "category": "Adventuring",
+      "choices": [
+        { "id": "told", "name": "The crew is told at once", "short": "Told", "notes": "The GM says that the boat has drifted." },
+        { "id": "secret", "name": "The crew finds out later", "short": "Secret", "notes": "The GM says nothing until a landmark is wrong." }
+      ],
+      "notes": "What the crew hears when the boat drifts."
+    },
+    {
+      "id": "reed-songs",
+      "name": "Reed songs",
+      "default": "off",
+      "category": "Adventuring",
+      "choices": [
+        { "id": "off", "name": "Off", "notes": "Nobody sings." },
+        { "id": "on", "name": "On", "notes": "The crew sings to keep time." }
+      ],
+      "notes": "Whether songs help the oars."
+    }
+  ]
+}

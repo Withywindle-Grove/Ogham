@@ -4,7 +4,7 @@
 // by rewriting the stored map: under the option's own id first (the new id wins when both are stored), else under an
 // old id it replaces, in the order its `replaces` lists them. The old ids are replaces.ts' (`replacedBy`), so a claim
 // the checker refuses (story 19) moves no choice. Pure.
-import type { Choices } from './options.ts';
+import type { Choices, OptionalRule } from './options.ts';
 import { replacedBy } from './replaces.ts';
 
 type Entry = { kind: string; packEntryId: string; data: Record<string, unknown> };
@@ -35,6 +35,24 @@ export function ownChoice(choices: Readonly<Choices>, id: string): string | unde
 /** The choice made for an option, read through its rename; undefined when none was made under any of its ids. */
 export function madeChoice(choices: Choices, option: { id: string; replaces?: readonly string[] }): string | undefined {
   return [option.id, ...(option.replaces ?? [])].map((id) => ownChoice(choices, id)).find((choice) => choice !== undefined);
+}
+
+/**
+ * The choice picked for a rule: made, and one the rule still has; undefined where a reader falls back on the default.
+ * For a rule its book leaves open (`noDefault`, brl-3) only this is a pick.
+ */
+export function pickedChoice(rule: OptionalRule, choices: Choices): string | undefined {
+  const made = madeChoice(choices, rule);
+  return rule.choices.some((c) => c.id === made) ? made : undefined;
+}
+
+/**
+ * The choices with a rule put back at its default, as a hidden add-on is (A1): the default is stored. For a rule its
+ * book leaves open (`noDefault`) the pick goes instead, so the default never reads as the GM's own pick.
+ */
+export function atDefault(rule: OptionalRule, choices: Choices): Choices {
+  if (!rule.noDefault) return { ...choices, [rule.id]: rule.defaultChoice };
+  return Object.fromEntries(Object.entries(choices).filter(([id]) => id !== rule.id && !rule.replaces?.includes(id)));
 }
 
 /**

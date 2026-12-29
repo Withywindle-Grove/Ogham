@@ -24,7 +24,7 @@
 import { keepingHidden, keptKey, withKeptBack, withoutKept } from './campaignAllowed.ts';
 import type { OptionalRule, Choices, OptionPreset } from './options.ts';
 import { requiresOn } from './optionGate.ts';
-import { extendsOption, madeChoice, ownChoice } from './renamedChoices.ts';
+import { atDefault, extendsOption, ownChoice, pickedChoice } from './renamedChoices.ts';
 import type { PackKind } from './packFile.ts';
 import { stackOrder } from './stack.ts';
 import type { SupplementSource } from './supplementList.ts';
@@ -38,10 +38,7 @@ export const WHEN_WORDS: Record<OptionalRule['changeLater'], string> = {
 };
 
 /** The choice in use: the one made (read through a rename, the new id first: renamedChoices.ts), else the rule's default. */
-export const choiceOf = (rule: OptionalRule, choices: Choices): string => {
-  const made = madeChoice(choices, rule);
-  return made !== undefined && rule.choices.some((c) => c.id === made) ? made : rule.defaultChoice;
-};
+export const choiceOf = (rule: OptionalRule, choices: Choices): string => pickedChoice(rule, choices) ?? rule.defaultChoice;
 
 /** A choice's name, or its id when the rule doesn't list it. */
 export const choiceName = (rule: OptionalRule, choiceId: string): string => rule.choices.find((c) => c.id === choiceId)?.name ?? choiceId;
@@ -299,7 +296,7 @@ export function settleRequires<S extends RuleSource>(sources: readonly S[]): S[]
       let choices = source.choices;
       for (const rule of source.rules) {
         if (ruleOffered(before, source, rule) || choiceOf(rule, choices) === rule.defaultChoice) continue;
-        choices = { ...choices, [rule.id]: rule.defaultChoice };
+        choices = atDefault(rule, choices);
         moved = true;
       }
       return choices === source.choices ? source : { ...source, choices };
@@ -328,15 +325,18 @@ export interface ChoicesChange {
 /**
  * Every pack's choices a change makes (A1): the edits given (by pack id), then each add-on they hide set back to its
  * default, in whatever pack it is; a pack in chapters (`inChapters`) keeps what it hides for its parent's return (campaignAllowed.ts).
- * Only the packs whose choices move, each with what it had before (for Undo).
+ * Only the packs whose choices move, each with what it had before (for Undo). A first pick of a rule its book leaves
+ * open (`noDefault`) moves it, also when it is the default.
  */
 export function changesWith(sources: readonly RuleSource[], edits: Readonly<Record<string, Choices>>): ChoicesChange[] {
   const keeps = inChapters;
   const edited = sources.map((s) => ({ ...s, choices: keeps(s) ? withKeptBack(edits[s.packId] ?? s.choices) : (edits[s.packId] ?? s.choices) }));
   const settled = settleRequires(edited);
+  const moves = (r: OptionalRule, from: Choices, to: Choices) =>
+    choiceOf(r, to) !== choiceOf(r, from) || to[keptKey(r.id)] !== from[keptKey(r.id)] || (r.noDefault === true && pickedChoice(r, to) !== pickedChoice(r, from));
   return sources.flatMap((source, i) => {
     const next = keeps(source) ? keepingHidden(edited[i]!.choices, settled[i]!.choices) : settled[i]!.choices;
-    return source.rules.some((r) => choiceOf(r, next) !== choiceOf(r, source.choices) || next[keptKey(r.id)] !== source.choices[keptKey(r.id)]) ? [{ packId: source.packId, previous: source.choices, next }] : [];
+    return source.rules.some((r) => moves(r, source.choices, next)) ? [{ packId: source.packId, previous: source.choices, next }] : [];
   });
 }
 
