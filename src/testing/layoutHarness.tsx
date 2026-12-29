@@ -4324,6 +4324,10 @@ if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') wo
 const unreadFlag = new URLSearchParams(window.location.search).get('unread');
 if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag);
 
+// &reference=one|five (#2516; layoutReferenceBooks.ts), on the GM's and the player's campaign, not the Player tab's page.
+const referenceFlag = new URLSearchParams(window.location.search).get('reference');
+if (referenceFlag === 'one' || referenceFlag === 'five') (await import('./layoutReferenceBooks.ts')).addReferenceBooks(world, referenceFlag, { campaign, gm });
+
 // &stillShown=1|many (#2083; layoutStillShown.ts).
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');
 if (stillShownFlag) (await import('./layoutStillShown.ts')).addStillShown(world, { campaign, flag: stillShownFlag });

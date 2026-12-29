@@ -15,11 +15,6 @@
   margin: 0;
 }
 
-.stat-block__name {
-  font-family: var(--font-book-text);
-  font-weight: var(--weight-book-name);
-}
-
 /* The source line is the app's words, not the book's. */
 .stat-block .auth__meta {
   font-family: var(--font-body);
