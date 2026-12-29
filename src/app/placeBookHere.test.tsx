@@ -14,7 +14,8 @@ import { createFakeDb } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import type { GoneLog } from './bookGiving.tsx';
 import type { BookEntry } from './PlaceBook.tsx';
-import { NOT_HERE, NOT_SHOWN_YET, NOT_UNDER_WAY, refusedAt, useBookTaps, type BookDeed, type BookTaps, type Standing } from './placeBookHere.tsx';
+import { NOT_HERE, NOT_SHOWN_YET, NOT_UNDER_WAY, refusedAt, type BookDeed, type Standing } from './bookStanding.ts';
+import { useBookTaps, type BookTaps } from './placeBookHere.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
 
 vi.mock('./services.ts', async () => {
@@ -108,8 +109,9 @@ function Host({ standing, read, cardData, log }: { standing: Standing; read: AtH
       hoardGiving: (name) => (name === 'The sunken chest' ? 'toGive' : null),
       itemGiving: (id) => (id === 'reed-flute' ? 'given' : null),
       log,
+      reread: () => undefined,
     },
-    person: { open: openPerson, close: () => undefined, log: null } as never,
+    person: { open: openPerson, close: () => undefined, log: null, reread: () => undefined } as never,
     meeting: { meet },
     explain,
     onChanged: () => undefined,
@@ -240,10 +242,30 @@ describe('a tap on the book (#2303)', () => {
   // Purpose: a creature's line opens its sheet, and the page is told, since the sheet's button then holds the accent.
   it('opens a creature’s sheet and says that it is open', () => {
     const button = stand(HERE);
-    expect(taps.creatureOpen).toBe(false);
+    expect(taps.holdsAccent).toBe(false);
     act(() => taps.openEntry('statBlock', 'bog-lurker', button));
     expect(screen.getByRole('dialog', { name: 'Bog lurker' })).toBeTruthy();
-    expect(taps.creatureOpen).toBe(true);
+    expect(taps.holdsAccent).toBe(true);
+  });
+
+  // Purpose (#2385): a thing that a sentence names answers as a box of it does. The details of one that nobody here has,
+  // from its link, have Give at the party's place on an expedition, and the page is told that it holds the accent; read
+  // ahead, between expeditions and with the party on its way there they are its words alone, and no link has a sign.
+  it('gives a named thing that nobody has, and only where the party is', () => {
+    const link = (id: string) => ({ kind: 'item', packId: '', id, label: id });
+    const read = { ...READ, entries: [...READ.entries, entry('item', 'tin-bell', 'Tin bell', {}), entry('item', 'eel-pie', 'Eel pie', {}), entry('npc', 'old-hamo', 'Old Hamo', { holds: [{ itemId: 'tin-bell' }] })] };
+    const words = { gm: { text: { blocks: [{ title: 'Old Hamo', box: [{ p: 'He mends nets.' }], tap: { npc: 'old-hamo' } }] } } };
+    const at = (standing: Standing) => {
+      cleanup();
+      const button = stand(standing, read, words);
+      const signs = ['reed-flute', 'tin-bell', 'eel-pie'].map((id) => taps.links.giving!(link(id)));
+      act(() => taps.links.onOpen(link('eel-pie'), button, []));
+      return [signs, within(screen.getByRole('dialog', { name: 'Eel pie' })).queryByRole('button', { name: 'Give' }) !== null, taps.holdsAccent];
+    };
+    expect(at(HERE)).toEqual([['given', 'toGive', null], true, true]);
+    expect(at(AHEAD)).toEqual([[null, null, null], false, false]);
+    expect(at(BETWEEN)).toEqual([['given', null, null], false, false]);
+    expect(at({ ...HERE, coming: true })).toEqual([['unread', 'unread', null], false, false]);
   });
 
   // Purpose: reading ahead, a row of the card's own table says that the party isn't here; a row of the party's own table

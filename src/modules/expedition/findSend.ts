@@ -290,6 +290,27 @@ export function liveSends(events: readonly LogEvent[]): LiveSend[] {
   return out;
 }
 
+/** An item as a new line names it: the pack it is in and its id there. */
+export const thingKey = (packId: string, entryId: string): string => `${packId}|${entryId}`;
+
+/**
+ * The sends that stand, oldest first, each with the items its new lines were made from (`thingKey`; #2385): what went of a
+ * thing, whichever way it was given. One that names no row gave a thing that nobody here held.
+ */
+export function thingsSent(events: readonly LogEvent[]): (LiveSend & { things: ReadonlySet<string> })[] {
+  const requestOf = (e: LogEvent) => e.requestId ?? e.id;
+  const things = new Map<string, Set<string>>();
+  const requests = new Map<string, string>();
+  for (const e of events) {
+    if (e.type !== 'find.give' || e.revertsEventId) continue;
+    const request = requestOf(e);
+    requests.set(e.id, request);
+    const { source_pack_id: pack, source_entry_id: entry } = (e.targetTable === 'inventory_lines' && e.after) || {};
+    if (typeof pack === 'string' && typeof entry === 'string') things.set(request, (things.get(request) ?? new Set()).add(thingKey(pack, entry)));
+  }
+  return liveSends(events).map((send) => ({ ...send, things: things.get(requests.get(send.eventId)!) ?? new Set() }));
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The campaign clock now and its changes, oldest first; `cut`: older changes may exist that were not read. */

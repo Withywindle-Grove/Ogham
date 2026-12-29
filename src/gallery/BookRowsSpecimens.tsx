@@ -1,7 +1,7 @@
 // A place's book text on the Scene's card (spec scene-build SB3; #1671; page 97, 97-G1, approved 2026-12-21, and the
 // phone's 97-H2) in the component gallery: the frame's words with one eye on, the longest invented text, and the eyes
 // still being read; then the long store of page 102 (102-G1), its headings folded and one of its rows shown, and the same
-// with pictures in its text (#2043); the rows that give treasure (#2383). In the book's faces and on the place card, as the Scene draws it. Invented words only.
+// with pictures in its text (#2043); the rows that give treasure (#2383), and the things a sentence names (#2385). In the book's faces and on the place card, as the Scene draws it. Invented words only.
 import type { ReactElement, ReactNode } from 'react';
 import type { BookEntry } from '../app/PlaceBook.tsx';
 import { bookCardOf } from '../modules/expedition/bookCard.ts';
@@ -11,6 +11,7 @@ import { BOOK_PLACES } from '../testing/bookPlaces.ts';
 import { PLACE_PICTURE_SVGS } from '../testing/shownPictures.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import type { BookRowPictures } from '../ui/BookRowPictures.tsx';
+import type { BookLinks } from '../ui/bookLinks.ts';
 import { BookRows, type BookRowEyes, type BookRowsProps } from '../ui/BookRows.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
@@ -31,12 +32,15 @@ const PICTURES: BookRowPictures = {
 const GIVING: NonNullable<BookRowsProps<BookEntry>['giving']> = (tap) => (tap.kind === 'hoard' && (tap.name === 'Clay jar' || tap.name === 'Net locker') ? 'given' : 'toGive');
 const UNREAD: typeof GIVING = () => 'unread';
 
-function Place({ of, eyes, giving }: { of: keyof typeof BOOK_PLACES; eyes: BookRowEyes | null; giving?: typeof GIVING }) {
+/** The gin still gives and the long one was given; nobody there has the bell. */
+const NAMED: NonNullable<BookLinks['giving']> = ({ id }) => (id === 'tin-bell' ? null : id === 'long-lantern' ? 'given' : 'toGive');
+
+function Place({ of, eyes, giving, named }: { of: keyof typeof BOOK_PLACES; eyes: BookRowEyes | null; giving?: typeof GIVING; named?: typeof NAMED }) {
   const { place, entries } = BOOK_PLACES[of];
   const all = entries.map((entry) => ({ ...entry, packId: PACK, packEntryId: entry.id }));
   return (
     <section className="place-page__card">
-      <BookRows card={bookCardOf(bookRowsOf(place, all), bookPicturesOf(place))} tableEntry={tableEntriesOf(all, PACK)} eyes={eyes} pictures={PICTURES} onTap={nothing} onCreature={nothing} {...(giving && { giving })} links={{ canOpen: ({ kind, id }) => all.some((e) => e.kind === kind && e.id === id), onOpen: nothing }} />
+      <BookRows card={bookCardOf(bookRowsOf(place, all), bookPicturesOf(place))} tableEntry={tableEntriesOf(all, PACK)} eyes={eyes} pictures={PICTURES} onTap={nothing} onCreature={nothing} {...(giving && { giving })} links={{ canOpen: ({ kind, id }) => all.some((e) => e.kind === kind && e.id === id), onOpen: nothing, ...(named && { giving: named }) }} />
     </section>
   );
 }
@@ -70,6 +74,9 @@ export function BookRowsSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       </Specimen>
       <Specimen name="The same rows while what went is still being read: the hand's room is kept">
         <Place of="treasure" eyes={EYES} giving={UNREAD} />
+      </Specimen>
+      <Specimen name="Things that a sentence names: one to give, a long one given, one that is only a link, and one in a row with its own hand">
+        <Place of="named" eyes={EYES} giving={GIVING} named={NAMED} />
       </Specimen>
     </BookFaces>
   );

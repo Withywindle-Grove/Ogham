@@ -9,8 +9,17 @@ import { heldThingWords, heldWorthWords, type HeldState } from '../modules/exped
 import type { Denomination } from '../modules/inventory/coinWords.ts';
 import type { ItemFields } from '../modules/library/itemFields.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import type { BookDetail } from './BookDetail.tsx';
 import { useMagicEyes } from './magicEyes.tsx';
 import { TreasureItemSheet } from './TreasureHere.tsx';
+
+/** A thing of hers opened from its own row in the book's words, with no sheet of hers behind it (#2356), and its details. */
+export interface HeldThingAt {
+  itemId: string;
+  detail: BookDetail;
+  /** A magic item that the pack marks in rows: its own sheet opens (97-G31), so its details wait until it is known whether she has it. */
+  rows: boolean;
+}
 
 /** Whether a thing of hers has a sheet of its own: a magic item with rows that she still has. */
 export const hasItemSheet = (thing: HeldState): boolean => heldGivable(thing) && !!thing.magic?.sheet.rows;

@@ -70,7 +70,8 @@ import { useHoards } from './HoardSheet.tsx';
 import { usePersonThings } from './PersonSheet.tsx';
 import { EditPiece, PictureFailed, PictureSection, type DroppedWords } from './PlaceCard.tsx';
 import { PlaceBook } from './PlaceBook.tsx';
-import { NOT_HERE, NOT_SHOWN_YET, NOT_UNDER_WAY, refusedAt, sheetHeld, STILL_SAVING, useBookTaps, usePlaceReads, type Standing } from './placeBookHere.tsx';
+import { NOT_HERE, NOT_SHOWN_YET, NOT_UNDER_WAY, refusedAt, sheetHeld, STILL_SAVING, type Standing } from './bookStanding.ts';
+import { useBookTaps, usePlaceReads } from './placeBookHere.tsx';
 import { LeadText, PlaceWatchBox } from './PlaceFacts.tsx';
 import { useCardLines } from './placeLinesAtHand.ts';
 import { useTravelAhead } from './travelAhead.ts';
@@ -374,7 +375,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     onChanged,
   });
   useEffect(() => {
-    now.current = { busy: editing !== null || hoards.isOpen || person.isOpen || taps.creatureOpen, pieces };
+    now.current = { busy: editing !== null || hoards.isOpen || person.isOpen || taps.holdsAccent, pieces };
   });
 
   const [regionOpen, setRegionOpen] = useState(false);
@@ -400,7 +401,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // "!" (no waiting item takes it), except while no session runs (Start or Resume session), while Treasure here, a creature's or a person's sheet or Edit
   // piece is open (its own button, page 44, TR1's note), and in town between expeditions, where Move on can't act
   // (piece E; TW1; Start expedition is the ⋯ menu's, #1670).
-  const moveOnAccent = !between && !paused && !editing && !hoards.isOpen && !person.isOpen && !taps.creatureOpen;
+  const moveOnAccent = !between && !paused && !editing && !hoards.isOpen && !person.isOpen && !taps.holdsAccent;
 
   const name = place ? numberedName(current?.key ?? null, place.name) : 'Where are we?';
   // The pieces in the book's order (p2p-10): not drawn on the card any more (#1671); who the party can meet, and a find or

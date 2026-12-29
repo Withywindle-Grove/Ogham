@@ -2,6 +2,7 @@
 // tables' cells (LinkedWords.tsx). Where nobody gives it (a player's card, a trap's pop-up) no name is a tap.
 import { createContext } from 'react';
 import type { BookFoe } from '../modules/expedition/bookRows.ts';
+import type { Giving } from '../modules/expedition/treasureHere.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 
 export interface BookLinks {
@@ -9,6 +10,8 @@ export interface BookLinks {
   canOpen: (link: LinkMark) => boolean;
   /** `at` the link tapped; `box` whom the danger box it stands in meets (none: not in one). */
   onOpen: (link: LinkMark, at: Element, box: readonly BookFoe<unknown>[]) => void;
+  /** What the thing it names can give here (#2385); left out in a row or a box that has the sign itself. */
+  giving?: (link: LinkMark) => Giving | null;
 }
 
 export const BookLinksContext = createContext<BookLinks | null>(null);

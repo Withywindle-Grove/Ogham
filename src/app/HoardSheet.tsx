@@ -429,6 +429,8 @@ export function useHoards({
     },
     /** What went from every place, once read: what a person here still holds is told by it too. */
     log,
+    /** Reads again what went, after a give that is not this sheet's (#2385). */
+    reread: () => setTick((t) => t + 1),
     /** Whether Treasure here or a sheet from it is open, its own button the accent (Move on plain behind it; page 44, TR1). */
     isOpen: sheets !== null,
     // On a phone the Sheet variant, rising from the foot (HM5, pg30-5); on a tablet and the PC the centred card (fx3-7).
