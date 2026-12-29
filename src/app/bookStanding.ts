@@ -20,6 +20,8 @@ export type BookDeed =
   /** Share a Knowledge section, on the Region sheet; its rules and switches are `region`. */
   | 'section'
   | 'region'
+  /** Tell the players a request that the words link. */
+  | 'tell'
   /** Start an encounter with who a box or a row names. */
   | 'fight'
   /** Open the treasure that stands here. */

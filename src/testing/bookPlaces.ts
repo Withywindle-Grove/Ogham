@@ -4,6 +4,7 @@
 // the last two with pictures in their text (#2043); `marks` the book's bold, italic and underlined words (#2366);
 // `treasure` rows that give (#2383); `stack` stacks to give from (#2384, stackPlace.ts). Invented (hard rule 2).
 import { NAMED } from './bookPlaceNamed.ts';
+import { REQUESTS } from './bookPlaceRequests.ts';
 import { SMALL } from './bookPlaceSmall.ts';
 import { BINS_ALT, CRAB_ALT, LAMPS_ALT } from './shownPictures.ts';
 import { STACK } from './stackPlace.ts';
@@ -306,7 +307,7 @@ const TREASURE: BookPlace = {
   entries: [LANTERN],
 };
 
-export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG, pictures: PICTURES, picturesLong: PICTURES_LONG, marks: MARKS, treasure: TREASURE, named: NAMED, small: SMALL, stack: STACK } as const;
+export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG, pictures: PICTURES, picturesLong: PICTURES_LONG, marks: MARKS, treasure: TREASURE, named: NAMED, requests: REQUESTS, small: SMALL, stack: STACK } as const;
 
 /** The jetty's traps (#1697; page 97, 97-G70 to 97-G75; `&traps=1`), as rows after the straw: each a hazard that names its row. */
 const TRAP_BLOCKS = [

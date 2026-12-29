@@ -7,6 +7,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { BookTap } from '../modules/expedition/bookRows.ts';
 import { readPlaceFacts, type PlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
@@ -18,11 +19,13 @@ import type { ReadTable } from '../modules/expedition/tables.ts';
 import type { BookLinks } from '../ui/bookLinks.ts';
 import { useBookGiving, type BookGiving, type GoneLog } from './bookGiving.tsx';
 import { useBookDetail } from './bookItemTap.tsx';
+import { useBookRequests } from './bookRequests.tsx';
 import { useRulesEpoch } from './campaignSetting.ts';
 import { NOT_HERE, refusedAt, sheetHeld, type BookDeed, type Refusal, type Standing } from './bookStanding.ts';
 import { CreatureSheet, type EntrySheetAt } from './EntrySheet.tsx';
 import { entryWordsOf, type EntryWords } from './entryWords.ts';
 import { useBookLinks } from './bookLinkTaps.ts';
+import type { SharedCalls } from './CallsToAdventure.tsx';
 import { FreeGiveSheets, useFreeGive } from './freeGive.tsx';
 import type { HeldThingAt } from './HeldItemSheet.tsx';
 import type { useHoards } from './HoardSheet.tsx';
@@ -194,6 +197,8 @@ export function useBookTaps({
   hoards,
   person,
   meeting,
+  units,
+  calls,
   explain,
   onChanged,
 }: {
@@ -218,6 +223,10 @@ export function useBookTaps({
   hoards: Pick<ReturnType<typeof useHoards>, 'itemNamed' | 'hoardNamed' | 'hoardGiving' | 'itemGiving' | 'reread'> & { log: GoneLog | null };
   person: Pick<ReturnType<typeof usePersonThings>, 'open' | 'close' | 'log' | 'reread'>;
   meeting: Pick<ReturnType<typeof useMeetAtPlace>, 'meet'>;
+  /** The campaign's lengths of time; null until they are read. */
+  units: TimeUnits | null;
+  /** The hooks and the sends, as the page reads them. */
+  calls: SharedCalls;
   explain: (title: string, why: string, button?: Element | null) => void;
   onChanged: () => void;
 }): BookTaps {
@@ -313,7 +322,8 @@ export function useBookTaps({
       (found) => free.open({ id, home, detail: found }),
     );
   };
-  const links = useBookLinks({ read, card: packs.card, ...linked }, { openEntry, openItem, itemGiving: giving.item, openDetail: detail.open, openTable: (id, at, home) => openRows(id, 'card', at, home) });
+  const requests = useBookRequests({ db, user, campaignId, units, standing, read, calls, explain });
+  const links = useBookLinks({ read, card: packs.card, ...linked }, { openEntry, openItem, itemGiving: giving.item, requests, openDetail: detail.open, openTable: (id, at, home) => openRows(id, 'card', at, home) });
 
   const tapBox: BookTaps['tapBox'] = (tap, button) => {
     switch (tap.kind) {
@@ -337,6 +347,7 @@ export function useBookTaps({
   const sheets = (
     <>
       {detail.sheet}
+      {requests.sheet}
       {freeThing && <FreeGiveSheets {...free.sheet} canGive={canGiveFree} heldKeys={giving.held(freeThing.id, freeThing.home).keys} />}
       {creature && <CreatureSheet words={creature.words} at={sheetAt} onFight={(from) => fight(creature.who, from, () => setCreature(null))} onClose={() => setCreature(null)} />}
       {openTable && <PlaceTableSheet db={db} user={user} campaignId={campaignId} opened={openTable} held={openTable.ahead || standing.coming ? () => say(refusedAt(standing, 'use') ?? NOT_HERE) : null} onFoes={meetFoes} explain={explain} onClose={() => setOpenTable(null)} />}

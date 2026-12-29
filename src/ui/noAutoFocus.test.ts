@@ -142,6 +142,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // Memorise and Pray (#2138): the row's plus, as the minus that took the last copy out goes; a button, only after the
   // tap, never on open and never the search.
   '/src/app/SpellLevelsSheet.tsx': 1,
+  // A request's note tapped (#2417): its link, so that the pop-up gives the focus back there; only after the tap, never on
+  // open and never a field.
+  '/src/ui/RequestNotes.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

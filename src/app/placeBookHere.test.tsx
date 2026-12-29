@@ -43,6 +43,7 @@ describe('what is refused where the reader stands (#2303)', () => {
     ['hit', NOT_HERE.title, NOT_UNDER_WAY.title, NOT_HERE.title],
     ['trap', NOT_HERE.title, NOT_UNDER_WAY.title, NOT_HERE.title],
     ['use', NOT_HERE.title, null, NOT_HERE.title],
+    ['tell', NOT_HERE.title, null, NOT_HERE.title],
   ])('%s: ahead %s, between %s, both %s', (deed, ahead, between, both) => {
     const title = (standing: Standing) => refusedAt(standing, deed)?.title ?? null;
     expect([title(HERE), title(AHEAD), title(BETWEEN), title(AHEAD_BETWEEN)]).toEqual([null, ahead, between, both]);
@@ -54,7 +55,7 @@ describe('what is refused where the reader stands (#2303)', () => {
     for (const standing of [HERE, AHEAD, BETWEEN, AHEAD_BETWEEN]) {
       const town = { ...standing, eyesAnywhere: true };
       expect(refusedAt(town, 'eye')).toBeNull();
-      for (const deed of ['section', 'region', 'fight', 'hoard', 'hit', 'trap', 'use'] as const) expect(refusedAt(town, deed)).toEqual(refusedAt(standing, deed));
+      for (const deed of ['section', 'region', 'fight', 'hoard', 'hit', 'trap', 'use', 'tell'] as const) expect(refusedAt(town, deed)).toEqual(refusedAt(standing, deed));
     }
   });
 });
@@ -113,6 +114,8 @@ function Host({ standing, read, cardData, log }: { standing: Standing; read: AtH
     },
     person: { open: openPerson, close: () => undefined, log: null, reread: () => undefined } as never,
     meeting: { meet },
+    units: null,
+    calls: { read: null, again: () => undefined },
     explain,
     onChanged: () => undefined,
   });
