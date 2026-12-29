@@ -309,3 +309,25 @@ export function shownBookRows(tables: BookRowTables, campaign: unknown, groups: 
       words: structuredClone(show.words),
     }));
 }
+
+/**
+ * The open rows of places in a town where the reader's own characters are or were (#2247), beside what
+ * public.scene_place_rows gives: not of a place that the group itself visited, nor a row that the group has as its own.
+ */
+// mirrors: private.town_rows from 20270102000270_town_2247_players_read.sql
+export function townRows(tables: BookRowTables, campaign: unknown, groups: readonly number[], places: readonly { group: number; place: Row; name: string }[], plain: (words: string) => string): Row[] {
+  const shown = tables.place_row_shows.filter((s) => s.campaign_id === campaign && s.shown === true && live(s) && !String(s.row_id).startsWith('service:'));
+  const own = (group: number, s: Row) => shown.some((z) => Number(z.group_number) === group && z.place_id === s.place_id && z.row_id === s.row_id && (z.table_row ?? null) === (s.table_row ?? null));
+  return places
+    .filter((k, at) => places.findIndex((z) => z.group === k.group && z.place === k.place) === at && !(groups.includes(k.group) && wasRightThere(tables, k.place, k.group)))
+    .flatMap(({ group, place, name }) =>
+      shown
+        .filter((s) => s.place_id === place.id && Number(s.group_number) === 0 && !own(group, s))
+        .map((s) => {
+          const now = bookBlocks(tables, place).findIndex((raw) => isObject(raw) && typeof raw.id === 'string' && raw.id.trim() === s.row_id);
+          return { group, place, name, show: s, order: now === -1 ? Number(s.book_order) : now + 1 };
+        }),
+    )
+    .sort((a, b) => a.group - b.group || String(a.place.id).localeCompare(String(b.place.id)) || a.order - b.order || Number(a.show.table_row ?? -1) - Number(b.show.table_row ?? -1))
+    .map(({ group, place, name, show }) => ({ group_number: group, place_id: place.id, place_name: plain(name), show_id: show.id, words: structuredClone(show.words) }));
+}

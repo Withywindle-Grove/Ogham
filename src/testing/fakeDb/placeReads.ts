@@ -7,11 +7,12 @@
 // mirrors: private.place_shown from 20270102000170_town_2244_eyes.sql
 // mirrors: private.place_number from 20261226021558_reads_1924_new_eyes.sql
 // mirrors: private.encounter_marks from 20261226021558_reads_1924_new_eyes.sql
-// mirrors: public.visited_place_names from 20261226021642_scene_2045_no_room_numbers.sql
+// mirrors: public.visited_place_names from 20270102000270_town_2247_players_read.sql
 // mirrors: private.told_piece_kind from 20261226021616_scene_2042_town_list.sql
 import { encounterRuleIds } from '../../modules/expedition/placeLevels.ts';
 import { placeTypeOf } from '../../modules/expedition/placeTree.ts';
 import { recordVisits } from './bookRowShows.ts';
+import type { KnownInTown } from './townWhere.ts';
 
 type Row = Record<string, unknown>;
 
@@ -42,6 +43,8 @@ export interface PlaceReadParts {
   knownName(campaign: unknown, group: number, pack: unknown, entry: Row): string | null;
   /** private.group_read_as. */
   readsGroup(campaign: unknown, group: number, asPlayer: unknown): boolean;
+  /** private.town_places_known: the places in towns that the reader's own characters are or were at (#2247). */
+  inTowns(campaign: unknown, asPlayer: unknown): KnownInTown[];
   plain(words: string): string;
 }
 
@@ -77,12 +80,18 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
 
   /** public.visited_place_names. */
   const visitedPlaceNames = (campaign: unknown, asPlayer: unknown): Row[] => {
-    return [...new Set(tables.group_places.filter((v) => v.campaign_id === campaign).map((v) => Number(v.group_number)))]
-      .filter((group) => parts.readsGroup(campaign, group, asPlayer))
+    const known = parts.inTowns(campaign, asPlayer);
+    const reads = (group: number) => parts.readsGroup(campaign, group, asPlayer);
+    return [...new Set([...tables.group_places.filter((v) => v.campaign_id === campaign).map((v) => Number(v.group_number)).filter(reads), ...known.map((k) => k.group)])]
       .sort((a, b) => a - b)
       .flatMap((group) => {
-        const came = parts.visits(campaign, group).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-        const ids = [...new Set(came.map((v) => v.place_id))];
+        const alone = known.filter((k) => k.group === group);
+        // One who came to a town with the party has no moment of its own: last, as in the database.
+        const came = [
+          ...(reads(group) ? parts.visits(campaign, group).map((v) => ({ id: v.place_id, at: String(v.created_at) })) : []),
+          ...alone.map((k) => ({ id: k.place.id, at: k.came ?? '9999' })),
+        ].sort((a, b) => a.at.localeCompare(b.at));
+        const ids = [...new Set(came.map((v) => v.id))];
         const places = ids.flatMap((id) => tables.places.filter((p) => p.id === id && !p.undone));
         const attached = (p: Row) => tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === p.pack_id);
         const chains = places.map((p) => (attached(p) ? parts.chain(p.pack_id, p.pack_entry_id) : []));
@@ -107,7 +116,7 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
             group_number: group,
             at: i + 1,
             place_id: place.id,
-            place_name: parts.plain(String(place.players_name || place.name)),
+            place_name: alone.find((k) => k.place === place)?.name ?? parts.plain(String(place.players_name || place.name)),
             place_number: null,
             kind: kindOf(own),
             above: [...above].reverse().flatMap((entry) => {

@@ -8,8 +8,13 @@
 // mirrors: private.town_with_open from 20270102000180_town_2245_who_is_where.sql
 // mirrors: private.town_names_to from 20270102000180_town_2245_who_is_where.sql
 // mirrors: private.character_settlement_rules from 20270102000180_town_2245_who_is_where.sql
-// mirrors: public.town_whereabouts from 20270102000180_town_2245_who_is_where.sql
+// mirrors: public.town_whereabouts from 20270102000270_town_2247_players_read.sql
 // mirrors: public.move_in_town from 20270102000180_town_2245_who_is_where.sql
+// What a player reads there (#2247), held to it by townRead.scenario.ts:
+// mirrors: private.town_places_known from 20270102000270_town_2247_players_read.sql
+// mirrors: private.scene_part_town from 20270102000270_town_2247_players_read.sql
+// mirrors: private.scene_parts_town_known from 20270102000270_town_2247_players_read.sql
+// mirrors: private.town_mark from 20270102000270_town_2247_players_read.sql
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
@@ -59,6 +64,11 @@ export interface WhereParts<Tag> {
   namesOf(town: Row): Row[];
   /** private.location_now, and private.place_chain_whole. */
   entryNow(pack: unknown, entryId: unknown): Row | undefined;
+  /** private.place_shown, and private.rules_of_place. */
+  placeShown(campaign: unknown, group: number, place: unknown): boolean;
+  rulesOf(campaign: unknown, group: number, place: Row, byGroup: boolean, knownAs: string | null): Row[];
+  /** private.town_rows. */
+  rowsOf(campaign: unknown, reader: string, places: readonly { group: number; place: Row; name: string }[]): Row[];
   chain(pack: unknown, entryId: unknown): Row[];
   visitShown(visit: unknown): boolean;
   plainText(words: string): string;
@@ -68,7 +78,18 @@ export interface WhereParts<Tag> {
   change(row: Row, patch: Row, tag: Tag): void;
 }
 
-export function townWhereRpcs<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag>): Record<string, (args: Row, tag: Tag) => Result> {
+/** A place in a town that a character of the reader is or was at, where a row is open to everyone (private.town_places_known). */
+export interface KnownInTown {
+  actor: Row;
+  group: number;
+  place: Row;
+  name: string;
+  /** When it first moved there; null: it came with the party. */
+  came: string | null;
+  here: boolean;
+}
+
+export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag>) {
   const tables = all as Record<string, Row[]> & WhereTables;
   const refused = (message: string, code = 'P0001'): Result => ({ data: null, error: { message, code } });
   const inPlay = (campaign: unknown) =>
@@ -118,7 +139,110 @@ export function townWhereRpcs<Tag>(all: Record<string, Row[]>, parts: WhereParts
     return key.startsWith('key:') && parts.namesOf(withOpen(town, [key])).some((n) => n.entry_key === key);
   };
 
-  return {
+  /** public.town_whereabouts as a player reads it. */
+  const whereaboutsTo = (campaign: unknown, reader: string): Row[] => {
+    const everyone = inTowns(campaign);
+    const towns = new Set(everyone.filter((c) => ownerOf(c.actor) === reader).map((c) => c.town));
+    const shown = (town: Row) => tables.group_places!.some((g) => g.place_id === town.id && !g.undone && tables.expeditions.some((x) => x.id === g.expedition_id && x.undone !== true) && parts.visitShown(g.id));
+    return everyone
+      .filter((c) => towns.has(c.town))
+      .map(({ actor, town, spot }) => {
+        const named = spot ? namesTo(town, reader).find((n) => !n.common && n.entry_key === keyNow(town, spot)) : undefined;
+        return { actor_id: actor.id, town_id: town.id, town_name: shown(town) ? parts.plainText(String(town.players_name || town.name)) : null, entry_key: named?.entry_key ?? null, place_name: named?.name ?? null, map_number: named?.map_number ?? null };
+      });
+  };
+
+  const placesKnown = (campaign: unknown, reader: unknown): KnownInTown[] => {
+    const isOpen = (place: Row) =>
+      tables.place_row_shows!.some((s) => s.place_id === place.id && Number(s.group_number) === 0 && s.shown === true && !s.undone && !s.replaced && !String(s.row_id).startsWith('service:'));
+    const open = tables.places!.filter((p) => p.campaign_id === campaign && !p.undone && isOpen(p));
+    const mine = inPlay(campaign).filter((a) => reader !== null && ownerOf(a) === reader);
+    const stood = [
+      ...inTowns(campaign).filter((c) => mine.includes(c.actor)).map((c) => ({ actor: c.actor, town: c.town, spot: c.spot, came: null, here: true })),
+      ...tables.character_settlements
+        .filter((s) => s.undone !== true && !tables.expeditions.some((x) => x.id === s.expedition_id && x.undone === true))
+        .flatMap((s) => {
+          const [actor, town] = [mine.find((a) => a.id === s.actor_id), townOf(s.place_id)];
+          return actor && town ? [{ actor, town, spot: (s.spot as string | null) ?? null, came: String(s.created_at), here: false }] : [];
+        }),
+    ];
+    const found = stood.flatMap(({ actor, town, spot, came, here }) => [
+      ...open.filter((p) => p === town).map((place) => ({ actor, place, name: parts.plainText(String(place.players_name || place.name)), came, here: here && spot === null })),
+      ...open.flatMap((place) => {
+        const key = spot?.startsWith('place:') && place !== town && place.pack_id === town.pack_id ? keyNow(town, spot) : null;
+        const named = key !== null && key === keyNow(town, `place:${String(place.pack_entry_id)}`) ? namesTo(town, reader).find((n) => !n.common && n.entry_key === key) : undefined;
+        return named ? [{ actor, place, name: String(named.name), came, here }] : [];
+      }),
+    ]);
+    const known = new Map<string, KnownInTown>();
+    for (const f of found) {
+      const key = `${String(f.actor.id)} ${String(f.place.id)}`;
+      const before = known.get(key);
+      const came = [before?.came, f.came].filter((at) => typeof at === 'string').sort()[0] ?? null;
+      known.set(key, { ...f, group: parts.groupOf(f.actor.id), came, here: f.here || before?.here === true });
+    }
+    return [...known.values()];
+  };
+
+  /**
+   * private.scene_part_town and private.scene_parts_town_known: the `town` and `town_known` parts, for this reader. The
+   * parts of later tickets are empty lists.
+   */
+  const townParts = (campaign: unknown, reader: string): Row => {
+    const where = whereaboutsTo(campaign, reader);
+    const towns = [...new Set(where.map((w) => String(w.town_id)))].sort().map((id) => townOf(id)!);
+    const order = (n: Row) => `${n.common === true ? 1 : 0} ${String(n.name).toLowerCase()} ${String(n.entry_key)}`;
+    const known = placesKnown(campaign, reader);
+    const [here, left] = [known.filter((k) => k.here), known.filter((k) => !known.some((h) => h.here && h.group === k.group && h.place === k.place))];
+    const mark = markOf(campaign, reader, known);
+    return {
+      town: {
+        mark,
+        here: inTowns(campaign)
+          .filter((c) => ownerOf(c.actor) === reader)
+          .map(({ actor, town, spot }) => {
+            const [group, byGroup] = [parts.groupOf(actor.id), !staysBehind(tables, actor.id)];
+            const open = here.filter((k) => k.actor === actor).sort((a, b) => String(a.place.id).localeCompare(String(b.place.id)))[0];
+            const place = open?.place ?? (spot === null && byGroup && parts.placeShown(campaign, group, town.id) ? town : null);
+            return { actor_id: actor.id, place_id: place?.id ?? null, rules: place ? parts.rulesOf(campaign, group, place, byGroup, open?.name ?? null) : [] };
+          }),
+        rows: parts.rowsOf(campaign, reader, here),
+        shops: [],
+        orders: [],
+        rooms: [],
+        arrival: [],
+      },
+      town_known: {
+        mark,
+        where,
+        names: towns.flatMap((town) => namesTo(town, reader).map((n) => ({ town_id: town.id, ...n })).sort((a, b) => order(a).localeCompare(order(b)))),
+        rows: parts.rowsOf(campaign, reader, left),
+      },
+    };
+  };
+  /** private.town_mark: another one when what the reader may read of the town is another; never a word of it. */
+  const markOf = (campaign: unknown, reader: string, known: readonly KnownInTown[]): string => {
+    const mine = tables.character_settlements.filter(
+      (s) => s.undone !== true && ownerOf(tables.actors!.find((a) => a.id === s.actor_id)) === reader && !tables.expeditions.some((x) => x.id === s.expedition_id && x.undone === true),
+    );
+    const everyone = inTowns(campaign);
+    const own = everyone.filter((c) => ownerOf(c.actor) === reader);
+    const towns = tables.places!.filter((p) => !p.undone && [...own.map((c) => c.town.id), ...mine.map((s) => s.place_id)].includes(p.id));
+    const rows = tables.place_row_shows!.filter((s) => s.campaign_id === campaign && Number(s.group_number) === 0 && s.shown === true && !s.undone && !s.replaced && known.some((k) => k.place.id === s.place_id));
+    const said = [
+      ...everyone.filter((c) => own.some((o) => o.town === c.town)).map((c) => ['in', c.actor.id, c.town.id]),
+      ...own.map((c) => ['at', c.actor.id, c.town.id, c.spot]),
+      ...mine.map((s) => ['at', s.actor_id, s.place_id, s.spot]),
+      ...towns.flatMap((t) => [...(t.key_shown === true ? [['key', t.id]] : []), ...Object.entries((t.town ?? {}) as Record<string, Row>).flatMap(([key, e]) => (e.shown === true ? [['open', t.id, key, e.name]] : []))]),
+      ...rows.map((s) => ['row', s.id]),
+    ];
+    const text = [...new Set(said.map((line) => JSON.stringify(line)))].sort().join('|');
+    let hash = 5381;
+    for (const letter of text) hash = (hash * 33 + letter.codePointAt(0)!) % 4_294_967_291;
+    return hash.toString(16);
+  };
+
+  const rpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     town_whereabouts: ({ campaign, as_player }) => {
       if (!parts.isMember(campaign)) return { data: [], error: null };
       const everyone = inTowns(campaign);
@@ -130,16 +254,7 @@ export function townWhereRpcs<Tag>(all: Record<string, Row[]>, parts: WhereParts
         });
         return { data: rows, error: null };
       }
-      const reader = parts.readerAs(campaign, as_player);
-      const towns = new Set(everyone.filter((c) => ownerOf(c.actor) === reader).map((c) => c.town));
-      const shown = (town: Row) => tables.group_places!.some((g) => g.place_id === town.id && !g.undone && tables.expeditions.some((x) => x.id === g.expedition_id && x.undone !== true) && parts.visitShown(g.id));
-      const rows = everyone
-        .filter((c) => towns.has(c.town))
-        .map(({ actor, town, spot }) => {
-          const named = spot ? namesTo(town, reader).find((n) => !n.common && n.entry_key === keyNow(town, spot)) : undefined;
-          return { actor_id: actor.id, town_id: town.id, town_name: shown(town) ? parts.plainText(String(town.players_name || town.name)) : null, entry_key: named?.entry_key ?? null, place_name: named?.name ?? null, map_number: named?.map_number ?? null };
-        });
-      return { data: rows, error: null };
+      return { data: whereaboutsTo(campaign, parts.readerAs(campaign, as_player)), error: null };
     },
     move_in_town: ({ campaign, who, spot }, tag) => {
       const gm = parts.isGm(campaign);
@@ -172,4 +287,5 @@ export function townWhereRpcs<Tag>(all: Record<string, Row[]>, parts: WhereParts
       return { data: made, error: null };
     },
   };
+  return { rpcs, placesKnown, townParts };
 }

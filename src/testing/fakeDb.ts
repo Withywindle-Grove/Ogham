@@ -17,7 +17,7 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { mayReadAsset, mayReadAssetRow, type AssetReader } from './fakeDb/assets.ts';
 import { mapTitles } from './fakeDb/mapTitles.ts';
-import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShows, placeInTown, rowWords, shownBookRows, specialLine, locationNow, placeClaims } from './fakeDb/bookRowShows.ts';
+import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShows, placeInTown, rowWords, shownBookRows, townRows, specialLine, locationNow, placeClaims } from './fakeDb/bookRowShows.ts';
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
 import { addedNotes, markThatStands, playerAdds, putAwayUpTo, takeBackAnswer, takenBack } from './fakeDb/addedNotes.ts';
@@ -33,7 +33,7 @@ import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupVisits } from './fakeDb/groupRecord.ts';
 import { oldPieces, visitReads } from './fakeDb/oldPieces.ts';
 import { townNames } from './fakeDb/townNames.ts';
-import { moveUndoRefusal, settlementReadable, staysBehind, townWhereRpcs } from './fakeDb/townWhere.ts';
+import { moveUndoRefusal, settlementReadable, staysBehind, townWhere } from './fakeDb/townWhere.ts';
 import { placeReads, toldPieceKind } from './fakeDb/placeReads.ts';
 import { groupNightRpcs, isNightResult, nightUndoRefusal } from './fakeDb/groupNights.ts';
 import { harmSteps, ruleHitRpcs } from './fakeDb/ruleHits.ts';
@@ -249,7 +249,7 @@ export interface FailingRead {
 }
 
 /** The parts a move changes, and those the players' small first read leaves out (#2318). */
-const MOVED_PARTS = ['campaign_ways_on', 'visited_place_names'];
+const MOVED_PARTS = ['campaign_ways_on', 'visited_place_names', 'town_known'];
 const LEFT_OUT_PARTS = [...MOVED_PARTS, 'inventory_lines', 'stashes', 'item_truths', 'magic_rows_shown', 'field_definitions', 'companies'];
 
 export function createFakeDb(): FakeWorld {
@@ -2293,7 +2293,7 @@ export function createFakeDb(): FakeWorld {
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   // What decides the players' reads of a place (#1924, …_reads_1924_new_eyes.sql).
   const visitsOf = groupVisits(tables);
-  const { placeShown, placeNumber, replacedRule, visitedPlaceNames } = placeReads(tables, { visitShown, visits: visitsOf, chain: fakeChain, entryNow: fakeLocationNow, knownName: fakeKnownEntryName, readsGroup, plain: plainText });
+  const { placeShown, placeNumber, replacedRule, visitedPlaceNames } = placeReads(tables, { visitShown, visits: visitsOf, chain: fakeChain, entryNow: fakeLocationNow, knownName: fakeKnownEntryName, readsGroup, inTowns: (campaign, asPlayer) => inTowns.placesKnown(campaign, readerAs(campaign, asPlayer)), plain: plainText });
   // A map's title as players read it (#2037, src/testing/fakeDb/mapTitles.ts).
   const titles = mapTitles(tables, {
     me,
@@ -2309,6 +2309,46 @@ export function createFakeDb(): FakeWorld {
   const { pieceHasEye, townVisit, readable } = oldPieces(tables, { currentVisit, entryNow: fakeLocationNow });
   // The names of a town (#2243).
   const names = townNames(tables, { townVisit, chain: (pack, entryId) => fakeChain(pack, entryId, true), entryNow: fakeLocationNow, nameOf: townPlaceRead, plainText });
+  // The rules players may read at a place and those around it, narrowest first.
+  // mirrors: private.rules_of_place from 20270102000270_town_2247_players_read.sql
+  const rulesOfPlace = (campaign: unknown, group: number, place: Row, byGroup: boolean, knownAs: string | null = null): Row[] => {
+    if (!place.pack_id || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return [];
+    const chain = fakeChain(place.pack_id, place.pack_entry_id);
+    const replaced = replacedRule(chain);
+    return chain.flatMap((entry, depth) => {
+      const rules = Array.isArray((entry.data as Row).rules) ? ((entry.data as Row).rules as Row[]) : [];
+      return rules.flatMap((r) => {
+        if (!r || typeof r !== 'object' || !trimId(r.id) || !r.name || replaced(depth, r)) return [];
+        const eye = switchOf(campaign, place.pack_id, entry, trimId(r.id), 'eye');
+        // Never a rule the pack keeps for the GM, whatever a switch says; else open unless the GM closed it.
+        if (r.gmOnly === true || (eye && eye.value !== true)) return [];
+        const own = plainText(knownAs ?? String(place.players_name || place.name));
+        const placeName = depth === 0 || !byGroup ? own : fakeShownPlaceName(campaign, group, place.pack_id, entry, own);
+        return [{ place_name: placeName, name: plainText(String(r.name)), body: r.text === undefined ? null : plainDeep(r.text), button: fakeButtonText(r.button) }];
+      });
+    });
+  };
+  // Who is where in a town (#2245), Move on there, and what a player reads of it (#2247).
+  const inTowns = townWhere<Tag>(tables, {
+    me,
+    newId: () => newId('character-settlement'),
+    isGm: isGmOf,
+    isMember: isMemberOf,
+    readerAs,
+    groupOf: groupNumberOf,
+    townOfGroup: names.townOfGroup,
+    namesOf: names.namesOf,
+    entryNow: fakeLocationNow,
+    chain: (pack, entryId) => fakeChain(pack, entryId, true),
+    visitShown,
+    plainText,
+    madeBefore: (tag) => new Set(tag?.requestId ? tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === 'character_settlements' && e.before === null && e.actor_user_id === me()).map((e) => e.target_id) : []),
+    logMade: (row, tag) => log('character_settlements', null, structuredClone(row), tag),
+    change: (row, patch, tag) => changeRow('character_settlements', row, patch, tag),
+    placeShown: (campaign, group, place) => placeShown(campaign, group, place),
+    rulesOf: (campaign, group, place, byGroup, knownAs) => rulesOfPlace(campaign, group, place, byGroup, knownAs),
+    rowsOf: (campaign, reader, places) => townRows(tables, campaign, groupsRead(campaign, reader === me() ? null : reader), places, plainText).map((r) => ({ ...r, words: placeWordsRead(tables, r.words as Row) })),
+  });
   // The last place shown to a group, on the expedition under way (mc-39b).
   const lastShownVisit = (campaign: unknown, group: number): Row | undefined =>
     visitsOf(campaign, group)
@@ -3188,22 +3228,7 @@ export function createFakeDb(): FakeWorld {
       const rows = groups.flatMap((group) => {
         const visit = currentVisit(campaign, group);
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
-        if (!visit || !place || !place.pack_id || !placeShown(campaign, group, place.id)) return [];
-        if (!tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return [];
-        const chain = fakeChain(place.pack_id, place.pack_entry_id);
-        const replaced = replacedRule(chain);
-        return chain.flatMap((entry, depth) => {
-          const rules = Array.isArray((entry.data as Row).rules) ? ((entry.data as Row).rules as Row[]) : [];
-          return rules.flatMap((r) => {
-            if (!r || typeof r !== 'object' || !trimId(r.id) || !r.name || replaced(depth, r)) return [];
-            const eye = switchOf(campaign, place.pack_id, entry, trimId(r.id), 'eye');
-            // Never a rule the pack keeps for the GM, whatever a switch says; else open unless the GM closed it.
-            if (r.gmOnly === true || (eye && eye.value !== true)) return [];
-            const own = plainText(String(place.players_name || place.name));
-            const placeName = depth === 0 ? own : fakeShownPlaceName(campaign, group, place.pack_id, entry, own);
-            return [{ group_number: group, place_name: placeName, name: plainText(String(r.name)), body: r.text === undefined ? null : plainDeep(r.text), button: fakeButtonText(r.button) }];
-          });
-        });
+        return visit && place && placeShown(campaign, group, place.id) ? rulesOfPlace(campaign, group, place, true).map((r) => ({ group_number: group, ...r })) : [];
       });
       return { data: rows, error: null };
     },
@@ -3785,23 +3810,7 @@ export function createFakeDb(): FakeWorld {
       change: (tag) => changeSwitch(tag),
     }),
     // Who is where in a town (#2245), and Move on there.
-    ...townWhereRpcs<Tag>(tables, {
-      me,
-      newId: () => newId('character-settlement'),
-      isGm: isGmOf,
-      isMember: isMemberOf,
-      readerAs,
-      groupOf: groupNumberOf,
-      townOfGroup: names.townOfGroup,
-      namesOf: names.namesOf,
-      entryNow: fakeLocationNow,
-      chain: (pack, entryId) => fakeChain(pack, entryId, true),
-      visitShown,
-      plainText,
-      madeBefore: (tag) => new Set(tag?.requestId ? tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === 'character_settlements' && e.before === null && e.actor_user_id === me()).map((e) => e.target_id) : []),
-      logMade: (row, tag) => log('character_settlements', null, structuredClone(row), tag),
-      change: (row, patch, tag) => changeRow('character_settlements', row, patch, tag),
-    }),
+    ...inTowns.rpcs,
     // The way of exploring (M4 of the Scene build): the GM's choice, each group's way, and the visited places' names.
     ...explorationRpcs<Tag>(tables, {
       me,
@@ -8251,6 +8260,8 @@ export function createFakeDb(): FakeWorld {
       if (error) return { data: null, error };
       parts[part] = data ?? [];
     }
+    // The town (#2247): the GM who names nobody reads as themselves.
+    Object.assign(parts, inTowns.townParts(campaign, reader ?? String(me())));
     // Perf P3a (…_perf_726_scene_time_parts.sql): the time part's own reads, as this fake answers each (its read rules
     // included), to someone reading as themselves only.
     if (reader === null) {
@@ -8381,10 +8392,10 @@ export function createFakeDb(): FakeWorld {
     };
   };
 
-  // Like public.scene_now_for_players and public.scene_ways_for_players (#2318, #2336): the same answer less eight parts,
-  // and two of those eight. The stand-in keeps no kinds of a change: the two numbers are its tick, so the whole read follows.
-  // mirrors: public.scene_now_for_players from 20270102000050_speed_2336_skip_when_unchanged.sql
-  // mirrors: public.scene_ways_for_players from 20270102000050_speed_2336_skip_when_unchanged.sql
+  // Like public.scene_now_for_players and public.scene_ways_for_players (#2318, #2336): the same answer less nine parts,
+  // and three of those nine. The stand-in keeps no kinds of a change: the two numbers are its tick, so the whole read follows.
+  // mirrors: public.scene_now_for_players from 20270102000270_town_2247_players_read.sql
+  // mirrors: public.scene_ways_for_players from 20270102000270_town_2247_players_read.sql
   const smallScene = async ({ campaign }: Row, ways: boolean): Promise<Result> => {
     const whole = await sceneForPlayers({ campaign });
     const { role, tick, campaign: about, parts, refused: no } = (whole.data ?? {}) as { role: string; tick: number; campaign: Row; parts: Row; refused?: boolean };

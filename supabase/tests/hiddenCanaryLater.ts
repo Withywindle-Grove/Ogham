@@ -8,6 +8,8 @@
 // And 81 and 82 (#2244): two paragraphs of the market's own text, one open.
 // And 83 and 84, a town's shop (#2257): a merchant's closed make, and an item the GM added to it.
 // And 85 (#2245): the place without a name that the GM moved a character to, after the expedition ended in the market.
+// And 86 to 91 (#2247): of that place, an open paragraph and an open rule, which its character's player alone reads, a
+// shut paragraph, group and rule beside them, and an open special line.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -20,7 +22,7 @@ import { findHomebrewItem, saveHomebrewEntry } from '../../src/modules/library/h
 import { latestChange, undoChange, undoLatest } from '../../src/core/undo.ts';
 import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
 import { loadBigMapLevels } from '../../src/modules/expedition/bigMap.ts';
-import { showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
+import { serviceRowId, showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
 import { addLevelGrid, loadLevelForPlayers, placeParty, stepParty } from '../../src/modules/expedition/dungeonMaps.ts';
 import { revealWay } from '../../src/modules/expedition/dungeonTurn.ts';
 import { meetEncounter } from '../../src/modules/expedition/encounterPlay.ts';
@@ -52,6 +54,9 @@ export const numberMark = (n: number) => 990_000_000 + n;
 export const checkEvery = (n: number) => ({ replacesScheduled: true, every: { value: numberMark(n), unit: 'turn' }, chance: { die: 'd6', on: [1] } });
 
 const MAGIC = ['function magic_rows_shown', 'function scene_for_players, part magic_rows_shown'];
+/** The town's two parts in the players' reads (#2247): the place at hand, and the town's lists. */
+const TOWN_PART = ['function scene_for_players, part town', 'function scene_now_for_players, part town'];
+const TOWN_LISTS = ['function scene_for_players, part town_known', 'function scene_ways_for_players, part town_known'];
 export const LATER_SECRETS: Record<number, SceneSecret> = {
   41: { what: "a magic item's name before a pack update renamed it, said by its own shown property (#1960)", told: [], gm: 'table magic_items, column names' },
   42: { what: "a magic item's name since that update, said by a property shown after it (#1960)", told: [], gm: 'table magic_items, column names' },
@@ -103,13 +108,21 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   77: { what: "a row that a thing's own table keeps for the GM, asked by its holder (#1871)", told: [], gm: 'function item_table' },
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
   79: { what: "a hidden place of a town, with its number, while the key of the town's map is open (#2243)", told: [], gm: 'table library_entries, column data' },
-  80: { what: 'the place beside it that the key names (#2243)', told: ['A', 'B'], tells: 'function town_names_for_players', by: ['function town_names_for_players'], gm: 'table library_entries, column data' },
+  80: { what: 'the place beside it that the key names (#2243)', told: ['A', 'B'], tells: 'function town_names_for_players', by: ['function town_names_for_players', ...TOWN_LISTS], gm: 'table library_entries, column data' },
   81: { what: "a shut paragraph of a town, with its row's id, beside an open one (#2244)", told: [], gm: 'table library_entries, column data' },
   82: { what: "the town's open paragraph beside it (#2244)", told: ['A', 'B'], tells: 'function scene_place_rows', gm: 'table place_row_shows, column words' },
   // What a town's shop holds (#2257).
   83: { what: "a make of an open merchant whose eye the GM has not opened (#2257)", told: [], gm: 'function town_shop_for_gm' },
   84: { what: "an item the GM wrote into that make (#2257)", told: [], gm: 'table town_shop_marks, column value' },
   85: { what: 'the place of a town, named to nobody, that the GM moved Ash to (#2245)', told: ['B'], tells: 'table character_settlements, column spot', gm: 'table character_settlements, column spot' },
+  // What Ash's player reads there, and Wren's never does (#2247).
+  86: { what: "an open paragraph of the place where Ash alone is (#2247)", told: ['B'], tells: 'function scene_now_for_players, part town', by: [...TOWN_PART, ...TOWN_LISTS], gm: 'table place_row_shows, column words' },
+  87: { what: "a shut paragraph beside it, with its row's id (#2247)", told: [], gm: 'table library_entries, column data' },
+  88: { what: "a shut group of people beside it, with its row's id (#2247)", told: [], gm: 'table library_entries, column data' },
+  89: { what: 'an open rule of that place (#2247)', told: ['B'], tells: 'function scene_now_for_players', by: TOWN_PART, gm: 'table library_entries, column data' },
+  90: { what: 'a rule of that place that the GM shut (#2247)', told: [], gm: 'table library_entries, column data' },
+  // #2264 and #2269 send the open special lines: then player B is told this one.
+  91: { what: "an open special line of a shop there, which no read sends yet (#2244, #2247)", told: [], gm: 'table place_row_shows, column words' },
 };
 
 /**
@@ -305,7 +318,22 @@ function laterPack(updated: boolean) {
               { id: `cn-${idMark(79)}`, name: `The ${mark(79)} cellar`, type: 'location', parentId: 'cn-market', key: `9${idMark(79)}`, hidden: true, offers: 'shop' },
               { id: 'cn-jetty', name: `The ${mark(80)} jetty`, type: 'location', parentId: 'cn-market', key: '2' },
               { id: 'cn-stall', name: 'The tool stall', type: 'location', parentId: 'cn-market', offers: 'shop' },
-              { id: `cn-${idMark(85)}`, name: `The ${mark(85)} loft`, type: 'location', parentId: 'cn-market' },
+              {
+                id: `cn-${idMark(85)}`, name: `The ${mark(85)} loft`, type: 'location', parentId: 'cn-market',
+                gm: {
+                  text: {
+                    blocks: [
+                      { id: 'cn-ropes', p: `Ropes of ${mark(86)} hang here.` },
+                      { id: `cn-${idMark(87)}`, p: `The ${mark(87)} crates are false.` },
+                      { id: `cn-${idMark(88)}`, title: `The ${mark(88)} crew`, group: true, box: [{ p: `They wait for ${mark(88)}.` }] },
+                    ],
+                  },
+                },
+                rules: [
+                  { id: 'cn-sway', name: 'Sway', text: `The floor sways by ${mark(89)}.` },
+                  { id: `cn-${idMark(90)}`, name: `Fall ${mark(90)}`, text: `A fall of ${mark(90)}.` },
+                ],
+              },
             ]
           : []),
         { id: 'cn-tower', name: 'The Heron Tower', type: 'area' },
@@ -321,7 +349,7 @@ function laterPack(updated: boolean) {
         { id: `cn-guess-${idMark(52)}`, from: 'cn-hall', to: 'cn-store', type: 'secret', hidden: true, travel: travel('Behind a panel') },
       ],
       // The merchant of a stall in the market (#2257).
-      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(83)}` }] }] }] } : {}),
+      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(83)}` }] }] }, { id: 'cn-cask', name: 'The cask', locationId: `cn-${idMark(85)}`, services: [{ id: 'cn-dregs', name: `Dregs of ${mark(91)}`, note: `It tastes of ${mark(91)}.`, price: { heron: 1 }, special: true }] }] } : {}),
     }),
   );
   if (!read.ok) throw new Error(read.message);
@@ -416,6 +444,10 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   // The expedition ends there and the GM moves Ash to a place without a name: Ash's player alone learns it, and Wren's
   // reads that Ash is in the town. Then the end is undone, and the party goes on.
   await gm(endExpedition, { campaignId, expedition: (await loadScene(db, campaignId))!.expedition! });
+  // Of that place a paragraph, a rule and a special line are open, and the rest is shut (#2247).
+  const loft = await placeRow(`The ${mark(85)} loft`, `cn-${idMark(85)}`, { pack_parent_id: 'cn-market' });
+  for (const rowId of ['cn-ropes', serviceRowId('cn-cask', 'cn-dregs')]) await gm(showBookRow, { campaignId, placeId: loft, group: 1, rowId });
+  await gm(setRuleEye, { campaignId, packId, entryId: `cn-${idMark(85)}`, ruleId: `cn-${idMark(90)}`, open: false });
   await gm(moveInTown, { campaignId, who: [{ id: world.ashId, campaignId, ownerUserId: world.playerB.id }], to: `place:cn-${idMark(85)}` });
   await sweepHere('the market, each on their own');
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.end', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });

@@ -96,7 +96,7 @@ describe("the shared readers' parts (P3b)", () => {
   it('takes the time, the lights and the finds’ reader from the small answer of the same tick, and nothing else', () => {
     const small = { messages: [], stashes: [], actors: [actor('wren', 'Wren')], purses: [{ id: 'purse-wren', actor_id: 'wren' }], scene_time: { clock: { seconds: 600 } } };
     const answer = (more: Record<string, unknown>) => playersSceneOf({ role: 'player', campaign: {}, parts: { ...small, ...more } }, 'c1', 0);
-    // Each of the eight parts that the small read leaves out has a row here.
+    // Each part that the small read leaves out has a row here, but the town's lists (townForPlayers.test.ts).
     const left = {
       inventory_lines: [lineRow('l1', 'Reed rope')],
       stashes: [{ id: 'stash-1', name: 'Party stash' }],
