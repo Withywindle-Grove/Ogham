@@ -61,6 +61,19 @@ export const LOG_RECORD: LogRecordRow[] = [
     label: 'time.setDawnAndDusk', names: gmReads, sentence: 'You set the hours of dawn and dusk.',
     events: [event('time.setDawnAndDusk', 'campaigns', 'campaign-1', { settings: {} }, { settings: { dawnAndDusk: { dawn: 18000, dusk: 72000 } } })],
   },
+  // #2275: a way of living picked; a day of it, from the line's own record; and the day due, paid.
+  {
+    label: 'lifestyle.pick', names: gmReads, sentence: 'You chose a way of living for Wren: Modest.',
+    events: [event('lifestyle.pick', 'lifestyle_picks', 'pick-1', null, { actor_id: 'actor-wren', name: 'Modest' }, { reason: JSON.stringify({ lifestyle: { who: 'actor-wren', name: 'Modest' } }) })],
+  },
+  {
+    label: 'lifestyle.day', names: gmReads, sentence: 'Wren paid a day of living: Modest (2 heron).',
+    events: [event('lifestyle.day', 'lifestyle_days', 'day-1', null, { what: 'paid' }, { reason: JSON.stringify({ day: { who: 'actor-wren', name: 'Modest', what: 'paid', sum: { heron: 2 } } }) })],
+  },
+  {
+    label: 'lifestyle.payDay', names: gmReads, sentence: 'You paid the day of living due for Wren: Modest (2 heron).',
+    events: [event('lifestyle.payDay', 'lifestyle_days', 'day-1', { what: 'due' }, { what: 'paidLate' }, { reason: JSON.stringify({ paid: { who: 'actor-wren', name: 'Modest', count: 1, sum: { heron: 2 } } }) })],
+  },
   // #2264: a service in a town, from the payment's own record.
   {
     label: 'service.pay', names: gmReads, sentence: 'You paid for A letter written ×2 for Wren (4 heron).',

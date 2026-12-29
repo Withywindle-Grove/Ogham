@@ -28,6 +28,12 @@ export interface InnRow {
   sleeps: number | null;
 }
 
+/** A room of an inn as the player of one character reads it. */
+export interface OpenRoom extends InnRow {
+  /** The character's way of living pays for it (#2275): it costs nothing, whatever the way to pay. */
+  free: boolean;
+}
+
 /** A room that is taken: its name and price of a night as they were then. */
 export interface TakenRoom {
   ref: string;
@@ -55,12 +61,12 @@ export interface SharedRoom {
 /** An inn as the player of the character who stands there reads it. */
 export interface OpenInn {
   name: string;
-  rooms: InnRow[];
+  rooms: OpenRoom[];
   food: InnRow[];
   /** The ways to pay for a room, in the setting's order; never empty. */
   pay: PayWay[];
-  /** The character's own room; `here`: it is in this inn; `sharerIds`: the characters who share it. */
-  mine: (TakenRoom & { id: string; here: boolean; sharerIds: string[] }) | null;
+  /** The character's own room; `here`: it is in this inn; `free`: their way of living pays for it now; `sharerIds`: the characters who share it. */
+  mine: (TakenRoom & { id: string; here: boolean; free: boolean; sharerIds: string[] }) | null;
   /** The room of another that they share; it can stand beside a room of their own. */
   shared: SharedRoom | null;
 }
@@ -101,11 +107,11 @@ const takenOf = (room: Sent): TakenRoom => ({ ref: text(room.ref), name: text(ro
 /** An inn as public.town_inn_for_players sends it; null for none. Pure. */
 export function readOpenInn(sent: unknown): OpenInn | null {
   if (!isRecord(sent)) return null;
-  const mine = isRecord(sent.mine) ? { ...takenOf(sent.mine), id: text(sent.mine.id), here: sent.mine.here === true, sharerIds: ids(sent.mine.sharers) } : null;
+  const mine = isRecord(sent.mine) ? { ...takenOf(sent.mine), id: text(sent.mine.id), here: sent.mine.here === true, free: sent.mine.free === true, sharerIds: ids(sent.mine.sharers) } : null;
   const shared = isRecord(sent.shared)
     ? { id: text(sent.shared.id), here: sent.shared.here === true, ref: orNull(sent.shared.ref), name: orNull(sent.shared.name), payerId: text(sent.shared.payer), sharerIds: ids(sent.shared.sharers) }
     : null;
-  return { name: text(sent.name), rooms: records(sent.rooms).map(rowOf), food: records(sent.food).map(rowOf), pay: ways(sent.pay), mine, shared };
+  return { name: text(sent.name), rooms: records(sent.rooms).map((row) => ({ ...rowOf(row), free: row.free === true })), food: records(sent.food).map(rowOf), pay: ways(sent.pay), mine, shared };
 }
 
 /** An inn as public.town_inn_for_gm sends it; null for none. Pure. */
@@ -150,10 +156,10 @@ const mayPay = (user: CurrentUser, buyer: Buyer) => isGm(user, buyer.campaignId)
 export type MealAsk = InnAsk & { count: number };
 
 /** What was paid for, as private.pay_service wrote it on its lines. */
-const kept = (events: readonly LogEvent[]): { who: unknown; name: string; count: number; sum: Coins } | null => {
+const kept = (events: readonly LogEvent[]): { who: unknown; name: string; count: number; sum: Coins; free: boolean } | null => {
   for (const { reason } of events) {
     const { paid } = sentIn(reason);
-    if (isRecord(paid) && typeof paid.name === 'string') return { who: paid.who, name: paid.name, count: Number(paid.count), sum: coins(paid.sum) ?? {} };
+    if (isRecord(paid) && typeof paid.name === 'string') return { who: paid.who, name: paid.name, count: Number(paid.count), sum: coins(paid.sum) ?? {}, free: paid.free === true };
   }
   return null;
 };
@@ -163,7 +169,7 @@ const roomSentence: LogSentence = ({ events }, { by, names, named }) => {
   const said = kept(events);
   const row = events.find((e) => e.targetTable === 'town_rooms' && !e.before)?.after ?? {};
   const nights = Number(row.nights_ahead ?? 0);
-  const paid = row.pay === 'inAdvance' ? `${nights} ${nights === 1 ? 'night' : 'nights'} in advance` : row.pay === 'afterwards' ? 'to pay afterwards' : 'to pay by the day';
+  const paid = said?.free ? 'free with their way of living' : row.pay === 'inAdvance' ? `${nights} ${nights === 1 ? 'night' : 'nights'} in advance` : row.pay === 'afterwards' ? 'to pay afterwards' : 'to pay by the day';
   return by(`took a room for ${named(names.characters, said?.who ?? row.actor_id, 'a character')}: ${said?.name ?? text(row.name)}, ${paid}${inBrackets(said?.sum ?? {}, names)}`);
 };
 

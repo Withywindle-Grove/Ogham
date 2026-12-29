@@ -5,6 +5,7 @@ import { REQUEST_COMMANDS } from './requests.ts';
 import { SHOP_STOCK_COMMANDS } from './shopStock.ts';
 import { TOWN_REQUEST_COMMANDS } from './townRequests.ts';
 import { TOWN_INN_COMMANDS } from './townInn.ts';
+import { LIFESTYLE_COMMANDS, LIVING_DAY, daySentence } from './townLifestyle.ts';
 import { NIGHT, nightSentence, payNight } from './townNights.ts';
 import { TOWN_SERVICE_COMMANDS } from './townServices.ts';
 import { buyInShop } from './townShopBuy.ts';
@@ -19,7 +20,9 @@ export function registerRequests(registry: CommandRegistry): void {
   for (const command of MONEY_CHANGER_COMMANDS) registry.register(command);
   for (const command of TOWN_INN_COMMANDS) registry.register(command);
   registry.register(payNight);
+  for (const command of LIFESTYLE_COMMANDS) registry.register(command);
   // What dawn or dusk did to a room, written by the database as the clock moves (#2271).
   registry.registerKind(NIGHT, { describe: nightSentence });
+  registry.registerKind(LIVING_DAY, { describe: daySentence });
   for (const command of TOWN_SERVICE_COMMANDS) registry.register(command);
 }

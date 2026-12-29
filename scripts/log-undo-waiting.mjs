@@ -48,5 +48,6 @@ export const NO_LOG_UNDO_TEST_YET = {
 
 // Lines the database writes itself, with no command on any device: the tier line (M5 step 4), a light burning out as
 // the clock moves (M5 step 7), a status timer ending and a rest taken with the clock's move (M5 step 9), and in a night's
-// end (#1804) everyone's rest and what one character got, what a rule's hit did to people (#1911), and a night of a room in a town (#2271).
-export const WRITTEN_BY_THE_DATABASE = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied', 'night.rested', 'night.slept', 'character.harmed', 'lodging.night'];
+// end (#1804) everyone's rest and what one character got, what a rule's hit did to people (#1911), a night of a room in a town
+// (#2271), and a day of living there (#2275).
+export const WRITTEN_BY_THE_DATABASE = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied', 'night.rested', 'night.slept', 'character.harmed', 'lodging.night', 'lifestyle.day'];

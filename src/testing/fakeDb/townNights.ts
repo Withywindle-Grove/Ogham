@@ -10,14 +10,22 @@
 // mirrors: private.log_audience_town_nights from 20270102000570_town_2271_dawn.sql
 // mirrors: private.write_town_night from 20270102000570_town_2271_dawn.sql
 // mirrors: private.take_back_town_nights from 20270102000570_town_2271_dawn.sql
-// mirrors: private.dawn_lodging from 20270102000570_town_2271_dawn.sql
+// mirrors: private.dawn_lodging from 20270102000610_town_2275_lifestyle.sql
+// mirrors: private.dawn_lifestyle from 20270102000610_town_2275_lifestyle.sql
+// mirrors: private.write_lifestyle_day from 20270102000610_town_2275_lifestyle.sql
+// mirrors: private.take_back_lifestyle_days from 20270102000610_town_2275_lifestyle.sql
+// mirrors: private.lifestyle_day_rules from 20270102000610_town_2275_lifestyle.sql
+// mirrors: private.sum_to_pay from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.town_dawn from 20270102000570_town_2271_dawn.sql
 // mirrors: public.pay_town_night from 20270102000570_town_2271_dawn.sql
 // mirrors: private.town_night_sum from 20270102000570_town_2271_dawn.sql
 // mirrors: public.town_nights_due from 20270102000570_town_2271_dawn.sql
 import { readBetweenAdventures } from '../../modules/expedition/betweenAdventures.ts';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
+import { roomIsFree, type WayOfLiving } from '../../modules/expedition/lifestyles.ts';
 import { dawnAndDusk, dawnsAndDusks, hoursToKeep, nextDawnOrDusk, type DawnAndDusk, type Hours } from '../../modules/expedition/dawnAndDusk.ts';
+
+import type { LifestylesIn } from './townLifestyle.ts';
 
 type Row = Record<string, unknown>;
 type Tables = Record<string, Row[]>;
@@ -42,18 +50,20 @@ export interface NightParts<Tag> {
   units(campaign: unknown): TimeUnits;
   clock(campaign: unknown): number;
   sharersOf(room: Row): unknown[];
+  living: LifestylesIn;
   /** private.pay_price, with its line of the log. */
   pay(campaign: unknown, actor: unknown, sum: Coins, name: string, tag: Tag, reason: string, as: LineAs): { purse: unknown } | { refusal: Result };
   /** private.pay_service. */
   payFor(guest: Row, command: string, row: Row, seen: unknown, times: number, said: Row, tag: Tag): { reason: string } | { refusal: Result };
   paidBefore(tag: Tag): unknown;
   /** Writes a change of a row, or a new row (`patch` null), and its line of the log. */
-  write(table: 'town_nights' | 'town_rooms' | 'purses' | 'campaigns', row: Row, patch: Row | null, tag: Tag, as: LineAs): void;
+  write(table: 'town_nights' | 'lifestyle_days' | 'town_rooms' | 'purses' | 'campaigns', row: Row, patch: Row | null, tag: Tag, as: LineAs): void;
   allOrNothing(run: () => Result): Result;
 }
 
 export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
   const nights = () => tables.town_nights!;
+  const days = () => tables.lifestyle_days!;
   const liveRooms = (campaign: unknown) => tables.town_rooms!.filter((r) => r.campaign_id === campaign && isLive(r));
   const dueOf = (room: unknown) => nights().filter((n) => n.room_id === room && n.what === 'due' && n.undone !== true);
   const settingsOf = (campaign: unknown) => (tables.campaigns!.find((c) => c.id === campaign)?.settings ?? {}) as Row;
@@ -94,27 +104,54 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
     }
   };
 
+  /** private.write_lifestyle_day; `covered`: the room that is free this night because of it. */
+  const writeDay = (campaign: unknown, actor: unknown, town: unknown, way: WayOfLiving, covered: Row | undefined, at: number, tag: Tag) => {
+    const price = way.price && Object.values(way.price).some((n) => n > 0) ? way.price : null;
+    const id = crypto.randomUUID();
+    const as = (what: string): LineAs => ({ type: 'lifestyle.day', request: id, reason: JSON.stringify({ day: { who: actor, name: way.name.slice(0, 120), what, sum: price } }) });
+    let what = price ? 'paid' : 'free';
+    if (price && 'refusal' in parts.pay(campaign, actor, price, '', tag, as(what).reason!, as(what))) what = 'due';
+    const now = new Date().toISOString();
+    parts.write('lifestyle_days', {
+      id, campaign_id: campaign, actor_id: actor, town_id: town, way: way.ref, name: way.name.slice(0, 200), at_seconds: at, what, price, room_id: covered?.id ?? null, undone: false, created_by: parts.me(), created_at: now, updated_at: now,
+    }, null, tag, as(what));
+  };
+
   /** private.dawn_lodging at one dawn or dusk. */
   const pass = (campaign: unknown, { at, what }: { at: number; what: 'dawn' | 'dusk' }, undo: boolean, day: number, tag: Tag) => {
     const rooms = liveRooms(campaign).filter(inTown).sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1));
+    const lives = what === 'dawn' ? parts.living.lives(campaign) : [];
+    const isFree = (room: Row) => room.pay !== 'inAdvance' && lives.some(({ pick, way }) => pick.actor_id === room.actor_id && roomIsFree(way.quality, room.quality));
+    // The ways first: with too little coin for both, the way is paid.
+    for (const { pick, way } of lives) {
+      const town = parts.whereOf(campaign, pick.actor_id)?.town.id;
+      const today = days().some((d) => d.actor_id === pick.actor_id && !d.undone && Math.floor(Number(d.at_seconds) / day) === Math.floor(at / day));
+      if (!town || today || (undo && Number(pick.picked_seconds) >= at)) continue;
+      const covered = rooms.find((r) => r.actor_id === pick.actor_id && isFree(r) && !(undo && Number(r.taken_seconds) >= at));
+      if (covered || Object.values(way.price ?? {}).some((n) => n > 0)) writeDay(campaign, pick.actor_id, town, way, covered, at, tag);
+    }
     for (const room of rooms)
       if (what === 'dusk') {
-        if (dueOf(room.id).some((n) => Number(n.at_seconds) < at)) writeNight(room, at, 'lost', tag);
+        const wayDue = days().some((d) => d.room_id === room.id && d.what === 'due' && !d.undone && Number(d.at_seconds) < at && Number(d.at_seconds) > at - day);
+        if (wayDue || dueOf(room.id).some((n) => Number(n.at_seconds) < at)) writeNight(room, at, 'lost', tag);
       } else {
         const today = nights().some((n) => n.room_id === room.id && n.actor_id === room.actor_id && !n.undone && n.what !== 'lost' && Math.floor(Number(n.at_seconds) / day) === Math.floor(at / day));
         if (today || (undo && Number(room.taken_seconds) >= at)) continue;
-        writeNight(room, at, room.pay === 'byDay' ? 'paid' : room.pay === 'inAdvance' && Number(room.nights_slept) + 1 >= Number(room.nights_ahead) ? 'over' : 'counted', tag);
+        writeNight(room, at, room.pay === 'byDay' && !isFree(room) ? 'paid' : room.pay === 'inAdvance' && Number(room.nights_slept) + 1 >= Number(room.nights_ahead) ? 'over' : 'counted', tag);
       }
   };
 
   const later = (campaign: unknown, backTo: number) =>
-    nights().map((night, i) => ({ night, i })).filter(({ night: n }) => n.campaign_id === campaign && !n.undone && Number(n.at_seconds) > backTo)
+    // A day of living goes back after the rooms of its dawn, as it was taken before them.
+    [...days(), ...nights()].map((night, i) => ({ night, i })).filter(({ night: n }) => n.campaign_id === campaign && !n.undone && Number(n.at_seconds) > backTo)
       .sort((a, b) => Number(b.night.at_seconds) - Number(a.night.at_seconds) || b.i - a.i).map(({ night }) => night);
+  const isDay = (row: Row) => 'way' in row;
+  const tableOf = (row: Row) => (isDay(row) ? 'lifestyle_days' : 'town_nights');
   const linesOf = (request: unknown, table: string) => tables.events!.filter((e) => e.request_id === request && e.target_table === table && !e.reverts_event_id);
   /** The line of the purse that paid a night, at its dawn or later. */
   const paidLine = (night: Row): Row | undefined => {
     if (night.what === 'paid') return linesOf(night.id, 'purses')[0];
-    const late = night.what === 'paidLate' ? tables.events!.filter((e) => e.target_table === 'town_nights' && e.target_id === night.id && e.type === 'lodging.payNight').at(-1) : undefined;
+    const late = night.what === 'paidLate' ? tables.events!.filter((e) => e.target_table === tableOf(night) && e.target_id === night.id && e.type === (isDay(night) ? 'lifestyle.payDay' : 'lodging.payNight')).at(-1) : undefined;
     return late && linesOf(late.request_id, 'purses')[0];
   };
   const endedRoom = (night: Row) => night.what === 'over' || night.what === 'lost';
@@ -151,12 +188,12 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
         if (sameCoins(held, (paid.after as { coins: Coins }).coins)) parts.write('purses', purse, { coins: (paid.before as Row).coins }, tag, as(paid));
         else if (tables.actors!.find((a) => a.id === night.actor_id)?.status !== 'dead') parts.write('purses', purse, { coins: { ...held, ...Object.fromEntries(more) } }, tag, as(paid));
       }
-      if (night.what !== 'ended') {
+      if (!isDay(night) && night.what !== 'ended') {
         const room = tables.town_rooms!.find((r) => r.id === night.room_id)!;
         const opens = endedRoom(night) && !liveRooms(campaign).some((r) => r.actor_id === night.actor_id && r.id !== room.id);
         parts.write('town_rooms', room, { nights_slept: Math.max(Number(room.nights_slept) - (night.what === 'lost' ? 0 : 1), 0), ...(opens ? { ended_by: null, ended_seconds: null } : {}) }, tag, as(linesOf(night.id, 'town_rooms')[0]));
       }
-      parts.write('town_nights', night, { undone: true }, tag, as(linesOf(night.id, 'town_nights')[0]));
+      parts.write(tableOf(night), night, { undone: true }, tag, as(linesOf(night.id, tableOf(night))[0]));
     }
   };
 
@@ -164,12 +201,14 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
   const moved = (campaign: unknown, from: number, to: number, undo: boolean, tag: Tag) => {
     if (to < from) return takeBack(campaign, to, tag);
     const units = parts.units(campaign);
-    if (to > from && liveRooms(campaign).length > 0) for (const passed of dawnsAndDusks(from, to, hoursOf(campaign), units)) pass(campaign, passed, undo, units.day!, tag);
+    if (to > from && (liveRooms(campaign).length > 0 || parts.living.livePicks(campaign).length > 0)) for (const passed of dawnsAndDusks(from, to, hoursOf(campaign), units)) pass(campaign, passed, undo, units.day!, tag);
   };
 
-  /** Why the Undo of a payment does not open a night again, if it does not (private.town_night_rules). */
+  /** Why the Undo of a payment does not open a night or a day again, if it does not (private.town_night_rules, private.lifestyle_day_rules). */
   const payUndoRefusal = (changes: readonly Row[]): string | null => {
     const shut = changes.some((e) => {
+      const day = e.target_table === 'lifestyle_days' && (e.before as Row | null)?.what === 'due' ? days().find((d) => d.id === e.target_id) : undefined;
+      if (day) return day.undone === true || next(day.campaign_id, Number(day.at_seconds), 'dusk') <= parts.clock(day.campaign_id);
       const night = e.target_table === 'town_nights' && (e.before as Row | null)?.what === 'due' ? nights().find((n) => n.id === e.target_id) : undefined;
       if (!night) return false;
       const room = tables.town_rooms!.find((r) => r.id === night.room_id);
@@ -223,5 +262,5 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
       return { data: structuredClone(told), error: null };
     },
   };
-  return { rpcs, moved, undoRefusal, payUndoRefusal };
+  return { rpcs, moved, undoRefusal, payUndoRefusal, duskAfter: (campaign: unknown, at: number) => next(campaign, at, 'dusk') };
 }

@@ -2,6 +2,7 @@
 // (hard rule 2).
 import { changeCoins, setChangeFee, type CoinsToChange } from '../../modules/requests/moneyChanger.ts';
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../../modules/requests/townInn.ts';
+import { payDay, pickLifestyle } from '../../modules/requests/townLifestyle.ts';
 import { payNight } from '../../modules/requests/townNights.ts';
 import { payForService, type ServicePayment } from '../../modules/requests/townServices.ts';
 import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
@@ -73,6 +74,13 @@ function atTeller(w: RowWorld): ServicePayment {
   Object.assign(w.fake.tables.library_entries.find((e) => e.id === 'entry-rules')!.data as object, { settlement: { services: [{ id: 'teller', name: 'Bone teller', kind: 'identify', price: { heron: 1 } }] } });
   return { buyer, key: 'service:teller', ref: 'service:teller', price: { heron: 1 }, count: 1 };
 }
+/** The setting has a way of living, and Wren, in that inn, owes a day of it (#2275). */
+function owesDay(w: RowWorld) {
+  const { buyer } = atInn(w, 'bunk');
+  Object.assign(w.fake.tables.library_entries.find((e) => e.id === 'entry-rules')!.data as object, { downtime: { lifestyles: [{ name: 'Modest', rate: { heron: 1 } }] } });
+  w.fake.tables.lifestyle_days.push({ id: 'day-modest', campaign_id: buyer.campaignId, actor_id: buyer.id, town_id: 'place-market', way: 'modest', name: 'Modest', at_seconds: 0, what: 'due', price: { heron: 1 }, room_id: null, undone: false });
+  return { buyer, price: { heron: 1 } };
+}
 const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
 
 export const TOWN_SHOP_ROW_CASES: RowCase[] = [
@@ -103,5 +111,7 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
     w.fake.tables.town_nights.push({ id: 'night-bunk', campaign_id: payer.campaignId, room_id: 'room-bunk', actor_id: payer.id, at_seconds: 0, what: 'due', price: { heron: 1 }, undone: false });
     return { buyer: payer, price: { heron: 1 } };
   }, { table: 'town_nights' }),
+  rowCase('a player picks a way of living', pickLifestyle, 'player', (w) => ({ buyer: owesDay(w).buyer, ref: 'modest' }), { table: 'lifestyle_picks' }),
+  rowCase('a player pays the day of living due', payDay, 'player', owesDay, { table: 'lifestyle_days' }),
   rowCase('a player pays for a service in a town', payForService, 'player', atTeller, { table: 'purses' }),
 ];

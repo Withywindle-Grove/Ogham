@@ -24,10 +24,11 @@ export const scenarios: Scenario[] = [
       const plain = { note: '', per: '', item: null, sleeps: null };
       expect(inn, ctx.side).toEqual({
         name: REST.name,
+        // No way of living here, so no room is free (#2275; townLifestyle.scenario.ts).
         rooms: [
-          { ref: 'service:rest-host:attic', ...plain, name: 'The attic', note: 'Under the thatch.', per: 'night', price: { heron: 3 }, sleeps: 2 },
-          { ref: 'service:rest-host:loft', ...plain, name: 'The loft', price: null },
-          { ref: 'item:reed-bed', ...plain, item: 'reed-bed', name: 'Reed bed', per: 'night', price: { heron: 1 }, sleeps: 1 },
+          { ref: 'service:rest-host:attic', ...plain, name: 'The attic', note: 'Under the thatch.', per: 'night', price: { heron: 3 }, sleeps: 2, free: false },
+          { ref: 'service:rest-host:loft', ...plain, name: 'The loft', price: null, free: false },
+          { ref: 'item:reed-bed', ...plain, item: 'reed-bed', name: 'Reed bed', per: 'night', price: { heron: 1 }, sleeps: 1, free: false },
         ],
         food: [
           { ref: 'service:rest-host:stew', ...plain, name: 'Eel stew', price: { heron: 2 } },
@@ -62,7 +63,7 @@ export const scenarios: Scenario[] = [
       expect([await coinsOf(ctx, m.h.wren), await roomsOf(ctx, m.h.wren)], ctx.side).toEqual([{ crown: 2, heron: 5 }, [['The attic', 'byDay', 0, null]]]);
       const second = await taken(ctx, 'playerA', await ask(ctx, m, 'Reed bed'), { pay: 'inAdvance', nights: 7 });
       expect(await coinsOf(ctx, m.h.wren), ctx.side).toEqual({ crown: 1, heron: 8 });
-      expect((await innFor(ctx, m))!.mine, ctx.side).toEqual({ id: second, here: true, ref: 'item:reed-bed', name: 'Reed bed', pay: 'inAdvance', price: { heron: 1 }, nightsAhead: 7, nightsSlept: 0, sharerIds: [] });
+      expect((await innFor(ctx, m))!.mine, ctx.side).toEqual({ id: second, here: true, free: false, ref: 'item:reed-bed', name: 'Reed bed', pay: 'inAdvance', price: { heron: 1 }, nightsAhead: 7, nightsSlept: 0, sharerIds: [] });
       await taken(ctx, 'playerA', await ask(ctx, m, 'The attic'), { pay: 'afterwards' });
       expect(await coinsOf(ctx, m.h.wren), `nothing back (${ctx.side})`).toEqual({ crown: 1, heron: 8 });
       expect(await roomsOf(ctx, m.h.wren), ctx.side).toEqual([['Reed bed', 'inAdvance', 7, 'another'], ['The attic', 'afterwards', 0, null], ['The attic', 'byDay', 0, 'another']]);
