@@ -62,6 +62,7 @@ import { payDay, pickLifestyle } from '../modules/requests/townLifestyle.ts';
 import { payNight } from '../modules/requests/townNights.ts';
 import { setDawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
 import { payForService } from '../modules/requests/townServices.ts';
+import { collectLeftItem, leaveItem, refuseLeftItem, setReady, type LeaveAsk, type LeftRef } from '../modules/requests/townLeftItems.ts';
 import { buyInShop, type Purchase } from '../modules/requests/townShopBuy.ts';
 import { addShopItem, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShopRef } from '../modules/requests/townShops.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
@@ -291,14 +292,18 @@ export interface CaseWorld {
   freshShopPurchase(buyer: 'wren' | 'ash'): Promise<Purchase>;
   /** A town like it with a money changer (#2266), and ten bits of Wren's or Ash's to change into a heron. */
   freshCoinChange(of: 'wren' | 'ash'): Promise<{ town: TownShopRef; change: CoinsToChange }>;
-  /** A town like it after the expedition, where both stand in an inn (#2269), and a room, its stew, or the town's teller (#2264), which cost nothing. */
-  freshAtInn(buyer: 'wren' | 'ash', row: 'bunk' | 'stew' | 'teller'): Promise<InnAsk>;
+  /** A town like it after the expedition, where both stand in an inn (#2269), and a room, its stew, the town's teller (#2264), or a page mended (#2265), which cost nothing. */
+  freshAtInn(buyer: 'wren' | 'ash', row: 'bunk' | 'stew' | 'teller' | 'mend'): Promise<InnAsk>;
   /** That bunk for two, which one of them took and pays for (#2270); the other shares it, or could. */
   freshSharedRoom(payer: 'wren' | 'ash', shared: boolean): Promise<{ payer: InnAsk['buyer']; sharer: InnAsk['buyer']; roomId: string }>;
   /** That bunk again, with a night of it due (#2271), which costs nothing. */
   freshDueNight(payer: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'>>;
   /** A character in a town whose setting has the way of living 'modest', with a day of it due (#2275). */
   freshDueDay(who: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'>>;
+  /** A torn map of Wren's or Ash's to leave at that inn, for a page mended (#2265). */
+  freshItemToLeave(of: 'wren' | 'ash'): Promise<LeaveAsk>;
+  /** That map, left there and ready (#2265). */
+  freshLeftItem(of: 'wren' | 'ash'): Promise<LeftRef>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -2032,6 +2037,19 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't pay for a service for another player's character", 'playerA', payForService, async (w) => ({ ...(await w.freshAtInn('ash', 'teller')), count: 1 }), false),
   rule("an outsider can't pay for a service for a character", 'outsider', payForService, async (w) => ({ ...(await w.freshAtInn('wren', 'teller')), count: 1 }), false),
   quiet(rule("the GM can pay for a service for a player's character", 'gm', payForService, async (w) => ({ ...(await w.freshAtInn('ash', 'teller')), count: 1 }), true)),
+  // An item left at a service (#2265): its player leaves and collects it, the GM does both for anyone; its days, its answer and Not available are the GM's.
+  rule("a player can leave their own character's item at a service", 'playerA', leaveItem, (w) => w.freshItemToLeave('wren'), true),
+  rule("a player can't leave another player's character's item at a service", 'playerA', leaveItem, (w) => w.freshItemToLeave('ash'), false),
+  rule("an outsider can't leave a character's item at a service", 'outsider', leaveItem, (w) => w.freshItemToLeave('wren'), false),
+  rule("the GM can leave a player's character's item at a service", 'gm', leaveItem, (w) => w.freshItemToLeave('ash'), true),
+  rule("a player can collect their own character's item from a service", 'playerA', collectLeftItem, async (w) => ({ item: await w.freshLeftItem('wren') }), true),
+  rule("a player can't collect another player's character's item from a service", 'playerA', collectLeftItem, async (w) => ({ item: await w.freshLeftItem('ash') }), false),
+  rule("an outsider can't collect an item from a service", 'outsider', collectLeftItem, async (w) => ({ item: await w.freshLeftItem('wren') }), false),
+  rule("the GM can collect a player's character's item from a service", 'gm', collectLeftItem, async (w) => ({ item: await w.freshLeftItem('ash') }), true),
+  ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => [
+    rule(`${may} set the days and the answer of an item at a service`, who, setReady, async (w) => ({ item: await w.freshLeftItem('wren'), days: 3, answer: 'It shows the drowned road.' }), who === 'gm'),
+    rule(`${may} give an item back from a service as not available`, who, refuseLeftItem, async (w) => ({ item: await w.freshLeftItem('wren') }), who === 'gm'),
+  ]),
   // A town's shop (#2257): its stock, its prices, a make's eye, what it buys and an item more are the GM's to set.
   ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => {
     const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };

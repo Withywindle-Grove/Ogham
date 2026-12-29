@@ -2,6 +2,7 @@
 // (hard rule 2).
 import { changeCoins, setChangeFee, type CoinsToChange } from '../../modules/requests/moneyChanger.ts';
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../../modules/requests/townInn.ts';
+import { collectLeftItem, leaveItem, refuseLeftItem, type LeaveAsk, type LeftRef } from '../../modules/requests/townLeftItems.ts';
 import { payDay, pickLifestyle } from '../../modules/requests/townLifestyle.ts';
 import { payNight } from '../../modules/requests/townNights.ts';
 import { payForService, type ServicePayment } from '../../modules/requests/townServices.ts';
@@ -81,6 +82,21 @@ function owesDay(w: RowWorld) {
   w.fake.tables.lifestyle_days.push({ id: 'day-modest', campaign_id: buyer.campaignId, actor_id: buyer.id, town_id: 'place-market', way: 'modest', name: 'Modest', at_seconds: 0, what: 'due', price: { heron: 1 }, room_id: null, undone: false });
   return { buyer, price: { heron: 1 } };
 }
+/** At that inn a page is mended too, and Wren has a torn map (#2265); `left`: it is there already. */
+function mapToLeave(w: RowWorld, left: string | null = null): LeaveAsk {
+  const { buyer, key, price } = atInn(w, 'stew');
+  const { fake: { tables: t }, campaignId } = w;
+  (t.library_entries.find((e) => e.id === 'entry-host')!.data as { services: object[] }).services.push({ id: 'mend', name: 'A page mended', price: { heron: 1 }, onItem: true });
+  t.inventory_lines.push({ id: 'line-map', campaign_id: campaignId, actor_id: left ? null : w.wrenId, location_id: null, container_line_id: null, left_item_id: left, name: 'Torn map', category: 'gear', stack: 1, qty: 1, equipped: false, approval: 'approved', how_got: 'found', version: 1 });
+  return { buyer, key, ref: 'service:host:mend', price, line: { id: 'line-map' } };
+}
+/** That map, left there and ready. */
+function leftMap(w: RowWorld): LeftRef {
+  const { buyer: { campaignId, ownerUserId }, key, ref, price } = mapToLeave(w, 'left-map');
+  w.fake.tables.town_left_items.push({ id: 'left-map', campaign_id: campaignId, actor_id: w.wrenId, town_id: 'place-market', place_key: key, service_ref: ref, service: 'A page mended', price, left_seconds: 0, ready_days: 0, ended_by: null, ended_seconds: null, line_id: null, undone: false });
+  w.fake.tables.town_left_answers.push({ id: 'left-map', campaign_id: campaignId, answer: '' });
+  return { id: 'left-map', campaignId, ownerUserId };
+}
 const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
 
 export const TOWN_SHOP_ROW_CASES: RowCase[] = [
@@ -114,4 +130,7 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('a player picks a way of living', pickLifestyle, 'player', (w) => ({ buyer: owesDay(w).buyer, ref: 'modest' }), { table: 'lifestyle_picks' }),
   rowCase('a player pays the day of living due', payDay, 'player', owesDay, { table: 'lifestyle_days' }),
   rowCase('a player pays for a service in a town', payForService, 'player', atTeller, { table: 'purses' }),
+  rowCase('a player leaves an item at a service', leaveItem, 'player', (w) => mapToLeave(w), { table: 'town_left_items' }),
+  rowCase('the GM gives an item back from a service', refuseLeftItem, 'gm', (w) => ({ item: leftMap(w) }), { table: 'town_left_items' }),
+  rowCase('a player collects an item from a service', collectLeftItem, 'player', (w) => ({ item: leftMap(w) }), { table: 'town_left_items' }),
 ];

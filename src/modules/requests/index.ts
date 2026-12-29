@@ -6,6 +6,7 @@ import { SHOP_STOCK_COMMANDS } from './shopStock.ts';
 import { TOWN_REQUEST_COMMANDS } from './townRequests.ts';
 import { TOWN_INN_COMMANDS } from './townInn.ts';
 import { LIFESTYLE_COMMANDS, LIVING_DAY, daySentence } from './townLifestyle.ts';
+import { TOWN_LEFT_ITEM_COMMANDS } from './townLeftItems.ts';
 import { NIGHT, nightSentence, payNight } from './townNights.ts';
 import { TOWN_SERVICE_COMMANDS } from './townServices.ts';
 import { buyInShop } from './townShopBuy.ts';
@@ -25,4 +26,5 @@ export function registerRequests(registry: CommandRegistry): void {
   registry.registerKind(NIGHT, { describe: nightSentence });
   registry.registerKind(LIVING_DAY, { describe: daySentence });
   for (const command of TOWN_SERVICE_COMMANDS) registry.register(command);
+  for (const command of TOWN_LEFT_ITEM_COMMANDS) registry.register(command);
 }

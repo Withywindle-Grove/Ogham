@@ -3607,6 +3607,7 @@ export type Database = {
           identified: boolean
           item_data: Json
           last_roll: string | null
+          left_item_id: string | null
           library_entry_id: string | null
           location_id: string | null
           mode_id: string | null
@@ -3651,6 +3652,7 @@ export type Database = {
           identified?: boolean
           item_data?: Json
           last_roll?: string | null
+          left_item_id?: string | null
           library_entry_id?: string | null
           location_id?: string | null
           mode_id?: string | null
@@ -3695,6 +3697,7 @@ export type Database = {
           identified?: boolean
           item_data?: Json
           last_roll?: string | null
+          left_item_id?: string | null
           library_entry_id?: string | null
           location_id?: string | null
           mode_id?: string | null
@@ -3735,6 +3738,13 @@ export type Database = {
             columns: ["container_line_id"]
             isOneToOne: false
             referencedRelation: "inventory_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_lines_left_item_id_fkey"
+            columns: ["left_item_id"]
+            isOneToOne: true
+            referencedRelation: "town_left_items"
             referencedColumns: ["id"]
           },
           {
@@ -7300,6 +7310,131 @@ export type Database = {
           },
         ]
       }
+      town_left_answers: {
+        Row: {
+          answer: string
+          campaign_id: string
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          answer?: string
+          campaign_id: string
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          answer?: string
+          campaign_id?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "town_left_answers_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_left_answers_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "town_left_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      town_left_items: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          ended_by: string | null
+          ended_seconds: number | null
+          id: string
+          left_seconds: number
+          line_id: string | null
+          place_key: string
+          price: Json
+          ready_days: number | null
+          service: string
+          service_ref: string
+          town_id: string
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          ended_by?: string | null
+          ended_seconds?: number | null
+          id?: string
+          left_seconds: number
+          line_id?: string | null
+          place_key: string
+          price: Json
+          ready_days?: number | null
+          service: string
+          service_ref: string
+          town_id: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          ended_by?: string | null
+          ended_seconds?: number | null
+          id?: string
+          left_seconds?: number
+          line_id?: string | null
+          place_key?: string
+          price?: Json
+          ready_days?: number | null
+          service?: string
+          service_ref?: string
+          town_id?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "town_left_items_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_left_items_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_left_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_left_items_town_id_fkey"
+            columns: ["town_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       town_piece_resets: {
         Row: {
           campaign_id: string
@@ -8754,6 +8889,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      collect_left_item: { Args: { item: string }; Returns: string }
       destroy_treasure: {
         Args: {
           campaign: string
@@ -8844,6 +8980,18 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      leave_at_town_service: {
+        Args: {
+          actor: string
+          campaign: string
+          entry_key: string
+          line: string
+          ref: string
+          seen_price: Json
+          seen_version?: number
+        }
+        Returns: string
+      }
       leave_town_room: {
         Args: { actor: string; campaign: string; room: string }
         Returns: string
@@ -8863,6 +9011,15 @@ export type Database = {
       pay_lifestyle_day: {
         Args: { actor: string; campaign: string; seen_price: Json }
         Returns: string
+      }
+      left_item_answers: {
+        Args: { as_player?: string; campaign: string }
+        Returns: Json
+      }
+      left_items_for_gm: { Args: { campaign: string }; Returns: Json }
+      left_items_for_players: {
+        Args: { as_player?: string; campaign: string; who: string }
+        Returns: Json
       }
       pay_town_night: {
         Args: { actor: string; campaign: string; seen_price: Json }
@@ -8938,6 +9095,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      refuse_left_item: { Args: { item: string }; Returns: string }
       reveal_grid: {
         Args: { grid: string; label?: string; squares?: Json; whole?: boolean }
         Returns: {
@@ -9231,6 +9389,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_left_item: {
+        Args: { answer: string; days: number; item: string }
+        Returns: string
       }
       set_vote_minutes: {
         Args: { campaign: string; minutes: number }

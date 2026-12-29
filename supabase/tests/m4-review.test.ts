@@ -213,6 +213,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'guard_charges', timing: 'before' },
       // KM1 (#1869): only the two commands, a split and an Undo write a thing's conditions. It reads no other column.
       { name: 'guard_conditions', timing: 'before' },
+      // #2265: only the town's own commands touch a line that is at a service. It writes the owner of a part left there alone.
+      { name: 'guard_left_line', timing: 'before' },
       { name: 'guard_lines_from_players', timing: 'before' },
       // #1995: an unidentified item's count is the GM's; after copy_item_details (which makes the face) and guard_charges
       // (which sets a player's own add shown where the setting shows charges).

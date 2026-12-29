@@ -131,7 +131,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "a line whose item is on an inn's list, or that is on one itself, sells no thing, and one that works on an item is not paid yet; a service is not bought, nor a thing paid for as a service",
+    says: "a line whose item is on an inn's list, or that is on one itself, sells no thing, and one that works on an item is not paid for without the item; a service is not bought, nor a thing paid for as a service",
     mirrors: mirrors('private.service_row_for'),
     async run(ctx) {
       const m = await atTheScribe(ctx);
@@ -139,7 +139,7 @@ export const scenarios: Scenario[] = [
       expect(await pay(ctx, 'playerA', await askFor(ctx, m, 'A pot of ink')), ctx.side).toEqual(GONE);
       const mend = await askFor(ctx, m, 'A page mended');
       expect(await buyThing(ctx, 'playerA', mend), ctx.side).toEqual(GONE);
-      for (const who of ['playerA', 'gm'] as const) expect(await refusal(pay(ctx, who, mend)), `${who} (${ctx.side})`).toBe("The app can't hand over an item for this yet. Nothing was paid.");
+      for (const who of ['playerA', 'gm'] as const) expect(await refusal(pay(ctx, who, mend)), `${who} (${ctx.side})`).toBe('This works on an item. Pick the item to leave. You paid nothing.');
       expect([await coinsOf(ctx, m.h.wren), await packOf(ctx, m.h.wren)], ctx.side).toEqual([COINS, []]);
       expect((await pay(ctx, 'playerA', await askFor(ctx, m, 'Linen pressed'))).bought, ctx.side).toBe(true);
       expect([await coinsOf(ctx, m.h.wren), await packOf(ctx, m.h.wren)], ctx.side).toEqual([{ crown: 2, heron: 4 }, []]);

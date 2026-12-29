@@ -21,8 +21,8 @@ const CHANGED = "That's changed since. Undo the later change first.";
 
 /** private.payment_commands: the commands that pay. */
 export const PAYMENT_COMMANDS: readonly string[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'lodging.night', 'lodging.payNight', 'lifestyle.pick', 'lifestyle.day', 'lifestyle.payDay', 'service.pay'];
-/** Those marked `own_trade` (#2266): their lines, and those of their Undo, are the character's player's and the GM's. */
-const OWN_TRADES: readonly unknown[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'lodging.night', 'lodging.payNight', 'lifestyle.pick', 'lifestyle.day', 'lifestyle.payDay', 'service.pay'];
+/** Those marked `own_trade` (#2266), and those of an item left at a service (#2265), which have an Undo of their own: their lines, and those of their Undo, are the character's player's and the GM's. */
+const OWN_TRADES: readonly unknown[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'lodging.night', 'lodging.payNight', 'lifestyle.pick', 'lifestyle.day', 'lifestyle.payDay', 'service.pay', 'service.leaveItem', 'service.setReady', 'service.notAvailable', 'service.collect'];
 export const isOwnTrade = (type: unknown): boolean => OWN_TRADES.includes(type);
 
 /** private.pay_price: the coins that a purse is left with, or the refusal. `worths`: private.campaign_coin_worths. */

@@ -117,6 +117,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `status_secrets` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `table_pins` | the GM reads | the GM pins | the GM unpins | — |
 | `table_reads` | the GM reads | the GM records one | the GM undoes one | — |
+| `town_left_answers` | — | — | — | — |
+| `town_left_items` | — | — | — | — |
 | `town_nights` | the GM, and each player their own | — | an undo | — |
 | `town_piece_resets` | the GM reads | — | — | — |
 | `town_piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |

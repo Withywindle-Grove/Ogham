@@ -5,8 +5,8 @@
 // mirrors: private.town_service_rows from 20270102000540_town_2264_services.sql
 // mirrors: public.town_services_for_players from 20270102000540_town_2264_services.sql
 // mirrors: public.town_services_for_gm from 20270102000540_town_2264_services.sql
-// mirrors: private.service_row_for from 20270102000540_town_2264_services.sql
-// mirrors: public.pay_town_service from 20270102000540_town_2264_services.sql
+// mirrors: private.service_row_for from 20270102000600_town_2265_left_items.sql
+// mirrors: public.pay_town_service from 20270102000600_town_2265_left_items.sql
 // mirrors: public.buy_service_thing from 20270102000540_town_2264_services.sql
 import { innRowOf, offersOf } from '../../modules/expedition/townFields.ts';
 import type { TownService } from '../../modules/expedition/town.ts';
@@ -78,7 +78,7 @@ export function townServices<Tag>(tables: Tables, parts: ServiceParts<Tag>) {
     const row = open ? rowsAt(where.town, key)?.rows.find((r) => r.ref === ref && lineMayOpen(r) && (gm || r.shown === true) && r.thing === sells) : undefined;
     if (!where || !row) return { refusal: no("That isn't here now. You paid nothing.", 'GR427') };
     if (!isCommon(key) && where.spot !== key) return { refusal: no(`${String(guest.name)} isn't at that place.`) };
-    return row.on_item === true ? { refusal: no("The app can't hand over an item for this yet. Nothing was paid.") } : { row };
+    return { row };
   };
 
   const trade = ({ campaign, actor, entry_key, ref, how_many, seen_price, container = null, equipped = false }: Row, tag: Tag, sells: boolean): Result => {
@@ -90,6 +90,7 @@ export function townServices<Tag>(tables: Tables, parts: ServiceParts<Tag>) {
     if (!Number.isInteger(how_many) || count < 1 || count > 99) return no(`You can ${sells ? 'buy' : 'pay for'} 1 to 99 at a time.`);
     const picked = rowFor(campaign, guest, String(entry_key), ref, sells);
     if ('refusal' in picked) return picked.refusal;
+    if (picked.row.on_item === true) return no('This works on an item. Pick the item to leave. You paid nothing.');
     const paid = parts.inns.payFor(guest, sells ? 'shop.buy' : 'service.pay', picked.row, seen_price, count, { name: String(picked.row.name).slice(0, 120) }, tag);
     if ('refusal' in paid) return paid.refusal;
     return sells ? parts.landBought(campaign, actor, { item: picked.row.item, count, container, equipped }, tag, paid.reason) : { data: paid.purse, error: null };
@@ -113,5 +114,5 @@ export function townServices<Tag>(tables: Tables, parts: ServiceParts<Tag>) {
     pay_town_service: (args, tag) => parts.allOrNothing(() => trade(args, tag, false)),
     buy_service_thing: (args, tag) => parts.allOrNothing(() => trade(args, tag, true)),
   };
-  return { rpcs };
+  return { rpcs, rowFor, rowsAt };
 }
