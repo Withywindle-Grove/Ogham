@@ -69,20 +69,6 @@
   padding-inline: 0;
 }
 
-.gm__share {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-}
-
-.gm__link {
-  padding: var(--gap) var(--pad);
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow-wrap: anywhere;
-  user-select: all;
-}
-
 .gm__code {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
@@ -141,11 +127,14 @@
 .gm__approval {
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
-  padding: var(--pad) var(--space-4);
-  border: 1px solid var(--warning);
-  border-radius: 8px;
-  background: var(--surface);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+@media (max-width: 699px) {
+  .gm__approval {
+    padding-inline: var(--space-4);
+  }
 }
 
 .gm__approval-form {
@@ -259,24 +248,6 @@
   .gm:not(.gm--sub) .gm__main {
     padding-block-end: calc(var(--space-7) + env(safe-area-inset-bottom));
   }
-}
-
-/* Players → Party stash: a row that opens the stash, like a character's pack. */
-.gm__stash-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: var(--tap);
-  padding: var(--pad) 0;
-  border: none;
-  border-top: var(--divider);
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--text-save);
-  text-align: left;
-  cursor: pointer;
 }
 
 /* Phone: room at the bottom for the section tabs. */

@@ -1,0 +1,333 @@
+/* The GM's Players page in the standard look (#2461; pictures 1-page and 3-link, approved by Francis 2026-12-29; docs/06,
+   The standard look). Tokens only. The page flows: each heading (SectionHeading) brings its own space. */
+.gm-players {
+  display: flow-root;
+  min-inline-size: 0;
+}
+
+/* Every heading is red (Francis, 2026-12-29). #2455 gives the shared heading this colour; then only the page's two stay. */
+.gm-players :is(.section-heading, .gm__section-title) {
+  color: var(--book-label);
+}
+
+.gm-players .gm__section-head {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.gm-players .gm__section-head > .button-primary,
+.gm-players .gm__section-head > .button-secondary {
+  align-self: center;
+  min-block-size: var(--tap-step);
+}
+
+/* The section after another: the page's second and third part. */
+#gm-companies,
+.gm-players > .waiting-card + .gm__section-head {
+  margin-block-start: var(--space-6);
+}
+
+.gm-players .companies {
+  display: block;
+}
+
+.gm-players .companies > .gm__section-head {
+  margin-block-end: var(--space-2);
+}
+
+/* The error's Try again, 8 px under its words. */
+.gm-players .form-error + .button-secondary {
+  margin-block-start: var(--space-2);
+}
+
+.gm-players > .gm__section-head + .form-error {
+  margin-block-start: var(--space-2);
+}
+
+/* The same card in Notices: the page's letters, and no room of its own round a line of words. */
+.gm__approval {
+  font-family: var(--font-book-text);
+}
+
+.gm__approval p {
+  margin-block: 0;
+}
+
+/* Words under a name, and what an empty list says. */
+:is(.gm-players, .gm__approval) .gm__meta {
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
+:is(.gm-players, .gm__approval) .gm__row-name,
+.gm-players .gm__character-row .gm__row-name + .gm__meta {
+  font-size: var(--text-weather-line);
+}
+
+.gm-players .gm__character-row .gm__row-name + .gm__meta {
+  color: var(--ink);
+}
+
+/* A letter in place of a picture is a person: plum (docs/06, Colour of an icon; #2455). */
+.gm-players .portrait,
+.gm__approval .portrait {
+  inline-size: var(--space-7);
+  block-size: var(--space-7);
+  border-color: var(--sky-plum);
+  background: none;
+  color: var(--sky-plum);
+  font-size: var(--text-20);
+}
+
+.gm-players .gm__code {
+  letter-spacing: normal;
+}
+
+/* The parts a sent-back character may need work on, as chips. */
+.gm__approval .gm__ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A list is one raised tile; a thin line between its rows, none under the last. */
+.gm-players .gm__list.tile-surface {
+  padding: var(--space-2) var(--space-5);
+}
+
+.gm-players .gm__list > li {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.gm-players .gm__list > li:last-child {
+  border-block-end: 0;
+}
+
+.gm-players .gm__row {
+  padding-block: var(--space-3);
+}
+
+/* A row's own field or its two buttons: beside the words, and under them on a phone at the row's whole width. */
+.gm-players .companies__select {
+  inline-size: 20rem;
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+}
+
+.gm-players__tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-block-start: var(--space-4);
+  padding: var(--space-5);
+  font-size: var(--text-weather-line);
+}
+
+.gm-players__tile .field__input,
+.gm__approval .field__input,
+.companies__form .field__input {
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+}
+
+.gm-players__tile + .gm__list,
+.gm-players__tile + .gm__meta {
+  margin-block-start: var(--space-3);
+}
+
+.companies__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-3) var(--space-4);
+}
+
+/* First in its tile, whose own 8 px stand above it. */
+li:first-child > .companies__form {
+  padding-block-start: var(--space-1);
+}
+
+/* A number that a person sets: its word, bold, beside − and + (std-20). */
+.gm-players__count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.gm-players__count-name {
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+}
+
+/* On a character that waits the foot has 16 px above it, as under it. */
+.gm__approval > .gm-players__foot {
+  margin-block-start: var(--space-1);
+}
+
+.gm__approval-form > .gm-players__foot {
+  margin-block-start: var(--space-2);
+}
+
+/* The foot of a tile: its buttons fill the row, one alone too. Four together take 16 px words, and 20 px as the list. */
+.gm-players__foot > * {
+  min-block-size: var(--tap-hp);
+}
+
+.gm-players__foot > :only-child {
+  justify-self: stretch;
+}
+
+.gm-players__foot:not(.button-group--list):has(> :nth-child(4)) > * {
+  padding-inline: var(--space-2);
+  font-size: var(--text-16);
+}
+
+/* Asked in the tile itself: no box in a tile. */
+:is(.gm-players, .gm__approval) .remove-panel {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* The link just made: its name at the left, itself at the right, each over a thin line. */
+.gm-players__link {
+  margin: 0;
+}
+
+.gm-players__link > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  min-block-size: var(--tap-step);
+  padding-block: var(--space-2);
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.gm-players__link > div:last-child {
+  border-block-end: 0;
+}
+
+.gm-players__link dd {
+  min-inline-size: 0;
+  margin: 0;
+  font-weight: var(--weight-book-name);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.gm-players__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.gm-players__inventory {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: var(--space-8);
+  margin-block-start: var(--space-6);
+  padding: var(--space-2) var(--space-5);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* What players ask for (WaitingForYou.tsx): a heading over one raised tile, no box in it, thin lines between. */
+.gm-players > .waiting-card {
+  gap: 0;
+}
+
+.gm-players .waiting-card__head {
+  min-height: 0;
+}
+
+.gm-players .waiting-card__tile {
+  padding: var(--space-1) var(--space-5);
+}
+
+.gm-players .waiting-card__tile > :is(.waiting-open, .waiting-row) {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.gm-players .waiting-card__tile > :is(.waiting-open, .waiting-row) + :is(.waiting-open, .waiting-row) {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.gm-players .waiting-card__tile .request {
+  gap: var(--space-3);
+  margin-block-start: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.gm-players .waiting-card__tile .pack__actions > .button-secondary:only-child,
+.gm-players .waiting-card__tile .pack__actions > .button-group > * {
+  min-block-size: var(--tap-hp);
+}
+
+/* One alone (Offer, Send) fills the row too. */
+.gm-players .waiting-card__tile .pack__actions > .button-secondary:only-child {
+  flex: 1;
+}
+
+.gm-players .waiting-card__tile .field__input {
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+}
+
+@media (max-width: 699px) {
+  .gm-players .gm__section-head > :is(.button-primary, .button-secondary) {
+    inline-size: 100%;
+  }
+
+  .gm-players .gm__list.tile-surface {
+    padding-inline: var(--space-4);
+  }
+
+  .gm-players__tile {
+    padding: var(--space-4);
+  }
+
+  /* 12 px, so that a buy request's price and toggle keep one line in Larger text (askCard.spec.ts). */
+  .gm-players .waiting-card__tile {
+    padding-inline: var(--space-3);
+  }
+
+  .gm-players__line .gm__row-main {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .gm-players__line > :is(.gm__actions, .companies__select) {
+    flex: 1 0 100%;
+    inline-size: 100%;
+  }
+
+  .gm-players__line > .gm__actions > .button-secondary {
+    flex: 1;
+    align-self: stretch;
+    padding-inline: var(--space-2);
+  }
+
+  /* "Delete permanently" is too long for a half: the two go one under the other, each the row's width (std-12). */
+  .gm-players__line > .gm-players__uneven > .button-secondary {
+    flex: 1 0 100%;
+  }
+
+  .gm-players__inventory {
+    padding-inline: var(--space-4);
+  }
+}
