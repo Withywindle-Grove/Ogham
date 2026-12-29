@@ -1928,6 +1928,9 @@ if (new URLSearchParams(window.location.search).get('full') === '1') {
   });
   world.addMember(ledger, sam, 'player', tamsin);
   world.tables.character_play.push({ actor_id: tamsin, campaign_id: ledger, prepared: [{ spell: 'glimmer', level: 1 }, { spell: 'mire-grip', level: 1 }], uses_spent: { 'Steady flame': 1 }, ac_override: null, form_id: null, version: 1 });
+  // &cards=many|none and &ownParty=one|ten|asks|others (#2518; layoutPartyPage.ts): Your characters and the Party page.
+  const [cards, ownParty] = ['cards', 'ownParty'].map((name) => new URLSearchParams(window.location.search).get(name));
+  if (cards || ownParty) (await import('./layoutPartyPage.ts')).addPartyPage(world, { campaign: ledger, gm, player: sam, character: tamsin, cards: cards ?? null, party: ownParty ?? null });
 }
 
 // Creation's Gear step on the invented fixture pack (d5-19: the burden's levels as a pop-up there too), only with

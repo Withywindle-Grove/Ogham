@@ -45,7 +45,6 @@ export const KNOWN_COPIES: ListedCopy[] = [
   { file: '/src/app/PackLoad.css', kind: 'line', selector: '.pack-load__groups > .creation-fold' },
   { file: '/src/app/PackScreen.css', kind: 'line', selector: '.pack__group' },
   { file: '/src/app/PackScreen.css', kind: 'line', selector: '.pack__item' },
-  { file: '/src/app/PartyList.css', kind: 'line', selector: '.party__row' },
   { file: '/src/app/PlaceCard.css', kind: 'line', selector: '.edit-piece__option' },
   { file: '/src/app/PlayerScreen.css', kind: 'line', selector: '.ability-row' },
   { file: '/src/app/PurseSheet.css', kind: 'line', selector: '.purse-sheet__row' },
