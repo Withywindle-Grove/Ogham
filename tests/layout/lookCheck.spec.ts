@@ -45,6 +45,7 @@ for (const [rule, wrong, right] of OFF) {
 
 const LOOK_AT: [rule: string, wrong: string, right: string][] = [
   ['tile in a tile', '<div class="tile-surface">a<div class="tile-surface">b</div></div>', '<div class="tile-surface">a</div><div class="tile-surface">b</div>'],
+  ['the word "Average"', '<p>Average in height, the ferryman counts each traveler twice before he lets go of the rope.</p>', '<p>The average, not rolled</p>'],
   ['number with no − and +', '<label>Days <input inputmode="numeric"></label>', '<div><button>−</button><input inputmode="numeric"><button>+</button></div>'],
   [
     'ⓘ away from its words',

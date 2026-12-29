@@ -11,13 +11,13 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 1. **Base.** Draw on `main`, or on a branch that has every look commit above. Then put the ◻ lines into the drawing by hand.
 2. **Name what goes.** List what the page of today shows and does. Say what goes or moves ([docs/06](../06-screens-and-design.md), The standard look, Before a redraw).
 3. **The book's words come whole,** with their bold, italics, lists, tables and boxes. The app adds no rule, estimate or number of its own beside them. When the book is silent, the GM decides.
-4. **Fewer things.** No control where the GM just decides. No title that repeats what was tapped, unless an ⓘ needs words to stand after: Notes ◻ (std-34). No words that explain the screen. Character creation is the exception (Francis, 29 Dec 02:50 UTC): there "Type what you rolled." stays.
+4. **Fewer things.** No control where the GM just decides. No title that repeats what was tapped, unless its ⓘ has no other words to stand after: Notes ◻ (std-34). No words that explain the screen. Character creation is the exception (Francis, 29 Dec 02:50 UTC): there "Type what you rolled." stays.
 
 ## The parts
 | Part | The look |
 |---|---|
 | Typeface | Bitter. Alegreya Sans SC for the small name on a tile. Never EB Garamond or Atkinson |
-| Page | Raised white tiles. No box in a tile, but for a box that the book prints ◻ (std-22) |
+| Page | Raised white tiles. No box in a tile, but for a box that the book prints (std-22) |
 | Section heading | Bitter bold, 20 px, **red**, no line under it ◻ (std-23). A place's own name on its card stays black |
 | Card or notice on the Scene | Title red, 24 px ◻, on every one: a vote, a timer, a trap, travel, the night (std-33; Francis: "No need to mock it up"). A place's own name is not such a title. On a night's notice the moon is amber ◻ (std-33) |
 | Pop-up | Title red, 24 px, or none (4 above). ✕ at the top right; only the first row makes room for it. Back at the left of the first row |
@@ -28,9 +28,9 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | A number that a person sets | − and + in one pill; the word beside it is bold (std-20; hit points keep small capitals). A box for a dice result has none, because it also takes "3/7" (std-19); Roll for weather is the exception |
 | A roll to type | The die's icon and the dice in words ("2d6"). On Roll for weather the number starts at the average, with − and + ◻. The word "Average" stands nowhere ◻, except "The average, not rolled" on the review of character creation (std-25) |
 | Price | A button that takes coins shows two coins and the price, not "Buy" or "Pay" ◻. The price stands nowhere else beside it. Ask keeps its word (std-18) |
-| ⓘ | Immediately after the words it explains. Never alone, never at the end of the row ◻ (std-21) |
-| Open book | Opens a rule. At the top right, beside the ✕. No box, no word. In ink, like the ✕, not blue (Claude's reading; so drawn in #2462, which Francis approved) |
-| Line between rows | Thin, solid, `--rule` (lighter in dark ◻, std-30). No line under the last row. The dotted line under words that open something stays (std-10) |
+| ⓘ | Immediately after the words it explains. Never alone, never at the end of the row ◻ (std-21, std-34) |
+| Open book | Opens a rule. At the top right, beside the ✕. No box, no word. One exception: in the pop-up of the date and weather, the book of the special seasons stands beside their row ◻ (#2432, as approved). In ink, like the ✕, not blue (Claude's reading; so drawn in #2462, which Francis approved) |
+| Line between rows | Thin, solid, `--rule` (lighter in dark ◻, std-30). No line under the last row. The dotted line under words that open something stays (pw-5, ff-9) |
 | Error, empty | Error: the grey band with a line at the left. Empty: muted words, 16 px |
 | Must be done first | The card has the red edge and the glow ◻ (std-28). It locks nothing |
 | Cannot be used now | The inactive look, only where Francis approved it (std-31). A tap says why. Never `disabled` |
@@ -43,7 +43,7 @@ Top: Caller, Weather (outdoors, with weather rules), Encounter. **No Light tile*
 Weather card after the roll ◻ (std-32): the weather's words as the red title, 20 px as approved (not 24), no "Today's weather"; the icon 65 px in a 96 px circle at the right, 48 px of space at its right. On a phone: circle 72 px, icon 49 px, at the top right.
 
 ## In a town ◻ (the rest of this page holds here too)
-- **Top row.** GM: Weather, Encounter, Map. Player: Weather and a Map of double width (twn-5). No weather rules: no Weather tile, nothing in its place (twn-59). No map: a Places tile in the place of Map (twn-16).
+- **Top row.** GM: Weather, Encounter, Map. Player: Weather and a Map of double width (twn-5). No weather rules: no Weather tile, nothing in its place (tsr-22). No map: a Places tile in the place of Map (twn-16).
 - **Not in a town:** Caller, marching order, Light, Move on as a tile (twn-2, twn-5, twn-8); nor Rules and Next turn, which the town's drawings do not have.
 - **Action tiles** (Shops, Services, a trade, Lodgings and food) are filled in the main color, with a white icon and word. They share the row's width (twn-6, kept by Francis on 29 Dec). They do not count as the one main-color button. Shops or Services with nothing in it: flat and grey, a tap says why (twn-18).
 - **The lists of Shops and Services:** Move on in each row is filled in the main color (twn-19; Francis, 26 Dec: "Move on should be red"). These buttons do not count as the one main-color button either.
