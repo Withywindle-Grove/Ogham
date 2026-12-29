@@ -1928,6 +1928,9 @@ if (new URLSearchParams(window.location.search).get('full') === '1') {
   });
   world.addMember(ledger, sam, 'player', tamsin);
   world.tables.character_play.push({ actor_id: tamsin, campaign_id: ledger, prepared: [{ spell: 'glimmer', level: 1 }, { spell: 'mire-grip', level: 1 }], uses_spent: { 'Steady flame': 1 }, ac_override: null, form_id: null, version: 1 });
+  // &cards=many|none and &ownParty=one|ten|asks|others (#2518; layoutPartyPage.ts): Your characters and the Party page.
+  const [cards, ownParty] = ['cards', 'ownParty'].map((name) => new URLSearchParams(window.location.search).get(name));
+  if (cards || ownParty) (await import('./layoutPartyPage.ts')).addPartyPage(world, { campaign: ledger, gm, player: sam, character: tamsin, cards: cards ?? null, party: ownParty ?? null });
 }
 
 // Creation's Gear step on the invented fixture pack (d5-19: the burden's levels as a pop-up there too), only with
@@ -4325,6 +4328,14 @@ if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') wo
 const unreadFlag = new URLSearchParams(window.location.search).get('unread');
 if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag);
 
+// &log=blank|one|unread|many (#2506; layoutLog.ts).
+const logFlag = new URLSearchParams(window.location.search).get('log');
+if (logFlag) (await import('./layoutLog.ts')).addLog(world, logFlag, { campaign, gm, wren });
+
+// &messages=thread|picture|many|failed|two (#2507; layoutMessages.ts).
+const messagesFlag = new URLSearchParams(window.location.search).get('messages');
+if (messagesFlag) (await import('./layoutMessages.ts')).addMessages(world, messagesFlag, { campaign, gm, sam, wren });
+
 // &stillShown=1|many (#2083; layoutStillShown.ts).
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');
 if (stillShownFlag) (await import('./layoutStillShown.ts')).addStillShown(world, { campaign, flag: stillShownFlag });
@@ -4883,6 +4894,8 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //   &lost=<ids>    the pack pictures with these ids fail to upload while `window.harnessLost` names them (#2015).
 //   &actors=live   every read of `actors` fails ("Failed to fetch") once a check sets `window.harnessActors` to `fail`:
 //                  a sheet opened then shows its can't-read state (the GM's view, PR 1182 delta review, Important 3).
+//   &unread=<name>  every read of that table, or call of that rpc, fails ("Failed to fetch"), from the first (#2524):
+//                  `profiles` for the account that can't be loaded, `peek_invite` for an invite that can't be checked.
 // With none of them, the database itself, untouched.
 const STORE_READS = new Set(['scene_for_players', 'scene_now_for_players', 'scene_ways_for_players', 'player_tab_for_players', 'pack_for_players']);
 // `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
@@ -4977,6 +4990,20 @@ function actorsFail(db: typeof world.db) {
   };
 }
 
+/** `&unread=<name>` (above): every read of that one table, or call of that one rpc, fails. */
+function firstReadFails(db: typeof world.db, name: string) {
+  const failed = { data: null, error: { message: 'Failed to fetch' } };
+  const rpc = db.rpc.bind(db) as (called: string, args: unknown) => unknown;
+  (db as unknown as { rpc: unknown }).rpc = (called: string, args: unknown) => (called === name ? Promise.resolve(failed) : rpc(called, args));
+  type Query = { then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => PromiseLike<unknown> };
+  const from = db.from.bind(db) as unknown as (table: string) => Query;
+  (db as unknown as { from: unknown }).from = (table: string) => {
+    const query = from(table);
+    if (table === name) query.then = (done, fail) => Promise.resolve(failed).then(done, fail);
+    return query;
+  };
+}
+
 /**
  * `&lost=<id>,<id>` (above): a pack's pictures with these ids don't reach Storage (#2015), answered at once with no
  * second try, while `window.harnessLost` names them; `hold` there leaves every one on its way.
@@ -5035,6 +5062,7 @@ function harnessDb(db: typeof world.db): typeof world.db {
     (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
       name === 'shown_mentors' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args);
   }
+  if (params.get('unread')) firstReadFails(db, params.get('unread')!);
   if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (params.get('actors') === 'live') actorsFail(db);

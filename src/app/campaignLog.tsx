@@ -7,7 +7,7 @@
 // command of this device when it answers (its own lines then bump nothing, 2026-12-06), so the screens
 // behind reload their data in place (useLogVersion); a change to the campaign's setting rules also forgets the
 // kept copy of them.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import { listenAcrossReturns } from '../core/comingBack.ts';
 import { lineHeard } from './heardLines.ts';
@@ -15,11 +15,11 @@ import { watchLog, watchRows } from '../core/events.ts';
 import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
-import { CloseButton } from '../ui/parts.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
 import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
 import { addsHeard, allUp, BY_COUNT_ALONE, FIRST_VERSIONS, ownCounts, peopleHeard, someUp, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
 import { heardShareOf, type HeardShare } from './heardShares.ts';
+import { LogPanel } from './LogPanel.tsx';
 import { LogView } from './LogView.tsx';
 import { rowsAlone } from './rowsAlone.ts';
 import './campaignLog.css';
@@ -298,103 +298,5 @@ export function LogSheet({ onClose, above = null }: { onClose: () => void; /** W
       {above}
       <LogView db={log.db} user={log.user} campaignId={log.campaignId} onChanged={log.changed} />
     </LogPanel>
-  );
-}
-
-// How far a drag down must go before the log closes (px); a shorter one springs back.
-const DRAG = 80;
-
-const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
-/**
- * Full screen on every device; it follows a finger dragged down from its top, and a long enough drag, Escape or Close
- * closes it. `label` names it for screen readers (the log; Messages, M5b g4, opens in the same panel; the GM reference
- * screen, M5b g5, is its Reference variant).
- */
-export function LogPanel({ onClose, children, label = 'Log' }: { onClose: () => void; children: ReactNode; label?: string }) {
-  const [dragged, setDragged] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const start = useRef<number | null>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  // The latest onClose, so a re-render (an undo) doesn't run the opening effect again and move focus.
-  const close = useRef(onClose);
-  useEffect(() => {
-    close.current = onClose;
-  });
-
-  // Once, on opening: focus moves into the panel, Tab stays inside it, Escape closes it, and the page behind
-  // doesn't scroll under a finger.
-  useEffect(() => {
-    panel.current?.focus({ preventScroll: true });
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close.current();
-      else if (event.key === 'Tab' && panel.current) {
-        const stops = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'));
-        if (stops.length === 0) return;
-        const first = stops[0]!;
-        const last = stops[stops.length - 1]!;
-        const at = document.activeElement;
-        if (event.shiftKey && (at === first || at === panel.current)) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && at === last) {
-          event.preventDefault();
-          first.focus();
-        } else if (!panel.current.contains(at)) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = overflow;
-    };
-  }, []);
-
-  // The top strip (the handle and Close row) takes the drag; the log below scrolls as usual.
-  const down = (event: PointerEvent) => {
-    if ((event.target as HTMLElement).closest('button')) return;
-    start.current = event.clientY;
-    setDragging(true);
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  };
-  const move = (event: PointerEvent) => {
-    if (start.current !== null) setDragged(Math.max(0, event.clientY - start.current));
-  };
-  const end = () => {
-    start.current = null;
-    setDragging(false);
-    setDragged(0);
-  };
-  const up = (event: PointerEvent) => {
-    if (start.current === null) return;
-    const by = event.clientY - start.current;
-    end();
-    if (by > DRAG) onClose();
-  };
-
-  return (
-    <div className="log-panel__backdrop" onClick={onClose}>
-      <div
-        ref={panel}
-        className={dragging ? 'log-panel log-panel--dragging' : 'log-panel'}
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        tabIndex={-1}
-        style={dragged > 0 ? { transform: `translateY(${dragged}px)` } : undefined}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="log-panel__top" data-testid="log-sheet-handle" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={end}>
-          <span className="log-panel__handle" aria-hidden="true" />
-          <CloseButton className="log-panel__close" onClose={onClose} />
-        </div>
-        <div className="log-panel__body">{children}</div>
-      </div>
-    </div>
   );
 }

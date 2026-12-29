@@ -3482,7 +3482,7 @@ describe('the Player screen', () => {
     await waitFor(() => expect(document.querySelector('.players-page')).toBeTruthy());
     expect(screen.queryByRole('heading', { name: 'Recently' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Full log/ })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: /Verbose/ })).toBeNull();
+    expect(screen.queryByRole('switch', { name: /Verbose/ })).toBeNull();
     await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     await openTab(user, 'Player');
@@ -3653,7 +3653,7 @@ describe('the log', () => {
 
     await openLog(user);
     expect(await screen.findByText('The log is blank. What happens at the table is kept here.')).toBeTruthy();
-    await user.click(screen.getByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(screen.getByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     expect(await screen.findByText("You set Wren’s HP to 10 (was 11).")).toBeTruthy();
   });
 
@@ -3706,7 +3706,7 @@ describe('undo', () => {
     await vi.waitFor(() => expect(hpOf(wren)).toBe(10));
 
     await tab(user, 'Log');
-    await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(await screen.findByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
     expect(await screen.findByText('Undone.')).toBeTruthy();
@@ -3754,7 +3754,7 @@ describe('undo', () => {
     await vi.waitFor(() => expect(hpOf(wren)).toBe(9));
 
     await tab(user, 'Log');
-    await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(await screen.findByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
     // The refusal is the pop-up from the tapped Undo, still on screen (table 92-T).

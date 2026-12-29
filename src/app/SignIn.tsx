@@ -3,13 +3,22 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { CODE_LENGTH, RESEND_SECONDS, codeFromAddress, isCompleteCode, normalizeCode, normalizeEmail, sendCode, verifyCode } from '../core/auth.ts';
 import type { Db } from '../core/supabase.ts';
 import { pendingInvite } from './pendingInvite.ts';
-import '../ui/ErrorLine.css';
 import './SignIn.css';
+import { BookFaces } from '../ui/BookFaces.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { Icon } from '../ui/icons.tsx';
 
-// Sign in by email code: enter email → enter the 6-digit code. Matches the approved SignIn design.
+// Sign in by email code: enter email → enter the 6-digit code. The standard look (#2524; approved 2026-12-29).
 export function SignIn({ db }: { db: Db }) {
+  return (
+    <BookFaces>
+      <SignInSteps db={db} />
+    </BookFaces>
+  );
+}
+
+function SignInSteps({ db }: { db: Db }) {
   // A code carried in the address (P1, 2026-11-06), read once: filled in and sent at once when the link names the
   // email; otherwise (a link opened in a fresh browser) the email is asked first and finishes with the same code.
   const [fromLink] = useState(() => (typeof window !== 'undefined' ? codeFromAddress(window.location.search) : null));
@@ -111,14 +120,14 @@ export function SignIn({ db }: { db: Db }) {
   const finishing = !!fromLink && !fromLink.email && code === fromLink.code;
   if (step === 'email') {
     return (
-      <form className="auth" onSubmit={emailMeACode} noValidate>
+      <form className="auth auth--book" onSubmit={emailMeACode} noValidate>
         {invite && (
           <p>
             Sign in to join with invite code <strong>{invite}</strong>.
           </p>
         )}
         <div className="field">
-          <label className="label" htmlFor="sign-in-email">
+          <label className="field__label" htmlFor="sign-in-email">
             Email
           </label>
           <input
@@ -135,9 +144,7 @@ export function SignIn({ db }: { db: Db }) {
           />
         </div>
         {error && (
-          <p id="sign-in-error" className="form-error" role="alert">
-            {error}
-          </p>
+          <ErrorLine id="sign-in-error">{error}</ErrorLine>
         )}
         {notice && (
           <p className="auth__meta" role="status">
@@ -153,7 +160,7 @@ export function SignIn({ db }: { db: Db }) {
 
   return (
     <form
-      className="auth"
+      className="auth auth--book"
       onSubmit={(event) => {
         event.preventDefault();
         void signIn(code);
@@ -161,11 +168,11 @@ export function SignIn({ db }: { db: Db }) {
       noValidate
     >
       <h1 className="auth__title">Check your email</h1>
-      <p>
+      <p className="auth__sent">
         Enter the {CODE_LENGTH}-digit code we sent to <strong className="auth__email">{normalizeEmail(email)}</strong>.
       </p>
       <div className="field">
-        <label className="label" htmlFor="sign-in-code">
+        <label className="field__label" htmlFor="sign-in-code">
           Sign-in code
         </label>
         <input
@@ -181,9 +188,7 @@ export function SignIn({ db }: { db: Db }) {
         />
       </div>
       {error && (
-        <p id="sign-in-error" className="form-error" role="alert">
-          {error}
-        </p>
+        <ErrorLine id="sign-in-error">{error}</ErrorLine>
       )}
       {notice && (
         <p className="auth__meta" role="status">

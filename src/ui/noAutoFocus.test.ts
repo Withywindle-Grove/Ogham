@@ -22,7 +22,8 @@ function tagAt(source: string, at: number): string {
  * on open, then add it.
  */
 const FOCUS_CALLS: Record<string, number> = {
-  '/src/app/campaignLog.tsx': 5,
+  '/src/app/campaignLog.tsx': 1,
+  '/src/app/LogPanel.tsx': 4,
   // The GM's view's heading, the character's name (a span, tabindex -1), as the view opens from a door (audit fix 3b
   // on #85): never a field. (Back to ≡ as the drawer closes is the Dialog's own rule now.)
   '/src/app/TopRow.tsx': 1,

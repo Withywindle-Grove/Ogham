@@ -70,5 +70,71 @@
 .auth__label-row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+}
+
+/* The standard look (#2524; project files 2479/8-campaigns-sign-in, approved by Francis 2026-12-29): sign in, the name,
+   an invite and Your campaigns. `.auth` alone keeps its older look for the pages that still use it. */
+.auth--book {
+  font-size: var(--text-weather-line);
+}
+
+.auth--book .auth__title {
+  color: var(--book-label);
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
+}
+
+/* A campaign's own name stays black. */
+.auth--book .auth__title--name {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.auth--book .auth__meta,
+.auth__sent {
+  font-size: var(--text-16);
+}
+
+/* A field's name: bold ink, over its box. */
+.field__label {
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-weather-line);
+  color: var(--ink);
+}
+
+:is(.auth--book, .picker) .field__input {
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+  background: var(--page);
+}
+
+:is(.auth--book, .picker) .field__input:not(.field__input--code) {
+  font-size: var(--text-weather-line);
+}
+
+/* A lone number box: the face's normal figures (cs-40b). */
+.auth--book .field__input--code {
+  font-variant-numeric: normal;
+}
+
+/* The code step is the longest: closer lines keep its two last buttons on a tablet's screen, a long error too. */
+.auth--book:has(.field__input--code) {
+  gap: var(--gap);
+  margin-block-start: var(--space-2);
+}
+
+.auth--book > .button-group {
+  margin-block-start: var(--space-2);
+}
+
+/* The two under Sign in: a main button's height, and room for the countdown's words in half a row. */
+.auth__links .button-secondary {
+  min-height: var(--tap-hp);
+  padding-inline: var(--space-2);
+}
+
+/* "Back to your campaigns": its words start where the lines above it do. */
+.auth--book > .button-quiet {
+  margin-inline-start: calc(-1 * var(--space-2));
 }
