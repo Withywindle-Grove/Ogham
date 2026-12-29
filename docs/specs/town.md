@@ -208,7 +208,11 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - **It ends** for all when the GM taps. A player's tap on the screen closes it on that device only (ours). A device that opens later does not show an arrival the GM has answered.
 - **End expedition** ends it at this town. Each character that went gets a record on the town's page. The end card (experience, the full rest: sb-2) follows as today.
 - **Not now:** the expedition goes on. The page is the town's, and the party moves as one, on the GM's or the caller's word. The tiles work. ⋯ End expedition ends it later (ours).
-- **End expedition from the ⋯ menu, away from a town:** the pop-up of the paused branch (Where, Transit time), without the Asynchronous toggle. Its place may be a new settlement made from a typed name (ts-5).
+- **End expedition from the ⋯ menu, away from a town:** one pop-up, "Where does the party end up?" (#2496). It replaces the two pop-ups of the paused branch, Where and its search (Francis, 29 Dec 2026, 14:41 UTC, card; fewer taps to the nearest place: 3, not 5).
+  - Three headings: Near here, Recently visited, New place. A heading with no place under it is not shown. The path of the party's place (World, Region, Area, Location) stands over them, where the search stood. A tap on a name in the path opens that level over Near here, as the Scene's tree does. A tap on a place picks it.
+  - **Near here** goes up from the party's place until it is outside the dungeon. A settlement in that same Area or hex comes first and is picked. With none, the hex outside the dungeon is picked, and the hexes beside it follow. With neither, the Region's settlements are listed in the pack's order and none is picked. Three rows at most, and no distance is shown. Recently visited has two at most.
+  - **New place** is a field. A typed name is the pick, and it can make a new settlement (ts-5). An empty field brings the earlier pick back.
+  - Transit time stays. There is no Asynchronous switch. The main button names the picked place. With none picked it reads "End expedition", and a tap says "Pick a place first".
 - **No art:** a skyline drawn from the name and the size (M105, M109). The same name and size always give the same picture. It is drawn on the device, from the tokens, and is stored nowhere.
 
 ### TWN7: Shops, Services, and a shop (MT4)
@@ -263,7 +267,7 @@ The reader takes them across the pack stack; the top pack wins. The pack checker
 - **Rest here** is the character's own rest (scn-8). The player starts it, with no approval by the GM, and it moves no clock. It offers "Sleep" (M125, drawn with the older words "Until morning"; twn-74) and, where the pack has `fullDayRest`, "A full day" (M124). The sheet shows the day it ends.
 - **A full day** runs from waking to waking (ts-62): a day of rest, a full sleep, healed at dawn. Started at dusk, it is sleep, a day, sleep. Started at another hour, the app fills in the first dawn after one whole day of rest and one sleep (twn-75). The GM can change the end (twn-52): in Lodgings and food, one row for each character who rests, with the end as a button that opens Day and Hour (twn-71, M145).
 - **Only the GM ends it early** (twn-37), by a tap on the character's circle (M129). Nothing the player does ends it: not Move on, not a shop, not a service. A resting character walks about the town and still heals at dawn (M127); the map gives no warning. The tile (M126) says how long the rest lasts and has no button to stop. A wrong tap on Rest here has Undo, as everywhere. A character who leaves the town with an expedition no longer rests. A rest that ended early gives nothing for the unfinished day; finished days and each night slept still count (twn-63).
-- **Healing is the pack's rule (ts-61). The app holds no number of its own, and no rule such as "a night alone heals nothing".** A night gives the `onGoodRest` of the room, else of the way of living, else of `settlement.overnight`, else of the sleep step (sf-2: the most specific wins; `[]` gives nothing). A full day adds `fullDayRest`. Both count (twn-38).
+- **Healing is the pack's rule (ts-61). The app holds no number of its own, and no rule such as "a night alone heals nothing".** A night gives the `onGoodRest` of the way of living, else of `settlement.overnight`, else of the sleep step (sf-2: the most specific wins; `[]` gives nothing). A single room has no healing of its own (Francis, 29 Dec 2026, 14:29 UTC: a gap is modeled when a pack shows it, not before). It comes back when a real pack needs it. A full day adds `fullDayRest`. Both count (twn-38).
 - **At dawn** a tile (M128) shows what the night gave, and the day's die to enter where there is one. The table rolls it. One tap heals, with Undo, never above the maximum. At full hit points there is no roll and no button. After "Sleep" it shows the night's row only.
 - A night in a town gives no spells back by itself. A caster's player gets "Prepare spells" on the waking tile, as after a camp; with full hit points it stands there alone (twn-51, twn-72, M146).
 - **Leaving** (M94, M95): each character that goes and has a room by the day keeps it for some nights, or gives it up. The question goes to its player. Start expedition does not wait. With no answer the GM is asked, in the player's own pop-up with the line "Wren has not answered." (twn-70, M144). Until then the room is neither given up nor paid, and the first answer counts, the player's or the GM's (twn-48, twn-76).
@@ -360,7 +364,7 @@ Branch `town-settlement` (draft PR 1165, tip 29b42387) is not merged into anythi
 | The between-adventures reader and the town's fields (`betweenAdventures.ts`, `townFields.ts`), with their tests | Stay underneath: parts of the day, ways to pay, coin changing, checks and their tables, stored places. The block, the visits, the activities, the procedure and the book go: nothing reads them |
 | The checker's rules (`pack-between-adventures.mjs`) | Stay, less the fields that go |
 | The settlement record, "who is where", End expedition at a place, Start with who goes (migration `20261212140000`) | The shape stays. The migration is written again, with a new stamp. **As it stands it would undo a leak fix:** it replaces `private.expedition_rules` from a version older than #1589's. The Asynchronous column is never made. L3 is new |
-| End expedition's pop-up (`EndExpedition.tsx`) | Stays for the ⋯ menu, without the toggle, in the new look |
+| End expedition's pop-up (`EndExpedition.tsx`) | Stays for the ⋯ menu, without the toggle. Its two pop-ups become one, "Where does the party end up?" (TWN6; Francis, 29 Dec 2026; #2496) |
 | The arrival card, and when it is due (`arrival.ts`) | The rule of when stays. The card goes for the full screen |
 | The Settlement tab (`SettlementTab.tsx`), its place in the tabs, the ⋯ rows | Go |
 | The level gate between expeditions | Stays as it is |
@@ -434,7 +438,7 @@ All eight are closed on GitHub, and their work is on the paused branch only. Thi
 | #1140 STL2 | the town's fields and the checker | **Change:** copy it over, less the public mark; add TWN1's fields |
 | #1175 STL24 | a check names its table | **Keep** |
 | #1141 STL3 | where a character is | **Change:** keep the shape; write the migration again (MT1, MT3), with L3 and without Asynchronous |
-| #1142 STL4 | End expedition's pop-up, the arrival card | **Change:** keep the pop-up for the ⋯ menu; the card becomes the full screen |
+| #1142 STL4 | End expedition's pop-up, the arrival card | **Change:** keep the pop-up for the ⋯ menu, as one pop-up (TWN6, #2496); the card becomes the full screen |
 | #1143 STL5 | the Settlement tab | **Close:** the tab goes. Its rule that no screen reads the Downtime mode stays |
 | #1462 STL26 | the level gate between expeditions | **Keep** |
 | #1464 STL27 | fewer reads of where everyone is | **Close:** its code goes with the tab. Its rule becomes a test |
