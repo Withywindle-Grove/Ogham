@@ -1,12 +1,10 @@
-// The pins of the Player tab's abilities and traits: which have uses, the star that pins one, and the moves in a pinned
-// one's own pop-up (euf-4, pg28-7).
-import { runCommand, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+// The pins of the Player tab's abilities and traits: which have uses, and the star that pins one (euf-2).
+import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
-import { movePin, pinToAtHand } from '../../modules/characters/pins.ts';
+import { pinToAtHand } from '../../modules/characters/pins.ts';
 import { PIN_LIMIT, PIN_LIMIT_WORDS, traitsWithUsesOf, type LimitedAbility, type Pin, type PinKind } from '../../modules/characters/playState.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
-import { Icon } from '../../ui/icons.tsx';
 import { PinStar } from '../../ui/parts.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import { sayFailed, tappedButton } from '../../ui/onScreen.ts';
@@ -20,42 +18,6 @@ const pinnedWords = (name: string, pinned: boolean) => (pinned ? `${name} pinned
 /** The character's traits with uses: the class's and race's, then the picked trait-list entries' (G-213). */
 export function traitsWithUses(figures: ReturnType<typeof characterFigures>, level: number, more: readonly LimitedAbility[] = []): LimitedAbility[] {
   return traitsWithUsesOf(figures.klass, figures.race, level, more);
-}
-
-/**
- * Move a pinned ability or trait from one place to another in the player's order (euf-4, pg28-7; `character.movePin`,
- * the detailed log): `live` is the order shown (`pinnedNames`), `from` and `to` places in it. The command's `at` is the
- * place in the stored list of the one it lands beside, so a pin whose thing is gone, or a spell's, keeps its own place.
- */
-export async function movePinTo(db: Db, user: CurrentUser, character: MyCharacter, pins: readonly Pin[], live: readonly string[], from: number, to: number): Promise<CommandResult<Pin[]>> {
-  const key = live[from]!;
-  const at = pins.findIndex((p) => p.kind === 'trait' && p.key === live[to]);
-  return runCommand(registry, db, user, movePin, { character, kind: 'trait', key, at });
-}
-
-/**
- * The moves at the foot of a pinned one's own pop-up (pg28-7; fx2-1 item 4, page 72, frame 72-B1): one row, "Order" at
- * its left (72-B1 drew "Order in At hand"; that list is gone) and two 44 px square icon buttons at its right, 8 px apart,
- * named for the entry ("Move Steady flame up"). Each moves it at once and the pop-up stays open; the first has no up
- * button, the last no down button (no disabled button). Nothing when it isn't pinned or is the only one.
- */
-export function PinMoves({ name, live, onMove }: { name: string; live: readonly string[]; onMove: (from: number, to: number) => void }) {
-  const at = live.indexOf(name);
-  if (at < 0 || live.length < 2) return null;
-  const move = (to: number, way: 'up' | 'down') => (
-    <button type="button" className="button-secondary button-secondary--small pin-moves__button" aria-label={`Move ${name} ${way}`} onClick={() => onMove(at, to)}>
-      <Icon name={way === 'up' ? 'chevron-up' : 'chevron-down'} />
-    </button>
-  );
-  return (
-    <div className="pin-moves" role="group" aria-label="Order">
-      <span className="pin-moves__words" aria-hidden="true">
-        Order
-      </span>
-      {at > 0 && move(at - 1, 'up')}
-      {at < live.length - 1 && move(at + 1, 'down')}
-    </div>
-  );
 }
 
 /**
