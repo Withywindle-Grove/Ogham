@@ -5,6 +5,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { readStyles } from '../testing/readStyles.ts';
 import { BookType, FitLine, FoldedGroup, PickRow, PrimeXpTable } from './creation.tsx';
 
 afterEach(cleanup);
@@ -89,8 +90,7 @@ describe('a row with the takes mark in creation (pf-16)', () => {
       </BookType>,
     );
     expect(document.querySelector('.pick-row')!.className).toContain('pick-row--takes');
-    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: 'utf8') => string };
-    const css = fs.readFileSync('src/ui/creation.css', 'utf8').replace(/\s+/g, ' ');
+    const css = readStyles('src/ui/creation.css').replace(/\s+/g, ' ');
     expect(document.querySelector('.pick-row__top .pick-row__picks')).not.toBeNull();
     expect(css).toContain('.pick-row--takes .pick-row__top { flex-wrap: wrap; }');
   });
@@ -121,8 +121,7 @@ describe('Adjust scores in the book format (dec-10 B; picture creation/final 17-
   it("the Prime tag and creation's sheet titles take the book's parts", async () => {
     // Purpose: the "Prime" tag is a small-capitals mark (Alegreya Sans SC, B4); a sheet's title in creation is balanced
     // over its lines (B1).
-    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: 'utf8') => string };
-    const css = fs.readFileSync('src/ui/creation.css', 'utf8');
+    const css = readStyles('src/ui/creation.css');
     const at = css.indexOf('.book-type :is(');
     expect(css.slice(at, css.indexOf('{', at))).toContain('.score-tile__prime');
     // dec-10 E (pictures 20-E1, 20-E3): "Given" on a given spell or language is the same small-capitals mark.
@@ -135,8 +134,7 @@ describe("creation's section headings (dec-10 D; pictures creation/final 19-D1, 
   it("a step's group headings (Hit points, Who they are, Body) take the book's sub-heading style inside creation", async () => {
     // Purpose: inside creation a pick group's title and a field group's legend read as the book's sub-headings (Bitter
     // 700, the sub-heading's colour; page 70, cef-10), as the entries' do (S3); outside creation they are as before.
-    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: 'utf8') => string };
-    const css = fs.readFileSync('src/ui/creation.css', 'utf8').replace(/\s+/g, ' ');
+    const css = readStyles('src/ui/creation.css').replace(/\s+/g, ' ');
     const at = css.indexOf('.book-type :is(.pick-group__title, .campaign-fields__legend)');
     expect(at).toBeGreaterThan(-1);
     const body = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
@@ -145,22 +143,19 @@ describe("creation's section headings (dec-10 D; pictures creation/final 19-D1, 
 });
 
 describe("creation's tapped tables in the book's style (dec-10 D, #759's review; picture creation/final 19-D2)", () => {
-  const readCss = async (path: string) => {
-    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: 'utf8') => string };
-    return fs.readFileSync(path, 'utf8').replace(/\s+/g, ' ');
-  };
-  it('every tapped table takes the book rows: option rows, pick rows, and a long table’s cells', async () => {
+  const readCss = (path: string) => readStyles(path).replace(/\s+/g, ' ');
+  it('every tapped table takes the book rows: option rows, pick rows, and a long table’s cells', () => {
     // Purpose: the describing tables (Looks, the trinket, the long tables, trait lists) draw pick rows, and a long table
     // puts each row in a cell; the book's rules reach all of them, not only the name table's option rows.
-    const css = await readCss('src/ui/creation.css');
+    const css = readCss('src/ui/creation.css');
     expect(css).toContain('.book-type :is(.table-sheet__rows, .table-sheet__long) > :nth-child(even) { background: var(--book-band); }');
     expect(css).toContain(".book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row[aria-checked='true'], .pick-row--picked)");
     // The banding itself, a table's own rows and a cell's alike, is checked in a real browser: tests/layout/bookRows.spec.ts.
   });
-  it('the parts take a second row rather than running past a phone’s sheet', async () => {
+  it('the parts take a second row rather than running past a phone’s sheet', () => {
     // Purpose: three or four parts, or long names at Large text, take two rows (19-D2's caption), so nothing overflows
     // 375 px. The shape is the row of choices' own (ButtonRow.test.tsx); here, that its two rows wrap inside the sheet.
-    const css = await readCss('src/ui/ButtonRow.css');
+    const css = readCss('src/ui/ButtonRow.css');
     const ruleOf = (selector: string) => {
       const at = css.indexOf(`${selector} {`);
       expect(at).toBeGreaterThan(-1);
@@ -175,8 +170,7 @@ describe("Weapon skills' count heading (dec-10 E, picture creation/final 20-E4)"
   it('sits right over its first group, with no empty band between them', async () => {
     // Purpose: "Pick 2" and the first group's heading ("Weapons") are one block: only the step's own gap between them,
     // not the count's margin and the group's margin as well.
-    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: 'utf8') => string };
-    const css = fs.readFileSync('src/ui/creation.css', 'utf8').replace(/\s+/g, ' ');
+    const css = readStyles('src/ui/creation.css').replace(/\s+/g, ' ');
     expect(css).toContain('.weapon-skills__count { margin-block-end: 0; }');
     expect(css).toContain('.weapon-skills__count + .pick-group { margin-block-start: 0; }');
   });

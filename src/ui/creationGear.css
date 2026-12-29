@@ -1,0 +1,93 @@
+/* Gear: the coin, the tally and the kits. Loaded by creation.css, in its order. Tokens only. */
+/* Gear (cr-14; mockup creation/06): the tally of spent, left and the load, on the step and at the top of the shop. */
+.gear-tally {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-block-size: var(--tap);
+  margin-block: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-control) solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.gear-tally__money {
+  margin: 0;
+}
+
+/* What Undo last takes back (caf-10; frame 41-2-fix-gear-undo-last): quiet, beside the button, wrapping there. */
+.gear-tally__last {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--text-14);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.gear-tally__load {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+}
+
+/* Gear (cw-11): the coin stepper and its coin's name on one line, then a kit's Change the rolls · Take it off. */
+.gear-coin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gear-coin__unit {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* Starting coin (final drafts D): the Roll row, the card with its stepper, then a warning when the dice can't give it. */
+.gear-coin-block {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+}
+
+.gear-coin-block .gear-coin {
+  padding: var(--space-3);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--sheet);
+}
+
+/* Outside the dice: the edge in the warning colour, with the sign and the words under it (never colour alone). */
+.gear-coin-block .gear-coin--warn {
+  border-color: var(--warning);
+}
+
+.gear-coin__warn {
+  margin: 0;
+}
+
+.gear-kit__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+
+/* A kit row's fit line (cw-11, mockup creation/13): the cost and weight apart, and each ▲ thing the class can't use on
+   its own line under them. */
+.gear-kit .pick-row__fit {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+}
+
+.gear-kit .pick-row__fit strong {
+  flex-basis: 100%;
+}
+
+/* Over the coin (cs-44): the sum takes the warning's colour, as the foot's line does; its words say it, and the sign
+   stays in the foot. */
+.gear-coin--over .average-stepper__line {
+  color: var(--warning);
+}

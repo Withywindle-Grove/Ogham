@@ -1,0 +1,215 @@
+/* An entry's panel beside the step, and a kit's rolled picks (docs/06, Entry (book format)). Loaded by creation.css, in its order. Tokens only. */
+/* The entry's full rules: a panel beside the list on a wide screen (a Dialog carries it on a phone). */
+.entry-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.entry-panel__head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+/* An entry in the book format beside the step (a wide screen): 8 px under the head row and between its lines, as in
+   its pop-up (finding 2 and 4 of page 70); ✕ level with the name's first line, as `.dialog__head` sets it, so a
+   two-line name runs on under it (frame F3). */
+.entry-panel:has(> .entry-panel__head > .book-heading) {
+  gap: var(--space-2);
+}
+
+.entry-panel__head:has(> .book-heading) {
+  align-items: start;
+}
+
+.entry-panel__head > .book-heading {
+  padding-block-start: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.entry-panel__name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-20);
+}
+
+.entry-panel__meta {
+  grid-column: 1;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.entry-panel__close {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+}
+
+.entry-panel__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.entry-panel__row {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* The value beside its label on one line (an ability's uses and their dots). */
+.entry-panel__row--beside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* A kit's rolled picks in its entry (retest 2): the heading as the entry's small caps, then one row per roll, its
+   Roll row and what it gave at the left, its own Change at the right. */
+.rolled-picks {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rolled-picks__head {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-weight: 400;
+  font-variant: small-caps;
+  text-transform: lowercase;
+}
+
+.rolled-picks__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.rolled-picks__text {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.rolled-picks__title,
+.rolled-picks__result {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rolled-picks__title {
+  font-weight: 700;
+}
+
+/* Small-caps headings (ct-2). */
+.entry-panel__row dt {
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-variant: small-caps;
+  text-transform: lowercase;
+}
+
+.entry-panel__row dd {
+  margin: 0;
+}
+
+.entry-panel__empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.entry-panel__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-block-start: var(--space-3);
+}
+
+/* The act after a line (pp-33; page 66, 66-A1): one plain button on its own row under the line, about 12 px from the
+   line above and the line under. */
+.entry-panel__after {
+  display: flex;
+  margin-block: var(--space-2) var(--space-3);
+}
+
+/* The entry, formatted (ct-2): the blurb, small-caps headings, bullet lines "name — effect", chips for open classes. */
+.entry-panel__lead {
+  margin: 0;
+}
+
+/* A closed entry (final drafts C): the sign and why, then the rule in words, above the blurb. */
+.entry-panel__closed {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.entry-panel__bullets {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+
+.entry-panel__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A spell book's spells (ct-7): one row each, the name in the heading face, the line, the facts small; a rule between. */
+.entry-panel__book {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry-panel__book > li + li {
+  border-block-start: var(--line-hair) dotted var(--rule);
+}
+
+.entry-panel__book-row {
+  display: grid;
+  gap: var(--space-1);
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.entry-panel__book-name {
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-20);
+}
+
+.entry-panel__book-facts {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* A quiet tag beside the name, in words (sr-4's "given"): the Skill grid's tag look, on the name's line. */
+.entry-panel__book-tag {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-weight: normal;
+  font-size: var(--text-14);
+  vertical-align: middle;
+}

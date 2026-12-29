@@ -1,0 +1,41 @@
+/* Who they are: hit points and the name (docs/06, Name table sheet). Loaded by creation.css, in its order. Tokens only. */
+/* The hit points: the roll typed beside what it gives. */
+.hp-roll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.hp-roll__worked {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* Roll for a name (R3-1, mockup creation/final/10): the Name field and the button on one row where the row has room
+   (a tablet's 65ch column), the button under the field on a phone; 8 px between. */
+.name-roll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-2);
+  inline-size: 100%;
+}
+
+.name-roll > .field__input {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+}
+
+.name-roll__button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Where the name came from (R3-1): one quiet line under the field while it holds that name. */
+.name-roll__from {
+  margin-block-start: var(--space-1);
+}

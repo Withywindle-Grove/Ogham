@@ -6,13 +6,13 @@
 // checked in a real browser (tests/layout/bookLook.spec.ts). Invented names only (hard rule 2).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { readStyles } from '../testing/readStyles.ts';
 import { BookType, EntryPanel } from './creation.tsx';
 import { Dialog } from './Dialog.tsx';
 
 afterEach(cleanup);
 
-const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
-const css = (path: string) => fs.readFileSync(path, 'utf8').replace(/\s+/g, ' ');
+const css = (path: string) => readStyles(path).replace(/\s+/g, ' ');
 
 /** The declarations of the first rule whose selector list is exactly `selector`, in one line. */
 function rule(path: string, selector: string): string {

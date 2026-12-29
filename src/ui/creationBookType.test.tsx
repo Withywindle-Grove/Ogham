@@ -5,6 +5,7 @@
 // today's faces until the sweep.
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { readStyles } from '../testing/readStyles.ts';
 import { CreationLeave, CreationStep } from './creation.tsx';
 import { Dialog } from './Dialog.tsx';
 
@@ -60,8 +61,7 @@ describe('the book type inside creation (S2)', () => {
   it('the scope repoints the body and heading tokens to the book’s faces, headings bold', async () => {
     // Purpose: the scope uses the book tokens (Bitter for text, names and titles, ts-1) rather than naming a font, so
     // the sweep can later move the pair to the whole app in one change; the heading weight is one the face has (700).
-    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: 'utf8') => string };
-    const css = fs.readFileSync('src/ui/creation.css', 'utf8');
+    const css = readStyles('src/ui/creation.css');
     const body = rule(css, '.book-type');
     expect(body).not.toBeNull();
     expect(body).toContain('--font-body: var(--font-book-text);');
@@ -74,8 +74,7 @@ describe('the book type inside creation (S2)', () => {
   it('creation’s small-capitals labels take the book’s small-capitals face, not made-up capitals', async () => {
     // Purpose: ts-1 gives the small-capitals lines their own face (Alegreya Sans SC); inside creation each label drawn
     // in small capitals takes it, with the browser's made-up small capitals turned off (the review of #728).
-    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: 'utf8') => string };
-    const css = fs.readFileSync('src/ui/creation.css', 'utf8');
+    const css = readStyles('src/ui/creation.css');
     const at = css.indexOf('.book-type :is(');
     expect(at).toBeGreaterThan(-1);
     const selector = css.slice(at, css.indexOf('{', at));
@@ -89,8 +88,7 @@ describe('the book type inside creation (S2)', () => {
   it('a lone number box inside creation draws the face’s normal figures; the tiles keep theirs (cs-40b)', async () => {
     // Purpose: a single number field (a score, hit points, coin, age) reads like the words beside it, its 1 with its
     // foot; column-aligned figures stay where figures sit in columns (Francis, 2026-11-13, cs-40b).
-    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: 'utf8') => string };
-    const css = fs.readFileSync('src/ui/creation.css', 'utf8');
+    const css = readStyles('src/ui/creation.css');
     const at = css.indexOf('.book-type :is(.typed-stepper__input');
     expect(at).toBeGreaterThan(-1);
     const selector = css.slice(at, css.indexOf('{', at));
@@ -102,8 +100,7 @@ describe('the book type inside creation (S2)', () => {
   it('under 600 px the review’s figures go two across, the saves stay three (cs-40a)', async () => {
     // Purpose: Bitter is wider than the face the tiles were sized for; two across keeps every word of a tile whole at a
     // phone's width (Francis, 2026-11-13, cs-40a). The saves' short tiles fit three across and stay so.
-    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: 'utf8') => string };
-    const css = fs.readFileSync('src/ui/creation.css', 'utf8').replace(/\s+/g, ' ');
+    const css = readStyles('src/ui/creation.css').replace(/\s+/g, ' ');
     expect(css).toContain('@media (max-width: 599px) { .creation-review__tiles:not(.creation-review__tiles--saves) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }');
   });
 });

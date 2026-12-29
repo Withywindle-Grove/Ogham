@@ -1,0 +1,82 @@
+/* The fold row (docs/06, Fold row): its words and its mark, everywhere it stands. Loaded by creation.css, in its order. Tokens only. */
+/* The folded group: its words, then the + / − square at the row's end (cw-11). */
+.creation-fold__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: var(--tap);
+  padding: var(--space-2) 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.creation-fold__summary::-webkit-details-marker {
+  display: none;
+}
+
+.creation-fold {
+  inline-size: 100%;
+}
+
+.creation-fold__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.creation-fold__label {
+  font-weight: 700;
+}
+
+/* The square that shows + folded and − open (cw-11): a 44 px secondary button's look; the row is the control. */
+/* Creation's one fold mark (cs-9): the chevron, pointing down while folded and up while open; the shape carries the
+   state, and the summary's words say what is folded. */
+.creation-fold__mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  color: var(--ink);
+}
+
+.creation-fold__mark .icon {
+  transform: rotate(90deg);
+}
+
+.creation-fold__mark--open .icon {
+  transform: rotate(-90deg);
+}
+
+.creation-fold__square {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+/* The summary wraps to at most two lines, then "…"; a long one never widens the row (Design, ⚑ 6 on #558). One rule
+   for every fold row: the Pack, creation and the full sheet. */
+.creation-fold__note {
+  color: var(--muted);
+  font-size: var(--text-14);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.creation-fold__rows {
+  padding-block-start: var(--space-2);
+}

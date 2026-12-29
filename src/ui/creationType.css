@@ -1,0 +1,53 @@
+/* The book's type and creation's own type rules (`.book-type`, creation.tsx). Loaded by creation.css, in its order. Tokens only. */
+/* The book's type inside character creation (dec-10 S2; cs-1, ts-1 to ts-3): creation's screens and the pop-ups opened
+   from them (`BookTypeScope`, Dialog.tsx) repoint the body and heading tokens to the book's faces, headings at the
+   face's bold; figures take its plain zero. The rest of the app keeps today's faces until the sweep (ts-2). */
+.book-type {
+  --font-body: var(--font-book-text);
+  --font-heading: var(--font-book-text);
+  --weight-heading: var(--weight-book-name);
+  /* A line's emphasis takes the book's own bold here (tk-1, the lead's, 2026-11-15). */
+  --weight-bold: var(--weight-book-name);
+  font-family: var(--font-body);
+}
+
+/* Creation's small-capitals labels in the book's small-capitals face (ts-1), not the browser's made-up capitals. */
+.book-type :is(.rolled-picks__head, .entry-panel__row dt, .trade-chips__head, .creation-review__tiles-label, .stat-tile__label, .label, .score-tile__prime, .pick-row__given) {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+  font-variant: normal;
+}
+
+/* A lone number box takes the face's normal figures, as the words beside it do (cs-40b, Francis 2026-11-13); its width
+   is fixed, so nothing jumps. Figures in columns (tiles, tables) keep theirs aligned. */
+.book-type :is(.typed-stepper__input, .stepper__value) {
+  font-variant-numeric: normal;
+}
+
+/* A sheet's title in creation balanced over its lines (B1). */
+.book-type .dialog__title {
+  text-wrap: balance;
+}
+
+/* A step's group headings in the book's sub-heading style (dec-10 D; 19-D1, 19-D4): a pick group's title ("Hit points",
+   "Pick 2") and a field group's legend ("Who they are", "Body"). */
+.book-type :is(.pick-group__title, .campaign-fields__legend) {
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-20);
+  font-variant: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--book-subhead);
+}
+
+/* A List row's title at 20 px in the book's type (the lead's ruling, pq-1 sizes, 2026-11-14); a long one wraps. A figure
+   row's name keeps 16 beside its 24 px figure, and a label row's field label ("Source", "Set by", "Log") keeps 16. */
+.book-type .list-row:not(.list-row--figure, .list-row--label) .list-row__title {
+  font-size: var(--text-20);
+}
+
+/* The host's wrapper adds no box of its own: the steps lay out as they did. */
+.book-type--host {
+  display: contents;
+}

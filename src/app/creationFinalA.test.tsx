@@ -12,6 +12,7 @@ import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
 import { closeTip } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { readStyles } from '../testing/readStyles.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { readKept } from './keptCreation.ts';
@@ -291,8 +292,7 @@ describe('creation on a tablet (A10)', () => {
   // Purpose: the stylesheet's tablet rules (retest 2, 2026-11-07): only a split step (Race, Class) has two columns
   // from 700 px; the review's cards are one under another at every width; one column filling the screen.
   it('the stylesheet splits only Race and Class at 700 px and keeps the review one column', async () => {
-    const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
-    const css = fs.readFileSync('./src/ui/creation.css', 'utf8');
+    const css = readStyles('src/ui/creation.css');
     expect(css).toMatch(/@media \(min-width: 700px\) \{\s*\.creation-step--split \.creation-step__main \{\s*grid-template-columns: 2fr 3fr;/);
     expect(css).not.toMatch(/\.creation-review \{\s*grid-template-columns: repeat\(2/);
     // The column grows with the screen (Design on #555): no cap on the step, four tiles across past 1000 px, and running
@@ -321,8 +321,7 @@ describe('one bar in creation (final draft 9)', () => {
   // Purpose (creation follow-up, 2026-11-07): the app's top row hides while a creation step is on screen at every
   // width where it shows, not only on a phone (an iPad upright showed both bars).
   it('the stylesheet hides the app’s row at every width while creation is open', async () => {
-    const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
-    const css = fs.readFileSync('./src/ui/creation.css', 'utf8');
+    const css = readStyles('src/ui/creation.css');
     expect(css).toMatch(/^body:has\(\.creation-step__bar--app\) \.top-row \{\s*display: none;/m);
     expect(css).not.toMatch(/@media \(max-width: 699px\) \{\s*body:has\(\.creation-step__bar--app\) \.top-row/);
   });

@@ -10,7 +10,7 @@ export function useWide(): boolean {
 
 /**
  * Creation's two columns (final drafts A10, 2026-11-07): from 700 px the list and the open entry sit side by side
- * (Race and Class, Spells, Languages, Weapon skills); under it the entry is a sheet. Matches `creation.css`.
+ * (Race and Class, Spells, Languages, Weapon skills); under it the entry is a sheet. Matches `creationStep.css`.
  */
 export const CREATION_SPLIT = '(min-width: 700px)';
 
