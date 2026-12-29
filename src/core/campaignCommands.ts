@@ -139,6 +139,7 @@ export const revokeInvite = defineCommand({
   name: 'invite.revoke',
   target: (input: { campaignId: string; inviteId: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
+  wrote: (input) => ({ table: 'invites', id: input.inviteId }),
   run: async (db, _user, input) =>
     fromWrite(await db.from('invites').update({ status: 'revoked' }).eq('id', input.inviteId).select('id')),
 });
@@ -154,7 +155,7 @@ export const redeemInvite = defineCommand({
   run: async (db, _user, input: { code: string }) => {
     const { data, error } = await db.rpc('redeem_invite', { invite_code: input.code });
     if (error) return failed<string>(error.message);
-    return data === null ? failed<string>("This invite code isn't valid or has expired. Ask your GM for a new one.") : ok(data);
+    return data === null ? failed<string>("This invite code isn't valid, was deactivated or has expired. Ask your GM for a new one.") : ok(data);
   },
 });
 

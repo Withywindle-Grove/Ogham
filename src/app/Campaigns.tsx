@@ -298,7 +298,7 @@ export function JoinCampaign({
       <section className="auth">
         <h1 className="auth__title">Invite not found</h1>
         <p>
-          The code <strong>{code}</strong> isn't valid or has expired. Ask your GM for a new one.
+          The code <strong>{code}</strong> isn't valid, was deactivated or has expired. Ask your GM for a new one.
         </p>
         {back}
       </section>
