@@ -21,6 +21,8 @@ const SIZES = [
   { name: 'pc', width: 1440, height: 900 },
   { name: 'phone', width: 375, height: 812 },
 ] as const;
+/** An entry's name: a pop-up's one title (#2321), or the book's heading in the panel beside a step. */
+const NAME = '.dialog__title, .book-heading';
 const LONG_NAME = 'Warden of the Drowned Lantern Fen, Keeper of the Nine Causeways and the Reed Gate';
 
 async function open(page: Page, url: string, width: number, height: number, scheme: Scheme) {
@@ -72,7 +74,7 @@ async function settled(box: Locator) {
 
 /** The name's look, and the colours the tokens give inside the card (read through a probe, so no value is copied). */
 async function nameLook(card: Locator) {
-  return card.locator('.book-heading').evaluate((name) => {
+  return card.locator(NAME).evaluate((name) => {
     const token = (t: string) => {
       const probe = document.createElement('span');
       probe.style.color = `var(${t})`;
@@ -113,7 +115,7 @@ async function spacing(card: Locator) {
     const between = lines
       .map((line, i) => (line.nextElementSibling === lines[i + 1] && lines[i + 1] ? lines[i + 1]!.getBoundingClientRect().top - line.getBoundingClientRect().bottom : null))
       .filter((n): n is number => n !== null);
-    const title = head.querySelector('.book-heading')!;
+    const title = head.querySelector('.dialog__title, .book-heading')!;
     const ts = getComputedStyle(title);
     const firstLine = title.getBoundingClientRect().top + parseFloat(ts.paddingTop) + parseFloat(ts.lineHeight) / 2;
     const close = head.querySelector('.close-button')!.getBoundingClientRect();
@@ -169,7 +171,7 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/70-A1-class-entry-${size.width}-${scheme}.png` });
       // F3: a name that takes two lines keeps 8 px under it, ✕ level with its first line.
-      await entry.locator('.book-heading').evaluate((h, long) => (h.textContent = long), LONG_NAME);
+      await entry.locator(NAME).evaluate((h, long) => (h.textContent = long), LONG_NAME);
       const two = await spacing(entry);
       expect(two.lines).toBeGreaterThanOrEqual(2);
       expect(two.under).toBeCloseTo(8, 0);

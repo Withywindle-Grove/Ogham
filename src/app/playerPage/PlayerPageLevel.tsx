@@ -63,11 +63,11 @@ export function LevelTile({ part, data: { name, xp, nextXp, waiting, experience 
   return (
     <section className="player-page__level-part" aria-label="Level">
       {onOpen ? (
-        <button type="button" className={`level-tile level-tile--${look}`} aria-label={`${said}: ${OPENS[look]}`} onClick={onOpen}>
+        <button type="button" className={`tile-surface level-tile level-tile--${look}`} aria-label={`${said}: ${OPENS[look]}`} onClick={onOpen}>
           {words}
         </button>
       ) : (
-        <div className="level-tile level-tile--still">{words}</div>
+        <div className="tile-surface level-tile level-tile--still">{words}</div>
       )}
       {part.formSwitch}
       {open && experience?.(() => setOpen(false))}

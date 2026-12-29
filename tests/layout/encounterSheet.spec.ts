@@ -52,7 +52,7 @@ for (const { width, height } of SIZES) {
         await expect(sheet.getByRole('heading', { name: 'Encounter', exact: true })).toHaveCount(0);
         const top = await sheet.evaluate((card) => {
           const box = (el: Element) => el.getBoundingClientRect();
-          const tabs = [...card.querySelectorAll('.dialog__head .button-row--switch > button')];
+          const tabs = [...card.querySelectorAll('.dialog__head .button-row > button')];
           const words = (el: Element) => {
             const range = document.createRange();
             range.selectNodeContents([...el.childNodes].at(-1)!);
@@ -72,7 +72,8 @@ for (const { width, height } of SIZES) {
           expect(t.lines).toBe(1);
           expect(t.inside).toBe(true);
           expect(t.height).toBeGreaterThanOrEqual(43.5);
-          expect(Math.abs(t.width - top.tabs[0]!.width)).toBeLessThan(1.5);
+          // One line with the ✕: each tab by the length of its words, since equal thirds cut "Location" (#2322).
+          expect(t.width).toBeGreaterThanOrEqual(44);
           expect(Math.abs(t.top + t.height / 2 - (top.close.top + top.close.height / 2))).toBeLessThan(4);
         }
         expect(top.close.width).toBeGreaterThanOrEqual(43.5);

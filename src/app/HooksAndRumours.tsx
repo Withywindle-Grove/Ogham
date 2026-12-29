@@ -8,7 +8,7 @@
 //     crossed eye, its words, and a tick on one already heard;
 //   "Who hears it?" (97-G44): the words, then the party (chosen at first) or one character, and Tell. Its ✕ goes back to
 //     the row it came from. It also lists who has it already; there the GM ends a hook (scn-16).
-// No title repeats what was tapped (#1745): only "Who hears it?" has one. Escape goes back a step; the ✕ of the others closes
+// No title repeats what was tapped (#1745), "Who hears it?" included (Francis, 2026-12-28). Escape goes back a step; the ✕ of the others closes
 // the sheet. Telling is Calls to adventure's own commands (`hook.send`, `rumour.give`), with no toast: the row says it,
 // and its Undo is the log's (92-7). The words sent are the book's. Nothing here is ever a player's (hard rule 5): the
 // database sends a hook's words or a rumour's row, never its truth or the "may suit" line.
@@ -94,12 +94,13 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
   const [folds, setFolds] = useState<Partial<Record<PackKind, boolean>>>({});
 
   // Every step is a pop-up of its own (its `key`), so each one starts at its top with the focus inside it.
-  const sheet = (key: string, dialog: { label?: string; first?: ReactNode; title?: boolean; onClose?: () => void; onEscape?: () => void }, children: ReactNode) => (
+  const sheet = (key: string, dialog: { label?: string; first?: ReactNode; back?: () => void; onClose?: () => void; onEscape?: () => void }, children: ReactNode) => (
     <Dialog
       key={key}
       label={dialog.label ?? NAME}
       wide
-      {...(dialog.title ? { largeTitle: true } : { firstRow: dialog.first ?? null })}
+      firstRow={dialog.first ?? null}
+      {...(dialog.back ? { onBack: dialog.back, backTo: NAME } : {})}
       onClose={dialog.onClose ?? onClose}
       onEscape={dialog.onEscape}
     >
@@ -143,13 +144,6 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
     setCameFrom(view.who);
     setView({ list: view.list, who: null });
   };
-  const wayBack = (
-    <button type="button" className="hooks-sheet__back" aria-label={`Back to ${NAME}`} onClick={back}>
-      <Icon name="back" size={20} />
-      {NAME}
-    </button>
-  );
-
   // An adventure, a table or a row that has gone from the campaign meanwhile: the step before it.
   const { list } = view;
   const adventure = list.at === 'all' ? null : (calls.adventures.find((a) => a.packId === list.packId) ?? null);
@@ -159,16 +153,16 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
 
   const tell = { db, user, campaignId, units, read, refusal, onChanged: again, onTold: answered };
   if (adventure && hook) {
-    return sheet(`who ${view.who}`, { label: 'Who hears it?', title: true, onClose: answered }, <WhoHears {...tell} subject={hookSubject(adventure, hook, read, tell)} />);
+    return sheet(`who ${view.who}`, { label: 'Who hears it?', onClose: answered }, <WhoHears {...tell} subject={hookSubject(adventure, hook, read, tell)} />);
   }
   if (table && rumour) {
-    return sheet(`who ${view.who}`, { label: 'Who hears it?', title: true, onClose: answered }, <WhoHears {...tell} subject={rumourSubject(table, rumour, read, tell)} />);
+    return sheet(`who ${view.who}`, { label: 'Who hears it?', onClose: answered }, <WhoHears {...tell} subject={rumourSubject(table, rumour, read, tell)} />);
   }
 
   if (adventure && list.at === 'hooks') {
     return sheet(
       rowOf(list),
-      { label: adventure.name, first: wayBack, onEscape: back },
+      { label: adventure.name, back, onEscape: back },
       <Cards>
         {adventure.hooks.map((h, i) => {
           const lines = givenLines(sendsOf(calls.sends, adventure.packId, h.id), read, units);
@@ -179,7 +173,7 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
     );
   }
   if (table) {
-    return sheet(rowOf(list), { label: table.name, first: wayBack, onEscape: back }, <Rumours table={table} read={read} units={units} onAsk={ask} />);
+    return sheet(rowOf(list), { label: table.name, back, onEscape: back }, <Rumours table={table} read={read} units={units} onAsk={ask} />);
   }
 
   const hookCards = (packs: readonly Adventure[]) =>
@@ -263,7 +257,7 @@ const Cards = ({ children }: { children: ReactNode }) => <div className="hooks-s
 function Card({ row, icon, title, lines, onOpen }: { row: string; icon: 'stabbed-note' | 'beer-stein'; title: string; lines: readonly string[]; onOpen: () => void }) {
   return (
     <div data-row={row}>
-      <OpenCard icon={icon} className="hooks-sheet__card" title={title} summary={lines.join('\n')} label={[title, ...lines].join(', ')} onOpen={onOpen} />
+      <OpenCard icon={icon} className="hooks-sheet__card tile-surface" title={title} summary={lines.join('\n')} label={[title, ...lines].join(', ')} onOpen={onOpen} />
     </div>
   );
 }

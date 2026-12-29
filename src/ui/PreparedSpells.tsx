@@ -42,9 +42,9 @@ export function PreparedSpells({
   const half = Math.ceil(spells.length / 2);
   const columns = [spells.slice(0, half), spells.slice(half)].filter((column) => column.length > 0);
   return (
-    <div className="prepared-spells">
+    <div className="tile-surface prepared-spells">
       {columns.map((column) => (
-        <ul key={column[0]!.key} className="prepared-spells__column">
+        <ul key={column[0]!.key} className="tile-surface prepared-spells__column">
           {column.map((spell) => (
             <Row key={spell.key} spell={spell} kind={kind} star={star(spell.key)} onOpen={() => onOpen(spell.key)} onCast={() => onCast(spell.key)} />
           ))}

@@ -167,14 +167,15 @@ async function fullRun(tap: ReturnType<typeof userEvent.setup>) {
 
 describe('The "An encounter" card with Start encounter', () => {
   // Purpose: a panel whose row names a creature has Start encounter, the crossed swords (97-G13), the panel's accent, and Done plain,
-  // on one row, inside the pop-up too (F-059's tiers, 92-12b; 65-1); a card whose row is weather has no Start encounter.
-  it('shows Start encounter the accent and Done plain on one row, and none on a row of weather', async () => {
+  // on one row, inside the pop-up too, where it is the last one (std-6, #2321; F-059's tiers, 92-12b; 65-1); a card whose
+  // row is weather has no Start encounter.
+  it('shows Done plain, then Start encounter the accent, on one row, and none on a row of weather', async () => {
     const t = await table();
     const tap = scene(t);
     const lurkers = await openLurkers(tap);
     const start = await lurkers.findByRole('button', { name: 'Start encounter' });
     expect(start.classList.contains('button-primary')).toBe(true);
-    expect(buttonsRow()).toEqual(['Start encounter', 'Done']);
+    expect(buttonsRow()).toEqual(['Done', 'Start encounter']);
     expect(start.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['crossed-swords'].d);
     expect(lurkers.getByRole('button', { name: 'Done' }).classList.contains('button-primary')).toBe(false);
     const mist = within(card('A cold mist'));
@@ -232,7 +233,7 @@ describe('The "An encounter" card with Start encounter', () => {
     await openWaiting(tap, 'Bog lurkers rise from the weed');
     const start = within(card()).getByRole('button', { name: 'Start encounter' });
     expect(start.classList.contains('button-primary')).toBe(true);
-    expect(buttonsRow()).toEqual(['Start encounter', 'Done']);
+    expect(buttonsRow()).toEqual(['Done', 'Start encounter']);
     expect(card().querySelector('.encounter-panel__results')).toBeNull();
   });
 

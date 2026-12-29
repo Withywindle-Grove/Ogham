@@ -1,9 +1,10 @@
 // Which places made from a pack an Update refreshes, and which keep the GM's words (spec update-at-scale, D2, ticket
 // #381; ⚑ D-1 ruled A and ⚑ D-2 ruled A at sitting B). Pure: refreshPlaces.ts reads the places and writes them (#382).
 //
-// A place made from a pack is not edited while its name, players' name, notes and pieces still equal what the old
+// A place made from a pack is not edited while its name, players' name, notes and unshown pieces still equal what the old
 // entry composes (`composePackPlace`): a comparison, never a stored "edited" flag, so an edit put back counts as not
-// edited. Whether a piece is shown is not an edit. Hidden means hidden: a refreshed piece keeps its shown state, a new
+// edited. A shown piece never makes a place edited, whatever its words: it may have kept the book's old ones, or the GM
+// reworded it, and it keeps them either way while the rest of the place follows its pack (#2423). Hidden means hidden: a refreshed piece keeps its shown state, a new
 // one starts unshown, and the GM-only facts stay in the GM-only part as `composePackPlace` splits them. A piece already
 // shown to players keeps its words (D-1 A); the rest refresh, and the place is listed with the kept ones.
 import { replacedBy } from '../library/replaces.ts';
@@ -13,7 +14,7 @@ import { composePackPlace, type PackPiece, type PackPlaceEntry, type PackPlacePa
 import { NOTE_HEADINGS, type Piece, type PlaceNotes } from './placePlay.ts';
 
 /** A piece of a made place as stored, with whether any group has been shown it. */
-export type StoredPackPiece = Pick<Piece, 'id' | 'kind' | 'text' | 'lead' | 'gm' | 'shown'>;
+export type StoredPackPiece = Pick<Piece, 'id' | 'kind' | 'text' | 'lead' | 'gm' | 'shown'> & { /** The GM wrote it (+ Piece): never the book's. */ byGm?: boolean };
 
 /** A campaign's place as stored: its words, and the pack's entry it was made from (null: made by hand). */
 export interface StoredPackPlace {
@@ -22,6 +23,10 @@ export interface StoredPackPlace {
   playersName: string;
   notes: PlaceNotes;
   pieces: StoredPackPiece[];
+  /** Pieces the GM took off since: one the old entry still has is not stored again. One an Update or its Undo took off is not among them. */
+  removed?: StoredPackPiece[];
+  /** Nobody has written the notes since the place was made (their version is 1): what they hold, an import wrote. */
+  notesAsMade?: boolean;
   pack: { packId: string; entryId: string } | null;
 }
 
@@ -59,63 +64,176 @@ const asPackPiece = (p: StoredPackPiece): PackPiece => ({
 // Names, bodies and lead-ins are trimmed: the database trims them as it stores them.
 const pieceWords = (p: PackPiece): string => JSON.stringify([p.kind, p.body.trim(), (p.lead ?? '').trim(), p.gm_value, p.gm_trigger, p.gm_stat_line]);
 const notesWords = (notes: PlaceNotes): string => JSON.stringify(NOTE_HEADINGS.map((h) => notes[h] ?? ''));
-const placeWords = (name: string, playersName: string, notes: PlaceNotes, pieces: readonly PackPiece[]): string =>
-  JSON.stringify([name.trim(), playersName.trim(), notesWords(notes), pieces.map(pieceWords)]);
-const composedWords = (entry: PackPlaceEntry, parts: PackPlaceParts): string => placeWords(entry.name, parts.details.players_name, parts.notes, parts.pieces);
+const composedWords = (entry: PackPlaceEntry, parts: PackPlaceParts): string =>
+  JSON.stringify([entry.name.trim(), parts.details.players_name.trim(), notesWords(parts.notes), parts.pieces.map(pieceWords)]);
 
 /**
  * Whether the place's notes are the lines an import wrote from the old entry, before imports stopped (PF8). They are
  * not the GM's edit, so the place still follows its pack, and its notes follow with it: nothing stored is erased here
- * (the clean-up of old notes is the pack updates loop's). Empty notes are nobody's lines.
+ * (the clean-up of old notes is the pack updates loop's). Notes nobody has written since the place was made are an
+ * import's too, even where they are behind the old entry (#2423). Empty notes are nobody's lines.
  */
 function hasPackNotes(place: StoredPackPlace, oldEntry: PackPlaceEntry): boolean {
   if (NOTE_HEADINGS.every((h) => !place.notes[h])) return false;
+  if (place.notesAsMade) return true;
   const written = composePackPlace(oldEntry, undefined, { packNotes: true });
   return written.ok && notesWords(place.notes) === notesWords(written.parts.notes);
 }
 
-/** Each piece's pairing key:its kind and how many of that kind came before it ("exit#1" is the second exit). */
-function kindKeys<T extends { kind: string }>(pieces: readonly T[]): string[] {
-  const seen = new Map<string, number>();
-  return pieces.map((p) => {
-    const n = seen.get(p.kind) ?? 0;
-    seen.set(p.kind, n + 1);
-    return `${p.kind}#${n}`;
-  });
+/**
+ * How alike two pieces' words are, 0 to 1: the words both have (lead-in and body), out of the longer one's. The GM's
+ * facts stay out: their set words ("Leads to …") would make any two short exits alike.
+ */
+function alike(a: PackPiece, b: PackPiece): number {
+  const wordsOf = (p: PackPiece): string[] => `${p.lead ?? ''} ${p.body}`.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const left = wordsOf(a);
+  const right = wordsOf(b);
+  const longer = Math.max(left.length, right.length);
+  let both = 0;
+  for (const word of right) {
+    const at = left.indexOf(word);
+    if (at < 0) continue;
+    left.splice(at, 1);
+    both += 1;
+  }
+  return longer ? both / longer : 0;
+}
+
+/** More alike than this, a new piece is a stored one reworded ("A hatch" and "A ladder" share half). */
+const REWORDED = 0.5;
+
+/**
+ * One piece an entry's pieces are paired with: its words, and the stored piece behind it. `was` null: a piece of the
+ * old entry the place never got. `own`: a shown piece the old entry has no words for, so no new piece is its rewording
+ * unless their words say so.
+ */
+interface Slot {
+  words: PackPiece;
+  was: StoredPackPiece | null;
+  state: 'live' | 'own' | 'removed' | 'missing';
+}
+
+/**
+ * The slot each of an entry's pieces is, or null for none; no slot twice. Equal words first (a shown piece's own words,
+ * then each slot's; a shown piece before an unshown one), then the most alike words within a kind (of two as alike, one
+ * the old entry has first), then what is left of a kind in order. `ofBook`: the pieces are the old entry's own, so a
+ * shown piece whose kind the GM changed pairs across kinds, and a removed piece the entry has no words for counts for
+ * nothing. In that last step nothing tells which new piece a shown one became, and a new piece paired with a shown one is not stored (D-1 A). So a
+ * shown piece takes part only when it is the one slot left of its kind and one new piece is left; otherwise it is kept
+ * beside them, since a piece too many is seen and a lost one is not.
+ */
+function pairPieces(slots: readonly Slot[], fresh: readonly PackPiece[], ofBook = false): (Slot | null)[] {
+  const pairs: (Slot | null)[] = fresh.map(() => null);
+  const left = new Set([...slots.filter((s) => s.was?.shown && s.state !== 'removed'), ...slots.filter((s) => !s.was?.shown && s.state === 'live'), ...slots]);
+  const pair = (at: number, slot: Slot) => {
+    pairs[at] = slot;
+    left.delete(slot);
+  };
+  const unpaired = () => fresh.flatMap((piece, at) => (pairs[at] ? [] : [{ piece, at }]));
+
+  const pairEqual = (wordsOf: (slot: Slot) => string | null) => {
+    const byWords = new Map<string, Slot[]>();
+    for (const slot of left) {
+      const words = wordsOf(slot);
+      if (words !== null) byWords.set(words, [...(byWords.get(words) ?? []), slot]);
+    }
+    for (const { piece, at } of unpaired()) {
+      const slot = byWords.get(pieceWords(piece))?.shift();
+      if (slot) pair(at, slot);
+    }
+  };
+  pairEqual((s) => (s.was?.shown && s.state !== 'removed' ? pieceWords(asPackPiece(s.was)) : null));
+  pairEqual((s) => pieceWords(s.words));
+
+  const likely = unpaired()
+    .flatMap(({ piece, at }) => [...left].filter((s) => ofBook || s.words.kind === piece.kind).map((slot) => ({ at, slot, score: alike(slot.words, piece) })))
+    .filter(({ score }) => score > REWORDED)
+    .sort((a, b) => b.score - a.score || Number(a.slot.state === 'own') - Number(b.slot.state === 'own'));
+  for (const { at, slot } of likely) if (!pairs[at] && left.has(slot)) pair(at, slot);
+
+  for (const kind of new Set([...left].map((s) => s.words.kind))) {
+    const news = unpaired().filter(({ piece }) => piece.kind === kind);
+    const olds = [...left].filter((s) => s.words.kind === kind && !(ofBook && s.state === 'removed'));
+    const taking = olds.filter((s) => s.state === 'live' && (!s.was?.shown || (olds.length === 1 && news.length === 1)));
+    taking.slice(0, news.length).forEach((slot, i) => pair(news[i]!.at, slot));
+  }
+  return pairs;
+}
+
+/**
+ * The unshown pieces that only repeat a shown one of their place, past as many as the old entry has: an Update before
+ * #2351 stored them. They are no edit, and the refresh takes them off.
+ */
+function doublesOf(pieces: readonly StoredPackPiece[], book: readonly PackPiece[]): Set<StoredPackPiece> {
+  const doubles = new Set<StoredPackPiece>();
+  const wordsOf = (p: StoredPackPiece) => pieceWords(asPackPiece(p));
+  for (const words of new Set(pieces.filter((p) => p.shown).map(wordsOf))) {
+    const same = pieces.filter((p) => wordsOf(p) === words);
+    const unshownInBook = Math.max(0, book.filter((p) => pieceWords(p) === words).length - same.filter((p) => p.shown).length);
+    same.filter((p) => !p.shown).slice(unshownInBook).forEach((p) => doubles.add(p));
+  }
+  return doubles;
+}
+
+/**
+ * The place's stored pieces beside the old entry's: a slot for each of the entry's (its stored piece, one taken off
+ * since, or none), and one for each shown piece the entry has no words for. Null when the GM edited the place: an
+ * unshown piece the entry doesn't have in those words, or one the GM wrote, shown or not. Repeats of a shown piece (`doublesOf`) are left out.
+ */
+function slotsOf(place: StoredPackPlace, book: readonly PackPiece[]): Slot[] | null {
+  if (place.pieces.some((p) => p.byGm)) return null;
+  const doubles = doublesOf(place.pieces, book);
+  const stored = place.pieces.filter((p) => !doubles.has(p));
+  const own = (was: StoredPackPiece, state: Slot['state']): Slot => ({ words: asPackPiece(was), was, state });
+  const pairs = pairPieces([...stored.map((p) => own(p, 'live')), ...(place.removed ?? []).map((p) => own(p, 'removed'))], book, true);
+  const bookOf = new Map(pairs.flatMap((slot, at) => (slot?.was ? [[slot.was, book[at]!] as const] : [])));
+  const asInBook = (p: StoredPackPiece) => {
+    const words = bookOf.get(p);
+    return !!words && pieceWords(words) === pieceWords(asPackPiece(p));
+  };
+  if (stored.some((p) => !p.shown && !asInBook(p))) return null;
+  return [
+    ...book.map((words, at): Slot => ({ words, was: pairs[at]?.was ?? null, state: pairs[at]?.state ?? 'missing' })),
+    ...stored.filter((p) => !bookOf.has(p)).map((p) => own(p, 'own')),
+  ];
 }
 
 /**
  * One place against the old version's entry and the new one's: unchanged (the book's words did not change), kept-edited
- * (the GM's words differ from what the old entry composes, or the new words can't be composed), or refresh with the new
- * words. Stored pieces pair with the new ones by kind, in order; a shown piece whose words would change keeps them.
+ * (the GM changed its name, its notes or an unshown piece, or added one; or the new words can't be composed), or refresh
+ * with the new words. The new pieces pair with the old entry's (`pairPieces`), and so with the stored piece each stands
+ * for: a shown one keeps its words, one the place never got is stored unshown, one taken off since stays off.
  */
 export function placeRefresh(place: StoredPackPlace, oldEntry: PackPlaceEntry, newEntry: PackPlaceEntry): PlaceRefresh {
   const packNotes = hasPackNotes(place, oldEntry);
   const before = composePackPlace(oldEntry, undefined, { packNotes });
   const after = composePackPlace(newEntry, undefined, { packNotes });
   if (before.ok && after.ok && composedWords(oldEntry, before.parts) === composedWords(newEntry, after.parts)) return { outcome: 'unchanged' };
-  if (!before.ok || placeWords(place.name, place.playersName, place.notes, place.pieces.map(asPackPiece)) !== composedWords(oldEntry, before.parts)) return { outcome: 'kept-edited' };
-  if (!after.ok) return { outcome: 'kept-edited' };
+  if (!before.ok || !after.ok) return { outcome: 'kept-edited' };
+  if (place.name.trim() !== oldEntry.name.trim() || place.playersName.trim() !== before.parts.details.players_name.trim()) return { outcome: 'kept-edited' };
+  // `packNotes`: the notes are an import's lines, behind the old entry or not.
+  if (!packNotes && notesWords(place.notes) !== notesWords(before.parts.notes)) return { outcome: 'kept-edited' };
+  const slots = slotsOf(place, before.parts.pieces);
+  if (!slots) return { outcome: 'kept-edited' };
 
-  const storedKeys = kindKeys(place.pieces);
-  const stored = new Map(place.pieces.map((p, at) => [storedKeys[at]!, p]));
-  const used = new Set<string>();
+  const pairs = pairPieces(slots, after.parts.pieces);
+  const used = new Set(pairs.map((slot) => slot?.was));
   let keptShown = 0;
-  const newKeys = kindKeys(after.parts.pieces);
-  const pieces: RefreshedPiece[] = after.parts.pieces.map((piece, at) => {
-    const was = stored.get(newKeys[at]!);
-    if (!was) return { id: null, shown: false, piece };
-    used.add(newKeys[at]!);
+  const pieces: RefreshedPiece[] = after.parts.pieces.flatMap((piece, at): RefreshedPiece[] => {
+    const slot = pairs[at];
+    if (slot?.state === 'removed') return [];
+    const was = slot?.was;
+    if (!was) return [{ id: null, shown: false, piece }];
     const keep = was.shown && pieceWords(asPackPiece(was)) !== pieceWords(piece);
     if (keep) keptShown += 1;
-    return { id: was.id, shown: was.shown, piece: keep ? asPackPiece(was) : piece };
+    return [{ id: was.id, shown: was.shown, piece: keep ? asPackPiece(was) : piece }];
   });
   // A shown piece the new words no longer have is kept as players saw it; an unshown one is left out.
-  place.pieces.forEach((was, at) => {
-    if (!was.shown || used.has(storedKeys[at]!)) return;
+  for (const was of place.pieces) {
+    if (!was.shown || used.has(was)) continue;
     keptShown += 1;
     pieces.push({ id: was.id, shown: true, piece: asPackPiece(was) });
-  });
+  }
   return { outcome: 'refresh', name: newEntry.name, playersName: after.parts.details.players_name, notes: after.parts.notes, pieces, keptShown };
 }
 

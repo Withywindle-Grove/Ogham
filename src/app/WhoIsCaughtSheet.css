@@ -6,25 +6,15 @@
   gap: var(--space-4);
 }
 
-/* Something to add: the dashed outline, square as the tags are (R3-6: no pill-shaped chips; the picture draws it round). */
-.who-is-caught__add {
-  min-block-size: var(--tap);
-  padding: 0 var(--space-4);
-  border: var(--line-control) dashed var(--control);
-  border-radius: var(--radius);
+/* Something to add: a chip with a dashed outline and bold words. */
+.chip.who-is-caught__add {
+  border-style: dashed;
   background: none;
   color: var(--ink);
   font-family: var(--font-book-text);
-  font-size: var(--text-16);
   font-weight: var(--weight-book-name);
-  cursor: pointer;
 }
 
-.who-is-caught__add:active {
+.chip.who-is-caught__add:active {
   background: var(--tint);
-}
-
-.who-is-caught__foot > .button-primary {
-  flex: 1;
-  min-inline-size: 0;
 }

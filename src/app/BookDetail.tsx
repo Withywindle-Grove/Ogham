@@ -106,7 +106,7 @@ export function BookDetailPopUp({ detail, onClose, preview = false }: { detail: 
   const character = uses !== undefined;
   return (
     <SheetScope.Provider value>
-      <Dialog label={titleWithCount(detail.name, detail.count)} onClose={onClose} preview={preview} bookHeading>
+      <Dialog label={titleWithCount(detail.name, detail.count)} onClose={onClose} preview={preview}>
         <div className="book-detail__body">
           {character && shown.descriptor && <p className="stat-block stat-block__descriptor">{shown.descriptor}</p>}
           <StatBlock shown={character ? { ...shown, descriptor: null } : shown} source={uses === undefined ? source : null} />

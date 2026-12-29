@@ -9,12 +9,6 @@
   font-weight: var(--weight-heading);
 }
 
-.give-sheet__title .typed-stepper__input {
-  border-color: transparent;
-  background: transparent;
-  font-weight: inherit;
-}
-
 .give-sheet__thing {
   min-inline-size: 0;
 }

@@ -12,7 +12,6 @@ import { alreadyHeard, giveRumour, givesOf, type RumourRow, type RumourTable } f
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
 import { endHook } from '../modules/library/sentHooks.ts';
 import { Icon } from '../ui/icons.tsx';
-import { ActionBar } from '../ui/parts.tsx';
 import { PersonRow, PersonRows } from '../ui/PersonRows.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -236,12 +235,12 @@ export function WhoHears({
           />
         ))}
       </PersonRows>
-      <ActionBar pair>
+      <div className="dialog__actions">
         <button type="button" className="button-primary" aria-busy={busy} data-toast-clear onClick={() => void tell()}>
           <Icon name={subject.icon} size={24} />
           {`Tell ${name}`}
         </button>
-      </ActionBar>
+      </div>
     </>
   );
 }

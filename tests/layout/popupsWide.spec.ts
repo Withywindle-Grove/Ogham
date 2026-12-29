@@ -3,7 +3,8 @@
 //   1. On a tablet held sideways (1180 × 820) and upright (820 × 1180), a rule's ⓘ on the Rules tab whose text is long
 //      (?longRule=1) opens 720 px wide with its middle at the screen's middle, across and down (± 1 px).
 //   2. On the same tablets, on the GM's place card in a town with calls (?gmTown=under&calls=1), a call to adventure
-//      with a long text fits out to 720 px (55-3 B), and a short choice (its "Who hears it?") stays 440 px, centred.
+//      with a long text fits out to 720 px (55-3 B), and a short choice (its "Who hears it?") stays 440 px, centred,
+//      with the shared Back in its head (prt-7).
 //   3. On the same tablets the hook's edit box (Edit before sending) and What players will see (Reveal, on an
 //      encounter waiting) open Wide: 720 px, centred (55-3 D; pw-1). The edit box's Cancel and Use these words each
 //      draw their icon left of the word (#1133 R3-3).
@@ -99,6 +100,10 @@ for (const size of [
       await page.getByRole('button', { name: 'Character', exact: true }).click();
       await expectCentred(page.getByRole('dialog', { name: 'Who hears it?' }), 440, 'the short choice');
       expect(await layoutProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/popups-wide-who-hears-${size.width}.png` });
+      // prt-7: the one Back, in the head, goes back to the call.
+      await page.getByRole('dialog', { name: 'Who hears it?' }).locator('.dialog__head').getByRole('button', { name: 'Back to A debt come due' }).click();
+      await expect(page.getByRole('dialog', { name: 'A debt come due' })).toBeVisible();
     });
 
     // Purpose 3: What players will see.

@@ -38,7 +38,7 @@ for (const theme of ['light', 'dark'] as const) {
         await openPlayer(page, '1', theme);
         const tile = await boxOf(page, '.vitals__hp');
         const figure = await boxOf(page, '.vitals__hp .hp-box__figure');
-        const steps = page.locator('.vitals__hp .hp-box__step');
+        const steps = page.locator('.vitals__hp .stepper__step');
         await expect(steps).toHaveCount(2);
         for (const step of await steps.all()) {
           const box = (await step.boundingBox())!;
@@ -61,7 +61,7 @@ for (const theme of ['light', 'dark'] as const) {
       const figure = await boxOf(page, '.vitals__hp .hp-box__figure');
       await expect(page.locator('.vitals__hp .hp-box__figure')).toContainText('999');
       expect(figure.x + figure.width).toBeLessThanOrEqual(tile.x + tile.width + 0.5);
-      const steps = page.locator('.vitals__hp .hp-box__step');
+      const steps = page.locator('.vitals__hp .stepper__step');
       await expect(steps).toHaveCount(2);
       for (const step of await steps.all()) {
         const box = (await step.boundingBox())!;

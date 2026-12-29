@@ -44,7 +44,7 @@ export function EncounterSheet({ group, here, onMeet, onClose }: EncounterSheetP
   return (
     <BookFacesScope.Provider value>
       <SheetScope.Provider value>
-        <Dialog label="Encounter" firstRow={<ButtonRow sides even label="Start from" options={[...TABS]} value={tab} onChange={setTab} />} onClose={onClose}>
+        <Dialog label="Encounter" firstRow={<ButtonRow label="Start from" options={[...TABS]} value={tab} onChange={setTab} />} onClose={onClose}>
           <div className="encounter-sheet book-faces">
             {tab === 'table' ? <FromTable group={group} onClose={onClose} /> : tab === 'location' ? <FromLocation here={here} onMeet={onMeet} onClose={onClose} /> : <NotBuilt />}
           </div>
@@ -143,10 +143,12 @@ function FromLocation({ here, onMeet, onClose }: Pick<EncounterSheetProps, 'here
           );
         })}
       </div>
-      <button type="button" className="button-primary encounter-sheet__start" onClick={(event) => start(event.currentTarget)}>
-        <Icon name={ENCOUNTER_MARK} size={24} />
-        Start encounter
-      </button>
+      <div className="dialog__actions">
+        <button type="button" className="button-primary" onClick={(event) => start(event.currentTarget)}>
+          <Icon name={ENCOUNTER_MARK} size={24} />
+          Start encounter
+        </button>
+      </div>
     </div>
   );
 }

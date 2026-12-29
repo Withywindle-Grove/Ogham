@@ -65,14 +65,6 @@
   text-align: center;
 }
 
-.form-error {
-  padding: var(--gap) var(--pad);
-  border-left: 4px solid var(--warning);
-  background: var(--surface);
-  color: var(--warning);
-}
-
-
 
 /* #1133 R4-59: a field's label with its ⓘ beside it. */
 .auth__label-row {

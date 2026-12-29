@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// The two small hit points pop-ups share one foot (plan test-feedback-2026-11-19, row A2; p2p-16 and ft-1): the layout
+// The two small hit points pop-ups share one foot (plan test-feedback-2026-11-19, row A2; page 105, 105-R3): the layout
 // check measures it on Hit points (tests/layout/player-popups.spec.ts); the harness has no character with no maximum,
 // so here, in plain words:
-//   The Max hit points pop-up (no maximum recorded, "Set max") draws the same standard foot as Hit points, Set before
-//   Cancel, in the same fitted form, so its buttons sit under the box and the pop-up is no wider than its content
+//   The Max hit points pop-up (no maximum recorded, "Set max") draws the same standard foot as Hit points, Cancel then
+//   Set (std-6: the main button last), in the same fitted form, so its buttons sit under the box and the pop-up is no wider than its content
 //   (tf-A2, Francis on the built picture, 19 Nov).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -26,12 +26,12 @@ const character: HpCharacter = { id: 'wren', campaignId: 'reed', ownerType: 'use
 
 function footOf(dialog: HTMLElement) {
   expect(dialog.querySelector(':scope > form.hp__keypad--fit'), "the fitted form, the card's own child").not.toBeNull();
-  const foot = dialog.querySelector('.hp__keypad--fit > .dialog__actions.hp__foot');
+  const foot = dialog.querySelector('.hp__keypad--fit > .dialog__actions');
   expect(foot, 'the standard foot').not.toBeNull();
   return [...foot!.querySelectorAll(':scope > button')].map((b) => b.textContent);
 }
 
-it('the Max hit points pop-up draws the Hit points pop-up’s fitted form and standard foot, Set before Cancel', async () => {
+it('the Max hit points pop-up draws the Hit points pop-up’s fitted form and standard foot, Cancel then Set', async () => {
   const user = userEvent.setup();
   render(
     <ToastHost>
@@ -39,11 +39,11 @@ it('the Max hit points pop-up draws the Hit points pop-up’s fitted form and st
     </ToastHost>,
   );
   await user.click(screen.getByRole('button', { name: 'Set max' }));
-  expect(footOf(screen.getByRole('dialog', { name: 'Max hit points' }))).toEqual(['Set', 'Cancel']);
+  expect(footOf(screen.getByRole('dialog', { name: 'Max hit points' }))).toEqual(['Cancel', 'Set']);
   await user.click(within(screen.getByRole('dialog', { name: 'Max hit points' })).getByRole('button', { name: 'Cancel' }));
 
   await user.click(screen.getByRole('button', { name: 'Hit points 6. Type a value' }));
-  expect(footOf(screen.getByRole('dialog', { name: 'Hit points' }))).toEqual(['Set', 'Cancel']);
+  expect(footOf(screen.getByRole('dialog', { name: 'Hit points' }))).toEqual(['Cancel', 'Set']);
 });
 
 // Purpose (#1133 C-26; Francis, 2026-12-19): the foot's Set carries the tick and Cancel the cross, at the left of their

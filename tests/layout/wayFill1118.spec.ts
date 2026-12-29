@@ -6,8 +6,8 @@
 //      targets, the group as wide as its row (or the group's list, one under another, where the words don't fit).
 //      In the Scene's Notices pop-up (on a phone from its top row, #1336) and on the Players tab, where
 //      the panel spans the page, it is one row at 1180 where it fits (79-4 G2), and on a phone it is the list.
-//   3. Edit opens the GM's sheet for the made thing (85-D2) with the form; its Send back and Approve stay one group of
-//      one height and one width.
+//   3. Edit opens the GM's sheet for the made thing (85-D2) with the form; its Send back and Approve are the foot's
+//      equal parts, of one height and one width (#2321).
 //   4. Neither screen scrolls sideways, and axe finds no serious problem.
 // Named pictures go to test-results/layout-screens for sitting C. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -57,18 +57,22 @@ async function groupSteady(group: Locator) {
 
 /**
  * Checks the made-up item's buttons are one group with these words: one width, one height, 44 px targets, side by
- * side unless the group is its list, the group as wide as its row. Returns whether the group stands as its list.
+ * side unless the group is its list, the group as wide as its row. A pop-up's foot (#2321) is its own `group`. Returns
+ * whether the group stands as its list.
  */
-async function checkGroup(page: Page, actions: Locator, words: string[]): Promise<boolean> {
+async function checkGroup(page: Page, actions: Locator, words: string[], group = actions.locator('.button-group')): Promise<boolean> {
   await expect(actions).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await groupSteady(actions.locator('.button-group'));
-  const m = await actions.locator('.button-group').evaluate((g) => {
+  await groupSteady(group);
+  const m = await group.evaluate((g) => {
     const box = (el: Element) => {
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height };
     };
-    return { row: box(g.parentElement!), group: box(g), list: g.classList.contains('button-group--list'), buttons: [...g.children].map((b) => ({ words: (b.textContent ?? '').trim(), ...box(b) })) };
+    const around = getComputedStyle(g.parentElement!);
+    const row = { width: g.parentElement!.clientWidth - parseFloat(around.paddingLeft) - parseFloat(around.paddingRight) };
+    const list = g.classList.contains('button-group--list') || g.classList.contains('dialog__actions--stacked');
+    return { row, group: box(g), list, buttons: [...g.children].map((b) => ({ words: (b.textContent ?? '').trim(), ...box(b) })) };
   });
   expect(m.buttons.map((b) => b.words)).toEqual(words);
   const [first] = m.buttons;
@@ -138,14 +142,14 @@ for (const size of SIZES) {
         await checkPageAndShoot(page, actions, `GmCampaign-1121-made-up-group-${size.name}-${scheme}`);
       });
 
-      // Purpose 3 and 4: Edit opens the sheet with the form; its Send back and Approve stay one group.
-      test("Notices: Edit opens the made thing's sheet, its Send back and Approve one group", async ({ page }) => {
+      // Purpose 3 and 4: Edit opens the sheet with the form; its Send back and Approve are equal parts of its foot (#2321).
+      test("Notices: Edit opens the made thing's sheet, its Send back and Approve equal parts of the foot", async ({ page }) => {
         const actions = await openNotices(page);
         await actions.getByRole('button', { name: 'Edit' }).click();
         const sheet = page.getByRole('dialog', { name: 'Lantern of the drowned ferryman' });
         await expect(sheet.getByLabel('Name')).toBeVisible();
         const foot = sheet.locator('.dialog__actions');
-        await checkGroup(page, foot, ['Send back', 'Approve']);
+        await checkGroup(page, foot, ['Send back', 'Approve'], foot);
         await checkPageAndShoot(page, foot, `1121-made-up-edit-${size.name}-${scheme}`);
       });
     });

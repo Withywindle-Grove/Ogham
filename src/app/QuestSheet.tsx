@@ -5,10 +5,9 @@
 //     this player alone; the archived ones and those the GM ended stand in the fold, where an ended one says so.
 //   - Rumours by the area where they were heard (#2055): the newest area open, the next one folded, the others in one fold.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { SkeletonRows } from '../ui/parts.tsx';
+import { ButtonRow, SkeletonRows } from '../ui/parts.tsx';
 import type { QuestCard, QuestView, RumourPlace } from './playersQuest.ts';
 import { Mark, Origin, Told } from './PlayersNotices.tsx';
 import './QuestSheet.css';
@@ -113,16 +112,15 @@ export function QuestSheet({ quest, onClose }: { quest: QuestView; onClose: () =
     if (card) card.scrollTop = 0;
   };
   const tabs = (
-    <div role="group" aria-label="Quest">
-      <ButtonGroup variant="tabs">
-        <button type="button" className="button-secondary" aria-pressed={tab === 'hooks'} onClick={() => turnTo('hooks')}>
-          {loading ? 'Hooks' : `Hooks, ${hooks.length}`}
-        </button>
-        <button type="button" className="button-secondary" aria-pressed={tab === 'rumours'} onClick={() => turnTo('rumours')}>
-          {loading ? 'Rumours' : `Rumours, ${places.reduce((n, p) => n + p.cards.length, 0)}`}
-        </button>
-      </ButtonGroup>
-    </div>
+    <ButtonRow
+      label="Quest"
+      options={[
+        { value: 'hooks', label: loading ? 'Hooks' : `Hooks, ${hooks.length}` },
+        { value: 'rumours', label: loading ? 'Rumours' : `Rumours, ${places.reduce((n, p) => n + p.cards.length, 0)}` },
+      ]}
+      value={tab}
+      onChange={turnTo}
+    />
   );
   return (
     <BookFacesScope.Provider value>

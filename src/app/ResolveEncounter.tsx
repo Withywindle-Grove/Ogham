@@ -13,7 +13,7 @@ import { AverageStepper, BookTable } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
-import { ActionBar, ButtonRow } from '../ui/parts.tsx';
+import { ButtonRow } from '../ui/parts.tsx';
 import type { TreasureToGive } from './EncounterPanel.tsx';
 import type { FoesXpAsk } from './foesXpAsk.ts';
 import { TreasureRow } from './TreasureHere.tsx';
@@ -114,7 +114,7 @@ export function ResolveEncounter({ ask, added, treasure, onAddXp, onEnd, onClose
 
   if (away) return null;
   return (
-    <Dialog label="Resolve encounter" firstRow={<ButtonRow sides label="What to settle" options={[...TABS]} value={tab} onChange={setPicked} />} onClose={onClose} preview={preview}>
+    <Dialog label="Resolve encounter" firstRow={<ButtonRow label="What to settle" options={[...TABS]} value={tab} onChange={setPicked} />} onClose={onClose} preview={preview}>
       <div className="resolve" data-toast-above>
         {tab === 'treasure' && (
           <>
@@ -136,15 +136,15 @@ export function ResolveEncounter({ ask, added, treasure, onAddXp, onEnd, onClose
       </div>
       {tab === 'xp' && added === null && xpTab.foot}
       {tab === 'xp' && added === 'unread' && (
-        <ActionBar pair>
+        <div className="dialog__actions">
           <button type="button" className="button-secondary" onClick={() => void addXp(null)}>
             <Icon name="cancel" size={24} />
             Skip
           </button>
-        </ActionBar>
+        </div>
       )}
       {tab === 'treasure' && (
-        <ActionBar pair>
+        <div className="dialog__actions">
           <button type="button" className="button-secondary" onClick={skipTreasure}>
             <Icon name="cancel" size={24} />
             Skip
@@ -155,7 +155,7 @@ export function ResolveEncounter({ ask, added, treasure, onAddXp, onEnd, onClose
               Send to party stash
             </button>
           )}
-        </ActionBar>
+        </div>
       )}
     </Dialog>
   );
@@ -264,7 +264,7 @@ function useXpTab({ ask, busy, onSkip, onAdd }: { ask: FoesXpAsk; busy: boolean;
       </div>
     ),
     foot: (
-      <ActionBar pair>
+      <div className="dialog__actions">
         <button type="button" className="button-secondary" onClick={onSkip}>
           <Icon name="cancel" size={24} />
           Skip
@@ -273,7 +273,7 @@ function useXpTab({ ask, busy, onSkip, onAdd }: { ask: FoesXpAsk; busy: boolean;
           <Icon name="check-mark" size={24} />
           {`Add ${figure(total)} XP`}
         </button>
-      </ActionBar>
+      </div>
     ),
   };
 }

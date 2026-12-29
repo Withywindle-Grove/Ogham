@@ -1,7 +1,7 @@
 // The one pop-up of a thing (docs/specs/player-tab.md, PLT3; #1836; ptb-24, ptb-28; page 99, 99-P18 to P21, Q10, Q11;
 // page 100, 100-P26, Q26): one shape for a weapon, a spell, an ability and an item. In this order: the icon, the name,
 // the star and the ✕; what is left now, an item's own button at the right of that line; what the player rolls; its
-// conditions; the book's words with the source line; the buttons at the foot, at the right. The words and the acts are the caller's:
+// conditions; the book's words with the source line; the buttons at the foot. The words and the acts are the caller's:
 // `SpellSheet` and `PowerSheet` (src/app/SpellSheet.tsx) and `ItemPopUp` (src/app/ItemPopUp.tsx) fill it. On the Pack tab
 // (#1875; 100-P5, P8, P27) the places stand between the words and the buttons.
 import type { ReactNode } from 'react';
@@ -57,11 +57,11 @@ export function ThingPopUp({
   /** The book's words, whole. */
   children?: ReactNode;
   source?: ReactNode;
-  /** The Pack tab's (#1875): where the thing can go, as tiles (`PlaceTiles`), and the GM's rows over them. With them the foot is the whole width. */
+  /** The Pack tab's (#1875): where the thing can go, as tiles (`PlaceTiles`), and the GM's rows over them. */
   places?: ReactNode;
   /** A pinned one's place in the player's order. */
   moves?: ReactNode;
-  /** The Pack tab's (#1875): Alter condition, first at the foot (#1877); on a phone on a line of its own (100-Q5). */
+  /** The Pack tab's (#1875): Alter condition, first at the foot (#1877). */
   condition?: ReactNode;
   foot?: ReactNode;
   onClose: () => void;
@@ -73,7 +73,6 @@ export function ThingPopUp({
       <Dialog
         label={name}
         {...(said ? { said } : {})}
-        bookHeading
         titleIcon={
           <>
             <span className={`thing-popup__icon thing-popup__icon--${look}`}>
@@ -101,7 +100,7 @@ export function ThingPopUp({
         {places}
         {moves}
         {(condition || foot) && (
-          <div className={places ? 'dialog__actions thing-popup__foot thing-popup__foot--whole' : 'dialog__actions thing-popup__foot'} {...(condition ? { 'data-toast-above': '' } : {})}>
+          <div className="dialog__actions thing-popup__foot" {...(condition ? { 'data-toast-above': '' } : {})}>
             {condition}
             {foot}
           </div>

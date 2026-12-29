@@ -568,14 +568,14 @@ function NumberDialog({
         <input className="travel__roll-input travel__roll-input--wide" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-label={label} />
         <InfoWords title={label} words={hint} />
       </span>
-      <div className="travel__actions">
-        <button type="button" className="button-primary" onClick={(event) => save(event.currentTarget)}>
-          <Icon name="check-mark" size={24} />
-          Save
-        </button>
+      <div className="dialog__actions">
         <button type="button" className="button-secondary" onClick={onClose}>
           <Icon name="cancel" size={24} />
           Cancel
+        </button>
+        <button type="button" className="button-primary" onClick={(event) => save(event.currentTarget)}>
+          <Icon name="check-mark" size={24} />
+          Save
         </button>
       </div>
     </Dialog>
@@ -711,31 +711,25 @@ export function MoveDialog({
           {w}
         </Note>
       ))}
-      <div className="travel__actions">
-        <button type="button" className="button-primary" onClick={(event) => go(event.currentTarget)}>
-          <StepIcon name="travel" size={24} />
-          Move
-        </button>
+      <div className="dialog__actions">
         <button type="button" className="button-secondary" onClick={onClose}>
           <Icon name="cancel" size={24} />
           Cancel
         </button>
-      </div>
-    </>
-  );
-  // The picker is a step inside this sheet (the same Dialog, so focus and Escape stay as they were).
-  const picker = (
-    <>
-      <PlacePickerBody places={packPlaces} recent={recent} current={current} onPick={pickPlace} />
-      <div className="travel__actions">
-        <button type="button" className="button-secondary" onClick={() => setPicking(false)}>
-          Back to the move
+        <button type="button" className="button-primary" onClick={(event) => go(event.currentTarget)}>
+          <StepIcon name="travel" size={24} />
+          Move
         </button>
       </div>
     </>
   );
+  // The picker is a step inside this sheet (the same Dialog, so focus and Escape stay as they were). Its Back is in the
+  // head: a place typed by hand has the sheet's one foot (std-6, prt-7).
+  const picker = (
+    <PlacePickerBody places={packPlaces} recent={recent} current={current} onPick={pickPlace} />
+  );
   return (
-    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} onClose={onClose} wide>
+    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} firstRow={picking ? null : undefined} onClose={onClose} onBack={picking ? () => setPicking(false) : undefined} backTo="the move" wide>
       {blocked.sheet}
       {picking ? picker : moveForm}
     </Dialog>
