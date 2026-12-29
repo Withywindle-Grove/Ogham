@@ -21,6 +21,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { openTab } from '../testing/playerTabs.ts';
+import { ICON_SET } from '../ui/iconSet.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { PowerSheet, type CastingsLeft } from './SpellSheet.tsx';
@@ -308,6 +309,19 @@ describe('Reverse and Cast, for a spell reversed at the cast (#2370; mt-5, G-250
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect((await undoNewestFromLog(world, aldoAsUser, aldoCampaign, 'character.castSpell')).ok).toBe(true);
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({}));
+  });
+
+  // Purpose: Reverse has the two-faced mask, before and after the turn, and nothing on the pop-up has Undo's arrow (#2430).
+  it('has the two-faced mask on Reverse, and Undo’s arrow nowhere on the pop-up', async () => {
+    const user = await aldo();
+    const sheet = await openUnmakeFear(user);
+    const signs = () => sheet.getAllByRole('button').map((button) => button.querySelector('svg path')?.getAttribute('d'));
+    const mask = () => sheet.getByRole('button', { name: 'Reverse' }).querySelector('svg path')!.getAttribute('d');
+    expect(mask()).toBe(ICON_SET['duality-mask'].d);
+    expect(signs()).not.toContain(ICON_SET['anticlockwise-rotation'].d);
+    await user.click(sheet.getByRole('button', { name: 'Reverse' }));
+    expect(mask()).toBe(ICON_SET['duality-mask'].d);
+    expect(signs()).not.toContain(ICON_SET['anticlockwise-rotation'].d);
   });
 
   // Purpose: Reverse twice, then Cast, casts the spell's own way, with no toast.

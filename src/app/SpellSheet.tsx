@@ -231,7 +231,7 @@ export function SpellSheet({
                 <span className="visually-hidden" aria-live="polite">
                   {turn === null ? '' : title}
                 </span>
-                <StackedButton icon="anticlockwise-rotation" label="Reverse" onClick={() => setTurn(!turned)} />
+                <StackedButton icon="duality-mask" label="Reverse" onClick={() => setTurn(!turned)} />
               </>
             )}
             {castButton}
