@@ -106,10 +106,10 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(short).toEqual([]);
     });
 
-    // The sign of a row that gives treasure (#2383, approved 2026-12-28): the open hand is a graphic on the card, and the
-    // outline's own colour, not its shine, marks the row out.
-    it(`${theme}: the open hand and the outline of a row that gives are at least 3:1 on the card`, () => {
-      const short = ['give-hand', 'give-line'].flatMap((fg) => ['page', 'surface'].filter((bg) => contrast(c[fg]!, c[bg]!) < 3).map((bg) => `${fg} on ${bg}: ${contrast(c[fg]!, c[bg]!).toFixed(2)}`));
+    // The sign of a row that gives treasure (#2383; Francis, 2026-12-29: the open hand alone) is a graphic on the card and
+    // in a box.
+    it(`${theme}: the open hand of a row that gives is at least 3:1 on the card and in a box`, () => {
+      const short = ['page', 'surface'].filter((bg) => contrast(c['give-hand']!, c[bg]!) < 3).map((bg) => `give-hand on ${bg}: ${contrast(c['give-hand']!, c[bg]!).toFixed(2)}`);
       expect(short).toEqual([]);
     });
 

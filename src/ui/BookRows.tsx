@@ -10,7 +10,7 @@
 // The text's pictures (sfm-1, #2043): each above the words of its own section, a picture with its eye in the eyes' column,
 // a diagram with none; a shut section shows a small copy of its first at the heading's right (BookRowPictures.tsx).
 // The book's bold, italic and underlined words print as the pack marks them, and no words get a look of their own (#2366).
-// A row whose tap gives treasure has a silver outline round its words and an open hand after them (#2383, GiveSign.tsx).
+// A row whose tap gives treasure has an open hand after its words (#2383, GiveSign.tsx).
 // Words in, taps out; the wiring is src/app/PlaceBook.tsx.
 import { Fragment, useContext, type ReactNode } from 'react';
 import { allParts, bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart, type BookCardSection } from '../modules/expedition/bookCard.ts';
@@ -114,7 +114,7 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, picture
   };
   /** A row and its eye, side by side. */
   const line = (row: BookRow<E>, key: number, words: ReactNode, className = '') => (
-    <div key={key} className={`book-rows__row${row.id === null ? '' : ' book-rows__row--eye'}${givesClass(row, givingOf(row))}${className}${own(key)}`}>
+    <div key={key} className={`book-rows__row${row.id === null ? '' : ' book-rows__row--eye'}${className}${own(key)}`}>
       <div className="book-rows__words">
         {tapOf(row)}
         {words}
@@ -201,10 +201,6 @@ export function BookPartWords<E extends NamedEntry>({ part, tableEntry }: { part
     </div>
   );
 }
-
-/** A row that gives keeps its distance once it is given; the outline is there only while something is left. */
-const givesClass = ({ block }: BookRow<unknown>, giving: Giving | null) =>
-  giving === null ? '' : ` book-rows__row--treasure${giving === 'toGive' ? ` book-rows__row--gives${block.kind === 'list' && !block.numbered ? ' book-rows__row--gives-list' : ''}` : ''}`;
 
 const nothing = () => undefined;
 
