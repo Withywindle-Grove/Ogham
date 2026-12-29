@@ -109,6 +109,8 @@ for (const scheme of ['light', 'dark'] as const) {
       const popUp = page.getByRole('dialog', { name: 'Urgent' });
       await expect(popUp).toBeVisible();
       await expect(popUp.locator('.waiting-pop__count')).toHaveText('2 waiting');
+      // Its count keeps the app's letters: Notices' new look does not reach Urgent (#2484).
+      expect(await popUp.locator('.waiting-pop__count').evaluate((el) => getComputedStyle(el).fontFamily === getComputedStyle(document.body).fontFamily)).toBe(true);
       await expect(popUp.getByText('Scene, encounter')).toHaveCount(2);
       await expect(popUp.getByRole('region', { name: /^Encounter waiting, / })).toHaveCount(2);
       await expect(popUp.locator('.button-primary')).toHaveCount(0);

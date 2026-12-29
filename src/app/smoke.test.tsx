@@ -473,9 +473,22 @@ describe("the GM's Campaign screen", () => {
     await gmPlayers(user);
     await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
     await user.click(screen.getByRole('button', { name: 'Less level' }));
+    await user.click(screen.getByRole('button', { name: 'Less level' }));
     await user.click(screen.getByRole('button', { name: 'Ask for level 1' }));
     await screen.findByText(/Sent back to Sam/);
     expect(world.tables.actors.find((a) => a.name === 'Hollis')).toMatchObject({ approval: 'rejected', level: 1, hp_max: null, review_note: 'Your GM asks for level 1.' });
+  });
+
+  // Purpose (#2484, point 3): the form never opens on the level the character has: one higher, and at 20 one lower.
+  it.each([[2, 3], [19, 20], [20, 19]])('"Ask for a different level" at level %i opens on level %i', async (has, opensOn) => {
+    const { gm } = waitingCharacter();
+    world.tables.actors.find((a) => a.name === 'Hollis')!.level = has;
+    world.signInAs(gm);
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await gmPlayers(user);
+    await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
+    expect(screen.getByRole('button', { name: `Ask for level ${opensOn}` })).toBeTruthy();
   });
 
   it('the GM sends a character back with a note and a ticked section; the player sees it marked, fixes it, and sends it again', async () => {

@@ -35,6 +35,12 @@
   margin-block-end: var(--space-2);
 }
 
+/* Waiting for approval, in one block so that it goes while Notices holds its cards (#2484): the block's first heading keeps
+   the room of a heading that follows others. */
+.gm-players .gm-players__waiting > .section-heading {
+  margin-block-start: var(--space-5);
+}
+
 /* The error's Try again, 8 px under its words. */
 .gm-players .form-error + .button-secondary {
   margin-block-start: var(--space-2);

@@ -118,9 +118,9 @@ export function WaitingPopUps({ playersRead }: { playersRead: boolean }) {
 }
 
 /** The pop-up's head: its title, "N waiting" and ✕ (92-2, 92-5). */
-function PopUpFrame({ title, count, onClose, children }: { title: string; count: number; onClose: () => void; children: ReactNode }) {
+function PopUpFrame({ title, count, onClose, children }: { title: 'Notices' | 'Urgent'; count: number; onClose: () => void; children: ReactNode }) {
   return (
-    <Dialog label={title} wide onClose={onClose} headAction={<span className="waiting-pop__count">{`${count} waiting`}</span>}>
+    <Dialog label={title} wide onClose={onClose} headAction={<span className={title === 'Notices' ? 'waiting-pop__count waiting-pop__count--notices' : 'waiting-pop__count'}>{`${count} waiting`}</span>}>
       <div className="waiting-pop">{children}</div>
     </Dialog>
   );

@@ -2,12 +2,16 @@
    Urgent: each item on the surface with its source line over its card. No accent inside either. */
 
 .waiting-pop__count {
-  font-family: var(--font-book-text);
   align-self: center;
   margin-left: auto;
   color: var(--muted);
   font-size: var(--text-14);
   white-space: nowrap;
+}
+
+/* Notices' count in the look's letters; Urgent, the GM's and the player's, keeps its own until #2479. */
+.waiting-pop__count--notices {
+  font-family: var(--font-book-text);
 }
 
 .waiting-pop {
