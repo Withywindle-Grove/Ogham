@@ -66,4 +66,24 @@ export const LOG_RECORD: LogRecordRow[] = [
     label: 'service.pay', names: gmReads, sentence: 'You paid for A letter written ×2 for Wren (4 heron).',
     events: [event('service.pay', 'purses', 'purse-1', { coins: { heron: 4 } }, { coins: {} }, { reason: JSON.stringify({ paid: { who: 'actor-wren', name: 'A letter written', count: 2, sum: { heron: 4 } } }) })],
   },
+  // #2265: an item left at a service, from the record on its lines.
+  {
+    label: 'service.leaveItem', names: gmReads, sentence: 'You left Torn map at a service for Wren: A page mended (3 heron).',
+    events: [event('service.leaveItem', 'town_left_items', 'left-1', null, { ready_days: null }, { reason: JSON.stringify({ paid: { who: 'actor-wren', sum: { heron: 3 }, left: { who: 'actor-wren', item: 'Torn map', service: 'A page mended' } } }) })],
+  },
+  {
+    label: 'service.setReady', names: gmReads, sentence: 'You set 3 days for Torn map at a service, and wrote the answer.',
+    events: [
+      event('service.setReady', 'town_left_items', 'left-1', { ready_days: null }, { ready_days: 3 }, { reason: JSON.stringify({ left: { who: 'actor-wren', item: 'Torn map', service: 'A page mended' } }) }),
+      event('service.setReady', 'town_left_answers', 'left-1', { answer: '' }, { answer: 'It shows the drowned road.' }, { reason: JSON.stringify({ left: { who: 'actor-wren', item: 'Torn map', service: 'A page mended' } }) }),
+    ],
+  },
+  {
+    label: 'service.notAvailable', names: gmReads, sentence: 'You gave Torn map back to Wren: A page mended is not available (3 heron).',
+    events: [event('service.notAvailable', 'town_left_items', 'left-1', { ended_by: null }, { ended_by: 'notAvailable' }, { reason: JSON.stringify({ paid: { who: 'actor-wren', sum: { heron: 3 }, left: { who: 'actor-wren', item: 'Torn map', service: 'A page mended' } } }) })],
+  },
+  {
+    label: 'service.collect', names: gmReads, sentence: 'You collected Torn map for Wren: A page mended.',
+    events: [event('service.collect', 'town_left_items', 'left-1', { ended_by: null }, { ended_by: 'collected' }, { reason: JSON.stringify({ left: { who: 'actor-wren', item: 'Torn map', service: 'A page mended' } }) })],
+  },
 ];

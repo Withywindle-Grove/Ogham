@@ -972,7 +972,7 @@ beforeAll(async () => {
       const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The feather inn', kind: 'homebrew' }).select('id').single()).id as string;
       must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
       const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
-      const services = [{ id: 'bunk', name: 'A bunk', price: { heron: 0 }, innList: 'lodging', sleeps: 2 }, { id: 'stew', name: 'Eel stew', price: { heron: 0 } }];
+      const services = [{ id: 'bunk', name: 'A bunk', price: { heron: 0 }, innList: 'lodging', sleeps: 2 }, { id: 'stew', name: 'Eel stew', price: { heron: 0 } }, { id: 'mend', name: 'A page mended', price: { heron: 0 }, onItem: true }];
       must(await world.admin.from('library_entries').insert([
         // And a common service of the setting, for #2264.
         entry('rulesSet', 'rules', { currency: [{ key: 'heron', valueInBase: 1 }], settlement: { services: [{ id: 'teller', name: 'Bone teller', kind: 'identify', price: { heron: 0 } }] } }),
@@ -1003,6 +1003,21 @@ beforeAll(async () => {
       const { payer, roomId } = await this.freshSharedRoom(who, false);
       must(await world.admin.from('town_nights').insert({ campaign_id: payer.campaignId, room_id: roomId, actor_id: payer.id, at_seconds: 0, what: 'due', price: { heron: 0 } }).select('id'));
       return { buyer: payer, price: { heron: 0 } };
+    },
+    async freshItemToLeave(of) {
+      // #2265: a torn map in that person's pack, at the inn where a page is mended for nothing.
+      const at = await this.freshAtInn(of, 'mend');
+      const map = { campaign_id: at.buyer.campaignId, actor_id: at.buyer.id, name: 'Torn map', category: 'gear', stack: 1, qty: 1, how_got: 'found' };
+      return { ...at, line: { id: must(await world.admin.from('inventory_lines').insert(map).select('id').single()).id as string } };
+    },
+    async freshLeftItem(of) {
+      // #2265: left there by the GM, who says that it is ready.
+      const ask = await this.freshItemToLeave(of);
+      const gm = (type: string) => taggedDb(world.gm.db as unknown as Db, { type, level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      const { campaignId, ownerUserId } = ask.buyer;
+      const id = must(await gm('service.leaveItem').rpc('leave_at_town_service', { campaign: campaignId, actor: ask.buyer.id, entry_key: ask.key, ref: ask.ref, line: ask.line.id, seen_price: ask.price }));
+      must(await gm('service.setReady').rpc('set_left_item', { item: id, days: 0, answer: '' }));
+      return { id, campaignId, ownerUserId };
     },
     async freshSceneVote(over) {
       // #1660: written as a call would leave it, with its time already over when asked, so no case waits.

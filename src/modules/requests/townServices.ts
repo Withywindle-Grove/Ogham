@@ -28,7 +28,7 @@ export interface ServiceRow {
   price: Coins | null;
   /** What the book says of a price that is an Ask ("2 heron to 9 heron"); '' when it says nothing. */
   ask: string;
-  /** It works on an item that the player hands over. The app can't take one yet (#2265). */
+  /** It works on an item that the player hands over. Paid with `service.leaveItem` (townLeftItems.ts). */
   onItem: boolean;
   /** It sells a thing, which goes into the pack: bought with `shop.buy`, not paid with `service.pay`. */
   thing: boolean;

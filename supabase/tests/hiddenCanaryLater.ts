@@ -17,6 +17,8 @@
 // And 110 to 113 (#2264): two hidden lines there, one with an item and one with none, and what Wren bought from a line and
 // Ash paid for.
 // And 115 (#2270): the room that Wren pays for and shares with Ash, who is not at that inn; a night of it is due (#2271).
+// And 122 to 125 (#2265): the GM's words on an item that Wren left at a service there, before its day and after it came back,
+// the service, and words that the GM changed before anyone could read them.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -49,6 +51,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addCoin } from '../../src/modules/inventory/purse.ts';
 import { loadMoneyChanger } from '../../src/modules/requests/moneyChanger.ts';
+import { collectLeftItem, leaveItem, loadLeftItems, setReady } from '../../src/modules/requests/townLeftItems.ts';
 import { loadNightsDue } from '../../src/modules/requests/townNights.ts';
 import { buyAtInn, loadOpenInn, shareRoom, takeRoom } from '../../src/modules/requests/townInn.ts';
 import { loadOpenServices, payForService } from '../../src/modules/requests/townServices.ts';
@@ -156,6 +159,11 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   111: { what: 'a hidden line that names no item, which has no eye (#2264)', told: [], gm: 'function town_services_for_gm' },
   112: { what: 'the line that Wren bought a thing from (#2264)', told: ['A'], tells: 'table events, column reason', gm: 'table events, column reason' },
   113: { what: 'the service that Ash paid for, where Ash alone is (#2264)', told: ['B'], tells: 'table events, column reason', gm: 'table events, column reason' },
+  // What Wren left at a service there (#2265).
+  122: { what: "the GM's words on an item at a service, written before its day (#2265)", told: [], gm: 'function left_items_for_gm' },
+  123: { what: 'the words that came back with an item that Wren collected (#2265)', told: ['A'], tells: 'function left_item_answers', by: ['function left_item_answers'], gm: 'function left_item_answers' },
+  124: { what: 'the service that Wren left an item at (#2265)', told: ['A'], tells: 'function left_items_for_players', gm: 'function left_items_for_gm' },
+  125: { what: 'words on that collected item that the GM wrote first and changed before it came back (#2265)', told: [], gm: 'table events, column after' },
 };
 
 /**
@@ -300,6 +308,7 @@ const INN_LINES = [
   { id: 'cn-broth', name: `Broth ${mark(103)}`, price: { heron: 1 } },
   { id: 'cn-reed-horn', name: `Horn ${mark(112)}`, itemId: 'cn-horn', price: { heron: 1 } },
   { id: `cn-${idMark(110)}`, name: `Horn ${mark(110)}`, itemId: 'cn-horn', price: { heron: 1 }, special: true },
+  { id: 'cn-bind', name: `Binding ${mark(124)}`, price: { heron: 1 }, onItem: true },
   { id: `cn-${idMark(111)}`, name: `Whisper ${mark(111)}`, price: { heron: 1 }, onItem: true, special: true },
 ];
 /** What the cask sells where Ash is (#2247, #2264): a special line that the GM opens, and a service. */
@@ -536,10 +545,25 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const ash = { id: world.ashId, campaignId, ownerUserId: world.playerB.id };
   const linesOf = async (person: typeof world.playerA, who: string, key: string) => (await loadOpenServices(person.db as unknown as typeof db, { campaignId, who, key }))?.services?.rows ?? [];
   const [horns, dregs] = [await linesOf(world.playerA, wren.id, 'place:cn-stall'), await linesOf(world.playerB, ash.id, LOFT_KEY)];
-  expect([horns.length, dregs.length], 'the hidden lines are not there, and the open one is').toEqual([1, 2]);
+  expect([horns.length, dregs.length], 'the hidden lines are not there, and the open ones are').toEqual([2, 2]);
   for (const who of [wren, ash]) await gm(addCoin, { to: { campaignId, actorId: who.id, locationId: null, ownerUserId: who.ownerUserId, archived: false }, coins: { heron: 1 } });
   expect((await did(world.playerA, buyInShop, { buyer: wren, key: 'place:cn-stall', service: horns[0]!.ref, count: 1, price: { heron: 1 } })).bought, 'the horn is bought').toBe(true);
   expect((await did(world.playerB, payForService, { buyer: ash, key: LOFT_KEY, ref: serviceRowId('cn-cask', 'cn-tallow'), count: 1, price: { heron: 1 } })).bought, 'the service is paid').toBe(true);
+  // Wren leaves two things at the service that works on an item (#2265): the glass, whose words the GM writes before its
+  // day; and the horn, whose words the GM changes, and which comes back with the last ones.
+  await gm(addCoin, { to: { campaignId, actorId: wren.id, locationId: null, ownerUserId: wren.ownerUserId, archived: false }, coins: { heron: 2 } });
+  const carried = must(await world.admin.from('inventory_lines').select('id, name, appears_as').eq('actor_id', wren.id)) as { id: string; name: string; appears_as: string | null }[];
+  const left = async (what: (line: (typeof carried)[number]) => boolean) => {
+    const done = await did(world.playerA, leaveItem, { buyer: wren, key: 'place:cn-stall', ref: horns.find((row) => row.onItem)!.ref, price: { heron: 1 }, line: { id: carried.find(what)!.id } });
+    if (!done.bought) throw new Error(done.message);
+    return { id: done.leftId, campaignId, ownerUserId: wren.ownerUserId };
+  };
+  await gm(setReady, { item: await left((line) => line.appears_as === 'Dull glass' || line.name === 'Dull glass'), days: 3, answer: `It says ${mark(122)}.` });
+  const comesBack = await left((line) => line.name === 'Tin horn');
+  await gm(setReady, { item: comesBack, days: 9, answer: `It says ${mark(125)}.` });
+  await gm(setReady, { item: comesBack, days: 0, answer: `It says ${mark(123)}.` });
+  await did(world.playerA, collectLeftItem, { item: comesBack });
+  expect((await loadLeftItems(world.playerA.db as unknown as typeof db, { campaignId, who: wren.id }))?.map((item) => item.answer), 'the one that waits').toEqual([null]);
   await sweepHere('the market, each on their own');
   // A day on, the purse is empty: that room's night is due, its name in the notice and in a line of Wren's player's and the
   // GM's own (#2271). Then the clock is put back.
