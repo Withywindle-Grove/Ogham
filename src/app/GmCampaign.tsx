@@ -56,6 +56,7 @@ import { gmPhoneTabs, gmTabs, waitingTotal, type GmWaiting } from './navTabs.ts'
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
+import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { SmallName } from '../ui/SmallName.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
@@ -236,6 +237,10 @@ export function GmCampaign({
   const [rowAct, setRowAct] = useState<{ id: string; act: 'give' | 'remove' } | null>(null);
   // Who has a spell prepared: with the class's casting, what gives a Magic tab (tfg-2).
   const [prepared, setPrepared] = useState<ReadonlySet<string>>(new Set());
+  // A screen over Players (a sheet, a view, the stash) closes an open "Invite a player", as leaving Players does: the
+  // panel goes with its link, so the link's own row has to come back (review of PR 2480, 10).
+  const overPlayers = stashOpen || viewing !== null || editFor !== null || sheetFor !== null;
+  if (overPlayers && inviting) closeInvite();
   const wide = useWide();
   // A tablet and a PC (mpd-1): the Menu bar, ≡ with the drawer's Sections, in place of the menu column and the tab row.
   // A phone on its side (short and under 1024 px) keeps its tab row at the foot and its heading, as the phone does; asked
@@ -260,7 +265,7 @@ export function GmCampaign({
   // and Rules, and across a sub-screen (the stash, a player's view), where the provider is not drawn.
   const [sceneStub, setSceneStub] = useState<SceneStub>({ state: 'unknown', items: [] });
   // Waiting for you (2026-10-23; M5 step 12; bq3-8): players' one-offs to approve, requests to answer, bases to pick.
-  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, trainings: 0, asks: 0, read: false });
+  const [waitingList, setWaitingList] = useState({ oneOffs: 0, bases: 0, requests: 0, asks: 0, read: false });
   // Whether the waiting sheet changes were read (#1257): until they have (and the counts, `waitingList.read`), or after
   // either failed, "nothing waits" is unknown.
   const [changesRead, setChangesRead] = useState(false);
@@ -664,11 +669,13 @@ export function GmCampaign({
       characters={waiting}
       card={(item) =>
         'change' in item ? (
-          <SheetChangeCard db={db} user={user} waiting={item} onAnswered={reload} />
+          <BookType>
+            <SheetChangeCard db={db} user={user} waiting={item} onAnswered={reload} />
+          </BookType>
         ) : (
           // The GM's approval card in the book's type (cs-47), its buttons both plain (cs-25).
           <BookType>
-            <ApprovalRow db={db} user={user} player={item.player} character={item.character} campaignName={campaign.name} fieldDefs={fieldDefs} fieldsLoaded={fieldsLoaded} first={!inviting && !waitingList.trainings && item.character.id === waiting[0]?.character.id} onReviewed={done} />
+            <ApprovalRow db={db} user={user} player={item.player} character={item.character} campaignName={campaign.name} fieldDefs={fieldDefs} fieldsLoaded={fieldsLoaded} first={!inviting && item.character.id === waiting[0]?.character.id} onReviewed={done} />
           </BookType>
         )
       }
@@ -806,7 +813,7 @@ export function GmCampaign({
             <div className="gm__section-head">
               <h2 className="gm__section-title">Players and characters</h2>
               {!inviting && !retired && (
-                <button type="button" className={waiting.length > 0 || waitingList.trainings > 0 ? 'button-secondary' : 'button-primary'} onClick={() => setInviting(true)}>
+                <button type="button" className={waiting.length > 0 ? 'button-secondary' : 'button-primary'} onClick={() => setInviting(true)}>
                   <Icon name="plus" size={20} />
                   Invite a player
                 </button>
@@ -932,7 +939,7 @@ export function GmCampaign({
             {/* "Inventory" (renamed from "Party stash", ruled 2026-10-24): the Party stash first, then Whose pack. */}
             <button type="button" className="gm-players__inventory tile-surface" onClick={() => setStashOpen(true)}>
               Inventory
-              <Icon name="chevron" size={20} />
+              <Icon name="chevron" size={24} />
             </button>
           </div>
           </BookFaces>
@@ -1453,22 +1460,9 @@ function ApprovalRow({
             </div>
           </div>
           {askingLevel !== null && (
-            <div className="field">
-              <label htmlFor={`level-${character.id}`}>
-                <SmallName>Ask for level</SmallName>
-              </label>
-              <select
-                id={`level-${character.id}`}
-                className="field__input field__input--short"
-                value={askingLevel}
-                onChange={(event) => setAskingLevel(Number(event.target.value))}
-              >
-                {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    Level {n}
-                  </option>
-                ))}
-              </select>
+            <div className="gm-players__count">
+              <span className="gm-players__count-name">Ask for level</span>
+              <LimitStepper label="level" value={askingLevel} min={1} max={20} onChange={setAskingLevel} atLeast={{ title: 'Level 1 is the lowest.' }} atMost={{ title: 'Level 20 is the highest.' }} />
             </div>
           )}
           <div className="field">

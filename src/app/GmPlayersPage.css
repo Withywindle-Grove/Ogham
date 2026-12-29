@@ -40,13 +40,26 @@
   margin-block-start: var(--space-2);
 }
 
+.gm-players > .gm__section-head + .form-error {
+  margin-block-start: var(--space-2);
+}
+
+/* The same card in Notices: the page's letters, and no room of its own round a line of words. */
+.gm__approval {
+  font-family: var(--font-book-text);
+}
+
+.gm__approval p {
+  margin-block: 0;
+}
+
 /* Words under a name, and what an empty list says. */
-.gm-players .gm__meta {
+:is(.gm-players, .gm__approval) .gm__meta {
   font-size: var(--text-16);
   line-height: var(--line-body);
 }
 
-.gm-players .gm__row-name,
+:is(.gm-players, .gm__approval) .gm__row-name,
 .gm-players .gm__character-row .gm__row-name + .gm__meta {
   font-size: var(--text-weather-line);
 }
@@ -126,7 +139,25 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding-block: var(--space-3);
+  padding-block: var(--space-3) var(--space-4);
+}
+
+/* First in its tile, whose own 8 px stand above it. */
+li:first-child > .companies__form {
+  padding-block-start: var(--space-1);
+}
+
+/* A number that a person sets: its word, bold, beside − and + (std-20). */
+.gm-players__count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.gm-players__count-name {
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
 }
 
 /* On a character that waits the foot has 16 px above it, as under it. */
@@ -241,6 +272,10 @@
   background: none;
 }
 
+.gm-players .waiting-card__tile .pack__actions > .button-group > * {
+  min-block-size: var(--tap-hp);
+}
+
 .gm-players .waiting-card__tile .field__input {
   border-color: var(--control);
   border-radius: var(--radius-card);
@@ -281,9 +316,9 @@
     padding-inline: var(--space-2);
   }
 
-  /* "Delete permanently" beside Restore: each by its words, on one line. */
+  /* "Delete permanently" is too long for a half: the two go one under the other, each the row's width (std-12). */
   .gm-players__line > .gm-players__uneven > .button-secondary {
-    flex: 1 1 auto;
+    flex: 1 0 100%;
   }
 
   .gm-players__inventory {

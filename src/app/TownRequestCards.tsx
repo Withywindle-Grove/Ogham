@@ -219,7 +219,7 @@ export function GmStayCard({ request, who, onAnswer }: { request: Request; who: 
       <NoteField value={note} onChange={setNote} />
       <div className="pack__actions">
         <ButtonGroup>
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `Not available: told ${who}`)}>
+          <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `Not available: told ${who}`)}>
             <Icon name="cancel" size={20} />
             Not available
           </button>
@@ -248,7 +248,7 @@ export function GmTownActivityCard({ request, who, onAnswer }: { request: Reques
       <InfoWords title="A note for them" words={NOTE_GOES_WITH_ANSWER} end />
       <div className="pack__actions">
         <ButtonGroup>
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+          <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
             <Icon name="cancel" size={20} />
             No
           </button>

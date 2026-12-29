@@ -81,6 +81,81 @@ const STATES: State[] = [
   { name: 'requests', main: /^Approve$/, open: (page) => players(page, '&viewScene=1', /The Drowned Marches/) },
   { name: 'sheet-change', main: /^Approve$/, open: (page) => players(page, '&g1133c=sheetChange', /The Drowned Marches/) },
   {
+    name: 'refuse',
+    main: /^Approve$/,
+    open: async (page) => {
+      await players(page, '&g1133c=sheetChange', /The Drowned Marches/);
+      await page.getByRole('button', { name: 'Refuse' }).click();
+      await expect(page.getByLabel(/^Why \(optional/)).toBeVisible();
+    },
+  },
+  {
+    // On a device that can share: Copy code, Share and Copy link are equal thirds.
+    name: 'link-share',
+    main: /^Copy link$/,
+    open: async (page) => {
+      await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: () => Promise.resolve(), configurable: true }));
+      await players(page, '&date=1&first=1', /The Reckoning Mere/);
+      await page.getByRole('button', { name: 'Invite a player' }).click();
+      await page.getByRole('button', { name: 'Make invite link' }).click();
+      await expect(page.getByRole('button', { name: 'Share', exact: true })).toBeVisible();
+    },
+  },
+  {
+    // The invites can't be read: the error band, and Try again under it.
+    name: 'unread',
+    main: /^Approve$/,
+    open: async (page) => {
+      await players(page, '&unread=invites', /The Drowned Marches/);
+      await expect(page.getByText(/Couldn't load the players and invites/)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    },
+  },
+  {
+    // A stay and a night in town, asked of the GM: small names over the fields, No or Not available at the left.
+    name: 'town-asks',
+    main: /^Approve$/,
+    open: async (page) => {
+      await players(page, '&placePage=spot&session=running&townAsks=gm', /The Drowned Marches/);
+      const no = page.getByRole('button', { name: 'Not available' });
+      await expect(no).toBeVisible();
+      // The two answers are one size (std-6), 56 px high or more.
+      const size = (e: Element) => [getComputedStyle(e).fontSize, Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)];
+      const answer = await no.evaluate(size);
+      expect(await page.getByRole('button', { name: 'Yes', exact: true }).first().evaluate(size)).toEqual(answer);
+      expect(answer[2]).toBeGreaterThanOrEqual(56);
+    },
+  },
+  {
+    // A request to train: Not yet and Allow, both plain.
+    name: 'training',
+    main: /^Invite a player$/,
+    open: async (page) => {
+      await players(page, '&p1=1&levelUp=downtime&training=gm', /The Storm Lantern Road/);
+      await expect(page.getByRole('button', { name: 'Allow', exact: true }).first()).toHaveClass(/button-secondary/);
+    },
+  },
+  {
+    // A party's name, being changed.
+    name: 'rename',
+    main: /^Approve$/,
+    open: async (page) => {
+      await players(page, '', /The Drowned Marches/);
+      const parties = page.locator('.gm-players .companies');
+      await parties.getByRole('button', { name: /^Rename/ }).first().click();
+      await expect(parties.getByRole('textbox')).toBeVisible();
+    },
+  },
+  {
+    name: 'ask-level',
+    main: /^Ask for level 1$/,
+    open: async (page) => {
+      await players(page, '', /The Drowned Marches/);
+      await page.getByRole('button', { name: 'Ask for a different level' }).click();
+      await expect(page.getByRole('button', { name: 'More level' })).toBeVisible();
+    },
+  },
+  {
     // An archived character's row; its two buttons stay on one line on a phone.
     name: 'archived',
     main: /^Approve$/,
@@ -139,11 +214,52 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
           } else expect(look.main).toEqual([]);
           expect(await layoutProblems(page)).toEqual([]);
           expect(await accessibilityProblems(page)).toEqual([]);
+          await page.evaluate(() => scrollTo(0, 0));
           await page.screenshot({ path: `test-results/layout-screens/players-page-${state.name}-${size.width}-${scheme}.png`, fullPage: true });
         });
       }
     });
   }
+
+  // Purpose: the same cards in Notices, which the page lends: whole, with the page's letters and sizes, and no
+  // main-color button.
+  test(`a character and a sheet change in Notices (${size.width} px)`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await players(page, '&g1133c=sheetChange', /The Drowned Marches/);
+    await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
+    const popUp = page.getByRole('dialog', { name: 'Notices' });
+    const card = popUp.getByRole('group', { name: /^New character waiting: / });
+    await expect(card.getByRole('button', { name: 'Approve' })).toBeVisible();
+    await expect(popUp.getByRole('group', { name: /^Sheet change waiting: / })).toBeVisible();
+    await expect(popUp.locator('.button-primary')).toHaveCount(0);
+    const names = await popUp.locator('.gm__approval .gm__row-name').evaluateAll((all) => all.map((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontFamily.split(',')[0], getComputedStyle(el).marginTop]));
+    const word = await card.getByText('Hit points', { exact: true }).evaluate((el) => getComputedStyle(el).fontFamily.split(',')[0]);
+    expect(names).toEqual([['18px', word, '0px'], ['18px', word, '0px']]);
+    const buttons = await popUp.locator('.gm__approval .button-secondary').evaluateAll((all) => all.map((el) => getComputedStyle(el).fontFamily.split(',')[0]));
+    expect([...new Set(buttons)]).toEqual([word]);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+    await page.screenshot({ path: `test-results/layout-screens/players-page-notices-${size.width}-light.png` });
+  });
+
+  // Purpose: a player's own Delete, on Your characters, has the same foot: Cancel first, Delete last, 56 px high.
+  test(`a player's Delete on Your characters (${size.width} px)`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/layout.html?as=player');
+    await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
+    await page.locator('.top-row').getByRole('button', { name: 'Menu' }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Your characters', exact: true }).click();
+    await page.getByRole('button', { name: /^(Delete|Remove) / }).first().click();
+    const panel = page.locator('.remove-panel');
+    await expect(panel).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect((await foot(panel.getByRole('button', { name: 'Cancel' }))).heights).toEqual([56]);
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await panel.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `test-results/layout-screens/players-page-player-delete-${size.width}-light.png` });
+  });
 
   // Purpose: the four answers to a character that waits are equal quarters on a tablet, and a list at full width, Approve
   // last, on a phone; the made link's own foot and Deactivate link fill their rows too.

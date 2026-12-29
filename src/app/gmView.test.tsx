@@ -199,8 +199,9 @@ describe('the Players row (C15a; M3a, M3b)', () => {
   });
 
   // Purpose: the page has one main-color button (#2461): the first waiting character's Approve, never a second one's nor
-  // Invite a player; while a training request waits above, its Allow is the one, and every Approve is plain.
-  it('has one main button: the first Approve, or Allow while a training request waits', async () => {
+  // Invite a player; a training request that waits above has plain buttons and takes it from nothing; and with the invite
+  // form open, the form's own is the one.
+  it('has one main button: the first Approve, or the invite form’s, also while a training request waits', async () => {
     const main = () => [...document.querySelectorAll('.gm-players .button-primary')].map((b) => b.textContent);
     world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
     world.addCharacter(campaign, 'Moss', { ownerId: sam, approval: 'pending' });
@@ -214,9 +215,25 @@ describe('the Players row (C15a; M3a, M3b)', () => {
       id: 'req-train', campaign_id: campaign, expedition_id: null, group_number: null, requester_id: sam, actor_id: wren, kind: 'training', direction: 'playerAsks', text: 'Wren asks to train for level 4', cost_text: '',
       prompt: { training: 'tr-1', level: 4, weeks: 3, cost: { heron: 600 }, mentor: 'm1', mentorName: 'Dame Orrin' }, entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, undone: false, version: 1, created_by: sam, created_at: '2026-12-11T08:00:00Z',
     });
-    await openPlayers();
+    const user = await openPlayers();
     await screen.findByRole('button', { name: 'Allow' });
-    await waitFor(() => expect(main()).toEqual(['Allow']));
+    expect(main()).toEqual(['Approve']);
+    await user.click(screen.getByRole('button', { name: 'Invite a player' }));
+    expect(main()).toEqual(['Make invite link']);
+  });
+
+  // Purpose: a screen over Players closes the open invite, so the link just made is a row of Open invites on the way back
+  // (review of PR 2480, 10).
+  it('a link just made is in Open invites after the stash was open over the page', async () => {
+    const user = await openPlayers();
+    await user.click(screen.getByRole('button', { name: 'Invite a player' }));
+    await user.click(screen.getByRole('button', { name: 'Make invite link' }));
+    await screen.findByRole('button', { name: 'Deactivate link' });
+    expect(screen.queryByRole('heading', { name: 'Open invites' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Inventory' }));
+    await user.click(await screen.findByRole('button', { name: /^(Back to |‹ )Players$/ }));
+    await screen.findByRole('heading', { name: 'Open invites' });
+    expect(screen.getByRole('button', { name: 'Invite a player' })).toBeTruthy();
   });
 
   it("the GM's own character has the same row, and its band reads \"Your view of Ash\" alone", async () => {

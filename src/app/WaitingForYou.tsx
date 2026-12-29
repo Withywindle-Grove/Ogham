@@ -66,7 +66,7 @@ import { readTrainingPrompt, TrainingRequestCard, trainingTitle } from './Traini
  * What waits for the GM in this list, by kind (for the Players tab's name and glow): one-offs to approve, worn
  * armour's bases to pick, and requests to answer.
  */
-export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOffs: number; bases: number; requests: number; trainings: number; asks: number; read: boolean }> {
+export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOffs: number; bases: number; requests: number; asks: number; read: boolean }> {
   const [found, requests] = await Promise.all([inventoryNow(db, campaignId), waitingRequestsNow(db, campaignId)]);
   const lines = found?.lines ?? [];
   return {
@@ -74,8 +74,6 @@ export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOff
     bases: lines.filter((l) => l.approval !== 'pending' && waitingForBase(l)).length,
     // The caller's ask is answered on Scene, beside the time strip (CallerAsks.tsx; sl-1, #911).
     requests: (requests ?? []).filter((r) => r.kind !== 'moveOn').length,
-    // Of those, the training requests: their Allow is the main button (75-D4), so the page keeps no second one.
-    trainings: (requests ?? []).filter((r) => r.kind === 'training').length,
     // The asks left out above still wait on the GM: Notices never says "Nothing waits for you." while one does.
     asks: (requests ?? []).filter((r) => r.kind === 'moveOn').length,
     // Whether both reads landed: a failed one counts 0, which is unknown, not "nothing waits" (#1257, review of PR 1262).
