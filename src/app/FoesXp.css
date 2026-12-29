@@ -125,6 +125,13 @@
     overflow-wrap: anywhere;
   }
 
+  /* As wide as its cell, so the pill gives way beside a long sum in Safari too: there a pill in a box that is only as
+     wide as the pill itself keeps its whole width. */
+  .foes-xp__table .average-stepper {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .foes-xp__table .average-stepper__line {
     max-inline-size: none;
   }
