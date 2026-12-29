@@ -23,7 +23,7 @@ import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, rea
 import { addedNotes, markThatStands, playerAdds, putAwayUpTo, takeBackAnswer, takenBack } from './fakeDb/addedNotes.ts';
 import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
 import { timerRpcs } from './fakeDb/timers.ts';
-import { townShopRpcs } from './fakeDb/townShops.ts';
+import { townShops } from './fakeDb/townShops.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { characterSwitchReadable, characterSwitchRpcs, characterSwitchUndoRefusal, endSwitchOfCharacter, switchAtTripEnd, switchGivenBack, switchRefusedOnTrip, type ChangeSwitchRow } from './fakeDb/characterSwitches.ts';
@@ -53,8 +53,9 @@ import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts
 import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
+import { boughtStays, buyRpc, isPayment, paymentUndoRefusal } from './fakeDb/payment.ts';
 import { characterDeath, deadReceiver } from './fakeDb/characterDies.ts';
-import { marksOn, modifiersHidden, modifiersMoved, thingMarks, writesMarks } from './fakeDb/thingMarks.ts';
+import { marksOn, modifiersHidden, modifiersMoved, thingMarks, withModifiers, writesMarks } from './fakeDb/thingMarks.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
 import { castStatusesIn } from './fakeDb/castStatuses.ts';
 import { copySpellIn } from './fakeDb/copySpell.ts';
@@ -803,8 +804,9 @@ export function createFakeDb(): FakeWorld {
             (table === 'reminders' && !((!before || before.is_public === true) && (!after || after.is_public === true)))
         ? 'gm'
         : // Like private.log_audience (M13 of the Scene build): what a character got in a night, and every Undo of it.
-          // mirrors: private.log_audience from 20261226021555_m13_1804_group_nights.sql
-          (table === 'actors' || carried) && (!approved || (table !== 'character_rests' && (tag?.type === 'night.slept' || isNightResult(tables.events, reverting))))
+          // And every line of a purchase and of its Undo (#2259).
+          // mirrors: private.log_audience from 20270102000480_town_2259_buy.sql
+          (table === 'actors' || carried) && (!approved || tag?.type === 'shop.buy' || reverting?.type === 'shop.buy' || (table !== 'character_rests' && (tag?.type === 'night.slept' || isNightResult(tables.events, reverting))))
           ? (table === 'actors' ? row.owner_type : carrier?.owner_type) === 'user'
             ? 'owner'
             : 'gm'
@@ -1043,8 +1045,13 @@ export function createFakeDb(): FakeWorld {
     // mirrors: private.undo_as_gm from 20270102000080_town_2258_pay_any_coins.sql
     const nightStays = nightUndoRefusal(tables, changes);
     if (nightStays) return { data: null, error: { message: nightStays } };
-    // The Undo of a payment (private.undo_payment, #2258) is not here yet: private.payment_commands is empty, so nothing
-    // reaches it. The first ticket that lists a command adds it.
+    // The Undo of a payment (#2258): src/testing/fakeDb/payment.ts. Its lines go under an id of the database's own.
+    const payment = isPayment(tables.events, picked);
+    if (payment) {
+      const stays = paymentUndoRefusal(picked, changes, !!gm, (id) => ownsPurse(tables.purses.find((p) => p.id === id) ?? {}));
+      if (stays) return stays;
+      tag = { type: tag?.type ?? 'event.undo', level: tag?.level ?? 'simple', requestId: crypto.randomUUID() };
+    }
     // Like private.trap_change_rules (#1796): a trap changed since stays as it is.
     const trapStays = gm ? trapUndoRefusal(tables, changes) : null;
     if (trapStays) return { data: null, error: { message: trapStays } };
@@ -1056,7 +1063,7 @@ export function createFakeDb(): FakeWorld {
     }
     // Like private.coin_action_lines (the lead, 2026-11-13): an Undo of a coin line can't itself be undone. The GM reads
     // why; a player picking their own reversal gets the plain refusal, as the database's own path gives them.
-    if (picked.target_table === 'purses' && picked.reverts_event_id) {
+    if (!payment && picked.target_table === 'purses' && picked.reverts_event_id) {
       return gm
         ? { data: null, error: { message: "An Undo of coin can't be undone. Move the coin again instead." } }
         : { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
@@ -1083,7 +1090,7 @@ export function createFakeDb(): FakeWorld {
       if (!gm && changes.some((e) => e.target_table === 'purses' && !mayReceiveCoin(tables.purses.find((p) => p.id === e.target_id) ?? {}))) {
         return { data: null, error: { message: "That's changed since. Undo the later change first." } };
       }
-    } else if (picked.target_table === 'purses' || changes.some((e) => e.target_table === 'purses')) {
+    } else if (!payment && (picked.target_table === 'purses' || changes.some((e) => e.target_table === 'purses'))) {
       tag = { type: tag?.type ?? 'event.undo', level: tag?.level ?? 'simple', requestId: crypto.randomUUID() };
       const coinTypes = ['purse.add', 'purse.remove', 'purse.spend', 'purse.give', 'purse.take'];
       const single = ['purse.add', 'purse.remove', 'purse.spend'].includes(String(picked.type));
@@ -1209,6 +1216,8 @@ export function createFakeDb(): FakeWorld {
       const had = Number((change.before as Row).qty);
       const added = Number((change.after as Row).qty) - had;
       const left = Math.min(added, Number(row.qty) - had);
+      // mirrors: private.undo_check_join from 20270102000480_town_2259_buy.sql
+      if (left >= 1 && left < added && picked.type === 'shop.buy') return refused("That's changed since. Undo the later change first.");
       if (left < 1) return refused('None of it is left, so nothing can come back.');
       const by = String(tables.actors.find((a) => a.id === row.actor_id)?.name ?? tables.locations.find((l) => l.id === row.location_id)?.name ?? '');
       cameBack = { left, of: added, name: String(row.name), by };
@@ -1219,9 +1228,14 @@ export function createFakeDb(): FakeWorld {
     changes = changes.filter((e) => !joinChanges.includes(e) && !mergedChanges.includes(e));
     // Like private.undo_body and private.undo_check_garb (LU12a, deletion exception 5): a level's garb lines come out
     // while untouched (version 1, no later change from another request, nothing inside); once touched, nothing is undone.
-    const garbMade = picked.type === 'level.confirm' ? changes.filter((e) => !e.before && e.after && e.target_table === 'inventory_lines') : [];
+    // So does the line that a purchase made (#2259).
+    // mirrors: private.undo_body from 20270102000480_town_2259_buy.sql
+    const garbMade = picked.type === 'level.confirm' || picked.type === 'shop.buy' ? changes.filter((e) => !e.before && e.after && e.target_table === 'inventory_lines') : [];
     const garbIds = new Set(garbMade.map((e) => e.target_id));
     for (const change of garbMade) {
+      const stays = picked.type === 'shop.buy' ? boughtStays(tables as unknown as Record<string, Row[]>, change) : null;
+      if (stays) return refused(stays);
+      if (picked.type === 'shop.buy') continue;
       if (tables.events.some((e) => e.reverts_event_id === change.id)) return refused('That was already undone.');
       const row = rowOf(change);
       const later = tables.events.some((e) => ['inventory_lines', 'inventory_line_secrets'].includes(String(e.target_table)) && e.target_id === change.target_id && Number(e.seq) > Number(change.seq) && e.request_id !== change.request_id);
@@ -2337,6 +2351,7 @@ export function createFakeDb(): FakeWorld {
     readerAs,
     groupOf: groupNumberOf,
     townOfGroup: names.townOfGroup,
+    placeOfGroup: (campaign, group) => tables.places.find((p) => p.id === townVisit(campaign, group)?.place_id),
     namesOf: names.namesOf,
     entryNow: fakeLocationNow,
     chain: (pack, entryId) => fakeChain(pack, entryId, true),
@@ -2719,6 +2734,80 @@ export function createFakeDb(): FakeWorld {
     const unkept = isPlainObject(args.sight) ? doorsOfLevels.keepSight(level, Number(args.party_group), args.sight, tag) : null;
     return unkept ? { data: null, error: unkept } : copy(row);
   };
+  // A town's shops: prices, stock and what the GM sets there (#2257): src/testing/fakeDb/townShops.ts.
+  const shops = townShops<Tag>(tables, {
+    newId: () => newId('town-shop-mark'),
+    isGm: isGmOf,
+    isRetired: (campaign) => tables.campaigns.some((c) => c.id === campaign && c.retired_at),
+    retired: { data: null, error: { message: RETIRED } },
+    madeBefore: (tag) => madeBy('town_shop_marks', tag)?.target_id,
+    repeated,
+    change: (row, patch, tag) => changeRow('town_shop_marks', row, patch, tag),
+    logMade: (row, tag) => log('town_shop_marks', null, structuredClone(row), tag),
+    me,
+    rulesSets: (campaign) => rulesSetsOf(campaign),
+    winningItem,
+    whole: (entry) => wholeEntry(entry),
+    forSale: (whole) => entryForSale(whole),
+    readablePrice: (campaign, whole) => (startsUnidentified(whole, unidentifiedCategories(tables, campaign)) ? undefined : visiblePart(whole).value),
+    faceOf: (campaign, whole) => {
+      const said = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+      const named = whole.identified !== false && !startsUnidentified(whole, unidentifiedCategories(tables, campaign)) && said(visiblePart(whole).name) !== '';
+      return named ? null : said(whole.appearsAs) || singularOf(campaign, faceCategory(said(whole.category)));
+    },
+    readerOf: (campaign, who, asPlayer) => {
+      const reader = readerAs(campaign, asPlayer);
+      return isMemberOf(campaign) && activeIn(campaign).some((a) => a.id === who && (a.owner_type ?? 'user') === 'user' && a.owner_user_id === reader) ? reader : undefined;
+    },
+    whereOf: inTowns.whereOf,
+    namesTo: inTowns.namesTo,
+    secretCondition: (campaign, id) => !!secretConditionIn(campaign, id),
+    plainText,
+    entryNow: fakeLocationNow,
+    chain: fakeChain,
+  });
+  // A purchase there (#2259): src/testing/fakeDb/payment.ts.
+  const buying = buyRpc<Tag>(tables, {
+    me,
+    isGm: isGmOf,
+    isMember: isMemberOf,
+    lineBefore: (tag) => (tag?.requestId ? tables.events.find((e) => e.request_id === tag.requestId && e.target_table === 'inventory_lines' && e.actor_user_id === me())?.target_id : undefined),
+    whereOf: inTowns.whereOf,
+    namesTo: inTowns.namesTo,
+    shops,
+    plainText,
+    untagged: (tag) => {
+      const action = coinAction(tag, 'shop.buy');
+      return 'refusal' in action ? action.refusal : null;
+    },
+    purseOf: (campaign, actor) => purseOf(campaign, actor, null),
+    writePurse: (purse, coins, tag, reason) => writePurse(purse, coins, tag, reason),
+    join: (args, tag) => joinRpcs.join_added_line!(args, tag).data,
+    itemOf: winningItem,
+    whole: (entry) => wholeEntry(entry),
+    conditionOn: (campaign, id) => withModifiers(tables, campaign, [], [{ id }], false) as Row[],
+    chargesHidden: (campaign, category, data) =>
+      chargesHiddenIn(tables, campaign) &&
+      ((isObject(data) && isObject(data.charges)) || rulesSetsOf(campaign).some((set) => typeof ((set.magicItems as Row | undefined)?.charges as Row | undefined)?.[String(category)] === 'string')),
+    land: (values, tag, reason) => {
+      const dead = deadReceiver(tables.actors, values.actor_id);
+      if (dead) return { refusal: dead };
+      const line = copyItemDetails(
+        {
+          id: `line-${crypto.randomUUID()}`, location_id: null, cost: '', notes: '', source_pack_id: null, source_entry_id: null, charges_left: null, charges_used: 0,
+          spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, created_at: new Date().toISOString(), version: 1, ...values,
+        },
+        tables,
+      )!;
+      const wrong = modifiersMoved(tables, line);
+      if (wrong) return { refusal: raised(wrong) };
+      Object.assign(line, storedLine(line, null));
+      tables.inventory_lines.push(line);
+      log('inventory_lines', null, structuredClone(line), tag ? { ...tag, whatFor: reason } : tag);
+      return { id: line.id };
+    },
+    allOrNothing,
+  });
   const groupRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     choose_party_group: (args, tag) => {
       withGroupRows();
@@ -3757,35 +3846,9 @@ export function createFakeDb(): FakeWorld {
       logPause: (vote, timer, paused, tag) =>
         log('campaign_timers', { id: timer.id, campaign_id: timer.campaign_id, paused_seconds: vote.paused_seconds }, { id: timer.id, campaign_id: timer.campaign_id, vote: vote.id, paused_seconds: paused }, tag),
     }),
-    // A town's shops: prices, stock and what the GM sets there (#2257): src/testing/fakeDb/townShops.ts.
-    ...townShopRpcs<Tag>(tables, {
-      newId: () => newId('town-shop-mark'),
-      isGm: isGmOf,
-      isRetired: (campaign) => tables.campaigns.some((c) => c.id === campaign && c.retired_at),
-      retired: { data: null, error: { message: RETIRED } },
-      madeBefore: (tag) => madeBy('town_shop_marks', tag)?.target_id,
-      repeated,
-      change: (row, patch, tag) => changeRow('town_shop_marks', row, patch, tag),
-      logMade: (row, tag) => log('town_shop_marks', null, structuredClone(row), tag),
-      me,
-      rulesSets: (campaign) => rulesSetsOf(campaign),
-      winningItem,
-      whole: (entry) => wholeEntry(entry),
-      forSale: (whole) => entryForSale(whole),
-      readablePrice: (campaign, whole) => (startsUnidentified(whole, unidentifiedCategories(tables, campaign)) ? undefined : visiblePart(whole).value),
-      faceOf: (campaign, whole) => {
-        const said = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-        const named = whole.identified !== false && !startsUnidentified(whole, unidentifiedCategories(tables, campaign)) && said(visiblePart(whole).name) !== '';
-        return named ? null : said(whole.appearsAs) || singularOf(campaign, faceCategory(said(whole.category)));
-      },
-      readsGroup: (campaign, group, asPlayer) => activeIn(campaign).some((a) => a.owner_user_id === readerAs(campaign, asPlayer) && groupNumberOf(a.id) === group),
-      townOf: names.townOfGroup,
-      namesFor: (campaign, group) => names.forGroups(campaign, [group]),
-      secretCondition: (campaign, id) => !!secretConditionIn(campaign, id),
-      plainText,
-      entryNow: fakeLocationNow,
-      chain: fakeChain,
-    }),
+    // A town's shops: src/testing/fakeDb/townShops.ts and payment.ts.
+    ...shops.rpcs,
+    buy_in_town_shop: buying,
     // Dies (#1828, KM2 #1870): src/testing/fakeDb/characterDies.ts.
     character_dies: (args, tag) => death.dies(args, tag),
     // A player's suggestions (M8 part 2 of the Scene build): sent, passed on and put away; and the read.
@@ -7877,7 +7940,7 @@ export function createFakeDb(): FakeWorld {
       tables.actors.some((a) => a.id === actor && a.campaign_id === campaign && (isGmOf(campaign) || ((a.approval ?? 'approved') === 'approved' && a.status !== 'archived'))));
   const joinDone = (tag: Tag): { done: boolean; line: unknown } => {
     if (!tag?.requestId) return { done: false, line: null };
-    const earlier = tables.events.filter((e) => e.request_id === tag.requestId && e.actor_user_id === me());
+    const earlier = tables.events.filter((e) => e.request_id === tag.requestId && e.actor_user_id === me() && !writtenHere(e));
     const joined = earlier.find((e) => e.target_table === 'inventory_lines' && isJoin(String(e.type), { before: e.before, after: e.after }, undoListsNow()));
     return { done: earlier.length > 0, line: joined?.target_id ?? null };
   };

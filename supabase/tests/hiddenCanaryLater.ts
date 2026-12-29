@@ -10,6 +10,7 @@
 // And 85 (#2245): the place without a name that the GM moved a character to, after the expedition ended in the market.
 // And 86 to 91 (#2247): of that place, an open paragraph and an open rule, which its character's player alone reads, a
 // shut paragraph, group and rule beside them, and an open special line.
+// And 95 (#2259): an unidentified thing that Wren buys at that merchant's.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -40,6 +41,7 @@ import { moveInTown } from '../../src/modules/expedition/townWhere.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { buyInShop } from '../../src/modules/requests/townShopBuy.ts';
 import { addShopItem, loadOpenShop, merchantShop, showShopMake } from '../../src/modules/requests/townShops.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { CISTERN_DOOR, HALL_AND_STORE, SIZE, STORE_DOOR, WALLS } from '../../src/testing/scenarios/gullTower.ts';
@@ -115,6 +117,7 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   83: { what: "a make of an open merchant whose eye the GM has not opened (#2257)", told: [], gm: 'function town_shop_for_gm' },
   84: { what: "an item the GM wrote into that make (#2257)", told: [], gm: 'table town_shop_marks, column value' },
   85: { what: 'the place of a town, named to nobody, that the GM moved Ash to (#2245)', told: ['B'], tells: 'table character_settlements, column spot', gm: 'table character_settlements, column spot' },
+  95: { what: "what a thing is that a character bought by its face, in a shop of that town (#2259)", told: [], gm: 'table library_entries, column data' },
   // What Ash's player reads there, and Wren's never does (#2247).
   86: { what: "an open paragraph of the place where Ash alone is (#2247)", told: ['B'], tells: 'function scene_now_for_players, part town', by: [...TOWN_PART, ...TOWN_LISTS], gm: 'table place_row_shows, column words' },
   87: { what: "a shut paragraph beside it, with its row's id (#2247)", told: [], gm: 'table library_entries, column data' },
@@ -269,7 +272,7 @@ function laterPack(updated: boolean) {
       format: 'tabletop-pack',
       formatVersion: 4,
       meta: { id: 'canary-heron-house', name: 'Canary Heron House', version: updated ? '1.1.0' : '1.0.0', kind: 'adventure' },
-      items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }],
+      items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }, { id: 'cn-glass', name: `Glass of ${mark(95)}`, description: `It shows ${mark(95)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull glass' }],
       images: [{ id: LABELS, file: `maps/${idMark(57)}.webp`, type: 'map', title: `Rooms ${mark(57)}`, alt: mark(57), visibility: 'gm' }],
       npcs: [
         { id: 'cn-odo', name: 'Odo the reed-cutter', locationId: hut, holds: [{ text: 'A grey splinter', ...saying(46, 'cn-splinter') }, { itemRef: 'canary-heron-house:cn-horn', ...saying(49, 'cn-ebb') }, { text: 'A bent spoon', ...saying(68, 'cn-spoon') }] },
@@ -349,7 +352,7 @@ function laterPack(updated: boolean) {
         { id: `cn-guess-${idMark(52)}`, from: 'cn-hall', to: 'cn-store', type: 'secret', hidden: true, travel: travel('Behind a panel') },
       ],
       // The merchant of a stall in the market (#2257).
-      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(83)}` }] }] }, { id: 'cn-cask', name: 'The cask', locationId: `cn-${idMark(85)}`, services: [{ id: 'cn-dregs', name: `Dregs of ${mark(91)}`, note: `It tastes of ${mark(91)}.`, price: { heron: 1 }, special: true }] }] } : {}),
+      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }, { itemId: 'cn-glass', inStock: true, price: { heron: 0 } }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(83)}` }] }] }, { id: 'cn-cask', name: 'The cask', locationId: `cn-${idMark(85)}`, services: [{ id: 'cn-dregs', name: `Dregs of ${mark(91)}`, note: `It tastes of ${mark(91)}.`, price: { heron: 1 }, special: true }] }] } : {}),
     }),
   );
   if (!read.ok) throw new Error(read.message);
@@ -434,7 +437,7 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   await gm(showShopMake, { ...forge, make: 'cn-plain', shown: true });
   for (const shown of [true, false]) await gm(showShopMake, { ...forge, make: 'cn-odd', shown });
   await gm(addShopItem, { ...forge, make: 'cn-odd', add: { made: { name: `Bell ${mark(84)}` } } });
-  const counter = await loadOpenShop(world.playerA.db as unknown as typeof db, { campaignId, group: 1, key: 'place:cn-stall' });
+  const counter = await loadOpenShop(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key: 'place:cn-stall' });
   expect(counter?.shop?.trades[0]?.makes.map((make) => make.id), 'a player reads the open counter, so the sweep asks of a full one').toEqual(['cn-plain']);
   await gm(showTownKey, { campaignId, place: (await loadGroupPlaces(db, campaignId, expedition))!.get(1)!.place!, shown: true });
   // One paragraph of the town's own text opened, for everyone (#2244); the other stays shut.
@@ -449,6 +452,13 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   for (const rowId of ['cn-ropes', serviceRowId('cn-cask', 'cn-dregs')]) await gm(showBookRow, { campaignId, placeId: loft, group: 1, rowId });
   await gm(setRuleEye, { campaignId, packId, entryId: `cn-${idMark(85)}`, ruleId: `cn-${idMark(90)}`, open: false });
   await gm(moveInTown, { campaignId, who: [{ id: world.ashId, campaignId, ownerUserId: world.playerB.id }], to: `place:cn-${idMark(85)}` });
+  // Wren goes to the stall and their player buys a thing there that nobody has identified, by its face (#2259).
+  await gm(moveInTown, { campaignId, who: [{ id: world.wrenId, campaignId, ownerUserId: world.playerA.id }], to: 'place:cn-stall' });
+  const stall = await loadOpenShop(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key: 'place:cn-stall' });
+  const glass = stall?.shop?.trades[0]?.rows.find((row) => row.name === 'Dull glass');
+  if (!glass?.price) throw new Error('The stall has no Dull glass with a price.');
+  const sale = await did(world.playerA, buyInShop, { buyer: { id: world.wrenId, campaignId, ownerUserId: world.playerA.id }, key: 'place:cn-stall', trade: 'cn-tools', make: glass.make, ref: glass.ref, count: 1, price: glass.price });
+  expect(sale.bought, 'Dull glass is bought').toBe(true);
   await sweepHere('the market, each on their own');
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.end', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });
 

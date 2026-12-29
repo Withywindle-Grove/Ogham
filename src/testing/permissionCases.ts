@@ -56,6 +56,7 @@ import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { giveRumour } from '../modules/library/rumours.ts';
 import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
+import { buyInShop, type Purchase } from '../modules/requests/townShopBuy.ts';
 import { addShopItem, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShopRef } from '../modules/requests/townShops.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
 import { arrangeScreen } from '../modules/characters/screenLayout.ts';
@@ -279,6 +280,8 @@ export interface CaseWorld {
   freshCharacterSwitch(): Promise<CharacterSwitch>;
   /** A fresh campaign between expeditions in a town (#2245), Player A's Wren and Player B's Ash in it; players can name its place "yard". */
   freshInTown(): Promise<{ campaignId: string; wren: CharacterRef; ash: CharacterRef }>;
+  /** A town like it with a general shop (#2259), and its feather, which costs nothing, for Wren or for Ash to buy. */
+  freshShopPurchase(buyer: 'wren' | 'ash'): Promise<Purchase>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -1938,6 +1941,11 @@ export const permissionCases: PermissionCase[] = [
   // Nothing to put back on "?" in a fresh shop: allowed, and no line written.
   quiet(rule("the GM can reset a shop's stock", 'gm', resetStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', day: 1, itemIds: ['perm-rope'] }), true)),
   rule("a player can't reset a shop's stock", 'playerA', resetStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', day: 1, itemIds: ['perm-rope'] }), false),
+  // A purchase in a town's shop (#2259): a player for their own character, the GM for anyone's.
+  rule('a player can buy a thing in a shop for their own character', 'playerA', buyInShop, (w) => w.freshShopPurchase('wren'), true),
+  rule("a player can't buy a thing for another player's character", 'playerA', buyInShop, (w) => w.freshShopPurchase('ash'), false),
+  rule("an outsider can't buy a thing for a character", 'outsider', buyInShop, (w) => w.freshShopPurchase('wren'), false),
+  rule("the GM can buy a thing for a player's character", 'gm', buyInShop, (w) => w.freshShopPurchase('ash'), true),
   // A town's shop (#2257): its stock, its prices, a make's eye, what it buys and an item more are the GM's to set.
   ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => {
     const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };

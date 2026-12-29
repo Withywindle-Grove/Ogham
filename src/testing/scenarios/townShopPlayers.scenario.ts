@@ -7,11 +7,12 @@ import { addShopItem, commonShop, loadOpenShop, loadTownShop, merchantShop, setS
 import type { TownPlaceRef } from '../../modules/expedition/town.ts';
 import { CURRENCY } from '../townPriceCases.ts';
 import { arrive, atTheHeron, heron, moveOn } from './heron.ts';
+import { endTrip, go, leaveWithout } from './inTown.ts';
 import type { Row } from './sceneBuilder.ts';
 import { leaksIn, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { CELLAR, everyRead, eye, SMITHY, TOWN, type Market } from './stiltMarket.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000100_town_2257_prices_and_stock.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2257-prices-and-stock.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000480_town_2259_buy.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2257-prices-and-stock.test.ts' });
 
 const RULE = 'Tolls on the stilts make every price a fifth higher.';
 const STALL: TownPlaceRef = { key: commonShop('general'), name: 'General goods', group: 'shop' };
@@ -65,15 +66,15 @@ async function atTheSmithy(ctx: ScenarioContext): Promise<Shops> {
   const at = { campaignId: h.campaign.id, townId: market.id };
   return { h, market, hut, marl: { ...at, shop: merchantShop('marl') }, stall: { ...at, shop: commonShop('general') } };
 }
-const openShop = (ctx: ScenarioContext, who: Who, m: Shops, key = SMITHY.key, group = 1, asPlayer?: Who): Promise<OpenShop | null> =>
+const openShop = (ctx: ScenarioContext, who: Who, m: Shops, key = SMITHY.key, buyer = who === 'playerB' ? m.h.ash : m.h.wren, asPlayer?: Who): Promise<OpenShop | null> =>
   ctx.read(who, async (db) => {
-    const read = await loadOpenShop(db, { campaignId: m.h.campaign.id, group, key }, asPlayer ? ctx.who(asPlayer).userId : undefined);
+    const read = await loadOpenShop(db, { campaignId: m.h.campaign.id, who: buyer.id, key }, asPlayer ? ctx.who(asPlayer).userId : undefined);
     if (!read) throw new Error(`The shop could not be read (${ctx.side})`);
     return read.shop;
   });
 /** The players' read just as it is sent: what is in it counts, not only what the app takes from it. */
 const sent = (ctx: ScenarioContext, who: Who, m: Shops, key = SMITHY.key): Promise<string> =>
-  ctx.read(who, async (db) => readText((await db.rpc('town_shop_for_players', { campaign: m.h.campaign.id, group_no: 1, entry_key: key })).data));
+  ctx.read(who, async (db) => readText((await db.rpc('town_shop_for_players', { campaign: m.h.campaign.id, who: (who === 'playerB' ? m.h.ash : m.h.wren).id, entry_key: key })).data));
 const make = (ctx: ScenarioContext, m: Shops, trade: string, id: string, shown = true) => ctx.as('gm', showShopMake, { ...m.marl, trade, make: id, shown });
 
 export const scenarios: Scenario[] = [
@@ -135,10 +136,10 @@ export const scenarios: Scenario[] = [
       const told = await openShop(ctx, 'playerA', m);
       expect(told?.name, ctx.side).toBe(SMITHY.name);
       expect(await openShop(ctx, 'playerB', m), `the other player (${ctx.side})`).toEqual(told);
-      expect(await openShop(ctx, 'gm', m, SMITHY.key, 1, 'playerA'), `the GM's view as a player (${ctx.side})`).toEqual(told);
+      expect(await openShop(ctx, 'gm', m, SMITHY.key, m.h.wren, 'playerA'), `the GM's view as a player (${ctx.side})`).toEqual(told);
       expect(await openShop(ctx, 'outsider', m), `an outsider (${ctx.side})`).toBeNull();
-      expect(await openShop(ctx, 'playerA', m, SMITHY.key, 1, 'playerB'), `a player who asks as another (${ctx.side})`).toBeNull();
-      expect(await openShop(ctx, 'playerA', m, SMITHY.key, 2), `another group (${ctx.side})`).toBeNull();
+      expect(await openShop(ctx, 'playerA', m, SMITHY.key, m.h.ash, 'playerB'), `a player who asks as another (${ctx.side})`).toBeNull();
+      expect(await openShop(ctx, 'playerA', m, SMITHY.key, m.h.ash), `for another player's character (${ctx.side})`).toBeNull();
       // The whole shop stays the GM's.
       expect(await ctx.read('playerA', async (db) => (await loadTownShop(db, m.marl))!.shop), ctx.side).toBeNull();
 
@@ -151,8 +152,21 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: 'one who stays in the town while the party is away still reads its open shops, and the one who left reads none, though both have the same group number',
+    mirrors: mirrors('public.town_shop_for_players'),
+    async run(ctx) {
+      const m = await atTheSmithy(ctx);
+      await endTrip(ctx, m);
+      await eye(ctx, m, SMITHY, true);
+      await go(ctx, 'playerB', m, [m.h.ash], SMITHY);
+      await leaveWithout(ctx, m, m.h.ash, m.hut);
+      expect((await openShop(ctx, 'playerB', m, STALL.key))?.name, `the one who stays (${ctx.side})`).toBe(STALL.name);
+      expect(await openShop(ctx, 'playerA', m, STALL.key), `the one who left (${ctx.side})`).toBeNull();
+    },
+  },
+  {
     says: "an unidentified thing in a common shop is there by its face alone: not its name, not its id, not its place in the list; and a thing the GM added stands among the others (L6)",
-    mirrors: mirrors('public.town_shop_for_players and private.town_items'),
+    mirrors: mirrors('public.town_shop_for_players'),
     async run(ctx) {
       const m = await atTheSmithy(ctx);
       await ctx.as('gm', addShopItem, { ...m.stall, trade: 'goods', make: '', add: { made: { name: 'Eel hook', category: 'gear', details: { madeValue: { bit: 3 }, description: 'Bent twice.' } } } });

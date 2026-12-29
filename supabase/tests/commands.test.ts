@@ -936,6 +936,20 @@ beforeAll(async () => {
       must(await world.admin.from('expeditions').update({ ended_at: 0 }).eq('id', trip).select('id'));
       return { campaignId, wren: caller, ash: other };
     },
+    async freshShopPurchase(buyer) {
+      // #2259: the party in a town of a pack whose setting has one general shop with a feather in it.
+      const { caller: wren, other: ash } = await this.freshCaller();
+      const { campaignId } = wren;
+      const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The feather stall', kind: 'homebrew' }).select('id').single()).id as string;
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
+      const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+      const rules = { currency: [{ key: 'heron', valueInBase: 1 }], settlement: { services: [{ id: 'general', name: 'General goods', kind: 'buy' }] } };
+      must(await world.admin.from('library_entries').insert([entry('rulesSet', 'rules', rules), entry('item', 'feather', { category: 'gear', value: { heron: 0 }, availability: { chance: 'always' } }), entry('location', 'market', {})]).select('id'));
+      const market = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', pack_id: packId, pack_entry_id: 'market', safety: 'safe' }).select('id').single()).id as string;
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+      must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: market }).select('id'));
+      return { buyer: { wren, ash }[buyer], key: 'service:general', trade: 'goods', make: '', ref: 'feather', count: 1, price: { heron: 0 } };
+    },
     async freshSceneVote(over) {
       // #1660: written as a call would leave it, with its time already over when asked, so no case waits.
       const { caller } = await this.freshCaller();

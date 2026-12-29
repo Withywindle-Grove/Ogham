@@ -406,6 +406,7 @@ function itemPack(count: number) {
         {
           id: 'canary-rules',
           name: 'Canary rules',
+          currency: [{ key: 'heron', name: 'Heron', valueInBase: 1 }],
           // "trinket" is a plain category: an item in it is masked only by what the item itself says.
           itemCategories: [
             ...indexes.map((i) => ({ id: itemWords(i).category, name: 'Grey rods', singular: 'Grey rod', unidentified: true })),
@@ -861,8 +862,8 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   // The merchant of the later secrets' town (#2257); of no town until it is made.
   town: () => sceneRun.shopTown || '00000000-0000-0000-0000-000000000000',
   shop: () => 'shop:cn-forge',
-  // That merchant's stall, as the party's group reads it.
-  group_no: () => 1,
+  // That merchant's stall, as the reader's own character reads it (#2259).
+  who: (reader) => (reader.id === world.playerB.id ? world.ashId : world.wrenId),
   entry_key: () => 'place:cn-stall',
 };
 /** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
