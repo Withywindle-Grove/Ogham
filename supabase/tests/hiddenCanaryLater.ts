@@ -11,6 +11,7 @@
 // And 86 to 91 (#2247): of that place, an open paragraph and an open rule, which its character's player alone reads, a
 // shut paragraph, group and rule beside them, and an open special line.
 // And 95 (#2259): an unidentified thing that Wren buys at that merchant's.
+// And 97 and 98 (#2266): a stored place and a money changer that the pack keeps for the GM, beside one that is open.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -41,6 +42,7 @@ import { moveInTown } from '../../src/modules/expedition/townWhere.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { loadMoneyChanger } from '../../src/modules/requests/moneyChanger.ts';
 import { buyInShop } from '../../src/modules/requests/townShopBuy.ts';
 import { addShopItem, loadOpenShop, merchantShop, showShopMake } from '../../src/modules/requests/townShops.ts';
 import type { Db } from '../../src/core/supabase.ts';
@@ -50,6 +52,8 @@ import { must } from './world.ts';
 
 const mark = (n: number) => `Q7Z${String(n).padStart(4, '0')}`;
 const idMark = (n: number) => mark(n).toLowerCase();
+/** The key of the money changer that the pack keeps for the GM (#2266). */
+export const KEPT_CHANGER = `service:cn-${idMark(98)}`;
 /** A secret's mark where only a number can stand. */
 export const numberMark = (n: number) => 990_000_000 + n;
 /** A place's own encounter check, marked in how often it falls due. */
@@ -118,6 +122,9 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   84: { what: "an item the GM wrote into that make (#2257)", told: [], gm: 'table town_shop_marks, column value' },
   85: { what: 'the place of a town, named to nobody, that the GM moved Ash to (#2245)', told: ['B'], tells: 'table character_settlements, column spot', gm: 'table character_settlements, column spot' },
   95: { what: "what a thing is that a character bought by its face, in a shop of that town (#2259)", told: [], gm: 'table library_entries, column data' },
+  // The money changer of that town (#2266).
+  97: { what: 'a place to store coins that the pack keeps for the GM (#2266)', told: [], gm: 'table library_entry_secrets, column data' },
+  98: { what: 'a money changer that the pack keeps for the GM, beside one that players open (#2266)', told: [], gm: 'table library_entry_secrets, column data' },
   // What Ash's player reads there, and Wren's never does (#2247).
   86: { what: "an open paragraph of the place where Ash alone is (#2247)", told: ['B'], tells: 'function scene_now_for_players, part town', by: [...TOWN_PART, ...TOWN_LISTS], gm: 'table place_row_shows, column words' },
   87: { what: "a shut paragraph beside it, with its row's id (#2247)", told: [], gm: 'table library_entries, column data' },
@@ -351,6 +358,19 @@ function laterPack(updated: boolean) {
         { id: 'cn-gate', from: 'cn-mere', to: 'cn-hall', type: 'path', toSquare: { x: 0, y: 0 }, travel: travel('Gate') },
         { id: `cn-guess-${idMark(52)}`, from: 'cn-hall', to: 'cn-store', type: 'secret', hidden: true, travel: travel('Behind a panel') },
       ],
+      // The setting's money changer, and one more, with a place to store coins, that the pack keeps for the GM (#2266).
+      ...(updated
+        ? {
+            rulesSets: [
+              { id: 'cn-rules', name: 'Market rules', betweenAdventures: { coinChanging: true }, settlement: { services: [{ id: 'cn-scales', name: 'The scales', kind: 'change' }] } },
+              {
+                id: 'cn-rules-kept', name: 'More market rules', extends: 'cn-rules', gmOnly: ['settlement', 'downtime'],
+                settlement: { services: [{ id: `cn-${idMark(98)}`, name: `The ${mark(98)} scales`, kind: 'change' }] },
+                downtime: { storedPlaces: [{ name: `The ${mark(97)} vault`, kind: 'bank' }] },
+              },
+            ],
+          }
+        : {}),
       // The merchant of a stall in the market (#2257).
       ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }, { itemId: 'cn-glass', inStock: true, price: { heron: 0 } }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(83)}` }] }] }, { id: 'cn-cask', name: 'The cask', locationId: `cn-${idMark(85)}`, services: [{ id: 'cn-dregs', name: `Dregs of ${mark(91)}`, note: `It tastes of ${mark(91)}.`, price: { heron: 1 }, special: true }] }] } : {}),
     }),
@@ -459,6 +479,9 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   if (!glass?.price) throw new Error('The stall has no Dull glass with a price.');
   const sale = await did(world.playerA, buyInShop, { buyer: { id: world.wrenId, campaignId, ownerUserId: world.playerA.id }, key: 'place:cn-stall', trade: 'cn-tools', make: glass.make, ref: glass.ref, count: 1, price: glass.price });
   expect(sale.bought, 'Dull glass is bought').toBe(true);
+  // The open money changer answers that player, so the sweep asks beside a full answer; the kept one does not (#2266).
+  const changer = async (key: string) => (await loadMoneyChanger(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key }))?.changer?.name ?? null;
+  expect([await changer('service:cn-scales'), await changer(KEPT_CHANGER)], 'the money changers').toEqual(['The scales', null]);
   await sweepHere('the market, each on their own');
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.end', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });
 

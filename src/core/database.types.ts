@@ -8853,6 +8853,19 @@ export type Database = {
           way: string
         }[]
       }
+      money_changer_for_gm: {
+        Args: { campaign: string; entry_key: string; town: string }
+        Returns: Json
+      }
+      money_changer_for_players: {
+        Args: {
+          as_player?: string
+          campaign: string
+          entry_key: string
+          who: string
+        }
+        Returns: Json
+      }
       town_shop_for_gm: {
         Args: { campaign: string; shop: string; town: string }
         Returns: Json
@@ -10034,6 +10047,18 @@ export type Database = {
           ref: string
           seen_price: Json
           trade: string
+        }
+        Returns: string
+      }
+      change_coins_in_town: {
+        Args: {
+          actor: string
+          campaign: string
+          coin: string
+          entry_key: string
+          how_many: number
+          into_coin: string
+          seen: Json
         }
         Returns: string
       }

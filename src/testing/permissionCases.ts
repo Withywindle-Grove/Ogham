@@ -56,6 +56,7 @@ import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { giveRumour } from '../modules/library/rumours.ts';
 import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
+import { changeCoins, setChangeFee, type CoinsToChange } from '../modules/requests/moneyChanger.ts';
 import { buyInShop, type Purchase } from '../modules/requests/townShopBuy.ts';
 import { addShopItem, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShopRef } from '../modules/requests/townShops.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
@@ -282,6 +283,8 @@ export interface CaseWorld {
   freshInTown(): Promise<{ campaignId: string; wren: CharacterRef; ash: CharacterRef }>;
   /** A town like it with a general shop (#2259), and its feather, which costs nothing, for Wren or for Ash to buy. */
   freshShopPurchase(buyer: 'wren' | 'ash'): Promise<Purchase>;
+  /** A town like it with a money changer (#2266), and ten bits of Wren's or Ash's to change into a heron. */
+  freshCoinChange(of: 'wren' | 'ash'): Promise<{ town: TownShopRef; change: CoinsToChange }>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -1946,6 +1949,14 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't buy a thing for another player's character", 'playerA', buyInShop, (w) => w.freshShopPurchase('ash'), false),
   rule("an outsider can't buy a thing for a character", 'outsider', buyInShop, (w) => w.freshShopPurchase('wren'), false),
   rule("the GM can buy a thing for a player's character", 'gm', buyInShop, (w) => w.freshShopPurchase('ash'), true),
+  // A change of coins in a town (#2266): as a purchase; its fee is the GM's to set.
+  rule("a player can change their own character's coins", 'playerA', changeCoins, async (w) => (await w.freshCoinChange('wren')).change, true),
+  rule("a player can't change the coins of another player's character", 'playerA', changeCoins, async (w) => (await w.freshCoinChange('ash')).change, false),
+  rule("an outsider can't change a character's coins", 'outsider', changeCoins, async (w) => (await w.freshCoinChange('wren')).change, false),
+  rule("the GM can change the coins of a player's character", 'gm', changeCoins, async (w) => (await w.freshCoinChange('ash')).change, true),
+  rule('the GM can set the fee of a money changer', 'gm', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), true),
+  rule("a player can't set the fee of a money changer", 'playerA', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), false),
+  rule("an outsider can't set the fee of a money changer", 'outsider', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), false),
   // A town's shop (#2257): its stock, its prices, a make's eye, what it buys and an item more are the GM's to set.
   ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => {
     const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };

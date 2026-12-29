@@ -23,6 +23,7 @@ import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, rea
 import { addedNotes, markThatStands, playerAdds, putAwayUpTo, takeBackAnswer, takenBack } from './fakeDb/addedNotes.ts';
 import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
 import { timerRpcs } from './fakeDb/timers.ts';
+import { moneyChangers } from './fakeDb/moneyChanger.ts';
 import { townShops } from './fakeDb/townShops.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
@@ -2734,6 +2735,11 @@ export function createFakeDb(): FakeWorld {
     const unkept = isPlainObject(args.sight) ? doorsOfLevels.keepSight(level, Number(args.party_group), args.sight, tag) : null;
     return unkept ? { data: null, error: unkept } : copy(row);
   };
+  /** private.group_read_as, for one of the reader's own characters in play. */
+  const readerWith = (campaign: unknown, who: unknown, asPlayer: unknown): string | undefined => {
+    const reader = readerAs(campaign, asPlayer);
+    return isMemberOf(campaign) && activeIn(campaign).some((a) => a.id === who && (a.owner_type ?? 'user') === 'user' && a.owner_user_id === reader) ? reader : undefined;
+  };
   // A town's shops: prices, stock and what the GM sets there (#2257): src/testing/fakeDb/townShops.ts.
   const shops = townShops<Tag>(tables, {
     newId: () => newId('town-shop-mark'),
@@ -2755,16 +2761,33 @@ export function createFakeDb(): FakeWorld {
       const named = whole.identified !== false && !startsUnidentified(whole, unidentifiedCategories(tables, campaign)) && said(visiblePart(whole).name) !== '';
       return named ? null : said(whole.appearsAs) || singularOf(campaign, faceCategory(said(whole.category)));
     },
-    readerOf: (campaign, who, asPlayer) => {
-      const reader = readerAs(campaign, asPlayer);
-      return isMemberOf(campaign) && activeIn(campaign).some((a) => a.id === who && (a.owner_type ?? 'user') === 'user' && a.owner_user_id === reader) ? reader : undefined;
-    },
+    readerOf: readerWith,
     whereOf: inTowns.whereOf,
     namesTo: inTowns.namesTo,
     secretCondition: (campaign, id) => !!secretConditionIn(campaign, id),
     plainText,
     entryNow: fakeLocationNow,
     chain: fakeChain,
+    changerOf: (town, key) => changers.changerOf(town, key),
+  });
+  // The money changer there (#2266): src/testing/fakeDb/moneyChanger.ts.
+  const changers: ReturnType<typeof moneyChangers<Tag>> = moneyChangers<Tag>(tables, {
+    me,
+    isGm: isGmOf,
+    isMember: isMemberOf,
+    repeated,
+    readerOf: readerWith,
+    whereOf: inTowns.whereOf,
+    namesTo: inTowns.namesTo,
+    servicesOf: names.servicesOf,
+    coinChanging: names.coinChanging,
+    worthsOf: shops.worthsOf,
+    untagged: (tag) => {
+      const action = coinAction(tag, 'shop.changeCoins');
+      return 'refusal' in action ? action.refusal : null;
+    },
+    purseOf: (campaign, actor) => purseOf(campaign, actor, null),
+    writePurse: (purse, coins, tag, reason) => writePurse(purse, coins, tag, reason),
   });
   // A purchase there (#2259): src/testing/fakeDb/payment.ts.
   const buying = buyRpc<Tag>(tables, {
@@ -3848,6 +3871,7 @@ export function createFakeDb(): FakeWorld {
     }),
     // A town's shops: src/testing/fakeDb/townShops.ts and payment.ts.
     ...shops.rpcs,
+    ...changers.rpcs,
     buy_in_town_shop: buying,
     // Dies (#1828, KM2 #1870): src/testing/fakeDb/characterDies.ts.
     character_dies: (args, tag) => death.dies(args, tag),

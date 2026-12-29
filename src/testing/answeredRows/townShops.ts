@@ -1,5 +1,6 @@
 // What the GM sets in a town's shop, with the row each command answers (#2257; answeredRows.ts). Every name is invented
 // (hard rule 2).
+import { changeCoins, setChangeFee, type CoinsToChange } from '../../modules/requests/moneyChanger.ts';
 import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
 import { addShopItem, commonShop, setShopBuying, setShopPrice, setShopStock, showShopMake, merchantShop, type TownShopRef } from '../../modules/requests/townShops.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
@@ -26,6 +27,18 @@ function inTown(w: RowWorld): Purchase {
   t.library_entries.find((e) => e.id === 'entry-rope')!.data = { id: 'rope', name: 'rope', category: 'gear', value: { heron: 0 }, availability: { chance: 'always' } };
   return { buyer: { id: w.wrenId, campaignId, ownerUserId: w.player.id }, key: commonShop('general'), trade: 'goods', make: '', ref: 'rope', count: 2, price: { heron: 0 } };
 }
+/** The setting has a money changer too (#2266). */
+const changer = (w: RowWorld) =>
+  Object.assign(w.fake.tables.library_entries.find((e) => e.id === 'entry-rules')!.data as object, {
+    currency: [{ key: 'heron', valueInBase: 10 }, { key: 'bit', valueInBase: 1 }], betweenAdventures: { coinChanging: true }, settlement: { services: [{ id: 'scales', name: 'The scales', kind: 'change' }] },
+  });
+/** The party stands in that town, and Wren has ten bits. */
+function coinsToChange(w: RowWorld): CoinsToChange {
+  const { buyer } = inTown(w);
+  changer(w);
+  w.fake.tables.purses.push({ id: 'purse-wren', campaign_id: w.campaignId, actor_id: w.wrenId, location_id: null, coins: { bit: 10 }, version: 1 });
+  return { who: buyer, key: commonShop('scales'), from: 'bit', count: 10, into: 'heron', seen: { fee: {}, get: { heron: 1 } } };
+}
 const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
 
 export const TOWN_SHOP_ROW_CASES: RowCase[] = [
@@ -35,4 +48,10 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('the GM sets the share a shop pays', setShopBuying, 'gm', (w) => ({ ...town(w), set: { share: 40 } }), { table: 'town_shop_marks' }),
   rowCase('the GM adds an item to a shop', addShopItem, 'gm', (w) => ({ ...town(w), trade: 'blades', make: 'plain', add: { itemId: 'rope' } }), { table: 'town_shop_marks' }),
   rowCase('a player buys a thing in the general shop', buyInShop, 'player', inTown, { table: 'inventory_lines' }),
+  rowCase('the GM sets the fee of the money changer', setChangeFee, 'gm', (w) => {
+    const at = town(w, commonShop('scales'));
+    changer(w);
+    return { ...at, fee: 3 };
+  }, { table: 'town_shop_marks' }),
+  rowCase('a player changes coins', changeCoins, 'player', coinsToChange, { table: 'purses' }),
 ];

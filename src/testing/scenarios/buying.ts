@@ -116,7 +116,7 @@ export const undoBuy = async (ctx: ScenarioContext, who: Who, m: Buying, line: s
   return refusal(ctx.undo(who, { campaignId, eventId: await newestLine(ctx, { campaignId, table, id: line }, 'shop.buy') }));
 };
 /** The sentences of a person's log, the newest first, with every level. */
-export const sentences = (ctx: ScenarioContext, who: Who, m: Buying): Promise<string[]> =>
+export const sentences = (ctx: ScenarioContext, who: Who, m: Market): Promise<string[]> =>
   ctx.read(who, async (db, user) => {
     const [log, names] = await Promise.all([loadLog(db, m.h.campaign.id, { verbose: true }), loadLogNames(db, m.h.campaign.id, user.id)]);
     const registry = createAppRegistry();

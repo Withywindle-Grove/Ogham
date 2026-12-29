@@ -198,8 +198,8 @@ const wrote = (_input: unknown, id: string | null) => (id ? { table: 'town_shop_
 /** What a line's change left: undefined when the line holds no value. */
 const leftBy: (entry: Parameters<LogSentence>[0]) => unknown = (entry) => entry.main.after?.value;
 
-type Asked = { what: 'stock' | 'price' | 'shown' | 'buys' | 'share'; value: Json; trade?: string; make?: string; item?: string };
-async function setIn(db: Db, input: TownShopRef, { what, value, ...where }: Asked): Promise<CommandResult<string | null>> {
+type Asked = { what: 'stock' | 'price' | 'shown' | 'buys' | 'share' | 'fee'; value: Json; trade?: string; make?: string; item?: string };
+export async function setInTownShop(db: Db, input: TownShopRef, { what, value, ...where }: Asked): Promise<CommandResult<string | null>> {
   const { data, error } = await db.rpc('set_in_town_shop', { campaign: input.campaignId, town: input.townId, shop: input.shop, what, value, ...where });
   return error ? fromError(error) : ok(markOf(data));
 }
@@ -221,7 +221,7 @@ export const setShopStock = defineCommand({
   target,
   allowed: gmOnly,
   wrote,
-  run: (db, _user, input: TownShopRowRef & { inStock: boolean | null }) => setIn(db, input, { what: 'stock', value: input.inStock, ...rowIn(input) }),
+  run: (db, _user, input: TownShopRowRef & { inStock: boolean | null }) => setInTownShop(db, input, { what: 'stock', value: input.inStock, ...rowIn(input) }),
 });
 
 /** The GM's own price for one row, in whole coins of the setting; null clears it. */
@@ -233,7 +233,7 @@ export const setShopPrice = defineCommand({
   target,
   allowed: gmOnly,
   wrote,
-  run: (db, _user, input: TownShopRowRef & { price: Coins | null }) => setIn(db, input, { what: 'price', value: input.price, ...rowIn(input) }),
+  run: (db, _user, input: TownShopRowRef & { price: Coins | null }) => setInTownShop(db, input, { what: 'price', value: input.price, ...rowIn(input) }),
 });
 
 /** A make's eye: open, players at the counter read the make and its things; closed, they never learn of it. */
@@ -245,7 +245,7 @@ export const showShopMake = defineCommand({
   target,
   allowed: gmOnly,
   wrote,
-  run: (db, _user, input: TownShopRef & { trade: string; make: string; shown: boolean }) => setIn(db, input, { what: 'shown', value: input.shown, trade: input.trade, make: input.make }),
+  run: (db, _user, input: TownShopRef & { trade: string; make: string; shown: boolean }) => setInTownShop(db, input, { what: 'shown', value: input.shown, trade: input.trade, make: input.make }),
 });
 
 /** What a shop does with used items: the switch, or the share of the price it pays (whole percent; null clears it). */
@@ -262,7 +262,7 @@ export const setShopBuying = defineCommand({
   target,
   allowed: gmOnly,
   wrote,
-  run: (db, _user, input: TownShopRef & { set: ShopBuying }) => setIn(db, input, 'buys' in input.set ? { what: 'buys', value: input.set.buys } : { what: 'share', value: input.set.share }),
+  run: (db, _user, input: TownShopRef & { set: ShopBuying }) => setInTownShop(db, input, 'buys' in input.set ? { what: 'buys', value: input.set.buys } : { what: 'share', value: input.set.share }),
 });
 
 /** An item more in a trade, in stock from now on: one of the campaign's by its id, or one the GM writes (makeItem.ts). */
