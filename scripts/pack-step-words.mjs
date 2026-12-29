@@ -2,11 +2,12 @@
 // `choice` and `optionalRule` on an entry of a GM reference panel (on a rules set or at the top level), or on one `lead`
 // block inside such an entry's text. What the app can't use is noted: a `step` that is no creation step, an
 // `optionalRule` that names nothing, a `choice` with no `step` or that is no method of the option, a mark in a panel that
-// is the GM's alone, and a page on the methods that leaves one of them out. Notes only: the exit code stays as it was.
+// is the GM's alone, and a page on the methods, or on the alignments (`who`, #2500), that leaves one of them out. Notes only: the exit code stays as it was.
 //
 // Used by scripts/pack-format.mjs; tested in scripts/pack-step-words.test.mjs with invented packs.
 import { specParts } from '../src/modules/library/optionGate.ts';
 import { panelOpenToPlayers } from '../src/modules/library/packFile.ts';
+import { alignmentNames } from './pack-creation.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -38,8 +39,12 @@ export function stepWordNotes(file, steps) {
   const options = new Map(listOf(file.options).map((o) => [o.id, listOf(o.choices).map((c) => c.id)]));
   // An option of another pack this one needs can't be looked up here.
   const alone = !(isObject(file.meta) && Array.isArray(file.meta.requires) && file.meta.requires.length > 0);
+  const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const alignments = [...alignmentNames(file)];
   const told = new Set();
+  const toldAlignments = [];
   let page = false;
+  let chapter = false;
 
   const ruleNotes = (at, value) => {
     const named = Array.isArray(value) ? value : [value];
@@ -58,6 +63,16 @@ export function stepWordNotes(file, steps) {
     }
     if (!steps.includes(piece.step)) return notes.push(`${at}: step ${JSON.stringify(piece.step)} isn't a creation step (${steps.join(', ')}); the words show on none.`);
     if (!open) notes.push(`${at}: is marked for the step "${piece.step}", but its panel is the GM's alone, so it never shows there.`);
+    if (piece.step === 'who') {
+      if (piece.choice !== undefined && !(isText(piece.choice) && (alignments.length === 0 || alignments.some((name) => same(name, piece.choice))))) {
+        if (alone) notes.push(`${at}: choice ${JSON.stringify(piece.choice)} isn't one of the setting's alignments (${alignments.join(', ')}); the words never show.`);
+        return;
+      }
+      if (!open) return;
+      chapter = true;
+      if (piece.choice !== undefined) toldAlignments.push(piece.choice);
+      return;
+    }
     if (piece.step !== 'method') return;
     if (piece.choice !== undefined && !methods.includes(piece.choice)) {
       if (alone) notes.push(`${at}: choice ${JSON.stringify(piece.choice)} isn't a method a player may pick (the choices a "creation-method" option lists in methods); the words never show.`);
@@ -83,5 +98,9 @@ export function stepWordNotes(file, steps) {
     });
   }
   if (page && alone) for (const method of methods.filter((m) => !told.has(m))) notes.push(`step "method": the page says nothing of the method "${method}"; its tile shows the app's own lines alone.`);
+  if (chapter && alone) {
+    if (toldAlignments.length === 0) notes.push('step "who": no words are marked with an alignment (choice), so none of the marked words show.');
+    else for (const name of alignments.filter((a) => !toldAlignments.some((t) => same(t, a)))) notes.push(`step "who": the chapter says nothing of the alignment "${name}"; its tile opens the alignmentNotes alone.`);
+  }
   return notes;
 }

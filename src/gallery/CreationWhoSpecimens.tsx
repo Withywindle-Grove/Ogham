@@ -14,6 +14,7 @@ import { SPECIMEN_ENTRY } from './specimenEntry.ts';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { HelpMeChoose } from '../ui/parts.tsx';
 import { RulesTile, RulesTiles } from '../ui/RulesTile.tsx';
+import { StepWords } from '../ui/StepWords.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
 
@@ -145,10 +146,27 @@ export function CreationWhoSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <RulesTiles label="Rules">
           {WAY_RULES.map((name) => (
             <RulesTile key={name} name={name}>
-              <p className="book-paragraph">The table picks one way, and all its marshers are made by it.</p>
+              <StepWords text={{ blocks: [{ kind: 'p', text: 'The table picks one way, and all its marshers are made by it.' }] }} />
             </RulesTile>
           ))}
         </RulesTiles>
+      </Specimen>
+      <Specimen name="The alignments in the book's words (#2500; std-40): the chapter's heading in red and its opening words, three tiles to pick with a name and Pick alone, one picked, one with a long name; under them one rules tile, the full width">
+        <CreationLeave onLeave={() => {}}>
+          <PickGroup title="Leaning" book three>
+            <div className="pick-group__words">
+              <StepWords text={{ blocks: [{ kind: 'p', text: 'Everybody in the fens leans [[mark:i|one]] of three ways when the lights go out.' }] }} />
+            </div>
+            {['Lantern', 'Reed', 'Keeper of the drowned abbey'].map((name) => (
+              <PickRow key={name} name={name} tile picked={name === 'Reed'} onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
+            ))}
+            <RulesTiles label="Rules on leanings">
+              <RulesTile name="Telling your leaning">
+                <StepWords text={{ blocks: [{ kind: 'lead', lead: 'To the GM.', text: 'A leaning is told to the GM alone.' }] }} />
+              </RulesTile>
+            </RulesTiles>
+          </PickGroup>
+        </CreationLeave>
       </Specimen>
       <Specimen name="Help me choose, open (#526, P5): one plain paragraph, the full width, ending with 'or ask your GM'">
         <HelpMeChoose

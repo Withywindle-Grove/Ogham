@@ -8,6 +8,11 @@
   list-style: none;
 }
 
+/* Over the score tiles (#2500). */
+.creation-step__content > .rules-tiles:first-child {
+  margin-block-end: var(--space-4);
+}
+
 /* As far from the tiles to pick over it as they are from each other. */
 .creation-step__content > .pick-rows + .rules-tiles {
   margin-block-start: var(--space-1);
@@ -17,6 +22,11 @@
   .rules-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* A step's one rule takes the whole width (#2500). */
+.rules-tiles > :only-child {
+  grid-column: 1 / -1;
 }
 
 .rules-tiles > li {

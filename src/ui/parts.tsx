@@ -1811,7 +1811,7 @@ export function DamagePad({
 
 /** One line of guidance at the top of a guided step (the named exception to "no explanations on screen"). */
 export function GuidedInstruction({ children }: { children: ReactNode }) {
-  return <p className="guided-instruction">{typeof children === 'string' ? plainLinks(children) : children}</p>;
+  return <p className="guided-instruction">{typeof children === 'string' ? <StyledWords>{children}</StyledWords> : children}</p>;
 }
 
 /** "Step 3 of 8" of a set-up's step; `spoken`: for a screen reader alone (character creation, #2402). */
@@ -1829,7 +1829,7 @@ export function HelpWords({ help, blurbs }: { help: string | null; blurbs: { nam
       {help ? (
         help.split(/\n\s*\n/).map((paragraph, n) => (
           <p key={n} className="help-choose__text">
-            {plainLinks(paragraph)}
+            <StyledWords>{paragraph}</StyledWords>
           </p>
         ))
       ) : blurbs.length === 0 ? null : (
@@ -1837,7 +1837,7 @@ export function HelpWords({ help, blurbs }: { help: string | null; blurbs: { nam
           {blurbs.map((c) => (
             <li key={c.name} className="help-choose__choice">
               <span className="help-choose__name">{c.name}</span>
-              <span className="help-choose__blurb">{plainLinks(c.blurb)}</span>
+              <span className="help-choose__blurb"><StyledWords>{c.blurb}</StyledWords></span>
             </li>
           ))}
         </ul>

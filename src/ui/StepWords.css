@@ -1,0 +1,10 @@
+/* The book's words on a creation step (StepWords.tsx; #2500): no box of their own; a lead is bold, in ink. Tokens only. */
+.step-words {
+  display: contents;
+}
+
+.step-words .book-label {
+  margin-inline-end: 0;
+  color: inherit;
+  font-weight: var(--weight-bold);
+}

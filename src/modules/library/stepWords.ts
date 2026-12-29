@@ -1,7 +1,7 @@
 // The book's own words on a step of character creation (#2492; 07, "The words of a creation step"). Three marks a pack
 // writes on a rule it already carries, so that no words stand in it twice:
 //   `step`          the creation step the words stand on;
-//   `choice`        the choice of that step they belong to (a method's id);
+//   `choice`        the choice of that step they belong to (a method's id, an alignment's name);
 //   `optionalRule`  the optional rule, or rules, they are the text of: a step shows them only while every one is on. It is
 //                   not `option`, which takes the entry itself away: the GM reads the rule while it is off.
 // They stand on an entry of a GM reference panel, or on one `lead` block inside a longer text (a class's ability): then
@@ -24,6 +24,9 @@ export interface StepSection extends ChapterSection {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
+/** A choice is an id, or a name as the setting writes it (an alignment's): capitals and the space round it do not count. */
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /** Whether every optional rule a piece names is on. One that names none it can read, or one the campaign lacks, is off. */
 function rulesOn(piece: Record<string, unknown>, choices: Choices): boolean {
   if (piece.optionalRule === undefined) return true;
@@ -32,7 +35,7 @@ function rulesOn(piece: Record<string, unknown>, choices: Choices): boolean {
 }
 
 /** A lead as a name: its words, without the stop that ends it in the text. */
-const leadName = (lead: unknown) => plainTrimmed(lead).replace(/[.:]$/, '');
+export const leadName = (lead: unknown) => plainTrimmed(lead).replace(/[.:]$/, '');
 
 /** Where a piece stands: its key, its pack, and the name of what holds it, for words with no heading of their own. */
 export interface PieceAt {
@@ -89,9 +92,18 @@ export interface StepPage {
  * page, never two mixed: the pack that has the choices (`packId`), else the first whose words name one of them.
  */
 export function stepPage(sections: readonly StepSection[], choices: readonly string[], packId?: string): StepPage | null {
-  const from = [packId, ...sections.map((s) => s.packId)].find((id) => sections.some((s) => s.packId === id && s.choice !== undefined && choices.includes(s.choice)));
+  const of = (choice: string) => (s: StepSection) => s.choice !== undefined && same(s.choice, choice);
+  const from = [packId, ...sections.map((s) => s.packId)].find((id) => sections.some((s) => s.packId === id && choices.some((c) => of(c)(s))));
   const own = sections.filter((s) => s.packId === from);
   if (own.length === 0) return null;
   const free = own.filter((s) => s.choice === undefined);
-  return { intro: free[0] ?? null, of: (choice) => own.filter((s) => s.choice === choice), rules: free.slice(1) };
+  return { intro: free[0] ?? null, of: (choice) => own.filter(of(choice)), rules: free.slice(1) };
 }
+
+/** The book's rules on a step with no choices (Adjust scores): one pack's, `packId`'s (the pack whose rule it is), else the top one's. */
+export function stepRules(sections: readonly StepSection[], packId = sections.at(-1)?.packId): StepSection[] {
+  return sections.filter((s) => s.packId === packId);
+}
+
+/** The pack whose rules set says this, as the packs stack: the last one in force. */
+export const packSaying = (setting: Pick<CampaignSetting, 'rulesSetsByPack'>, key: string): string | undefined => setting.rulesSetsByPack?.findLast((s) => !s.optionOff && s.rules[key] !== undefined)?.packId;

@@ -167,11 +167,11 @@ body:has(.creation-step__bar--app) .top-row {
 }
 
 /* The book's own words on the step (#2492): in ink, at the reading size, the column's width. */
-.creation-step__intro > * {
+.creation-step__intro > :where(.step-words) > * {
   margin-block: 0;
 }
 
-.creation-step__intro > * + * {
+.creation-step__intro > :where(.step-words) > * + * {
   margin-block-start: var(--space-2);
 }
 

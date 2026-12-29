@@ -29,13 +29,15 @@ import { MenuItem } from './MoreMenu.tsx';
 import { blurbsOf, ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, HelpWords, OptionRow, SkeletonRows, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { useRefusal } from './refusal.tsx';
-import { plainLinks } from '../modules/library/linkMarks.ts';
+import { plainLinks, textRuns } from '../modules/library/linkMarks.ts';
 import { nameFromWords } from '../modules/library/namesakes.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
 import type { TableOf } from '../modules/expedition/placeRules.ts';
 import { BookBlocks, BookWords, type BookLinks } from './BookBlocks.tsx';
+import { InStyle, StyledWords } from './BookMarks.tsx';
 import { BookTable } from './BookTable.tsx';
 import { RuleText } from './RuleText.tsx';
+import { StepWords } from './StepWords.tsx';
 import { SectionHeading } from './SectionHeading.tsx';
 import { SmallName } from './SmallName.tsx';
 import { entryHasMore, type EntryContent } from './entryHasMore.ts';
@@ -774,6 +776,7 @@ export function PickRow({
   note,
   words,
   tableOf,
+  tile = false,
 }: {
   name: string;
   blurb?: string;
@@ -782,6 +785,11 @@ export function PickRow({
    * stand under them at the tile's foot, below a thin line. The tile holds all there is, so it has no ⓘ and opens nothing.
    */
   words?: RuleTextBlocks;
+  /**
+   * The **tile to pick** (std-40; #2500: an alignment): the name opens the book's whole text, with no ⓘ, and says to a screen
+   * reader that it opens; Pick picks and opens nothing.
+   */
+  tile?: boolean;
   /** The tables those words name by id (`tablesOf`). */
   tableOf?: TableOf;
   /**
@@ -837,11 +845,11 @@ export function PickRow({
   const linesId = useId();
   const lines = (
     <>
-      {blurb && <span className="pick-row__blurb">{plainLinks(blurb)}</span>}
+      {blurb && <span className="pick-row__blurb"><StyledWords>{blurb}</StyledWords></span>}
       {fit && fit.length > 0 && <FitLine parts={fit} />}
       {note && (
         <span className="pick-row__note">
-          <strong>Note:</strong> {plainLinks(note)}
+          <strong>Note:</strong> <StyledWords>{note}</StyledWords>
         </span>
       )}
       {source && <span className="pick-row__source">{source}</span>}
@@ -871,13 +879,13 @@ export function PickRow({
           type="button"
           className="pick-row__body"
           onClick={open}
-          {...(onOpen ? {} : { tabIndex: -1, 'aria-hidden': true })}
+          {...(onOpen ? (tile ? { 'aria-haspopup': 'dialog' as const } : {}) : { tabIndex: -1, 'aria-hidden': true })}
           {...(creation && hasLines && onOpen ? { 'aria-describedby': linesId } : {})}
         >
           <span className="pick-row__name">
             {/* ⓘ, right after the name, marks one that opens its entry (cw-11); a row with no entry has none. */}
             {name}
-            {onOpen && <Icon name="info" size={20} />}
+            {onOpen && !tile && <Icon name="info" size={20} />}
           </span>
           {!creation && lines}
         </button>
@@ -906,7 +914,7 @@ export function PickRow({
           <div className="pick-row__top">{head}</div>
           {words && (
             <div className="pick-row__words">
-              <BookBlocks text={words} {...(tableOf ? { tableOf } : {})} />
+              <StepWords text={words} tableOf={tableOf} />
             </div>
           )}
           {hasLines && (
@@ -925,8 +933,15 @@ export function PickRow({
 
 /** Words with each "3-in-6" in them kept on one line: a browser may break a line at its hyphens (PR 2201's review). */
 export function WholeOdds({ text }: { text: string }) {
-  const parts = plainLinks(text).split(/(\d+-in-\d+)/);
-  return <>{parts.map((part, i) => (i % 2 === 1 ? <span key={i} className="book-line__odds">{part}</span> : part))}</>;
+  return (
+    <>
+      {textRuns(text).map((run, n) => (
+        <InStyle key={n} style={run.style}>
+          {run.text.split(/(\d+-in-\d+)/).map((part, i) => (i % 2 === 1 ? <span key={i} className="book-line__odds">{part}</span> : part))}
+        </InStyle>
+      ))}
+    </>
+  );
 }
 
 /** One heading of an entry (ct-2): its words, bullet lines "name — effect", or chips that open another entry. */
@@ -994,7 +1009,7 @@ export function BookBody({ tagline, lead, description, headings, onChip, tableOf
       )}
       {description?.map((paragraph, n) => (
         <p key={n} className="book-paragraph">
-          {typeof paragraph === 'string' ? plainLinks(paragraph) : paragraph}
+          {typeof paragraph === 'string' ? <StyledWords>{paragraph}</StyledWords> : paragraph}
         </p>
       ))}
       {lines.map((h) => (
@@ -1007,14 +1022,14 @@ export function BookBody({ tagline, lead, description, headings, onChip, tableOf
           {h.content && (
             <div className={h.lineClass ? `book-line book-line--part ${h.lineClass}` : 'book-line book-line--part'}>
               <span className="book-label">{h.label}</span>
-              {h.text && plainLinks(h.text)}
+              {h.text && <StyledWords>{h.text}</StyledWords>}
               {h.content}
             </div>
           )}
           {h.lines &&
             h.bullets?.map((b, n) => (
               <p key={n} className="book-line book-line--sub">
-                <span className="book-label">{b.name}</span> {plainLinks(b.effect)}
+                <span className="book-label">{b.name}</span> <StyledWords>{b.effect}</StyledWords>
               </p>
             ))}
           {h.after && <div className="entry-panel__after">{h.after}</div>}
@@ -1023,13 +1038,13 @@ export function BookBody({ tagline, lead, description, headings, onChip, tableOf
       {lists.map((h) => (
         <Fragment key={h.label}>
           <h3 className="book-subhead">{h.label}</h3>
-          {h.text && <p className="book-paragraph">{plainLinks(h.text)}</p>}
+          {h.text && <p className="book-paragraph"><StyledWords>{h.text}</StyledWords></p>}
           {h.bullets && h.bullets.length > 0 && (
             <ul className="book-list">
               {h.bullets.map((b, n) => (
                 <li key={n}>
                   <b>{leadIn(b.name)}</b>
-                  {b.effect ? ` ${plainLinks(b.effect)}` : ''}
+                  {b.effect && <> <StyledWords>{b.effect}</StyledWords></>}
                   {b.after}
                 </li>
               ))}
@@ -1271,10 +1286,10 @@ export function EntryPanel({
           <p className="entry-panel__lead">{closed.note}</p>
         </div>
       )}
-      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{plainLinks(lead)}</p> : lead && <RuleText text={lead} tableOf={tableOf} />}
+      {typeof lead === 'string' ? lead && <p className="entry-panel__lead"><StyledWords>{lead}</StyledWords></p> : lead && <RuleText text={lead} tableOf={tableOf} />}
       {description?.map((paragraph, n) => (
         <p key={n} className="entry-panel__lead entry-panel__description">
-          {typeof paragraph === 'string' ? plainLinks(paragraph) : paragraph}
+          {typeof paragraph === 'string' ? <StyledWords>{paragraph}</StyledWords> : paragraph}
         </p>
       ))}
       {!entryHasMore({ lead, description, headings, list, part: extra }) && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
@@ -1284,7 +1299,7 @@ export function EntryPanel({
             <div key={h.label} className={h.beside ? 'entry-panel__row entry-panel__row--beside' : 'entry-panel__row'}>
               <dt>{h.label}</dt>
               <dd>
-                {h.warn && h.text ? <WarningLine>{plainLinks(h.text)}</WarningLine> : h.text && plainLinks(h.text)}
+                {h.warn && h.text ? <WarningLine>{plainLinks(h.text)}</WarningLine> : h.text && <StyledWords>{h.text}</StyledWords>}
                 {h.content}
                 {h.after && <div className="entry-panel__after">{h.after}</div>}
                 {h.bullets && h.bullets.length > 0 && (
@@ -1292,7 +1307,7 @@ export function EntryPanel({
                     {h.bullets.map((b, n) => (
                       <li key={n}>
                         <b>{b.name}</b>
-                        {b.effect ? ` — ${plainLinks(b.effect)}` : ''}
+                        {b.effect && <> — <StyledWords>{b.effect}</StyledWords></>}
                         {b.after}
                       </li>
                     ))}
@@ -1753,10 +1768,10 @@ export function PickGroupHead({ id, title, meta, info }: { id?: string; title: s
 }
 
 /** A group of pick rows: its heading and count (never colour alone: the ✓ plus the words), then its rows. */
-export function PickGroup({ title, meta, info, three = false, children }: { title: string; meta?: string; /** An ⓘ after the title (#1133 R4-57). */ info?: ReactNode; /** Three rows in all: three columns on a tablet (106-3). */ three?: boolean; children: ReactNode }) {
+export function PickGroup({ title, meta, info, three = false, book = false, children }: { /** The heading is the book's own (#2500): red, as a pop-up's title. */ book?: boolean; title: string; meta?: string; /** An ⓘ after the title (#1133 R4-57). */ info?: ReactNode; /** Three rows in all: three columns on a tablet (106-3). */ three?: boolean; children: ReactNode }) {
   const id = useId();
   return (
-    <div className={`pick-group pick-rows${three ? ' pick-rows--three' : ''}`} role="group" aria-labelledby={id}>
+    <div className={`pick-group pick-rows${three ? ' pick-rows--three' : ''}${book ? ' pick-group--book' : ''}`} role="group" aria-labelledby={id}>
       <PickGroupHead id={id} title={title} meta={meta} info={info} />
       {children}
     </div>

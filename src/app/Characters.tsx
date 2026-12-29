@@ -120,7 +120,12 @@ import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef, idsOfRef, resolveReplaced } from '../modules/library/stack.ts';
-import { plainLinks } from '../modules/library/linkMarks.ts';
+import { tablesOf } from '../modules/expedition/placeRules.ts';
+import { packSaying, stepPage, stepWords } from '../modules/library/stepWords.ts';
+import { StepRules } from './StepRules.tsx';
+import { StepWords } from '../ui/StepWords.tsx';
+import { StyledWords } from '../ui/BookMarks.tsx';
+import { choiceWords, sectionWords } from './sectionWords.ts';
 
 /** The spells step's name (cs-2): Magic for glamours, runes and knacks, else the pack's, else "First spells". */
 const spellsTitle = (rulesSets: readonly Record<string, unknown>[], plan: FirstSpellsPlan | null) => spellsStepTitle(plan, guideTitle(rulesSets, 'spells', STEP_TITLES.spells));
@@ -2120,8 +2125,25 @@ function CreateCharacterSteps({
       lead: row.note ?? (row.name && row.name !== row.text ? row.text : undefined),
       headings: row.alignment ? [{ label: alignmentField?.label ?? 'Alignment', text: row.alignment }] : [],
     });
-    // An alignment's entry, for its pop-up and its row's ⓘ (cef-9).
-    const alignmentEntryOf = (name: string) => (alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, name) : null);
+    // The book's own chapter on alignment, where the pack marks its words for this step (#2500): its heading and opening line,
+    // what it says of each alignment behind the alignment's tile, and its other rules as tiles. No marks: null, and the
+    // group as before.
+    const page = alignments.length > 0 ? stepPage(stepWords(setting, 'who'), alignments.map((a) => a.name), packSaying(setting, 'alignmentNotes')) : null;
+    const general = page?.intro ? '' : alignmentLine(setting.rulesSets);
+    // A chapter with a rule beside the alignments says itself who may know one: every free block of it is on the page (07).
+    const ownerOnly = alignmentVisibility(setting.rulesSets) === 'owner' && !page?.rules.length;
+    /** What the chapter says of one alignment, for its pop-up. */
+    const wordsOfAlignment = (name: string) => {
+      const text = choiceWords(page?.of(name) ?? [], name);
+      return text && <StepWords text={text} tableOf={tablesOf(setting.all, page?.of(name)[0]?.packId)} />;
+    };
+    // An alignment's entry, for its pop-up and its row's ⓘ (cef-9): with a chapter, the book's words on it.
+    const alignmentEntryOf = (name: string) => {
+      const entry = alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, name) : null;
+      const part = wordsOfAlignment(name);
+      // The opening line stands on the page: the pop-up does not repeat it.
+      return entry && page ? { ...entry, headings: [], ...(part ? { lead: undefined, part } : {}) } : entry;
+    };
     const rowEntry = (asSheet: boolean) => {
       const field = tableRowOpen ? fromTables.find((f) => f.key === tableRowOpen.key) : undefined;
       const row = field && tableRowOpen ? field.table.rows[tableRowOpen.at] : undefined;
@@ -2289,7 +2311,11 @@ function CreateCharacterSteps({
                     ? `${rollWords(field.table)}, then tap the row.`
                     : `${rollWords(field.table)}, or choose.`}
               </RollRow>
-              {help && <p className="creation-group__line">{plainLinks(help)}</p>}
+              {help && (
+                <p className="creation-group__line">
+                  <StyledWords>{help}</StyledWords>
+                </p>
+              )}
               {isLong(field.table) ? (
                 // A long table (a d100) keeps its one row and the table sheet (its rows under tens headings; the row is the tap).
                 <DetailRow label={field.label} value={value} roll={rollWords(field.table)} onOpen={() => setTableOpen(field.key)} />
@@ -2334,10 +2360,18 @@ function CreateCharacterSteps({
           );
         })()}
         {alignments.length > 0 && alignmentField && (
-          <PickGroup title={alignmentField.label} three={offered.rows.filter((row) => !row.closed && !row.special).length === 3}>
-            {(alignmentLine(setting.rulesSets) || alignmentVisibility(setting.rulesSets) === 'owner') && (
+          <PickGroup title={page?.intro?.title || alignmentField.label} book={!!page} three={offered.rows.filter((row) => !row.closed && !row.special).length === 3}>
+            {page?.intro && (
+              <div className="pick-group__words">
+                <StepWords text={sectionWords(page.intro)} tableOf={tablesOf(setting.all, page.intro.packId)} />
+              </div>
+            )}
+            {(general || ownerOnly) && (
               <p className="creation-group__line">
-                <span>{alignmentLine(setting.rulesSets)}</span> {alignmentVisibility(setting.rulesSets) === 'owner' && <span>Only you and your GM see it.</span>}
+                <span>
+                  <StyledWords>{general}</StyledWords>
+                </span>{' '}
+                {ownerOnly && <span>Only you and your GM see it.</span>}
               </p>
             )}
             {offered.line && <p className="creation-group__line">{offered.line}</p>}
@@ -2356,7 +2390,8 @@ function CreateCharacterSteps({
                   <PickRow
                     key={row.name}
                     name={row.name}
-                    blurb={row.blurb}
+                    // With the book's words the tile holds the name and Pick; a tap on the name opens them (std-40, #2500).
+                    {...(page ? { tile: true } : { blurb: row.blurb })}
                     {...(row.special || asked ? { fit: [{ text: SPECIAL_NOTE, warn: true }] } : {})}
                     {...(row.closed && !asked ? { fit: [{ text: `Not open to ${klassWord}`, warn: true }], closed: true } : {})}
                     picked={picked}
@@ -2373,6 +2408,7 @@ function CreateCharacterSteps({
                   <ApprovalFold count={gm.length} more={free.length > 0} holdsPick={gm.some((row) => fieldInputs[alignmentKey] === row.name)}>
                     {gm.map(alignmentRow)}
                   </ApprovalFold>
+                  <StepRules setting={setting} rules={page?.rules ?? []} />
                 </>
               );
             })()}
@@ -2382,6 +2418,8 @@ function CreateCharacterSteps({
           <EntryPanel
             name={alignmentClosed}
             headings={[]}
+            // The book's words on it stand under the reason: a closed alignment is still read (#2500).
+            extra={wordsOfAlignment(alignmentClosed)}
             closed={{
               why: `Not open to ${klassWord}`,
               note: `${alignmentClosedReason(klassWord, alignmentClosed)} ${ASK_GM_NOTE}`,
@@ -2406,6 +2444,7 @@ function CreateCharacterSteps({
               meta={opened.meta}
               lead={opened.lead}
               headings={opened.headings}
+              extra={wordsOfAlignment(opened.name)}
               picked={fieldInputs[alignmentKey] === opened.name}
               onPick={() => {
                 setField(alignmentKey, fieldInputs[alignmentKey] === opened.name ? '' : opened.name);

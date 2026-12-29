@@ -93,7 +93,7 @@ import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { keepAppUpdated } from '../app/appUpdates.ts';
 import { EVENT_HEADER } from '../core/eventTags.ts';
 import { settingStripProcedure, stripProcedure } from './harnessStrip.ts';
-import { METHOD_PANEL } from './stepWordsPack.ts';
+import { ADJUST_PANEL, LEANING_PANEL, METHOD_PANEL } from './stepWordsPack.ts';
 
 const world = createFakeDb();
 const gm = world.addPerson('priya@lantern.example', 'Priya');
@@ -2156,9 +2156,9 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   const bookWords = new URLSearchParams(window.location.search).get('bookwords');
   if (bookWords) {
     const fen = world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === 'rulesSet')!;
-    const long: Record<string, string> = { 'Two Ways to Begin': 'The Two Ways in Which a Marsher of the Drowned Causeway May Begin', 'For and Against': 'For and Against, as the Lampkeepers of the Nine Drowned Bells Have Argued It', 'Kindred and Calling Apart': 'Kindred and Calling Apart, with Unforeseeablecircumstances' };
-    const panel = bookWords === 'long' ? { ...METHOD_PANEL, entries: METHOD_PANEL.entries.map((e) => ({ ...e, heading: long[e.heading] ?? e.heading })) } : METHOD_PANEL;
-    fen.data = { ...(fen.data as Record<string, unknown>), gmReference: [...((fen.data as { gmReference?: unknown[] }).gmReference ?? []), panel] };
+    const long: Record<string, string> = { 'Two Ways to Begin': 'The Two Ways in Which a Marsher of the Drowned Causeway May Begin', 'For and Against': 'For and Against, as the Lampkeepers of the Nine Drowned Bells Have Argued It', 'Kindred and Calling Apart': 'Kindred and Calling Apart, with Unforeseeablecircumstances', 'Trade One Score for Another': 'Trade One Score for Another, as the Lampkeepers of the Nine Drowned Bells Allow It', 'Living by Your Leaning': 'Living by Your Leaning in Unforeseeablecircumstances of the Drowned Causeway' };
+    const named = (panel: { entries: { heading: string }[] }) => ({ ...panel, entries: panel.entries.map((e) => ({ ...e, heading: long[e.heading] ?? e.heading })) });
+    fen.data = { ...(fen.data as Record<string, unknown>), gmReference: [...((fen.data as { gmReference?: unknown[] }).gmReference ?? []), ...[METHOD_PANEL, ADJUST_PANEL, LEANING_PANEL].map((p) => (bookWords === 'long' ? named(p) : p))] };
     const link = world.tables.campaign_packs.find((l) => l.id === 'campaign-pack-full')!;
     if (bookWords === 'long') link.option_choices = { ...(link.option_choices as Record<string, string>), 'fen-two-bands': 'on', 'fen-omens': 'on' };
   }

@@ -28,6 +28,7 @@ import {
   canRaise,
   classFit,
   classHeadings,
+  keptByClass,
   keptLine,
   methodHint,
   methodLeavesOut,
@@ -68,11 +69,11 @@ import { AdjustTile, ApprovalFold, BookTable, CreationStep, EntryPanel, PickRow,
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { groupChoice, settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { stepPage, stepWords, type StepSection } from '../modules/library/stepWords.ts';
-import { BookBlocks } from '../ui/BookBlocks.tsx';
-import { RulesTile, RulesTiles } from '../ui/RulesTile.tsx';
-import { sectionWords } from './sectionWords.ts';
-import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
+import { packSaying, stepPage, stepRules, stepWords, type StepSection } from '../modules/library/stepWords.ts';
+import { StepRules } from './StepRules.tsx';
+import { StepWords } from '../ui/StepWords.tsx';
+import { StyledWords } from '../ui/BookMarks.tsx';
+import { choiceWords, sectionWords } from './sectionWords.ts';
 import { patronWordsOf, patronsWordOf } from '../modules/library/magicTabFields.ts';
 import { aOrAn, offeredPatronApproval, patronClosedEntry, patronClosedPickLine, patronEntry, patronFitTo, patronNotOpen, patronRowLine, patronsFor } from '../modules/characters/patrons.ts';
 import { useCreationSplit } from './useWide.ts';
@@ -548,10 +549,7 @@ export function GuidedCreation({
     // says of each method on the method's tile, and its other rules behind a tap. No marks: null, and the step as before.
     const page = stepPage(stepWords(setting, 'method'), picks.map((m) => m.id), groupChoice(setting, 'creation-method')?.packId);
     /** A method's words as one text: each further block under its small heading; the first one's is the method's name. */
-    const wordsOf = (m: CreationMethod): RuleTextBlocks | undefined => {
-      const blocks = (page?.of(m.id) ?? []).flatMap((s) => [...(s.title.toLowerCase() === m.name.trim().toLowerCase() ? [] : [{ kind: 'h' as const, text: s.title }]), ...sectionWords(s).blocks]);
-      return blocks.length > 0 ? { blocks } : undefined;
-    };
+    const wordsOf = (m: CreationMethod) => choiceWords(page?.of(m.id) ?? [], m.name);
     // A method's entry (its row's ⓘ reads the same, cef-9): what it means, always one line.
     const methodHeadings = (m: CreationMethod) => [{ label: 'What it means', text: typeof optionData(m.id).notes === 'string' ? String(optionData(m.id).notes) : blurbOf(optionData(m.id)) || `${stepsWith(m)} steps.` }];
     return withTip(
@@ -560,7 +558,7 @@ export function GuidedCreation({
         title={page?.intro?.title || stepTitle(setting.rulesSets, 'method', STEP_TITLES.method)}
         counter={counter}
         why={guide.why}
-        intro={page?.intro ? <BookBlocks text={sectionWords(page.intro)} tableOf={tableOf(page.intro)} /> : undefined}
+        intro={page?.intro ? <StepWords text={sectionWords(page.intro)} tableOf={tableOf(page.intro)} /> : undefined}
         help={guide.help}
         helpChoices={picks.map((m) => ({ name: m.name, blurb: blurbOf(optionData(m.id)) }))}
         onBack={onBack}
@@ -607,15 +605,7 @@ export function GuidedCreation({
             );
           })}
         </div>
-        {page && page.rules.length > 0 && (
-          <RulesTiles label="Rules">
-            {page.rules.map((rule) => (
-              <RulesTile key={rule.key} name={rule.title}>
-                <BookBlocks text={sectionWords(rule)} tableOf={tableOf(rule)} />
-              </RulesTile>
-            ))}
-          </RulesTiles>
-        )}
+        <StepRules setting={setting} rules={page?.rules ?? []} />
       </CreationStep>
     );
   }
@@ -1171,7 +1161,13 @@ export function GuidedCreation({
   const answer = (why: string) => refuse(why);
   // Option C (ct-3): only the tradeable scores have tiles; a line names the ones kept as rolled.
   const tradeable = tradeableScores(adjust, keys, klass, label);
-  const keptAsRolled = keptLine(tradeable.kept, fullName);
+  // The book's rule in a tile that opens, where the pack marks its words for this step (#2500), of the pack whose rule it
+  // is. It says what the app's line, the line on scores no class trades and the help's note said; the score that this
+  // class alone keeps is still named. No marks: the step as before.
+  const bookRules = stepRules(stepWords(setting, 'adjust'), packSaying(setting, 'abilityAdjustment'));
+  const said = bookRules.length > 0;
+  const keptAsRolled = keptLine(said ? keptByClass(adjust, tradeable.kept, klass) : tradeable.kept, fullName);
+  const xpBands = primeXpBands(setting.rulesSets, klass, scores);
   // The lead names the prime(s) and the rule in one breath (final draft 1, P8; two primes: the pack's line, P10).
   const lead = adjustLead(adjust, klass, setting.rulesSets, fullName);
   // The rule's own note moves behind Help me choose, with its source.
@@ -1187,14 +1183,16 @@ export function GuidedCreation({
       counter={counter}
       wide
       why={
-        <>
-          <b>{lead.bold}</b>
-          {lead.rest}
-        </>
+        said ? null : (
+          <>
+            <b>{lead.bold}</b>
+            {lead.rest}
+          </>
+        )
       }
-      help={ruleNote ?? guide.help}
+      help={said ? null : (ruleNote ?? guide.help)}
       // The prime experience table inside Help me choose (R3-7), the character's band marked; the pack's prose stays the lead.
-      helpExtra={<PrimeXpTable bands={primeXpBands(setting.rulesSets, klass, scores)} prime={primesOf(klass).length === 1 ? fullName(primesOf(klass)[0]!) : undefined} />}
+      helpExtra={xpBands && <PrimeXpTable bands={xpBands} prime={primesOf(klass).length === 1 ? fullName(primesOf(klass)[0]!) : undefined} />}
       onBack={back(() => {
         // Back to Class resets every trade (cr-11), with Undo.
         if (trades.length > 0) {
@@ -1210,7 +1208,8 @@ export function GuidedCreation({
       stop={!!problem}
       onNext={() => (problem ? refuse(problem) : finish(trades))}
     >
-      {keptAsRolled && <p className="creation-group__line">{keptAsRolled}, so it isn’t shown here</p>}
+      <StepRules setting={setting} rules={bookRules} />
+      {keptAsRolled && <p className="creation-group__line">{keptAsRolled}</p>}
       <ScoreTiles>
         {keys
           .filter((key) => tradeable.lowerable.includes(key) || tradeable.raisable.includes(key))
@@ -1227,7 +1226,7 @@ export function GuidedCreation({
             // a −, "now" only for a tile with none.
             // A prime shows its experience instead (Design / Francis, 2026-11-07); its modifier only when the class's
             // experience doesn't say.
-            const line = (prime ? primeXpLine(klass, key, setting.rulesSets, scores) : '') || thresholdLine(setting.rulesSets, key, now, prime ? 'up' : lowers && !atFloor ? 'down' : 'none');
+            const line = (prime ? primeXpLine(klass, key, setting.rulesSets, scores) : '') || thresholdLine(setting.rulesSets, key, now, prime ? 'up' : lowers && !atFloor ? 'down' : 'none', adjust.floor);
             const words = adjustTileWords(line, atFloor ? (now < adjust.floor ? 'under' : 'at') : null, adjust.floor);
             return (
               <AdjustTile
@@ -1348,9 +1347,9 @@ function tradesFrom(choice: GuidedChoice, rule: { lowerBy: number; raiseBy: numb
 function AbilityExplained({ name, description, note, value, words, capped, onClose }: { name: string; description: string; note: string; value: number | null; words: string; capped?: CappedScore; onClose: () => void }) {
   return (
     <Dialog label={name} onClose={onClose}>
-      {description && <p className="reading">{description}</p>}
+      {description && <p className="reading"><StyledWords>{description}</StyledWords></p>}
       {value !== null && <p className="reading">{words ? `At ${value}: ${words}.` : `At ${value}, nothing changes in play.`}</p>}
-      {note && <p className="reading ability-explained__note">{note}</p>}
+      {note && <p className="reading ability-explained__note"><StyledWords>{note}</StyledWords></p>}
       {!description && !note && <p className="reading">Your setting says nothing more about {name}.</p>}
       {/* A score the kindred's change took past the setting's range (cl-7; 63-C2): the one line, on the info edge. */}
       {capped && (

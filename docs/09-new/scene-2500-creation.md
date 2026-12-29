@@ -1,0 +1,6 @@
+- 2026-12-29 — [ui] Adjust scores and the alignments hold the book's words behind rules tiles and tiles to pick (Francis: "approved", on the drawings; #2500) — std-40; the step keeps its title, and a tile to pick has its name and Pick, no ⓘ.
+- 2026-12-29 — [packs] The mark `step` takes `adjust`, and on `who` a `choice` is an alignment's name (#2500, Claude's) — Adjust scores is no step a pack orders or requires, so the name is for this mark only; alignments have no ids.
+- 2026-12-29 — [ui] "Only you and your GM see it." goes when the chapter on alignment has a rule beside the alignments (#2500, Claude's reading) — the app can't tell which rule is the one on telling it, so 07 asks a pack to mark the whole chapter; who may read an alignment does not change.
+- 2026-12-29 — [ui] The pop-up of an alignment closed to the class holds the book's words under the reason (#2500, Claude's) — every marked word is somewhere a player can read it.
+- 2026-12-29 — [ui] Adjust scores names no threshold under the rule's floor (#2500) — no trade can reach it.
+- 2026-12-29 — [ui] A lead in the book's words on a creation step is bold, in ink, on the first step too (#2500) — as the approved pictures draw it; it was the book label's red.

@@ -1,8 +1,8 @@
 // The words of a creation step (stepWords.ts; #2492; 07, "The words of a creation step"). Invented content only.
 import { describe, expect, it } from 'vitest';
-import { METHOD_PANEL } from '../../testing/stepWordsPack.ts';
+import { ADJUST_PANEL, LEANING_PANEL, METHOD_PANEL } from '../../testing/stepWordsPack.ts';
 import type { CampaignSetting } from './settingInPlay.ts';
-import { markedWords, stepPage, stepWords, type StepSection } from './stepWords.ts';
+import { markedWords, packSaying, stepPage, stepRules, stepWords, type StepSection } from './stepWords.ts';
 
 type ChosenEntry = CampaignSetting['all'][number];
 const rules = (gmReference: unknown[], packId = 'fen') => ({ id: `${packId}-rules`, packId, kind: 'rulesSet', packEntryId: 'rules', name: 'Rules', data: { id: 'rules', gmReference } }) as unknown as ChosenEntry;
@@ -54,6 +54,29 @@ describe('the words of a creation step', () => {
     expect(stepPage(two, METHODS, 'fen')?.rules.every((r) => r.packId === 'fen')).toBe(true);
     expect(stepPage(stepWords(setting([top({ id: 'a', title: 'A', entries: [entry('Free')] })]), 'method'), METHODS)).toBeNull();
     expect(stepPage([], METHODS)).toBeNull();
+  });
+
+  // Purpose (#2500): the alignments' words are found by the alignment's name, however its capitals stand, on a whole
+  // entry and on a lead block; the free words are the opening and the rules.
+  it("gives each alignment its own words by its name", () => {
+    const who = stepPage(stepWords(setting([rules([LEANING_PANEL])]), 'who'), ['Lantern', 'Reed', 'Mire'])!;
+    expect(who.intro?.title).toBe('Leaning');
+    expect(['Lantern', 'Reed', 'Mire'].map((name) => names(who.of(name)))).toEqual([['Lanternwise'], ['Reedwise'], ['Mire']]);
+    expect(names(who.rules)).toEqual(['Telling Your Leaning', 'Living by Your Leaning']);
+    expect(who.of('Tide')).toEqual([]);
+  });
+
+  // Purpose (#2500): a step with no choices shows one pack's rules: the pack whose rule is in force, else the top one's.
+  it('keeps the rules of a step with no choices to one pack', () => {
+    const two = stepWords(setting([rules([ADJUST_PANEL]), rules([{ ...ADJUST_PANEL, entries: [{ heading: 'Reed trade', text: 'x', step: 'adjust' }] }], 'reed')]), 'adjust');
+    expect(names(stepRules(two, 'fen'))).toEqual(['Trade One Score for Another']);
+    expect(names(stepRules(two))).toEqual(['Reed trade']);
+    expect(names(stepRules(two, 'mud'))).toEqual([]);
+    expect(stepRules([])).toEqual([]);
+    const set = (packId: string, own: Record<string, unknown>, optionOff = false) => ({ packId, rules: own, optionOff });
+    const stack = { rulesSetsByPack: [set('fen', { abilityAdjustment: {} }), set('reed', {}), set('mud', { abilityAdjustment: {} }, true)] } as unknown as CampaignSetting;
+    expect(packSaying(stack, 'abilityAdjustment')).toBe('fen');
+    expect(packSaying(stack, 'alignmentNotes')).toBeUndefined();
   });
 
   // Purpose: the mark may stand on one lead block inside a longer text (a class's ability): that paragraph alone is
