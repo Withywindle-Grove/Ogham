@@ -12,44 +12,60 @@
   /* Eight lines of writing. */
   min-block-size: calc(8 * var(--text-20) * var(--line-body));
   inline-size: 100%;
+  /* 16 px round the words: the line's own space over its capitals (0.4 of the letters' size) counts at the top. */
+  padding: calc(var(--space-4) - 0.4em) var(--space-4);
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+  /* The page's color: a tile's fill in light. */
+  background: var(--page);
   font-family: var(--font-book-text);
   font-size: var(--text-20);
   line-height: var(--line-body);
 }
 
-.gm-notes p,
 .gm-notes__state,
 .gm-notes__none {
   margin: 0;
-}
-
-.gm-notes__state,
-.gm-notes__none {
   color: var(--muted);
+  font-size: var(--text-16);
 }
 
 /* The row keeps its height, so nothing moves as "Saving" comes and goes. */
 .gm-notes__state {
   min-block-size: calc(var(--text-16) * var(--line-body));
+  /* In line with Back's arrow, which stands there on a place's page. */
+  padding-inline-start: var(--space-1);
 }
 
-.gm-notes__acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+/* The list is one raised tile: thin lines between its rows, none over the first or under the last (std-15). */
+.gm-notes__list {
+  padding-inline: var(--space-4);
 }
 
-.gm-notes__act {
-  justify-self: start;
+.gm-notes__list .row-list {
+  border-block-start: 0;
 }
 
-/* A first line, two lines of it at most. */
+.gm-notes__list .list-row:last-child {
+  border-block-end: 0;
+}
+
+.gm-notes__list .list-row__title {
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+}
+
+.gm-notes__list .list-row__sub {
+  font-size: var(--text-16);
+}
+
+/* A first line, three lines of it at most. */
 .gm-notes__first {
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
 @media (max-width: 599px) {
