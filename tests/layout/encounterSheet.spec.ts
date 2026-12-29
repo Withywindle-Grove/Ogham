@@ -6,7 +6,7 @@
 //   2. Location: a box each for who is here, picked one or more; Start encounter the one accent; it opens the run: its
 //      four sheets as drawn (97-G14 to 97-G17), and Reaction modifiers (97-G18) over the last, which closes alone.
 //   3. Ad-hoc: under construction.
-//   4. The same width whichever tab is open; off the phone in the middle, on it from the foot and 90 % high at most.
+//   4. The same width whichever tab is open, the wide pop-up's (#2358); off the phone in the middle, on it from the foot and 90 % high at most.
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem; at 1180, 1024,
 //      820, 1440 and 375 px, light and dark.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -21,6 +21,9 @@ const SIZES = [
   { width: 1440, height: 900 },
   { width: 375, height: 812 },
 ] as const;
+
+/** The wide pop-up's width, the app's own (`--popup-width-max`; #2358). */
+const WIDE = 720;
 
 async function openSheet(page: Page) {
   await page.goto('/layout.html?as=gm&placePage=wreck&details=1&session=running&check=table');
@@ -82,7 +85,7 @@ for (const { width, height } of SIZES) {
           expect(Math.round(top.card.bottom)).toBe(height);
           expect(top.card.height).toBeLessThanOrEqual(height * 0.9 + 1);
         } else {
-          expect(Math.round(top.card.width)).toBe(440);
+          expect(Math.round(top.card.width)).toBe(WIDE);
           expect(Math.abs(top.card.left + top.card.right - width)).toBeLessThan(2);
         }
         await shot(width === 375 ? '97-H6-table' : '97-G11-table');
@@ -111,7 +114,7 @@ for (const { width, height } of SIZES) {
         await expect(sheet.getByRole('checkbox', { checked: true })).toHaveCount(2);
         await expect(sheet.locator('.button-primary')).toHaveText(['Start encounter']);
         const card = (await sheet.boundingBox())!;
-        expect(Math.round(card.width)).toBe(width === 375 ? 375 : 440);
+        expect(Math.round(card.width)).toBe(width === 375 ? 375 : WIDE);
         expect(card.height).toBeLessThanOrEqual(height * 0.9 + 1);
         await page.screenshot({ path: `test-results/layout-screens/97-G12-location-${width}-${scheme}.png` });
         await clean(page);

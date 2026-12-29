@@ -225,7 +225,8 @@ describe('Leaving a dungeon', () => {
     await startExpedition(t.gm, t.campaign);
     await open(t.gm, true);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    expect(await screen.findByRole('button', { name: 'Move on' })).toBeTruthy();
+    // At no place, Move on's tile is Set place (#2357).
+    expect(await screen.findByRole('button', { name: 'Set place' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Leave the dungeon' })).toBeNull();
   });
 

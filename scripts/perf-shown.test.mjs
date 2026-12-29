@@ -4,8 +4,7 @@
 //      row's tap to its mark.
 //   2. A mark that still shows on the other screen leaves that device's step not timed, said why, and the device still
 //      goes back to its screen.
-//   3. The GM's step is behind Move on (#1669): folded, one tap on Move on shows it; already unfolded, Move on is not
-//      tapped again (a second tap would fold it), and the step itself is never tapped here.
+//   3. The GM's step is a tile beside Move on (#2357): it is waited for, and neither it nor Move on is tapped here.
 //   4. A timed wait looks at the page every few ms, so a result is timed when it comes and not up to half a second
 //      later (Playwright's waitFor looks only every 500 ms); a look that fails is not an answer; what never comes is null.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,50 +22,21 @@ function stagePage(taps, { early = false } = {}) {
   };
 }
 
-/** A stand-in GM's page with the Move on tile: the step shows in Move on's group only while the tile is unfolded. */
-function stageMoveOn(taps, open) {
-  let unfolded = open;
-  const mark = (shows, tap) => ({
-    count: async () => (shows() ? 1 : 0),
-    waitFor: async () => {
-      if (!shows()) throw new Error('not shown');
-    },
-    click: async () => {
-      if (!shows()) throw new Error('not shown');
-      tap();
-    },
-    first() {
-      return this;
-    },
-    or(other) {
-      return mark(() => shows() || other.shows(), () => undefined);
-    },
-    shows,
-  });
-  const step = mark(() => unfolded, () => taps.push('step'));
-  const folded = mark(() => !unfolded, () => {
-    taps.push('Move on');
-    unfolded = true;
-  });
-  return {
-    getByRole: (role, { name, expanded }) => {
-      if (role === 'group' && name === 'Move on') return { getByRole: () => step };
-      if (role === 'button' && name === 'Move on' && expanded === false) return folded;
-      throw new Error(`Not on the page: ${role} ${String(name)}`);
-    },
-  };
-}
-
-describe('the GM’s step behind Move on (#1669)', () => {
+describe('the GM’s step beside Move on (#2357)', () => {
   // Purpose 3.
-  it('unfolds Move on with one tap when it is folded, and leaves it alone when it is not', async () => {
-    for (const [open, before] of [[false, ['Move on']], [true, []]]) {
-      const taps = [];
-      const step = await openStep(stageMoveOn(taps, open));
-      expect(taps).toEqual(before);
-      await step.click();
-      expect(taps).toEqual([...before, 'step']);
-    }
+  it('waits for the step’s tile in the bottom row, and taps nothing', async () => {
+    const did = [];
+    const step = { waitFor: async () => void did.push('waited'), click: async () => void did.push('step') };
+    const page = {
+      getByRole: (role, { name }) => {
+        if (role === 'group' && name === 'Where to') return { getByRole: () => step };
+        throw new Error(`Not on the page: ${role} ${String(name)}`);
+      },
+    };
+    const found = await openStep(page);
+    expect(did).toEqual(['waited']);
+    await found.click();
+    expect(did).toEqual(['waited', 'step']);
   });
 });
 

@@ -303,7 +303,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // Purpose 3: a notice that can only be put away on the Scene stands in the same list, under "More notices".
+      // Purpose 3: the tab's own notices, which end with their matter, stand in the same list as one row, "More notices".
       test('the banner’s list with "More notices"', async ({ page }) => {
         await openPage(page, 'p1=finish&notices=many');
         await page.getByRole('button', { name: /^Notices, \d+ new$/ }).click();

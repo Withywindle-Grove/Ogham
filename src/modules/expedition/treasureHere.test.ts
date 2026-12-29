@@ -101,14 +101,33 @@ describe('the words (#1672, 97-G27)', () => {
     expect(stackWords(stack('3:thing'), 12)).toBe('2 torches (6)');
   });
 
-  // Purpose (pg-1): the worth is of what is left; part of a lot has none, since the pack prices only the whole.
-  it('says a stack’s worth, and none for part of a lot', () => {
+  // Purpose (pg-1, #2360): the worth of each and of all that is left; a price that does not divide says only what the
+  // whole lot is, or was, worth.
+  it('says a stack’s worth, each and in all, and never a share that does not divide', () => {
     const left = here([send(1, 'wren', [{ key: '1:thing', qty: 5, of: 12 }, { key: '3:thing', qty: 1, of: 12 }])]);
-    expect(stackWorth(stack('1:thing'), COINS)).toBe('24 herons');
-    expect(stackWorth(left.find((s) => s.id === '1:thing')!, COINS)).toBe('14 herons');
-    expect(stackWorth(stack('3:thing'), COINS)).toBe('3 herons');
-    expect(stackWorth(left.find((s) => s.id === '3:thing')!, COINS)).toBeNull();
+    expect(stackWorth(stack('1:thing'), COINS)).toBe('2 herons each, 24 herons in all');
+    expect(stackWorth(left.find((s) => s.id === '1:thing')!, COINS)).toBe('2 herons each, 14 herons in all');
+    expect(stackWorth(stack('3:thing'), COINS)).toBe('3 herons in all');
+    expect(stackWorth(left.find((s) => s.id === '3:thing')!, COINS)).toBe('12 of them were worth 3 herons');
     expect(stackWorth(stack('0:thing'), COINS)).toBeNull();
+  });
+
+  // Purpose (#2360, F38): what each of a lot is worth is the same before and after a part of it went; one thing alone
+  // says its worth and no "each".
+  it('says one worth for each of a lot, however many are left', () => {
+    const beads = [thing(0, 'Reed bead', { qty: 40, worth: { heron: 2000 } }), thing(1, 'Bell', { worth: { heron: 100 } })];
+    const worthAfter = (gone: number) => stackWorth(here(gone ? [send(1, 'wren', [{ key: '0:thing', qty: gone, of: 40 }])] : [], [], beads)[0]!, COINS);
+    expect([0, 30, 39].map(worthAfter)).toEqual(['50 herons each, 2,000 herons in all', '50 herons each, 500 herons in all', '50 herons']);
+    expect(stackWorth(here([], [], beads)[1]!, COINS)).toBe('100 herons');
+  });
+
+  // Purpose (#2360; hard rule 8): a price that divides only in the setting's smaller coins is said in them; one that
+  // does not divide at all is never rounded.
+  it('shares a price out in smaller coins', () => {
+    const worth = COINS.map((c) => ({ ...c, valueInBase: c.key === 'heron' ? 10 : 1 }));
+    const lot = (qty: number, heron: number) => here([], [], [thing(0, 'Pearl', { qty, worth: { heron } })])[0]!;
+    expect(stackWorth(lot(4, 2), worth)).toBe('5 bits each, 2 herons in all');
+    expect(stackWorth(lot(3, 100), worth)).toBe('100 herons in all');
   });
 });
 

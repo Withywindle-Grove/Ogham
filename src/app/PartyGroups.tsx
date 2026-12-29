@@ -726,8 +726,8 @@ export function PartyGroups({
       <BookFaces>
         <ExploringOffer now={{ placeId: null, way: null, expeditionId: null, settlement: null, groupLabel: split ? groupName(n) : null }} />
         <GmScenePage
-          top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
-          bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} party={callerPeople} onRegion={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
+          top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} byDay={strip?.byDay ?? false} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
+          bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} party={callerPeople} onRegion={notNow} accent={false} step={null} onStep={notNow} onMoveOn={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
           marching={marchingOf(n, { callerApart: true })}
           card={
             <>
@@ -903,7 +903,7 @@ export function PartyGroups({
         units={units}
         now={now}
         sun={setting ? sunToday(setting, settings?.calendarStart, now, units) : null}
-        rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all }) })}
+        rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries }) })}
         mapGrids={dungeon?.levels.map((l) => l.level.gridId)}
         lineAbove={errorLine}
       >

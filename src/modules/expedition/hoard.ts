@@ -12,7 +12,7 @@
 //   * A thing is a known item by its id, else a one-off by its words. An entry with both coins and a thing's worth
 //     gives both rows.
 import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
-import { amountWords, type Denomination } from '../inventory/coinWords.ts';
+import { amountWords, inCoins, type Denomination } from '../inventory/coinWords.ts';
 import { idsInFacts, type GmFacts } from './pieceNames.ts';
 import { chunksOf, hoardWordsOf, magicItemOf } from './placeFromPack.ts';
 import { PLACE_TEXT_MAX } from './placePlay.ts';
@@ -249,13 +249,29 @@ export function thingWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty'>): C
 }
 
 /**
- * What is worth telling of a thing row with `left` of its single pieces still there (`thingPieces`): all of it `thingWorth`;
- * a part, each one's worth times what is left. Null with no worth, and when part of a lot, or of a bundle, has gone: what
- * is left is worth can't be known. The GM's alone (pg-1). Pure.
+ * What `n` of `of` like things are worth, where all of them are worth `worth` (#2360): each amount shared out where it
+ * divides, else the whole price shared out in the setting's smaller coins. Null where one's share is no whole number of
+ * them: a price is never rounded (hard rule 8). Pure.
  */
-export function leftWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty' | 'pieces'>, left: number): Coins | null {
-  if (left === thingPieces(row)) return thingWorth(row);
-  return row.valuedAs === 'lot' || row.pieces !== undefined ? null : thingWorth({ ...row, qty: left });
+export function shareOf(worth: Coins, of: number, n: number, coins: readonly Denomination[]): Coins | null {
+  if (n === of) return worth;
+  const amounts = Object.entries(worth);
+  if (amounts.every(([, amount]) => amount % of === 0)) return Object.fromEntries(amounts.map(([key, amount]) => [key, (amount / of) * n]));
+  const valueOf = new Map(coins.map((coin) => [coin.key, coin.valueInBase]));
+  const all = amounts.reduce((sum, [key, amount]) => sum + amount * (valueOf.get(key) ?? NaN), 0);
+  // One's share is written first: what can't be said of one is not said of some.
+  const largest = Math.max(...amounts.map(([key, amount]) => (amount > 0 ? (valueOf.get(key) ?? 0) : 0)));
+  return all % of === 0 && inCoins(coins, all / of, largest) ? inCoins(coins, (all / of) * n, largest) : null;
+}
+
+/**
+ * What is worth telling of a thing row with `left` of its single pieces still there (`thingPieces`): all of it `thingWorth`;
+ * a part, its share (`shareOf`). Null with no worth, and when the price does not divide: what is left is worth can't be
+ * known. The GM's alone (pg-1). Pure.
+ */
+export function leftWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty' | 'pieces'>, left: number, coins: readonly Denomination[]): Coins | null {
+  const all = thingWorth(row);
+  return all && shareOf(all, thingPieces(row), left, coins);
 }
 
 /** How many single pieces a thing row sends (KG-6, P-7): its `pieces`, else its `qty`. Pure. */

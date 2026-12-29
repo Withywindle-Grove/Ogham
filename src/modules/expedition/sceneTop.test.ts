@@ -15,6 +15,7 @@ import {
   departModeOf,
   partOfDayFact,
   partOfDayWords,
+  playersTopFacts,
   showsDowntimeTop,
   showsTownTop,
   TOWN_STEP_LABEL,
@@ -116,6 +117,23 @@ describe('the facts (S4)', () => {
     expect(weatherFact({ kind: 'none' })).toBeNull();
     // A session's roll due over the day's weather (SB6; #1677) reads as due.
     expect(weatherFact({ kind: 'in', again: true, result: 'Drizzle', line: 'Wet.' })).toMatchObject({ value: 'To roll', state: 'due' });
+  });
+
+  // Purpose (#2357; Francis, 28 Dec 2026): a player's top row: outside the weather, with the light beside it while one is
+  // lit; in a dungeon the light alone; outside with no weather to say, a plain Weather stands in its place. With no weather
+  // rules there is no Weather, and with nothing lit nothing stands.
+  it('gives a player the weather outside, and the light in a dungeon or while one is lit', () => {
+    const drizzle = weatherFact({ kind: 'in', result: 'Drizzle' })!;
+    const torch = lightFact({ stepWord: 'turn', groups: [{ group: 1, name: 'Group 1', dark: false, lights: [{ name: 'Ash’s torch', stepsLeft: 4 }] }] })!;
+    const words = (facts: Parameters<typeof playersTopFacts>[0], dungeon: boolean, weatherRules = true) => playersTopFacts(facts, { dungeon, weatherRules }).map((f) => f.value);
+    expect(words([torch, drizzle], false)).toEqual(['Drizzle', 'Ash’s torch']);
+    expect(words([drizzle], false)).toEqual(['Drizzle']);
+    expect(words([drizzle, torch], true)).toEqual(['Ash’s torch']);
+    expect(words([torch], false)).toEqual(['Weather', 'Ash’s torch']);
+    expect(words([], false)).toEqual(['Weather']);
+    expect(words([], true)).toEqual([]);
+    expect(words([torch], false, false)).toEqual(['Ash’s torch']);
+    expect(words([], false, false)).toEqual([]);
   });
 
   // Purpose: the light fact names the light that runs out first and its time; a group in the dark is "No light", dark and with the warning sign.

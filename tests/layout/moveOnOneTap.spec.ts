@@ -1,7 +1,7 @@
 // The GM's move in one tap (sl-9, ticket #910; page 81 of december, frames 81-4 L and 81-4 T, approved 2026-12-09; the
-// list itself is Travel since #1681, travelSheet.spec.ts), in a real browser. What it checks, in plain words:
+// list itself: travelSheet.spec.ts), in a real browser. What it checks, in plain words:
 //   1. On the layout page's list (`?moveOn=gm`), a tap on a plain way opens no second step.
-//   2. 81-4 T: on the GM's Scene with the jetty's ways (`?as=gm&placePage=spot&ways=1`; Move on, then Travel, #1669),
+//   2. 81-4 T: on the GM's Scene with the jetty's ways (`?as=gm&placePage=spot&ways=1`; Move on opens them, #2357),
 //      one tap on a way moves the party: the sheet closes and the toast says where, with Undo; Undo puts the party back. Under "Moved to …", the
 //      way, its time and what follows (SL2b, #1055), the long place name's toast too (`ways=messy`).
 //   3. 81-4 L: a locked way's tap still opens its step and its question (`?moveOn=locked`, the step as encounter loop B
@@ -25,7 +25,7 @@ const box = async (l: Locator) => {
   if (!b) throw new Error('not drawn');
   return b;
 };
-/** The jetty's way to the wreck, as Travel's row reads. */
+/** The jetty's way to the wreck, as its row under Move on reads. */
 const WRECK = /^2\. The wreck – rowing, 10 minutes/;
 
 /** The pop-up at rest: a sheet slides up on a phone, measured once it has stopped. */
@@ -45,12 +45,12 @@ for (const size of SIZES) {
       // Purpose 1 (sl-9, 81-4): a tap on a plain way opens no step.
       test('a plain way has no second step', async ({ page }) => {
         await page.goto('/layout.html?moveOn=gm');
-        const list = page.getByRole('dialog', { name: 'Travel', exact: true });
+        const list = page.getByRole('dialog', { name: 'Move on', exact: true });
         await list.waitFor();
         await settled(list);
         // The layout page moves nothing, so the list stays and no way's pop-up opens.
         await list.getByRole('button', { name: /^4\. The wreck – rowing/ }).click();
-        await expect(page.getByRole('dialog', { name: /^Travel: / })).toHaveCount(0);
+        await expect(page.getByRole('dialog', { name: /^Move on: / })).toHaveCount(0);
         await expect(page.locator('.move-summary')).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Move', exact: true })).toHaveCount(0);
       });
@@ -65,7 +65,7 @@ for (const size of SIZES) {
         // The toasts of the set-up go first, so the picture shows the move's own.
         await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
         await travelOn(page);
-        const list = page.getByRole('dialog', { name: 'Travel', exact: true });
+        const list = page.getByRole('dialog', { name: 'Move on', exact: true });
         await list.getByRole('button', { name: WRECK }).click();
         await expect(list).toHaveCount(0);
         const toast = page.locator('.toast').filter({ hasText: /^Moved to The wreck/ });
@@ -79,7 +79,7 @@ for (const size of SIZES) {
         await toast.getByRole('button', { name: 'Undo' }).click();
         // Back at the jetty: its ways on are offered again.
         await travelOn(page);
-        await expect(page.getByRole('dialog', { name: 'Travel', exact: true }).getByRole('button', { name: WRECK })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Move on', exact: true }).getByRole('button', { name: WRECK })).toBeVisible();
       });
 
       // Purpose 2b (SL2b, #1055; 81-4 T): a move to a place with a long name (59 letters) keeps both of the toast's lines
@@ -91,7 +91,7 @@ for (const size of SIZES) {
         await expect(page.getByText('Opening…')).toHaveCount(0);
         await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
         await travelOn(page);
-        const list = page.getByRole('dialog', { name: 'Travel', exact: true });
+        const list = page.getByRole('dialog', { name: 'Move on', exact: true });
         await list.getByRole('button', { name: /The water stair under the customs house.* – swimming, 2 hours/ }).click();
         await expect(list).toHaveCount(0);
         const toast = page.locator('.toast').filter({ hasText: /^Moved to The water stair under the customs house, by the tarred door/ });
@@ -108,7 +108,7 @@ for (const size of SIZES) {
       // Purpose 3 (elb-6; 81-4 L): a locked way still opens its step first, with "Do they get through?", as built.
       test('a locked way still asks', async ({ page }) => {
         await page.goto('/layout.html?moveOn=locked');
-        const step = page.getByRole('dialog', { name: 'Travel: Move to 7. The strongroom' });
+        const step = page.getByRole('dialog', { name: 'Move on: Move to 7. The strongroom' });
         await step.getByRole('button', { name: 'Yes' }).waitFor();
         await settled(step);
         await page.evaluate(() => document.fonts.ready);
