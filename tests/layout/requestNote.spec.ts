@@ -69,6 +69,13 @@ for (const width of [1180, 375] as const) {
         await expect(who.getByRole('button', { name: 'Tell the party' })).toBeVisible();
         await expect(who.getByRole('heading', { name: 'Who hears it?' })).toHaveCount(0);
         await waitForSettled(page, `request-who-${width}-${scheme}`);
+        // The request's words stand beside the ✕, on the pop-up's first row, as drawn.
+        const [words, close] = [(await who.locator('.hooks-sheet__quote').boundingBox())!, (await who.getByRole('button', { name: 'Close' }).boundingBox())!];
+        expect(words.y).toBeLessThanOrEqual(close.y + close.height / 2);
+        expect(words.x + words.width).toBeLessThanOrEqual(close.x);
+        // Its paragraphs stand 12 px apart, with no margin of the browser's own.
+        const gaps = await who.locator('.hooks-sheet__quote').evaluate((quote) => [...quote.children].slice(1).map((part, i) => Math.round(part.getBoundingClientRect().top - quote.children[i]!.getBoundingClientRect().bottom)));
+        expect(gaps).toEqual(gaps.map(() => 12));
         await page.screenshot({ path: `test-results/layout-screens/request-who-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
@@ -86,6 +93,27 @@ for (const width of [1180, 375] as const) {
       });
     });
   }
+
+  // Purpose: a request longer than the screen scrolls with the rest, with the ✕ in view while its words are; the people and
+  // the button under it can all be reached.
+  test(`a very long request leaves the people in reach (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 });
+    await openLoft(page);
+    await page.getByRole('link', { name: /^a favour for the nine drowned wardens/ }).click();
+    const who = page.getByRole('dialog', { name: 'Who hears it?' });
+    const words = who.locator('.hooks-sheet__quote');
+    await expect(words).toBeVisible();
+    expect((await words.boundingBox())!.height).toBeGreaterThan(600);
+    await who.evaluate((card) => card.scrollTo(0, 200));
+    await expect(who.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
+    await who.evaluate((card) => card.scrollTo(0, card.scrollHeight));
+    const person = who.getByRole('radio').last();
+    await person.click();
+    await expect(person).toHaveAttribute('aria-checked', 'true');
+    await expect(who.locator('.button-primary')).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: `test-results/layout-screens/request-who-long-${width}.png` });
+    expect(await layoutProblems(page)).toEqual([]);
+  });
 
   // Purpose: with what was told still unread, each row is as high and stands as it does with the notes; only the row
   // that is given may differ on a phone, where its words can take another line.

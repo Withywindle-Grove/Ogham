@@ -29,6 +29,6 @@ export const REQUESTS: BookPlace = {
     { kind: 'adventureHook', id: 'odo-request', name: 'Odo Marsh: Requests', data: { text: 'Find my brother’s lantern. He went under the old weir with it on the night the bell stopped, and I will not row there alone.', pays: 'His second boat', suits: 'Suits one who owes Odo a fare.', order: 0, ...giver } },
     { kind: 'adventureHook', id: 'odo-fare', name: 'Odo Marsh: A fare unpaid', data: { text: 'The warden owes three nights.', pays: '', order: 1, ...giver } },
     { kind: 'adventureHook', id: 'odo-bell', name: 'Odo Marsh: The bell', data: { text: 'Hang the bell again.', pays: '', order: 2, ...giver } },
-    { kind: 'adventureHook', id: 'odo-long', name: 'Odo Marsh: A favour for the nine drowned wardens of Saltwick Quay', data: { text: 'Light nine lamps on the quay.', pays: '999 herons', order: 3, ...giver } },
+    { kind: 'adventureHook', id: 'odo-long', name: 'Odo Marsh: A favour for the nine drowned wardens of Saltwick Quay', data: { text: `Light nine lamps on the quay. ${'Each lamp must burn until the tide turns, and no lamp may be lit from another. '.repeat(16)}`, pays: '999 herons', order: 3, ...giver } },
   ],
 };

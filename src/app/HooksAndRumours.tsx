@@ -26,7 +26,7 @@ import { OpenCard, SkeletonRows } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { RollLine } from './EncounterRollLine.tsx';
 import { dayWords, givenLines, hearerName, loadHooksAndRumours, numbered, sentence, tableRow, TRUTH, type HooksAndRumours as Read, type PackPlaceId } from './hooksAndRumours.ts';
-import { hookSubject, rumourSubject, WhoHears } from './HooksWhoHears.tsx';
+import { hookSubject, rumourSubject, WhoHears, type Subject } from './HooksWhoHears.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import './HooksAndRumours.css';
 
@@ -158,13 +158,15 @@ function Steps({ db, user, campaignId, units, at = null, only, onClose }: HooksA
   const rumour = table?.rows.find((r) => rumourKey(table.id, r) === view.who);
 
   const tell = { db, user, campaignId, units, read, refusal, onChanged: again, onTold: () => (only?.onTold(), answered()) };
+  const who = (subject: Subject) =>
+    sheet(`who ${view.who}`, { label: WHO, first: <div className="hooks-sheet__quote">{subject.words}</div>, onClose: answered }, <WhoHears {...tell} subject={subject} />);
   if (adventure && hook) {
-    return sheet(`who ${view.who}`, { label: WHO, onClose: answered }, <WhoHears {...tell} subject={hookSubject(adventure, hook, read, tell)} />);
+    return who(hookSubject(adventure, hook, read, tell));
   }
   // It went from the campaign meanwhile.
   if (only) return sheet('gone', { label: WHO }, <p className="hooks-sheet__line">That isn’t in your packs.</p>);
   if (table && rumour) {
-    return sheet(`who ${view.who}`, { label: WHO, onClose: answered }, <WhoHears {...tell} subject={rumourSubject(table, rumour, read, tell)} />);
+    return who(rumourSubject(table, rumour, read, tell));
   }
 
   if (adventure && list.at === 'hooks') {
