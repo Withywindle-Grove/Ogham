@@ -7,6 +7,7 @@ import type { BookFoe } from '../modules/expedition/bookRows.ts';
 import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
 import { listedPlaces, placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { readTable } from '../modules/expedition/tables.ts';
+import type { Giving } from '../modules/expedition/treasureHere.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { BookLinks } from '../ui/bookLinks.ts';
 import { bookReader, linkDetail, type AtHandRead } from './placeLinesAtHand.ts';
@@ -67,12 +68,18 @@ export interface LinkOpeners {
   openItem: (id: string, at: Element, home: string | null) => void;
   openTable: (id: string, at: Element, home: string | null) => void;
   openDetail: (detail: BookDetail) => void;
+  /** What an item can give here (#2385). */
+  itemGiving: (id: string, home: string | null) => Giving | null;
 }
 
-export function useBookLinks({ read, card, places, shown, onPlace }: { read: AtHandRead | null; card: string | null; places: readonly PackPlace[] | null; shown: PackPlace | null; onPlace: (place: PackPlace) => void }, { openEntry, openItem, openTable, openDetail }: LinkOpeners): BookLinks {
+export function useBookLinks({ read, card, places, shown, onPlace }: { read: AtHandRead | null; card: string | null; places: readonly PackPlace[] | null; shown: PackPlace | null; onPlace: (place: PackPlace) => void }, { openEntry, openItem, openTable, openDetail, itemGiving }: LinkOpeners): BookLinks {
   const targetOf = useMemo(() => linkTargetsOf(read, places, card, shown), [read, places, card, shown]);
   return {
     canOpen: (link) => targetOf(link) !== null,
+    giving: (link) => {
+      const target = targetOf(link);
+      return target?.kind === 'item' ? itemGiving(target.id, target.home) : null;
+    },
     onOpen: (link, at, box) => {
       const target = targetOf(link);
       switch (target?.kind) {

@@ -44,7 +44,7 @@ import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
 import { SheetScope } from '../ui/Dialog.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { useToast } from '../ui/ToastHost.tsx';
-import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
+import { BookDetailPopUp } from './BookDetail.tsx';
 import type { EntrySheetAt } from './EntrySheet.tsx';
 import type { EntryWords } from './entryWords.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
@@ -52,7 +52,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
 import { useGiveToasts } from './giveToasts.tsx';
 import { SentSheet, sentPieceWords } from './HoardSheet.tsx';
-import { HeldItemSheet, hasItemSheet } from './HeldItemSheet.tsx';
+import { HeldItemSheet, hasItemSheet, type HeldThingAt } from './HeldItemSheet.tsx';
 import { registry } from './services.ts';
 import { PersonSheetView } from './PersonSheetView.tsx';
 import { usePersonSetting } from './usePersonSetting.tsx';
@@ -70,14 +70,6 @@ export interface OpenedPerson {
   piece: Piece | null;
   at: EntrySheetAt;
   onFight: (button: Element) => void;
-}
-
-/** A thing of hers opened from its own row in the book's words, with no sheet of hers behind it (#2356), and its details. */
-export interface HeldThingAt {
-  itemId: string;
-  detail: BookDetail;
-  /** A magic item that the pack marks in rows: its own sheet opens (97-G31), so its details wait until it is known whether she has it. */
-  rows: boolean;
 }
 
 /**
@@ -390,6 +382,8 @@ export function usePersonThings({
   return {
     /** What went from every place, once read for the people the place names (#2383); null where they carry nothing. */
     log,
+    /** Reads again what went, after a give that is not hers (#2385). */
+    reread: () => setTick((t) => t + 1),
     /** Her sheet; with `alone`, that thing of hers in its place. */
     open: (who: OpenedPerson, alone?: HeldThingAt) => setOpen({ who, alone }),
     close,

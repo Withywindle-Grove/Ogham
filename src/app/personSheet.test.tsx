@@ -754,8 +754,8 @@ describe('3. from her box on the place page, through the stand-in database', () 
 
   // Purpose (#2356; Francis, 28 Dec 2026: the details first, with Give at the foot): the row of a thing with no magic of its
   // own opens its details, Give its one accent; the ✕ of the Give sheet goes back to them. Once given nothing stays open,
-  // her sheet no longer lists it to give, and the same row opens the details with no Give.
-  it('gives a plain thing she holds from its details, which then have no Give', async () => {
+  // her sheet no longer lists it to give, and the same row opens the details, which say where it went and give one more (#2385).
+  it('gives a plain thing she holds from its details, which then say who has it', async () => {
     const user = userEvent.setup();
     carrying([{ itemId: COMB.itemId, text: COMB.text, qty: 2 }]);
     render(drawn(await combRow(), null));
@@ -779,7 +779,8 @@ describe('3. from her box on the place page, through the stand-in database', () 
     // The row says that it is given (#2383).
     await user.click(screen.getByRole('button', { name: `${COMB_ROW}, given` }));
     expect(await details()).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Give' })).toBeNull();
+    expect(await screen.findByText('Given to Wren')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Give' })).toBeTruthy();
   });
 
   // Purpose (#2356): a thing two people here hold is no one's to guess, and a person's things that can't be read say nothing

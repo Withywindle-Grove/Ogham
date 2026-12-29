@@ -113,10 +113,11 @@ export function titleWithCount(name: string, count?: string | null): string {
  * The one pop-up a detail row opens (frame EN3): its count in the title (ff-1), then the detail's own words as a stat block; a named
  * character's descriptor first, then the block they use under its name, or one line when the packs have none. A sheet
  * from the foot on a phone and a centred card on a tablet (EN4 D), wherever it is opened from. A rule (#2373) shows its
- * words as Reference does; a link among them opens a pop-up of its own over this one. `onGive`: only for a thing that a
- * person at the party's place holds (#2356): Give at the foot, the one accent. Anywhere else there is no foot.
+ * words as Reference does; a link among them opens a pop-up of its own over this one. `onGive`: a thing that can be given
+ * at the party's place, held by a person there (#2356) or by nobody (#2385): Give at the foot, the one accent. Anywhere
+ * else there is no foot. `given`: where the last one went, over the foot, "Given to Wren".
  */
-export function BookDetailPopUp({ detail, onClose, preview = false, onGive = null }: { detail: BookDetail; onClose: () => void; preview?: boolean; onGive?: (() => void) | null }) {
+export function BookDetailPopUp({ detail, onClose, preview = false, onGive = null, given = null }: { detail: BookDetail; onClose: () => void; preview?: boolean; onGive?: (() => void) | null; given?: string | null }) {
   const { shown, uses, page } = detail;
   const [reading, setReading] = useState<BookDetail | null>(null);
   // "p." never parts from its page (finding 12).
@@ -153,6 +154,11 @@ export function BookDetailPopUp({ detail, onClose, preview = false, onGive = nul
               </>
             )}
           </div>
+          {given && (
+            <p className="book-detail__given">
+              <Icon name="tick" size={16} /> {given}
+            </p>
+          )}
           {onGive && (
             <ActionBar pair>
               <button type="button" className="button-primary" onClick={onGive}>

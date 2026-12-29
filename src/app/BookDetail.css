@@ -107,3 +107,15 @@
   font-size: var(--text-20);
   color: var(--book-label);
 }
+
+/* Where the last one went (#2385), quiet, over the foot. */
+.book-detail__given {
+  margin: var(--space-4) 0 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+  overflow-wrap: anywhere;
+}
+
+.book-detail__given > .icon {
+  vertical-align: text-bottom;
+}

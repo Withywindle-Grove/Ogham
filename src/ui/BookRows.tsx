@@ -10,7 +10,8 @@
 // The text's pictures (sfm-1, #2043): each above the words of its own section, a picture with its eye in the eyes' column,
 // a diagram with none; a shut section shows a small copy of its first at the heading's right (BookRowPictures.tsx).
 // The book's bold, italic and underlined words print as the pack marks them, and no words get a look of their own (#2366).
-// A row whose tap gives treasure has an open hand after its words (#2383, GiveSign.tsx).
+// A row whose tap gives treasure has an open hand after its words (#2383, GiveSign.tsx); so has a thing that a sentence
+// names (#2385), but in a row or a box that has the hand itself.
 // Words in, taps out; the wiring is src/app/PlaceBook.tsx.
 import { Fragment, useContext, type ReactNode } from 'react';
 import { allParts, bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart, type BookCardSection } from '../modules/expedition/bookCard.ts';
@@ -112,12 +113,15 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, picture
     if (trap && !beginsWithName(row.block)) return <button type="button" className="book-rows__tap" aria-label={`Open the trap: ${bookRowName(row)}`} onClick={trap} />;
     return tap && <button type="button" className="book-rows__tap" aria-label={`${tapWords(tap, bookRowName(row))}${givingOf(row) === 'given' ? ', given' : ''}`} onClick={(event) => onTap(tap, event.currentTarget)} />;
   };
+  /** The links of a row that has the sign itself: the things its words name have none of their own. */
+  const unsigned: BookLinks | null = links ? { canOpen: links.canOpen, onOpen: links.onOpen } : null;
+  const signedOnce = (row: BookRow<E>, words: ReactNode) => ((givingOf(row) ?? 'none') === 'none' ? words : <BookLinksContext.Provider value={unsigned}>{words}</BookLinksContext.Provider>);
   /** A row and its eye, side by side. */
   const line = (row: BookRow<E>, key: number, words: ReactNode, className = '') => (
     <div key={key} className={`book-rows__row${row.id === null ? '' : ' book-rows__row--eye'}${className}${own(key)}`}>
       <div className="book-rows__words">
         {tapOf(row)}
-        {words}
+        {signedOnce(row, words)}
       </div>
       {eyeOf(row)}
     </div>

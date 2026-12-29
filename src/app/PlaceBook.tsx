@@ -52,7 +52,7 @@ export interface PlaceBookProps {
   onCreature: BookRowsProps<BookEntry>['onCreature'];
   onTable: (tableId: string, button: Element) => void;
   /** What a tap can give (#2383); left out, no row has the sign. */
-  giving?: BookGiving;
+  giving?: BookGiving['tap'];
   /** What a link in the words opens (#2355); left out, a linked name is no tap. */
   links?: BookLinks;
   traps: PlaceTraps;
