@@ -11,6 +11,8 @@ import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOf
 const DAY = 86_400;
 /** The clock in every case. */
 export const JOINED_WEATHER_AT = 3 * DAY;
+/** When weather that is rolled once a day began: the last dawn before that, a quarter into its day (#2464), in days. */
+const DAWN = 2.25;
 
 /** One of the campaign's packs, lowest first. */
 export interface JoinedWeatherPack {
@@ -54,7 +56,7 @@ export const joiningRules = {
   weather: { rollEvery: { value: 1, unit: 'day' }, tables, tags: { wet: { name: 'Wet', note: 'Tinder is damp.' } }, source: 'p. 5' },
 };
 const twoDays = { value: 2, unit: 'day' };
-const thaw = { table: 'thaw-sky', from: 3 };
+const thaw = { table: 'thaw-sky', from: DAWN };
 const base = (weather: Record<string, unknown>) => ({ rules: { ...reach, weather } });
 const over = (weather: Record<string, unknown>, more: Record<string, unknown> = {}) => ({ rules: { id: 'over', extends: 'reach', weather, ...more } });
 
@@ -66,14 +68,14 @@ export const JOINED_WEATHER_CASES: JoinedWeatherCase[] = [
   { name: 'rules that extend the setting give it their weather', packs: [{ rules: reach }, { rules: joiningRules }], mode: 'trudge', due: thaw },
   { name: 'also from point to point', packs: [{ rules: reach }, { rules: joiningRules }], mode: 'app:point-to-point', due: thaw },
   { name: 'also in the plain ways, where no pack has ways of exploring', packs: [{ rules: { id: 'reach' } }, { rules: joiningRules }], mode: 'wilderness', due: thaw },
-  { name: 'a pack under the setting gives it weather, with no `extends`', packs: [{ rules: { id: 'low', weather: { tables: { any: 'low-sky' } } } }, { rules: reach }], mode: 'trudge', due: { table: 'low-sky', from: 3 } },
-  { name: 'on the water the wind stays, rolled as often as the weather', packs: [{ rules: reach }, { rules: joiningRules }], mode: 'row', due: { table: 'wind', from: 3 } },
-  { name: 'on the water with no weather: the wind at each step, as before', packs: [{ rules: reach }], mode: 'row', due: { table: 'wind', from: 3 } },
+  { name: 'a pack under the setting gives it weather, with no `extends`', packs: [{ rules: { id: 'low', weather: { tables: { any: 'low-sky' } } } }, { rules: reach }], mode: 'trudge', due: { table: 'low-sky', from: DAWN } },
+  { name: 'on the water the wind stays, rolled as often as the weather', packs: [{ rules: reach }, { rules: joiningRules }], mode: 'row', due: { table: 'wind', from: DAWN } },
+  { name: 'on the water with no weather: the wind at each step, as before', packs: [{ rules: reach }], mode: 'row', due: { table: 'wind', from: DAWN } },
 
   // Field by field.
   { name: 'joined: the beat of the rules on top, the table below them', packs: [base({ tables: { thaw: 'low-sky' } }), over({ rollEvery: twoDays })], mode: 'trudge', due: { table: 'low-sky', from: 2 } },
   { name: 'joined: the table on top, the beat below', packs: [base({ tables: { thaw: 'low-sky' }, rollEvery: twoDays }), over({ tables: { thaw: 'thaw-sky' } })], mode: 'trudge', due: { table: 'thaw-sky', from: 2 } },
-  { name: 'joined: a table for another season leaves this one', packs: [base({ tables: { thaw: 'low-sky' } }), over({ tables: { frost: 'frost-sky' } })], mode: 'trudge', due: { table: 'low-sky', from: 3 } },
+  { name: 'joined: a table for another season leaves this one', packs: [base({ tables: { thaw: 'low-sky' } }), over({ tables: { frost: 'frost-sky' } })], mode: 'trudge', due: { table: 'low-sky', from: DAWN } },
   { name: 'rules that extend nothing below them take the whole place', packs: [base({ tables: { thaw: 'low-sky' }, rollEvery: twoDays }), { rules: { id: 'over', weather: { tables: { any: 'thaw-sky' } } } }], mode: 'trudge', due: thaw },
   { name: 'of three packs the last wins', packs: [{ rules: reach }, over({ tables: { thaw: 'low-sky' } }), { rules: joiningRules }], mode: 'trudge', due: thaw },
   { name: 'of two rules sets with one id only the higher is read', packs: [base({ tables: { any: 'low-sky' } }), { rules: reach }], mode: 'trudge', due: null },

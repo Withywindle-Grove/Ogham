@@ -75,10 +75,11 @@ describe('one weather a day', () => {
   // so the roll stored for it stands on foot, on the water and out of a dungeon.
   it('the same step of the weather in every way of exploring', () => {
     const day = 86_400;
-    for (const now of [0, day - 1, day, 4 * day + 600]) {
+    const dawn = day / 4;
+    for (const [now, period] of [[0, 0], [dawn - 1, 0], [dawn, 1], [day + dawn - 1, 1], [4 * day + 600, 4]] as const) {
       const steps = [weatherNow(at('trudge', now)), weatherNow(at('row', now)), weatherNow({ ...at('delve', now), way: 'wilderness' })];
       expect(new Set(steps.map((s) => `${s?.period} ${s?.startsAt} ${s?.endsAt}`)).size).toBe(1);
-      expect(steps[0]!.period).toBe(Math.floor(now / day));
+      expect(steps[0]!.period).toBe(period);
     }
   });
 

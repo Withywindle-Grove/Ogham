@@ -111,12 +111,13 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
   const [lostRoll, setLostRoll] = useState('');
   const started = useRef<string | null>(null);
   const { travel, mode, rules, tags, weatherTags, day } = view;
+  const budgetTags = view.budgetTags ?? weatherTags;
   const row = view.rows.get(group) ?? null;
   const lost = view.lost.get(group) ?? null;
   const travellers = view.travellers.get(group) ?? [];
   const who = groupLabel ?? 'the party';
   const pace: Pace = row?.pace ?? 'foot';
-  const budget: DayBudget = dayBudget(travel, tags, { travellers, pace, weatherTags, forced: row?.forced ?? 0, gmPerDay: row?.gmPerDay ?? null });
+  const budget: DayBudget = dayBudget(travel, tags, { travellers, pace, weatherTags: budgetTags, forced: row?.forced ?? 0, gmPerDay: row?.gmPerDay ?? null });
   const dayRow: TravelDay = row ?? { total: budget.total, spent: 0, pending: null, forced: 0 };
   const left = remaining(dayRow);
   const text = budgetText(dayRow, budget);
@@ -182,13 +183,13 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     if (next === pace) return;
     if (next === 'riding' && travel.mounted === null && row.gmPerDay === null) return setByHand('mounted');
     if (next === 'cart' && travel.vehicle === null && row.gmPerDay === null) return setByHand('vehicle');
-    const total = dayBudget(travel, tags, { travellers, pace: next, weatherTags, forced: row.forced, gmPerDay: row.gmPerDay }).total;
+    const total = dayBudget(travel, tags, { travellers, pace: next, weatherTags: budgetTags, forced: row.forced, gmPerDay: row.gmPerDay }).total;
     await write(setTravelBudget, { campaignId: campaign.id, row, total, pace: next, gmPerDay: row.gmPerDay });
   }
 
   async function setNumber(value: number | null, asPace: Pace) {
     if (!row || busy) return;
-    const total = dayBudget(travel, tags, { travellers, pace: asPace, weatherTags, forced: row.forced, gmPerDay: value }).total;
+    const total = dayBudget(travel, tags, { travellers, pace: asPace, weatherTags: budgetTags, forced: row.forced, gmPerDay: value }).total;
     setByHand(null);
     await write(setTravelBudget, { campaignId: campaign.id, row, total, pace: asPace, gmPerDay: value });
   }

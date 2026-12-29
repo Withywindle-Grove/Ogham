@@ -17,10 +17,12 @@ function wading(mode: Record<string, unknown> = {}, rules: Record<string, unknow
 }
 
 describe("which step's weather is due (A12: it lasts until the next rollEvery step)", () => {
-  it('the first day of an expedition is step 0; each day after is the next step; rollEvery of 2 days spans two', () => {
+  // Purpose: rolled once a day, the first step ends at the next dawn and each later one begins at dawn (#2464; all the
+  // cases: weatherDay.test.ts); rolled every two days, the steps count from the expedition's start.
+  it('the first day of an expedition is step 0; each dawn after begins the next step; rollEvery of 2 days spans two', () => {
     const daily = wading({}, { weather: { tables: { any: 'fen-sky' }, tags } });
-    expect(weatherNow(daily)).toMatchObject({ period: 0, startsAt: 2 * DAY, endsAt: 3 * DAY, tableId: 'fen-sky', waitingForSeason: false });
-    expect(weatherNow({ ...daily, now: 3 * DAY + 5 })).toMatchObject({ period: 1, startsAt: 3 * DAY });
+    expect(weatherNow(daily)).toMatchObject({ period: 0, startsAt: 2 * DAY, endsAt: 2.25 * DAY, tableId: 'fen-sky', waitingForSeason: false });
+    expect(weatherNow({ ...daily, now: 3 * DAY + 5 })).toMatchObject({ period: 1, startsAt: 2.25 * DAY, endsAt: 3.25 * DAY });
     const every2 = wading({}, { weather: { tables: { any: 'fen-sky' }, rollEvery: { value: 2, unit: 'day' } } });
     expect(weatherNow({ ...every2, now: 3 * DAY + 5 })).toMatchObject({ period: 0, endsAt: 4 * DAY });
     expect(weatherNow({ ...every2, now: 4 * DAY })).toMatchObject({ period: 1 });
