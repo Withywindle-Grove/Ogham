@@ -12,6 +12,8 @@
 //   7. The row is measured again when the fonts arrive, in WebKit too, which fires no `loadingdone`.
 //   8. Beside a portrait the tiles are a named group; a washed tile and a red or gold icon take their tone's class.
 //   9. A word too wide by less than a pixel shrinks the row too, or its last letter falls on a second line.
+//  10. At the least size the row gives up its tiles' whole side padding only for a single word too wide for its room; a
+//      name of several words wraps and stays clear of the tile's edges (#2357).
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RaisedTile, RaisedTiles } from './RaisedTile.tsx';
@@ -123,9 +125,18 @@ describe("a row's words shrink together", () => {
 
   it('stops at 16 px where the full size is smaller too, as on a phone', () => {
     fullSize(19);
-    const { container } = render(row(['Bartholomew Underhill of the Reed Causeway']));
-    expect(fitOf(container)).toBeCloseTo(16 / 19, 5);
-    expect(container.querySelector('.raised-tiles')!.hasAttribute('data-smallest')).toBe(true);
+    expect(fitOf(render(row(['Bartholomew Underhill of the Reed Causeway'])).container)).toBeCloseTo(16 / 19, 5);
+  });
+
+  it('gives up the whole padding for a single word too wide for its room, not for a name that can wrap', () => {
+    const wholeWidth = (word: string) => {
+      cleanup();
+      return render(row([word])).container.querySelector('.raised-tiles')!.getAttribute('data-smallest');
+    };
+    // At two thirds a letter is 6.7 px: "Bartholomew" needs 73 of the 100, "Thunderstorm-bringer" 133.
+    expect(wholeWidth('Bartholomew Underhill of the Reed Causeway')).toBe('');
+    expect(wholeWidth('Thunderstorm-bringer')).toBe('whole');
+    expect(wholeWidth('Drizzle')).toBeNull();
   });
 
   it('measures again when a word changes, and grows back', async () => {

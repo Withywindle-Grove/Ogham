@@ -4,8 +4,8 @@
 // gmPlacePage.test.tsx's. In plain words:
 //   * one tile glows at a time: Encounter for a check due, and not while the encounter's own card stands on the page;
 //   * a check due for one group of a split party is that group's, and a check with no group is everyone's;
-//   * the row holds the weather outside, with or without one to say, and Light while one is lit; in a dungeon Light alone;
-//     with no weather rules Light while one is lit or in the dark, else neither (#2357);
+//   * the row holds the weather outside, with or without one to say; in a dungeon, or with no weather rules, it is two
+//     tiles; never a Light tile: the marching order shows the light (#2357);
 //   * the weather's tile glows and asks for the roll while it is due; Caller opens Elect caller and Notes (#1677);
 //   * the step stands between Rules and Move on, one tap each; with no step to take, Move on is wide (#2357);
 //   * behind Rules (#1742): Region, and Adventure, which opens the reader.
@@ -19,7 +19,6 @@ import { noCaller } from '../testing/noCaller.ts';
 import { EncounterStage } from './EncounterStage.tsx';
 import { GmBottomTiles, GmTopTiles, type GmBottomTilesProps, type GmTopTilesProps } from './GmScenePage.tsx';
 import { checkDueFor } from './gmScenePageNow.tsx';
-import { SceneLightOffer, SceneLightProvider, type SceneLight } from './sceneLight.tsx';
 import { SceneWaitingProvider, WaitingSource } from './sceneWaiting.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -30,14 +29,11 @@ vi.mock('./services.ts', async () => {
 afterEach(cleanup);
 
 const FOG: Fact = { id: 'weather', label: 'Weather', value: 'Freezing fog' } as Fact;
-const DARK: SceneLight = { groups: [{ group: 1, lights: [], dark: null, daylight: false }] as unknown as SceneLight['groups'], stepWord: 'turn', waiting: false, rules: [], links: null };
-const LIT: SceneLight = { ...DARK, groups: [{ group: 1, lights: [{ name: 'Ash’s torch', stepsLeft: 4 }], dark: null, daylight: false }] as unknown as SceneLight['groups'] };
 
 const topProps =(over: Partial<GmTopTilesProps> = {}): GmTopTilesProps => ({
   db: createFakeDb().db,
   user: { id: 'gm', roles: {} } as CurrentUser,
   campaignId: 'camp',
-  group: 1,
   callerNow: noCaller,
   notesOn: null,
   onNoNotes: vi.fn(),
@@ -79,37 +75,23 @@ describe('the top row (#1669)', () => {
     expect(glowing()).toEqual([]);
   });
 
-  // Purpose (SB6; #2357): outside a dungeon the weather's tile stands, also where there is none to say, and Light beside it
-  // only while something is lit; in a dungeon Light alone. In a campaign with no weather rules Light stands while something
-  // is lit and in the dark; else, or with no light read, the row has two tiles and no gap.
-  it('holds the weather outside, with Light while one is lit, and Light alone in a dungeon or with no weather rules', () => {
-    const row = (over: Partial<GmTopTilesProps>, light: SceneLight | null) => {
+  // Purpose (SB6; #2357): outside a dungeon the weather's tile stands, also where there is none to say; in a dungeon, and in
+  // a campaign with no weather rules, the row is two tiles in two columns, with no gap. Light is no tile of the row.
+  it('holds the weather outside; two tiles in a dungeon or with no weather rules', () => {
+    const row = (over: Partial<GmTopTilesProps>) => {
       cleanup();
-      render(
-        <SceneLightProvider>
-          <SceneLightOffer light={light} />
-          <GmTopTiles {...topProps(over)} />
-        </SceneLightProvider>,
-      );
+      render(<GmTopTiles {...topProps(over)} />);
       return words('The party now');
     };
-    expect(row({}, DARK)).toEqual(['No caller', 'Freezing fog', 'Encounter']);
-    expect(row({ dungeon: true }, DARK)).toEqual(['No caller', 'Light', 'Encounter']);
+    const columns = () => screen.getByRole('group', { name: 'The party now' }).className;
+    expect(row({})).toEqual(['No caller', 'Freezing fog', 'Encounter']);
+    expect(columns()).toContain('raised-tiles--3');
     // As the strip offers it: a copy, not the constant itself.
-    expect(row({ weather: { ...NO_WEATHER } }, DARK)).toEqual(['No caller', 'Weather', 'Encounter']);
+    expect(row({ weather: { ...NO_WEATHER } })).toEqual(['No caller', 'Weather', 'Encounter']);
     expect(screen.getByRole('button', { name: 'Weather' })).toBeTruthy();
-    expect(row({ weather: null }, DARK)).toEqual(['No caller', 'Light', 'Encounter']);
-    expect(row({ weather: null, byDay: true }, DARK)).toEqual(['No caller', 'Encounter']);
-    expect(row({ weather: null, byDay: true, dungeon: true }, DARK)).toEqual(['No caller', 'Light', 'Encounter']);
-    expect(row({ weather: null }, null)).toEqual(['No caller', 'Encounter']);
-    expect(row({ byDay: true }, LIT)).toEqual(['No caller', 'Freezing fog', 'Light', 'Encounter']);
-    expect(row({ weather: NO_WEATHER }, LIT)).toEqual(['No caller', 'Weather', 'Light', 'Encounter']);
-    expect(row({ weather: null, byDay: true }, LIT)).toEqual(['No caller', 'Light', 'Encounter']);
-    expect(row({ dungeon: true }, LIT)).toEqual(['No caller', 'Light', 'Encounter']);
-    // Another group's light is not this group's.
-    expect(row({ byDay: true, group: 2 }, LIT)).toEqual(['No caller', 'Freezing fog', 'Encounter']);
-    // The light not read yet: still never the weather in a dungeon.
-    expect(row({ dungeon: true }, null)).toEqual(['No caller', 'Encounter']);
+    expect(row({ weather: null })).toEqual(['No caller', 'Encounter']);
+    expect(row({ dungeon: true })).toEqual(['No caller', 'Encounter']);
+    expect(columns()).toContain('raised-tiles--2');
   });
 
   // Purpose (SB6; 97-G9): while the weather's roll is due its tile glows with the die and asks for it, and opens the sheet;
