@@ -7,6 +7,7 @@ import { MARCHING_COMMANDS } from './marchingPlay.ts';
 import { PLACE_COMMANDS } from './placePlay.ts';
 import { ENCOUNTER_COMMANDS } from './encounterPlay.ts';
 import { EXPEDITION_COMMANDS } from './play.ts';
+import { setDawnAndDusk } from './dawnAndDusk.ts';
 import { REMINDER_COMMANDS } from './reminderPlay.ts';
 import { STATUS_COMMANDS } from './statusPlay.ts';
 import { REST_COMMANDS } from './restFlow.ts';
@@ -49,7 +50,7 @@ import { burnOutSentence, restAppliedSentence, restTakenSentence, timerEndSenten
 import { groupKnowledgeSentence, hidePlaceSentence, showPlaceSentence } from './placeLog.ts';
 
 export function registerExpedition(registry: CommandRegistry): void {
-  for (const command of [...EXPEDITION_COMMANDS, ...REMINDER_COMMANDS, ...LIGHT_COMMANDS, ...MARCHING_COMMANDS, ...GROUP_COMMANDS, ...PLACE_COMMANDS, ...WEATHER_COMMANDS, ...STATUS_COMMANDS, ...REST_COMMANDS, ...TABLE_COMMANDS, ...ENCOUNTER_COMMANDS, ...TRAVEL_COMMANDS, ...ACTIVITY_COMMANDS, ...CAMP_COMMANDS, ...TOWN_COMMANDS, ...PLACE_SAFETY_COMMANDS, ...TOWN_PLACE_COMMANDS, showTownKey, moveInTown, ...PACK_PLACE_COMMANDS, ...PLACE_RULE_COMMANDS, ...PLACE_KNOWLEDGE_COMMANDS, ...PLACE_MOVE_COMMANDS, ...PLACE_MAP_COMMANDS, ...FIND_COMMANDS, ...TOWN_PART_COMMANDS, ...BOOK_ROW_COMMANDS, ...PLAYER_MARK_COMMANDS, ...PLAYER_NOTE_COMMANDS, ...SCENE_VOTE_COMMANDS, ...TIMER_COMMANDS, ...SCENE_SUGGESTION_COMMANDS, ...EXPLORATION_COMMANDS, ...ITEM_TRUTH_COMMANDS, ...MAGIC_ROW_COMMANDS, ...PICTURE_COMMANDS, ...DUNGEON_TURN_COMMANDS, ...DUNGEON_MAP_COMMANDS, ...GROUP_PLAN_COMMANDS, ...GROUP_NIGHT_COMMANDS, ...RULE_HIT_COMMANDS, ...TRAP_COMMANDS, sendDoors, sendDoorsOfLevels]) registry.register(command);
+  for (const command of [...EXPEDITION_COMMANDS, setDawnAndDusk, ...REMINDER_COMMANDS, ...LIGHT_COMMANDS, ...MARCHING_COMMANDS, ...GROUP_COMMANDS, ...PLACE_COMMANDS, ...WEATHER_COMMANDS, ...STATUS_COMMANDS, ...REST_COMMANDS, ...TABLE_COMMANDS, ...ENCOUNTER_COMMANDS, ...TRAVEL_COMMANDS, ...ACTIVITY_COMMANDS, ...CAMP_COMMANDS, ...TOWN_COMMANDS, ...PLACE_SAFETY_COMMANDS, ...TOWN_PLACE_COMMANDS, showTownKey, moveInTown, ...PACK_PLACE_COMMANDS, ...PLACE_RULE_COMMANDS, ...PLACE_KNOWLEDGE_COMMANDS, ...PLACE_MOVE_COMMANDS, ...PLACE_MAP_COMMANDS, ...FIND_COMMANDS, ...TOWN_PART_COMMANDS, ...BOOK_ROW_COMMANDS, ...PLAYER_MARK_COMMANDS, ...PLAYER_NOTE_COMMANDS, ...SCENE_VOTE_COMMANDS, ...TIMER_COMMANDS, ...SCENE_SUGGESTION_COMMANDS, ...EXPLORATION_COMMANDS, ...ITEM_TRUTH_COMMANDS, ...MAGIC_ROW_COMMANDS, ...PICTURE_COMMANDS, ...DUNGEON_TURN_COMMANDS, ...DUNGEON_MAP_COMMANDS, ...GROUP_PLAN_COMMANDS, ...GROUP_NIGHT_COMMANDS, ...RULE_HIT_COMMANDS, ...TRAP_COMMANDS, sendDoors, sendDoorsOfLevels]) registry.register(command);
   // The kinds a clock move writes under no command's name (LW6): a light burnt out, a status's timer ended, a rest
   // applied or taken. A burnout is a deletion Undo puts back with the move (M5 step 7, ruled M5-9); the database lists it
   // in public.undoable_deletions.

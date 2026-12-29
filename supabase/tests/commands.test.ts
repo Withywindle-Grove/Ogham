@@ -998,6 +998,12 @@ beforeAll(async () => {
       if (shared) must(await world.admin.from('town_room_shares').insert({ campaign_id: campaignId, room_id: roomId, actor_id: sharer.id, began_seconds: 0 }).select('id'));
       return { payer, sharer, roomId };
     },
+    async freshDueNight(who) {
+      // #2271: a night of that bunk, not paid at dawn.
+      const { payer, roomId } = await this.freshSharedRoom(who, false);
+      must(await world.admin.from('town_nights').insert({ campaign_id: payer.campaignId, room_id: roomId, actor_id: payer.id, at_seconds: 0, what: 'due', price: { heron: 0 } }).select('id'));
+      return { buyer: payer, price: { heron: 0 } };
+    },
     async freshSceneVote(over) {
       // #1660: written as a call would leave it, with its time already over when asked, so no case waits.
       const { caller } = await this.freshCaller();

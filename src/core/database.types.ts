@@ -7249,6 +7249,77 @@ export type Database = {
           },
         ]
       }
+      town_nights: {
+        Row: {
+          actor_id: string
+          at_seconds: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          price: Json | null
+          room_id: string
+          undone: boolean
+          updated_at: string
+          what: string
+        }
+        Insert: {
+          actor_id: string
+          at_seconds: number
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          price?: Json | null
+          room_id: string
+          undone?: boolean
+          updated_at?: string
+          what: string
+        }
+        Update: {
+          actor_id?: string
+          at_seconds?: number
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          price?: Json | null
+          room_id?: string
+          undone?: boolean
+          updated_at?: string
+          what?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "town_nights_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_nights_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_nights_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_nights_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "town_rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       town_room_shares: {
         Row: {
           actor_id: string
@@ -8623,6 +8694,10 @@ export type Database = {
         Args: { actor: string; campaign: string; room: string }
         Returns: string
       }
+      pay_town_night: {
+        Args: { actor: string; campaign: string; seen_price: Json }
+        Returns: string
+      }
       level_for_players: {
         Args: { grid: string; party_group?: number }
         Returns: Json
@@ -8986,6 +9061,10 @@ export type Database = {
       set_vote_minutes: {
         Args: { campaign: string; minutes: number }
         Returns: undefined
+      }
+      set_dawn_and_dusk: {
+        Args: { campaign: string; dawn: number | null; dusk: number | null }
+        Returns: string
       }
       share_town_room: {
         Args: { campaign: string; room: string; sharers: string[] }
@@ -14153,6 +14232,10 @@ export type Database = {
           entry_key: string
           who: string
         }
+        Returns: Json
+      }
+      town_nights_due: {
+        Args: { as_player?: string; campaign: string }
         Returns: Json
       }
       town_names_for_players: {

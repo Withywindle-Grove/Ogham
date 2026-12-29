@@ -1,7 +1,7 @@
 // The pack reader for the between-adventures section (#2241; docs/specs/town.md, TWN1). Invented rules only (hard rule 2).
 import { describe, expect, it } from 'vitest';
 import { timeUnits } from './clock.ts';
-import { dawnAndDusk, dayPartsOf, partAt, partStart, readBetweenAdventures, type DayTime } from './betweenAdventures.ts';
+import { dayPartsOf, partAt, partStart, readBetweenAdventures, type DayTime } from './betweenAdventures.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
 const HOUR = 3600;
@@ -220,35 +220,5 @@ describe('a full day of rest (fullDayRest, #2242)', () => {
     const set = { betweenAdventures: { fullDayRest: { heal: 2, option: 'slow-days' } } };
     expect(readBetweenAdventures([set]).fullDayRest).toBeNull();
     expect(readBetweenAdventures([set], { 'slow-days': 'on' }).fullDayRest).toEqual({ heal: 2, text: '' });
-  });
-});
-
-describe('dawn and dusk (dawnAndDusk)', () => {
-  const daylight = { sunrise: 7 * 60 + 30, sunset: 17 * 60 };
-  const parts = (...list: [string, number][]): DayTime => ({ kind: 'pack', startsAt: 4, parts: list.map(([id, hours]) => ({ id, name: id, hours })) });
-
-  // Purpose: the pack's parts named dawn and dusk come first, before the setting's daylight.
-  it('takes the pack’s parts first', () => {
-    expect(dawnAndDusk(parts(['dawn', 4], ['day', 8], ['dusk', 4], ['night', 8]), daylight, units)).toEqual({ dawn: 4 * HOUR, dusk: 16 * HOUR });
-  });
-
-  // Purpose: with no such part, the setting's sunrise and sunset of the day; the built parts and the flat part have none.
-  it('takes the daylight next', () => {
-    const fromDaylight = { dawn: 7.5 * HOUR, dusk: 17 * HOUR };
-    expect(dawnAndDusk(parts(['glim', 12], ['hush', 12]), daylight, units)).toEqual(fromDaylight);
-    expect(dawnAndDusk({ kind: 'threeParts' }, daylight, units)).toEqual(fromDaylight);
-    expect(dawnAndDusk({ kind: 'flat' }, daylight, units)).toEqual(fromDaylight);
-  });
-
-  // Purpose: with neither, 06:00 and 18:00.
-  it('takes 06:00 and 18:00 last', () => {
-    expect(dawnAndDusk({ kind: 'flat' }, null, units)).toEqual({ dawn: 6 * HOUR, dusk: 18 * HOUR });
-  });
-
-  // Purpose: each hour is found by itself, so a pack with a dawn and no dusk still has both; a part that starts after
-  // midnight gives an hour of the day, never one past 24.
-  it('finds each hour by itself, within the day', () => {
-    expect(dawnAndDusk(parts(['dawn', 12], ['night', 12]), daylight, units)).toEqual({ dawn: 4 * HOUR, dusk: 17 * HOUR });
-    expect(dawnAndDusk(parts(['night', 22], ['dawn', 2]), null, units)).toEqual({ dawn: 2 * HOUR, dusk: 18 * HOUR });
   });
 });

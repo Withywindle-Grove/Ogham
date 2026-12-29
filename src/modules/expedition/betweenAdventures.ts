@@ -7,12 +7,11 @@
 //   `option`: a part whose option is off is not read.
 //   Time: the pack's parts; else, where the campaign's town mode steps by the part of the day, the built three parts
 //   (clock.ts); else one flat part, "downtime" (ts-10). The functions below lay the day out in clock seconds, give the
-//   part for a time and the time a part starts, and say when dawn and dusk are. Pure; no screen reads it yet.
+//   part for a time and the time a part starts; when dawn and dusk are: dawnAndDusk.ts. Pure; no screen reads it yet.
 
 import { optionGate, type Choices } from '../library/optionGate.ts';
 import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { morningStarts, PARTS_OF_DAY, isPartOfDay, type TimeUnits } from './clock.ts';
-import type { Daylight } from './daylight.ts';
 import { chanceOf, readExploration, readOnHit, type Chance, type OnHit } from './modes.ts';
 import { healAmount } from './nightRules.ts';
 import { stackedList } from './townFields.ts';
@@ -165,21 +164,4 @@ export function partAt(seconds: number, time: DayTime, units: TimeUnits): PartAt
 export function partStart(partId: string, day: number, time: DayTime, units: TimeUnits): number | null {
   const part = dayPartsOf(time, units).find((p) => p.id === partId);
   return part ? day * units.day! + part.start : null;
-}
-
-/**
- * When dawn and dusk are, in seconds from midnight (TWN1). Each by itself: the start of the pack's part of the day with
- * the id "dawn" or "dusk"; else the setting's sunrise or sunset (`daylight`, the pair for the day in question:
- * daylight.ts `daylightOn`); else 06:00 or 18:00, a quarter and three quarters of the day.
- */
-export function dawnAndDusk(time: DayTime, daylight: Daylight | null, units: TimeUnits): { dawn: number; dusk: number } {
-  const day = units.day!;
-  const partOf = (id: string) => {
-    const start = time.kind === 'pack' ? partStart(id, 0, time, units) : null;
-    return start === null ? null : start % day;
-  };
-  return {
-    dawn: partOf('dawn') ?? (daylight ? daylight.sunrise * units.minute! : morningStarts(units)),
-    dusk: partOf('dusk') ?? (daylight ? daylight.sunset * units.minute! : (day * 3) / 4),
-  };
 }
