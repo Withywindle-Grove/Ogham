@@ -38,7 +38,7 @@ const asDb = (person: Person) => person.db as unknown as Db;
 type Rows = Record<string, unknown>[];
 /** The parts, each named as the answer names it, and the key each is compared on (rows with no order of their own). */
 const KEYS: Record<string, string> = {
-  members: 'user_id', actors: 'id', companies: 'id', field_definitions: 'id', campaign_packs: 'id', inventory_lines: 'id',
+  members: 'user_id', removed_players: 'user_id', actors: 'id', companies: 'id', field_definitions: 'id', campaign_packs: 'id', inventory_lines: 'id',
   locations: 'id', character_lights: 'id', character_statuses: 'id', status_truths: 'id', character_rests: 'id', places: 'id', group_places: 'id',
   gm_messages: 'id', place_pieces: 'id', piece_shows: 'id', safe_ends: 'id', sheet_changes: 'id', purses: 'id',
   party_moves: 'clock_event_id', expedition_events: 'reverts_event_id',
@@ -57,6 +57,8 @@ async function todaysReads(person: Person): Promise<Record<string, unknown>> {
   };
   const reads: Record<string, Rows> = {
     members: await read(db.from('members').select('user_id, base_role, profiles!members_user_id_fkey(display_name)').eq('campaign_id', c)),
+    // Those the GM removed, by the name of that day (#2453).
+    removed_players: await read(db.from('removed_players').select('user_id, name').eq('campaign_id', c).eq('undone', false)),
     actors: await read(db.from('actors').select('id, name').eq('campaign_id', c)),
     companies: await read(db.from('companies').select('id, name').eq('campaign_id', c)),
     field_definitions: await read(db.from('field_definitions').select('id, label').eq('campaign_id', c)),
