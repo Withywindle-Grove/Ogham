@@ -17,10 +17,14 @@ import { addLevelGrid } from '../modules/expedition/dungeonMaps.ts';
 import { levelFileGrid, levelFileLines, loadLevelFile, type LevelFile, type LevelFileGrid } from '../modules/expedition/levelFile.ts';
 import { NOT_A_MAP_FILE, readVtt, tooLargeWords, UNREADABLE_MAP_PICTURE } from '../modules/expedition/vttReader.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
+import { setGridFeet } from '../modules/expedition/setGridFeet.ts';
+import { noFeetWords, stepFeet, typedFeet } from '../modules/expedition/squareFeet.ts';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PackMapRef, type PlaceMapRead, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
-import { LevelFileFound, LevelFileTile, MapPopup, MapTile, MapWanted, type MapSource } from '../ui/MapParts.tsx';
+import { LevelFileFound, LevelFileTile, MapPopup, MapTile, MapWanted, SquareFeet, type MapSource } from '../ui/MapParts.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
 import { EyeToggle } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -298,7 +302,8 @@ export function PlaceMapPart({
   if (held && open) setOpen(false);
   const { glow, glowClass } = useTapGlow();
 
-  // A level's map file (DM-D #956; frame 82-7): the pack names the level's VTT file and the level keeps no grid yet.
+  // A level's map file (DM-D #956; frame 82-7): the pack names the level's VTT file, and the level keeps no grid yet,
+  // or keeps one whose size the pack doesn't give (#2429: the GM changes it there).
   // Read again with the place's map (`key`); a read that fails counts as no file (the map shows as before).
   const gm = isGm(user, campaignId);
   const [levelRead, setLevelRead] = useState<{ key: string; placeKey: string; file: LevelFile | 'none' | null } | null>(null);
@@ -312,7 +317,7 @@ export function PlaceMapPart({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the place, its pack entry and the round
   }, [db, gm, key]);
   const levelHere = levelRead?.placeKey === placeKey ? levelRead.file : undefined;
-  const levelFile = levelHere && levelHere !== 'none' && !levelHere.hasGrid ? levelHere : null;
+  const levelFile = levelHere && levelHere !== 'none' && (!levelHere.grid || !levelHere.squareFeet) ? levelHere : null;
 
   // The pack's own picture of the level (#2044); the map above stands in where the pack's files don't hold it.
   const levelPicture = usePackPicture(db, state?.level?.source ?? null, null);
@@ -527,7 +532,7 @@ export interface KeptLevelFile {
  * if players see it, is hidden from them first (the database keeps no grid beside a map players see; the driver's
  * ruling on DM-C's ⚑, after the fog rule: they see a level through its fog); then the picture, made smaller as a
  * pack's map is, becomes the campaign's copy (place.addMap, hidden) tied to the level (place.setMap); then, for a map,
- * its grid is kept beside it (place.addGrid). Stops at the first refusal; `done` says what ran, for the Undo.
+ * its grid is kept beside it (place.addGrid), a square's feet the pack's or `feet`, what the GM typed. Stops at the first refusal; `done` says what ran, for the Undo.
  */
 export async function keepLevelFile(
   db: Db,
@@ -537,8 +542,11 @@ export async function keepLevelFile(
   title: string,
   shownAssetId: string | null,
   picked: Extract<PickedLevelFile, { kind: 'map' | 'picture' }>,
+  feet: number | null,
 ): Promise<{ ok: true; done: KeptLevelFile } | { ok: false; message: string; done: KeptLevelFile }> {
   const done: KeptLevelFile = {};
+  const size = picked.kind === 'map' ? (picked.grid.feet ?? feet) : null;
+  if (picked.kind === 'map' && size === null) return { ok: false, message: noFeetWords('').title, done };
   let image: Blob;
   try {
     image = await shrinkMap(picked.picture);
@@ -561,8 +569,8 @@ export async function keepLevelFile(
   const tied = await runCommand(registry, db, user, setPlaceMap, { campaignId, place, assetId: added.value });
   if (!tied.ok) return { ok: false, message: tied.message, done };
   done.tie = tied.target ?? null;
-  if (picked.kind === 'map') {
-    const kept = await runCommand(registry, db, user, addLevelGrid, { campaignId, placeId: place.id, assetId: added.value, ...picked.grid });
+  if (picked.kind === 'map' && size !== null) {
+    const kept = await runCommand(registry, db, user, addLevelGrid, { campaignId, placeId: place.id, assetId: added.value, ...picked.grid, feet: size });
     if (!kept.ok) return { ok: false, message: kept.message, done };
     done.grid = kept.target ?? null;
     // Its doors go with it (#1791); one that doesn't go is sent again when the GM stands on the level or opens its map.
@@ -605,6 +613,79 @@ export async function undoLevelFile(db: Db, user: CurrentUser, campaignId: strin
 /** The level file's toast once kept (82-7; 06): the one place a map add still says so, as its Undo also shows the map
  * players saw again (a ⚑ for sitting C after page 92's fewer toasts took "+ Map"'s away). */
 const mapAddedWords = (placeName: string) => `Map added (hidden): ${placeName.trim() || 'this place'}`;
+
+/** How long the box waits after the last tap or key before it saves, so ten taps are one change and one line. */
+export const FEET_PAUSE_MS = 1000;
+
+/**
+ * "Feet in one square" of a level that keeps its map (tsr-34, #2429): the size it has now; a change saves itself after a
+ * pause, or when the GM leaves the row. What is no size says why and goes back. The log's line has the Undo.
+ */
+function LevelSquareFeet({ db, user, campaignId, grid, onChanged }: { db: Db; user: CurrentUser; campaignId: string; grid: { id: string; feet: number }; onChanged: () => void }) {
+  const show = useToast();
+  const blocked = useBlockedSheet();
+  const row = useRef<HTMLDivElement>(null);
+  // What is typed and not read back yet; null shows the size the level has.
+  const [typed, setTyped] = useState<string | null>(null);
+  const pending = useRef<{ feet: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  // One save at a time, so an earlier one never lands last.
+  const saves = useRef<Promise<void>>(Promise.resolve());
+  const saveNow = () => {
+    if (!pending.current) return;
+    const { feet, timer } = pending.current;
+    clearTimeout(timer);
+    pending.current = null;
+    saves.current = saves.current.then(async () => {
+      const done = await runCommand(registry, db, user, setGridFeet, { campaignId, gridId: grid.id, feet });
+      if (!done.ok) {
+        setTyped(null);
+        show({ text: done.message, error: true });
+      }
+      onChanged();
+    });
+  };
+  const change = (text: string) => {
+    if (pending.current) clearTimeout(pending.current.timer);
+    pending.current = null;
+    setTyped(text);
+    const feet = typedFeet(text);
+    if (feet !== null) pending.current = { feet, timer: setTimeout(saveNow, FEET_PAUSE_MS) };
+  };
+  // The page left before the pause ends: saved all the same.
+  const leave = useRef(saveNow);
+  useEffect(() => {
+    leave.current = saveNow;
+  });
+  useEffect(() => () => leave.current(), []);
+  // Once the size read again is the one typed, what is typed has done its work.
+  const [seen, setSeen] = useState(grid.feet);
+  if (seen !== grid.feet) {
+    setSeen(grid.feet);
+    if (typed !== null && typedFeet(typed) === grid.feet) setTyped(null);
+  }
+  const value = typed ?? String(grid.feet);
+  return (
+    <div ref={row}>
+      <SquareFeet
+        value={value}
+        onChange={change}
+        onStep={(by) => {
+          const next = stepFeet(value, by);
+          if ('limit' in next) blocked.explain(next.limit, '', tappedButton());
+          else change(String(next.feet));
+        }}
+        onLeave={() => {
+          if (typedFeet(value) !== null) return saveNow();
+          const { title } = noFeetWords('0');
+          setTyped(null);
+          blocked.explain(title, `It stays ${grid.feet} ft.`, row.current?.querySelector('input'));
+        }}
+      />
+      {blocked.sheet}
+    </div>
+  );
+}
+
 /**
  * "Add the map file" on a level (82-7): the tile, the file picker, the pop-up of what the file holds, and the keep
  * with its toast and one Undo. A file that can't be used says why in a toast that goes by itself; nothing is saved.
@@ -650,12 +731,12 @@ export function AddLevelFile({
     setFound({ fileName: file.name, picked });
   }
 
-  async function use() {
+  async function use(feet: number | null) {
     if (!found) return;
     const { picked } = found;
     setFound(null);
     setSending('Adding the map…');
-    const kept = await keepLevelFile(db, user, campaignId, place, title, shownAssetId, picked);
+    const kept = await keepLevelFile(db, user, campaignId, place, title, shownAssetId, picked, feet);
     setSending(null);
     onChanged();
     const onUndo = keptAnything(kept.done) ? () => void undo(kept.done) : undefined;
@@ -665,7 +746,13 @@ export function AddLevelFile({
 
   return (
     <>
-      <LevelFileTile file={level.file} sending={sending !== null} sendingWords={sending ?? undefined} onAdd={() => picker.current?.click()} />
+      <LevelFileTile
+        file={level.file}
+        sending={sending !== null}
+        sendingWords={sending ?? undefined}
+        feet={level.grid && <LevelSquareFeet key={level.grid.id} db={db} user={user} campaignId={campaignId} grid={level.grid} onChanged={onChanged} />}
+        onAdd={() => picker.current?.click()}
+      />
       <input
         ref={picker}
         type="file"
@@ -680,12 +767,12 @@ export function AddLevelFile({
       {found && (
         <LevelFileFound
           fileName={found.fileName}
-          found={found.picked.kind === 'map' ? { kind: 'map', lines: found.picked.lines, rooms: level.rooms } : { kind: 'picture' }}
+          found={found.picked.kind === 'map' ? { kind: 'map', lines: found.picked.lines, rooms: level.rooms, asksFeet: found.picked.grid.feet === null } : { kind: 'picture' }}
           onPickAnother={() => {
             setFound(null);
             picker.current?.click();
           }}
-          onUse={() => void use()}
+          onUse={(feet) => void use(feet)}
           onClose={() => setFound(null)}
         />
       )}

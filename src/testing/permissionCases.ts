@@ -140,6 +140,7 @@ import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
 import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
+import { setGridFeet } from '../modules/expedition/setGridFeet.ts';
 import { breakNight, endNight, putNightAway, startNight } from '../modules/expedition/groupNights.ts';
 import { hitByRule } from '../modules/expedition/ruleHits.ts';
 import { disarmTrap, rearmTrap, springTrap } from '../modules/expedition/trapState.ts';
@@ -1635,6 +1636,9 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can keep a map file's grid", 'gm', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), true),
   rule("a player can't keep a map file's grid", 'playerA', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
   rule("an outsider can't keep a map file's grid", 'outsider', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
+  rule("the GM can change the feet in one square of a level's map", 'gm', setGridFeet, async (w) => ({ ...(await w.freshLevelGrid()), feet: 10 }), true),
+  rule("a player can't change the feet in one square of a level's map", 'playerA', setGridFeet, async (w) => ({ ...(await w.freshLevelGrid()), feet: 10 }), false),
+  rule("an outsider can't change the feet in one square of a level's map", 'outsider', setGridFeet, async (w) => ({ ...(await w.freshLevelGrid()), feet: 10 }), false),
   rule("the GM can send a group a level's fogged view", 'gm', setLevelView, async (w) => {
     const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
     return { campaignId, gridId, group: 1, assetId: viewAssetId, asOf: 0 };
