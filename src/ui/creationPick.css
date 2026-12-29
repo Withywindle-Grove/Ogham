@@ -90,6 +90,36 @@
   cursor: pointer;
 }
 
+/* The book's words on a tile to pick (#2492): under the name, where it starts; the row's own lines stand at the tile's foot
+   under a thin line, so two tiles of a row have theirs at one height. */
+.pick-row__words {
+  padding: var(--space-1) var(--space-2) var(--space-3);
+}
+
+.pick-row__words > * {
+  margin-block: 0;
+}
+
+.pick-row__words > * + * {
+  margin-block-start: var(--space-2);
+}
+
+.pick-row__words > .book-subhead {
+  margin-block-start: var(--space-4);
+  color: var(--ink);
+  font-size: var(--text-16);
+}
+
+.pick-row__words > .book-subhead + * {
+  margin-block-start: var(--space-2);
+}
+
+.pick-row__words + .pick-row__lines {
+  margin: auto var(--space-2) 0;
+  padding: var(--space-3) 0 var(--space-1);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
 .pick-row--picked {
   border-color: var(--selected-edge);
   background: var(--selected);

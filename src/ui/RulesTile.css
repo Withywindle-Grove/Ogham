@@ -1,0 +1,39 @@
+/* A book's rule or note on a creation step (RulesTile.tsx; std-40, #2492). Its corner and shadow are the tile surface's. Tokens only. */
+.rules-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* As far from the tiles to pick over it as they are from each other. */
+.creation-step__content > .pick-rows + .rules-tiles {
+  margin-block-start: var(--space-1);
+}
+
+@media (min-width: 700px) {
+  .rules-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.rules-tiles > li {
+  display: grid;
+}
+
+/* As high as a tile to pick with a name alone, its name on the same line (`.pick-row`). */
+.rules-tile {
+  min-block-size: calc(var(--tap-step) + 2 * (var(--space-2) + var(--line-selected)));
+  padding: var(--space-3) calc(var(--line-selected) + var(--space-4));
+  background: var(--tile-rule);
+  color: var(--ink);
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+  text-align: start;
+  cursor: pointer;
+}

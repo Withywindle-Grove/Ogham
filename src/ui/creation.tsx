@@ -266,6 +266,7 @@ export function CreationStep({
   help,
   helpChoices,
   helpExtra,
+  intro,
   onBack,
   strip,
   panel,
@@ -295,6 +296,8 @@ export function CreationStep({
   counter?: { at: number; of: number | null; note?: string };
   /** The step's one line; Adjust scores' lead names the prime in bold (final draft 1). */
   why: ReactNode;
+  /** The book's own words on the step, in ink, in place of `why` (#2492). */
+  intro?: ReactNode;
   /** The step's Roll row (final drafts A2), between the line and Help me choose (final draft 1). */
   roll?: ReactNode;
   /** The pack's help, else the app's own (cr-6); null hides the link (only when there are no choices either). */
@@ -438,7 +441,7 @@ export function CreationStep({
       )}
       <div className="creation-step__why">
         {/* No empty line (a trait list without notes has only its Roll row; Design on #570). */}
-        {why ? <GuidedInstruction>{why}</GuidedInstruction> : null}
+        {intro ? <div className="creation-step__intro">{intro}</div> : why ? <GuidedInstruction>{why}</GuidedInstruction> : null}
         {roll}
         <HelpMeChoose help={help} choices={helpChoices} extra={helpExtra} />
       </div>
@@ -743,9 +746,18 @@ export function PickRow({
   onPutBack,
   price,
   note,
+  words,
+  tableOf,
 }: {
   name: string;
   blurb?: string;
+  /**
+   * The **book's words** variant (#2492): what the book says of this choice, whole, under its name; the row's own lines
+   * stand under them at the tile's foot, below a thin line. The tile holds all there is, so it has no ⓘ and opens nothing.
+   */
+  words?: RuleTextBlocks;
+  /** The tables those words name by id (`tablesOf`). */
+  tableOf?: TableOf;
   /**
    * The **note** line (cl-5, cl-14; frame 63-B1): a taken kit's notes under its lines, "Note: <notes>" with "Note:" in
    * bold, in ink, not muted (something to act on). Left out: no line.
@@ -813,7 +825,7 @@ export function PickRow({
   );
   const hasLines = !!(blurb || (fit && fit.length > 0) || note || source || from);
   // An entry with nothing more to read (cef-9): no ⓘ and nothing to open; the name and lines are text.
-  const nothingMore = !!onOpen && !!entry && !closed && !entryHasMore(entry);
+  const nothingMore = !!words || (!!onOpen && !!entry && !closed && !entryHasMore(entry));
   const open = onOpen ?? onPick;
   // The name's button and the Pick: Pick sits beside the name (after-test A6); a row with the takes mark (`pickedSpoken`,
   // ✓✓✓…) lets it drop under the name, at the right, only once its ticks no longer leave the name room (pick-row--takes;
@@ -866,6 +878,11 @@ export function PickRow({
         <>
           {/* Inside creation (dec-10 A; cs-3, cs-5): the name and Pick on a line of their own, the short lines under it. */}
           <div className="pick-row__top">{head}</div>
+          {words && (
+            <div className="pick-row__words">
+              <BookBlocks text={words} {...(tableOf ? { tableOf } : {})} />
+            </div>
+          )}
           {hasLines && (
             // The lines under the row (cs-5); a tap on them is the name's tap (cs-3). The name's button is the keyboard's way.
             <span className="pick-row__lines" id={linesId} {...(nothingMore ? {} : { onClick: open })}>

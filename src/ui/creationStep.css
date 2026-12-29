@@ -160,6 +160,15 @@ body:has(.creation-step__bar--app) .top-row {
   gap: var(--space-2);
 }
 
+/* The book's own words on the step (#2492): in ink, at the reading size, the column's width. */
+.creation-step__intro > * {
+  margin-block: 0;
+}
+
+.creation-step__intro > * + * {
+  margin-block-start: var(--space-2);
+}
+
 /* The review and Freeform have no line: no gap is left for one (#2402). */
 .creation-step__why:empty {
   display: none;

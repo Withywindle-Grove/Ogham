@@ -13,6 +13,7 @@ import { ApprovalFold, AverageStepper, CreationLeave, DerivedFields, EntryPanel,
 import { SPECIMEN_ENTRY } from './specimenEntry.ts';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { HelpMeChoose } from '../ui/parts.tsx';
+import { RulesTile, RulesTiles } from '../ui/RulesTile.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
 
@@ -33,6 +34,17 @@ const HOUSES = [
   { name: 'House Lanternfall-under-the-Weir of the Nine Drowned Bells', alignment: 'Lantern', roll: '8 on the d8' }, // words: names
 ];
 const PICKED = HOUSES[1]!.name;
+/** The rules beside the two ways, a short name and a long one. */
+const WAY_RULES = ['Which Way to Take', 'For and Against, as the Lampkeepers of the Nine Drowned Bells Have Argued It']; // words: names
+/** Two ways to make a character in a book's words, as a pack marks them for creation's first step (#2492). */
+const WAYS = [
+  { name: 'Calling as kindred', words: { blocks: [{ kind: 'p' as const, text: 'By this way a marsher is one thing: the calling. The rest follows from it.' }] }, fit: [{ text: 'about 7 steps' }] },
+  {
+    name: 'Kindred, then calling',
+    words: { blocks: [{ kind: 'p' as const, text: 'The player picks both, one after the other.' }, { kind: 'h' as const, text: 'Kindred and Calling Apart' }, { kind: 'p' as const, text: 'The player picks a kindred [[mark:i|and]] a calling.' }] }, // words: names
+    fit: [{ text: 'about 8 steps' }, { text: 'needs approval: marsh chaplain', warn: true }],
+  },
+];
 
 /**
  * Hit points as on Who they are (final drafts C): the Roll row with the class's die, the average stepper holding the
@@ -121,6 +133,22 @@ export function CreationWhoSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
             <PickRow key={h.name} name={h.name} blurb={`${h.alignment}, ${h.roll}`} picked={h.name === PICKED} onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
           ))}
         </PickGroup>
+      </Specimen>
+      <Specimen name="The book's words on the first step (#2492; std-40): two ways to pick with the book's text, a block's name and the app's line under a thin rule, one picked; under them two rules tiles, pale blue, one with a long name">
+        <CreationLeave onLeave={() => {}}>
+          <div className="pick-rows">
+            {WAYS.map((way, i) => (
+              <PickRow key={way.name} name={way.name} words={way.words} fit={way.fit} picked={i === 0} onPick={() => {}} />
+            ))}
+          </div>
+        </CreationLeave>
+        <RulesTiles label="Rules">
+          {WAY_RULES.map((name) => (
+            <RulesTile key={name} name={name}>
+              <p className="book-paragraph">The table picks one way, and all its marshers are made by it.</p>
+            </RulesTile>
+          ))}
+        </RulesTiles>
       </Specimen>
       <Specimen name="Help me choose, open (#526, P5): one plain paragraph, the full width, ending with 'or ask your GM'">
         <HelpMeChoose
