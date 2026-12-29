@@ -62,7 +62,7 @@ export interface SceneVoteParts<Tag> {
   logEnd(vote: Row, tag?: Tag): void;
 }
 
-/** Undo of a call (private.scene_vote_rules): the caller's alone, while the vote is open. Null when it may go on. */
+/** Undo of a call (private.scene_vote_rules): of the one who called alone, while the vote is open. Null when it may go on. */
 export function sceneVoteUndoRefusal(vote: Row | undefined, me: unknown): { message: string; code?: string } | null {
   if (!vote || vote.called_by !== me) return { message: "You don't have permission to do that.", code: '42501' };
   if (vote.state === 'ended' || timeOver(vote)) return { message: 'That vote has ended.' };
@@ -91,7 +91,7 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
       if (made) return answer(made);
       const group = groupOf(tables, caller.id);
       const voters = votersOf(tables, campaign, group);
-      const open = tables.scene_votes.filter((v) => v.campaign_id === campaign && v.state === 'open' && !v.undone && ballotsOf(tables, v.id).some((b) => voters.includes(String(b.player_user_id))));
+      const open = tables.scene_votes.filter((v) => v.campaign_id === campaign && v.state === 'open' && !v.undone && (v.group_number === group || ballotsOf(tables, v.id).some((b) => b.player_user_id === parts.me())));
       if (open.some((v) => !timeOver(v))) return raised('A vote is open already.');
       for (const v of open) finish(v);
       const at = new Date().toISOString();

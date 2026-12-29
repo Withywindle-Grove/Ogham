@@ -83,6 +83,13 @@ describe('the vote a player sees (2)', () => {
     const next = held({ id: 'c', group: 2 });
     expect(voteFor([voted, next], members, 'brannoch', false, 'a')).toBe(next);
   });
+  // Purpose (#2495): a player with characters in two groups can have a ballot in two open votes: the tile is the vote of the
+  // group of the character they play, whichever comes first in the read.
+  it('with two open, the one of the group of the character they play', () => {
+    const [other, own] = [held({ id: 'a', group: 1 }), held({ id: 'b', group: 2 })];
+    expect(voteFor([other, own], members, 'brannoch', false, 'a')).toBe(own);
+    expect(voteFor([other, own], new Map([['brannoch', 1]]), 'brannoch', false, 'b')).toBe(other);
+  });
   it('in the GM’s view, that player’s group’s, though the GM reads every group’s', () => {
     const [other, own] = [held({ id: 'a', group: 1 }), held({ id: 'b', group: 2, result: 'nays' })];
     expect(voteFor([other, own], members, 'brannoch', true, 'a')).toBe(own);

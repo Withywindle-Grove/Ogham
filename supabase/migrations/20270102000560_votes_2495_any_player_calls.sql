@@ -7,6 +7,9 @@
 -- with the same grants. Drops, renames and rewrites no stored data.
 --   * `actor`: the character whose player calls, their own, approved and in play. The vote is that character's group's, so
 --     a player with characters in two groups calls it for the one whose Scene they look at.
+--   * An open vote refuses a second one of its own group, and any by a player who has a ballot in it. Before, it refused
+--     each group that shared a voter with it (a player with characters in two groups): with every player calling, that
+--     answer would tell one of them of a vote that they may not read (hard rule 5).
 --   * With no `actor`, as a page opened before this still asks: the caller's character, as it was, with the same refusal.
 -- builds on: public.call_scene_vote from 20261226021600_m9_1666_timers.sql
 drop function public.call_scene_vote(uuid);
@@ -41,7 +44,7 @@ begin
   for other in
     select * from public.scene_votes v
     where v.campaign_id = campaign and v.state = 'open' and not v.undone
-      and exists (select 1 from public.scene_ballots b where b.vote_id = v.id and b.player_user_id = any (voters))
+      and (v.group_number = group_no or exists (select 1 from public.scene_ballots b where b.vote_id = v.id and b.player_user_id = who))
     order by v.created_at
   loop
     if other.paused_seconds is not null or clock_timestamp() < other.ends_at then

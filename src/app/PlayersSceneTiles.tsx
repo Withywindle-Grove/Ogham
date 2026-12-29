@@ -111,11 +111,12 @@ export function PlayersTopTiles({
   // The tap on Vote (SB15; #2495): any player calls one of their group, with a caller or without.
   async function callVote() {
     if (playerOnly.blocked('callVote')) return;
+    if (!own) return refusal.refuse(PLAYERS_VOTE_WORDS.noCharacter);
     if (votes?.vote) return refusal.refuse(PLAYERS_VOTE_WORDS.openAlready);
     if (calling.current) return;
     calling.current = true;
     // The party's row of their character: marching with it, so approved and not archived. The database decides.
-    const result = await runCommand(registry, db, user, callSceneVote, { campaignId, caller: own && { id: own.id, campaignId, ownerType: 'user', ownerUserId: own.ownerUserId, approval: 'approved', archived: false } });
+    const result = await runCommand(registry, db, user, callSceneVote, { campaignId, caller: { id: own.id, campaignId, ownerType: 'user', ownerUserId: own.ownerUserId, approval: 'approved', archived: false } });
     calling.current = false;
     if (!result.ok) return refusal.failed(result.message);
     votes?.refresh();

@@ -205,6 +205,44 @@ describe('who may call (2)', () => {
     expect(world.tables.scene_ballots.map((b) => b.player_user_id)).toEqual([sam]);
   });
 
+  // Purpose (#2495; hard rule 5): Tess has characters in both groups, and group 2 votes. Sam, in group 1 alone, may not
+  // know of that vote: his own call goes through.
+  it('another group’s open vote, which he may not read, does not stop him', async () => {
+    callerIs(moss);
+    const heron = world.addCharacter(campaign, 'Heron', { ownerId: tess, approval: 'approved' });
+    const reed = world.tables.actors.find((a) => a.name === 'Reed')!.id;
+    world.tables.party_group_members.push(...[brannoch, moss, heron, reed].map((actor_id, i) => ({ campaign_id: campaign, actor_id, group_number: i < 2 ? 1 : 2 })));
+    const theirs = await meanwhile(ana, sam, () => runCommand(registry, world.db, as(ana), callSceneVote, { campaignId: campaign, caller: { id: String(reed), campaignId: campaign, ownerType: 'user', ownerUserId: ana, approval: 'approved', archived: false } }));
+    expect(theirs).toMatchObject({ ok: true, value: { group: 2, result: null } });
+    const user = await openScene();
+    await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
+    await tile(MINE);
+    expect(world.tables.scene_votes).toMatchObject([{ group_number: 2, state: 'open' }, { called_by: sam, group_number: 1, state: 'open' }]);
+  });
+
+  // Purpose (#2495): one vote at a time for a group, also for a player who joined it after the call and has no ballot in it.
+  it('his own group’s open vote refuses a second, though he joined after the call', async () => {
+    world.tables.party_group_members.push({ campaign_id: campaign, actor_id: brannoch, group_number: 2 });
+    await tessCalls();
+    world.tables.party_group_members.pop();
+    const user = await openScene();
+    await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
+    expect(await screen.findByText('A vote is open already.')).toBeTruthy();
+    expect(world.tables.scene_votes).toHaveLength(1);
+    expect(ballotOf(sam)).toBeUndefined();
+  });
+
+  // Purpose (#2495; hard rule 10): a player whose character waits for the GM's approval has no group to call it for, and
+  // the tap says what they need.
+  it('a player with no character in play reads why not', async () => {
+    callerIs(moss);
+    world.tables.actors.find((a) => a.id === brannoch)!.approval = 'pending';
+    const user = await openScene();
+    await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
+    expect(await screen.findByText('You can call a vote once you have a character in play.')).toBeTruthy();
+    expect(world.tables.scene_votes).toEqual([]);
+  });
+
   it('one vote at a time: a second tap says that one is open', async () => {
     callerIs(brannoch);
     const user = await openScene();
