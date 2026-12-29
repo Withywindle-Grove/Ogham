@@ -23,6 +23,10 @@
 
 
 
+.remove-panel .button-group > .button-secondary {
+  min-block-size: var(--tap-hp);
+}
+
 .remove-panel__title {
   font-weight: 700;
 }

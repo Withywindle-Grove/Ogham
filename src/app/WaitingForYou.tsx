@@ -65,7 +65,7 @@ import { readTrainingPrompt, TrainingRequestCard, trainingTitle } from './Traini
  * What waits for the GM in this list, by kind (for the Players tab's name and glow): one-offs to approve, worn
  * armour's bases to pick, and requests to answer.
  */
-export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOffs: number; bases: number; requests: number; asks: number; read: boolean }> {
+export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOffs: number; bases: number; requests: number; trainings: number; asks: number; read: boolean }> {
   const [found, requests] = await Promise.all([inventoryNow(db, campaignId), waitingRequestsNow(db, campaignId)]);
   const lines = found?.lines ?? [];
   return {
@@ -73,6 +73,8 @@ export async function countWaiting(db: Db, campaignId: string): Promise<{ oneOff
     bases: lines.filter((l) => l.approval !== 'pending' && waitingForBase(l)).length,
     // The caller's ask is answered on Scene, beside the time strip (CallerAsks.tsx; sl-1, #911).
     requests: (requests ?? []).filter((r) => r.kind !== 'moveOn').length,
+    // Of those, the training requests: their Allow is the main button (75-D4), so the page keeps no second one.
+    trainings: (requests ?? []).filter((r) => r.kind === 'training').length,
     // The asks left out above still wait on the GM: Notices never says "Nothing waits for you." while one does.
     asks: (requests ?? []).filter((r) => r.kind === 'moveOn').length,
     // Whether both reads landed: a failed one counts 0, which is unknown, not "nothing waits" (#1257, review of PR 1262).
@@ -98,6 +100,8 @@ export interface WaitingForYouProps {
    * goes, and never a waiting encounter card hidden behind a slow read (the #785 reviews).
    */
   quiet?: boolean;
+  /** One raised tile with thin lines between what waits (the Players page, #2461). */
+  raised?: boolean;
 }
 
 /**
@@ -121,11 +125,11 @@ function HostedWaiting(props: WaitingForYouProps) {
   const fed = useWaitingFeed()?.playersFed ?? false;
   const reading = useWaitingState()?.playersReading ?? false;
   if (!panel?.hosting) return null;
-  if (fed) return <WaitingPanel quiet={props.quiet ?? false} loading={reading} />;
+  if (fed) return <WaitingPanel quiet={props.quiet ?? false} loading={reading} raised={props.raised ?? false} />;
   return (
     <>
       <PlayersWaitingSource {...props} />
-      <WaitingPanel quiet={props.quiet ?? false} loading={reading} />
+      <WaitingPanel quiet={props.quiet ?? false} loading={reading} raised={props.raised ?? false} />
     </>
   );
 }
@@ -454,7 +458,7 @@ function KindMark({ kind, mark = null, size }: { kind: WaitingKind; mark?: Waiti
  * as one-line rows, "N more" past four, "Nothing waits." when empty. `loading`: its own list is still being read (it
  * says "Opening…" under what else waits, and, when `quiet`, stays out while nothing else waits).
  */
-export function WaitingPanel({ quiet = false, loading = false }: { quiet?: boolean; loading?: boolean }) {
+export function WaitingPanel({ quiet = false, loading = false, raised = false }: { quiet?: boolean; loading?: boolean; raised?: boolean }) {
   const panel = useWaitingState();
   if (!panel) return null;
   const { view, items, openRow: open, act } = panel;
@@ -463,7 +467,7 @@ export function WaitingPanel({ quiet = false, loading = false }: { quiet?: boole
   const nextHeld = (ids: string[]) => ids.find((id) => at(id) > (view.openId ? at(view.openId) : -1)) ?? ids[0]!;
   const hidden = quiet && view.empty;
   return (
-    <section className="waiting-card" aria-label="Waiting for you" hidden={hidden}>
+    <section className={raised ? 'waiting-card tile-surface' : 'waiting-card waiting-card--boxed'} aria-label="Waiting for you" hidden={hidden}>
       <div className="waiting-card__head">
         <h2 className="waiting-card__title">Waiting for you</h2>
         {view.count && <span className="waiting-card__count">{`${view.count.open} of ${view.count.total}`}</span>}

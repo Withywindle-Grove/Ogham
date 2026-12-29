@@ -57,6 +57,50 @@ div.review__section--change:not(.review__section--flagged) {
   cursor: auto;
 }
 
+/* The GM's approval card (#2461, picture 1-page): each section a row over a thin line, its title at the left. */
+.review--rows {
+  gap: 0;
+  border-block: var(--line-hair) solid var(--rule);
+}
+
+.review--rows div.review__section,
+.review--rows div.review__section:not(.review__section--flagged) {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 0 var(--space-4);
+  padding: var(--space-3) 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.review--rows div.review__section + div.review__section:not(.review__section--change) {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.review--rows .review__section > * {
+  grid-column: 2;
+}
+
+.review--rows .review__section > .review__line {
+  font-size: var(--text-weather-line);
+}
+
+.review--rows .review__section > .review__title {
+  grid-column: 1;
+  grid-row: 1 / span 30;
+  font-size: var(--text-weather-line);
+}
+
+@media (max-width: 699px) {
+  .review--rows div.review__section,
+  .review--rows div.review__section:not(.review__section--flagged) {
+    display: flex;
+    gap: var(--space-1);
+  }
+}
+
 .review__section-head {
   display: flex;
   align-items: center;

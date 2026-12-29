@@ -173,7 +173,7 @@ describe('the Players row (C15a; M3a, M3b)', () => {
     await user.click(screen.getByRole('button', { name: 'More for Tam' }));
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     await user.click(within(await screen.findByRole('group', { name: 'Remove Tam' })).getByRole('button', { name: 'Remove' }));
-    const archived = (await screen.findByRole('heading', { name: 'Archived characters' })).parentElement as HTMLElement;
+    const archived = (await screen.findByRole('heading', { name: 'Archived characters' })).nextElementSibling as HTMLElement;
     await user.click(within(archived).getByRole('button', { name: /Restore/ }));
     await screen.findByRole('button', { name: 'More for Tam' });
     expect(screen.queryByRole('group', { name: 'Remove Tam' })).toBeNull();
@@ -185,17 +185,38 @@ describe('the Players row (C15a; M3a, M3b)', () => {
     world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
     world.addCharacter(campaign, 'Moss', { ownerId: sam, approval: 'rejected' });
     const user = await openPlayers();
-    const archived = (await screen.findByRole('heading', { name: 'Archived characters' })).parentElement as HTMLElement;
+    const archived = (await screen.findByRole('heading', { name: 'Archived characters' })).nextElementSibling as HTMLElement;
     expect(within(archived).getAllByRole('button').map((b) => b.textContent)).toEqual(['Restore', 'Delete permanently']);
     expect(screen.queryByRole('button', { name: "View Hollis’ sheet" })).toBeNull();
-    const approval = screen.getByRole('heading', { name: 'Waiting for approval' }).parentElement as HTMLElement;
-    expect(within(approval).getByText('New character waiting: Hollis')).toBeTruthy();
+    const approval = screen.getByRole('heading', { name: 'Waiting for approval' }).nextElementSibling as HTMLElement;
+    expect(within(approval).getByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
     expect(within(rowOf('Moss')).getByText('Moss (sent back)')).toBeTruthy();
     expect(buttonsOf(rowOf('Moss'))).toEqual(['View sheet', 'Delete']);
     await user.click(screen.getByRole('button', { name: "View Moss’ sheet" }));
     // The full sheet's page, not the view: no band.
     await screen.findByRole('button', { name: 'Back to Players' });
     expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  // Purpose: the page has one main-color button (#2461): the first waiting character's Approve, never a second one's nor
+  // Invite a player; while a training request waits above, its Allow is the one, and every Approve is plain.
+  it('has one main button: the first Approve, or Allow while a training request waits', async () => {
+    const main = () => [...document.querySelectorAll('.gm-players .button-primary')].map((b) => b.textContent);
+    world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
+    world.addCharacter(campaign, 'Moss', { ownerId: sam, approval: 'pending' });
+    await openPlayers();
+    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(2);
+    expect(main()).toEqual(['Approve']);
+    const first = screen.getAllByRole('group', { name: /^New character waiting: / })[0]!;
+    expect(within(first).getByRole('button', { name: 'Approve' }).className).toContain('button-primary');
+    cleanup();
+    world.tables.requests.push({
+      id: 'req-train', campaign_id: campaign, expedition_id: null, group_number: null, requester_id: sam, actor_id: wren, kind: 'training', direction: 'playerAsks', text: 'Wren asks to train for level 4', cost_text: '',
+      prompt: { training: 'tr-1', level: 4, weeks: 3, cost: { heron: 600 }, mentor: 'm1', mentorName: 'Dame Orrin' }, entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, undone: false, version: 1, created_by: sam, created_at: '2026-12-11T08:00:00Z',
+    });
+    await openPlayers();
+    await screen.findByRole('button', { name: 'Allow' });
+    await waitFor(() => expect(main()).toEqual(['Allow']));
   });
 
   it("the GM's own character has the same row, and its band reads \"Your view of Ash\" alone", async () => {

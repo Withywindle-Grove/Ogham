@@ -394,7 +394,7 @@ describe("the GM's Campaign screen", () => {
     expect(row.querySelector('.gm__row-main')!.textContent).toMatch(/^Wren, level 1Sam, joined /);
     expect(screen.queryByText(/\(active\)/)).toBeNull();
     expect(screen.queryByText(/Hollis \(waiting for approval\)/)).toBeNull();
-    expect(await screen.findByText('New character waiting: Hollis')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
   });
 
   function waitingCharacter(hpMax: number | null = 5) {
@@ -417,11 +417,13 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await gmPlayers(user);
 
-    expect(await screen.findByText('New character waiting: Hollis')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
     expect(screen.getByText('Raised by lock-keepers.')).toBeTruthy();
-    // A6: the review card reads like the player's review: who they are (with the level) first, then the rest.
+    // A6: the review card reads like the player's review: the name and the level first, then the rest. With no class and
+    // no kindred "Who they are" would only say them again, so it is not there (#2461).
+    expect(screen.getByText('Hollis, level 2')).toBeTruthy();
     expect(screen.getByText('From Sam, freeform')).toBeTruthy();
-    expect(screen.getByText('Level 2')).toBeTruthy();
+    expect(screen.queryByText('Who they are')).toBeNull();
     // HP isn't asked at approval (ruled 2026-10-24).
     expect(screen.queryByLabelText('HP max')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Approve' }));

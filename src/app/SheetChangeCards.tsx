@@ -13,6 +13,7 @@ import { whenWords } from './SheetParts.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
 
 /** One change waiting: the character's and player's names come from the Players list. */
 export interface WaitingChange {
@@ -53,14 +54,14 @@ export function SheetChangeCard({ db, user, waiting, onAnswered }: { db: Db; use
   }
 
   return (
-    <div className="gm__approval" role="group" aria-label={`Sheet change waiting: ${character}, ${changeWords(change)}`}>
+    <div className="gm__approval tile-surface" role="group" aria-label={`Sheet change waiting: ${character}, ${changeWords(change)}`}>
       <p className="gm__row-name">{`${character} asks: ${changeWords(change)}`}</p>
       <p className="gm__meta">{`From ${player}, sent ${whenWords(change.createdAt)}`}</p>
       {refusing ? (
         <form className="gm__approval-form" onSubmit={(event) => void refuse(event)} noValidate>
           <div className="field">
-            <label className="label" htmlFor={`refuse-${change.id}`}>
-              Why (optional, {player} sees it)
+            <label htmlFor={`refuse-${change.id}`}>
+              <SmallName>Why (optional, {player} sees it)</SmallName>
             </label>
             <input
               id={`refuse-${change.id}`}
@@ -74,34 +75,30 @@ export function SheetChangeCard({ db, user, waiting, onAnswered }: { db: Db; use
               }}
             />
           </div>
-          <div className="gm__actions">
-            <ButtonGroup>
+            <ButtonGroup className="gm-players__foot">
               {/* #1133 R3-44 (Francis, 2026-12-19): icon left of each word. */}
+              <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setRefusing(false)}>
+                <Icon name="cancel" size={20} />
+                Cancel
+              </button>
               <button type="submit" className="button-secondary" aria-busy={busy}>
                 <Icon name="cross" size={20} />
                 {busy ? 'Refusing…' : 'Refuse'}
               </button>
-              <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setRefusing(false)}>
-                <Icon name="cancel" size={20} />
-                Cancel
-              </button>
             </ButtonGroup>
-          </div>
         </form>
       ) : (
-        <div className="gm__actions">
-          <ButtonGroup>
+          <ButtonGroup className="gm-players__foot">
             {/* #1133 R3-43 (Francis, 2026-12-19): icon left of each word. */}
-            <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void approve()}>
-              <Icon name="check-mark" size={20} />
-              {busy ? 'Approving…' : 'Approve'}
-            </button>
             <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setRefusing(true)}>
               <Icon name="cross" size={20} />
               Refuse
             </button>
+            <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void approve()}>
+              <Icon name="check-mark" size={20} />
+              {busy ? 'Approving…' : 'Approve'}
+            </button>
           </ButtonGroup>
-        </div>
       )}
       {error && (
         <p className="form-error" role="alert">

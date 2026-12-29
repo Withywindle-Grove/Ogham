@@ -1,42 +1,148 @@
-// A place's open rule on the players' Scene (rgs-2; #1688, scene-build SB14), in a real browser on the layout page's
-// invented harbour. The page's structure, with something of the place shown and before, is checked by
-// playersSceneTiles.spec.ts (#1683), the card itself by playersPlaceCard.spec.ts.
-//   * the rule's name and the book's words stand under the place's name, however long the name is, with no rule button
-//     beside it;
-//   * nothing scrolls sideways, every tap is 44 px and no text is under 14 px, at 375 and 1024 px. Each test saves its
-//     picture.
-import { expect, type Page } from '@playwright/test';
+// The GM's Players page in the standard look (#2461; pictures 1-page and 3-link, approved by Francis 2026-12-29), in a
+// real browser. Test pictures: test-results/layout-screens/players-page-<state>-<width>-<scheme>.png. Purposes, in plain
+// words:
+//   In each state nothing overlaps or scrolls sideways and axe finds no serious problem; every heading is red; the page
+//   has at most one main-color button, and it is the thing to do next; the buttons at a foot are equal and fill it.
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
-import { layoutProblems } from './checks.ts';
 
-async function openScene(page: Page, extra = '') {
-  await page.goto(`/layout.html?as=player&placePage=spots&session=running${extra}`);
-  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await openTab(page, 'Scene');
-  await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
+const LONG = 'The Company of the Drowned Bell Tower beyond the long lantern-lit causeway';
+
+async function players(page: Page, query: string, campaign: RegExp) {
+  await page.goto(`/layout.html?as=gm${query}`);
+  await page.getByRole('button', { name: campaign }).first().click();
+  await openTab(page, 'Players');
+  await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
 }
 
-for (const width of [375, 1024] as const) {
-  for (const name of ['short', 'long'] as const) {
-    test.describe(`the place's open rule (${width} px, ${name} name)`, () => {
-      test.use({ viewport: { width, height: 1000 }, colorScheme: 'light', reducedMotion: 'reduce' });
+/** The foot that holds this button: its buttons' boxes. */
+const foot = (button: Locator) =>
+  button.evaluate((el) => {
+    const row = el.parentElement!;
+    const inner = row.getBoundingClientRect();
+    const boxes = [...row.children].map((b) => b.getBoundingClientRect());
+    return {
+      widths: [...new Set(boxes.map((b) => Math.round(b.width)))],
+      heights: [...new Set(boxes.map((b) => Math.round(b.height)))],
+      list: new Set(boxes.map((b) => Math.round(b.top))).size > 1,
+      left: Math.round(boxes[0]!.left - inner.left),
+      right: Math.round(inner.right - boxes[boxes.length - 1]!.right),
+    };
+  });
 
-      // Purpose (rgs-2, replacing PL1's rule button): the open rule's heading and words stand under the place's name, inside
-      // the card, and no button of the card opens a rule; the name has the head's whole width, however long.
-      test('stands under the name, words whole, with no rule button', async ({ page }) => {
-        await openScene(page, name === 'long' ? '&name=long' : '');
-        const card = page.locator('.players-page__area[data-area="card"] .players-page__card').first();
-        const rule = card.locator('.headed-piece');
-        await expect(rule).toHaveText(/^Falling into the harbour.*A character in the harbour’s water is cold at once\.$/);
-        await expect(card.getByRole('button', { name: /Falling into the harbour|Someone fell in|Rules/ })).toHaveCount(0);
-        const [cardBox, headBox, nameBox, ruleBox] = await Promise.all([card.boundingBox(), card.locator('.players-place__head').boundingBox(), card.locator('.players-place__name').boundingBox(), rule.boundingBox()]);
-        expect(Math.abs(nameBox!.width - headBox!.width)).toBeLessThanOrEqual(1);
-        expect(ruleBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
-        expect(ruleBox!.x + ruleBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width);
-        await page.screenshot({ path: `test-results/layout-screens/players-page-open-rule-${width}-${name}.png`, fullPage: true });
-        expect(await layoutProblems(page)).toEqual([]);
-      });
+interface State {
+  name: string;
+  /** The page's one main-color button, by its words; null with none. */
+  main: RegExp | null;
+  open: (page: Page) => Promise<void>;
+}
+
+const STATES: State[] = [
+  { name: 'waiting', main: /^Approve$/, open: (page) => players(page, '', /The Drowned Marches/) },
+  { name: 'waiting-class', main: /^Approve$/, open: (page) => players(page, '&gmWaiting=1', /The Fen Reckoning/) },
+  { name: 'none', main: /^Invite a player$/, open: (page) => players(page, '&date=1&first=1', /The Reckoning Mere/) },
+  {
+    name: 'form',
+    main: /^Make invite link$/,
+    open: async (page) => {
+      await players(page, '&date=1&first=1', /The Reckoning Mere/);
+      await page.getByRole('button', { name: 'Invite a player' }).click();
+    },
+  },
+  {
+    name: 'link',
+    main: /^Copy link$/,
+    open: async (page) => {
+      await players(page, '&date=1&first=1', /The Reckoning Mere/);
+      await page.getByRole('button', { name: 'Invite a player' }).click();
+      await page.getByRole('button', { name: 'Make invite link' }).click();
+      await expect(page.getByRole('button', { name: 'Deactivate link', exact: true })).toBeVisible();
+    },
+  },
+  {
+    name: 'send-back',
+    main: /^Send back$/,
+    open: async (page) => {
+      await players(page, '&gmWaiting=1', /The Fen Reckoning/);
+      await page.getByRole('button', { name: 'Send back' }).click();
+    },
+  },
+  {
+    name: 'delete',
+    main: null,
+    open: async (page) => {
+      await players(page, '', /The Drowned Marches/);
+      await page.getByRole('button', { name: 'Delete Hollis' }).click();
+      await expect(page.getByText('Delete Hollis?')).toBeVisible();
+    },
+  },
+  { name: 'requests', main: /^Approve$/, open: (page) => players(page, '&viewScene=1', /The Drowned Marches/) },
+  {
+    // A party with a long name, the form of a new one, and the empty party's Delete.
+    name: 'parties',
+    main: /^Approve$/,
+    open: async (page) => {
+      await players(page, '', /The Drowned Marches/);
+      await page.getByRole('button', { name: 'Parties options' }).click();
+      await page.getByRole('button', { name: 'New party (GM)' }).click();
+      await page.getByLabel('Party name').fill(LONG);
+      await page.getByRole('button', { name: 'Create party' }).click();
+      await expect(page.getByRole('button', { name: `Delete ${LONG}` })).toBeVisible();
+      await page.getByRole('button', { name: 'Parties options' }).click();
+      await page.getByRole('button', { name: 'New party (GM)' }).click();
+      await page.getByLabel('Party name').scrollIntoViewIfNeeded();
+    },
+  },
+];
+
+for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`the GM's Players page (${size.width} px, ${scheme})`, () => {
+      test.use({ viewport: size, colorScheme: scheme, reducedMotion: 'reduce' });
+      for (const state of STATES) {
+        test(state.name, async ({ page }) => {
+          await state.open(page);
+          await page.evaluate(() => document.fonts.ready);
+          const look = await page.locator('.gm-players').evaluate((el) => {
+            const label = document.createElement('i');
+            label.style.color = 'var(--book-label)';
+            el.append(label);
+            const red = getComputedStyle(label).color;
+            label.remove();
+            const shown = (e: Element) => e.getBoundingClientRect().width > 0;
+            return {
+              notRed: [...el.querySelectorAll('h2, h3')].filter((h) => shown(h) && getComputedStyle(h).color !== red).map((h) => h.textContent),
+              main: [...el.querySelectorAll('.button-primary')].filter(shown).map((b) => b.textContent),
+            };
+          });
+          expect(look.notRed).toEqual([]);
+          if (state.main) {
+            expect(look.main).toHaveLength(1);
+            expect(look.main[0]).toMatch(state.main);
+          } else expect(look.main).toEqual([]);
+          expect(await layoutProblems(page)).toEqual([]);
+          expect(await accessibilityProblems(page)).toEqual([]);
+          await page.screenshot({ path: `test-results/layout-screens/players-page-${state.name}-${size.width}-${scheme}.png`, fullPage: true });
+        });
+      }
     });
   }
+
+  // Purpose: the four answers to a character that waits are equal quarters on a tablet, and a list at full width, Approve
+  // last, on a phone; the made link's own foot and Deactivate link fill their rows too.
+  test(`the feet are equal and fill their rows (${size.width} px)`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await players(page, '', /The Drowned Marches/);
+    await page.evaluate(() => document.fonts.ready);
+    const four = await foot(page.getByRole('button', { name: 'Approve', exact: true }));
+    expect(four).toEqual({ widths: [expect.any(Number)], heights: [56], list: size.width === 375, left: 0, right: 0 });
+    await page.getByRole('button', { name: 'Invite a player' }).click();
+    await page.getByRole('button', { name: 'Make invite link' }).click();
+    const off = await foot(page.getByRole('button', { name: 'Deactivate link', exact: true }));
+    expect([off.left, off.right]).toEqual([0, 0]);
+    const copy = await foot(page.getByRole('button', { name: 'Copy link', exact: true }));
+    expect([copy.widths.length, copy.left, copy.right]).toEqual([1, 0, 0]);
+  });
 }
