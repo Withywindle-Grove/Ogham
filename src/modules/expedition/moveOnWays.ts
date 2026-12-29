@@ -166,7 +166,7 @@ export interface FarEnd {
   /** The campaign's place for it; null until the campaign makes it (place.fromPack, before the move). */
   placeId: string | null;
   /**
-   * The place it sits in (the pack's `parentId`), for a row's "out of …" (#1681): its id and its name in
+   * The place it sits in (the pack's `parentId`), for a row's "to …" (#2362): its id and its name in
    * the pack; null when it sits in none. Read from the entry as every reader reads it.
    */
   area: { entryId: string; name: string } | null;
@@ -306,7 +306,7 @@ async function readWaysOn(db: Db, campaignId: string, { visits, herePlace }: Non
     const named = readEntries(db, { packIds: [packId], kinds: ['location'], entryIds: farIds, hidden: true }).then(async (entryRead) => {
       const entries = rowsOf(entryRead);
       if (!entries) return null;
-      // The places the far ends sit in, for "out of …" (#1681): their names in the pack.
+      // The places the far ends sit in, for "to …" (#2362): their names in the pack.
       const parentOf = new Map<string, string | null>();
       for (const id of farIds) {
         const data = ofKindByRef(entries, 'location', id)?.data ?? {};

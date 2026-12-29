@@ -17,6 +17,7 @@ import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
 import { trapRowsOf } from '../modules/expedition/trapRows.ts';
 import { BookPartWords, BookRows, type BookRowEyes, type BookRowsProps } from '../ui/BookRows.tsx';
 import { useBookRowEyes } from './bookRowEyes.tsx';
+import type { BookLinks } from '../ui/bookLinks.ts';
 import type { PartyMemberShown } from './PartyFigures.tsx';
 import { PictureFailed } from './PlaceCard.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
@@ -49,6 +50,8 @@ export interface PlaceBookProps {
   onTap: (tap: BookTap<BookEntry>, button: Element) => void;
   onCreature: BookRowsProps<BookEntry>['onCreature'];
   onTable: (tableId: string, button: Element) => void;
+  /** What a link in the words opens (#2355); left out, a linked name is no tap. */
+  links?: BookLinks;
   traps: PlaceTraps;
 }
 
@@ -66,7 +69,7 @@ export interface PlaceTraps {
 
 const NO_ENTRIES: readonly BookEntry[] = [];
 
-export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, explain, onTap, onCreature, onTable, traps }: PlaceBookProps) {
+export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, explain, onTap, onCreature, onTable, links, traps }: PlaceBookProps) {
   const entries = read?.entries ?? NO_ENTRIES;
   const card = useMemo(() => bookCardOf(bookRowsOf(data, entries), bookPicturesOf(data)), [data, entries]);
   const tableEntry = useMemo(() => tableEntriesOf(entries, packId), [entries, packId]);
@@ -96,7 +99,7 @@ export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, expl
           }}
         />
       )}
-      <BookRows card={card} tableEntry={tableEntry} pictures={drawn.pictures} eyes={shownEyes} onTap={onTap} onCreature={onCreature} onTable={onTable} traps={{ has: (rowId) => trapRows.has(rowId), onOpen: setOpen }} />
+      <BookRows card={card} tableEntry={tableEntry} pictures={drawn.pictures} eyes={shownEyes} onTap={onTap} onCreature={onCreature} onTable={onTable} {...(links && { links })} traps={{ has: (rowId) => trapRows.has(rowId), onOpen: setOpen }} />
       {trap && trapPart && (
         <TrapPopUp
           db={db}

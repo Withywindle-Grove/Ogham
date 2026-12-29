@@ -1,6 +1,7 @@
 // The players' notices drawn (scene-build SB14, "Notifications"; #1689; page 97, 97-P1, 97-P23, 97-Q4, approved
 // 2026-12-21): `PlayersNotices`, one glowing tile each above the place's card, and `NotificationsPopUps`, the menu under
-// the bar's Notices with a row for each one put away, and the hook or the rumour a row reads again. What they hold and
+// the Player and Pack tabs' Notices with a row for each one that waits, and the hook or the rumour a row opens (#2372:
+// once those details are closed, or it is put away, it is gone). What they hold and
 // what a tap does is playersNotices.ts.
 // The pictures the GM shows the group stand above the notices in the same box (SB4 "Pictures"; #1673; 97-P21): `PictureTile`.
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -168,8 +169,7 @@ export function PictureTile({ db, picture, onPutAway }: { db: Db; picture: Shown
  * The tiles, where the players' page puts them: an open vote's first (97-P24), then a rest's (97-P19), then the GM's
  * timer (97-P26), then what the players suggest to the caller (97-P17), then `group`'s pictures, then the notices;
  * nothing outside the contexts. The box stays in the page with no tile in it, without room, so a notice that arrives is
- * announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's Notices, which now
- * holds it.
+ * announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's Notices.
  */
 export function PlayersNotices({ group }: { group?: number | undefined }) {
   const view = useContext(PlayersNoticesContext);
@@ -226,71 +226,108 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
   );
 }
 
-/** What the bar's Notices shows on the Scene: its menu, or the hook or the rumour a row reads again. */
+/** What the bar's Notices shows on the Player and Pack tabs: its menu, or the hook or the rumour a row opened. */
 export type NotificationsAt = 'menu' | Extract<PlayersNotice, { kind: 'hook' | 'rumour' }> | null;
 
 /**
- * The Notifications menu (97-P23): a row for each notice put away, its tap the same details as the tile. `others`: the
- * Player tab's own notices, still in that tab's sheet (#1670), one row that goes there.
+ * The Notifications menu (97-P23; #2372): a row for each notice that still waits. A tap on a hook, a rumour or a level
+ * opens the same details as the tile, and closing them puts it away; a vote's result and what a trap did are all in the
+ * row, so a tap puts it away. Both have the toast and its Undo. `levelOpen`: the level's pop-up is open. `others`: the Player tab's own notices,
+ * still in that tab's sheet (#1670), one row that goes there.
  */
-export function NotificationsPopUps({ view, at, setAt, others, onOthers, othersTitle = 'On the Player tab' }: { view: PlayersNoticesView; at: NotificationsAt; setAt: (at: NotificationsAt) => void; others: number; onOthers: () => void; /** That row's words, where the Player tab itself opens the menu (#1833). */ othersTitle?: string }): ReactNode {
+export function NotificationsPopUps({ view, at, setAt, levelOpen, others, onOthers }: { view: PlayersNoticesView; at: NotificationsAt; setAt: (at: NotificationsAt) => void; levelOpen: boolean; others: number; onOthers: () => void }): ReactNode {
+  const list = useRef<HTMLDivElement>(null);
+  const left = useRef(false);
+  const count = view.open.length;
+  // A row put away here takes the focus with it: it moves to the first row left, else to the words that say none is.
+  useLayoutEffect(() => {
+    if (!left.current) return;
+    left.current = false;
+    if (document.activeElement === document.body) (list.current?.querySelector('button') ?? list.current)?.focus({ preventScroll: true });
+  }, [count]);
+  // The level's pop-up is the screen's own: the row that opened it goes once it is closed, unless the level was taken.
+  const level = useRef<PlayersNotice | null>(null);
+  useEffect(() => {
+    if (levelOpen || !level.current) return;
+    const key = noticeKey(level.current.ref);
+    level.current = null;
+    const waits = view.open.find((n) => noticeKey(n.ref) === key);
+    if (waits) view.read(waits);
+    // Asked only as the pop-up opens or closes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [levelOpen]);
   if (at === null) return null;
   const close = () => setAt(null);
   if (at !== 'menu') {
     return (
-      <Dialog label={at.title} reading onClose={close}>
+      <Dialog
+        label={at.title}
+        reading
+        onClose={() => {
+          close();
+          view.read(at);
+        }}
+      >
         <Told told={at.told} />
         <Origin told={at.told} />
       </Dialog>
     );
   }
+  const tapped = (notice: PlayersNotice) => {
+    if (notice.kind === 'vote' || notice.kind === 'trap') {
+      left.current = true;
+      view.putAway(notice);
+      return;
+    }
+    if (notice.kind === 'level') {
+      level.current = notice;
+      close();
+      notice.open();
+    } else setAt(notice);
+  };
   return (
     <Dialog label="Notifications" menu noClose plainTitle onClose={close}>
-      {view.closed.length === 0 && others === 0 ? (
-        <p className="notifications__none">No closed notifications.</p>
-      ) : (
-        <RowList>
-          {view.closed.map((notice) => (
-            <ListRow
-              key={noticeKey(notice.ref)}
-              icon={<Mark kind={notice.kind} />}
-              title={notice.title}
-              {...('told' in notice && notice.told.origin.length > 0
-                ? {
-                    sub: notice.told.origin.map((line, n) => (
-                      <span key={n} className="notifications__origin">
-                        {line}
-                      </span>
-                    )),
-                    // Heard with a comma between the lines, as a row's plain words are.
-                    openLabel: [notice.title, ...notice.told.origin].join(', '),
-                  }
-                : {})}
-              {...(notice.kind === 'trap' && notice.did ? { sub: notice.did } : {})}
-              chevron={false}
-              // A vote's result and what a trap did are all in the row: it opens nothing.
-              {...(notice.kind !== 'vote' && notice.kind !== 'trap' && {
-                onOpen: () => {
-                  if (notice.kind === 'level') {
-                    close();
-                    notice.open();
-                  } else setAt(notice);
-                },
-              })}
-            />
-          ))}
-          {others > 0 && (
-            <ListRow
-              title={othersTitle}
-              sub={noticesWords(others)}
-              onOpen={() => {
-                close();
-                onOthers();
-              }}
-            />
-          )}
-        </RowList>
-      )}
+      <div ref={list} tabIndex={-1}>
+        {count === 0 && others === 0 ? (
+          <p className="notifications__none">Nothing new.</p>
+        ) : (
+          <RowList>
+            {view.open.map((notice) => (
+              <ListRow
+                key={noticeKey(notice.ref)}
+                icon={<Mark kind={notice.kind} />}
+                title={notice.title}
+                {...('told' in notice && notice.told.origin.length > 0
+                  ? {
+                      sub: notice.told.origin.map((line, n) => (
+                        <span key={n} className="notifications__origin">
+                          {line}
+                        </span>
+                      )),
+                      // Heard with a comma between the lines, as a row's plain words are.
+                      openLabel: [notice.title, ...notice.told.origin].join(', '),
+                    }
+                  : {})}
+                {...(notice.kind === 'trap' && notice.did ? { sub: notice.did } : {})}
+                {...(notice.kind === 'vote' ? { openLabel: `Put away: ${notice.title}` } : {})}
+                {...(notice.kind === 'trap' ? { openLabel: `Put away: ${[notice.title, notice.did].join(' ').trim()}` } : {})}
+                chevron={false}
+                onOpen={() => tapped(notice)}
+              />
+            ))}
+            {others > 0 && (
+              <ListRow
+                title="More notices"
+                sub={noticesWords(others)}
+                onOpen={() => {
+                  close();
+                  onOthers();
+                }}
+              />
+            )}
+          </RowList>
+        )}
+      </div>
     </Dialog>
   );
 }

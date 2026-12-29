@@ -1640,7 +1640,7 @@ export function BookTapHead({ title, die, column, aside, effect, rangeWidth }: {
 /** A row of a tapped table (`BookTapTable`). */
 export interface BookTapRow {
   key: string;
-  /** The die's numbers for it ("1", "2–3"); said in words ("2 to 3"). */
+  /** The die's numbers for it ("1", "2–3"). */
   range: string;
   name: string;
   /** Its line under the name (a blurb, "Already yours: roll again"). */
@@ -1667,12 +1667,13 @@ export interface BookTapRow {
 }
 
 /**
- * The range column's width for a whole table, in characters (dec-10 F-a, the lead on #786): its widest range in words
- * ("11 to 12"), so every row's words start at one place; the column's own least width (6ch) below that.
+ * The range column's width for a whole table, in `ch` (dec-10 F-a, the lead on #786), so every row's words start at one
+ * place: its widest range ("100–149"), and 1.3 `ch` a character, because the book's figures of one width are wider than
+ * the `0` that `ch` measures ("11–12" is 50 px where 6ch is 48). Up to four characters the column's own 6ch is enough.
  */
-export function rangeWidthOf(ranges: readonly string[], dash = false): number | undefined {
-  const widest = Math.max(0, ...ranges.map((range) => (dash ? range : range.replace('–', ' to ')).length));
-  return widest > 6 ? widest : undefined;
+export function rangeWidthOf(ranges: readonly string[]): number | undefined {
+  const widest = Math.max(0, ...ranges.map((range) => range.length));
+  return widest > 4 ? Math.ceil(widest * 1.3) : undefined;
 }
 
 /**
@@ -1681,19 +1682,18 @@ export function rangeWidthOf(ranges: readonly string[], dash = false): number | 
  * ✓ when picked; a closed row stays in its place with its ▲ reason and its tap explains. The rows are radios (one pick)
  * or checkboxes with `multiple` (a list where more than one is taken), in a named group (a plain group, since a row's ⓘ
  * sits beside it and a radio group holds only radios); every row is a 44 px tap and says its state. The banding, the rules and the picked row's wash come from creation's book rows (`.table-sheet__rows`).
- * `dash` (the encounter tables' pages, ET1; sitting C of loop 4, C4): each row writes its range as the toast does,
- * "57–58", not "57 to 58". `head` false: the caller draws the head (a place's table, 97-G34: it is the pop-up's first row).
+ * A range is written with a dash, "57–58", never "57 to 58" (F61). `head` false: the caller draws the head (a place's table, 97-G34: it is the pop-up's first row).
  * Variant **Effect column** (`effect`, the column's name; #1677, page 97, frame 97-G10, the weather table): each row's
  * `line` stands in a column of its own beside the name, not under it, and the head names it.
  */
-export function BookTapTable({ title, die, column, label, rows, multiple = false, dash = false, head = true, effect }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean; dash?: boolean; head?: boolean; effect?: string }) {
-  const rangeWidth = rangeWidthOf(rows.map((row) => row.range), dash);
+export function BookTapTable({ title, die, column, label, rows, multiple = false, head = true, effect }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean; head?: boolean; effect?: string }) {
+  const rangeWidth = rangeWidthOf(rows.map((row) => row.range));
   return (
     <div className={effect ? 'book-tap-table book-tap-table--effect' : 'book-tap-table'}>
       {head && <BookTapHead title={title} die={die} column={column} effect={effect} rangeWidth={rangeWidth} />}
       <div className="table-sheet__rows" role="group" aria-label={label}>
         {rows.map((row) => (
-          <BookTapCell key={row.key} row={row} rangeWidth={rangeWidth} multiple={multiple} dash={dash} />
+          <BookTapCell key={row.key} row={row} rangeWidth={rangeWidth} multiple={multiple} />
         ))}
       </div>
     </div>
@@ -1705,10 +1705,10 @@ export function BookTapTable({ title, die, column, label, rows, multiple = false
  * compact row, ✓ a time it is taken or marked (the count said aloud only), with its − square and ⓘ beside it when it
  * has them. Built once, drawn by both.
  */
-export function BookTapCell({ row, rangeWidth, multiple, dash = false }: { row: BookTapRow; rangeWidth: number | undefined; multiple: boolean; dash?: boolean }) {
-  const range = dash ? row.range : row.range.replace('–', ' to ');
+export function BookTapCell({ row, rangeWidth, multiple }: { row: BookTapRow; rangeWidth: number | undefined; multiple: boolean }) {
+  const { range } = row;
   const times = row.times ?? 0;
-  // Taken more than once: one ✓ a time, the count read aloud only ("1 to 2 Eel knife, picked twice").
+  // Taken more than once: one ✓ a time, the count read aloud only ("1–2 Eel knife, picked twice").
   const spoken = times > 1 ? [`${range} ${row.name}, picked ${timesInWords(times)}`, row.line].filter(Boolean).join(', ') : undefined;
   const option = <OptionRow compact range={range} rangeWidth={rangeWidth} name={row.name} summary={row.line ?? ''} notAllowed={row.warn} notAllowedLabel="" selected={row.picked} checks={Math.max(times, 1)} label={spoken} multiple={multiple} onPick={row.onPick} />;
   const less = times >= 1 && row.onPutBack;
@@ -1718,7 +1718,7 @@ export function BookTapCell({ row, rangeWidth, multiple, dash = false }: { row: 
     <div className={found ? 'book-tap-table__cell book-tap-table__cell--found' : 'book-tap-table__cell'}>
       {option}
       {less && (
-        <button type="button" className="button-secondary pick-row__less" aria-label={`Put back one ${row.range ? `${range}: ` : ''}${row.name}`} onClick={row.onPutBack}>
+        <button type="button" className="button-secondary pick-row__less" aria-label={`Put back one ${range ? `${range}: ` : ''}${row.name}`} onClick={row.onPutBack}>
           <Icon name="minus" size={20} />
         </button>
       )}
@@ -2400,9 +2400,9 @@ export function TableSheet({
       <div className="dialog__actions">
         {take ? (
           // Plain until a row is marked, and always a tap: with none marked it says so (cs-15).
-          // #1133 R3-13 (Francis, 2026-12-19): icon left of each word.
+          // #1133 R3-13 (Francis, 2026-12-19): icon left of each word; the tick, as the marked row has (his pick, #2377).
           <button type="button" className={take.marked ? 'button-primary' : 'button-secondary'} onClick={take.onTake}>
-            <Icon name="grab" size={20} />
+            <Icon name="check-mark" size={20} />
             Take it
           </button>
         ) : (

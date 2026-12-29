@@ -82,7 +82,7 @@ import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
 import { EncounterSheet } from './EncounterSheet.tsx';
 import { EncounterStage } from './EncounterStage.tsx';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
-import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { skyOf, wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { TileGrid } from '../ui/TileGrid.tsx';
@@ -164,6 +164,8 @@ export interface GmPlacePageProps {
   mode?: Mode | null;
   /** The group's way of exploring as the database says it, the GM's own choice in it (scn-12; #1680): null where it doesn't say, absent while not read. */
   way?: WayOfExploring | null;
+  /** The way that the group's weather goes by, as the database says it (#2438); null where it doesn't say. */
+  sky?: WayOfExploring | null;
   /** The campaign's lengths of time, for the times on Travel's rows; null until its settings are read. */
   units: TimeUnits | null;
   /** The Caller tile: the party's characters and who is the caller. */
@@ -202,7 +204,7 @@ const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, 
 /** The pieces in the book's order (p2p-10): the description once, first (a long one the pack split keeps its parts in order), then the rest as they stand. */
 const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) => p.kind === 'description'), ...pieces.filter((p) => p.kind !== 'description')];
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, way, units, callerNow, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, way, sky = null, units, callerNow, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
   const picture = row?.picture ?? null;
@@ -314,10 +316,12 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const spotRead = spotLines?.key === spotKey ? spotLines.lines : null;
   const lines = couldNotRead(spotRead) ? null : spotRead;
 
-  // The party's own place, whatever the card reads: in a Dungeon the Light tile takes the weather's place (SB6), and the
+  // The party's own place, whatever the card reads: in a Dungeon there is no Weather tile (SB6), and the
   // turn's parts stand on the page.
   const exploring = mode === null ? (way ?? null) : wayOfExploring({ chain: reads.partyChain, known: way, method: mode });
   const inTheDark = exploring === 'dungeon';
+  // Outdoors, a place played as a Dungeon has the day's weather too; indoors no place has it (tsr-12, #2438).
+  const noSky = exploring !== null && skyOf({ chain: reads.partyChain, known: sky, way: exploring }) === 'dungeon';
   const atSettlement = isSettlement(place) || (place?.pack ? (reads.partyChainRead ? chainInSettlement(reads.partyChainRead) : null) : false);
   // A change from Hidden here: the Scene reads again.
   const changed = onChanged;
@@ -378,6 +382,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     chain: reads.chain,
     read: cardLines?.read ?? null,
     packs: { card: linksPack, party: linesPackId },
+    linked: { places: packPlaces, shown, onPlace: readAhead },
     cardData: cardEntry?.data ?? null,
     hoards,
     person,
@@ -561,6 +566,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       onTap={taps.tapBox}
       onCreature={(id, button, box) => taps.openEntry('statBlock', id, button, box)}
       onTable={(id, button) => taps.openRows(id, 'card', button)}
+      links={taps.links}
       traps={{ group, placeId: reading ? null : (visited?.place?.id ?? null), party: callerNow.people, held: trapRefused, onDone: onChanged }}
     />
   );
@@ -680,7 +686,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       db={db}
       user={user}
       campaignId={campaign.id}
-      group={group}
       callerNow={callerNow}
       notesOn={reading || coming ? null : place}
       onNoNotes={(tile) => {
@@ -688,9 +693,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         const why = reading ? NOT_HERE : NO_PLACE_FOR_NOTES;
         blocked.explain(why.title, why.why, tile);
       }}
-      dungeon={inTheDark}
+      dungeon={noSky}
       weather={strip?.weather ?? null}
-      byDay={strip?.byDay ?? false}
       onWeather={() => sceneMover()?.weather()}
       checkDue={checkDue}
       onEncounter={(tile) => (coming ? stillSaving(tile) : between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : openEncounter())}
