@@ -91,7 +91,7 @@ export interface HeldThingAt {
 type Open = { who: OpenedPerson; alone?: HeldThingAt | undefined; item?: string; key?: string; all?: boolean; focus?: string | null } | null;
 
 /**
- * Her things on the GM's place page (page 50). `placePack`: the place's own pack, searched first for her; `keyOf` the
+ * Her things on the GM's place page (page 50). `named`: everyone the place names, by id; `placePack`: the place's own pack, searched first for her; `keyOf` the
  * map key of a pack's place (for "Sent before: …, at 4. The Customs Shed."). On a phone the sheets rise from the foot;
  * on a tablet and the PC they are the centred card, as the find sheet is (fx3-7).
  */
@@ -100,7 +100,7 @@ export function usePersonThings({
   user,
   campaign,
   row,
-  pieces,
+  named,
   placePack,
   turns = null,
   keyOf,
@@ -112,7 +112,7 @@ export function usePersonThings({
   user: CurrentUser;
   campaign: OpenCampaign;
   row: GroupPlace | null;
-  pieces: readonly Piece[];
+  named: readonly string[];
   placePack: string | null;
   turns?: TurnClock | null;
   keyOf: (packId: string, entryId: string) => string | null;
@@ -135,7 +135,7 @@ export function usePersonThings({
   const placeId = row?.place?.id ?? null;
   const opened = open?.who.words.entry ?? null;
 
-  const { setting, openedKey, known, failed: settingFailed, retry } = usePersonSetting({ db, userId, campaignId: campaign.id, here: pieces.flatMap((p) => personIdOf(p) ?? []), opened, placePack, version });
+  const { setting, openedKey, known, failed: settingFailed, retry } = usePersonSetting({ db, userId, campaignId: campaign.id, here: named, opened, placePack, version });
 
   const carrying = !!setting && setting.holds.size > 0;
   /** The held keys (`heldKey`) of all these people carry: the sends whose turn is told here. */
@@ -165,7 +165,7 @@ export function usePersonThings({
   const read = Array.isArray(events) ? events : null;
   const sent = useMemo(() => sentHeld(read ?? []), [read]);
   const left = useMemo(() => leftOf(goneUnits(read ?? [], unitsGone ?? [], placeId ?? '')), [read, unitsGone, placeId]);
-  const carriesHere = pieces.some((p) => setting?.holds.has(personIdOf(p) ?? ''));
+  const carriesHere = named.some((id) => setting?.holds.has(id));
   const log = useMemo(() => (carriesHere && read && unitsGone ? { events: read, destroyed: unitsGone } : null), [carriesHere, read, unitsGone]);
   // Other places' names, for "Sent before" (the numbered name, as the card says it).
   const sends = useMemo(() => liveSends(read ?? []), [read]);
@@ -388,7 +388,7 @@ export function usePersonThings({
     ) : null;
 
   return {
-    /** What went from every place, once read for the people the pieces name (#2383); null where they carry nothing. */
+    /** What went from every place, once read for the people the place names (#2383); null where they carry nothing. */
     log,
     /** Her sheet; with `alone`, that thing of hers in its place. */
     open: (who: OpenedPerson, alone?: HeldThingAt) => setOpen({ who, alone }),

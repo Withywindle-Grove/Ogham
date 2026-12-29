@@ -15,6 +15,12 @@ export interface PeopleAt {
   pieces: readonly Piece[];
 }
 
+/** Everyone the place names, by their entry's id: its pieces, and the people its words open (#2383). */
+export const peopleNamed = (data: Record<string, unknown> | null, pieces: readonly Piece[]): string[] => [
+  ...pieces.flatMap((piece) => personIdOf(piece) ?? []),
+  ...(data ? bookRowsOf(data, []).flatMap(({ tap }) => (tap?.kind === 'npc' ? [tap.id] : [])) : []),
+];
+
 /**
  * The one person at the place whose entry gives them this thing, the id their line names it by, and whether it has a sheet
  * of its own there (`rows`: a magic item the pack marks in rows), with all they hold; null where nobody has it and where two people do. Whether
@@ -27,8 +33,7 @@ export function holderOf(read: AtHandRead, { pack, data, pieces }: PeopleAt, id:
   const wanted = now(id);
   if (wanted === undefined) return null;
   const order = read.packs.map((p) => p.packId);
-  const named = [...pieces.flatMap((piece) => personIdOf(piece) ?? []), ...bookRowsOf(data, []).flatMap(({ tap }) => (tap?.kind === 'npc' ? [tap.id] : []))];
-  const people = new Set(named.flatMap((personId) => personOf(read.entries, personId, order, pack) ?? []));
+  const people = new Set(peopleNamed(data, pieces).flatMap((personId) => personOf(read.entries, personId, order, pack) ?? []));
   const holders = [...people].flatMap((person) => {
     const holds = personHolds(person, read.entries, order);
     const things = holds?.things.filter((thing) => now(thing.itemId) === wanted) ?? [];
