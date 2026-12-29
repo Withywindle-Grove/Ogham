@@ -254,7 +254,7 @@ export function styleMarkErrors(file) {
   if (marked.length === 0) return [];
   const names = trueNames(file);
   return marked.flatMap(([path, text]) => [
-    ...(NO_STYLE.test(fieldOf(path)) ? [`${path}: a mark for bold, italic or underline has no place in a name, a title, a heading, a lead, a label, a source, a table's heads or an id; write the words alone.`] : []),
+    ...(NO_STYLE.test(fieldOf(path)) ? [`${path}: a mark for bold, italic or underline has no place in a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id; write the words alone.`] : []),
     ...styleFaults(text, names).map((fault) => `${path}: ${fault}`),
   ]);
 }

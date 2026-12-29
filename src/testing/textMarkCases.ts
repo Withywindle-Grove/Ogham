@@ -3,6 +3,14 @@
 // Every example is invented. OLD_TOM is the id of a link: no answer may hold it with its dash.
 export const OLD_TOM = 'old-tom';
 
+/** Texts that a pack wrote wrong, as each read gives them that strips links: private.plain_link_text itself too. */
+export const BROKEN_CASES: { says: string; text: string; read: string }[] = [
+  { says: 'drops an id after a blank where a broken link is taken out of brackets', text: `[[[x:]][npc: ${OLD_TOM}|a man]]`, read: ' man]]' },
+  { says: 'drops an id after a blank in a link one bracket short', text: `[[npc: ${OLD_TOM}|a man] waits`, read: ' man] waits' },
+  { says: 'drops an id after a broken link inside a broken link', text: `[[npc:[[x:]] ${OLD_TOM}|a man] waits`, read: ' man] waits' },
+  { says: 'cuts a text with 300 starts one inside the other', text: `Low ${'[[npc:'.repeat(300)}${OLD_TOM}|a man`, read: 'Low ' },
+];
+
 /** A text as a pack writes it, and as a player reads it (private.marked_text). */
 export const TEXT_CASES: { says: string; text: string; read: string }[] = [
   { says: 'keeps bold, italic and underline, alone and together', text: '[[mark:b|Low hall]] is [[mark:i|cold]], [[mark:u|wet]] and [[mark:biu|old]].', read: '[[mark:b|Low hall]] is [[mark:i|cold]], [[mark:u|wet]] and [[mark:biu|old]].' },
@@ -23,6 +31,7 @@ export const TEXT_CASES: { says: string; text: string; read: string }[] = [
   { says: 'makes a mark with a bracket or a bar in it its words', text: '[[mark:b|a ] b]] [[mark:b|a|b]]', read: 'a ] b a|b' },
   { says: 'leaves nothing of a mark with no words', text: 'a[[mark:b|]]b[[mark:i| ]]c', read: 'ab c' },
   { says: 'leaves no link where a broken one is taken out of brackets', text: `[[[x:]][npc:${OLD_TOM}|a man]]`, read: ' man]]' },
+  ...BROKEN_CASES,
   { says: 'makes a mark with a blank before its letters its words', text: '[[mark: b|Low]] [[mark:i|hall]]', read: 'Low [[mark:i|hall]]' },
   { says: 'reads a text with no mark as before', text: `[[npc:${OLD_TOM}|Old Tom]] is [[place:low-hall]].`, read: 'Old Tom is low hall.' },
 ];

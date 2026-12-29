@@ -9,7 +9,7 @@
 //      and a table's heads are plain, so the roll's column is still found by its head.
 //   4. No one who signs in may call the functions.
 import { describe, expect, it } from 'vitest';
-import { MASK_CASES, MASK_FACE, OLD_TOM, TEXT_CASES } from '../../src/testing/textMarkCases.ts';
+import { BROKEN_CASES, MASK_CASES, MASK_FACE, OLD_TOM, TEXT_CASES } from '../../src/testing/textMarkCases.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 
@@ -21,6 +21,16 @@ describe("the book's marks in what players are sent, in the database", () => {
     const read = query<{ said: string }>(`select private.marked_text(t.x) as said from jsonb_array_elements_text(${quoted(TEXT_CASES.map((c) => c.text))}::jsonb) with ordinality t(x, n) order by t.n`);
     expect(read.map((r, n) => ({ says: TEXT_CASES[n]!.says, read: r.said }))).toEqual(TEXT_CASES.map(({ says, read: want }) => ({ says, read: want })));
     expect(JSON.stringify(read)).not.toContain(OLD_TOM);
+  }, 60_000);
+
+  // The names of places, hooks and conditions go through private.plain_link_text itself, and a heading through book_block.
+  it('leaves no id of a broken link in words that every reader gets plain, nor in a heading', () => {
+    const read = query<{ said: string; head: string }>(
+      `select private.plain_link_text(t.x) as said, private.book_block(jsonb_build_object('h', t.x)) ->> 'h' as head from jsonb_array_elements_text(${quoted(BROKEN_CASES.map((c) => c.text))}::jsonb) with ordinality t(x, n) order by t.n`,
+    );
+    expect(read).toEqual(BROKEN_CASES.map((c) => ({ said: c.read, head: c.read.trim() })));
+    const [mark] = query<{ said: string }>("select private.plain_link_text('a[[mark:b|]]b [[mark:i|wet ]]c') as said");
+    expect(mark!.said).toBe('ab wet c');
   }, 60_000);
 
   it('masks a true name whatever mark is round it, inside it or across it', () => {

@@ -10,9 +10,12 @@
 --      as before; so does each key.
 --   3. private.library_read: the data of an entry that is no unidentified item goes through (2). A name and an
 --      unidentified item's face stay plain, as before.
---   4. private.plain_link_text: its last pass runs until no start of a mark is left. It ran once, and where it took a
---      piece out, the words on each side could meet as a whole link with its id ("[[[x:]][npc:id|a man]]"). Every read
---      that strips links is covered. Any other text reads as before.
+--   4. private.plain_link_text, for a text that a pack wrote wrong. Every read that strips links goes through it.
+--      Its last pass runs until no start of a mark is left. It ran once, and where it took a piece out, the words on each
+--      side could meet as a whole link with its id ("[[[x:]][npc:id|a man]]"). It takes the blanks after the colon and the
+--      word after them too: the id of "[[npc: id|a man]" stayed. A start inside another goes first, and a link's target
+--      holds no `[`, as in the app. A style mark (`mark`) reads as its words, never as its letters. A well written link
+--      reads as before.
 -- The read's name, arguments, fields and rows are unchanged, and so is all that the GM reads. An entry with no style mark
 -- reads as before, but for (4). private.player_link_text, private.player_link_marks and private.marked_text do not change.
 -- Writes no row; drops, renames and deletes nothing. A device that holds a pack reads the new words when it next reads
@@ -226,7 +229,7 @@ $$;
 
 -- 4. No start of a mark is left ---------------------------------------------------------------------------------------------
 
--- As in 20261113200000_players_never_get_link_ids.sql, but the last pass.
+-- As in 20261113200000_players_never_get_link_ids.sql, but the last pass, a target with no `[`, and a style mark's words.
 create or replace function private.plain_link_text(body text) returns text
 language plpgsql immutable set search_path = '' as $$
 declare
@@ -236,17 +239,20 @@ declare
   words text;
   done text := body;
   n integer := 0;
+  turns integer := 0;
 begin
   if done is null then
     return null;
   end if;
   loop
-    -- As linkMarks.ts: `[[`, the kind's letters, `:`, a target with no `]` or `|`, then an optional `|label` with no `]`.
-    found := regexp_match(done, '\[\[([A-Za-z]+):([^]|]+)(\|([^]]*))?\]\]');
+    -- As linkMarks.ts: `[[`, the kind's letters, `:`, a target with no `[`, `]` or `|`, then an optional `|label` with no `]`.
+    found := regexp_match(done, '\[\[([A-Za-z]+):([^][|]+)(\|([^]]*))?\]\]');
     exit when found is null or n >= 200;
     target := found[2];
     label := btrim(coalesce(found[4], ''), E' \t\r\n');
-    if label <> '' then
+    if found[1] = 'mark' then
+      words := coalesce(found[4], '');
+    elsif label <> '' then
       words := label;
     else
       if position(':' in target) > 0 then
@@ -257,10 +263,15 @@ begin
     done := replace(done, '[[' || found[1] || ':' || found[2] || coalesce(found[3], '') || ']]', words);
     n := n + 1;
   end loop;
-  -- Anything still shaped like the start of a mark goes, with whatever follows it up to `]]` or the next space.
-  -- Again until none is left: what stood round a piece can meet and make another. Each turn makes the text shorter.
+  -- Anything still shaped like the start of a mark goes, with the blanks and the word after it, up to `]]`. The innermost
+  -- start first: one whose word holds another start waits its turn. Again until none is left: what stood round a piece can
+  -- meet and make another. Each turn makes the text shorter; a text with 200 starts one inside the other is cut there.
   while done ~ '\[\[[A-Za-z]+:' loop
-    done := regexp_replace(done, '\[\[[A-Za-z]+:[^][:space:]]*(\]\])?', '', 'g');
+    turns := turns + 1;
+    if turns > 200 then
+      return regexp_replace(done, '\[\[[A-Za-z]+:.*$', '');
+    end if;
+    done := regexp_replace(done, '\[\[[A-Za-z]+:(?![[:space:]]*[^][:space:]]*\[\[[A-Za-z]+:)[[:space:]]*[^][:space:]]*(\]\])?', '', 'g');
   end loop;
   return done;
 end;

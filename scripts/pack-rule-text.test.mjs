@@ -264,18 +264,22 @@ describe("pack:check on the book's bold, italic and underlined words (#2365)", (
     expect(errorsOf({ p: '[[mark:b|Low | hall]]' })).toEqual([`${block}.p: the mark on "Low | hall" has a | in its words.`]);
   });
 
-  // Purpose: a mark in a name, a title, a heading, a lead, a label, a source, a table's heads or an id is an error, in a
-  // place and anywhere else in the pack: the app sends players those words with no mark.
-  it("refuses a mark in a name, a title, a heading, a lead, a label, a source, a table's heads or an id", () => {
+  // Purpose: a mark in a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id is
+  // an error, in a place and anywhere else in the pack: the app sends players those words with no mark.
+  it("refuses a mark in a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id", () => {
     const p = pack();
     p.locations[0].name = 'The [[mark:i|causeway]]';
     p.tables[0].name = '[[mark:b|Mire]] hazards';
     p.locations[0].gm.sections[0].heading = '[[mark:b|Dusk]]';
     p.locations[0].gm.text = { blocks: [{ h: '[[mark:i|Crossing]]' }, { lead: '[[mark:b|Sinking]]', text: 'Fine.' }, { table: { title: '[[mark:b|Mire]]', columns: ['[[mark:b|d4]]'], rows: [['1']] } }, { p: 'Fine.', id: '[[mark:b|x]]' }, { source: '[[mark:i|Page 3]]' }] };
     p.rulesSets = [{ id: 'fen-rules', name: 'Fen rules', encumbrance: { slot: { tiers: [{ label: '[[mark:b|Laden]]', maxSlots: 10, effect: '[[mark:i|Slowed]]' }] } } }];
-    const why = ": a mark for bold, italic or underline has no place in a name, a title, a heading, a lead, a label, a source, a table's heads or an id; write the words alone.";
+    p.tables[0].die = '[[mark:b|d4]]';
+    p.tables[0].group = '[[mark:b|Fen]]';
+    const why = ": a mark for bold, italic or underline has no place in a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id; write the words alone.";
     expect(ruleTextFileCheck(p).errors.filter((line) => line.endsWith(why)).map((line) => line.slice(0, -why.length))).toEqual([
       'tables[0].name',
+      'tables[0].die',
+      'tables[0].group',
       'rulesSets[0].encumbrance.slot.tiers[0].label',
       'locations[0].name',
       `${block}.h`,
