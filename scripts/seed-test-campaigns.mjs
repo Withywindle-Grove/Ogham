@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { createAppRegistry } from '../src/app/commandRegistry.ts';
-import { createCampaign, createInvite, redeemInvite, updateCampaign } from '../src/core/campaignCommands.ts';
+import { createCampaign, createInvite, redeemInvite, revokeInvite, updateCampaign } from '../src/core/campaignCommands.ts';
 import { DEFAULT_TIME, startingSettings } from '../src/core/campaignSettings.ts';
 import { loadMethodOf } from '../src/app/loadMethod.ts';
 import { campaignPresets } from '../src/modules/library/options.ts';
@@ -328,10 +328,9 @@ export async function run({ argv, env, log = console.log }) {
         await need(gmDb, updateCampaign, { campaignId, settings: startingSettings({ encumbranceMode: loadMethodOf(packChoices), time: { ...DEFAULT_TIME, ...presets.time } }) });
         const layout = layoutFields(plan.entries);
         if (layout.length > 0) await need(gmDb, applySheetLayout, { campaignId, fields: layout });
-        for (const db of playerDbs) {
-          const invite = await need(gmDb, createInvite, { campaignId });
-          await need(db, redeemInvite, { code: invite.code });
-        }
+        const invite = await need(gmDb, createInvite, { campaignId });
+        for (const db of playerDbs) await need(db, redeemInvite, { code: invite.code });
+        await need(gmDb, revokeInvite, { campaignId, inviteId: invite.id });
         // What each player's screens read: the campaign's setting and fields (loaded as that player, like the app does).
         // One after the other: the app keeps a loaded setting per campaign, so each must be forgotten before the next load.
         const seen = [];

@@ -124,11 +124,11 @@ describe('the notices sheet, one at a time', () => {
     await user.click(sheet.getByRole('button', { name: 'Next' }));
     expect(sheet.getByText('2 of 3')).toBeTruthy();
     expect(sheet.getByText('Notice b')).toBeTruthy();
-    // Back joining the group does not redraw Next: the focus stays on it, so a second tap needs no aiming (#1121).
+    // Back joining the foot does not redraw Next: the focus stays on it, so a second tap needs no aiming (#1121).
     expect(document.activeElement).toBe(sheet.getByRole('button', { name: 'Next' }));
-    // la-4 (79-4 G2; #1121): Back and Next are one button group inside the foot's own box, Back first, with its arrow.
-    const group = sheet.getByRole('button', { name: 'Next' }).closest('.notices__foot > .button-group');
-    expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['Back', 'Next']);
+    // std-6 (#2321): Back and Next are the foot's own two parts, Back first, with its arrow.
+    const foot = sheet.getByRole('button', { name: 'Next' }).closest('.dialog__actions');
+    expect([...(foot?.children ?? [])].map((b) => b.textContent)).toEqual(['Back', 'Next']);
     expect(sheet.getByRole('button', { name: 'Back' }).querySelector('svg')).toBeTruthy();
     // #1133 C-29 (Francis, 2026-12-19): Next carries the chevron at the left of its word.
     const chevron = render(<Icon name="chevron" size={20} />).container.querySelector('svg')!.innerHTML;

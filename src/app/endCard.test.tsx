@@ -55,10 +55,10 @@ describe('the end card (S19)', () => {
     expect(within(card()).getByText('Took 3 hours.')).toBeTruthy();
   });
 
-  it('just ended: the switch with neither side lit, Full rest the accent, Done plain, no rows yet', () => {
+  it('just ended: the row of choices with neither side lit, Full rest the accent, Done plain, no rows yet', () => {
     render(<Card rested={false} />);
     const question = within(card()).getByRole('group', { name: 'In a safe place?' });
-    expect(question.className).toContain('button-row--switch');
+    expect(question.className).toBe('button-row');
     for (const side of within(question).getAllByRole('button')) expect(side.getAttribute('aria-pressed')).toBe('false');
     expect(within(card()).getByRole('button', { name: 'Full rest' }).className).toContain('button-primary');
     expect(within(card()).getByRole('button', { name: 'Done' }).className).not.toContain('button-primary');

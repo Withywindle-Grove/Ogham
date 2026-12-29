@@ -4,7 +4,8 @@
 // light and dark. Purposes, in plain words:
 //   1. A pop-up you only read (a save's) has the book's red heading, in its own case (cef-2), in the book label's colour at 4.5 to 1
 //      or more on the pop-up's ground, and has no "Got it" and no foot (onp-5): its ✕ closes it.
-//   2. A pop-up you act in (Hit points) has the same red heading and keeps Set and Cancel, with no "Got it".
+//   2. A pop-up you act in (Hit points) keeps Set and Cancel, with no "Got it". It has no title, which would say again
+//      what was tapped (prt-1): the field's small name stands level with the ✕, and the box under it is full width.
 //   3. A status's pop-up sets "Source" as the book's labelled line and has no "Only the GM changes the time left.".
 // Each: nothing runs past the screen, no target under 44 px, no text under 14 px (layoutProblems).
 // (4 and 5 were opened from the old page's At hand list and its lists of traits, gone with #1850.)
@@ -32,8 +33,13 @@ async function heading(dialog: Locator) {
     };
     const card = title.closest('.dialog')!;
     const [a, b] = [lum(rgb(getComputedStyle(title).color)), lum(rgb(getComputedStyle(card).backgroundColor))].sort((x, y) => y - x);
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--book-label)';
+    title.parentElement!.append(probe);
+    const red = getComputedStyle(probe).color;
+    probe.remove();
     return {
-      book: title.classList.contains('book-heading'),
+      red: getComputedStyle(title).color === red,
       upper: getComputedStyle(title).textTransform,
       size: parseFloat(getComputedStyle(title).fontSize),
       contrast: (a! + 0.05) / (b! + 0.05),
@@ -61,10 +67,10 @@ for (const size of [
       const dialog = page.getByRole('dialog').last();
       await expect(dialog).toBeVisible();
       const look = await heading(dialog);
-      expect(look.book).toBe(true);
+      expect(look.red).toBe(true);
       // In its own case since cef-2 (page 70), no longer capitals.
       expect(look.upper).toBe('none');
-      expect(look.size).toBeGreaterThanOrEqual(20);
+      expect(look.size).toBe(24);
       expect(look.contrast).toBeGreaterThanOrEqual(4.5);
       await closedByItsX(dialog);
       expect(await layoutProblems(page)).toEqual([]);
@@ -73,16 +79,20 @@ for (const size of [
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
 
-    test(`Hit points keeps Set and Cancel under the red heading, no Got it (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`Hit points has no title, its field's small name on the ✕'s line, and keeps Set and Cancel (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Hit points 11 of 16\. Type a value$/ }).click();
       const dialog = page.getByRole('dialog', { name: 'Hit points' });
       await expect(dialog.getByRole('button', { name: 'Set' })).toBeVisible();
       await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
       await expect(dialog.getByRole('button', { name: 'Got it' })).toHaveCount(0);
-      const look = await heading(dialog);
-      expect(look.book).toBe(true);
-      expect(look.contrast).toBeGreaterThanOrEqual(4.5);
+      await expect(dialog.getByRole('heading')).toHaveCount(0);
+      const name = (await dialog.locator('.dialog__first-row .small-name').boundingBox())!;
+      const close = (await dialog.getByRole('button', { name: 'Close', exact: true }).boundingBox())!;
+      const field = (await dialog.getByLabel('Current HP (max 16)').boundingBox())!;
+      expect(Math.abs(name.y + name.height / 2 - (close.y + close.height / 2))).toBeLessThanOrEqual(2);
+      // Under the first row the box takes the full width: 8 px short of the ✕'s own 44 px box.
+      expect(Math.abs(field.x + field.width - (close.x + close.width - 8))).toBeLessThanOrEqual(1);
       expect(await layoutProblems(page)).toEqual([]);
       await dialog.screenshot({ path: `test-results/layout-screens/tf-c8-hp-${size.width}-${scheme}.png` });
     });
@@ -92,7 +102,7 @@ for (const size of [
       await page.getByRole('button', { name: /^Chilled, .*Details$/ }).first().click();
       const dialog = page.getByRole('dialog', { name: 'Chilled' });
       await expect(dialog).toBeVisible();
-      expect((await heading(dialog)).book).toBe(true);
+      expect((await heading(dialog)).red).toBe(true);
       await expect(dialog.locator('.book-line .book-label').first()).toHaveText('Source');
       await expect(dialog.getByText('Only the GM changes the time left.')).toHaveCount(0);
       await expect(dialog.getByRole('button', { name: 'Got it' })).toHaveCount(0);

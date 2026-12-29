@@ -142,7 +142,7 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(on[0]).not.toBe(off[0]);
         await clean(page, form(page));
 
-        await form(page).locator('.custom-item__foot').getByRole('button', { name: 'Add', exact: true }).click();
+        await form(page).locator('.dialog__actions').getByRole('button', { name: 'Add', exact: true }).click();
         await expect(form(page)).toHaveCount(0);
         await page.getByRole('button', { name: /^Eel hook/ }).first().click();
         const thing = dialog(page, 'Eel hook');

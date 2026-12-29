@@ -6,7 +6,7 @@
 //     left on a tablet, over the page on a phone. A panel the pack keeps for the GM (`gmOnly`) never reaches a player
 //     (hard rule 5: the database keeps it back, LR-10, B7); the GM reads it with "Only you".
 //   - Equipment lists (85-G2): the search with "All packs ▾" at its right end (LR-8's packs sheet, 85-G3), the type as
-//     a J2 group, then one book table a type with the columns its items carry (`equipmentLists`); a row opens the
+//     chips, then one book table a type with the columns its items carry (`equipmentLists`); a row opens the
 //     item's entry to read, with no Move to. "You have N" where the character has it.
 //   - Its picking variant (`onPick`; MG-2, #1032, 85-D1's "Copy from an item in the lists"): the same lists, titled
 //     "Copy from an item in the lists"; a row's tap hands its item back to Custom item in place of opening it.

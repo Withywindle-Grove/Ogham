@@ -1201,7 +1201,7 @@ export function EntryPanel({
     // Centred and fitted to its words on a tablet on every screen, as on the Player tab (wbp-1 to wbp-3, piece N of
     // town-rest; mockup creation/wide-book-popup.html): the phone keeps its sheet from the foot.
     return (
-      <Dialog label={name} meta={book ? undefined : meta} bookHeading={book} preview={preview} onClose={onClose} {...(headAction ? { headAction } : {})}>
+      <Dialog label={name} meta={book ? undefined : meta} preview={preview} onClose={onClose} {...(headAction ? { headAction } : {})}>
         {body}
       </Dialog>
     );
@@ -1307,7 +1307,7 @@ export function AdjustTile({
   onExplain?: () => void;
 }) {
   const tap = (t: TileTap) => (
-    <button type="button" className="button-secondary score-tile__step" aria-label={t.aria} onClick={t.onTap}>
+    <button type="button" className="stepper__step" aria-label={t.aria} onClick={t.onTap}>
       {t.label}
     </button>
   );
@@ -1326,11 +1326,12 @@ export function AdjustTile({
         </p>
       )}
       <div className="score-tile__value">
-        {lower && tap(lower)}
-        <span className="score-tile__number">
-          <span className="score-tile__now">{value}</span>
+        {/* −2 and +1 in the one pill of − and + (105-4); a score with no trade stands bare. */}
+        <span className={lower || raise ? 'stepper' : undefined}>
+          {lower && tap(lower)}
+          <span className="stepper__value score-tile__now">{value}</span>
+          {raise && tap(raise)}
         </span>
-        {raise && tap(raise)}
       </div>
       {was !== undefined && was !== value && <p className="score-tile__was">was {was}</p>}
       <div className="score-tile__words">{words}</div>
@@ -2160,7 +2161,7 @@ function scrollUnder(target: Element | null | undefined, strip: HTMLElement | nu
 
 /**
  * The long variant's body, shared by every table sheet (m5b-long-tables; mockup creation/final/13, B with C's field;
- * Design's rounds 2 and 3 on #571, 2026-11-09). A sticky strip at the top of the scroll, one line each: the typed roll
+ * Design's rounds 2 and 3 on #571, 2026-11-09). A sticky strip at the top of the scroll, one row where its parts fit, else a row each: the typed roll
  * ("What you rolled", a box two taps wide and **Show**; any table with a die) and the range bar (`ButtonRow`, one
  * line that scrolls sideways; 50 rows or more; a tap scrolls to the band, hiding nothing). Under the strip, only when
  * needed, the problem line ("Whole numbers only.", "No row has 140."). Then the rows: the one the shown number lands
@@ -2222,6 +2223,7 @@ export function LongRows({ label, long, rowOf, role = 'group', head }: { label: 
           {long.bar && (
             <ButtonRow
               label="Go to rows"
+              slide
               options={long.ranges.map((r) => ({ value: r.heading, label: r.heading }))}
               value={at}
               onChange={(heading) => {
@@ -2386,7 +2388,7 @@ export function TableSheet({
         </div>
       )}
       {pick ? (
-        <div className="table-sheet__pick-foot">
+        <div className="dialog__actions">
           <p className="table-sheet__pick-line" role="status">
             {pick.foot}
           </p>
@@ -2398,6 +2400,12 @@ export function TableSheet({
         </div>
       ) : (
       <div className="dialog__actions">
+        {onClear && (
+          <button type="button" className="button-secondary" onClick={onClear}>
+            <Icon name="cancel" size={20} />
+            Clear
+          </button>
+        )}
         {take ? (
           // Plain until a row is marked, and always a tap: with none marked it says so (cs-15).
           // #1133 R3-13 (Francis, 2026-12-19): icon left of each word.
@@ -2409,12 +2417,6 @@ export function TableSheet({
           <button type="button" className="button-primary" onClick={onDone}>
             <Icon name="check-mark" size={20} />
             Done
-          </button>
-        )}
-        {onClear && (
-          <button type="button" className="button-secondary" onClick={onClear}>
-            <Icon name="cancel" size={20} />
-            Clear
           </button>
         )}
       </div>

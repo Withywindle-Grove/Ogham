@@ -323,14 +323,14 @@ function ActivitySheet({
         </p>
         {/* A secret activity: its cost, then Ask the GM, with no line between on what the GM does (tfw-2, 2026-11-19). */}
         {activity.secret && (
-          <div className="activity__actions">
-            <button type="button" className="button-primary" onClick={(event) => void ask(event.currentTarget)}>
-              <Icon name="messages" size={24} />
-              Ask the GM
-            </button>
+          <div className="dialog__actions">
             <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
               <Icon name="cancel" size={20} />
               Cancel
+            </button>
+            <button type="button" className="button-primary" onClick={(event) => void ask(event.currentTarget)}>
+              <Icon name="messages" size={24} />
+              Ask the GM
             </button>
           </div>
         )}
@@ -366,16 +366,20 @@ function ActivitySheet({
           </div>
         )}
         {!activity.secret && (
-        <div className="activity__actions">
+        <div className="dialog__actions">
+          <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+            <Icon name="cancel" size={20} />
+            Cancel
+          </button>
           {activity.chance ? (
             <>
-              <button type="button" className="button-primary" onClick={(event) => void apply('worked', event.currentTarget)}>
-                <Icon name="check-mark" size={24} />
-                It worked
-              </button>
               <button type="button" className="button-secondary" onClick={(event) => void apply('failed', event.currentTarget)}>
                 <Icon name="cross" size={24} />
                 It didn't work
+              </button>
+              <button type="button" className="button-primary" onClick={(event) => void apply('worked', event.currentTarget)}>
+                <Icon name="check-mark" size={24} />
+                It worked
               </button>
             </>
           ) : (
@@ -384,10 +388,6 @@ function ActivitySheet({
               Done
             </button>
           )}
-          <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
-            <Icon name="cancel" size={20} />
-            Cancel
-          </button>
         </div>
         )}
       </div>

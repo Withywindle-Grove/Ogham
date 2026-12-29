@@ -1,7 +1,7 @@
 /* Arcana and Divinity (ArcanaDivinity.tsx; page 104, frames 104-E1, 104-E6, 104-Q12 and 104-Q14). Tokens only. */
 
 /* No title (mgt-55): the ✕ stands in the first row, over the row's end, and stays while the rows scroll under it. */
-.dialog > .dialog__head:has(> .dialog__lead > .magic-list) {
+.dialog > .dialog__head:has(> .dialog__first-row > .magic-list) {
   position: static;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -10,12 +10,12 @@
   padding: 0;
 }
 
-.dialog__lead:has(> .magic-list) {
+.dialog__first-row:has(> .magic-list) {
   grid-area: 1 / 1 / 2 / -1;
   padding: 0;
 }
 
-.dialog__lead:has(> .magic-list) ~ .close-button {
+.dialog__first-row:has(> .magic-list) ~ .close-button {
   position: sticky;
   z-index: 1;
   inset-block-start: 0;
@@ -27,7 +27,7 @@
 
 /* Under a row's pop-up the list is not drawn (104-E2 to E5): its lower edge showed below a shorter card. It keeps its
    place, so the focus goes back to the row. */
-.dialog:has(> .dialog__head > .dialog__lead > .magic-list--behind) {
+.dialog:has(> .dialog__head > .dialog__first-row > .magic-list--behind) {
   opacity: 0;
 }
 

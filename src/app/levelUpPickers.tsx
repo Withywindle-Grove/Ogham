@@ -61,7 +61,7 @@ function PickerPopUp({ title, body, hint, onDone, onClose }: { title: string; bo
   return (
     <Dialog label={title} onClose={onClose}>
       {body}
-      <div className="dialog__actions level-up__pick-foot">
+      <div className="dialog__actions">
         <span className="level-up__foot-say">{hint}</span>
         <button type="button" className="button-primary" onClick={onDone}>
           Done

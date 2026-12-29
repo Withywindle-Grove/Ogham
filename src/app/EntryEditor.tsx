@@ -22,6 +22,7 @@ import './EntryEditor.css';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { ButtonRow } from '../ui/parts.tsx';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 /** What a number box holds: a whole number, nothing, or the text as typed (so checking can say what's wrong). */
@@ -203,26 +204,22 @@ export function EntryEditor({
         // A short dropdown becomes buttons (ruled 2026-10-24): Yes or No; tapping the chosen one again leaves it
         // unset ("—", the usual rule).
         return (
-          <div key={field.key} className="field" role="group" aria-labelledby={`${fieldId}-label`}>
+          <div key={field.key} className="field">
             <span className="entry-editor__label-row">
-              <span id={`${fieldId}-label`} className="label">
+              <span className="label">
                 {field.label}
               </span>
               <AboutField title={field.label} words={[field.hint]} />
             </span>
-            <div className="entry-editor__yes-no">
-              {([true, false] as const).map((answer) => (
-                <button
-                  key={String(answer)}
-                  type="button"
-                  className="button-secondary"
-                  aria-pressed={current === answer}
-                  onClick={() => put(field.key, current === answer ? undefined : answer)}
-                >
-                  {answer ? 'Yes' : 'No'}
-                </button>
-              ))}
-            </div>
+            <ButtonRow
+              label={field.label}
+              options={[
+                { value: 'yes', label: 'Yes' },
+                { value: 'no', label: 'No' },
+              ]}
+              value={current === true ? 'yes' : current === false ? 'no' : null}
+              onChange={(answer) => put(field.key, current === (answer === 'yes') ? undefined : answer === 'yes')}
+            />
           </div>
         );
       case 'refList': {

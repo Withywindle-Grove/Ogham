@@ -30,10 +30,6 @@
   --book-label: var(--accent);
 }
 
-.dialog:has(> .pack__sheet--thing) > .dialog__head .book-heading {
-  color: var(--accent);
-}
-
 .pack__sheet--thing .book-label {
   font-weight: var(--weight-bold);
 }

@@ -35,7 +35,7 @@ export function madeSub(choice: PreviewChoice, picks: LevelUpPicks, pickers: Lev
 /** Read on an ability (75-E1): its words, its uses, its source; a garb tier's words and that it goes into the pack. */
 export function ReadAbility({ ability, source, onClose }: { ability: PreviewAbility; source: string | null; onClose: () => void }) {
   return (
-    <Dialog label={ability.name} bookHeading reading onClose={onClose}>
+    <Dialog label={ability.name} reading onClose={onClose}>
       {ability.from === 'garb' ? <p className="reading">{ability.sub}.</p> : null}
       {ability.note ? <p className="reading">{ability.note}</p> : <p className="reading level-up__quiet">Your setting doesn't describe this ability.</p>}
       {ability.change && <p className="reading">{`From this level: ${ability.change}.`}</p>}

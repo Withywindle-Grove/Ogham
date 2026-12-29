@@ -34,6 +34,7 @@ import { loadRequests, sendRequest, type Request } from '../modules/requests/req
 import { askFor, chooseStay, currentStay, type BuyPrompt, loadStatusChanges, morningOf, overnightLines, stayFor, type StatusChange } from '../modules/requests/townRequests.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { HowMany } from '../ui/LimitStepper.tsx';
 import { OptionRow } from '../ui/parts.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
@@ -324,7 +325,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[];
       </div>
       {other !== null && <SomethingField label="What you're after" value={other} onChange={setOther} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"
@@ -367,7 +368,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
     <Dialog label="Sell…" onClose={onClose}>
       <h3 className="label">What you sell</h3>
       {lines === null && <p className="place-card__hint">Loading your pack…</p>}
-      {lines === 'error' && <p className="form-error">Couldn't load your pack. Check your connection and try again.</p>}
+      {lines === 'error' && <ErrorLine>Couldn't load your pack. Check your connection and try again.</ErrorLine>}
       {lines !== null && lines !== 'error' && lines.length === 0 && <p className="place-card__hint">Your pack is empty.</p>}
       {lines !== null && lines !== 'error' && (
         <div role="radiogroup" aria-label="What you sell">
@@ -395,7 +396,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
       </div>
       {buyer === 'person' && <SomethingField label="Who" value={person} onChange={setPerson} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"
@@ -449,7 +450,7 @@ function WhereYouStay({
       </div>
       {pick === 'elsewhere' && <SomethingField label="Where" value={elsewhere} onChange={setElsewhere} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"
@@ -497,7 +498,7 @@ function ThingsToDo({ todo, onSend, onClose }: { todo: readonly TodoItem[]; onSe
       {chosen?.rule && <p className="request__note">{chosen.rule}</p>}
       {pick === 'other' && <SomethingField label="What you do" value={other} onChange={setOther} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"

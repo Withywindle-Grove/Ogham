@@ -114,7 +114,7 @@ export const faceWords = (face: RollFace): string => [face.figure, face.label].f
  */
 export function WeaponTile({ name, rolls, line = null, onOpen }: { name: ReactNode; rolls: readonly AttackRoll[]; line?: ReactNode; onOpen: () => void }) {
   return (
-    <button type="button" className="weapon-tile" aria-haspopup="dialog" onClick={onOpen}>
+    <button type="button" className="tile-surface weapon-tile" aria-haspopup="dialog" onClick={onOpen}>
       <span className="weapon-tile__icon">
         <Icon name="broadsword" size={32} />
       </span>

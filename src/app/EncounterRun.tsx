@@ -145,7 +145,6 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
         return (
           <ButtonRow<SurpriseAnswer>
             answers
-            joined
             label="Who is surprised?"
             options={[
               { value: 'party', label: 'Party' },
@@ -161,7 +160,6 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
         return (
           <ButtonRow<InitiativeAnswer>
             answers
-            joined
             label="Who won?"
             options={[
               { value: 'party', label: 'Party' },
@@ -183,7 +181,7 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
   const loose = step.kind === 'actions' && (step.reaction?.rows.length ?? 0) > PINNED_ROWS;
   return (
     <SheetScope.Provider value={true}>
-      <Dialog key={at} wide bookHeading label={step.heading || 'An encounter'} onClose={end} onLeave={end}>
+      <Dialog key={at} wide label={step.heading || 'An encounter'} onClose={end} onLeave={end}>
         <div className="encounter-run book-faces">
           {step.kind === 'distance' ? (
             <DistanceAnswer step={step} words={words} opening={distanceAfter(step.distance, surprisedAnswer())} onNext={(value) => (value === null ? next() : distance(value, step.distance.unit))} />

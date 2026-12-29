@@ -1,10 +1,5 @@
 /* Treasure here and a treasure's own sheet (page 97, 97-G28, 97-G30; #1672). Tokens only. */
 
-/* 97-G28 draws this title in the accent; the Large title is ink everywhere else. */
-.dialog:has(> .treasure-here) > .dialog__head .dialog__title {
-  color: var(--accent);
-}
-
 .treasure-here {
   display: flex;
   flex-direction: column;

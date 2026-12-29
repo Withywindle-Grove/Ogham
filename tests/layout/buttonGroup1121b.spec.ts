@@ -1,7 +1,7 @@
 // #1121 part B (la-4; page 79, 79-4 G2, approved 2026-12-09): the rows keep pack gaps held, moved to the button group,
 // measured in a real browser on a phone (375 px) and a landscape tablet (1180 px). Purposes, in plain words:
-//   1. The place page's picture pop-up: Change and Take it off are one group in the foot's own box, one height, one
-//      width, the icon beside the word, the group filling the foot.
+//   1. The place page's picture pop-up: Change and Take it off are the shared foot's two parts (#2321), one height, one
+//      width, the icon beside the word, the foot filling the card.
 //   2. (Gone: the place page's + Piece form left with its "+ Piece", gpp-1; gm-place-page GP3, #1387.)
 //   3. The GM's wilderness day while the party is lost: Move, Spend the day looking and Set by hand are one group (side
 //      by side, or the list where the words don't fit), one height, one width, filling the card's row; the Lost card's
@@ -27,10 +27,13 @@ async function group(where: Locator) {
       const r = el.getBoundingClientRect();
       return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height };
     };
+    // The room the group has: its parent less the padding (a pop-up's foot stands inside the card's).
+    const row = box(g.parentElement!);
+    const pad = getComputedStyle(g.parentElement!);
     return {
-      row: box(g.parentElement!),
+      row: { ...row, width: row.width - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) },
       group: box(g),
-      list: g.classList.contains('button-group--list'),
+      list: g.matches('.button-group--list, .dialog__actions--stacked'),
       buttons: [...g.children].map((b) => {
         const icon = b.querySelector('svg');
         const words = [...b.childNodes].find((n) => n.nodeName !== 'svg' && (n.textContent ?? '').trim() !== '');
@@ -79,13 +82,13 @@ for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height });
     });
 
-    test("the picture pop-up's Change and Take it off: one group in the foot", async ({ page }) => {
+    test("the picture pop-up's Change and Take it off: equal parts of the foot", async ({ page }) => {
       await openPlacePage(page, '&picture=1');
       await page.locator('.place-page__piece--picture').getByRole('button', { name: 'Picture: open it' }).click();
       const pop = page.getByRole('dialog', { name: 'Picture' });
       await expect(pop.locator('img.place-picture__full')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      oneShape(await group(pop.locator('.dialog__actions > .button-group')), ['Change', 'Take it off'], size.name);
+      oneShape(await group(pop.locator('.dialog__actions')), ['Change', 'Take it off'], size.name);
       expect(await layoutProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/1121b-picture-pop-${size.name}-light.png` });
     });

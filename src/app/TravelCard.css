@@ -52,7 +52,7 @@
   align-items: center;
   gap: var(--space-1);
   padding: 0 var(--space-2);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   background: var(--warning-1);
   color: var(--ink);
   font-size: var(--text-16);
@@ -202,8 +202,7 @@
   gap: var(--space-2);
 }
 
-.activity__chips,
-.activity__actions {
+.activity__chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

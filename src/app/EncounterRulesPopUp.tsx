@@ -24,7 +24,7 @@ export function EncounterRulesPopUp({ db, campaignId, rules, onClose }: { db: Db
   return (
     <SheetScope.Provider value>
       <BookFacesScope.Provider value>
-        <Dialog label="Encounters" bookHeading onClose={onClose}>
+        <Dialog label="Encounters" onClose={onClose}>
           <SpreadReader
             name="Encounters"
             blocks={rules.blocks}

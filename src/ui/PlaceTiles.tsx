@@ -24,7 +24,7 @@ export function PlaceTiles({ label, places }: { label: string; places: readonly 
         <button
           key={place.key}
           type="button"
-          className={['place-tile', place.current && 'place-tile--current', place.full && 'place-tile--full'].filter(Boolean).join(' ')}
+          className={['tile-surface place-tile', place.current && 'place-tile--current', place.full && 'place-tile--full'].filter(Boolean).join(' ')}
           aria-current={place.current || undefined}
           aria-disabled={place.full || undefined}
           onClick={(event) => place.onPick(event.currentTarget)}
