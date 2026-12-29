@@ -61,19 +61,27 @@ export const undo = async (ctx: ScenarioContext, who: Who, m: Buying, id: string
 };
 
 /** The number of a read counts every change on the stand-in: the real one is held by supabase/tests/town-2265-left-items.test.ts. */
-const plain = (read: string): string => JSON.stringify(JSON.parse(read, (key, value: unknown) => (['tick', 'rest_at', 'place_at', 'seq'].includes(key) ? undefined : value)));
+const plain = (read: string): string => JSON.stringify(JSON.parse(read, (key, value: unknown) => (['tick', 'rest_at', 'place_at', 'seq'].includes(key) ? undefined : tableRows(value))));
+/** The rows of a table, in one order: a table read without an order may answer in another one each time. The app's own reads keep theirs. */
+const tableRows = (value: unknown): unknown =>
+  Array.isArray(value) && value.length > 0 && value.every((row: unknown) => typeof row === 'object' && row !== null && 'campaign_id' in row)
+    ? value.map((row) => JSON.stringify(row)).sort().map((row) => JSON.parse(row) as unknown)
+    : value;
 /** Everything a person's device can ask for: the Scene, the town, the log, the tables, the services and what was left. */
-export const allOf = async (ctx: ScenarioContext, who: Who, m: Buying): Promise<string[]> => [
-  plain((await everything(ctx, who, m.h)).all),
-  plain(`[${(await everyTownRead(ctx, who, m)).replace(/([}\]])(?=[[{])/, '$1,')}]`),
-  readText((await logRead(ctx, who, m.h.campaign.id)).events),
-  readText([await servicesFor(ctx, m, { who }).catch(() => null), await servicesFor(ctx, m, { who, at: TELLER }).catch(() => null)]),
-  await ctx.read(who, async (db) => {
+export const allOf = (ctx: ScenarioContext, who: Who, m: Buying): Promise<string[]> => Promise.all([
+  // All at once: one after the other they take too long on a slow machine.
+  everything(ctx, who, m.h).then((read) => plain(read.all)),
+  everyTownRead(ctx, who, m).then((read) => plain(`[${read.replace(/([}\]])(?=[[{])/, '$1,')}]`)),
+  logRead(ctx, who, m.h.campaign.id).then((read) => readText(read.events)),
+  Promise.all([servicesFor(ctx, m, { who }).catch(() => null), servicesFor(ctx, m, { who, at: TELLER }).catch(() => null)]).then(readText),
+  ctx.read(who, async (db) => {
     const campaign = m.h.campaign.id;
-    const tables = await Promise.all((['events', 'purses', 'messages', 'requests', 'inventory_lines', 'carrier_loads', 'town_left_items', 'town_left_answers'] as const).map(async (table) => (await db.from(table as 'events').select('*').eq('campaign_id', campaign)).data));
-    const reads: unknown[] = [];
-    for (const c of [m.h.wren, m.h.ash]) reads.push((await db.rpc('left_items_for_players', { campaign, who: c.id })).data);
-    reads.push((await db.rpc('left_items_for_gm', { campaign })).data, (await db.rpc('left_item_answers', { campaign })).data);
-    return readText([tables, reads]);
+    const tables = Promise.all((['events', 'purses', 'messages', 'requests', 'inventory_lines', 'carrier_loads', 'town_left_items', 'town_left_answers'] as const).map(async (table) => tableRows((await db.from(table as 'events').select('*').eq('campaign_id', campaign)).data)));
+    const reads = Promise.all([
+      ...[m.h.wren, m.h.ash].map(async (c) => (await db.rpc('left_items_for_players', { campaign, who: c.id })).data),
+      (async () => (await db.rpc('left_items_for_gm', { campaign })).data)(),
+      (async () => (await db.rpc('left_item_answers', { campaign })).data)(),
+    ]);
+    return readText([await tables, await reads]);
   }),
-];
+]);

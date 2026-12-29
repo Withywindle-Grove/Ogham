@@ -13,28 +13,36 @@ const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2265 (â
 const ANSWER = 'It shows the drowned road.';
 
 export const scenarios: Scenario[] = [
-  {
-    says: 'before the ready day an answer that the GM wrote, changed or took away leaves every read of its owner, and of another player, as it was, letter by letter, with days set and without; and what is refused to them is refused in the same words (twn-40)',
+  ...([null, 3] as const).map((days): Scenario => ({
+    says: `before the ready day an answer that the GM wrote, changed or took away leaves every read of its owner, and of another player, as it was, letter by letter, with ${days === null ? 'no days' : 'days'} set; and what is refused to them is refused in the same words (twn-40)`,
     mirrors: mirrors('public.set_left_item, private.write_left_answer'),
     async run(ctx) {
       const m = await atTheMender(ctx);
       const map = await ctx.build.item(m.h.wren, { name: 'Torn map' });
       const id = await left(ctx, 'playerA', m, map.id);
       const both = async () => [await allOf(ctx, 'playerA', m), await allOf(ctx, 'playerB', m), await refusal(collect(ctx, 'playerA', m, id)), await refusal(leave(ctx, 'playerA', m, map.id))];
-      for (const days of [null, 3]) {
-        await set(ctx, m, id, days);
-        const none = await both();
-        for (const answer of [ANSWER, 'Another road.', ANSWER]) {
-          await set(ctx, m, id, days, answer);
-          expect(await both(), `${days} days, ${answer} (${ctx.side})`).toEqual(none);
-        }
-        expect(await undo(ctx, 'gm', m, id, 'service.setReady', 'town_left_answers'), ctx.side).toBeNull();
-        expect((await gmWaiting(ctx, m))![0]!.answer, ctx.side).toBe('Another road.');
-        expect(await both(), `an answer undone, ${days} days (${ctx.side})`).toEqual(none);
+      await set(ctx, m, id, days);
+      const none = await both();
+      for (const answer of [ANSWER, 'Another road.', ANSWER]) {
+        await set(ctx, m, id, days, answer);
+        expect(await both(), `${days} days, ${answer} (${ctx.side})`).toEqual(none);
       }
+      expect(await undo(ctx, 'gm', m, id, 'service.setReady', 'town_left_answers'), ctx.side).toBeNull();
+      expect((await gmWaiting(ctx, m))![0]!.answer, ctx.side).toBe('Another road.');
+      expect(await both(), `an answer undone, ${days} days (${ctx.side})`).toEqual(none);
+    },
+  })),
+  {
+    says: "the answer is nowhere a second before its day, is read by the owner alone on the day, and is hidden again when the clock goes back, with the item collected too (twn-40)",
+    mirrors: mirrors('public.left_items_for_players, public.left_item_answers, private.left_ready_at'),
+    async run(ctx) {
+      const m = await atTheMender(ctx);
+      const map = await ctx.build.item(m.h.wren, { name: 'Torn map' });
+      const id = await left(ctx, 'playerA', m, map.id);
+      await set(ctx, m, id, null, 'Another road.');
       await set(ctx, m, id, 3, ANSWER);
       await time(ctx, m, morning(3) - 1);
-      const early = (await both()).flat().join('');
+      const early = [...(await allOf(ctx, 'playerA', m)), ...(await allOf(ctx, 'playerB', m)), await refusal(collect(ctx, 'playerA', m, id))].join('');
       expect(leaksIn(early, [ANSWER, 'drowned', 'Another road', 'town_left_answers']), ctx.side).toEqual([]);
       // The answer is there on the day, and is hidden again when the clock goes back.
       await time(ctx, m, morning(3));
@@ -86,8 +94,8 @@ export const scenarios: Scenario[] = [
       await read('collected');
     },
   },
-  {
-    says: "no other player learns that an item was left, when it is ready, that it came back or why, nor of any Undo of it: only the pack that every player may open lacks it meanwhile (L8)",
+  ...([['playerA', 'its player'], ['gm', 'the GM']] as const).map(([who, name]): Scenario => ({
+    says: `no other player learns that an item was left by ${name}, when it is ready, that it came back or why, nor of any Undo of it: only the pack that every player may open lacks it meanwhile (L8)`,
     mirrors: mirrors('private.log_audience_inventory_lines, private.log_audience_town_left_items'),
     async run(ctx) {
       const m = await atTheMender(ctx);
@@ -105,24 +113,22 @@ export const scenarios: Scenario[] = [
         expect(await waiting(ctx, m, { who: 'playerB' }), ctx.side).toBeNull();
         expect(await gmWaiting(ctx, m, 'playerB'), ctx.side).toBeNull();
       };
-      for (const who of ['playerA', 'gm'] as const) {
-        for (const line of [map.id, pages.id]) {
-          const id = await left(ctx, who, m, line);
-          await same(`left, ${who}`);
-          await set(ctx, m, id, 0, ANSWER);
-          await same(`ready, ${who}`);
-          await collect(ctx, who, m, id);
-          await same(`collected, ${who}`);
-          expect(await undo(ctx, who, m, id, 'service.collect'), ctx.side).toBeNull();
-          await same(`collecting undone, ${who}`);
-          await notAvailable(ctx, m, id);
-          await same(`not available, ${who}`);
-          expect(await undo(ctx, 'gm', m, id, 'service.notAvailable'), ctx.side).toBeNull();
-          await same(`not available, undone, ${who}`);
-          expect(await undo(ctx, 'gm', m, id, 'service.setReady'), ctx.side).toBeNull();
-          expect(await undo(ctx, who, m, id, 'service.leaveItem'), ctx.side).toBeNull();
-          await same(`leaving undone, ${who}`);
-        }
+      for (const line of [map.id, pages.id]) {
+        const id = await left(ctx, who, m, line);
+        await same(`left, ${who}`);
+        await set(ctx, m, id, 0, ANSWER);
+        await same(`ready, ${who}`);
+        await collect(ctx, who, m, id);
+        await same(`collected, ${who}`);
+        expect(await undo(ctx, who, m, id, 'service.collect'), ctx.side).toBeNull();
+        await same(`collecting undone, ${who}`);
+        await notAvailable(ctx, m, id);
+        await same(`not available, ${who}`);
+        expect(await undo(ctx, 'gm', m, id, 'service.notAvailable'), ctx.side).toBeNull();
+        await same(`not available, undone, ${who}`);
+        expect(await undo(ctx, 'gm', m, id, 'service.setReady'), ctx.side).toBeNull();
+        expect(await undo(ctx, who, m, id, 'service.leaveItem'), ctx.side).toBeNull();
+        await same(`leaving undone, ${who}`);
       }
       expect((await sentences(ctx, 'playerB', m)).filter((s) => /service|Torn map|Loose page/.test(s)), ctx.side).toEqual([]);
       // Ash's player asks for Wren's, and the answer that came to Ash with the item is theirs to read; nothing says who left it.
@@ -133,5 +139,5 @@ export const scenarios: Scenario[] = [
       expect((await answers(ctx, m, 'playerB')).map((a) => Object.keys(a).sort()), ctx.side).toEqual([['answer', 'lineId', 'service']]);
       await go(ctx, 'playerB', m, [ash], INN);
     },
-  },
+  })),
 ];

@@ -177,6 +177,12 @@ create trigger log_change after insert or update on public.town_left_items
 -- The empty row that comes with an item is no line of the log.
 create trigger log_change after update on public.town_left_answers
   for each row execute function private.log_change();
+-- The campaign's signal, as every table has it; the GM's words send none (`grimoire.own_dawn`, private.write_left_answer).
+create constraint trigger tick_campaign after insert or update or delete on public.town_left_items
+  deferrable initially deferred for each row execute function private.tick_campaign_row();
+create constraint trigger tick_campaign after insert or update or delete on public.town_left_answers
+  deferrable initially deferred for each row when (coalesce(current_setting('grimoire.own_dawn', true), '') <> 'on')
+  execute function private.tick_campaign_row();
 
 insert into public.undoable_tables (name) values ('town_left_items'), ('town_left_answers');
 insert into public.undoable_makings (name) values ('service.leaveItem');
