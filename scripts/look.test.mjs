@@ -2,14 +2,14 @@
 // (look-behind.mjs) and the words of the look check (look-check.mjs; what it reads on a drawn page is tested in a
 // browser, tests/layout/lookCheck.spec.ts).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
 import { missingLook } from './look-behind.mjs';
 import { parseArgs, report } from './look-check.mjs';
-import { compactions, LOOK_PAGE, lookCommits, lookPageProblems, pageForSession } from './look-page.mjs';
+import { AGAIN_AFTER, lastSummary, LOOK_PAGE, lookCommits, lookPageProblems, pageForSession } from './look-page.mjs';
 
 let folder;
 let repo;
@@ -78,7 +78,7 @@ describe('the hook that gives the page', () => {
 
 describe('giving a session the page', () => {
   const ask = (record) => pageForSession({ session: `s${count}`, record, cwd: repo, notes });
-  const summary = JSON.stringify({ type: 'system', subtype: 'compact_boundary' });
+  const summary = (uuid) => JSON.stringify({ type: 'system', subtype: 'compact_boundary', uuid });
 
   it('gives it with the first message and not with the second', () => {
     // Purpose: each session reads the page once, and does not pay for it with every message.
@@ -91,8 +91,32 @@ describe('giving a session the page', () => {
     // Purpose: a long session loses the page at a summary, so it must come back.
     count += 1;
     ask('');
-    expect(ask(`${summary}\n`)).toContain('round buttons');
-    expect(ask(`${summary}\n`)).toBe('');
+    expect(ask(`${summary('a')}\n`)).toContain('round buttons');
+    expect(ask(`${summary('a')}\n`)).toBe('');
+  });
+
+  it('gives it again after three hours to a session with no record, and only to that one', () => {
+    // Purpose: a cloud session's summary cannot be seen, so the page must come back by itself; where the record can be
+    // read, time alone must not repeat it.
+    const at = (record, time) => pageForSession({ session: `s${count}`, record, cwd: repo, notes, time });
+    count += 1;
+    expect(at(null, 1)).toContain('round buttons');
+    expect(at(null, AGAIN_AFTER)).toBe('');
+    expect(at(null, AGAIN_AFTER + 2)).toContain('round buttons');
+    expect(at(null, AGAIN_AFTER + 3)).toBe('');
+    expect(at('', 3 * AGAIN_AFTER)).toBe('');
+  });
+
+  it('gives it once more to a session with no record whose note holds no time', () => {
+    // Purpose: notes from before the three hours hold a count and no time; such a session must not wait for ever.
+    count += 1;
+    const session = `s${count}`;
+    const again = () => pageForSession({ session, record: null, cwd: repo, notes, time: 5 });
+    again();
+    const note = join(notes, session);
+    writeFileSync(note, readFileSync(note, 'utf8').split(' ').slice(0, 2).join(' '));
+    expect(again()).toContain('round buttons');
+    expect(again()).toBe('');
   });
 
   it('gives it again when the page on main changed', () => {
@@ -109,10 +133,20 @@ describe('giving a session the page', () => {
     expect(pageForSession({ session: undefined, record: '', cwd: repo, notes })).toBe('');
   });
 
-  it('counts only real summaries, not a message that speaks of one', () => {
+  it('does not give it again when the summary has moved out of the part of the record that is read', () => {
+    // Purpose: only the end of a long record is read, so a summary that is no longer in it is not a new one.
+    count += 1;
+    ask('');
+    ask(`${summary('a')}\n`);
+    expect(ask('')).toBe('');
+    expect(ask(`${summary('b')}\n`)).toContain('round buttons');
+  });
+
+  it('knows the last real summary, not a message that speaks of one', () => {
     // Purpose: a session that reads this script must not get the page again for it.
-    const talk = JSON.stringify({ type: 'user', message: { content: 'the "compact_boundary" line' } });
-    expect(compactions([talk, summary, '"subtype":"compact_boundary"}'].join('\n'))).toBe(1);
+    const talk = JSON.stringify({ type: 'user', uuid: 'talk', message: { content: 'the "compact_boundary" line' } });
+    expect(lastSummary([summary('a'), summary('b'), talk, '"subtype":"compact_boundary"}'].join('\n'))).toBe('b');
+    expect(lastSummary(talk)).toBe('');
   });
 });
 
