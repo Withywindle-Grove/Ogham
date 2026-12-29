@@ -275,9 +275,10 @@ if (new URLSearchParams(window.location.search).get('refresh') === '1') {
     world.tables.library_entries.push({ id: `entry-${spot.id}`, pack_id: 'pack-river', kind: 'location', pack_entry_id: spot.id, name: spot.name, data });
     const placeId = `place-river-${spot.id}`;
     world.tables.places.push({ id: placeId, campaign_id: campaign, name: spot.name, players_name: '', description: '', pack_id: 'pack-river', pack_entry_id: spot.id, undone: false, version: 1, updated_at: '2026-11-20T10:00:00Z' });
-    // As composePackPlace makes them: the GM's notes in the first note column, the description then the exit.
+    // As composePackPlace makes them: the GM's notes in the first note column, the description then the exit. A GM's edit
+    // moves the notes' version, as the database's trigger does; at version 1 they are an import's (#2423).
     const edited = spot.id === 'sunken-mill' ? '\nOwes the party a favour since the flood.' : '';
-    world.tables.place_notes.push({ id: placeId, campaign_id: campaign, traps: `${spot.notes}${edited}`.trim(), puzzles: '', encounters: '', treasure: '', doors: '', undone: false, version: 1 });
+    world.tables.place_notes.push({ id: placeId, campaign_id: campaign, traps: `${spot.notes}${edited}`.trim(), puzzles: '', encounters: '', treasure: '', doors: '', undone: false, version: edited ? 2 : 1 });
     [
       ['description', spot.text],
       ['exit', spot.exit],

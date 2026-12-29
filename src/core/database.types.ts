@@ -9957,6 +9957,7 @@ export type Database = {
           light_name?: string
           light_type?: string
           reversed?: boolean
+          reversed_at_cast?: boolean
           spell: string
           spell_level: number
           spell_name?: string

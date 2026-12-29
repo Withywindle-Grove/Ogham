@@ -1786,7 +1786,7 @@ export function createFakeDb(): FakeWorld {
       | 'party_xp_lines',
     row: Row,
     patch: Row,
-    tag: Tag,
+    tag: Parameters<EventLog>[3],
   ) => {
     const was = structuredClone(row);
     Object.assign(row, patch);
@@ -7734,8 +7734,8 @@ export function createFakeDb(): FakeWorld {
       // Like the database: nobody joins a retired campaign.
       if (tables.campaigns.some((c) => c.id === campaignId && c.retired_at)) return { data: null, error: { message: RETIRED } };
       if (!tables.members.some((m) => m.campaign_id === campaignId && m.user_id === user)) {
+        // The invite still waits (#2378): the next player joins with the same code.
         addMember(campaignId, user, 'player');
-        invite.status = 'accepted';
       }
       return { data: campaignId, error: null };
     },
@@ -7963,7 +7963,8 @@ export function createFakeDb(): FakeWorld {
   // (MP-1): only the entries memorised the reversed way count, under "~<level>:<spell>"; the level 0 book path is the
   // normal way only.
   // With `targets` or a concentration spell it puts statuses on people too (#1002; fakeDb/castStatuses.ts).
-  // mirrors: public.cast_spell from 20261228000020_mgt3_1002_cast_statuses.sql
+  // With `reversed_at_cast` (#2386) the cast's own line, and no other, keeps "way:reversed" as its reason.
+  // mirrors: public.cast_spell from 20270102000130_magic_2386_log_cast_way.sql
   const castStatuses = castStatusesIn({ tables, log, changeRow, newId, clockNow });
   const copies = copySpellIn({ tables, log, newId, mayPlay: mayPlayActor, requestTargets, entryInPlay: castStatuses.entryInPlay, listWithBookInHand: books.listWithBookInHand });
   const movedPoints = movePointsIn({
@@ -8038,10 +8039,10 @@ export function createFakeDb(): FakeWorld {
       const made = (await db.from('character_play').upsert({ actor_id: actor.id, campaign_id: actor.campaign_id, spells_cast: {} }).select('actor_id')) as Result;
       if (made.error) return made;
     }
-    const query = db.from('character_play');
-    if (tag) query.headers.set('x-grimoire-command', tag);
-    const saved = (await query.upsert({ actor_id: actor.id, campaign_id: actor.campaign_id, spells_cast: spent }).select('spells_cast')) as Result;
-    if (saved.error) return saved;
+    const play = tables.character_play.find((p) => p.actor_id === actor.id)!;
+    // Like the trigger refuse_when_retired: the row is changed directly here, past the stand-in's own rule for it.
+    if (tables.campaigns.some((c) => c.id === actor.campaign_id && c.retired_at)) return { data: null, error: { message: RETIRED } };
+    changeRow('character_play', play, { spells_cast: spent }, castTag && change === 1 && args.reversed_at_cast === true && !reversed ? { ...castTag, whatFor: 'way:reversed' } : castTag);
     castLight(actor.id, spell, change, lightType === null ? null : { type: lightType, name: String(args.light_name).trim(), burn, warn }, castTag);
     effect.write?.(castTag);
     return { data: spent, error: null };

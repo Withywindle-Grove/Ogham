@@ -178,7 +178,10 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(tile(page, /^Weather$/)).toBeVisible();
         await shot(page, 'weather-none');
         await tile(page, 'Weather').click();
-        await expect(sheet(page, 'Weather').getByText('No weather to roll now.')).toBeVisible();
+        const line = sheet(page, 'Weather').getByText('No weather to roll now.');
+        await expect(line).toBeVisible();
+        // The empty line's size (docs/06, The standard look).
+        await expect(line).toHaveCSS('font-size', '16px');
         await clean(page);
       });
 
