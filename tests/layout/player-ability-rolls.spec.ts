@@ -6,7 +6,8 @@
 //      yet, reads "at level 5"; Lantern oath reads "35%" alone.
 //   6. Nothing spills sideways, and the page's own layout checks find nothing.
 //   7. On the Player tab (page 99, 99-P1, P10, approved 2026-12-22) a pinned ability with uses shows its figure in its
-//      row at the left; its pop-up and the open book of Abilities carry the Roll line.
+//      row at the left; its pop-up carries the Roll line, and so does the open book of Abilities, but for a target, whose
+//      whole roll stands there as its check (#2532).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { allOf, layoutProblems, waitForSettled } from './checks.ts';
@@ -86,13 +87,16 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: 'Character', exact: true }).click();
         await page.getByRole('button', { name: 'Abilities', exact: true }).click();
         const book = page.getByRole('dialog', { name: 'Abilities' });
-        for (const [name, line] of [
-          ['Water sense', 'Roll d6: 2 or lower succeeds.'],
-          [LONG, 'Roll d6: 5 or higher succeeds.'],
+        for (const [name, check, line] of [
+          ['Water sense', '2-in-6', 'Roll d6: 2 or lower succeeds.'],
+          // A target's check is its whole roll, so no line says it again (#2532).
+          [LONG, '5+ on 1d6', null],
         ] as const) {
           await book.getByRole('button', { name, exact: true }).click();
           await expect(book.getByRole('heading', { name })).toBeVisible();
-          await expect(rollOf(book).locator('.roll-row')).toHaveText(line);
+          await expect(book.locator('.book-page__chance')).toHaveText(check);
+          if (line) await expect(rollOf(book).locator('.roll-row')).toHaveText(line);
+          else await expect(rollOf(book)).toHaveCount(0);
           await waitForSettled(page, 'the open book');
           expect(await layoutProblems(page)).toEqual([]);
           if (size.name === 'phone') await book.getByRole('button', { name: 'Back to Abilities' }).click();

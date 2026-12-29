@@ -108,7 +108,7 @@ for (const scheme of SCHEMES) {
         await expect(book.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
         if (!twoPages) await book.getByRole('button', { name: 'Back to Skills' }).click();
         await entry(book, 'Climb').click();
-        await expect(book.locator('.book-page__chance')).toHaveText('100% or lower');
+        await expect(book.locator('.book-page__chance')).toHaveText('999% or lower');
         book = await openBook(page, 'skillbookmessy', 'Abilities');
         await entry(book, LONG_QUELL).click();
         await sound(page, book);
