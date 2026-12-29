@@ -9,10 +9,11 @@
 //   3. Everywhere: nothing runs past the screen, no target under 44 px (layoutProblems), and no serious accessibility problem.
 //   4. Move on keeps its place while a move is saved and while the new place's map is read (#2345): the map's room
 //      stands, empty.
+//   5. The marching order's "waiting" tag (#2357), while a lit light waits for the move's read, moves nothing (#2345).
 // Named pictures go to test-results/layout-screens (2338-…).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { moveToWreck, openRegion, travelOn } from './gmTiles.ts';
 
 async function openScene(page: Page, more: string) {
@@ -110,6 +111,39 @@ for (const size of [
         const places = await stoodAt();
         expect(places[0]).toBeGreaterThan(0);
         expect(places).toHaveLength(1);
+      });
+
+      // Purpose 5: the tag takes no room of its own, so nothing under it moves, and it covers no circle.
+      test('Move on keeps its place while the lights wait for the move’s read', async ({ page }) => {
+        test.setTimeout(90_000);
+        await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
+        await openScene(page, '&net=live');
+        await expect(page.locator('.map-tile__picture[data-ready]')).toBeVisible();
+        const moveOn = page.getByRole('button', { name: 'Move on', exact: true });
+        const stands = async () => Math.round((await moveOn.boundingBox())!.y + (await page.evaluate(() => window.scrollY)));
+        const before = await stands();
+        await travelOn(page);
+        await flag(page, 'harnessNet', 'move_between_places');
+        await page.getByRole('dialog', { name: 'Move on', exact: true }).getByRole('button', { name: /^2\. The wreck – rowing/ }).click();
+        await expect(page.locator('.place-page__name')).toContainText('The wreck');
+        // The move is saved, and every read after it waits.
+        await page.evaluate(() => {
+          const w = window as unknown as { harnessRelease: () => void; harnessNet: string };
+          w.harnessRelease();
+          w.harnessNet = 'hold';
+        });
+        const tag = page.locator('.marching').getByText('waiting', { exact: true });
+        await expect(tag).toBeVisible();
+        expect(await stands()).toBe(before);
+        const at = (await tag.boundingBox())!;
+        for (const circle of await allOf(page.locator('.marching .party-circle__disc'), { atLeast: 6 })) {
+          const c = (await circle.boundingBox())!;
+          expect(at.y + at.height <= c.y || at.y >= c.y + c.height || at.x >= c.x + c.width || at.x + at.width <= c.x, 'the tag is clear of the circle').toBe(true);
+        }
+        await shoot(page, 'lights-wait');
+        await page.evaluate(() => (window as unknown as { harnessRelease: () => void }).harnessRelease());
+        await expect(tag).toHaveCount(0);
+        expect(await stands()).toBe(before);
       });
 
       /** Taps the first eye of `sheet`, refused: it stands as before, and the pop-up at it says why. */

@@ -58,6 +58,9 @@ async function noScrollOfItsOwn(page: Page) {
 /** At the panel's end the name is still on the screen with nothing drawn over it, and the first words are scrolled away. */
 async function headStays(page: Page) {
   const panel = stage(page);
+  // The treasure is read after the panel is drawn. Until it stands the panel ends on a PC's screen, and as the page
+  // scrolls the panel since #2358, nothing would scroll.
+  await expect(panel.getByRole('list', { name: 'Treasure' }).getByRole('listitem')).toHaveCount(4);
   await panel.getByRole('button', { name: 'Resolve encounter' }).scrollIntoViewIfNeeded();
   const name = panel.getByRole('heading', { name: 'Two tide crabs' });
   await expect(name).toBeInViewport({ ratio: 1 });
