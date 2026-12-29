@@ -224,12 +224,12 @@
   margin-block-start: 0;
 }
 
-.book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row[aria-checked='true'], .pick-row--picked) {
+.book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row:is([aria-checked='true'], :has(> [aria-checked='true'])), .pick-row--picked) {
   background: var(--selected);
   box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
 }
 
-.book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row[aria-checked='true'] .option-row__name, .pick-row--picked .pick-row__name) {
+.book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row:is([aria-checked='true'], :has(> [aria-checked='true'])) .option-row__name, .pick-row--picked .pick-row__name) {
   font-weight: 700;
 }
 
@@ -342,7 +342,7 @@
   }
 }
 
-/* A tapped table's row with an entry (dec-10 E): the row, then its 44 px ⓘ, as a counted row keeps its − square. */
+/* A tapped table's counted row, its − square at the right, or a row found by its number. */
 .book-tap-table__cell {
   display: flex;
   gap: var(--space-2);
@@ -362,16 +362,6 @@
 
 .book-tap-table__cell--found .option-row__range {
   font-weight: 700;
-}
-
-.book-tap-table__open {
-  flex: none;
-  min-inline-size: var(--tap);
-  min-block-size: var(--tap);
-  border: 0;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
 }
 
 /* What is marked: two lines at most, then "…" (the words whole for a screen reader). */

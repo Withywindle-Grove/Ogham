@@ -302,6 +302,11 @@
   align-self: start;
 }
 
+/* In a pop-up: opened, it stops above the foot that stays in view (its button and the space around it). */
+.dialog .other-row {
+  scroll-margin-block-end: calc(var(--tap-hp) + var(--space-8));
+}
+
 .other-row__mark {
   display: inline-flex;
   flex: none;

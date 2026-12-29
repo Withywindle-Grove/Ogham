@@ -18,6 +18,12 @@ export function madeWords(choice: PreviewChoice, picks: LevelUpPicks, pickers: L
   return picks.expertise ? `${choice.name}: ${choice.count === 1 ? '1 point' : `${choice.count} points`} spent` : null;
 }
 
+/** The word at a choice's right: Roll for a power rolled on its class's own table (106-7), else Choose; Change once made. */
+export function choiceAct(choice: PreviewChoice, made: boolean): 'Change' | 'Roll' | 'Choose' {
+  if (made) return 'Change';
+  return choice.kind === 'known' && choice.rolled ? 'Roll' : 'Choose';
+}
+
 /**
  * A made choice's description line (75-E2): one picked entry with words of its own gives them ("Walk the soft fen at
  * full speed"); else the choice keeps its own line.
