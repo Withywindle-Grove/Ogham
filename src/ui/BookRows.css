@@ -276,6 +276,20 @@
   font-size: var(--text-16);
 }
 
+/* A row with the book's small arrow (#2415): one step in, its arrow a list's. */
+.book-rows__p--small {
+  padding-inline-start: var(--space-5);
+}
+
+.book-rows__mark--small {
+  font-size: var(--text-14);
+}
+
+/* Close under the row it belongs to, its tap still covers no other row's. */
+.book-rows__row--under:has(.book-rows__tap):has(.book-rows__p--small) {
+  min-block-size: var(--tap);
+}
+
 .book-rows__group {
   display: flex;
   flex-direction: column;

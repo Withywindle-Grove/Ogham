@@ -3,6 +3,7 @@
 // 102-H1) with its headings, `long` the messy one, with the longest text, names and numbers; `pictures` and `picturesLong`
 // the last two with pictures in their text (#2043); `marks` the book's bold, italic and underlined words (#2366). Invented (hard rule 2).
 import { NAMED } from './bookPlaceNamed.ts';
+import { SMALL } from './bookPlaceSmall.ts';
 import { BINS_ALT, CRAB_ALT, LAMPS_ALT } from './shownPictures.ts';
 
 export interface BookPlace {
@@ -303,7 +304,7 @@ const TREASURE: BookPlace = {
   entries: [LANTERN],
 };
 
-export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG, pictures: PICTURES, picturesLong: PICTURES_LONG, marks: MARKS, treasure: TREASURE, named: NAMED } as const;
+export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG, pictures: PICTURES, picturesLong: PICTURES_LONG, marks: MARKS, treasure: TREASURE, named: NAMED, small: SMALL } as const;
 
 /** The jetty's traps (#1697; page 97, 97-G70 to 97-G75; `&traps=1`), as rows after the straw: each a hazard that names its row. */
 const TRAP_BLOCKS = [
