@@ -157,6 +157,11 @@
   font-size: var(--text-20);
 }
 
+/* Done alone stands at the right, where the main button of two stands (Francis, 2026-12-29). */
+.encounter-panel__foot > .button-group > :only-child {
+  justify-self: end;
+}
+
 /* A phone (97-H36, 97-H37): the smaller name over a thin line, the labels' narrower column, Reroll over Resolve. */
 @media (max-width: 599px) {
   .encounter-panel__head {

@@ -151,6 +151,7 @@ export const KNOWN_COPIES: ListedCopy[] = [
 export const ALLOWED_COPIES: AllowedCopy[] = [
   { file: '/src/app/SceneExplore.css', kind: 'line', selector: '.hour-track__pip--done .hour-track__dot', reason: 'the ring of a turn that is past' },
   { file: '/src/app/SceneExplore.css', kind: 'line', selector: '.procedure-strip__link', reason: 'the link between two steps of the strip' },
+  { file: '/src/app/TravelCard.css', kind: 'line', selector: '.travel__road-ahead', reason: "the part of the day's road that is not walked yet (#2452, drawing B)" },
   { file: '/src/ui/parts.css', kind: 'line', selector: '.step-symbol--done', reason: 'the ring of a step that is done' },
   { file: '/src/app/StatBlock.css', kind: 'small name', selector: '.stat-block__descriptor', reason: "the line under a creature's name in its stat block" },
   { file: '/src/app/TopRow.css', kind: 'heading', selector: '.top-row__title', reason: "the page's own title in the top row" },
