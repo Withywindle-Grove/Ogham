@@ -26,7 +26,7 @@ Francis ruled two ⚑ of the level-up loop's build on cards in the level-up driv
 | lu-36 | **Done closes as today** when the card has no answer yet, or no foe on it has XP the pack gives. A foe with no XP in the pack is listed with "No XP in the pack" and counts 0 (86-A4); the GM gives it by hand (Give XP or a level…) | "Approved" (86-A4) |
 | lu-37 | **Last share-out**: under the Party XP row in the Player tab's level block, the row "Last share-out, +77", its day and place under it ("Day 14, in Brindle"), opening the where-from pop-up (LU5, 75-B3) for this character's last share. It shows after the character's first share-out and stays until the next one replaces it; with the share-out undone, the one before, or none. It shows while Party XP is 0 (86-C2). The GM sees it on any character they open | card, 10:42 UTC (the row); "Approved" (86-C1 to C4) |
 
-The phone frames (86-P1 to P3) were approved by Claude after the audit: no overflow at 375 px, every target 44 px or more and 8 px apart, Foes' XP as a sheet from the foot with No XP and Add on one row.
+The phone frames (86-P1 to P3) were approved by Claude after the audit: no overflow at 375 px, every target 44 px or more and 8 px apart, Foes' XP as a sheet from the foot with No XP and Add on one row. (86-P1: since #2477, 29 December, a row takes two lines on a phone.)
 
 ## Open
 
