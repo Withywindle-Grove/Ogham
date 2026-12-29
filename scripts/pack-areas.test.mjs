@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { areaEntrances, areaNotes, explorationErrors } from './pack-areas.mjs';
+import { areaEntrances, areaNotes, explorationErrors, outdoorsErrors } from './pack-areas.mjs';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -96,6 +96,30 @@ describe('how a place is explored', () => {
       'locations: "sm-wheel": exploration "Dungeon" isn\'t one of dungeon, wilderness, waterborne.',
       'locations: "sm": exploration null isn\'t one of dungeon, wilderness, waterborne.',
     ]);
+  });
+});
+
+describe('a place outdoors or indoors', () => {
+  // Purpose (#2438): true and false are accepted on any place; anything else is an error that names the place, as the app
+  // would read no mark and nobody would see it.
+  it('refuses an `outdoors` that is not true or false, on any place', () => {
+    expect(outdoorsErrors(pack([{ ...MILL, outdoors: true }, { ...WHEEL, outdoors: false }, SLUICE]))).toEqual([]);
+    expect(outdoorsErrors(pack([{ ...WHEEL, outdoors: 'true' }, { ...MILL, outdoors: null }]))).toEqual(['locations: "sm-wheel": outdoors "true" isn\'t true or false.', 'locations: "sm": outdoors null isn\'t true or false.']);
+    for (const file of [null, {}, { locations: 7 }, { locations: [null, 'x'] }]) expect(outdoorsErrors(file)).toEqual([]);
+  });
+
+  // Purpose: the command prints it among the errors, and the exit code is 1.
+  it('is printed among the errors', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pack-outdoors-'));
+    try {
+      const adventure = join(dir, '1-mill.pack.json');
+      writeFileSync(adventure, JSON.stringify(pack([MILL, { ...SLUICE, outdoors: 1 }])));
+      const result = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), adventure], { cwd: CHECKOUT, encoding: 'utf8' });
+      expect(result.stdout).toContain('locations: "sm-sluice": outdoors 1 isn\'t true or false.');
+      expect(result.status).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

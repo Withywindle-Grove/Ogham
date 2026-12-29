@@ -20,8 +20,8 @@ import { dayBudget, remaining, unitFor, weatherTagsFor, type Traveller, type Wea
 import { gettingLostOf, loadLoadTiers, loadLost, loadTravelGroups, type GettingLost, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
 import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
 import { loadClockNow, loadPartyLights, type PartyLight } from '../modules/expedition/lightPlay.ts';
-import { firstWay, loadGroupWays, type GroupWays } from '../modules/expedition/exploration.ts';
-import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { firstWay, loadTravelWay, type GroupWays } from '../modules/expedition/exploration.ts';
+import { wayInTheOpen, wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { Travel } from '../modules/expedition/wildPack.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
@@ -178,14 +178,14 @@ export async function loadTravelView(
   settings: Record<string, Json | undefined>,
   members: GroupOf,
   marchers: readonly Marcher[],
-  /** `way`: the GM's, how the first group explores its place as his Scene's read says it (#1680); a player's is read here. */
+  /** `way`: the GM's, how the first group explores its place as his Scene's read says it (#1680; `wayInTheOpen`); a player's is read here. */
   viewer?: { userId: string; gm: boolean; way?: WayOfExploring | null },
   /**
    * A player's own Scene on the campaign store (perf P3a): the expedition's travel rows, lost groups, weather, load tiers
    * and town switches as read there, so none of them is read here. The pack bands' inventory is still read here.
-   * `exploring`: each group's way; absent, the expedition's method says it.
+   * `exploring` and `skies`: each group's way, and the way as the weather goes by it; absent, the expedition's method says it.
    */
-  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches; exploring?: GroupWays },
+  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches; exploring?: GroupWays; skies?: GroupWays },
 ): Promise<TravelView | null> {
   const { expedition, clock } = scene;
   if (!expedition || !clock) return null;
@@ -201,7 +201,7 @@ export async function loadTravelView(
   const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
   const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
   // The weather is one for the whole party: the first group's way.
-  const known = stored ? firstWay(stored.exploring) : viewer?.gm ? viewer.way : viewer ? firstWay(await loadGroupWays(db, campaignId)) : null;
+  const known = stored ? wayInTheOpen(firstWay(stored.exploring), firstWay(stored.skies ?? stored.exploring)) : viewer?.gm ? viewer.way : viewer ? await loadTravelWay(db, campaignId) : null;
   const way = wayOfExploring({ chain: [], known: known ?? null, method: mode });
   const now = weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: settledChoices(setting), season: date?.season ?? null } });
   const ids = marchers.map((m) => m.id);
@@ -284,7 +284,7 @@ export function dayStartWords(travel: Pick<Travel, 'name' | 'unit'>, who: string
 
 /**
  * The GM's view where the party explores its place as a Dungeon (SB1; #1680): the day's weather does not count, as on a
- * player's device, whose read already knows the way. His read takes the expedition's method's way.
+ * player's device, whose read already knows the way. His read takes the expedition's method's way. `way`: `wayInTheOpen`'s.
  */
 export function travelAsExplored(view: TravelView, way: WayOfExploring | null): TravelView {
   return way === 'dungeon' ? { ...view, tags: weatherTagsFor(view.mode, view.rules, way), weatherTags: [] } : view;

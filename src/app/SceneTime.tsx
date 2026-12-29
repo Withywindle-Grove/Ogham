@@ -201,8 +201,8 @@ import { EncounterLoop } from './EncounterCardRun.tsx';
 import type { XpToAdd } from './ResolveEncounter.tsx';
 import { metCardParts } from './placeMeet.ts';
 import { exploredAs, shortNameOf } from '../modules/expedition/encounterSequence.ts';
-import { firstWay, loadGroupWays, wayOfGroup } from '../modules/expedition/exploration.ts';
-import { wayOfExploring, wayOfMethod } from '../modules/expedition/wayOfExploring.ts';
+import { firstWay, loadTravelWay, wayOfGroup } from '../modules/expedition/exploration.ts';
+import { skyOf, wayInTheOpen, wayOfExploring, wayOfMethod } from '../modules/expedition/wayOfExploring.ts';
 import { weatherIconOf } from '../modules/expedition/weatherPlay.ts';
 import { EncounterWaitingSource } from './EncounterWaiting.tsx';
 import { isShownRevealId } from './predictions/encounters.ts';
@@ -582,7 +582,7 @@ export function SceneTime({
   // Today's weather (M5b; ruled 2026-10-30, D1, S2-1, A8–A12): the players' card, folding away (the Weather fact keeps it, S15);
   // the GM's is the Weather fact and its sheet (S10, T6), opened by the fact or by "Weather: to roll" in Waiting for you.
   // The GM's own Scene (ST3c, #1203): the scene, the weather and its people from his Scene's slice, once per answer.
-  const gmWeather = useMemo(() => (gmTime && gmPlace ? { scene: gmTime.scene, weather: gmTime.weather, people: gmPlace.weatherPeople, exploring: gmTime.exploring } : null), [gmTime, gmPlace]);
+  const gmWeather = useMemo(() => (gmTime && gmPlace ? { scene: gmTime.scene, weather: gmTime.weather, people: gmPlace.weatherPeople, skies: gmTime.skies } : null), [gmTime, gmPlace]);
   const weather = useWeather(db, user, campaign.id, gmOnStore ? 0 : version, onStore ? storeTime : gmOnStore ? gmWeather : undefined);
   const weatherFold = useWeatherFold(weather.view);
   const [weatherOpen, setWeatherOpen] = useState(false);
@@ -1052,6 +1052,8 @@ export function SceneTime({
   // everyone. The database's word for it comes with the Scene's slice; else the place's own chain (the GM's), else the
   // method. The rest and camp rules are that way's (`exploredAs`); the step stays the method's.
   const way = method && wayOfExploring({ chain: placeChain, known: firstWay(sliceTime?.exploring), method });
+  // The weather, the dark and the players' tiles ask too whether the place is outdoors (#2438).
+  const sky = way && skyOf({ chain: placeChain, known: firstWay(sliceTime?.skies), way });
   const mode: Mode | null = method && way && (isPointToPoint(method) ? pointToPoint(exploration.modes, unitHere, way) : exploredAs(method, way, chainAreaOf(placeChain), exploration.modes));
   // In town the current mode (its step is the main advance): the mode the last expedition ended in (dt-2: after End
   // expedition the party stays in that mode, a town's parts of the day). Start expedition stores its own (`startModeOf`).
@@ -1187,7 +1189,7 @@ export function SceneTime({
       ? {
           rules: exploration,
           mode,
-          way: way ?? undefined,
+          way: sky ?? undefined,
           units,
           startedAt: expedition.startedAt,
           // B5: the hour track's rest mark counts from the last rest applied (the party's group, or the first).
@@ -1329,7 +1331,7 @@ export function SceneTime({
    * How the party explores its place, for the day's budget (SB1). The compact strip has no slice that says it, and `way`
    * there knows nothing of the GM's own choice: it asks the database.
    */
-  const wayForBudget = async () => (sliceTime || method?.pace !== 'day' ? null : firstWay(await loadGroupWays(db, campaign.id))) ?? way;
+  const wayForBudget = async () => (sliceTime || method?.pace !== 'day' ? null : await loadTravelWay(db, campaign.id)) ?? (way && wayInTheOpen(way, sky!));
   /** The travel days a move to `at` starts; null while what they are read from is not loaded. */
   const travelMorning =
     setting && settings && members && clock
@@ -1915,11 +1917,12 @@ export function SceneTime({
   // Each group's own way: a split party can stand in a dungeon and in the woods at once. With none read, the first
   // group's is the page's.
   const wayOf = (g: { number: number }) => method && way && wayOfGroup(sliceTime?.exploring, g.number, method, g === groupsInPlay[0] ? way : wayOfMethod(method));
+  const skyAt = (g: { number: number }) => method && sky && wayOfGroup(sliceTime?.skies, g.number, method, g === groupsInPlay[0] ? sky : wayOfMethod(method));
   const darkGroups = expedition
     ? groupsInPlay.filter((g) =>
         groupInDark({
           underWay: true,
-          way: wayOf(g),
+          way: wayInTheOpen(wayOf(g), skyAt(g)),
           group: g.ids,
           litBy: litNow.map((l) => l.id),
         }),
@@ -3143,7 +3146,7 @@ export function SceneTime({
   const pageFacts = !gm && tableView
     ? {
         // A town's facts stay as they come.
-        facts: sessionNow === 'none' || !expedition || !mode || isPartOfDay(mode.step.unit) ? bandFacts : playersTopFacts(bandFacts, { dungeon: factGroups.some((g) => wayOf(g) === 'dungeon'), weatherRules }),
+        facts: sessionNow === 'none' || !expedition || !mode || isPartOfDay(mode.step.unit) ? bandFacts : playersTopFacts(bandFacts, { dungeon: factGroups.some((g) => skyAt(g) === 'dungeon'), weatherRules }),
         onOpen: openFact,
         claim: setFactsInPage,
         slotAccent,
