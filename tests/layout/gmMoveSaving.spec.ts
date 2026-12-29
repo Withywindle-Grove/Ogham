@@ -1,8 +1,8 @@
 // The GM's Scene while a tap shown at once waits for the database, and when it is refused (#2302, #2315; review of PR
 // 2338, finding 2), in a real browser on the layout page's invented jetty. No frame draws these states: they are the
 // built page and the built pop-up (P-6, "Still saving…"; 92-8). What it checks, in plain words, at 1180 px and 375 px, light and dark:
-//   1. A move on its way (that write alone held back, `&net=live` with `window.harnessNet`): Travel is closed, the
-//      new place's name and words stand with no eye, and a tap on Move on or Travel says "Still saving…". Once the
+//   1. A move on its way (that write alone held back, `&net=live` with `window.harnessNet`): the ways on are closed, the
+//      new place's name and words stand with no eye, and a tap on Move on says "Still saving…". Once the
 //      answer is in, the eyes are there and Move on works again.
 //   2. A refused eye on the Region sheet and in Hidden here (`&taps=live` with `window.harnessTaps`): the eye is back as
 //      it was, and a pop-up at it says why.
@@ -48,7 +48,7 @@ for (const size of [
         await moveToWreck(page);
         await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
         await travelOn(page);
-        const travel = page.getByRole('dialog', { name: 'Travel', exact: true });
+        const travel = page.getByRole('dialog', { name: 'Move on', exact: true });
         const eyes = page.locator('.place-page__card .eye-toggle');
         await flag(page, 'harnessNet', 'move_between_places');
         await travel.getByRole('button', { name: /^1\. The jetty – rowing/ }).click();
@@ -57,10 +57,8 @@ for (const size of [
         await expect(page.locator('.place-page__card').getByText('Three things on the jetty are worth a look:')).toBeVisible();
         await expect(eyes).toHaveCount(0);
         await shoot(page, 'move-on-its-way');
-        const moveOn = page.getByRole('button', { name: 'Move on', exact: true });
         const saving = page.getByText('Still saving…');
-        if ((await moveOn.getAttribute('aria-expanded')) !== 'true') await moveOn.click();
-        if (!(await saving.isVisible())) await page.getByRole('button', { name: 'Travel', exact: true }).click();
+        await travelOn(page);
         await expect(saving).toBeVisible();
         await shoot(page, 'move-still-saving');
         await page.keyboard.press('Escape');
@@ -85,7 +83,7 @@ for (const size of [
         await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
         await expect(picture).toBeVisible();
         await travelOn(page);
-        const travel = page.getByRole('dialog', { name: 'Travel', exact: true });
+        const travel = page.getByRole('dialog', { name: 'Move on', exact: true });
         await flag(page, 'harnessNet', 'move_between_places');
         // Where Move on stands, noted at each frame the browser draws: a jump that lasts one frame counts.
         await page.evaluate(() => {

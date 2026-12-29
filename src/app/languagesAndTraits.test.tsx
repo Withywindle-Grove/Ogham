@@ -439,7 +439,7 @@ describe('rolled and limited languages, and a background that gives coins', () =
     expect(screen.queryByRole('checkbox', { name: /Stone hum/ })).toBeNull();
     // The rolled ones are the book's tapped table (dec-10 E, picture 20-E3): a row needing the GM's leave keeps its place
     // in the die's order, its range in its own column, the sign its ▲ line, and is picked all the same.
-    const row = within(screen.getByRole('group', { name: 'Rolled on d6' })).getByRole('radio', { name: /^1 to 3 Reedspeak/ });
+    const row = within(screen.getByRole('group', { name: 'Rolled on d6' })).getByRole('radio', { name: /^1–3 Reedspeak/ });
     expect(row.closest('details.creation-fold')).toBeNull();
     expect(row.querySelector('.option-row__not-allowed')?.textContent).toContain("Needs the GM's special approval");
     await user.click(row);

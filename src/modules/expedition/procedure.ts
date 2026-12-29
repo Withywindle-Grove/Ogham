@@ -14,7 +14,7 @@ import { toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
 import { endingOnJump, type Effect } from './effects.ts';
 import { hourTrack, type Pip, type TrackEvent } from './hourTrack.ts';
 import { burnOnJump, firstToRunOut, type Lit } from './light.ts';
-import { campOf, optionOn, terrainOf, type Check, type ExplorationRules, type Icon, type Mode, type Step, type Weather } from './modes.ts';
+import { campOf, optionOn, readExploration, terrainOf, type Check, type ExplorationRules, type Icon, type Mode, type Step, type Weather } from './modes.ts';
 import { dueOnJump, mergeDue, nextAfter, occurrences, type Due, type Schedule } from './schedule.ts';
 import { tickTimer, type StatusTimer } from './statusTimer.ts';
 import { runsNow, type TownSwitches } from './townSwitches.ts';
@@ -191,10 +191,26 @@ export function weatherBlock({ mode, rules, way = wayOfMethod(mode) }: { mode: P
   return wayOfMethod(mode) === 'dungeon' ? mode.weather : null;
 }
 
+/** A procedure's step that rolls the weather. */
+const isWeatherStep = (step: Step) => step.kind === 'roll' && step.icon === 'weather';
+
 /** The weather that applies: the mode's own, else the rules set's default outside a Dungeon, when its option is on. */
 export function weatherFor(expedition: Pick<Expedition, 'mode' | 'rules' | 'situation' | 'way'>): Weather | null {
   const weather = weatherBlock(expedition);
   return weather && optionOn(weather.onlyWithOption, expedition.situation?.choices ?? {}) ? weather : null;
+}
+
+/**
+ * Whether the campaign has weather rules at all, for any way of travel (#2357; Francis, 28 Dec 2026): a weather block
+ * whose option is on, the setting's general one or a mode's own, or a mode's weather step with no block over it. Every
+ * attached rules set counts, though a roll reads the one that gives the modes (`readExploration`).
+ */
+export function hasWeatherRules(rulesSets: readonly Record<string, unknown>[], choices: Choices): boolean {
+  const on = (weather: Weather) => optionOn(weather.onlyWithOption, choices);
+  return rulesSets.some((set) => {
+    const { weather, modes } = readExploration([set]);
+    return (weather !== null && on(weather)) || modes.some((m) => (m.weather ? on(m.weather) : !weather && m.procedure.some(isWeatherStep)));
+  });
 }
 
 /**
@@ -266,7 +282,7 @@ export interface WeatherNow {
 export function weatherNow(expedition: Expedition): WeatherNow | null {
   if (weatherOff(expedition)) return null;
   const weather = weatherFor(expedition);
-  const step = expedition.mode.procedure.find((s) => s.kind === 'roll' && s.icon === 'weather') ?? null;
+  const step = expedition.mode.procedure.find(isWeatherStep) ?? null;
   if (!weather && !step) return null;
   const every = weather ? toSeconds(weather.rollEvery, expedition.units) : stepSeconds(expedition.mode, expedition.units);
   if (!every || every <= 0) return null;

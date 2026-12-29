@@ -31,6 +31,13 @@
   min-inline-size: 0;
 }
 
+/* Weather and Light both on a phone (#2357): two rows of two, or "Encounter" breaks inside. */
+@media (max-width: 599px) {
+  .scene-page__tiles > .raised-tiles--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* A tablet held upright (97-U1): the top row, the map its fourth tile once there is a map to draw; then the card, the
    marching order, the bottom row. What stands for a map not added yet is words, so it keeps a line of its own, last. */
 @media (min-width: 600px) and (max-width: 1023px) {
@@ -53,8 +60,8 @@
     grid-row: 1;
   }
 
-  /* Rules a quarter, Move on the rest; the row Rules opens keeps its three equal places. */
-  .scene-page__area[data-area='bottom'] .raised-tiles--3:first-child {
+  /* Rules a quarter, a wide Move on the rest; with the step between them, three equal places. */
+  .scene-page__area[data-area='bottom'] .raised-tiles--3:has(> .raised-tile--wide) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 

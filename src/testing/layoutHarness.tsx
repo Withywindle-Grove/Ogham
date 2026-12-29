@@ -2021,11 +2021,12 @@ if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSe
 
 // The spell list picked at the top of First spells (cl-4; frames 63-A1 to A6), only with ?gear=1&spelllist=1: in The
 // Fen Muster the Marsh Chaplain casts from a choice of two lists from level 1 (a spell from its class, then pick 2),
-// one with a long name that wraps, as page 63 draws them.
+// one with a long name that wraps, as page 63 draws them. With &note=1 the class has a note of several lines (#2376).
 if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSearchParams(window.location.search).get('spelllist') === '1') {
   const chaplain = world.tables.library_entries.find((e) => e.id === 'entry-gear-class-marsh-chaplain')!;
   const data = chaplain.data as Record<string, unknown> & { spellcasting: Record<string, unknown> };
-  chaplain.data = { ...data, spellcasting: { ...data.spellcasting, type: 'book', fromLevel: 1, listId: ['marsh-rites', 'lamp-lore'], firstSpells: { given: ['still-water'], choose: 2 } } };
+  const note = new URLSearchParams(window.location.search).get('note') === '1' ? 'Marsh rites: Some folk (the bog folk, the reed folk) know a rite from birth. Such a rite is in addition to the rites this calling teaches. A chaplain of the towns knows three rites, and a chaplain born to the bog knows four: one from their folk, and three from their calling.' : undefined;
+  chaplain.data = { ...data, spellcasting: { ...data.spellcasting, type: 'book', fromLevel: 1, listId: ['marsh-rites', 'lamp-lore'], firstSpells: { given: ['still-water'], choose: 2, note } } };
   const add = (kind: string, found: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-gear-${kind}-${String(found.id)}`, pack_id: 'pack-fen-gear', kind, pack_entry_id: String(found.id), name: String(found.name), data: found });
   const spell = (id: string, name: string, blurb: string, duration: string, range: string) => add('spell', { id, name, blurb, duration: { text: duration }, range });
   spell('still-water', 'Still Water', 'Calm a pool or a reach of river.', '1 turn', '60 feet');
@@ -2036,6 +2037,12 @@ if (new URLSearchParams(window.location.search).get('gear') === '1' && new URLSe
   spell('smoke-reading', 'Smoke Reading', 'Learn which way a fire’s maker went.', '1 turn', '30 feet');
   add('spellList', { id: 'marsh-rites', name: 'Marsh rites', blurb: 'Old prayers of the fen: mending, warding, calm water.', levels: [{ level: 1, spells: ['still-water', 'mend-net', 'herons-patience', 'fog-hand'] }] });
   add('spellList', { id: 'lamp-lore', name: 'Lamp lore of the Lantern Wardens’ Long Night, as the zine’s last issue writes it', blurb: 'Lights, signs and the reading of smoke.', levels: [{ level: 1, spells: ['glimmer-spark', 'smoke-reading'] }] });
+  // With &later=1 the chaplain rolls one marsh rite at level 1 and gains one more at level 2, on the same table (#2379).
+  if (new URLSearchParams(window.location.search).get('later') === '1') {
+    chaplain.data = { ...data, spellcasting: { listId: 'marsh-rites', known: { listLevel: 1, byLevel: [{ level: 2, count: 1 }] }, firstSpells: { rollTable: 'first-rite', note } } };
+    const rites = [['still-water', 'Still Water'], ['mend-net', 'Mend the Net'], ['herons-patience', 'Heron’s Patience'], ['fog-hand', 'Fog Hand']];
+    add('table', { id: 'first-rite', name: 'Marsh rites', die: 'd4', gmOnly: false, rows: rites.map(([id, result], i) => ({ min: i + 1, max: i + 1, result, spells: [id] })) });
+  }
 }
 
 // A capped score (cl-7, cl-11; frames 63-C1 to C5), only with ?gear=1&capped=1: in The Fen Muster the stone kin change
@@ -3559,9 +3566,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // before the expedition; &session=paused ends it again. Without it, no session has been played ("No session yet").
   // &daylight=1 (the whole Scene's S16; page 16, T8a): the setting gives daylight from 06:00 to 18:00 and the clock
   // stands at 16:00 on day 1, so the band's date line carries what is left of the light ("2 hours of light left.").
+  // &hour=<n> with it stands the clock at that hour instead (#2357: 20 is night); with &outdoors=1 the walk then goes by
+  // the hour, or by &hours=<n> of them ("Next 4 hours").
   if (new URLSearchParams(window.location.search).get('daylight') === '1') {
     world.tables.library_entries.push({ id: 'entry-fen-daylight', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-daylight', name: 'Fen daylight', data: { id: 'fen-daylight', name: 'Fen daylight', daylight: { sunrise: '06:00', sunset: '18:00' } } });
-    world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = 16 * HOUR;
+    world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = Number(new URLSearchParams(window.location.search).get('hour') ?? 16) * HOUR;
     // The date line's light is the sun's (the setting's daylight and the clock); the Light fact is the party's own,
     // and a turn mode is dark with nobody's light lit. So the party carries a lit torch here: without one the band said
     // "2 hours of light left." beside "No light" (the approval's fix 1, 2026-11-18: the fixture, not the readers).
@@ -3753,6 +3762,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // date line keeps the sun's light left (in a dungeon it is hidden and Light is the only light fact).
   const outdoors = new URLSearchParams(window.location.search).get('outdoors') === '1';
   const daylightRules = world.tables.library_entries.find((e) => e.id === 'entry-fen-daylight');
+  const hourly = new URLSearchParams(window.location.search).has('hour');
   // &travel=1 with &outdoors=1 (review of #1280, round 2, Important 6): the walk has a travel budget, so the GM's Scene
   // is the wilderness day's view, its place page in one column beside the day's controls.
   const travelDay = new URLSearchParams(window.location.search).get('travel') === '1';
@@ -3765,7 +3775,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         {
           id: 'fen-walk',
           name: 'Walking the fen',
-          step: { value: 1, unit: 'day' },
+          step: hourly ? { value: Number(new URLSearchParams(window.location.search).get('hours') ?? 1), unit: 'hour' } : { value: 1, unit: 'day' },
           procedure: [],
           checks: walkCheck ? [{ id: 'fen-wander', name: 'Wandering things', every: { value: 1, unit: 'day' }, chance: { die: 'd6', on: [1] } }] : [],
           ...(travelDay ? { movement: { kind: 'budget', name: 'Travel points', unit: 'points' } } : {}),
@@ -3790,6 +3800,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       exploration: { modes: [{ id: 'dungeon', name: 'Down the wells', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], rest: { every: { value: 6, unit: 'turn' } }, camp: { procedure: [], ...quickCamp } }] },
       dungeonExit: { safePaths: 'Back the way the party came, one turn a level.' },
     });
+  // &sky=none with &outdoors=1 (#2357): weather rules for a boat trip alone, so on this walk there is none to roll.
+  if (outdoors && daylightRules && new URLSearchParams(window.location.search).get('sky') === 'none')
+    (daylightRules.data as unknown as { exploration: { modes: unknown[] } }).exploration.modes.push({ id: 'fen-boat', name: 'Boating the fen', step: { value: 1, unit: 'day' }, procedure: [], checks: [], weather: { tables: { any: 'harbour-sky' } } });
   const modeId = outdoors ? 'fen-walk' : 'dungeon';
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: modeId } as never)) as unknown as { data: { id: string } | null };
   // &scene=messy (scene-build, #1669): the spec's messy data, the caller's long name, session 12, turn 148; with &outdoors=1
@@ -3798,9 +3811,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     const { messyScene } = await import('./messyScene.ts');
     messyScene(world, campaign, started.data.id, wren, outdoors && daylightRules ? (daylightRules.data as Record<string, unknown>) : null);
   }
-  // &sky=due|in|session|messy with &outdoors=1 and &daylight=1, and &gmNotes=1 (#1677): the GM's top tiles' weather and notes.
+  // &sky=due|in|session|messy|none with &outdoors=1 and &daylight=1, and &gmNotes=1 (#1677): the GM's top tiles' weather and notes.
   const sky = new URLSearchParams(window.location.search).get('sky');
-  if (started.data && outdoors && daylightRules && sky) (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky);
+  if (started.data && outdoors && daylightRules && sky && sky !== 'none') (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky);
   if (new URLSearchParams(window.location.search).get('gmNotes') === '1') (await import('./gmTopScene.ts')).harbourNotes(world, campaign);
   if (placePageFlag === 'hand') await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
   if (placePageFlag === 'wreck' && started.data) {

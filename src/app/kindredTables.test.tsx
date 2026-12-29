@@ -241,7 +241,7 @@ describe('the trinket in Gear (cs-1)', () => {
     // Said from Take it (92-8); its pop-up takes the next tap, so it is closed first.
     expect(await tipSays('Mark a row first.')).toBeTruthy();
     await closeTip(user);
-    await user.click(within(sheet).getByRole('radio', { name: /^11 to 12 A pebble that is always warm/ }));
+    await user.click(within(sheet).getByRole('radio', { name: /^11–12 A pebble that is always warm/ }));
     // Marked, not taken.
     expect(tamLines()).toEqual([]);
     await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
@@ -256,13 +256,13 @@ describe('the trinket in Gear (cs-1)', () => {
     await user.click(screen.getByRole('button', { name: /^Trinket \(Stone kin\): Rolled 11/ }));
     sheet = await screen.findByRole('dialog', { name: 'Trinket' });
     expect(within(sheet).getByRole('radio', { name: /A pebble that is always warm/ }).getAttribute('aria-checked')).toBe('true');
-    await user.click(within(sheet).getByRole('radio', { name: /^1 to 2 A reed whistle that only frogs can hear/ }));
+    await user.click(within(sheet).getByRole('radio', { name: /^1–2 A reed whistle that only frogs can hear/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(tamLines().map((l) => l.name)).toEqual(['A pebble that is always warm']);
     // Change again, mark another row and Take it: it replaces the trinket, one trinket in the pack.
     await user.click(screen.getByRole('button', { name: /^Trinket \(Stone kin\): Rolled 11/ }));
     sheet = await screen.findByRole('dialog', { name: 'Trinket' });
-    await user.click(within(sheet).getByRole('radio', { name: /^1 to 2 A reed whistle that only frogs can hear/ }));
+    await user.click(within(sheet).getByRole('radio', { name: /^1–2 A reed whistle that only frogs can hear/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
     await waitFor(() => expect(tamLines().map((l) => l.name)).toEqual(['A reed whistle that only frogs can hear']));
     // Undo on the toast: the pebble again.
@@ -287,7 +287,7 @@ describe('the trinket in Gear (cs-1)', () => {
       await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
     };
     const onRecord = () => (tam().creation as { trinket?: { text: string; lineId: string } }).trinket;
-    await swap(/^11 to 12 A pebble that is always warm/);
+    await swap(/^11–12 A pebble that is always warm/);
     await waitFor(() => expect(onRecord()?.text).toBe('A pebble that is always warm'));
     const pebble = onRecord()!.lineId;
     let broken = true;
@@ -298,12 +298,12 @@ describe('the trinket in Gear (cs-1)', () => {
       if (table === 'actors') query.update = (v) => (broken && 'creation' in v ? update(v).failing({ message: 'The connection dropped.' }) : update(v)) as ReturnType<typeof update>;
       return query;
     }) as never);
-    await swap(/^1 to 2 A reed whistle that only frogs can hear/);
+    await swap(/^1–2 A reed whistle that only frogs can hear/);
     expect((await screen.findAllByText('The connection dropped.')).length).toBeGreaterThan(0);
     await waitFor(() => expect(tamLines().map((l) => l.name)).toEqual(['A pebble that is always warm']));
     expect(onRecord()).toMatchObject({ text: 'A pebble that is always warm', lineId: pebble });
     broken = false;
-    await swap(/^1 to 2 A reed whistle that only frogs can hear/);
+    await swap(/^1–2 A reed whistle that only frogs can hear/);
     await waitFor(() => expect(tamLines().map((l) => l.name)).toEqual(['A reed whistle that only frogs can hear']));
     expect(onRecord()?.text).toBe('A reed whistle that only frogs can hear');
   });

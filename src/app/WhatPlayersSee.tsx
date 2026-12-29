@@ -1,5 +1,5 @@
 // "What players see" (K22c; ruling k22-1, k22-3, picks 1 to 3; page 33, frames K22b, K22c, K22i 2, approved
-// 2026-11-21): the GM's form for an unidentified item's "Appears as" and "What you notice", each starting from the line's
+// 2026-11-21): the GM's form for an unidentified item's "Appearance" and "What you notice", each starting from the line's
 // words, either may be emptied, a quiet line under each saying what an empty one gives. Save runs inventory.editLook at
 // once with its toast and Undo; Save with nothing changed closes and says nothing. Opened from inside the item's sheet:
 // its own form, the Sheet, centred on a tablet and from the foot on a phone (K22b, K22i), with a toast placed above it
@@ -36,7 +36,7 @@ export function WhatPlayersSee({
 }: {
   line: InventoryLine;
   carrier: NamedCarrier;
-  /** The item's category's singular name, what an empty "Appears as" reads as ("Ring"). */
+  /** The item's category's singular name, what an empty "Appearance" reads as ("Ring"). */
   singular: string;
   db: Db;
   user: CurrentUser;
@@ -68,7 +68,7 @@ export function WhatPlayersSee({
         <form className="what-players-see" onSubmit={save} data-toast-above>
           <div className="field">
             <label className="label" htmlFor={`${id}-appears`}>
-              Appears as
+              Appearance
             </label>
             <textarea
               id={`${id}-appears`}
@@ -90,7 +90,7 @@ export function WhatPlayersSee({
               }}
             />
             {/* What an empty box does opens from the ⓘ under the field, at its right (#1133 C-74). */}
-            <InfoWords title="Appears as" words={`Left empty, it reads as “${singular}”.`} end />
+            <InfoWords title="Appearance" words={`Left empty, it reads as “${singular}”.`} end />
           </div>
           <div className="field">
             <label className="label" htmlFor={`${id}-noticed`}>

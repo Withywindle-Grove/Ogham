@@ -10,7 +10,8 @@
 //   * across an Update: a removed entry's place is left as it is, a renamed one is found through the old-id map, a place
 //     made by hand is never a candidate; the count of places refreshed and the kept ones by name;
 //   * a place renamed by an earlier Update keeps following its entry (#382), and a file's own key order is not new words;
-//   * a place an older import made, with the pack's lines in its notes, still follows its pack, its notes with it (#1693).
+//   * a place an older import made, with the pack's lines in its notes, still follows its pack (#1693), and the Update
+//     empties those notes; notes with a word of the GM's stay whole (#2363).
 import { describe, expect, it } from 'vitest';
 import type { PackEntry } from '../library/packFile.ts';
 import { composePackPlace, type PackPlaceEntry } from './placeFromPack.ts';
@@ -282,22 +283,45 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     expect(placeRefresh(made, withClues([BELL, FLOUR, ROPE]), withClues([BELL, FLOUR, ROPE, BOOT]))).toEqual({ outcome: 'kept-edited' });
   });
 
-  // Purpose (#1693): the lines an older import put in the notes are not the GM's edit, so his place takes the new words,
-  // and those lines become the new version's, never emptied; the next Update then knows them again.
-  it('a place whose notes an older import wrote still refreshes, its notes with it, one Update after another', () => {
+  // Purpose (#1693, #2363): the lines an older import put in the notes are not the GM's edit, so his place takes the new
+  // words, and its notes are left empty; the next Update still finds it unedited.
+  it('a place whose notes an older import wrote refreshes with empty notes, one Update after another', () => {
     const next = mill('Black water laps at a broken millwheel.', { gm: { notes: 'Wren the miller hides in the cellar.' } });
     const result = placeRefresh(madeFrom(OLD, 'place-1', true), OLD, next);
     if (result.outcome !== 'refresh') throw new Error(result.outcome);
-    expect(result.notes.traps).toBe('Wren the miller hides in the cellar.');
+    expect(result.notes).toEqual(madeFrom(next).notes);
+    expect(Object.values(result.notes).join('')).toBe('');
     expect(placeRefresh({ ...madeFrom(next), notes: result.notes }, next, NEW).outcome).toBe('refresh');
   });
 
-  // Purpose (#1693): new book lines that only the old notes held are new words for such a place, and none for one
-  // made since the notes stopped.
-  it('a change of the book’s GM lines alone reaches only the notes an older import wrote', () => {
-    const next = mill('Black water laps at a rotted millwheel.', { gm: { notes: 'Wren the miller has fled.' } });
-    expect(placeRefresh(madeFrom(OLD, 'place-1', true), OLD, next).outcome).toBe('refresh');
-    expect(placeRefresh(madeFrom(OLD), OLD, next)).toEqual({ outcome: 'unchanged' });
+  // Purpose (#2363): those notes go though the book's words did not change, or only its GM's lines did; a place made
+  // since the notes stopped has nothing to change, and nor has one with a word of the GM's in those lines.
+  it('empties the notes an older import wrote though no other word of the place changed', () => {
+    const same = mill('Black water laps at a rotted millwheel.', { source: '' });
+    const lines = mill('Black water laps at a rotted millwheel.', { gm: { notes: 'Wren the miller has fled.' } });
+    const old = withPiece(madeFrom(OLD, 'place-1', true), 0, { shown: true });
+    for (const next of [same, lines]) {
+      const result = placeRefresh(old, OLD, next);
+      if (result.outcome !== 'refresh') throw new Error(result.outcome);
+      expect(Object.values(result.notes).join('')).toBe('');
+      expect(result.pieces.map((p) => [p.id, p.shown])).toEqual(old.pieces.map((p) => [p.id, p.shown]));
+      expect(result).toMatchObject({ keptShown: 0, keptEdited: false });
+      expect(placeRefresh(madeFrom(OLD), OLD, next)).toEqual({ outcome: 'unchanged' });
+      expect(placeRefresh({ ...old, notes: { ...old.notes, traps: `${old.notes.traps} Not now.` } }, OLD, next)).toEqual({ outcome: 'unchanged' });
+    }
+  });
+
+  // Purpose (#2363): in a place the GM edited elsewhere, only the old import's notes go: every word of his stays, and the
+  // place counts as kept when the book has new words for it.
+  it('empties an older import’s notes in a place the GM edited, and keeps his words', () => {
+    const his = withPiece({ ...madeFrom(OLD, 'place-1', true), name: 'Wren’s hideout' }, 0, { text: 'Black water.', shown: true });
+    for (const [next, keptEdited] of [[NEW, true], [OLD, false]] as const) {
+      const result = placeRefresh(his, OLD, next);
+      if (result.outcome !== 'refresh') throw new Error(result.outcome);
+      expect(result).toMatchObject({ name: 'Wren’s hideout', keptEdited });
+      expect(Object.values(result.notes).join('')).toBe('');
+      expect(result.pieces.map((p) => [p.id, p.shown, p.piece.body])).toEqual(his.pieces.map((p) => [p.id, p.shown, p.text]));
+    }
   });
 
   // Purpose (#1693): the GM's own line beside an older import's is an edit, as it was.
@@ -306,9 +330,10 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     expect(placeRefresh({ ...place, notes: { ...place.notes, traps: `${place.notes.traps}\nThe loft floor is rotten.` } }, OLD, NEW)).toEqual({ outcome: 'kept-edited' });
   });
 
-  it('new words the composer cannot take leave a place whose notes an older import wrote as the GM has it', () => {
+  // Purpose (#2363): new GM's lines too long for the notes no longer hold a place back, since none are written there.
+  it('new lines too long for the notes do not keep a place whose notes an older import wrote', () => {
     const tooLong = mill('Black water.', { gm: { notes: 'x'.repeat(4000 * 5 + 1) } });
-    expect(placeRefresh(madeFrom(OLD, 'place-1', true), OLD, tooLong)).toEqual({ outcome: 'kept-edited' });
+    expect(placeRefresh(madeFrom(OLD, 'place-1', true), OLD, tooLong).outcome).toBe('refresh');
   });
 });
 
@@ -328,6 +353,15 @@ describe('placesRefreshed: the places an Update reaches, for the preview', () =>
       { placeId: 'place-3', name: 'The Sunken Mill', shownKept: 1, entry: NEW },
     ]);
     expect(summary.refreshes.map((r) => r.placeId)).toEqual(['place-1', 'place-3']);
+  });
+
+  // Purpose (#2363): the card counts a place whose only change is its old notes, and names one whose GM edited it as kept.
+  it('counts a place whose only change is the notes an older import wrote', () => {
+    const summary = placesRefreshed([madeFrom(OLD, 'place-1', true)], [asPackEntry(OLD)], [asPackEntry(OLD)]);
+    expect([summary.refreshed, summary.kept, summary.refreshes.map((r) => r.placeId)]).toEqual([1, [], ['place-1']]);
+    const his = { ...madeFrom(OLD, 'place-2', true), name: 'Wren’s hideout' };
+    const kept = placesRefreshed([his], [asPackEntry(OLD)], [asPackEntry(NEW)]);
+    expect([kept.refreshed, kept.kept.map((k) => k.placeId), kept.refreshes.map((r) => r.placeId)]).toEqual([0, ['place-2'], ['place-2']]);
   });
 
   it('a place whose entry the new version removes is left as it is', () => {
