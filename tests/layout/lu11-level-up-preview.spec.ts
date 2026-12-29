@@ -68,7 +68,7 @@ for (const size of SIZES) {
       await sheet.locator('.level-up__group').first().screenshot({ path: `test-results/layout-screens/75-RA-dice-stepper-${shot(size.width)}-${scheme}.png` });
       await sheet.getByRole('button', { name: 'Read Beacon call' }).click();
       await expect(page.getByRole('dialog', { name: 'Beacon call' })).toBeVisible();
-      expect(await layoutProblems(page)).toEqual([]);
+      await checked(page, `75-E1-ability-${shot(size.width)}-${scheme}`);
     });
 
     // Purpose (75-E2): the roll typed, the knack picked in creation's picker (a pop-up from inside the sheet, in its own

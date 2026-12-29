@@ -170,7 +170,7 @@ export function DivideStash({
         </p>
       )}
       {ready && lines.length > 0 && (
-        <ul className="divide-stash__things" aria-label="Things">
+        <ul className="tile-surface divide-stash__things" aria-label="Things">
           {lines.map((line) => {
             const name = shownName(line.name);
             const icon = itemKindIcon(line, { rules: setting.encumbrance, typeHidden: typeHidden(line, gm) });
@@ -203,7 +203,7 @@ export function DivideStash({
       )}
       {blocked.sheet}
       <div className="dialog__actions">
-        <StackedButton variant="primary" icon="three-friends" label="Divide" className="divide-stash__go" onClick={() => void divide()} />
+        <StackedButton variant="primary" icon="three-friends" label="Divide" onClick={() => void divide()} />
       </div>
     </Dialog>
   );

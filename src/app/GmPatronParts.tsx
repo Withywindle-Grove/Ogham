@@ -163,19 +163,17 @@ export function GmPatronParts({
                     <ListRow
                       title="To attack"
                       control={
-                        <div className="stepper-pill gm-patron__stepper">
-                          <Stepper
-                            label="Penalty to attack"
-                            value={set.rolls}
-                            min={1}
-                            max={99}
-                            figure={`−${set.rolls}`}
-                            onChange={(n) => save({ rolls: n }, 'rolls-step')}
-                            onLimit={(side) =>
-                              blocked.explain(side === 'min' ? 'The penalty is at least −1.' : 'The penalty is at most −99.', side === 'min' ? `To drop it, tap ${attackWords}.` : 'To make it lighter, tap −.', tappedButton())
-                            }
-                          />
-                        </div>
+                        <Stepper
+                          label="Penalty to attack"
+                          value={set.rolls}
+                          min={1}
+                          max={99}
+                          figure={`−${set.rolls}`}
+                          onChange={(n) => save({ rolls: n }, 'rolls-step')}
+                          onLimit={(side) =>
+                            blocked.explain(side === 'min' ? 'The penalty is at least −1.' : 'The penalty is at most −99.', side === 'min' ? `To drop it, tap ${attackWords}.` : 'To make it lighter, tap −.', tappedButton())
+                          }
+                        />
                       }
                     />
                   </div>
@@ -297,7 +295,7 @@ export function ReducedSpellcastingSheet({
   onClose: () => void;
 }) {
   return (
-    <Dialog label="Reduced spellcasting" onClose={onClose} largeTitle>
+    <Dialog label="Reduced spellcasting" onClose={onClose}>
       <div className="gm-patron__reduced">
         <p className="gm-patron__reduced-note">{`${who} can pray for this many spells a day until the GM lifts the penalty.`}</p>
         <RowList>
@@ -311,7 +309,7 @@ export function ReducedSpellcastingSheet({
           ))}
         </RowList>
         {/* The dialog's foot (`.dialog__actions`), so Done stays in view while the levels scroll (FX2-7). */}
-        <div className="gm-patron__reduced-foot dialog__actions">
+        <div className="dialog__actions">
           <StackedButton icon="tick" label="Done" variant="primary" onClick={onClose} />
         </div>
       </div>

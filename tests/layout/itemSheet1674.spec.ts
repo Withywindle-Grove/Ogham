@@ -2,7 +2,7 @@
 // layout page's wreck (`magicItem=1|messy`; src/testing/layoutHarness.tsx), in a real browser at 1180 × 820, 1440 × 900
 // and 375 × 812, light and dark. Purposes, in plain words:
 //   97-G30. A tap on the lantern's box in the book's words opens its sheet: its words beside the ✕, then Destroy, plain,
-//        and Give, the one accent, side by side (one above the other on a phone).
+//        and Give, the one accent, side by side, on a phone too (std-6, #2321).
 //   97-G31. The dagger's sheet: four rows, each with an eye of 44 px or more at the right, in one column; once a row is
 //        shown the spark stands at the head of the words.
 //   Messy: a long name and twelve properties: the ✕ and the foot stay in view, the last row's eye can be reached.
@@ -52,8 +52,8 @@ async function drawn(page: Page, frame: string, width: number, scheme: string) {
   await page.screenshot({ path: `test-results/layout-screens/item1674-${frame}-${width}-${scheme}.png` });
 }
 
-/** Destroy then Give, whole in the sheet and the screen: side by side and as wide as each other, or stacked on a phone. */
-async function expectFoot(page: Page, sheet: Locator, phone: boolean) {
+/** Destroy then Give, whole in the sheet and the screen: side by side and as wide as each other. */
+async function expectFoot(page: Page, sheet: Locator) {
   const buttons = sheet.locator('.dialog__actions button');
   await expect(buttons).toHaveText(['Destroy', 'Give']);
   await expect(sheet.locator('.button-primary')).toHaveText('Give');
@@ -64,11 +64,8 @@ async function expectFoot(page: Page, sheet: Locator, phone: boolean) {
     expect(b.bottom).toBeLessThanOrEqual(page.viewportSize()!.height + 0.5);
   }
   expect(Math.abs(destroy!.w - give!.w)).toBeLessThan(1);
-  if (phone) expect(give!.y - destroy!.bottom).toBeGreaterThanOrEqual(7.5);
-  else {
-    expect(Math.abs(give!.y - destroy!.y)).toBeLessThan(1);
-    expect(give!.x - destroy!.right).toBeGreaterThanOrEqual(7.5);
-  }
+  expect(Math.abs(give!.y - destroy!.y)).toBeLessThan(1);
+  expect(give!.x - destroy!.right).toBeGreaterThanOrEqual(7.5);
 }
 
 /** The eyes stand in one column at the rows' right, each 44 px or more, level with its row and clear of its words. */
@@ -96,7 +93,6 @@ for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`the item sheet (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
-      const phone = size.width < 700;
 
       // Purpose: 97-G30, an item's words with Destroy and Give; no eye and no spark on a thing that is not magic.
       test('97-G30: an item with Destroy and Give', async ({ page }) => {
@@ -104,7 +100,7 @@ for (const size of SIZES) {
         await expect(sheet).toContainText('Burns under water for one hour a day.');
         await expect(sheet.locator('.spark')).toHaveCount(0);
         await expect(sheet.getByRole('switch')).toHaveCount(0);
-        await expectFoot(page, sheet, phone);
+        await expectFoot(page, sheet);
         await drawn(page, '97-G30', size.width, scheme);
       });
 
@@ -134,7 +130,7 @@ for (const size of SIZES) {
         await expect(sheet.locator('.spark')).toHaveCount(1);
         expect(Math.abs((await sheet.locator('.magic-rows').boundingBox())!.width - at!.width)).toBeLessThan(1);
         await expectEyes(sheet, 4);
-        await expectFoot(page, sheet, phone);
+        await expectFoot(page, sheet);
         await drawn(page, '97-G31', size.width, scheme);
       });
 
@@ -144,7 +140,7 @@ for (const size of SIZES) {
         const sheet = await openItem(page, scheme, 'messy', 'Glass dagger', LONG);
         await expectEyes(sheet, 13);
         await expect(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
-        await expectFoot(page, sheet, phone);
+        await expectFoot(page, sheet);
         await drawn(page, '97-G31-messy', size.width, scheme);
         await sheet.evaluate((card) => card.scrollTo({ top: card.scrollHeight }));
         const last = sheet.getByRole('switch', { name: 'Show players: Rune 9' });
@@ -154,7 +150,7 @@ for (const size of SIZES) {
         await last.click();
         await expect(last).toHaveAttribute('aria-checked', 'true');
         await expect(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
-        await expectFoot(page, sheet, phone);
+        await expectFoot(page, sheet);
         await drawn(page, '97-G31-messy-end', size.width, scheme);
       });
 

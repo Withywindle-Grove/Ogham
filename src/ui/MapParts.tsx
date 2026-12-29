@@ -34,7 +34,6 @@ import {
 } from '../modules/expedition/mapView.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { Dialog } from './Dialog.tsx';
-import { ButtonGroup } from './ButtonGroup.tsx';
 import { Icon } from './icons.tsx';
 import { InfoButton, WarningLine } from './parts.tsx';
 import { InfoWords } from './InfoWords.tsx';
@@ -315,7 +314,7 @@ export function MapTile({ source, onOpen, opens = 'show the map whole', onRetry,
       {shown === 'failed' ? (
         <MapWait load="failed" onRetry={retry} failedNote={failedNote} />
       ) : (
-        <button type="button" className="map-tile__open" aria-label={`${source.alt}: ${opens}`} onClick={onOpen}>
+        <button type="button" className="tile-surface map-tile__open" aria-label={`${source.alt}: ${opens}`} onClick={onOpen}>
           {source.src !== null && <img key={attempt} className="map-tile__picture" src={source.src} alt="" draggable={false} data-ready={shown === 'ready' ? '' : undefined} onLoad={() => setLoad('ready')} onError={() => setLoad('failed')} />}
         </button>
       )}
@@ -534,7 +533,7 @@ export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…
 
 /**
  * What a picked map file holds (frame 82-7, redrawn 17 Dec), before it is kept: over the title, the file's name. A file
- * with a grid: "What the file holds", its lines, ⓘ at the right with the note behind it, then one `ButtonGroup`,
+ * with a grid: "What the file holds", its lines, ⓘ at the right with the note behind it, then the foot:
  * "Pick another file" (refresh) and "Use this map" (the accent, a tick), with ✕. A picture with no grid: "This file has
  * no grid", its line behind an ⓘ (#1133 C-58), then "Pick another file" and "Use it as a picture" (the easel), no ✕ (as 82-7 draws it; Escape
  * and a tap outside still close it).
@@ -561,24 +560,22 @@ export function LevelFileFound({
   );
   if (found.kind === 'picture')
     return (
-      <Dialog label="This file has no grid" over={fileName} onClose={onClose} noClose plainTitle>
+      <Dialog label="This file has no grid" over={fileName} onClose={onClose} noClose>
         {/* #1133 C-58 (Francis, 2026-12-19): the line behind an ⓘ, in the place the map's own ⓘ stands. */}
         <span className="level-file__info">
           <InfoWords title="Use it as a picture" words={PICTURE_ONLY_WORDS} />
         </span>
         <div className="dialog__actions">
-          <ButtonGroup>
-            {pickAnother}
-            <button type="button" className="button-secondary" onClick={onUse}>
-              <Icon name="easel" size={20} />
-              Use it as a picture
-            </button>
-          </ButtonGroup>
+          {pickAnother}
+          <button type="button" className="button-secondary" onClick={onUse}>
+            <Icon name="easel" size={20} />
+            Use it as a picture
+          </button>
         </div>
       </Dialog>
     );
   return (
-    <Dialog label="What the file holds" over={fileName} onClose={onClose} plainTitle>
+    <Dialog label="What the file holds" over={fileName} onClose={onClose}>
       <ul className="level-file__found">
         {found.lines.map((line) => (
           <li key={line}>{line}</li>
@@ -588,13 +585,11 @@ export function LevelFileFound({
         <InfoButton label="what happens next" onOpen={() => setInfo(true)} />
       </span>
       <div className="dialog__actions">
-        <ButtonGroup>
-          {pickAnother}
-          <button type="button" className="button-primary" onClick={onUse}>
-            <Icon name="check-mark" size={20} />
-            Use this map
-          </button>
-        </ButtonGroup>
+        {pickAnother}
+        <button type="button" className="button-primary" onClick={onUse}>
+          <Icon name="check-mark" size={20} />
+          Use this map
+        </button>
       </div>
       {info && (
         <Dialog label="What happens next" onClose={() => setInfo(false)}>

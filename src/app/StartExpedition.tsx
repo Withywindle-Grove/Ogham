@@ -17,7 +17,7 @@ import type { WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon, StepIcon } from '../ui/icons.tsx';
-import { ActionBar, ButtonRow, Note } from '../ui/parts.tsx';
+import { ButtonRow, Note } from '../ui/parts.tsx';
 import { PlacePicker, type PickedPlace } from './PlacePicker.tsx';
 import './StartExpedition.css';
 
@@ -118,7 +118,7 @@ export function StartExpedition({ db, campaignId, modes, recent, onReadRules, on
             onClose={onClose}
           >
             <div className="start-expedition book-faces">
-              <button type="button" className="start-expedition__where" aria-label={`Where: ${shown ? [shown.name, shown.area].filter(Boolean).join(', ') : 'Pick a Location'}`} onClick={() => setPicking(true)}>
+              <button type="button" className="start-expedition__where tile-surface" aria-label={`Where: ${shown ? [shown.name, shown.area].filter(Boolean).join(', ') : 'Pick a Location'}`} onClick={() => setPicking(true)}>
                 <StepIcon name="travel" size={24} />
                 <span className="start-expedition__words">
                   <span className="start-expedition__name">{shown?.name ?? 'Pick a Location'}</span>
@@ -144,14 +144,14 @@ export function StartExpedition({ db, campaignId, modes, recent, onReadRules, on
                   </button>
                 </Note>
               )}
-              {way && !start?.marked && <ButtonRow joined pairs label="Way of exploring" options={EXPLORING_CHOICES} value={way} onChange={setTapped} />}
+              {way && !start?.marked && <ButtonRow label="Way of exploring" options={EXPLORING_CHOICES} value={way} onChange={setTapped} />}
             </div>
-            <ActionBar stacked>
+            <div className="dialog__actions">
               <button type="button" className="button-primary" onClick={(event) => begin(event.currentTarget)}>
                 <Icon name="campfire" size={24} />
                 Start
               </button>
-            </ActionBar>
+            </div>
           </Dialog>
         </SheetScope.Provider>
       </BookFacesScope.Provider>

@@ -99,10 +99,7 @@
   block-size: var(--tile-height);
   padding: 0;
   overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-card);
   background: var(--neutral-3);
-  box-shadow: var(--shadow-tile);
   cursor: pointer;
 }
 

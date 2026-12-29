@@ -1067,13 +1067,13 @@ describe("Details on the Player screen (dec-13 C4: ps-3, frame P1)", () => {
 });
 
 describe("the book's pop-ups stop at creation's parts beside the Player tab (tfb-1, row C8; the review of #1079)", () => {
-  // Purpose: on a tablet held sideways Armour class is one of the tab's book pop-ups (red heading; Notes has no title now,
-  // Francis, 2026-12-22), but a step To finish opens and the edit form's pop-ups are creation's and keep the Sheet's
-  // own heading, as they do on a phone. "To finish" is behind the notices banner (row C1, tfn-2) and Edit is on the cards
+  // Purpose: on a tablet held sideways Armour class is one of the tab's book pop-ups (Notes has no title now, Francis,
+  // 2026-12-22), but a step To finish opens and the edit form's pop-ups are creation's, not the book's, as they are on a
+  // phone. All have the one title (std-5, #2321). "To finish" is behind the notices banner (row C1, tfn-2) and Edit is on the cards
   // of Your characters, the page under ≡ (tfr-4; ⋯ opens the pop-up, #1847): the two tests reach them there.
   const headingOf = (dialog: HTMLElement) => dialog.querySelector(".dialog__head .dialog__title")!;
 
-  it("Armour class on the tab takes the red heading; a step from To finish keeps the Sheet's own", async () => {
+  it("Armour class on the tab is a book pop-up; a step from To finish is not; both have the one title", async () => {
     windowOf(1366);
     const t = fenWorld();
     // A background put off at creation (the fixture's per-kindred trait list), so the To finish card lists it beside
@@ -1085,7 +1085,7 @@ describe("the book's pop-ups stop at creation's parts beside the Player tab (tfb
     await openPlayer(user);
     await user.click(within(screen.getByRole("region", { name: "Vitals" })).getByRole("button", { name: /^Armour class / }));
     const armour = await screen.findByRole("dialog", { name: "Armour class" });
-    expect(headingOf(armour).classList.contains("book-heading")).toBe(true);
+    expect(headingOf(armour).className).toBe("dialog__title");
     expect(armour.classList.contains("dialog--book")).toBe(true);
     await user.click(within(armour).getByRole("button", { name: "Close" }));
     await user.click(await screen.findByRole("button", { name: /(notices, open them|, open it)$|^Notices, \d+ new$/ }));
@@ -1097,11 +1097,11 @@ describe("the book's pop-ups stop at creation's parts beside the Player tab (tfb
     const item = within(card).getAllByRole("button")[0]!;
     await user.click(item);
     const step = (await screen.findAllByRole("dialog")).at(-1)!;
-    expect(headingOf(step).classList.contains("book-heading")).toBe(false);
+    expect(headingOf(step).className).toBe("dialog__title");
     expect(step.classList.contains("dialog--book")).toBe(false);
   });
 
-  it("the edit form's pop-ups beside the tab keep the Sheet's own heading", async () => {
+  it("the edit form's pop-ups beside the tab are not the book's, and have the one title", async () => {
     windowOf(1366);
     fenWorld();
     render(<Root db={world.db} />);
@@ -1113,7 +1113,7 @@ describe("the book's pop-ups stop at creation's parts beside the Player tab (tfb
     const form = await screen.findByRole("form", { name: "Edit Wren" });
     await user.click(within(form).getAllByRole("button", { name: /Change it$/ })[0]!);
     const pop = screen.getAllByRole("dialog").at(-1)!;
-    expect(headingOf(pop).classList.contains("book-heading")).toBe(false);
+    expect(headingOf(pop).className).toBe("dialog__title");
     expect(pop.classList.contains("dialog--book")).toBe(false);
   });
 });

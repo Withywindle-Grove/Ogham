@@ -148,20 +148,6 @@
   gap: var(--space-4);
 }
 
-.hp__step {
-  width: var(--tap-hp);
-  height: var(--tap-hp);
-  flex: none;
-  border: 1px solid var(--outline);
-  border-radius: 50%;
-  background: var(--sheet);
-  color: var(--ink);
-  font-size: var(--text-hp);
-  line-height: 1;
-  cursor: pointer;
-}
-
-
 .hp__value {
   min-height: var(--tap-hp);
   display: flex;
@@ -192,31 +178,9 @@
   max-width: 10rem;
 }
 
-.hp__keypad-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gap);
-}
-
-/* The Hit points and Max hit points pop-ups' foot (`HpFoot`): the standard foot at the right (ft-1, `.dialog__actions`),
-   and Set and Cancel one height in their row (p2p-16, 2026-11-18): Cancel stands as tall as Set. Stacked (a button
-   wrapped at a larger text size), each keeps its own height on its own line, at the right. */
-.hp__foot:not(.dialog__actions--stacked) {
-  align-items: stretch;
-}
-
-/* The Hit points and Max hit points pop-ups fit their content (tf-A2; Francis on the built picture, 19 Nov: "why is
-   the box so wide? the buttons should be under the fillable box"): the form is one column as wide as its widest
-   line (the label, the box or the foot), the box fills that column, and Set and Cancel sit directly under it, the
-   pair ending at the box's right edge. On a tablet the card is no wider than that column (on a phone the sheet stays
-   the screen's width, as every sheet, and the column is centred in it as one group: Francis on the next pictures,
-   19 Nov, "keep relative positions and center"). The Set AC pop-up keeps `.hp__keypad` as it is. */
-.hp__keypad--fit {
-  align-self: center;
-  inline-size: fit-content;
-  max-inline-size: 100%;
-}
-
+/* The Hit points and Max hit points pop-ups (tf-A2; 105-R3): the box fills the card's width under the first row, and Set
+   and Cancel sit directly under it. On a tablet the card is no wider than its widest line. The Set AC pop-up keeps
+   `.hp__keypad` as it is. */
 .hp__keypad--fit > .hp__input {
   max-width: none;
 }
@@ -331,7 +295,6 @@
   font-weight: var(--weight-heading);
   text-align: center;
 }
-
 
 /* The campaign store's states (page 71, perf P8). The Error line "The server didn't answer." with Try again beside it,
    at the top of a tab (pst-4, D1); where the line leaves no room, Try again goes under it at the left (a phone, P4).

@@ -5,6 +5,7 @@
 // visit (vite.config.ts, globPatterns), so once installed the app opens offline as before.
 import { Component, Suspense, createElement, lazy, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
 import { SkeletonRows } from '../ui/parts.tsx';
+import '../ui/ErrorLine.css';
 import './SignIn.css';
 
 /** A screen whose code loads when it first shows; `preload` starts the download early (and never fails). */

@@ -202,7 +202,7 @@ export function PackAdd({
         </div>
       }
     >
-      <div className="pack-place pack-add__list" role={found.length === 0 ? 'status' : undefined}>
+      <div className="tile-surface pack-place pack-add__list" role={found.length === 0 ? 'status' : undefined}>
         {list}
       </div>
       {/* A pop-up over this one keeps its own form (the sheet's scope ends here). */}
@@ -220,14 +220,14 @@ export function PackAdd({
         )}
         {blocked.sheet}
       </SheetScope.Provider>
-      <div className="dialog__actions pack-add__foot">
+      <div className="dialog__actions">
         {nothing ? (
           <button type="button" className="button-primary" onClick={() => onCustom(searched)}>
             <Icon name="quill-ink" />
             <span className="pack-add__make">{`Make “${searched}”`}</span>
           </button>
         ) : (
-          <button type="button" className="button-secondary pack-add__custom" onClick={() => onCustom('')}>
+          <button type="button" className="button-secondary" onClick={() => onCustom('')}>
             <Icon name="plus" />
             Custom item
           </button>

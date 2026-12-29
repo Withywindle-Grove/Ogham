@@ -131,10 +131,10 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     const summary = await endExpedition(user);
     expect(world.tables.events.filter((e) => e.type === 'expedition.end' && e.target_table === 'expeditions')).toHaveLength(1);
     expect(row().mode).toBe('adventure');
-    // The first line after the time it took (S19, T11); the two-sided switch (ds-1d) with neither side lit, neither the accent.
+    // The first line after the time it took (S19, T11); the row of choices (#2322) with neither side lit, neither the accent.
     const line = question(summary).parentElement!;
     expect(line.previousElementSibling?.className).toContain('end-card__took');
-    expect(question(summary).className).toContain('button-row--switch');
+    expect(question(summary).className).toBe('button-row');
     for (const name of ['Yes', 'No']) {
       const button = within(question(summary)).getByRole('button', { name });
       expect(button.className).not.toContain('button-primary');

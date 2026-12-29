@@ -140,23 +140,28 @@ export function SpellBookSheet({
       {copying === 'no' && (
         <SheetScope.Provider value>
           <BookTypeScope.Provider value>
-            <Dialog label={pages.length > 1 ? 'Spell books' : 'Spell book'} untitled onClose={onClose} headAction={rulesButton}>
-              <div ref={columnsRef} className={two ? 'spell-books spell-books--two' : 'spell-books'}>
-                {columns.map((column, n) => (
-                  <div key={n} className="spell-books__column">
-                    {column.map((page) => (
-                      <SpellBook key={page.id} page={page} facts={facts} onOpen={setOpen} onReplace={() => downtime.ask(tappedButton())} onMark={onMark} busy={marking === page.id} />
-                    ))}
-                    {pages.length === 0 && (
-                      <div className="spell-book spell-book--none">
-                        <p>No spells in your book yet.</p>
-                      </div>
-                    )}
-                    {n === (two ? shorter : 0) && copyTile}
-                  </div>
-                ))}
-              </div>
-            </Dialog>
+            <Dialog
+              label={pages.length > 1 ? 'Spell books' : 'Spell book'}
+              firstRow={
+                <div ref={columnsRef} className={two ? 'spell-books spell-books--two' : 'spell-books'}>
+                  {columns.map((column, n) => (
+                    <div key={n} className="spell-books__column">
+                      {column.map((page) => (
+                        <SpellBook key={page.id} page={page} facts={facts} onOpen={setOpen} onReplace={() => downtime.ask(tappedButton())} onMark={onMark} busy={marking === page.id} />
+                      ))}
+                      {pages.length === 0 && (
+                        <div className="spell-book spell-book--none">
+                          <p>No spells in your book yet.</p>
+                        </div>
+                      )}
+                      {n === (two ? shorter : 0) && copyTile}
+                    </div>
+                  ))}
+                </div>
+              }
+              onClose={onClose}
+              headAction={rulesButton}
+            />
           </BookTypeScope.Provider>
         </SheetScope.Provider>
       )}

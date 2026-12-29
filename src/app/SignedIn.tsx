@@ -21,6 +21,7 @@ import { Messaging } from './Messages.tsx';
 import { TopRow } from './TopRow.tsx';
 import { CampaignMenuProvider, PersonProvider } from './shellMenu.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
+import '../ui/ErrorLine.css';
 import './SignIn.css';
 import { ErrorToast } from '../ui/ToastHost.tsx';
 import { Dialog } from '../ui/Dialog.tsx';

@@ -945,8 +945,8 @@ export function PlayerScreen({
     pins: sheetPins,
     stored: storedSheet,
     // The GM's view of a player has no "!": "No light" stays among its notices (review ⚑ 6).
-    // A level the player put away is gone from the sheet too, where the marks are read (#2372); its tile stays.
-    notices: [...(view && noLight ? [noLightNotice(noLight)] : []), ...(level.notice && (!noticing || sceneNotices.open.some((n) => n.kind === 'level')) ? [level.notice] : [])],
+    // A level the player put away is gone from the sheet too, once the marks are read (#2372); its tile stays.
+    notices: [...(view && noLight ? [noLightNotice(noLight)] : []), ...(level.notice && (!noticing || !sceneNotices.marksRead || sceneNotices.open.some((n) => n.kind === 'level')) ? [level.notice] : [])],
   };
 
   // The new pages' header: the Scene's own, in each page's places (99-P1, 100-P1).

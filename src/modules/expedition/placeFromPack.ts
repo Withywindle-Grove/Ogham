@@ -158,9 +158,11 @@ export interface ComposeOptions {
   packNotes?: boolean;
 }
 
+const emptyNotes = () => Object.fromEntries(NOTE_HEADINGS.map((h) => [h, ''])) as PlaceNotes;
+
 /** The GM's notes under the five headings, in order, each at most 4000 characters: the lines fill one heading, then the next (⚑ 11). */
 export function notesAcrossHeadings(lines: readonly string[]): { ok: true; notes: PlaceNotes } | { ok: false; message: string } {
-  const notes = Object.fromEntries(NOTE_HEADINGS.map((h) => [h, ''])) as PlaceNotes;
+  const notes = emptyNotes();
   let at = 0;
   for (const piece of lines.flatMap((line) => chunksOf(line, PLACE_TEXT_MAX))) {
     while (at < NOTE_HEADINGS.length) {
@@ -190,6 +192,17 @@ export function notesAcrossHeadings(lines: readonly string[]): { ok: true; notes
  * page go into the notes, in the pack's order, split across the headings when long (⚑ 11), never cut.
  */
 export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<string, unknown>, options: ComposeOptions = {}): { ok: true; parts: PackPlaceParts } | { ok: false; message: string } {
+  const { parts, lines } = composed(entry, regionalTables);
+  if (!options.packNotes) return { ok: true, parts };
+  const notes = notesAcrossHeadings(lines);
+  return notes.ok ? { ok: true, parts: { ...parts, notes: notes.notes } } : notes;
+}
+
+/** The place a location makes, its notes empty: only the notes an old import wrote (`packNotes`) can fail to compose. */
+export const packPlaceParts = (entry: PackPlaceEntry): PackPlaceParts => composed(entry).parts;
+
+/** The place with its notes empty, and the lines an old import wrote into them. */
+function composed(entry: PackPlaceEntry, regionalTables?: Record<string, unknown>): { parts: PackPlaceParts; lines: string[] } {
   // A place is made from the part players may read (review of #848, I1): the place's details reach players (its number,
   // its parent), and the read-ahead and the Update's refresh must agree with what was made. The type takes the readable
   // part only (#965); cutting it again here keeps a hand-built entry with a gmOnly list from leaking.
@@ -293,8 +306,6 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
   if (data.hiddenUntilSearched === true) lines.push('Hidden until searched.');
   if (text(data.source)) lines.push(`Source: ${text(data.source)}`);
   lines.push(...noteLines);
-  const notes = options.packNotes ? notesAcrossHeadings(lines.map(plainLinks)) : notesAcrossHeadings([]);
-  if (!notes.ok) return notes;
 
   const type = text(data.type);
   const details: PackPlaceDetails = {
@@ -306,7 +317,7 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
     region_id: regionOfPlace(data, regionalTables, entry.packId).slice(0, 200),
     settlement: isObject(data.settlement) && text(data.settlement.size) ? { size: text(data.settlement.size).slice(0, 200), population: typeof data.settlement.population === 'number' && Number.isFinite(data.settlement.population) ? Math.trunc(data.settlement.population) : null } : null,
   };
-  return { ok: true, parts: { details, notes: notes.notes, pieces } };
+  return { parts: { details, notes: emptyNotes(), pieces }, lines: lines.map(plainLinks) };
 }
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);

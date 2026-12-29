@@ -252,7 +252,7 @@ function PlayersTownPlaceSheet({
   const title = sheetTitle({ kind: 'town', place: { key: place.key, name: place.name, group: place.kind as TownGroup, words: '', note: '', mapNumber: place.mapNumber } });
   return (
     <SheetScope.Provider value>
-      <Dialog wide bookHeading label={title} over={townName} onClose={onClose}>
+      <Dialog wide label={title} over={townName} onClose={onClose}>
         {/* A pop-up opened from the sheet (the picture opened large) keeps its own form. */}
         <SheetScope.Provider value={false}>
           {closed && <p className="players-town__sheet-closed">Closed today.</p>}

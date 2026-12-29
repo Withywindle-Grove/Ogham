@@ -99,7 +99,7 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
               <button
                 key={p.key}
                 type="button"
-                className="pinned-tile"
+                className="tile-surface pinned-tile"
                 aria-label={[p.name, p.percent ?? p.words].filter(Boolean).join(', ')}
                 onClick={() => {
                   if (typeof p.open === 'function') p.open();

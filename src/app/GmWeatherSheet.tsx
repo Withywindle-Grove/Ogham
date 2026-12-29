@@ -58,7 +58,7 @@ function SeasonRow({ special, onPick }: { special: NonNullable<LiveView['special
   const told = special.seasons.filter((s) => s.start || s.lasts || s.effects);
   return (
     <div className="weather-sheet__seasons">
-      <ButtonRow label="Season" options={[{ value: CALENDAR, label: 'Calendar' }, ...special.seasons.map((s) => ({ value: s.id, label: s.name }))]} value={on} onChange={(id) => id !== on && onPick(id || null)} joined />
+      <ButtonRow label="Season" options={[{ value: CALENDAR, label: 'Calendar' }, ...special.seasons.map((s) => ({ value: s.id, label: s.name }))]} value={on} onChange={(id) => id !== on && onPick(id || null)} />
       {told.length > 0 && <RuleBookButton label="Special seasons" onOpen={() => setReading(true)} />}
       {reading && (
         // A pop-up opened from inside a sheet keeps its own form.
@@ -172,7 +172,7 @@ export function GmWeatherSheet({
             <p className="weather__quiet">{rollLine(at)}</p>
           </div>
           <div className="dialog__actions">
-            <button type="button" className="button-secondary weather-sheet__change" onClick={() => setChanging(true)}>
+            <button type="button" className="button-secondary" onClick={() => setChanging(true)}>
               <DieGlyph die={die ?? 6} size={20} />
               Change weather
             </button>

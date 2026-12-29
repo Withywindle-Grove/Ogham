@@ -572,22 +572,24 @@ function CookSheet({ mine, carried, cooking, loading, onClose, onCook }: {
         ) : (
           <p className="camp__state">{`${made.portions ?? 0} ${made.portions === 1 ? 'portion' : 'portions'}`}</p>
         )}
-        <button
-          type="button"
-          className="button-secondary"
-          onClick={(event) => {
-            const button = event.currentTarget;
-            if (!cook) return blocked.explain(ONLY_IN_CAMP_COOKS, '', button);
-            // With an empty pack the reason is the pack, not the pick (review of c6ad5cef, nit 2; 92-8).
-            if (food.length === 0) return blocked.explain(nothingToCook, '', button);
-            if (count === 0) return blocked.explain('Pick what to cook first.', '', button);
-            const portions = made.roll ? Number(rolled) : (made.portions ?? 0);
-            if (!Number.isInteger(portions) || portions < 0 || (made.roll && !rolled.trim())) return blocked.explain('Enter the roll as a whole number.', '', button);
-            onCook(cook, food.filter((l) => (used[l.id] ?? 0) > 0).map((l) => ({ lineId: l.id, qty: used[l.id]! })), portions);
-          }}
-        >
-          Cook
-        </button>
+        <div className="dialog__actions">
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={(event) => {
+              const button = event.currentTarget;
+              if (!cook) return blocked.explain(ONLY_IN_CAMP_COOKS, '', button);
+              // With an empty pack the reason is the pack, not the pick (review of c6ad5cef, nit 2; 92-8).
+              if (food.length === 0) return blocked.explain(nothingToCook, '', button);
+              if (count === 0) return blocked.explain('Pick what to cook first.', '', button);
+              const portions = made.roll ? Number(rolled) : (made.portions ?? 0);
+              if (!Number.isInteger(portions) || portions < 0 || (made.roll && !rolled.trim())) return blocked.explain('Enter the roll as a whole number.', '', button);
+              onCook(cook, food.filter((l) => (used[l.id] ?? 0) > 0).map((l) => ({ lineId: l.id, qty: used[l.id]! })), portions);
+            }}
+          >
+            Cook
+          </button>
+        </div>
       </div>
     </Dialog>
   );

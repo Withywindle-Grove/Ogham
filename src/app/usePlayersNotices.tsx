@@ -188,6 +188,7 @@ export function usePlayersNotices({
 
   return {
     open,
+    marksRead: !!own?.marks,
     putAway,
     read: readIt,
     quest: {

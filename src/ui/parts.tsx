@@ -1,6 +1,6 @@
 // Small shared parts from the component inventory (docs/06 "Components"; conventions ruled 2026-10-25). Each is
 // built once here and composed by screens; the gallery (gallery.html) shows every one in every state.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useTabState } from './tabShown.ts';
 import { flushSync } from 'react-dom';
 import './parts.css';
@@ -9,6 +9,11 @@ import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { Embers, embersAsCounts } from './Embers.tsx';
+import { ButtonRow } from './ButtonRow.tsx';
+import { PillStep, Stepper, TypedStepper } from './Stepper.tsx';
+
+// The row of choices has a file of its own, and so do − and +; screens take them from here, as the other small parts.
+export { ButtonRow, PillStep, Stepper, TypedStepper };
 
 // Every screen imports these parts, so a busy button ignores a second tap everywhere (never disabled, 06).
 installBusyGuard();
@@ -105,280 +110,6 @@ export function CloseButton({ onClose, className }: { onClose: () => void; class
     <button type="button" className={className ? `close-button ${className}` : 'close-button'} aria-label="Close" data-close="" onClick={onClose}>
       <span aria-hidden="true">✕</span>
     </button>
-  );
-}
-
-/**
- * Whether a row of answers stands as the vertical list (ButtonRow's `answers`): a name that doesn't fit its share of
- * the row on one line turns it into the list. Measured on open, on a resize, as the names change and once the
- * webfonts are in; a list goes back to the row only when the row gets wider than where it gave up (so the two never
- * flip each other).
- */
-function useAnswerList(on: boolean, names: string): [RefObject<HTMLDivElement | null>, boolean] {
-  const ref = useRef<HTMLDivElement>(null);
-  // The names the row gave up on: new names start as a row again.
-  const [listFor, setListFor] = useState<string | null>(null);
-  const list = listFor === names;
-  const gaveUpAt = useRef<number | null>(null);
-  // Whether the row gave up while the webfonts were still loading: a fallback font's wider names are not the row's.
-  const gaveUpLoading = useRef(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!on || !el) return;
-    let open = true;
-    const measure = () => {
-      if (!open) return;
-      const width = el.clientWidth;
-      if (list) {
-        if (gaveUpAt.current !== null && width > gaveUpAt.current + 0.5) setListFor(null);
-        return;
-      }
-      // A name overflows by a whole pixel or more: WebKit rounds the two widths apart by one where a name fits.
-      if ([...el.children].some((b) => b.scrollWidth > b.clientWidth + 1)) {
-        gaveUpAt.current = width;
-        gaveUpLoading.current = typeof document !== 'undefined' && document.fonts?.status === 'loading';
-        setListFor(names);
-      }
-    };
-    // Once the webfonts are in: a list chosen while they loaded tries the row again; else measure as on a resize.
-    const fontsIn = () => {
-      if (!open) return;
-      if (list && gaveUpLoading.current) {
-        gaveUpLoading.current = false;
-        gaveUpAt.current = null;
-        setListFor(null);
-        return;
-      }
-      measure();
-    };
-    measure();
-    const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    size?.observe(el);
-    void (typeof document !== 'undefined' ? document.fonts?.ready.then(fontsIn) : undefined);
-    return () => {
-      open = false;
-      size?.disconnect();
-    };
-  }, [on, list, names]);
-  return [ref, list];
-}
-
-/** A choice whose options all fit one row at Standard text size (otherwise use a vertical list). */
-export function ButtonRow<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  small = false,
-  sides = false,
-  even = false,
-  grid = false,
-  tick = false,
-  answers = false,
-  joined = false,
-  pairs = false,
-  reaction = false,
-}: {
-  label: string;
-  /**
-   * `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). `icon`: the option's icon
-   * from the app's set, at the left of its word (09 `la-1130-icon-left`; training's Alone and With a mentor, #1330).
-   */
-  options: { value: T; label: string; range?: string; meaning?: string | null; icon?: IconName | SetIconName }[];
-  value: T | null;
-  onChange: (value: T) => void;
-  /** The small secondary size (still 44 px tall): the Magic section's tabs when full size would take more than two rows (sr-4). */
-  small?: boolean;
-  /** The two-sided switch (ds-1d): the sides joined, the chosen one marked by the selected wash, the accent edge and a bold name, no tick. */
-  sides?: boolean;
-  /** Variant **even** (with `sides`; #1680; page 97, 97-G11 and 97-G47): the sides equal parts of the row's whole width, a line between them. */
-  even?: boolean;
-  /**
-   * Variant **grid** (fx2-24; page 72, 72-G1, P5): two equal columns of buttons 8 px apart, each 44 px tall or more, a
-   * name wrapping inside its button; an odd last one alone at the left; the chosen one the selected wash, edge and a bold name.
-   */
-  grid?: boolean;
-  /** The chosen one says ✓ before its name: a pick-one in a setting's chapter (december/57, 57-5). */
-  tick?: boolean;
-  /**
-   * Variant **answers** (the encounter's sheets, enc-2; page 65, 65-3, 65-5 A and B, 65-13 A): each option is an answer
-   * that acts at once, never a pressed choice; one row of equal buttons where every name fits on one line, else **the
-   * vertical list**, one answer under another the row's whole width, a long name wrapping (B19). Measured in the row.
-   */
-  answers?: boolean;
-  /**
-   * Variant **joined answers** (with `answers`; the encounter's sheets, #1678; page 97, 97-G14 and 97-G16): the answers one
-   * pill, a line between. Without `answers`, **joined choice** (Start expedition's Way of exploring, #1695; 97-G55): the same
-   * pill for a choice, the chosen one the selected wash, a 2 px edge and a bold name; the vertical list where a name does not fit.
-   */
-  joined?: boolean;
-  /** Variant **pairs** (with `joined` or `sides even`; #2296): four choices stand two by two on a phone, still one control. */
-  pairs?: boolean;
-  /**
-   * Variant **reaction rows** (with `answers`; the encounter's Reaction sheet, EN3b; page 97, 97-G17, #1678): always the
-   * vertical list, each answer its range at the left, then its result in bold and its meaning on one line of words.
-   */
-  reaction?: boolean;
-}) {
-  const [listRef, measuredList] = useAnswerList((answers || joined) && !reaction, options.map((o) => o.label).join('\u0000'));
-  const list = measuredList || reaction;
-  if (answers && reaction) {
-    return (
-      <div className="button-row button-row--answers button-row--list button-row--reaction" role="group" aria-label={label}>
-        {options.map((o) => (
-          <button key={o.value} type="button" className="button-secondary" aria-label={[o.range, o.label, o.meaning].filter(Boolean).join(', ')} onClick={() => onChange(o.value)}>
-            <span className="button-row__range">{o.range}</span>
-            <span className="button-row__words">
-              <span className="button-row__result">{o.label}</span>{' '}
-              {o.meaning && <span className="button-row__meaning">{o.meaning}</span>}
-            </span>
-          </button>
-        ))}
-      </div>
-    );
-  }
-  if (answers || joined) {
-    return (
-      <div ref={listRef} className={`button-row button-row--answers${joined ? ' button-row--joined' : ''}${pairs ? ' button-row--pairs' : ''}${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
-        {options.map((o) => (
-          <button key={o.value} type="button" className="button-secondary" aria-pressed={answers ? undefined : value === o.value} onClick={() => onChange(o.value)}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className={`button-row${sides ? ` button-row--switch${even ? ' button-row--even' : ''}${pairs ? ' button-row--pairs' : ''}` : grid ? ' button-row--grid' : ''}`} role="group" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
-          {tick && value === o.value && <span aria-hidden="true">✓ </span>}
-          {o.icon && <Icon name={o.icon} size={20} />}
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/**
- * − N +, whole numbers between min and max; the number is tabular so it doesn't jitter. A step past a limit stays
- * tappable (never greyed): at a limit it never calls `onChange` (#1474), and `onLimit` (bq3-4; required) says why (`LimitStepper` does it for a caller with no form of its own).
- * Variant **figure stepper** (G-208, ex-3; mockup december/29 X1–X5): `figure` shows what the count makes in the
- * middle (a skill's figure in its pack's style, "2-in-6", "5+") in place of the count itself; the count still steps.
- * Variant **changed** (#1844; page 99, 99-P28, P29): `was`, the figure before, struck through, and the new one in the accent.
- */
-export function Stepper({ label, value, min, max, onChange, onLimit, figure, was, fromPlus = false }: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (value: number) => void;
-  /** A step tapped at the limit ('min' or 'max'): the caller says why (hard rule 10). */
-  onLimit: (side: 'min' | 'max') => void;
-  /** The figure variant: the words shown between − and + in place of the count. */
-  figure?: string;
-  /** The changed variant: the figure before this one. */
-  was?: string;
-  /** Variant "From a plus" (100-P21): at 0 it is the + alone, "Add <label>"; the count and − come with the first tap. */
-  fromPlus?: boolean;
-}) {
-  const plus = useRef<HTMLButtonElement>(null);
-  const alone = fromPlus && value === 0;
-  const step = (by: number) => {
-    if (by < 0 && value <= min) return onLimit('min');
-    if (by > 0 && value >= max) return onLimit('max');
-    const next = Math.min(max, Math.max(min, value + by));
-    // The − goes with the last one: the focus stays on the row, on its +.
-    if (fromPlus && next === 0) plus.current?.focus({ preventScroll: true });
-    onChange(next);
-  };
-  return (
-    <div className={`stepper${figure === undefined ? '' : ' stepper--figure'}${fromPlus ? ' stepper--from-plus' : ''}${alone ? ' stepper--alone' : ''}`} role="group" aria-label={label}>
-      {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
-      {!alone && (
-        <>
-          <button type="button" className="stepper__step" aria-label={`Less ${label}`} onClick={() => step(-1)}>
-            <Icon name="minus" size={20} />
-          </button>
-          <output className="stepper__value" aria-live="polite">
-            {was === undefined ? (
-              (figure ?? value)
-            ) : (
-              <>
-                <s className="stepper__was">
-                  <span className="visually-hidden">was </span>
-                  {was}
-                </s>{' '}
-                <span className="stepper__now">{figure ?? value}</span>
-              </>
-            )}
-          </output>
-        </>
-      )}
-      <button ref={plus} type="button" className="stepper__step" aria-label={`${alone ? 'Add' : 'More'} ${label}`} onClick={() => step(1)}>
-        <Icon name="plus" size={20} />
-      </button>
-    </div>
-  );
-}
-
-/**
- * The typed stepper (cw-11, mockup creation/12): − [number] + where the number is a field that can be typed into as
- * well as stepped (a score, starting coin, an age). The words stay the caller's: `value` is the text in the box,
- * `onChange` gets what was typed, `onStep` a tap on − or + (the caller decides the limits and says why at one, never
- * greyed). `label` names the field and the buttons for a screen reader ("Lower Muscle", "Raise Muscle").
- */
-export function TypedStepper({
-  id,
-  label,
-  value,
-  onChange,
-  onStep,
-  placeholder,
-  wide = false,
-  describedBy,
-  average = false,
-  joined = false,
-}: {
-  id?: string;
-  label: string;
-  /** The id of the hint or caption that goes with the box, read out with it (follow-up E). */
-  describedBy?: string;
-  value: string;
-  onChange: (text: string) => void;
-  onStep: (by: 1 | -1) => void;
-  placeholder?: string;
-  /** A wider box for a number of four digits or more (starting coin). */
-  wide?: boolean;
-  /** The average stepper's untouched look (final drafts A5): the number in the lighter weight, muted. */
-  average?: boolean;
-  /** Variant **joined** (page 100, 100-P23): −, the number and + inside one edge, as wide as its caller makes it. */
-  joined?: boolean;
-}) {
-  return (
-    // No group name of its own: the box already carries `label`, and a second element named the same would make
-    // "the field labelled Muscle" ambiguous (the caller's tile or row names the group).
-    <span className={joined ? 'typed-stepper typed-stepper--joined' : 'typed-stepper'}>
-      {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
-      <button type="button" className="button-secondary typed-stepper__step" aria-label={`Lower ${label}`} onClick={() => onStep(-1)}>
-        <Icon name="minus" size={20} />
-      </button>
-      <input
-        id={id}
-        className={`typed-stepper__input${wide ? ' typed-stepper__input--wide' : ''}${average ? ' typed-stepper__input--average' : ''}`}
-        inputMode="numeric"
-        autoComplete="off"
-        aria-label={label}
-        aria-describedby={describedBy}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <button type="button" className="button-secondary typed-stepper__step" aria-label={`Raise ${label}`} onClick={() => onStep(1)}>
-        <Icon name="plus" size={20} />
-      </button>
-    </span>
   );
 }
 
@@ -1345,28 +1076,22 @@ export function Toast({
 
 /**
  * The phone's sticky bottom bar for the one primary action (top right on tablet). `phone` keeps the phone look at any
- * width. Variant `stacked` (the stacked foot; page 96, frames 96-1B and 96-P1, approved 2026-12-21): on every width, the
- * pop-up's own sticky foot (`.dialog__actions`), its buttons stacked, full width and one height, in code order (Not now,
- * then the accent). It must be the pop-up's last child, so it stays in view while the rest scrolls (the Move and Drop
- * sheets, `MoveSheet`). Variant `pair` (page 97, 97-G27; #1672): the same foot with its buttons side by side, stacked on
- * a phone (the Give sheet; one button alone takes the whole width, Treasure here).
+ * width. A pop-up's buttons stand in its foot instead (`.dialog__actions`, Dialog.css).
  */
-export function ActionBar({ children, phone = false, stacked = false, pair = false }: { children: ReactNode; phone?: boolean; stacked?: boolean; pair?: boolean }) {
-  if (pair) return <div className="dialog__actions action-bar--stacked action-bar--pair">{children}</div>;
-  if (stacked) return <div className="dialog__actions action-bar--stacked">{children}</div>;
+export function ActionBar({ children, phone = false }: { children: ReactNode; phone?: boolean }) {
   return <div className={`action-bar${phone ? ' action-bar--phone' : ''}`}>{children}</div>;
 }
 
 /**
- * A field typed in scrolls into view above a stacked foot, never under it (docs/06 §1; #1535, "Who or what gets it"):
+ * A field typed in scrolls into view above the pop-up's foot, never under it (docs/06 §1; #1535, "Who or what gets it"):
  * the browser scrolls a focused field only to the card's edge, where the sticky foot covers it (WebKit takes no
  * notice of a scroll padding when it focuses), so its `onFocus` moves the card on until the field and its focus ring
  * (one 8 px step) clear the foot. Measured on the next frame, after the browser's own scroll.
  */
-export function aboveStackedFoot(field: HTMLElement): void {
+export function aboveTheFoot(field: HTMLElement): void {
   requestAnimationFrame(() => {
     const card = field.closest<HTMLElement>('.dialog');
-    const foot = card?.querySelector<HTMLElement>(':scope > .action-bar--stacked');
+    const foot = card?.querySelector<HTMLElement>(':scope > .dialog__actions');
     if (!card || !foot) return;
     const ring = parseFloat(getComputedStyle(card).getPropertyValue('--space-2')) || 0;
     const under = field.getBoundingClientRect().bottom + ring - foot.getBoundingClientRect().top;
@@ -2006,17 +1731,17 @@ export function DamagePad({
         value={heal ? 'heal' : 'damage'}
         onChange={(v) => setHeal(v === 'heal')}
       />
-      <div className="damage-pad__stepper" role="group" aria-label="Amount">
-        <button type="button" className="damage-pad__step" onClick={() => by(-5)}>
+      <div className="stepper stepper--tall damage-pad__stepper" role="group" aria-label="Amount">
+        <button type="button" className="stepper__step" onClick={() => by(-5)}>
           −5
         </button>
-        <button type="button" className="damage-pad__step" onClick={() => by(-1)}>
+        <button type="button" className="stepper__step" onClick={() => by(-1)}>
           −1
         </button>
         {typing !== null ? (
           <input
             id={id}
-            className="damage-pad__field"
+            className="stepper__value damage-pad__field"
             aria-label="Amount"
             inputMode="numeric"
             pattern="[0-9]*"
@@ -2027,22 +1752,22 @@ export function DamagePad({
             onBlur={() => setTyping((t) => (t === '' ? null : t))}
           />
         ) : (
-          <button type="button" className="damage-pad__amount" aria-label={`Amount ${amount}. Type a number`} onClick={() => setTyping(String(amount))}>
+          <button type="button" className="stepper__value damage-pad__amount" aria-label={`Amount ${amount}. Type a number`} onClick={() => setTyping(String(amount))}>
             {amount}
           </button>
         )}
-        <button type="button" className="damage-pad__step" onClick={() => by(1)}>
+        <button type="button" className="stepper__step" onClick={() => by(1)}>
           +1
         </button>
-        <button type="button" className="damage-pad__step" onClick={() => by(5)}>
+        <button type="button" className="stepper__step" onClick={() => by(5)}>
           +5
         </button>
       </div>
-      <ActionBar>
+      <div className="dialog__actions">
         <button type="button" className="button-primary" onClick={() => onConfirm(amount, heal)}>
           {heal ? `Heal ${amount}` : `Take ${amount} damage`}
         </button>
-      </ActionBar>
+      </div>
       {extra}
     </div>
   );

@@ -157,6 +157,9 @@ for (const size of [
         await shot(page, `spend-${size.width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
+        // The shared Back, in the head (prt-7), goes to the coin.
+        await sheet.locator('.dialog__head').getByRole('button', { name: 'Back to Wren of the Lantern Wardens’ coin' }).click();
+        await expect(page.getByRole('dialog', { name: 'Wren of the Lantern Wardens’ coin' })).toBeVisible();
       });
     });
   }

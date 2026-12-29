@@ -135,10 +135,6 @@
   line-height: var(--line-body);
 }
 
-.dialog__head:has(+ .weather-sheet > .weather-sheet__now) {
-  margin-block-end: 0;
-}
-
 .dialog__head:has(+ .weather-sheet > .weather-sheet__now) > .close-button {
   margin-block-end: calc(0px - var(--space-4));
 }
@@ -148,12 +144,7 @@
   margin: 0;
 }
 
-/* Change weather at the pop-up's foot, its whole width (#2432; the approved sheet of 28 Dec 2026). */
-.dialog__actions > .weather-sheet__change {
-  flex: 1;
-}
-
-/* The row of seasons over the table, the open book at its end (#2432); each part as wide as its name asks. */
+/* The row of seasons over the table, the open book at its end (#2432). */
 .weather-sheet__seasons {
   display: flex;
   align-items: center;
@@ -164,14 +155,6 @@
 .weather-sheet__seasons > .button-row {
   flex: 1;
   min-inline-size: 0;
-}
-
-.weather-sheet__seasons > .button-row:not(.button-row--list) {
-  grid-auto-columns: auto;
-}
-
-.weather-sheet__seasons > .button-row:not(.button-row--list) > button {
-  padding-inline: var(--space-2);
 }
 
 /* One season's rule in the book's pop-up. */

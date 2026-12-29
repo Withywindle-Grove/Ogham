@@ -195,8 +195,17 @@ describe('the book’s words on the card', () => {
     expect(within(await screen.findByRole('dialog')).getByText('A drowned bell')).toBeTruthy();
   });
 
-  // Purpose (#2355): a link that nothing answers is plain words with no tap and no mark of a name: an entry no pack has,
-  // a kind the app opens nothing for, and the place the card itself is of.
+  // Purpose (#2355, #2373): a linked rule opens its panel's words from the GM's card, one the pack keeps for the GM too.
+  it('opens the panel of a linked rule', async () => {
+    const there = await linked({ p: 'The boards end in [[rule:cold-water|cold water]].' });
+    world.tables.library_entries.push({ id: 'entry-cold-water', pack_id: 'pack-reed', kind: 'gmReferencePanel', pack_entry_id: 'cold-water', name: 'Cold water', data: { id: 'cold-water', title: 'Cold water', gmOnly: true, entries: [{ text: 'Whoever falls in shivers until dawn.' }] } });
+    const user = page(there);
+    await user.click(await screen.findByRole('link', { name: 'cold water' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Cold water' })).getByText('Whoever falls in shivers until dawn.')).toBeTruthy();
+  });
+
+  // Purpose (#2355): a link that nothing answers is plain words with no tap and no mark of a name: a thing no pack has, a
+  // rule that no pack here holds a panel of, and the place the card itself is of.
   it('leaves a link that nothing answers as words', async () => {
     page(await linked({ p: 'The [[item:lost-bell|lost bell]], [[rule:cold-water|cold water]], [[place:eel-shed|this shed]], and [[npc:mother-sedge|the keeper]].' }));
     await screen.findByRole('link', { name: 'the keeper' });

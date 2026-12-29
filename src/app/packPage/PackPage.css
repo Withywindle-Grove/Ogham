@@ -23,9 +23,6 @@
 .pack-place {
   min-inline-size: 0;
   padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
   color: var(--ink);
 }
 

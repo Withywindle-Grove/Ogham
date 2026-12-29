@@ -905,7 +905,7 @@ export function PartyGroups({
         units={units}
         now={now}
         sun={setting ? sunToday(setting, settings?.calendarStart, now, units) : null}
-        rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries }) })}
+        rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries, gm: isGm(user, campaign.id) }) })}
         mapGrids={dungeon?.levels.map((l) => l.level.gridId)}
         lineAbove={errorLine}
       >
@@ -1027,9 +1027,11 @@ function SplitDialog({
           );
         })}
       </ul>
-      <button type="button" className="button-secondary" onClick={onClose}>
-        Done
-      </button>
+      <div className="dialog__actions">
+        <button type="button" className="button-secondary" onClick={onClose}>
+          Done
+        </button>
+      </div>
     </Dialog>
   );
 }

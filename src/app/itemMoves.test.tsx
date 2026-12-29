@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Drop's sheet for a stack: how many, and its stacked foot (#1535; page 96): Not now above the main button, in one foot
-// that ends the sheet. Its "Put in" choice left with #1850. The Give sheet: GiveSheet.test.tsx. Invented items only
+// Drop's sheet for a stack: how many, and its foot (#1535, #2321): Not now, then the main button, in one foot that ends
+// the sheet. Its "Put in" choice left with #1850. The Give sheet: GiveSheet.test.tsx. Invented items only
 // (hard rule 2).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -46,7 +46,7 @@ afterEach(cleanup);
 
 describe('Drop on a stack: how many', () => {
   // Purpose: Drop starts at the whole stack and its button says the number; one fewer drops that many, in one foot that
-  // ends the sheet, with Not now above the main button (96-1B, 96-P1) and no way to move the stack from here (#1850).
+  // ends the sheet, with Not now before the main button (std-6) and no way to move the stack from here (#1850).
   it('names the number dropped, in one foot, and answers with the number chosen', () => {
     const dropped = vi.fn();
     render(
@@ -56,7 +56,7 @@ describe('Drop on a stack: how many', () => {
     );
     const dialog = screen.getByRole('dialog', { name: 'Drop Bog torches' });
     const foot = dialog.lastElementChild!;
-    expect(foot.classList.contains('action-bar--stacked')).toBe(true);
+    expect(foot.className).toBe('dialog__actions');
     expect([...foot.children].map((b) => b.textContent)).toEqual(['Not now', 'Drop 4']);
     expect(foot.children[1]!.classList.contains('button-primary')).toBe(true);
     expect(dialog.textContent).not.toMatch(/Move to|Put in/);

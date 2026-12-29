@@ -55,7 +55,7 @@ export function MakeItemFields({ values, onChange, mode, coins }: {
       </span>
       <div role="group" aria-labelledby={`${id}-type`}>
         {/* Rows of three: six types with their icons do not fit one row of the wide sheet (a departure from 85-D1's one row). */}
-        <ButtonGroup variant="track" rowsOfThree className="make-item__types">
+        <ButtonGroup rowsOfThree className="make-item__types">
           {MAKE_TYPES.map((t) => (
             <button key={t.id} type="button" className="button-secondary button-secondary--small" aria-pressed={values.type === t.id} onClick={() => set({ type: t.id })}>
               <Icon name={MAKE_TYPE_ICON[t.id]} size={20} />
