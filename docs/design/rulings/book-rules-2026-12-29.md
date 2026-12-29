@@ -14,7 +14,7 @@ A sitting on the ten gaps G-360 to G-369 of `docs/11-modelling-gaps.md`. One of 
 | brl-1 | A new campaign makes the GM pick three rules, with nothing picked at the start: encumbrance, initiative ties and off-course travel. Their book prefers no choice. The card asked "Should a new campaign make you pick the encumbrance rule yourself?" | Francis, card, 18:45, "Yes, for all three choices" |
 | brl-2 | The screen is page 107, `docs/design/mockups/december/107-pick-before-you-start.html`: step 3 of New campaign, with the group "Pick before you start" at the top | Francis, card, 18:56, "Yes, use it"; the phone is Claude's |
 | brl-3 | The pack says which rules these are: the option carries `noDefault: true`. The app names no rule itself. The option keeps its `default`, which any other reader goes on using | Claude, technical |
-| brl-4 | "Create campaign now" on step 2, with such a rule not picked, opens step 3 and makes no campaign | Claude's reading; Francis sees it at sitting B |
+| brl-4 | "Create campaign now" on steps 1 and 2, with such a rule not picked, opens step 3 and makes no campaign | Claude's reading; Francis sees it at sitting B |
 | brl-5 | After the start, no screen calls a choice of such a rule the book's default, and "Reset to the books' defaults" leaves it as picked | Claude's reading; Francis sees it at sitting B |
 | brl-6 | The other gaps need no build here. G-360, G-363 and G-364 go to the wilderness design. G-361, G-362 and G-369 work today. G-366, G-367 and G-368 are met by the approved town (`docs/specs/town.md`) | Claude, from the code and the approved town; told to Francis in the sitting's overview |
 
