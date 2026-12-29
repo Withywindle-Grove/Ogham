@@ -218,7 +218,12 @@ export function cloudBlocks(text) {
 /** The block message for a command in a cloud thread, or null. */
 function cloudMessage(text) {
   if (cloudBlocks(text)) return CLOUD;
-  const verdict = hiddenProgram(text, databaseCommand);
+  let verdict = 'hidden';
+  try {
+    verdict = hiddenProgram(text, databaseCommand);
+  } catch {
+    // A text nested too deep to read. A throw here would end the hook with code 1, which blocks nothing.
+  }
   if (verdict === null) return null;
   return verdict === 'database' ? CLOUD : HIDDEN;
 }

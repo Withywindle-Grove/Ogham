@@ -13,6 +13,16 @@ const SHELL = /^(?:bash|sh|zsh|dash|ksh)$/;
 /** Shell words, and programs that run the command after them. */
 const BEFORE = /^(?:-[\s\S]*|\d+[smh]?|do|then|else|elif|if|while|until|!|\{|env|time|nohup|command|builtin|exec|npx|bunx|sudo|nice|timeout|xargs|check-slot\.sh)$/;
 
+/** The options of those programs that take the next word as their value: that word is not the program. */
+const TAKES_VALUE = {
+  env: /^-[uC]$/,
+  nice: /^-n$/,
+  sudo: /^-[ughpC]$/,
+  time: /^-[fo]$/,
+  timeout: /^-[sk]$/,
+  xargs: /^-[InLPdaEs]$/,
+};
+
 /** A variable in a word: `$name`, `${name}`, `${name[@]}`. */
 const VARIABLE = /\$(?:\{(\w+)(?:\[[^\]]*\])?\}|(\w+))/g;
 
@@ -34,8 +44,10 @@ export function simpleCommands(text) {
     let command;
     let word = null;
     let redirect = '';
+    let inTest = false; // Between `[[` and `]]`, where `&&`, `|`, `<` and brackets end no command.
     const start = (piped = false) => {
       command = { words: [], piped, fromFile: false, bodies: [] };
+      inTest = false;
     };
     start();
     const endWord = () => {
@@ -43,7 +55,10 @@ export function simpleCommands(text) {
       if (redirect === '<<<') command.bodies.push(word);
       else if (redirect === '<<') heredocs.push({ end: word, command });
       else if (redirect === '<') command.fromFile = true;
-      else if (redirect === '') command.words.push(word);
+      else if (redirect === '') {
+        command.words.push(word);
+        if (word === '[[' || word === ']]') inTest = word === '[[';
+      }
       redirect = '';
       word = null;
     };
@@ -63,7 +78,6 @@ export function simpleCommands(text) {
     while (i < text.length) {
       const c = text[i];
       const next = text[i + 1];
-      const inTest = command.words.includes('[[') && !command.words.includes(']]');
       if (c === closer) break;
       if (c === '\\') {
         if (next !== '\n') add(next ?? '');
@@ -91,7 +105,7 @@ export function simpleCommands(text) {
         endWord();
         i++;
         for (const { end, command: reader } of heredocs.splice(0)) reader.bodies.push(heredoc(end));
-        endCommand();
+        endCommand(command.piped && command.words.length === 0); // After `|`, the command may start on the next line.
       } else if (/\s/.test(c) || (inTest && /[&|()<>]/.test(c))) {
         endWord();
         i++;
@@ -161,7 +175,8 @@ export function simpleCommands(text) {
     }
     const name = /^\$(?:\{[^}]*\}?|\w+|[@*#?$!-])?/.exec(text.slice(i))[0];
     i += name.length;
-    return name;
+    // `${X:-...}` and the like can give any text.
+    return name.startsWith('${') && !/^\$\{\w+(?:\[[^\]]*\])?\}$/.test(name) ? UNKNOWN : name;
   }
 
   /** Steps over `((...))`. */
@@ -230,16 +245,19 @@ const unread = (word) => word === '{}' || ['$', UNKNOWN, FEED].some((sign) => ba
 /** Where a command's own program stands in its words, after settings, shell words and wrappers; -1 when it runs none. */
 function programAt(words) {
   let at = 0;
+  let wrapper = '';
   while (at < words.length) {
-    const name = baseName(words[at]);
+    const word = words[at];
+    const name = baseName(word);
     if (name === 'command' && /^-[vV]$/.test(words[at + 1] ?? '')) return -1; // It looks a program up.
     const slotNext = SHELL.test(name) && baseName(words[at + 1] ?? '') === 'check-slot.sh';
-    if (!ASSIGN.test(words[at]) && !BEFORE.test(name) && !slotNext) return at;
+    if (name === 'function') at++; // `function f { ... }`: its name.
+    else if (word.startsWith('-')) {
+      if (TAKES_VALUE[wrapper]?.test(word)) at++;
+    } else if (wrapper === 'timeout') wrapper = ''; // How long.
+    else if (BEFORE.test(name)) wrapper = name;
+    else if (!ASSIGN.test(word) && !slotNext) return at;
     at++;
-    if (name === 'timeout') {
-      while (words[at]?.startsWith('-')) at++;
-      at++; // How long.
-    }
   }
   return -1;
 }
@@ -250,45 +268,56 @@ function programAt(words) {
  * A text nested so deep that judging it takes more than `budget.left` steps counts as one that can't be read.
  */
 export function hiddenProgram(text, isDatabase, known = new Map(), budget = { left: 500 }) {
-  if (budget.left <= 0) return 'hidden';
+  if (budget.left-- <= 0) return 'hidden';
   const found = simpleCommands(text);
   const values = variables(found, known);
   const worst = (verdicts) => (verdicts.includes('database') ? 'database' : (verdicts.find((verdict) => verdict) ?? null));
+  const options = new Map();
+  const fill = (word) => {
+    if (!options.has(word)) options.set(word, filled(word, values));
+    return options.get(word);
+  };
+  /** The words a word gives once filled in: a variable without quotes can hold more than one, or none. */
+  const split = (option) => option.split(/\s+/).filter((part) => part !== '');
   const inner = (inside) => hiddenProgram(inside, isDatabase, values, budget);
 
-  /** `isFilled`: the program's variables are filled in already. */
-  const judge = (command, isFilled = false) => {
-    if (budget.left-- <= 0) return 'hidden';
+  /** `done`: how many of the first words have their variables filled in already. */
+  const judge = (command, done = 0) => {
     const at = programAt(command.words);
     if (at < 0) return null;
     const head = command.words[at];
     const rest = command.words.slice(at + 1);
-    if (!isFilled) {
-      const options = filled(head, values);
-      // A variable can hold a whole command (`CMD="npx x"; $CMD`), so its words are judged from the start.
-      if (options[0] !== head) return worst(options.map((option) => judge({ ...command, words: [...option.trim().split(/\s+/), ...rest] }, true)));
+    if (at >= done && fill(head)[0] !== head) {
+      // A variable can hold a whole command (`CMD="npx x"; $CMD`) or nothing, so its words are judged from the start.
+      return worst(
+        fill(head).map((option) => {
+          if (budget.left-- <= 0) return 'hidden';
+          return judge({ ...command, words: [...split(option), ...rest] }, split(option).length);
+        }),
+      );
     }
     if (unread(head)) return 'hidden';
-    const args = rest.flatMap((word) => filled(word, values));
-    return isDatabase([head, ...args]) ? 'database' : judgeProgram(baseName(head), rest, args, command);
+    const args = rest.flatMap((word) => (fill(word)[0] === word ? [word] : fill(word).flatMap(split)));
+    return isDatabase([head, ...args]) ? 'database' : judgeProgram(baseName(head), rest, command);
   };
 
   /** Judges a command whose program is known: what it runs may still be hidden. `typed`: its arguments as typed. */
-  const judgeProgram = (name, typed, args, { piped, fromFile, bodies }) => {
+  const judgeProgram = (name, typed, { piped, fromFile, bodies }) => {
     if (/^(?:npm|pnpm|yarn|bun)$/.test(name)) {
       // The script stands after `run`, before the script's own arguments (`--`); `npm exec --` names a program after it.
-      const own = args.includes('--') ? args.slice(0, args.indexOf('--')) : args;
+      const own = typed.includes('--') ? typed.slice(0, typed.indexOf('--')) : typed;
       const verb = own.findIndex((word) => /^(?:run|run-script|exec|x|dlx)$/.test(word));
-      const script = verb < 0 ? args[0] : args.slice(verb + 1).find((word) => !word.startsWith('-'));
-      return script !== undefined && unread(script) ? 'hidden' : null;
+      const script = verb < 0 ? typed[0] : typed.slice(verb + 1).find((word) => !word.startsWith('-'));
+      return script !== undefined && fill(script).some(unread) ? 'hidden' : null;
     }
     if (name === 'eval') return inner(typed.join(' '));
     if (name === 'source' || name === '.') return typed[0]?.includes(FEED) ? 'hidden' : null;
     if (!SHELL.test(name)) return null;
-    const text = typed.findIndex((word) => /^-\w*c$/.test(word));
-    if (text >= 0) return inner(typed[text + 1] ?? '');
-    const script = typed.find((word) => !word.startsWith('-'));
-    if (script !== undefined && !typed.includes('-s')) return script.includes(FEED) ? 'hidden' : null;
+    const own = typed.filter((word, n) => !/^[-+]\w*[oO]$/.test(typed[n - 1] ?? '')); // `-o pipefail`: the option's value.
+    const script = own.find((word) => !/^[-+]/.test(word));
+    if (own.some((word) => /^-\w*c\w*$/.test(word))) return inner(script ?? '');
+    const readsInput = script === undefined || own.includes('-s') || /^\/dev\/(?:stdin|fd\/0)$/.test(script);
+    if (!readsInput) return script.includes(FEED) ? 'hidden' : null;
     if (bodies.length > 0) return worst(bodies.map(inner));
     return piped || fromFile ? 'hidden' : null;
   };

@@ -111,6 +111,20 @@ describe('the database commands of a cloud thread', () => {
     'source <(cat /tmp/commands)',
     "bash <<'EOF'\n$(cat /tmp/tool) link\nEOF",
     'cat /tmp/tools | xargs -I{} {} link',
+    'cat /tmp/tools | xargs -I {} {} link',
+    'cat /tmp/commands |\n  bash',
+    'cat /tmp/commands | # run them\n bash',
+    'cat /tmp/commands | bash -euo pipefail',
+    'bash -o errexit < /tmp/commands',
+    'cat /tmp/commands | bash /dev/stdin',
+    "bash -ce '$(cat /tmp/tool) link'",
+    "bash -c -e '$(cat /tmp/tool) link'",
+    'S=lint; S=$(cat /tmp/script); npm run $S',
+    'for s in lint $(cat /tmp/scripts); do npm run $s; done',
+    'SUDO=; $SUDO $(cat /tmp/tool) link',
+    'sudo -u someone $TOOL link',
+    '${TOOL:-$(cat /tmp/tool)} link',
+    'function f { $TOOL link; }; f',
   ])('blocks %s, whose program it cannot read', (command) => {
     expect(inCloud(command)).toBe(HIDDEN);
   });
@@ -129,6 +143,9 @@ describe('the database commands of a cloud thread', () => {
     'S=db:push:test; npm run $S -- --yes',
     'for s in lint db:backup; do npm run $s; done',
     'F=scripts/db-backup.mjs; node $F',
+    'SUDO=; $SUDO pg_dump postgres://x',
+    'ARGS="run db:backup"; npm $ARGS',
+    '$OTHER link; TOOL=psql; $TOOL -c "select 1"', // Both rules fit: the one that names the database command wins.
   ])('blocks %s, a database command behind a variable', (command) => {
     expect(inCloud(command)).toBe(CLOUD);
   });
@@ -169,6 +186,10 @@ describe('the database commands of a cloud thread', () => {
     'scripts/run.sh "$SHA" start',
     'bash scripts/run.sh "$SHA" start < /dev/null',
     'cat list.txt | xargs grep -l "$WORD"',
+    'find . -name "*.md" | xargs -I {} grep -l TODO {}',
+    'git diff --name-only | xargs -n 1 -P 4 wc -l',
+    'E=env; N=node; $E $N x.mjs',
+    'set -euo pipefail\nnpm test |\n  tail -5',
     "awk '{print $1}' notes.txt | sort | uniq",
     'cat a.json | node -e "console.log($X)"',
     "cat > notes.md <<'EOF'\n$TOOL is a variable; don't run it\n`npm test` | bash\nEOF\nnpm test",
@@ -184,6 +205,16 @@ describe('the database commands of a cloud thread', () => {
     const started = Date.now();
     expect(inCloud('X=\'eval $X ; $X\'; eval "$X"')).toBe(HIDDEN);
     expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  // Purpose: a text nested too deep to read is refused; a crash of the hook would let it through (review of #2444).
+  it('blocks a text nested too deep to read', () => {
+    expect(inCloud(`echo ${'$('.repeat(20000)}true${')'.repeat(20000)}`)).toBe(HIDDEN);
+  });
+
+  // Purpose: a long list of plain commands is not taken for a nested one (review of #2444).
+  it('lets a long script of plain commands through', () => {
+    expect(inCloud(Array.from({ length: 2000 }, (_, n) => `echo ${n}`).join('\n'))).toBeNull();
   });
 
   // Purpose: the rule is the cloud thread's; on Francis's PC the guard stays as it was (#2444).
