@@ -286,6 +286,46 @@ for (const width of [1180, 375] as const) {
   }
 }
 
+// Purpose (#2486; Francis, 2026-12-29): a stat line in a box of the place has the encounter card's look (97-G13): its labels
+// in the book-label colour, its values in the ink, no box of its own, a bracket on the line of its die; the longest too.
+for (const width of [1180, 375] as const) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test.describe(`a stat line's look (${width} px, ${colorScheme})`, () => {
+      test.use({ viewport: { width, height: 820 }, colorScheme, reducedMotion: 'reduce' });
+      for (const words of ['1', 'long'] as const) {
+        test(`labels, values, no box: ${words}`, async ({ page }) => {
+          await openCard(page, words);
+          // The long one's danger stands under a heading, shut at first.
+          if (words === 'long') await page.locator('.book-rows__fold').first().click();
+          const line =page.locator('.book-rows__stat--tap').first();
+          await line.scrollIntoViewIfNeeded();
+          await expect(line.locator('.stat-block__label').first()).toHaveText('AC');
+          const look = await line.evaluate((el) => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--book-label)';
+            el.append(probe);
+            const label = getComputedStyle(probe).color;
+            probe.style.color = 'var(--ink)';
+            const ink = getComputedStyle(probe).color;
+            probe.remove();
+            const own = getComputedStyle(el);
+            return {
+              labels: [...el.querySelectorAll('.stat-block__label')].every((l) => getComputedStyle(l).color === label),
+              values: own.color === ink,
+              shade: own.backgroundColor,
+              border: own.borderTopWidth,
+              diceApart: [...el.querySelectorAll('.stat-block__die')].filter((d) => d.getClientRects().length > 1).length,
+            };
+          });
+          expect(look).toEqual({ labels: true, values: true, shade: 'rgba(0, 0, 0, 0)', border: '0px', diceApart: 0 });
+          expect(await cut(page)).toEqual([]);
+          await page.locator('.book-rows__box').filter({ has: line }).screenshot({ path: `test-results/layout-screens/stat-line-${words}-${width}-${colorScheme}.png` });
+        });
+      }
+    });
+  }
+}
+
 test.describe('a box’s taps', () => {
   test.use({ viewport: { width: 375, height: 820 }, reducedMotion: 'reduce' });
 

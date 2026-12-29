@@ -206,20 +206,24 @@ for (const size of [
         await expect(tile.getByRole('button', { name: 'Yay' })).toHaveAttribute('aria-pressed', 'true');
       });
 
-      // Purpose (97-P8, 97-P23): the result is one line with ✕; put away, its row in the menu opens nothing.
+      // Purpose (97-P8, #2372): the result is one line with ✕, and a row of the Player tab's menu; put away, it is gone.
       test('the result', async ({ page }) => {
         await openScene(page, '&vote=result');
         const result = page.getByRole('group', { name: 'The Yays have it!' });
         await expect(result).toBeVisible();
         await shot(page, 'result');
         await clean(page);
-        await result.getByRole('button', { name: /^Put away/ }).click();
-        await expect(result).toHaveCount(0);
-        await page.getByRole('button', { name: 'Notices, 1 waiting' }).click();
+        await openTab(page, 'Player');
+        await page.getByRole('button', { name: /^Notices, \d+ new$/ }).click();
         const menu = page.getByRole('dialog', { name: 'Notifications' });
         await expect(menu.getByText('The Yays have it!')).toBeVisible();
         await shot(page, 'result-menu');
         await clean(page);
+        await page.keyboard.press('Escape');
+        await expect(menu).toHaveCount(0);
+        await openTab(page, 'Scene');
+        await result.getByRole('button', { name: /^Put away/ }).click();
+        await expect(result).toHaveCount(0);
       });
 
       // Purpose (97-P5, 97-Q6): Vote and Notes share the row under the open Caller tile, and another's tap says who can.

@@ -187,7 +187,7 @@ export function EncounterRun({ db, user, campaignId, encounterId, run, steps, ot
             <DistanceAnswer step={step} words={words} opening={distanceAfter(step.distance, surprisedAnswer())} onNext={(value) => (value === null ? next() : distance(value, step.distance.unit))} />
           ) : (
             <>
-              <StepWordsPart words={modifiers ? { roll: words.roll, rest: [], named: null } : words} beside={step.kind === 'surprise'} />
+              <StepWordsPart words={modifiers ? { roll: words.roll, rest: [], named: null } : words} boxed={step.kind === 'surprise'} />
               {modifiers && <ReactionModifiers {...modifiers} words={words.rest} source={step.source} />}
               <div className={`encounter-run__foot${loose ? ' encounter-run__foot--loose' : ''}`}>{answers()}</div>
             </>
@@ -205,16 +205,16 @@ const FOES = 'Foes';
 /** Up to this many reaction rows are pinned at a phone's sheet foot; more scroll with the words (enc-14, 65-12). */
 const PINNED_ROWS = 6;
 
-/** The pack's words over the answers: `beside`, the roll in a box at the left of the rest (97-G14); else over it, the named pieces in boxes (97-G16). */
-function StepWordsPart({ words, beside }: { words: StepWords; beside: boolean }) {
+/** The pack's words over the answers: `boxed`, the roll in a box over the rest (Surprise; #2358); else plain over it, the named pieces in boxes (97-G16). */
+function StepWordsPart({ words, boxed }: { words: StepWords; boxed: boolean }) {
   const { roll, rest, named } = words;
   const rollLine = roll !== null && <RollLine>{roll}</RollLine>;
-  if (beside && rollLine && rest.length > 0) {
+  if (boxed && rollLine && rest.length > 0) {
     return (
-      <div className="encounter-run__beside">
+      <>
         <div className="encounter-run__box">{rollLine}</div>
         <RuleText blocks={rest} />
-      </div>
+      </>
     );
   }
   return (

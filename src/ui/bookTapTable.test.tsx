@@ -16,9 +16,9 @@ const rows = (over: Partial<Record<string, Partial<BookTapRow>>> = {}): BookTapR
   ].map((row) => ({ ...row, ...over[row.key] }));
 
 describe('the book’s tapped table (dec-10 E)', () => {
-  it('is one group named for its table, each row a radio reached by Tab that says its range in words and its state', async () => {
+  it('is one group named for its table, each row a radio reached by Tab that says its range with a dash and its state', async () => {
     // Purpose: every row is reachable and pickable from the keyboard and says aloud its number, its name and whether it
-    // is picked; the head (the bar, the die, the column) is for the eye, so a reader hears the rows' group instead.
+    // is picked; a range is "2–3", never "2 to 3" (#2375); the head (the bar, the die, the column) is for the eye, so a reader hears the rows' group instead.
     const user = userEvent.setup();
     const list = rows();
     render(<BookTapTable title="Stone kin knacks" die="d6" column="Knack" label="Stone kin knacks" rows={list} />);
@@ -26,7 +26,7 @@ describe('the book’s tapped table (dec-10 E)', () => {
     const group = screen.getByRole('group', { name: 'Stone kin knacks' });
     const radios = within(group).getAllByRole('radio');
     expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
-    expect(radios[1]!.textContent).toMatch(/^2 to 3 ?Lock Singer/);
+    expect(radios[1]!.textContent).toMatch(/^2–3 ?Lock Singer/);
     expect(document.querySelector('.book-tap-head')?.getAttribute('aria-hidden')).toBe('true');
     expect(document.querySelector('.book-tap-head__bar')?.textContent).toBe('Stone kin knacks');
     expect(document.querySelector('.book-tap-head__row')?.textContent).toBe('d6Knack');

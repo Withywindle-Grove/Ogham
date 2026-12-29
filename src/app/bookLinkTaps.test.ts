@@ -54,8 +54,8 @@ describe('where a link leads', () => {
     expect([to('place:sunk-mill'), to('place:jetty'), to('place:harbour')]).toEqual([null, null, null]);
   });
 
-  // Purpose: a table with no rows to read, a kind the app opens nothing for, and any link while the packs are still being
-  // read lead nowhere.
+  // Purpose: a table with no rows to read, a rule that no pack here holds a panel of, a spell and an adventure hook (kinds
+  // the app opens nothing for), and any link while the packs are still being read lead nowhere.
   it('leads nowhere where there is nothing to open', () => {
     const to = ask();
     expect([to('table:torn'), to('rule:cold-water'), to('spell:mist'), to('adventureHook:bell')]).toEqual([null, null, null, null]);

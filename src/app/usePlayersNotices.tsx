@@ -132,8 +132,8 @@ export function usePlayersNotices({
   const own = read?.whose === whose ? read : null;
   // Until the marks were read once, nothing is drawn: a notice put away never shows, for a moment or after a read that
   // failed (#1958).
-  const { open, closed } = useMemo(
-    () => (own?.marks ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, sent: own.sent, vote, alerts, names: whoseNames, level, units, tapped }) : { open: [], closed: [] }),
+  const open = useMemo(
+    () => (own?.marks ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, sent: own.sent, vote, alerts, names: whoseNames, level, units, tapped }) : []),
     [own, calls, playerId, vote, alerts, whoseNames, level, units, tapped],
   );
 
@@ -144,8 +144,7 @@ export function usePlayersNotices({
   const callsUnread = !onStore && ownTold?.whose === whose && ownTold.told.calls === null;
 
   const { blocked } = playerOnly;
-  const putAway = (notice: PlayersNotice) => {
-    if (blocked('putNoticeAway')) return;
+  const send = (notice: PlayersNotice) => {
     const key = noticeKey(notice.ref);
     if (tapped.get(key) === true) return;
     let row: ChangeTarget | null = null;
@@ -156,10 +155,17 @@ export function usePlayersNotices({
     }).then((done) => {
       if (!done) return;
       show({
-        text: 'Put away under Notices',
+        text: 'told' in notice ? 'Kept in the Quest sheet' : 'Put away',
         onUndo: () => void tap(key, false, async () => whyNotUndone(await undoAnswered((on) => undoLatest(registry, db, user, campaignId, putNoticeAway.name, on), row))),
       });
     });
+  };
+  const putAway = (notice: PlayersNotice) => {
+    if (!blocked('putNoticeAway')) send(notice);
+  };
+  // The GM reads a player's notice and leaves it to the player.
+  const readIt = (notice: PlayersNotice) => {
+    if (!inView) send(notice);
   };
 
   const archive = ({ send }: QuestCard) => {
@@ -182,8 +188,9 @@ export function usePlayersNotices({
 
   return {
     open,
-    closed,
+    marksRead: !!own?.marks,
     putAway,
+    read: readIt,
     quest: {
       ...quest,
       loading: !callsUnread && (calls === null || (sendIds !== '' && !own)),
