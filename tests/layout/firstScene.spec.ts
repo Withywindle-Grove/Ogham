@@ -114,6 +114,13 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
       if (size.width === 1180) {
         const [left, start] = await Promise.all([card.boundingBox(), page.getByRole('button', { name: 'Start session' }).boundingBox()]);
         expect(left!.x + left!.width).toBeLessThanOrEqual(start!.x);
+      } else {
+        // Under the tiles, the first heading has a section heading's 24 px above it (std-13).
+        const [heading, order] = await Promise.all([
+          card.getByRole('heading', { name: 'Where does the campaign start?' }).boundingBox(),
+          page.locator('.scene-page__area[data-area="marching"]').boundingBox(),
+        ]);
+        expect(Math.round(heading!.y - (order!.y + order!.height))).toBe(24);
       }
       await page.evaluate(() => document.fonts.ready);
       expect(await layoutProblems(page)).toEqual([]);
