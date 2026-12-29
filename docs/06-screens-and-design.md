@@ -12,7 +12,9 @@
 
 ### The standard look
 
-One look for each part, on every screen (std-1 to std-33, `design/rulings/design-standard-2026-12-27.md`; the parts as drawn: page 105, prt-1 to prt-12, `design/rulings/shared-parts-2026-12-27.md` and `design/rulings/shared-parts-2026-12-28.md`). **It wins over any other line of this document that describes an older look** (EB Garamond, Atkinson, square buttons, double or dotted lines, a button at its own width). A row in Components may still describe such a look: that is what the page has today, until its redraw. No page changes without its own approved drawing, except by the shared parts of page 105, which change on every page at once (prt-10). What keeps its own look for now: prt-9. **Ruled, not built** in a row: the app does not have it yet, and the ticket named there builds it.
+**The short form is [design/look.md](design/look.md), one page. Read it first. Where the two differ, that page wins: a new ruling goes there first, marked ◻ until it is built.**
+
+One look for each part, on every screen (std-1 to std-34, `design/rulings/design-standard-2026-12-27.md`; the parts as drawn: page 105, prt-1 to prt-12, `design/rulings/shared-parts-2026-12-27.md` and `design/rulings/shared-parts-2026-12-28.md`). **It wins over any other line of this document that describes an older look** (EB Garamond, Atkinson, square buttons, double or dotted lines, a button at its own width). A row in Components may still describe such a look: that is what the page has today, until its redraw. No page changes without its own approved drawing, except by the shared parts of page 105, which change on every page at once (prt-10). What keeps its own look for now: prt-9. **Ruled, not built** in a row: the app does not have it yet, and the ticket named there builds it.
 
 | Part | The one look | Ruling |
 |---|---|---|
@@ -26,7 +28,7 @@ One look for each part, on every screen (std-1 to std-33, `design/rulings/design
 | Buttons at a pop-up's foot | They fill the row at one height, 56 px: one is full width, two are halves, three are thirds; the main one at the right. The words are bold Bitter, 20 px; where they do not fit, 16 px for the whole foot, then a list at full width, the main one last | std-6, std-12, prt-6 |
 | One clear end button | **Ruled, not built** (#2452 for Roll for weather, #2457 for the rest): a pop-up or a card with one clear end button has it in the main color. A choice between two answers, a list of requests, and Urgent (92-11) stay plain. One main-color button on a screen: while a card on the page has it, Move on, or the GM's main button, is quiet | std-26 |
 | Back, in a pop-up or a full screen | The arrow and the word, 16 px, ink, at the left of the first row | prt-7 |
-| Pop-up's title | Red (`--book-label`), Bitter bold, 24 px. None where it would repeat what was tapped. **Ruled, not built** (#2455): the title of a notice on the Scene is the same, red, 24 px, on a phone too, for the GM and for the players. A place's own name is not such a title and stays black | std-5, std-33 |
+| Pop-up's title | Red (`--book-label`), Bitter bold, 24 px. None where it would repeat what was tapped, unless its ⓘ has no other words to stand after: Notes has the title "Notes" (std-34; **ruled, not built**, #2456). **Ruled, not built** (#2455): the title of a notice on the Scene is the same, red, 24 px, on a phone too, for the GM and for the players. A place's own name is not such a title and stays black | std-5, std-33, std-34 |
 | Pop-up's ✕ | At the top right. Only the first row makes room for it | std-2 |
 | Row of choices | Joined, one pill cut into parts; the picked part has `--selected`, a `--selected-edge` line and bold words. Where they do not fit: two rows for three to five parts (five stand as three and then two), a list for more | std-7, std-12, prt-12 |
 | Row to pick in a pop-up (Give, Where) | A raised white tile; the picked one has the same picked look, with no glow | std-16 |
