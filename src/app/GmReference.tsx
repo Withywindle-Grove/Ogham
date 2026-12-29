@@ -4,27 +4,29 @@
 //   * GmReferenceProvider: put around the GM's campaign screens; without it (a player's) there's no icon at all.
 //   * ReferenceButton: the top row's open-book icon (TopRow places it beside Log).
 //   * GmReference: the screen. A search that never takes focus by itself (A4) and searches every panel of every
-//     pack; a pack switcher only with two or more packs; the panel list (fixed order) and the panel's entries, side
+//     pack; a pack switcher only with two or more packs (PackSwitch); the panel list (fixed order) and the panel's entries, side
 //     by side on a wide screen, one after the other on a phone; it reopens on the panel last used.
 // What fills the panels is src/modules/library/gmReference.ts. Read only: nothing here changes the pack.
 // Wide (tf-10, 2026-11-03): a fixed 220 px list at the left under "From the rules" and "The book's GM pages".
 // The standard look (#2516, approved by Francis 2026-12-29): the packs are the shared row of choices, which stands as a
 // list where its names do not fit one or two rows; the lists and the open panel's entries stand on raised tiles.
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { linkedTables, readTable, rowLeadsTo, tableLookup, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { buildReference, searchReference, type RefEntry, type RefPack, type RefPanel } from '../modules/library/gmReference.ts';
 import { Icon } from '../ui/icons.tsx';
-import { BookFacesScope } from '../ui/Dialog.tsx';
+import { BookFacesScope, Dialog } from '../ui/Dialog.tsx';
 import { ButtonRow } from '../ui/ButtonRow.tsx';
+import { PersonRow, PersonRows } from '../ui/PersonRows.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
 import { LogPanel, useLogUserId } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { TableListItem, TableRows } from './EncounterTables.tsx';
 import { Lines } from './RulesBrowser.tsx';
+import { AskTile } from './StartExpedition.tsx';
 import { LinkedNote } from './LinkedNote.tsx';
 import type { LinkDetails } from './placeLinesAtHand.ts';
 import { linkDetailsOf } from './placeLinesAtHand.ts';
@@ -223,11 +225,7 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
     </div>
   );
 
-  const switcher = many && (
-    <div className="gm-reference__packs">
-      <ButtonRow label="Packs" options={book.map((p) => ({ value: p.packId, label: p.name }))} value={pack.packId} onChange={(id) => go(id, book.find((p) => p.packId === id)!.panels[0]!.id)} />
-    </div>
-  );
+  const switcher = many && <PackSwitch packs={book} picked={pack} onPick={(p) => go(p.packId, p.panels[0]!.id)} />;
 
   // Two quiet headings (tf-10): the panels the app builds, then the pack's own GM pages.
   const panelButton = (p: RefPanel) => (
@@ -353,6 +351,51 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
           {switcher}
           {list}
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Which pack is read (approved 2026-12-29, project files 2516-pack-list): the row of choices while its names fit one row,
+ * else one tile with the open pack, whose tap opens the packs in a pop-up. Both are drawn: the row finds its own shape as
+ * the page's width, its words or the text size change, and GmReference.css shows the one that the shape asks for.
+ */
+function PackSwitch({ packs, picked, onPick }: { packs: RefPack[]; picked: RefPack; onPick: (pack: RefPack) => void }) {
+  const [open, setOpen] = useState(false);
+  const count = `${packs.length} packs`;
+  // Escape closes the list alone: the full screen round it (LogPanel) closes on every Escape it hears.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!open || event.key !== 'Escape') return;
+    event.stopPropagation();
+    setOpen(false);
+  };
+  return (
+    <div className="gm-reference__packs" onKeyDown={onKeyDown}>
+      <div className="gm-reference__pack-row">
+        <ButtonRow label="Packs" options={packs.map((p) => ({ value: p.packId, label: p.name }))} value={picked.packId} onChange={(id) => onPick(packs.find((p) => p.packId === id)!)} />
+      </div>
+      <div className="gm-reference__pack">
+        <AskTile mark={null} said={`Pack: ${picked.name}, ${count}`} name={picked.name} under={count} onOpen={() => setOpen(true)} />
+      </div>
+      {open && (
+        <Dialog label="Packs" onClose={() => setOpen(false)}>
+          <div className="gm-reference__pick">
+            <PersonRows label="Packs">
+              {packs.map((p) => (
+                <PersonRow
+                  key={p.packId}
+                  name={p.name}
+                  checked={p.packId === picked.packId}
+                  onPick={() => {
+                    setOpen(false);
+                    onPick(p);
+                  }}
+                />
+              ))}
+            </PersonRows>
+          </div>
+        </Dialog>
       )}
     </div>
   );
