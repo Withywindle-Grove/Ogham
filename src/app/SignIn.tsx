@@ -97,7 +97,7 @@ function SignInSteps({ db }: { db: Db }) {
     // On success the session watcher switches screens; nothing more to do here. A code from the link stays filled in
     // when it fails (P1), so the error is read beside it; a typed one is cleared for the next try.
     if (!result.ok) {
-      setError(fromLink && candidate === fromLink.code ? `${result.message} The code from your email is still below: check it, or send a new one.` : result.message);
+      setError(result.message);
       if (!(fromLink && candidate === fromLink.code)) setCode('');
     }
   }

@@ -133,8 +133,3 @@
   min-height: var(--tap-hp);
   padding-inline: var(--space-2);
 }
-
-/* "Back to your campaigns": its words start where the lines above it do. */
-.auth--book > .button-quiet {
-  margin-inline-start: calc(-1 * var(--space-2));
-}
