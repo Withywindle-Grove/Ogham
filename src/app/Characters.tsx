@@ -756,7 +756,7 @@ function CreateCharacterSteps({
       const key = def.key.toLowerCase();
       if (key === 'alignment') guidedHelp[def.key] = { about: alignmentAbout(setting.rulesSets) };
       if (key === 'literacy') guidedHelp[def.key] = { about: literacyAbout(setting.rulesSets) };
-      if (key === 'languages') guidedHelp[def.key] = { hint: extraLanguagesHint(guidedFills) ?? 'Your race and class languages are filled in; your scores add none.' };
+      if (key === 'languages') guidedHelp[def.key] = { hint: extraLanguagesHint(guidedFills) ?? `Your ${guideTitle(setting.rulesSets, 'race', STEP_TITLES.race).toLowerCase()} and ${guideTitle(setting.rulesSets, 'class', STEP_TITLES.class).toLowerCase()} languages are filled in; your scores add none.` };
     }
   }
   // The fields the sheet layout leaves to play (`atCreation: false`, ct3-3 ruled B 2026-11-03): no step asks them.
@@ -1972,7 +1972,9 @@ function CreateCharacterSteps({
     setSpellPicks(NO_PICKS);
     // A class change clears the expertise points (redo.ts); a changed kindred alone keeps them.
     setStepPicks((was) => ({ weaponSkills: [], ...(!done.value.classChanged && was.expertise ? { expertise: was.expertise } : {}) }));
-    const what = c.classRef !== choice.klass.packEntryId ? (c.raceRef !== (choice.race?.packEntryId ?? null) ? 'Race and class' : 'Class') : 'Race';
+    const raceWord = guideTitle(setting.rulesSets, 'race', STEP_TITLES.race);
+    const classWord = guideTitle(setting.rulesSets, 'class', STEP_TITLES.class);
+    const what = c.classRef !== choice.klass.packEntryId ? (c.raceRef !== (choice.race?.packEntryId ?? null) ? `${raceWord} and ${classWord.toLowerCase()}` : classWord) : raceWord;
     toast({
       text: `${what} changed: ${done.value.classChanged ? CLASS_CLEARED_WORDS : CLEARED_WORDS}.`,
       onUndo: () => {
@@ -3342,7 +3344,7 @@ function CharacterReview({
       {editing && (
         <Dialog label={stepTitle(editing)} onClose={() => setEditing(null)}>
           {editing === 'who' && (
-            <p className="auth__meta">{made.kinds.length > 0 ? `${made.kinds.join(', ')}. ` : ''}Ask your GM to change the race or class.</p>
+            <p className="auth__meta">{made.kinds.length > 0 ? `${made.kinds.join(', ')}. ` : ''}Ask your GM to change the {guideTitle(setting?.rulesSets ?? [], 'race', STEP_TITLES.race).toLowerCase()} or {guideTitle(setting?.rulesSets ?? [], 'class', STEP_TITLES.class).toLowerCase()}.</p>
           )}
           <CharacterFields
             only={editing === 'who' || editing === 'hp' || editing === 'details' || editing === 'story' ? editing : undefined}

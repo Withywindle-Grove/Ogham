@@ -101,7 +101,7 @@ describe('creation lists kindreds and classes alphabetically (cs-38)', () => {
   it('the Kindred step lists every kindred alphabetically across both packs; the two called Bog folk sit together, the pack higher in the stack first', async () => {
     twoPackWorld();
     await toKindred();
-    const group = screen.getByRole('group', { name: 'Races' });
+    const group = screen.getByRole('group', { name: 'Kindred' });
     const rows = [...openRows(group), ...foldedRows(group)];
     expect(namesOf(rows)).toEqual(['Ash kin', 'Bog folk', 'Bog folk', 'Stone kin']);
     // Between the two Bog folk, the stack order: Fen sample is above Reed sample.

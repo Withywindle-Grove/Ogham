@@ -313,6 +313,44 @@ describe('Race and Class (cr-5, cr-7, cr-10)', () => {
     expect(screen.getByRole('checkbox', { name: 'Pick Bog folk' }).getAttribute('aria-checked')).toBe('false');
   });
 
+  // Purpose (#2397, crs-13; frame 106-S2): a pack that calls the step "Kindred" reads "kindred" in the foot's line and in
+  // Next's pop-up, and the word "race" stands nowhere on the page; the sign comes with the tap on Next, and a step left
+  // and opened again is plain.
+  it('with nothing picked the foot names the kindred, never the race; the warning sign comes only with a tap on Next', async () => {
+    fenWorld({ method: false });
+    const user = openApp();
+    await toRace(user);
+    const status = () => screen.getByRole('status', { name: 'Step status' });
+    const signed = () => status().querySelector('.warning-sign') !== null || status().classList.contains('creation-step__hint--stop');
+    const noRace = () => {
+      expect(document.body.textContent).not.toMatch(/\braces?\b/i);
+      for (const el of document.querySelectorAll('[aria-label]')) expect(el.getAttribute('aria-label')).not.toMatch(/\braces?\b/i);
+    };
+    expect(status().textContent).toBe('Pick a kindred first.');
+    expect(signed()).toBe(false);
+    noRace();
+    await next(user);
+    expect(await tipSays('Pick a kindred first.')).toBeTruthy();
+    expect(heading()).toBe('Kindred');
+    expect(status().textContent).toContain('Pick a kindred first.');
+    expect(signed()).toBe(true);
+    noRace();
+    await closeTip(user);
+    // Back to Scores and on again: nothing was tapped on this visit, so no sign.
+    await user.click(screen.getByRole('button', { name: 'Back to the step before' }));
+    await next(user);
+    expect(heading()).toBe('Kindred');
+    expect(signed()).toBe(false);
+    // The Class step does the same, with its own word.
+    await pick(user, 'Bog folk');
+    expect(heading()).toBe('Class');
+    expect(status().textContent).toBe('Pick a class first.');
+    expect(signed()).toBe(false);
+    await next(user);
+    expect(await tipSays('Pick a class first.')).toBeTruthy();
+    expect(signed()).toBe(true);
+  });
+
   // Moved here from the older pick list's test (M5b step 0; m5b-0c sweep): the rows on the shell keep the rule.
   it('a row shows only the pack\'s blurb, or the older summary, and never a sentence from the notes', async () => {
     fenWorld({ method: false });

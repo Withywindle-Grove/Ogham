@@ -240,6 +240,9 @@ export function GuidedCreation({
   // Every refusal here is said from the tapped button, until the next tap (page 92 part 2, 92-8); the toasts left are
   // the changes that leave the view (92-9).
   const { tip, refuse } = useRefusal();
+  // The Kindred and Class steps' names, in the pack's words.
+  const raceTitle = stepTitle(setting.rulesSets, 'race', STEP_TITLES.race);
+  const classTitle = stepTitle(setting.rulesSets, 'class', STEP_TITLES.class);
   /** A step with the pop-up from the button beside it. */
   const withTip = (step: ReactNode) => (
     <>
@@ -274,7 +277,13 @@ export function GuidedCreation({
   // the walk lands on its step, which says so.
   const [restored] = useState(() => (!resume && kept ? restoreKept(kept, picks, races, classes, setting.rulesSets, !!adjust) : null));
   // Back from "Who are they?" lands on the adjustments, or on the class when the setting has no trade as data.
-  const [stepAsked, setStep] = useState<Step>(restored ? restored.step : resume ? resumedStep(resume, setting, !!adjust, alignmentNames) : picks.length > 1 ? 'method' : 'scores');
+  const [stepAsked, setStepAsked] = useState<Step>(restored ? restored.step : resume ? resumedStep(resume, setting, !!adjust, alignmentNames) : picks.length > 1 ? 'method' : 'scores');
+  // Next was tapped on this step with nothing picked: only then the foot's line has its warning sign (crs-13).
+  const [nextRefused, setNextRefused] = useState(false);
+  const setStep = (to: Step) => {
+    setNextRefused(false);
+    setStepAsked(to);
+  };
   const [method, setMethod] = useState<CreationMethod | null>(restored ? restored.method : ((resume && picks.find((m) => m.id === resume.choice.method)) ?? (picks.length === 1 ? picks[0]! : null)));
   // The tiles start at the dice average (cr-9); a resumed character shows what was typed.
   const [typed, setTyped] = useState<Record<string, string>>(() =>
@@ -494,6 +503,12 @@ export function GuidedCreation({
   /** "Bog folk picked · Undo" (ct-1): the toast after a Pick moved on; its Undo returns to the step with the pick undone. */
   const pickedToast = (name: string, special: boolean, undo: () => void) => toast({ text: `${name} picked${special ? ': needs the GM’s special approval' : ''}`, onUndo: undo });
 
+  /** Next with no kindred or class picked: why, beside the button, and the sign on the foot's line. */
+  const refuseNext = (why: string) => {
+    setNextRefused(true);
+    refuse(why);
+  };
+
   // Method (cr-8): only with a player-chosen path; the hint says how many steps the pick gives; no Decide later.
   if (step === 'method') {
     const stepsWith = (m: CreationMethod) => {
@@ -705,7 +720,7 @@ export function GuidedCreation({
     const guide = guideOf('race');
     const fits = new Map<string, Fit>(races.map((r) => [r.packEntryId, requirementFit(r, rolled, fullName)]));
     const pickedFit = race ? { fit: fits.get(race.packEntryId)! } : null;
-    const problem = raceMode === 'optional' && !race && usual ? null : pickProblem('race', pickedFit, false);
+    const problem = raceMode === 'optional' && !race && usual ? null : pickProblem(raceTitle, pickedFit, false);
     // Pick → Next (ct-1): a pick moves to the class at once with "<name> picked · Undo"; Picked ✓ tapped unpicks and stays.
     const pickRace = (r: ResolvedEntry) => {
       setOpened(null);
@@ -731,7 +746,7 @@ export function GuidedCreation({
         meta={sourceOf(chipEntry)}
         lead={blurbOf(chipEntry.data)}
         description={descriptionOf(chipEntry.data)}
-        headings={classHeadings(chipEntry, openEntry, withRace(rolled, openEntry, limits), setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists)}
+        headings={classHeadings(chipEntry, openEntry, withRace(rolled, openEntry, limits), setting.rulesSets, fullName, races, raceTitle, spellLists)}
         extra={levelTableOf(chipEntry)}
         spread={spreadOf(chipEntry)}
         onClose={() => setChipClass(null)}
@@ -778,7 +793,7 @@ export function GuidedCreation({
     return withTip(
       <CreationStep
         onLeave={leaveHere}
-        title={stepTitle(setting.rulesSets, 'race', STEP_TITLES.race)}
+        title={raceTitle}
         counter={counter}
         why={guide.why}
         help={guide.help}
@@ -788,15 +803,15 @@ export function GuidedCreation({
         panel={wide ? panel : undefined}
         decideLater={raceMode === 'optional' && usual ? { label: `Use ${usual.name}`, onPick: () => { setRace(usual); setStep('class'); } } : undefined}
         hint={race ? `${race.name} picked${pickedFit?.fit.problem ? ': needs the GM’s special approval' : ''}` : (problem ?? `Pick one, or use ${usual?.name ?? 'the default'}`)}
-        stop={!race && !!problem}
+        stop={!race && !!problem && nextRefused}
         onNext={() => {
-          if (problem) return refuse(problem);
+          if (problem) return refuseNext(problem);
           if (!race && usual) setRace(usual);
           setStep('class');
         }}
       >
         {notice?.step === 'race' && !race && <Note tone="info">{notice.text}</Note>}
-        <div className="pick-rows" role="group" aria-label="Races">
+        <div className="pick-rows" role="group" aria-label={raceTitle}>
           {openRaces.map(raceRow)}
           <ApprovalFold key="race-approval" count={gmRaces.length} more={openRaces.length > 0} holdsPick={!!race && gmRaces.includes(race)}>
             {gmRaces.map(raceRow)}
@@ -824,7 +839,7 @@ export function GuidedCreation({
     const gmClasses = [...alphabetical(open.filter((c) => !freeClasses.includes(c)), packOrder), ...alphabetical(closed, packOrder)];
     // A closed class is picked only by asking the GM (final drafts C, ⚑3): once picked it's flagged, not blocked.
     const pickedFit = klass ? { fit: { ...fitOf(klass), blocked: null } } : null;
-    const problem = pickProblem('class', pickedFit, false);
+    const problem = pickProblem(classTitle, pickedFit, false);
     // Pick → Next (ct-1): a pick moves on at once (Adjust scores, else Who they are) with "<name> picked, Undo".
     // `asked`: Ask the GM to allow it on a closed class's entry: taken all the same, flagged for the GM's approval.
     const pickClass = (c: ResolvedEntry, asked = false) => {
@@ -868,7 +883,7 @@ export function GuidedCreation({
     };
     // With no row there is no entry to open (fxb-1).
     // One reading of a class's headings for its row and its pop-up, so the two never disagree (the row's ⓘ, cef-9).
-    const headingsOf = (c: ResolvedEntry) => classHeadings(c, race, afterRace, setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists);
+    const headingsOf = (c: ResolvedEntry) => classHeadings(c, race, afterRace, setting.rulesSets, fullName, races, raceTitle, spellLists);
     const openEntry = classes.find((c) => c.packEntryId === opened && !hiddenHere(c)) ?? null;
     const openPicked = !!openEntry && klass?.packEntryId === openEntry.packEntryId;
     // Closed and not yet asked for: the sign and why, the rule in words, and Ask the GM to allow it (final drafts C).
@@ -925,7 +940,7 @@ export function GuidedCreation({
     return withTip(
       <CreationStep
         onLeave={leaveHere}
-        title={stepTitle(setting.rulesSets, 'class', STEP_TITLES.class)}
+        title={classTitle}
         counter={counter}
         why={guide.why}
         help={guide.help}
@@ -936,9 +951,9 @@ export function GuidedCreation({
         strip={<ScoresStrip lead={race?.name} scores={stripScores(raceAsPlayed(race, klass))} />}
         panel={wide ? panel : undefined}
         hint={klass ? `${klass.name} picked${pickedFit?.fit.problem ? ': needs the GM’s special approval' : ''}` : (problem ?? '')}
-        stop={!klass && !!problem}
+        stop={!klass && !!problem && nextRefused}
         onNext={() => {
-          if (problem) return refuse(problem);
+          if (problem) return refuseNext(problem);
           if (!klass) return;
           if (reopensKindred(klass)) return reopenKindred(klass);
           if (patronStepShown(setting, klass.packEntryId, alignmentNames)) setStep('patron');
@@ -1098,7 +1113,7 @@ export function GuidedCreation({
           <PatronFirstDialog
             className={klass.name}
             said={words.said}
-            classStep={stepTitle(setting.rulesSets, 'class', STEP_TITLES.class)}
+            classStep={classTitle}
             onBack={() => {
               setPatronAsk(false);
               setStep('class');

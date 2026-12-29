@@ -1,4 +1,4 @@
-// A creation step in the standard look (#2396; page 106, frames 106-1, 106-S1 and 106-S3, approved 2026-12-28), in a
+// A creation step in the standard look (#2396, #2397; page 106, frames 106-1 and 106-S1 to 106-S3, approved 2026-12-28), in a
 // real browser on the creation world (?as=new&creation=full). What it checks, in plain words:
 //   * the eight steps with rows to pick stand in two columns on a tablet, one while an entry is open beside them, and one
 //     on a phone; a group's heading takes the whole width;
@@ -6,6 +6,7 @@
 //   * Back is the arrow and the word, at least 44 px each way; "Step N" stands at the right end of the scores line and
 //     Help me choose at the right end of the step's own line on a tablet, both at the left on a phone;
 //   * a group's name is the shared section heading, a field's name the shared small name, Other a raised tile;
+//   * with nothing picked the foot's line names the step's own word, plain until Next is tapped, then with the sign;
 //   * at each width, light and dark, and with long names and Larger text: no control under 44 px, no word cut.
 // It saves pictures in test-results/layout-screens. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -232,6 +233,50 @@ for (const size of SIZES) {
       await page.getByRole('checkbox', { name: 'Pick Heron' }).click();
     });
     expect(done).toBe(true);
+  });
+}
+
+// Purpose (106-S2, crs-13): Next before a pick. The foot's line says "kindred", in the ordinary look; a tap on Next puts
+// the sign and the warning colour on it and opens the pop-up in the same words; nothing else on the page moves.
+for (const { width, height, scheme, textSize } of [
+  { width: 1180, height: 820, scheme: 'light', textSize: 'default' },
+  { width: 1180, height: 820, scheme: 'dark', textSize: 'default' },
+  { width: 375, height: 812, scheme: 'light', textSize: 'default' },
+  { width: 375, height: 812, scheme: 'dark', textSize: 'default' },
+  { width: 375, height: 812, scheme: 'light', textSize: 'larger' },
+] as const) {
+  test(`Next before a pick at ${width} (${scheme}, ${textSize} text)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, textSize === 'larger' ? { theme: scheme, textSize } : { theme: scheme });
+    await pick(page, 'Kindred, then calling').click();
+    await tap(page, 'Next');
+    await tap(page, 'Next');
+    await expect(h1(page)).toHaveText('Kindred');
+    const line = page.getByRole('status', { name: 'Step status' });
+    const color = () => line.evaluate((el) => getComputedStyle(el.querySelector('.warning-line') ?? el).color);
+    const name = `106-S2-${width}-${scheme}${textSize === 'larger' ? '-larger' : ''}`;
+    await expect(line).toHaveText('Pick a kindred first.');
+    await expect(line.locator('.warning-sign')).toHaveCount(0);
+    // Where Next stands on the page, whatever is scrolled.
+    const nextAt = () => page.getByRole('button', { name: 'Next', exact: true }).evaluate((el) => ({ y: el.getBoundingClientRect().top + window.scrollY, height: el.getBoundingClientRect().height }));
+    const [plain, next] = [await color(), await nextAt()];
+    await checked(page, `${name}-before`);
+    await tap(page, 'Next');
+    const tip = page.locator('body > .button-tip');
+    await expect(tip.getByRole('status')).toHaveText('Pick a kindred first.');
+    await expect(line).toContainText('Pick a kindred first.');
+    await expect(line.locator('.warning-sign')).toBeVisible();
+    expect(await color()).not.toBe(plain);
+    const after = await nextAt();
+    expect(Math.abs(after.y - next.y)).toBeLessThan(0.5);
+    expect(after.height).toBe(next.height);
+    expect(await layoutProblems(page)).toEqual([]);
+    await page.screenshot({ path: `test-results/layout-screens/${name}-after.png` });
+    // The next tap closes the pop-up (on a phone it stands over the line); the sign stays on the line.
+    await page.keyboard.press('Escape');
+    await expect(tip).toHaveCount(0);
+    await expect(line.locator('.warning-sign')).toBeVisible();
+    await checked(page, `${name}-closed`);
   });
 }
 

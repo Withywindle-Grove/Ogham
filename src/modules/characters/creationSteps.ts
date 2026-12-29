@@ -7,6 +7,7 @@ import { raceClassLimit } from '../library/classLimits.ts';
 import { idsOfEntry } from '../library/stack.ts';
 import { classLevelCap, methodHides, raceAsPlayed, replacesKindredTraits, type CreationEntry, type CreationMethod } from './creation.ts';
 import { abilitiesByKind, languageNamer, type AdjustmentRule, type ScoresRule } from './creationRules.ts';
+import { aOrAn } from './patrons.ts';
 import { columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
 import { possessive, withThe } from '../../core/nameWords.ts';
 import { percent } from '../library/percent.ts';
@@ -289,11 +290,13 @@ export function closedClassNote(klass: CreationEntry, picked: CreationEntry | nu
 
 /**
  * What Next says on a pick step (cr-2): nothing picked; null when it's ready. A pick whose requirement isn't met is
- * ready too (ruled 2026-11-02): it carries the special-approval note and is flagged for the GM.
+ * ready too (ruled 2026-11-02): it carries the special-approval note and is flagged for the GM. `title` is the step's
+ * own title, the pack's word for it ("Kindred" says "Pick a kindred first."; crs-13).
  */
-export function pickProblem(what: string, picked: { fit: Fit } | null, later: boolean): string | null {
+export function pickProblem(title: string, picked: { fit: Fit } | null, later: boolean): string | null {
   // cs-27, cs-50: one sentence ("Pick a class first.").
-  if (!picked) return later ? `Pick a ${what}, or Decide later` : `Pick a ${what} first.`;
+  const what = aOrAn(title.toLowerCase());
+  if (!picked) return later ? `Pick ${what}, or Decide later` : `Pick ${what} first.`;
   // A hard limit (cs-3) is never ready: Next says why.
   return picked.fit.blocked ?? null;
 }

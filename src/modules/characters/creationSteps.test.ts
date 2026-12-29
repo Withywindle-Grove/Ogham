@@ -252,9 +252,12 @@ describe('fit lines (cr-10), continued', () => {
     expect(fit.parts.some((p) => p.strong && p.text === '8')).toBe(true);
   });
 
-  it('Next on a pick step: nothing picked (with or without Decide later); an unmet pick goes on, flagged (ruled 2026-11-02)', () => {
-    expect(pickProblem('race', null, true)).toBe('Pick a race, or Decide later');
-    expect(pickProblem('class', null, false)).toBe('Pick a class first.');
+  // Purpose (crs-13): the line names the step by its own title, the pack's word, with the right article.
+  it('Next on a pick step: nothing picked (with or without Decide later), in the step’s own word; an unmet pick goes on, flagged (ruled 2026-11-02)', () => {
+    expect(pickProblem('Race', null, true)).toBe('Pick a race, or Decide later');
+    expect(pickProblem('Class', null, false)).toBe('Pick a class first.');
+    expect(pickProblem('Kindred', null, false)).toBe('Pick a kindred first.');
+    expect(pickProblem('Ancestry', null, false)).toBe('Pick an ancestry first.');
     expect(pickProblem('race', { fit: requirementFit(stoneKin, { GRT: 8 }, label) }, false)).toBeNull();
     expect(specialApprovalOf('race', stoneKin, requirementFit(stoneKin, { GRT: 8 }, label))).toEqual({ step: 'race', entryId: 'stone-kin', name: 'Stone kin', requirement: 'Stone kin needs GRT 9, you have 8' });
     expect(specialApprovalOf('race', bogFolk, requirementFit(bogFolk, { NIM: 9 }, label))).toBeNull();

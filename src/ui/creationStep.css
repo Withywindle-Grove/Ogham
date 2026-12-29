@@ -268,6 +268,11 @@ body:has(.creation-step__bar--app) .top-row {
   font-weight: 700;
 }
 
+/* The sign comes with the tap on Next (106-S2): the line keeps its height, so Next does not move under the finger. */
+.creation-step__hint--stop .warning-line {
+  vertical-align: top;
+}
+
 /* Back beside Next (ct3-5): the pair at the end of the foot, Next last, both one height. */
 .creation-step__actions {
   display: flex;
