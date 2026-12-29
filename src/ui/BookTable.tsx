@@ -59,7 +59,7 @@ export function BookTable({
     // reading it as a table (#2477).
     <div className={stack ? 'book-table__box book-table__box--stack' : 'book-table__box'} role="region" aria-label={title} tabIndex={0}>
       <table role="table" className={tableClass}>
-        <caption className={bar ? undefined : 'visually-hidden'}>
+        <caption role="caption" className={bar ? undefined : 'visually-hidden'}>
           <WithInfo info={titleInfo}>{title}</WithInfo>
         </caption>
         {/* A table a pack gives no heads has no head row. */}

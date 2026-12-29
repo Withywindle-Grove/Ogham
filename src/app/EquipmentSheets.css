@@ -44,7 +44,7 @@
   border: 0;
   border-radius: var(--radius);
   background: none;
-  color: var(--book-label);
+  color: var(--ink);
   font: inherit;
   font-size: var(--text-16);
   text-align: start;
