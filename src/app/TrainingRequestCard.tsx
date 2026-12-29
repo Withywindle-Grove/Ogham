@@ -130,13 +130,14 @@ export function TrainingRequestCard({
         <span className="training__mentor-name">{trainingTitle(who, asked)}</span>
         {asked && <span className="training__sub">{trainingLine(who, asked, coins)}</span>}
       </span>
+      {/* Both plain: a list of requests has no main button (docs/06, The standard look; #2461). */}
       {/* One button group, icon left of each word (la-4, 09 la-1130-icon-left; page 75's redraw, 75-D4; #1330). */}
       <ButtonGroup className="training__answers">
         <button type="button" className="button-secondary" aria-busy={busy} onClick={(event) => void answer(false, event.currentTarget)}>
           <Icon name="cancel" size={20} />
           Not yet
         </button>
-        <button type="button" className="button-primary" aria-busy={busy} onClick={(event) => void answer(true, event.currentTarget)}>
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={(event) => void answer(true, event.currentTarget)}>
           <Icon name="check-mark" size={20} />
           Allow
         </button>

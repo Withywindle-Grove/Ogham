@@ -22,7 +22,7 @@ for (const size of [
       await page.goto('/layout.html?as=gm&gmWaiting=1&spelllist=1');
       await page.getByRole('button', { name: /The Fen Reckoning/ }).click();
       await openTab(page, 'Players');
-      const card = page.locator('.gm__approval', { hasText: 'New character waiting: Tam' });
+      const card = page.getByRole('group', { name: 'New character waiting: Tam' });
       await expect(card).toBeVisible();
 
       const first = card.locator('.review__section').first();
