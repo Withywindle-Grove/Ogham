@@ -1,0 +1,1 @@
+- 2026-12-29 — [testing] [expedition] The list of members in the Scene read comes by user id (`private.scene_part_members`, #2469) — technical (Claude): the list had no order, so two members could change places and the #2310 database test failed now and then. Who may read what is the same.
