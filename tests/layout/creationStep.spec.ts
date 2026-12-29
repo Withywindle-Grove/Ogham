@@ -270,6 +270,20 @@ for (const { width, height, scheme, textSize } of [
     const after = await nextAt();
     expect(Math.abs(after.y - next.y)).toBeLessThan(0.5);
     expect(after.height).toBe(next.height);
+    // On a phone the pop-up stands over the line: it covers the sign whole, its own round corners counted.
+    if (width === 375) {
+      const uncovered = await page.evaluate(() => {
+        const over = document.querySelector('body > .button-tip')!;
+        const tipBox = over.getBoundingClientRect();
+        const radius = parseFloat(getComputedStyle(over).borderBottomLeftRadius);
+        return [...document.querySelectorAll('.creation-step__hint .warning-sign *')].flatMap((part) => {
+          const r = part.getBoundingClientRect();
+          const [dx, dy] = [Math.max(0, tipBox.left + radius - r.left), Math.max(0, r.bottom - (tipBox.bottom - radius))];
+          return r.top >= tipBox.top && r.bottom <= tipBox.bottom && Math.hypot(dx, dy) <= radius ? [] : [`${part.tagName} ${dx} ${dy}`];
+        });
+      });
+      expect(uncovered).toEqual([]);
+    }
     expect(await layoutProblems(page)).toEqual([]);
     await page.screenshot({ path: `test-results/layout-screens/${name}-after.png` });
     // The next tap closes the pop-up (on a phone it stands over the line); the sign stays on the line.
