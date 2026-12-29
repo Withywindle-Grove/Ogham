@@ -79,6 +79,21 @@ const STATES: State[] = [
     },
   },
   { name: 'requests', main: /^Approve$/, open: (page) => players(page, '&viewScene=1', /The Drowned Marches/) },
+  { name: 'sheet-change', main: /^Approve$/, open: (page) => players(page, '&g1133c=sheetChange', /The Drowned Marches/) },
+  {
+    // An archived character's row; its two buttons stay on one line on a phone.
+    name: 'archived',
+    main: /^Approve$/,
+    open: async (page) => {
+      await players(page, '', /The Drowned Marches/);
+      await page.getByRole('button', { name: /^More for Wren/ }).click();
+      await page.getByRole('button', { name: /^Remove/ }).click();
+      await page.getByRole('group', { name: /^Remove Wren/ }).getByRole('button', { name: 'Remove' }).click();
+      const erase = page.getByRole('button', { name: /^Delete .*permanently|^Delete permanently/ });
+      await expect(erase).toBeVisible();
+      expect((await erase.boundingBox())!.height).toBeLessThanOrEqual(48);
+    },
+  },
   {
     // A party with a long name, the form of a new one, and the empty party's Delete.
     name: 'parties',

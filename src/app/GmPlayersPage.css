@@ -209,31 +209,41 @@
   cursor: pointer;
 }
 
-/* What players ask for, over the page (WaitingForYou.tsx): the same raised tile, no box in it, thin lines between. */
+/* What players ask for (WaitingForYou.tsx): a heading over one raised tile, no box in it, thin lines between. */
 .gm-players > .waiting-card {
-  padding: var(--space-3) var(--space-5) var(--space-2);
+  gap: 0;
 }
 
-.gm-players > .waiting-card .waiting-card__title {
-  color: var(--book-label);
+.gm-players .waiting-card__head {
+  min-height: 0;
 }
 
-.gm-players > .waiting-card > :is(.waiting-open, .waiting-row) {
+.gm-players .waiting-card__tile {
+  padding: var(--space-1) var(--space-5);
+}
+
+.gm-players .waiting-card__tile > :is(.waiting-open, .waiting-row) {
   padding-inline: 0;
   border: 0;
   border-radius: 0;
   background: none;
 }
 
-.gm-players > .waiting-card > :is(.waiting-open, .waiting-row) + :is(.waiting-open, .waiting-row) {
+.gm-players .waiting-card__tile > :is(.waiting-open, .waiting-row) + :is(.waiting-open, .waiting-row) {
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
-.gm-players > .waiting-card .request {
+.gm-players .waiting-card__tile .request {
   gap: var(--space-3);
+  margin-block-start: 0;
   padding: 0;
   border: 0;
   background: none;
+}
+
+.gm-players .waiting-card__tile .field__input {
+  border-color: var(--control);
+  border-radius: var(--radius-card);
 }
 
 @media (max-width: 699px) {
@@ -249,8 +259,9 @@
     padding: var(--space-4);
   }
 
-  .gm-players > .waiting-card {
-    padding-inline: var(--space-4);
+  /* 12 px, so that a buy request's price and toggle keep one line in Larger text (askCard.spec.ts). */
+  .gm-players .waiting-card__tile {
+    padding-inline: var(--space-3);
   }
 
   .gm-players__line .gm__row-main {
@@ -268,6 +279,11 @@
     flex: 1;
     align-self: stretch;
     padding-inline: var(--space-2);
+  }
+
+  /* "Delete permanently" beside Restore: each by its words, on one line. */
+  .gm-players__line > .gm-players__uneven > .button-secondary {
+    flex: 1 1 auto;
   }
 
   .gm-players__inventory {

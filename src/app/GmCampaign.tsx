@@ -915,7 +915,7 @@ export function GmCampaign({
                           {player.name}, level {character.level}
                         </span>
                       </span>
-                      <span className="gm__actions">
+                      <span className="gm__actions gm-players__uneven">
                         <RestoreButton db={db} user={user} character={character} onDone={done} />
                         <RemoveCharacter db={db} user={user} character={character} campaignName={campaign.name} onDone={done} />
                       </span>

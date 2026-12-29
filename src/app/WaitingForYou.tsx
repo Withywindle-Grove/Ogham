@@ -53,6 +53,7 @@ import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { isSetIconName } from '../ui/iconSet.ts';
 import { StackedButton } from '../ui/parts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition/waitingModel.ts';
 import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingFeed, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
@@ -100,7 +101,7 @@ export interface WaitingForYouProps {
    * goes, and never a waiting encounter card hidden behind a slow read (the #785 reviews).
    */
   quiet?: boolean;
-  /** One raised tile with thin lines between what waits (the Players page, #2461). */
+  /** A section heading over one raised tile, thin lines between what waits (the Players page, #2461). */
   raised?: boolean;
 }
 
@@ -466,12 +467,8 @@ export function WaitingPanel({ quiet = false, loading = false, raised = false }:
   const at = (id: string) => items.findIndex((i) => i.id === id);
   const nextHeld = (ids: string[]) => ids.find((id) => at(id) > (view.openId ? at(view.openId) : -1)) ?? ids[0]!;
   const hidden = quiet && view.empty;
-  return (
-    <section className={raised ? 'waiting-card tile-surface' : 'waiting-card waiting-card--boxed'} aria-label="Waiting for you" hidden={hidden}>
-      <div className="waiting-card__head">
-        <h2 className="waiting-card__title">Waiting for you</h2>
-        {view.count && <span className="waiting-card__count">{`${view.count.open} of ${view.count.total}`}</span>}
-      </div>
+  const rows = (
+    <>
       {view.empty && !loading && <p className="waiting-card__none">Nothing waits.</p>}
       {view.entries.map((entry) =>
         'card' in entry ? (
@@ -498,6 +495,15 @@ export function WaitingPanel({ quiet = false, loading = false, raised = false }:
           Opening…
         </p>
       )}
+    </>
+  );
+  return (
+    <section className={raised ? 'waiting-card waiting-card--raised' : 'waiting-card'} aria-label="Waiting for you" hidden={hidden}>
+      <div className="waiting-card__head">
+        {raised ? <SectionHeading level={2}>Waiting for you</SectionHeading> : <h2 className="waiting-card__title">Waiting for you</h2>}
+        {view.count && <span className="waiting-card__count">{`${view.count.open} of ${view.count.total}`}</span>}
+      </div>
+      {raised ? <div className="waiting-card__tile tile-surface">{rows}</div> : rows}
     </section>
   );
 }

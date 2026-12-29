@@ -55,8 +55,10 @@ export function SheetChangeCard({ db, user, waiting, onAnswered }: { db: Db; use
 
   return (
     <div className="gm__approval tile-surface" role="group" aria-label={`Sheet change waiting: ${character}, ${changeWords(change)}`}>
-      <p className="gm__row-name">{`${character} asks: ${changeWords(change)}`}</p>
-      <p className="gm__meta">{`From ${player}, sent ${whenWords(change.createdAt)}`}</p>
+      <div>
+        <p className="gm__row-name">{`${character} asks: ${changeWords(change)}`}</p>
+        <p className="gm__meta">{`From ${player}, sent ${whenWords(change.createdAt)}`}</p>
+      </div>
       {refusing ? (
         <form className="gm__approval-form" onSubmit={(event) => void refuse(event)} noValidate>
           <div className="field">
