@@ -1687,7 +1687,7 @@ world.tables.piece_shows.push(showIn('piece-hall-description', '2026-10-31T12:01
 // The wilderness (M5b gate, plan m5b-5 build order 2): two day-by-day treks on the invented fixture pack's Fen trek
 // (scripts/fixtures/m5b-creation.fixture.json), Sam playing a long-named character with the GM's Moss beside him.
 //   The Long Fen Road: day 1 under way in the sedge, 5 of 12 leagues spent, the weather in; the GM has marked the
-//     party lost and a Prowlers hit waits as an Encounter waiting card; one place shown (What we know).
+//     party lost and a Prowlers hit waits as an Encounter waiting card; one place shown.
 //   The Reed Camp: the first evening, camp made with the reed fire lit, Reed has eaten, the watches set.
 const fenPack = JSON.parse(fenFixture) as Record<string, Record<string, unknown>[]>;
 world.tables.packs.push({ id: 'pack-fen-trek', owner_user_id: gm, campaign_id: null, name: 'Fen sample', version: '0.1', kind: 'setting', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-03T12:00:00Z', extra_meta: { shortName: 'Fen sample' } });
@@ -1722,8 +1722,8 @@ world.tables.check_results.push({
 });
 world.tables.waiting_encounters.push({ id: 'waiting-road', campaign_id: road.id, expedition_id: road.expedition, check_result_id: 'check-road-prowl', watch: null, state: 'waiting', started_at: null, dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: '2026-11-03T10:00:00Z' });
 world.tables.places.push({ id: 'place-heron-rise', campaign_id: road.id, name: 'Heron Rise', description: '', terrain_id: 'sedge', image_asset_id: null, version: 1, undone: false, created_by: gm, created_at: '2026-11-03T10:00:00Z', updated_at: '2026-11-03T10:00:00Z' });
-// The group was shown the hummock on an earlier visit, so What we know lists it: an old piece shown on the visit under way
-// is not sent to players (#2019).
+// The group was shown the hummock on an earlier visit: an old piece shown on the visit under way is not sent to
+// players (#2019).
 world.tables.group_places.push({ id: 'group-place-heron-before', campaign_id: road.id, expedition_id: road.expedition, group_number: 1, place_id: 'place-heron-rise', shown: true, moved_on: true, undone: false, created_at: '2026-11-03T09:00:00Z' });
 world.tables.group_places.push({ id: 'group-place-heron', campaign_id: road.id, expedition_id: road.expedition, group_number: 1, place_id: 'place-heron-rise', shown: true, moved_on: false, undone: false, created_at: '2026-11-03T10:00:00Z' });
 world.tables.place_pieces.push({ id: 'piece-heron', campaign_id: road.id, place_id: 'place-heron-rise', kind: 'description', body: 'A low hummock where grey herons stand in the shallows and watch the causeway.', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false, created_at: '2026-11-03T10:00:00Z' });

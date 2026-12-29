@@ -126,7 +126,8 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   // 18. Sam sees the weather due and enters it; everyone sees the card.
   user = await open(sam, false);
   const due = within(await screen.findByRole('region', { name: /weather/i }));
-  await user.type(due.getByLabelText('Roll d6 for the weather'), '5');
+  await user.clear(due.getByLabelText('Roll 1d6 for the weather, starts at the average'));
+  await user.type(due.getByLabelText('Roll 1d6 for the weather'), '5');
   await user.click(due.getByRole('button', { name: 'Enter roll' }));
   await screen.findAllByText("Today's weather: Clear");
   expect(live(world.tables.weather_rolls)).toHaveLength(1);
@@ -191,8 +192,8 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   expect(bundles).toMatchObject({ actor_id: reed });
   card = await travelCard();
   expect(await card.findByRole('button', { name: /^Leagues 9 of 12/ })).toBeTruthy();
-  // What we know (gate run 22): the place the GM named isn't shown yet, so nothing is shared.
-  expect(await screen.findByRole('button', { name: 'What we know: Nothing shared yet' })).toBeTruthy();
+  // The players' Scene has no What we know (#2452).
+  expect(screen.queryByRole('button', { name: /^What we know/ })).toBeNull();
 
   // 24. The GM makes camp from the time strip's ⋯; on the players' screens the Camp card takes the buttons' place.
   user = await open(gm, true);

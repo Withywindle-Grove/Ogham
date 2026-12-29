@@ -70,7 +70,7 @@ async function closeIsClear(sheet: Locator) {
 test('a person, from their own stat line', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await openJetty(page, '1');
-  const line = page.locator('.book-rows__stat:not(.book-rows__stat--tap)', { hasText: 'Armour 7, 1 hit die (4 hp)' });
+  const line = page.locator('.book-rows__stat:not(.book-rows__stat--tap)', { hasText: 'AC 7, HD 1 (4 hp)' });
   await line.scrollIntoViewIfNeeded();
   const { x, y, height } = await at(line);
   await page.mouse.click(x + 20, y + height / 2);

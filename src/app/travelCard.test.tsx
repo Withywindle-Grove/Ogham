@@ -731,7 +731,7 @@ describe('The travel card (M5b step 1)', () => {
     expect(move.getByRole('button', { name: 'Move' })).toBeTruthy();
   });
 
-  // Purpose: the GM marks a group lost and gets the Lost card with Found the way and Still lost; Still lost counts the
+  // Purpose: the GM marks a group lost and gets the Lost card with Still lost and Found the way; Still lost counts the
   // morning, Found the way ends it and the card goes away. The card itself shows each result, so no toast tells it (#1342).
   it('Mark lost shows the Lost card to the GM, with Found the way and Still lost, and no toast', async () => {
     const { gm, campaign, wren, ash } = table();
@@ -754,7 +754,11 @@ describe('The travel card (M5b step 1)', () => {
     expect(lostCard.getByRole('button', { name: 'Found the way' })).toBeTruthy();
     // Found the way and Still lost are one button group (#1121).
     const answers = lostCard.getByRole('button', { name: 'Found the way' }).closest('.button-group')!;
-    expect([...answers.children].map((b) => b.textContent)).toEqual(['Found the way', 'Still lost']);
+    expect([...answers.children].map((b) => b.textContent)).toEqual(['Still lost', 'Found the way']);
+    // No box for the roll, and the chance's die has its glyph (Francis, 2026-12-29).
+    expect(lostCard.queryByRole('textbox')).toBeNull();
+    expect(lostCard.queryByRole('button', { name: 'Enter roll' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Lost' }).querySelector('[data-die="6"]')).not.toBeNull();
     // Once lost, Mark lost leaves the day's group: three stay together.
     await waitFor(() => expect([...day.children].map((b) => b.textContent)).toEqual(['Move', 'Spend the day looking', 'Set by hand']));
 
@@ -788,7 +792,7 @@ describe('The travel card (M5b step 1)', () => {
     expect(dialog.getByText('Going astray: 1–3 on d6, a Reed Witch in the party')).toBeTruthy();
     await user.click(dialog.getByRole('button', { name: 'Cancel' }));
     await user.click(await screen.findByRole('button', { name: 'Mark lost' }));
-    expect(await screen.findByText(/finding the way: 1–2 on d6/)).toBeTruthy();
+    expect((await screen.findByRole('group', { name: 'Lost' })).textContent).toContain('finding the way: 1–2 on d6');
   });
 
   // Purpose: while Getting lost is Secret (the default) a player never receives, or sees, their group's Lost; hidden
@@ -810,9 +814,10 @@ describe('The travel card (M5b step 1)', () => {
     expect((await world.db.from('group_lost').select('*').eq('campaign_id', campaign)).data).toEqual([]);
   });
 
-  // Purpose: when the GM opens Getting lost, the player sees Lost for their group and can enter the recovery roll,
-  // which the card shows in place as rolled (no toast, #1342) and the GM then sees as rolled.
-  it('a player sees Lost, and can enter the roll shown in place, when Getting lost is open', async () => {
+  // Purpose: when the GM opens Getting lost, the player reads Lost for their group and has nothing to answer: the dice
+  // are rolled at the table, with no box for them (Francis, 2026-12-29). The card glows (#2452; std-28) for the GM
+  // alone, who answers it. A roll typed before the box went still shows.
+  it('a player reads Lost, with nothing to enter, when Getting lost is open; it glows for the GM alone', async () => {
     const { gm, sam, campaign, wren, ash } = table({ gettingLost: 'open' });
     withRules(campaign, gm);
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
@@ -822,17 +827,20 @@ describe('The travel card (M5b step 1)', () => {
     await waitFor(() => expect(world.tables.group_lost).toHaveLength(1));
     cleanup();
 
-    const user = await openScene(sam, false, /^Trekking/);
+    await openScene(sam, false, /^Trekking/);
     const lostCard = within(await screen.findByRole('group', { name: 'Lost' }));
-    // A player cannot resolve it; only the roll is theirs.
-    expect(lostCard.queryByRole('button', { name: 'Found the way' })).toBeNull();
-    await user.type(lostCard.getByLabelText('Roll'), '4');
-    await user.click(lostCard.getByRole('button', { name: 'Enter roll' }));
-    await waitFor(() => expect(world.tables.group_lost[0]).toMatchObject({ roll: '4' }));
-    expect(await lostCard.findByText('Rolled 4')).toBeTruthy();
+    const glows = () => screen.getByRole('group', { name: 'Lost' }).classList.contains('raised-tile--glowing');
+    // A player reads it and answers nothing: no box, no button, no glow.
+    expect(lostCard.getByText(/Lost since day/)).toBeTruthy();
+    expect(lostCard.queryByRole('textbox')).toBeNull();
+    expect(lostCard.queryByRole('button')).toBeNull();
+    expect(glows()).toBe(false);
     cleanup();
+    // A roll that was typed before the box went.
+    world.tables.group_lost[0]!.roll = '4';
 
     await openScene(gm, true, /^Trekking, /);
     expect(await within(await screen.findByRole('group', { name: 'Lost' })).findByText('Rolled 4')).toBeTruthy();
+    expect(glows()).toBe(true);
   });
 });

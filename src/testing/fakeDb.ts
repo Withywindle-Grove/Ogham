@@ -7080,7 +7080,7 @@ export function createFakeDb(): FakeWorld {
       rows.sort((a, b) => Number(a.group_number) - Number(b.group_number) || String(a.route_id).localeCompare(String(b.route_id)));
       return { data: rows, error: null };
     },
-    // What we know: the places shown to the reader's groups across the campaign, the current expedition's first.
+    // What the players know: the places shown to the reader's groups across the campaign, the current expedition's first.
     // mirrors: public.known_places_campaign from 20270102000005_speed_2310_players_scene_plans.sql
     known_places_campaign: ({ campaign, as_player }) => {
       const rows: Row[] = [];

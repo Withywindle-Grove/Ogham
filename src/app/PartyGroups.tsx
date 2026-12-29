@@ -34,7 +34,6 @@ import { loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces
 import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { MAP_UNREAD_WORDS, PlayersMapCard, usePlayersMaps } from './PlaceMap.tsx';
 import { PlayersDungeonCard, usePlayersDungeons } from './PlayersDungeonMap.tsx';
-import { WhatWeKnow } from './WhatWeKnow.tsx';
 import { TownActions } from './TownActions.tsx';
 import { PlacesYouKnow } from './PlayersTown.tsx';
 import { loadTownsHere } from '../modules/expedition/playersTown.ts';
@@ -867,11 +866,10 @@ export function PartyGroups({
           <>
             {placeCard}
             <PlayersSceneFacts view={pageFacts} />
-            {/* A day's travel, its activities and its camp (M5b steps 1, 4), and what we know (S4-4). */}
+            {/* A day's travel, its activities and its camp (M5b steps 1, 4). */}
             {travel && (
               <div className="players-page__across groups__group">
                 {controlsOf(n)}
-                <WhatWeKnow db={db} campaignId={campaign.id} asPlayer={readAs} storeUser={storeUser} />
               </div>
             )}
             {/* "In town" (K2, l5b-4; 54-1, 54-7): its three tiles the town's actions. */}

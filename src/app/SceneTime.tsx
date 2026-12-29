@@ -208,7 +208,6 @@ import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
 import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWaitingPanelOn, useWaitingState, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { firstAnswer, HitPanel, hitTitle, ReminderCard, rollsTable, rollTitle, type CardRoll } from './ReminderCard.tsx';
 import { HourTrack, ProcedureStrip } from './SceneProcedure.tsx';
-import { PlayerReference } from './SceneReminders.tsx';
 import { StillShownItem, StillShownSheet, type StillShown } from './StillShown.tsx';
 import { registry } from './services.ts';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
@@ -2489,7 +2488,8 @@ export function SceneTime({
         ? { kind: 'in', result: weather.view.weather?.result ?? null, line: weather.view.lines[0] ?? null, icon: weather.view.weather ? weatherIconOf(weather.view.weather, weather.view.now.tags) : null }
         : weather.view.kind === 'due' || weather.view.kind === 'waiting' || weather.view.kind === 'unset'
           ? // A player never gets the weather's table, not even its name (wr-1, S15).
-            { kind: 'due', table: gm && weather.view.now.tableId ? (tables.get(weather.view.now.tableId)?.name ?? null) : null }
+            // His own Scene reads the dice from the table; a player's device has only the dice (`weather_die`).
+            { kind: 'due', table: gm && weather.view.now.tableId ? (tables.get(weather.view.now.tableId)?.name ?? null) : null, die: weather.view.die ?? (gm && weather.view.now.tableId ? (tables.get(weather.view.now.tableId)?.die ?? null) : null) }
           : { kind: 'none' },
     );
   // What Set the date asks (mc-24): the date while it's unset; the hour play starts while the clock hasn't moved.
@@ -3392,8 +3392,6 @@ export function SceneTime({
               onClose={() => setTablesOpen(false)}
             />
           )}
-
-          {!gm && <PlayerReference reminders={reminders ?? []} />}
 
           {gm && downtimeBegan !== 'none' && inDowntime && (
             <div className="time-strip__end" role="status">

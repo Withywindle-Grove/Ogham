@@ -56,39 +56,70 @@
   background: var(--warning-1);
   color: var(--ink);
   font-size: var(--text-16);
-  line-height: var(--line-control);
+  line-height: var(--line-body);
 }
 
-.travel__pips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.travel__pip {
-  width: var(--space-3);
-  height: var(--space-3);
-  border: var(--line-hair) solid var(--ink);
-  border-radius: 50%;
-  background: transparent;
-}
-
-.travel__pip--full {
-  background: var(--ink);
-}
-
-.travel__bar {
+/* The day's road (drawing B): the line and its stops run from edge to edge, the party and the flag stand on it.
+   `--road-share`: a point's share of the way, from the middle of the first stop to the middle of the last. */
+.travel__road {
+  --road-stop: var(--space-2);
+  --road-inset: calc(var(--road-stop) / 2);
   position: relative;
-  height: var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--bar-track);
-  overflow: hidden;
+  block-size: calc(var(--space-6) + var(--space-3));
+  margin-block-end: var(--space-3);
 }
 
-.travel__bar-fill {
-  display: block;
-  height: 100%;
-  background: var(--ink);
+.travel__road > * {
+  position: absolute;
+}
+
+.travel__road-ahead,
+.travel__road-walked {
+  inset-block-end: var(--road-inset);
+  inset-inline-start: var(--road-inset);
+  transform: translateY(50%);
+}
+
+.travel__road-ahead {
+  inset-inline-end: var(--road-inset);
+  border-block-end: var(--line-strong) dotted var(--muted);
+}
+
+.travel__road-walked {
+  inline-size: calc((100% - var(--road-stop)) * var(--road-share));
+  block-size: var(--space-1);
+  background: var(--sky-coral);
+}
+
+.travel__stop {
+  box-sizing: border-box;
+  inset-block-end: 0;
+  inset-inline-start: calc((100% - var(--road-stop)) * var(--road-share));
+  inline-size: var(--road-stop);
+  block-size: var(--road-stop);
+  border: var(--line-control) solid var(--muted);
+  border-radius: 50%;
+  background: var(--page);
+}
+
+.travel__stop--walked {
+  border-color: var(--sky-coral);
+  background: var(--sky-coral);
+}
+
+/* The footprints stay inside the card at the start, and before the flag at the end. */
+.travel__road-party {
+  display: flex;
+  inset-block-start: 0;
+  inset-inline-start: clamp(var(--space-2), calc(var(--road-inset) + (100% - var(--road-stop)) * var(--road-share)), calc(100% - var(--space-6)));
+  transform: translateX(-50%);
+  color: var(--sky-coral);
+}
+
+.travel__road-end {
+  inset-block-start: var(--space-3);
+  inset-inline-end: 0;
+  color: var(--muted);
 }
 
 .travel__shortfall {
@@ -235,6 +266,11 @@
   padding: var(--space-3);
   border: var(--line-hair) solid var(--rule);
   border-radius: var(--radius-card);
+}
+
+.travel__lost-card--due {
+  border: 0;
+  background: var(--tile-fill);
 }
 
 .travel__lost-line,

@@ -115,7 +115,7 @@ export function searchChance(setting: readonly PlayerAction[]): string | null {
 /**
  * The hazards with what this group is shown of each: its row, or a row of its table (`rowShown`), or its old look. A hazard's piece is the place's `hazard` piece made from its `appearance`
  * (placeFromPack.ts: its text the look, its GM value the hazard's name). Nothing shows a look any more; one shown
- * before stays in What we know until its eye here closes it.
+ * before stays shown until its eye here closes it.
  */
 export function withShown(hazards: readonly ReadHazard[], appearances: ReadonlyMap<string, string | null>, pieces: readonly Piece[], rowShown: (rowId: string) => boolean): HiddenHazard[] {
   const used = new Set<string>();
