@@ -2,7 +2,7 @@
 // sheet; a thing that one person at the place still holds that person's thing, to give; any other its words.
 import { useState, type ReactNode } from 'react';
 import { bookRowsOf } from '../modules/expedition/bookRows.ts';
-import { personHolds, personOf } from '../modules/expedition/personHolds.ts';
+import { personHolds, personOf, type PersonHolds } from '../modules/expedition/personHolds.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { personIdOf, type HeldThingAt } from './PersonSheet.tsx';
@@ -17,10 +17,10 @@ export interface PeopleAt {
 
 /**
  * The one person at the place whose entry gives them this thing, the id their line names it by, and whether it has a sheet
- * of its own there (`rows`: a magic item the pack marks in rows); null where nobody has it and where two people do. Whether
+ * of its own there (`rows`: a magic item the pack marks in rows), with all they hold; null where nobody has it and where two people do. Whether
  * it is still theirs is the log's to say, which the person's sheet reads.
  */
-export function holderOf(read: AtHandRead, { pack, data, pieces }: PeopleAt, id: string, home: string | null): { personId: string; itemId: string; rows: boolean } | null {
+export function holderOf(read: AtHandRead, { pack, data, pieces }: PeopleAt, id: string, home: string | null): { personId: string; itemId: string; rows: boolean; holds: PersonHolds } | null {
   const { byRef } = bookReader(read, home);
   // The entry the ids name now: a line may keep an item's old id.
   const now = (named: string) => byRef(`item/${named}`)?.packEntryId;
@@ -30,10 +30,11 @@ export function holderOf(read: AtHandRead, { pack, data, pieces }: PeopleAt, id:
   const named = [...pieces.flatMap((piece) => personIdOf(piece) ?? []), ...bookRowsOf(data, []).flatMap(({ tap }) => (tap?.kind === 'npc' ? [tap.id] : []))];
   const people = new Set(named.flatMap((personId) => personOf(read.entries, personId, order, pack) ?? []));
   const holders = [...people].flatMap((person) => {
-    const things = personHolds(person, read.entries, order)?.things.filter((thing) => now(thing.itemId) === wanted) ?? [];
+    const holds = personHolds(person, read.entries, order);
+    const things = holds?.things.filter((thing) => now(thing.itemId) === wanted) ?? [];
     const marked = things.find((thing) => thing.magic?.sheet.rows);
     const line = marked ?? things[0];
-    return line?.itemId ? [{ personId: person.packEntryId, itemId: line.itemId, rows: marked !== undefined }] : [];
+    return holds && line?.itemId ? [{ personId: person.packEntryId, itemId: line.itemId, rows: marked !== undefined, holds }] : [];
   });
   return holders.length === 1 ? holders[0]! : null;
 }

@@ -531,7 +531,8 @@ describe('a box’s tap', () => {
     ];
     const user = page(await atShed({ ...SHED, gm: { text: { blocks } } }));
     const inside = await screen.findByRole('button', { name: 'Open the treasure: Tar barrel' });
-    expect(inside.closest('.book-rows__row')!.textContent).toBe('Inside: a barrel that smells of tar.');
+    // The open hand after the last word stands behind a space (#2383).
+    expect(inside.closest('.book-rows__row')!.textContent.trim()).toBe('Inside: a barrel that smells of tar.');
     expect(document.querySelectorAll('.book-rows__tap')).toHaveLength(2);
     expect(words().querySelectorAll('button button')).toHaveLength(0);
 

@@ -6,7 +6,7 @@ import type { Denomination } from '../inventory/coinWords.ts';
 import { goneUnits, sendOf } from './findSend.ts';
 import type { CoinRow, HoardRow, ThingRow } from './hoard.ts';
 import { ALL, type DestroyedUnits, type RowUnits } from './hoardUnits.ts';
-import { canGive, giveTitle, stacksLeft, stackWords, stackWorth, takeOf, treasureGone, type GivableStack } from './treasureHere.ts';
+import { canGive, giveTitle, givingOf, stacksLeft, stackWords, stackWorth, takeOf, treasureGone, type GivableStack } from './treasureHere.ts';
 
 const COINS: Denomination[] = [
   { key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons' },
@@ -134,6 +134,26 @@ describe('what went (#1672)', () => {
     expect([...gone([flasks(1, 'wren', 5)]).gone]).toEqual([]);
     expect([...gone([flasks(1, 'wren', 5), flasks(2, null, 3), flasks(3, 'wren', 4)]).gone]).toEqual([['1:thing', ['wren', null]]]);
     expect([...gone([flasks(1, 'wren', 5)], [{ placeId: SHED, key: '1:thing', qty: 7 }]).gone]).toEqual([['1:thing', 'none']]);
+  });
+
+  // Purpose (#2383): what a hoard's rows can give, which the card draws. Something left that can be given comes first; all
+  // given says so only where some went to the party; a send taken back brings the sign back; nothing at all has neither.
+  it('says whether rows still give, were given, or neither', () => {
+    const giving = (rows: HoardRow[], events: LogEvent[] = [], destroyed: DestroyedUnits[] = []) => givingOf(rows, here(events, destroyed), gone(events, destroyed));
+    const [ring, flasks, purse] = ROWS as [HoardRow, HoardRow, HoardRow];
+    const some = send(1, 'wren', [{ key: '1:thing', qty: 5, of: 12 }]);
+    const rest = send(2, null, [{ key: '1:thing', qty: 7, of: 12 }]);
+    const lost = (qty: number): DestroyedUnits => ({ placeId: SHED, key: '1:thing', qty });
+    expect(giving([flasks])).toBe('toGive');
+    expect(giving([flasks], [some])).toBe('toGive');
+    expect(giving([flasks], [some, rest])).toBe('given');
+    expect(giving([flasks], [some, rest, back(3, 'e2')])).toBe('toGive');
+    expect(giving([flasks], [some], [lost(7)])).toBe('given');
+    expect(giving([flasks], [], [lost(12)])).toBe('none');
+    // Another hoard's rows change nothing, and one coin of a purse left still gives.
+    expect(giving([ring], [some, rest])).toBe('toGive');
+    expect(giving([purse], [send(1, 'wren', [{ key: '2:coin', coin: 'heron', qty: 34, of: 34 }])])).toBe('toGive');
+    expect(giving([])).toBe('none');
   });
 
   // Purpose: the last of a stack can be sent by the count that was shown (ALL is the row's own), never more than it has.

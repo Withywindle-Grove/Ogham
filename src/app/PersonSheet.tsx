@@ -127,7 +127,7 @@ export function usePersonThings({
   // The GM's sends; 'unread' when the log couldn't be read and nothing was read before. A failed read keeps the last good
   // one, as HoardSheet does, so a blip never reads as "nothing was sent" and offers a thing twice (#197's review S1).
   const [events, setEvents] = useState<LogEvent[] | 'unread' | null>(null);
-  const [destroyed, setDestroyed] = useState<DestroyedUnits[]>([]);
+  const [unitsGone, setDestroyed] = useState<DestroyedUnits[] | null>(null);
   const [clock, setClock] = useState<ClockChanges | null>(null);
   const [tick, setTick] = useState(0);
   const [open, setOpen] = useState<Open>(null);
@@ -164,7 +164,9 @@ export function usePersonThings({
 
   const read = Array.isArray(events) ? events : null;
   const sent = useMemo(() => sentHeld(read ?? []), [read]);
-  const left = useMemo(() => leftOf(goneUnits(read ?? [], destroyed, placeId ?? '')), [read, destroyed, placeId]);
+  const left = useMemo(() => leftOf(goneUnits(read ?? [], unitsGone ?? [], placeId ?? '')), [read, unitsGone, placeId]);
+  const carriesHere = pieces.some((p) => setting?.holds.has(personIdOf(p) ?? ''));
+  const log = useMemo(() => (carriesHere && read && unitsGone ? { events: read, destroyed: unitsGone } : null), [carriesHere, read, unitsGone]);
   // Other places' names, for "Sent before" (the numbered name, as the card says it).
   const sends = useMemo(() => liveSends(read ?? []), [read]);
   const elsewhere = [...new Set(sends.filter((s) => s.rows.some((row) => sent.has(row))).map((s) => s.placeId).filter((id) => id !== placeId))].sort().join(' ');
@@ -386,6 +388,8 @@ export function usePersonThings({
     ) : null;
 
   return {
+    /** What went from every place, once read for the people the pieces name (#2383); null where they carry nothing. */
+    log,
     /** Her sheet; with `alone`, that thing of hers in its place. */
     open: (who: OpenedPerson, alone?: HeldThingAt) => setOpen({ who, alone }),
     close,

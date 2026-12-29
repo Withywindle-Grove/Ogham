@@ -224,6 +224,12 @@ export function rowTreasure(row: unknown, coins: readonly Denomination[], items:
   return (row.treasure as unknown[]).flatMap((e, index) => (isObject(e) && words(e.text) !== '' ? rowsOf(e, index, coins, items, bundles) : []));
 }
 
+/** Whether a treasure line of the place is of this hoard, or is this item, as the pack writes it: before the setting is read. */
+export function namesTreasure(place: Record<string, unknown> | null, by: 'hoard' | 'item', name: string): boolean {
+  if (!Array.isArray(place?.treasure)) return false;
+  return (place.treasure as unknown[]).some((line) => isObject(line) && (by === 'hoard' ? words(line.hoard) === name : words(line.itemId) === name || words(line.itemRef).split(':').pop() === name));
+}
+
 /**
  * Whether a treasure entry's worth (`value`) is each one's or the lot's (F8, G-232): `"each"` when the pack says so,
  * else the lot (the default; any other value is the checker's note). Read as the entry's own field only: every object

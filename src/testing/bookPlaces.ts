@@ -269,7 +269,40 @@ const MARKS: BookPlace = {
   entries: PLAIN.entries,
 };
 
-export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG, pictures: PICTURES, picturesLong: PICTURES_LONG, marks: MARKS } as const;
+/** Rows that give treasure (#2383): a row under a plain one, a list, two rows one under the other, a long one, and two boxes. */
+const TREASURE: BookPlace = {
+  place: {
+    hoards: ['Under the bed', 'Shelf', 'Clay jar', 'Boat chest', 'Net locker'].map((name) => ({ name, text: name })),
+    treasure: [
+      { text: '40 herons', coins: { heron: 40 }, hoard: 'Under the bed' },
+      { text: 'Tin whistle', hoard: 'Under the bed' },
+      { text: 'Lamp oil', qty: 3, hoard: 'Shelf' },
+      { text: 'Brass key', hoard: 'Clay jar' },
+      { text: '999 herons', coins: { heron: 999 }, hoard: 'Boat chest' },
+      { text: 'Rope', hoard: 'Net locker' },
+      { text: 'Drowned lantern', itemId: 'drowned-lantern' },
+    ],
+    gm: {
+      text: {
+        blocks: [
+          { id: 'loft', aloud: true, p: 'A low loft under the thatch. A bed, a shelf and a round window over the water.' },
+          { id: 'bed', lead: 'Bed', text: 'Straw and a wool blanket, still warm.' },
+          { id: 'under', lead: 'Under the bed', text: '40 herons, a tin whistle.', tap: { hoard: 'Under the bed' } },
+          { id: 'window', lead: 'Window', text: 'Looks down on the jetty.' },
+          { id: 'shelf', list: ['Three flasks of lamp oil.', 'A cup with no handle.'], tap: { hoard: 'Shelf' } },
+          { id: 'jar', lead: 'Clay jar', text: 'A brass key under dry peas.', tap: { hoard: 'Clay jar' } },
+          { id: 'chest', lead: 'Boat chest', text: `Bolted to the floor. 999 herons in wet sacks, each sewn shut and marked with the sign of ${LONG_NAME}.`, tap: { hoard: 'Boat chest' } },
+          { title: 'Drowned lantern', box: [{ p: 'Burns under water for one hour a day. While lit, no one within 10 ft can drown.' }], tap: { item: 'drowned-lantern' } },
+          { title: 'Net locker', box: [{ p: 'A coil of good rope.' }], tap: { hoard: 'Net locker' } },
+          { source: 'p. 14' },
+        ],
+      },
+    },
+  },
+  entries: [LANTERN],
+};
+
+export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG, pictures: PICTURES, picturesLong: PICTURES_LONG, marks: MARKS, treasure: TREASURE } as const;
 
 /** The jetty's traps (#1697; page 97, 97-G70 to 97-G75; `&traps=1`), as rows after the straw: each a hazard that names its row. */
 const TRAP_BLOCKS = [
