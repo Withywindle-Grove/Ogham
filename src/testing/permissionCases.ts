@@ -1884,9 +1884,14 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can say no to a switch', 'gm', refuseCharacterSwitch, askedSwitch, true),
   rule("a player can't say no to a switch", 'playerA', refuseCharacterSwitch, askedSwitch, false),
   rule("an outsider can't say no to a switch", 'outsider', refuseCharacterSwitch, askedSwitch, false),
-  // Votes and secret ballots (M8 of the Scene build, #1660): the caller alone calls, a player votes, whoever reads it ends it.
+  // Votes and secret ballots (M8 of the Scene build, #1660; #2495): any player calls as their own character, a player votes,
+  // whoever reads it ends it.
   rule('the caller can call a vote', 'playerA', callSceneVote, askTheParty, true),
-  rule("a player who isn't the caller can't call a vote", 'playerB', callSceneVote, askTheParty, false),
+  rule("a player who isn't the caller can call a vote", 'playerB', callSceneVote, async (w) => {
+    const { other } = await w.freshCaller();
+    return { campaignId: other.campaignId, caller: other };
+  }, true),
+  rule("a player can't call a vote as another's character", 'playerB', callSceneVote, askTheParty, false),
   rule("the GM can't call a vote", 'gm', callSceneVote, askTheParty, false),
   rule("an outsider can't call a vote", 'outsider', callSceneVote, askTheParty, false),
   rule('a player can give their ballot', 'playerB', castSceneBallot, async (w) => ({ vote: await w.freshSceneVote(false), choice: 'nay' as const }), true),

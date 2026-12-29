@@ -62,10 +62,17 @@ function inTheWay(read: MoveOnRead, link: WayFromHere): string | null {
   return link.barrier ? `past ${inSentence(obstacleNameOf(link.barrier, throughNameOf(read, link.barrier.through)) ?? 'an obstacle')}` : null;
 }
 
-/** "out of the harbour": the way leaves the Area the party stands in. */
-function outOf(read: MoveOnRead, farEnd: string): string | null {
+/**
+ * "to the Salt Moor": the Area a way leads to, where it leaves the one the party stands in (#2362); with no name for it,
+ * "out of the harbour". A far end that is itself an Area has said its name already, and so has the party's own place.
+ */
+function toArea(read: MoveOnRead, farEnd: string): string | null {
   const from = read.hereArea;
-  if (!from || farEnd === from || read.farEnds.get(farEnd)?.area?.entryId === from) return null;
+  const area = read.farEnds.get(farEnd)?.area;
+  if (!from || farEnd === from || area?.entryId === from || area?.entryId === read.here.entryId) return null;
+  const type = read.farChains.get(farEnd)?.[0]?.data.type;
+  if (type === 'area' || type === 'region') return null;
+  if (area) return `to ${inSentence(area.name)}`;
   // The chain is the party's place, then the places it sits in.
   const name = read.hereChain[1]?.name.trim();
   return name ? `out of ${inSentence(name)}` : null;
@@ -86,7 +93,7 @@ export function travelRowsOf(read: MoveOnRead, mode: WayMode, units: TimeUnits):
     const at = { id: link.farEnd, place: keyedName(far?.number, name) };
     const listed = (row: TravelRow) => ({ key: far?.number ?? null, name, row });
     if (link.closed) return [listed({ ...at, key: `${route.id}|`, words: inLine(WAY_WORDS.notOpen(route.onlyAfter?.note ?? '')).replace(/\.$/, ''), locked: true, opens: route.id })];
-    const around = [inTheWay(read, link), outOf(read, link.farEnd), route.hidden && !route.onlyAfter ? 'hidden from players' : null];
+    const around = [inTheWay(read, link), toArea(read, link.farEnd), route.hidden && !route.onlyAfter ? 'hidden from players' : null];
     return waysInMode(route, mode).map((way) =>
       listed({
         ...at,

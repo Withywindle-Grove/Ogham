@@ -19,7 +19,7 @@ const lasts = (turns: number) => lengthWords(turns * TURN, UNITS);
 const FRAME: TravelRow[] = [
   row('market', '2. The fish market', lasts(1)),
   row('ferry', '3. Ferry steps', `${lasts(1)}, through the harbour gate, locked`, { locked: true }),
-  row('fen', 'The fen road', `${lasts(6)}, out of the harbour`),
+  row('fen', 'The fen road', `${lasts(6)}, to the Salt Moor`),
 ];
 // Every kind of row, and messy ones: two ways to one place, no time given, a decided obstacle, hidden, not open, a long name.
 const MANY: TravelRow[] = [
@@ -29,7 +29,7 @@ const MANY: TravelRow[] = [
   row('cave', '5. The sea cave', `rowing, ${lasts(4)}, past the breakwater’s gap, hidden from players`),
   row('gate', '6. The reed gate', 'not open: when three lamps are lit', { locked: true, opens: 'to-gate' }),
   row('strongroom', '7. The strongroom', `${NO_TIME_GIVEN}, through the strongroom door, locked`, { locked: true }),
-  row('stair', '12. The Water Stair under the Outer Mole of the Drowned Customs House', `climbing, ${lasts(999)}, out of the harbour`),
+  row('stair', '12. The Water Stair under the Outer Mole of the Drowned Customs House', `climbing, ${lasts(999)}, to the Customs Quarter`),
   FRAME[2]!,
 ];
 

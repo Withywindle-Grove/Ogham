@@ -1,0 +1,26 @@
+/* The words of a stat line and a stat block (StatWords.tsx; mockup december/06-stat-block, 97-G13). Tokens only. */
+.stat-block__pair--short {
+  white-space: nowrap;
+}
+
+.stat-block__label {
+  font-family: var(--font-book-label);
+  font-weight: var(--weight-book-label);
+  color: var(--book-label);
+}
+
+/* A die's glyph at text size, before the die it names (ds-3). */
+.stat-block__die {
+  white-space: nowrap;
+}
+
+.stat-block__die .die-glyph {
+  width: 1em;
+  height: 1em;
+  margin-inline-end: var(--space-1);
+  vertical-align: -0.125em;
+}
+
+.stat-block__die .die-glyph--d100 {
+  width: 2em;
+}

@@ -6,48 +6,21 @@
 // holds as lines, and the source line. The name is the caller's heading, with `STAT_BLOCK_NAME`. Book text in its own
 // faces (Bitter; the descriptor in Alegreya Sans SC), never the app's body token. The stat line (`StatLine`) is the
 // detail row's run-on line of the first group. A die named in a value carries its glyph (ds-3).
-import type { ReactNode } from 'react';
 import type { Figure, StatBlockShown } from '../modules/library/statBlockLayout.ts';
-import { DieGlyph, isDieSize } from '../ui/dice.tsx';
 import { SourceLine } from '../ui/parts.tsx';
+import { SHORT_PAIR, WordsWithDice } from '../ui/StatWords.tsx';
 import { Lines } from './RulesBrowser.tsx';
 import './StatBlock.css';
 
 /** The class a stat block's name takes (Bitter at 700), wherever its heading is. */
 export const STAT_BLOCK_NAME = 'stat-block__name';
 
-// "1d6", "2d8", "d20", and "2 in 6": a die the app draws gets its glyph before it; one it has none for (d3) none. Either
-// way an average after it ("2d8 (9)", "1d3 (2)") stays with it on its line (finding 12, page 44; #111's review).
-const DIE = /(\b\d*d(\d+)\b(?: \(\d+\))?|\b\d+ in (\d+)\b)/g;
-
-/**
- * Words with a die's glyph before each die they name, at text size. A local helper for the stat block: the shared one
- * comes with piece 1 and replaces it (docs/plans/dec-5-encounters.md, Departures, 5c).
- */
-export function WordsWithDice({ text }: { text: string }) {
-  const out: ReactNode[] = [];
-  let at = 0;
-  for (const match of text.matchAll(DIE)) {
-    const size = Number(match[2] ?? match[3]);
-    if (match.index > at) out.push(text.slice(at, match.index));
-    out.push(
-      <span key={match.index} className="stat-block__die">
-        {isDieSize(size) && <DieGlyph die={size} size={16} />}
-        {match[0]}
-      </span>,
-    );
-    at = match.index + match[0].length;
-  }
-  if (at < text.length) out.push(text.slice(at));
-  return <>{out}</>;
-}
-
 /**
  * One label and its value; a short pair never breaks inside itself, a long one (an attacks line) wraps. Its quiet words
  * (the kinds beside the hit points, ff-2) follow after a comma (words rule 11: ff-2 drew a middle dot) and may wrap.
  */
 function Pair({ figure }: { figure: Figure }) {
-  const short = figure.label.length + figure.value.length < 30;
+  const short = figure.label.length + figure.value.length < SHORT_PAIR;
   return (
     <span className={short ? 'stat-block__pair stat-block__pair--short' : 'stat-block__pair'}>
       <span className="stat-block__label">{figure.label}</span> <WordsWithDice text={figure.value} />

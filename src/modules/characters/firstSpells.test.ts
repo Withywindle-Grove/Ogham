@@ -11,6 +11,7 @@ import {
   durationWords,
   emptyLevel,
   EMPTY_LEVEL_WORDS,
+  knownOnTable,
   picksFromBook,
   powersOnly,
   firstSpellsHint,
@@ -576,6 +577,44 @@ describe('a spell list naming an old id at creation', () => {
     expect(classSpellList('reed-witch', 'witch-list', lists, spells).get(1)).toEqual(['glimmer', 'song-04']);
     const unknown = [{ ...lists[0]!, data: { levels: [{ level: 1, spells: ['bog-song'] }] } }];
     expect(classSpellList('reed-witch', 'witch-list', unknown, spells.slice(0, 1)).get(1)).toEqual(['bog-song']);
+  });
+});
+
+// #2379 (Francis, 2026-12-28: "showing from your class glamours twice in two different display styles"): a class that
+// rolls its first power and gains more at later levels, made at level 2.
+describe('a class whose later powers are on its roll table', () => {
+  const caller = (table = 'first-whispers') =>
+    entry({ id: 'marsh-caller', name: 'Marsh caller', spellcasting: { listId: 'witch-list', known: { listLevel: 1, byLevel: [{ level: 2, count: 1 }, { level: 3, count: 2 }] }, firstSpells: { rollTable: table } } });
+
+  // Purpose: the later powers are read as on the class's table at level 2; at level 1 there are none; a table with other
+  // powers than the list's leaves them as Pick rows.
+  it('finds the table only when it holds the same powers', () => {
+    expect(knownOnTable(firstSpellsPlan(caller(), 2, setting)!)?.table).toBe('first-whispers');
+    expect(knownOnTable(firstSpellsPlan(caller(), 1, setting)!)).toBeNull();
+    expect(knownOnTable(firstSpellsPlan(caller('first-charms'), 2, setting)!)).toBeNull();
+    expect(knownOnTable(witchPlan())).toBeNull();
+  });
+
+  // Purpose: the power rolled first can't be taken again for the later level, nor the later one by the first roll; both
+  // tapped, nothing is left to do and the character has both.
+  it('refuses a repeat both ways, and is done with one of each', () => {
+    const plan = firstSpellsPlan(caller(), 2, setting)!;
+    const first = { ...NO_PICKS, rolled: rolledOn(plan, 'Damp wick') };
+    expect(tapProblem(plan, first, 'cantrips', 'damp-wick')).toBe('Already yours: roll again.');
+    expect(tapProblem(plan, first, 'cantrips', 'mire-grip')).toBeNull();
+    expect(firstSpellsProblem(plan, first)).toBe('1 to go');
+    const both = tapped(first, 'cantrips', 'mire-grip');
+    expect(firstSpellsProblem(plan, both)).toBeNull();
+    expect(bookOf(plan, both)).toEqual(['damp-wick', 'mire-grip']);
+    const later = tapped(NO_PICKS, 'cantrips', 'mire-grip');
+    expect(tapProblem(plan, later, 'roll', Object.values(rolledOn(plan, 'Mire grip'))[0]!)).toBe('Already yours: roll again.');
+  });
+
+  // Purpose: with every power already the character's, a repeat is let through, so Next is never blocked for good.
+  it('lets a repeat through when no other power is left', () => {
+    const plan = firstSpellsPlan(caller(), 2, setting)!;
+    const one = { ...plan, cantrips: { count: 1, options: plan.cantrips!.options.filter((o) => o.id === 'damp-wick') } };
+    expect(tapProblem(one, { ...NO_PICKS, rolled: rolledOn(plan, 'Damp wick') }, 'cantrips', 'damp-wick')).toBeNull();
   });
 });
 

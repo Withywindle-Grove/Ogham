@@ -92,10 +92,9 @@ import { PartyGroups } from './PartyGroups.tsx';
 import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
-import { SceneLightProvider } from './sceneLight.tsx';
 import { Exploration } from './Exploration.tsx';
 import { GmScenePageProvider } from './gmScenePageNow.tsx';
-import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
+import { CardHost, SceneWaitingProvider, useWaitingPopUps, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
@@ -773,7 +772,6 @@ export function GmCampaign({
             <ScenePopUpScope.Provider value>
             <SceneCardProvider>
               <SceneMoveProvider>
-                <SceneLightProvider>
                 <GmScenePageProvider>
                 <PartyGroups
                   db={db}
@@ -797,7 +795,6 @@ export function GmCampaign({
                 />
                 <Exploration db={db} user={user} campaignId={campaign.id} />
                 </GmScenePageProvider>
-                </SceneLightProvider>
               </SceneMoveProvider>
             </SceneCardProvider>
             </ScenePopUpScope.Provider>
@@ -880,7 +877,7 @@ export function GmCampaign({
             {/* What lit the Players tab leads it (plan m5b-sheet-revised PR 2, step 10): Waiting for you above, then
                 Waiting for approval, before the invites not used yet. */}
             {(waiting.length > 0 || waitingChanges.length > 0) && (
-              <>
+              <WhileCardsHere>
                 <SectionHeading level={3} id="gm-waiting-approval">
                   Waiting for approval
                 </SectionHeading>
@@ -893,7 +890,7 @@ export function GmCampaign({
                   <CardHost key={character.id} id={`character:${character.id}`} />
                 ))}
                 </div>
-              </>
+              </WhileCardsHere>
             )}
 
             {openInvites.length > 0 && (
@@ -1023,6 +1020,15 @@ function AppUpdateWaiting() {
       ]
     : [];
   return <>{useWaitingSource(APP_KEY, items, { inPlace: false })}</>;
+}
+
+/** Waiting for approval, heading and cards: hidden while the open Notices holds the cards, so no heading stands alone (#2484). */
+function WhileCardsHere({ children }: { children: ReactNode }) {
+  return (
+    <div className="gm-players__waiting" hidden={useWaitingPopUps()?.popup === 'notices'}>
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -1556,7 +1562,7 @@ function ApprovalRow({
             <Icon name="delete" size={20} />
             Delete
           </button>
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setAskingLevel(character.level)}>
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setAskingLevel(character.level < 20 ? character.level + 1 : character.level - 1)}>
             <Icon name="edit" size={20} />
             Ask for a different level
           </button>

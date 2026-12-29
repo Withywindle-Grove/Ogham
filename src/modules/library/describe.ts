@@ -31,6 +31,7 @@ export interface Described {
 }
 
 const LABELS: Record<string, string> = {
+  appearsAs: 'Appearance',
   hitDie: 'Hit die',
   xpTableId: 'XP table',
   xp: 'XP',
@@ -70,9 +71,9 @@ const LABELS: Record<string, string> = {
  * that tells its truth (B15, p2p-29): the item shows the truth, never the pointer. An entry's `part` (the article it came
  * from) and `replaces` (the ids it had before) are ids too, never a row (fxl-5, 2026-12-05; lb-10: no screen shows an id).
  * `imageAlt` and `imageTitle` are a named picture's words, which the import keeps for `pictureOf` (PF6, packArt.ts), and
- * `bookPictures` those of a place's text (#2046).
+ * `bookPictures` those of a place's text (#2046). `startsUnidentified` decides how a thing arrives, and is no row (#2359).
  */
-export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'imageAlt', 'imageTitle', 'bookPictures', 'turnAs', 'tags', 'baseId', 'truthPiece', 'part', 'replaces'];
+export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'imageAlt', 'imageTitle', 'bookPictures', 'turnAs', 'tags', 'baseId', 'truthPiece', 'part', 'replaces', 'startsUnidentified'];
 
 /** The app's own words for an item's slot (fxl-5): a stored word outside these four reads with a capital first letter. */
 const SLOT_WORDS: Record<string, string> = { armour: 'Armour', shield: 'Shield', hand: 'Hand', worn: 'Worn' };
@@ -189,6 +190,14 @@ function linesOf(record: Record<string, unknown>, ctx: Ctx, depth: number, hidde
     if (depth === 0 && ctx.skillName && key === 'skillTargets' && isRecord(value)) {
       const named = Object.fromEntries(Object.entries(value).map(([id, target]) => [ctx.skillName?.(id) ?? id, target]));
       lines.push(lineOf(labelOf(key), named, { ...ctx, nameOf: () => undefined }, depth, hidden, gm));
+      continue;
+    }
+    // A thing's one property reads beside "Properties", without its own name; two or more keep theirs, to tell them apart (#2359).
+    if (depth === 0 && ctx.item && key === 'properties' && Array.isArray(value) && value.length === 1) {
+      const all = lineOf(labelOf(key), value, ctx, depth, hidden, gm);
+      const only = all.lines?.[0];
+      // One with a name and no words of its own is its name.
+      lines.push(!only ? all : only.value || only.lines ? { ...only, label: all.label } : { label: all.label, value: only.label });
       continue;
     }
     if (key === 'gmOnly') {
