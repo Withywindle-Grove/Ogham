@@ -1666,7 +1666,7 @@ export interface BookTapRow {
    * row's wash or tick, so it is not taken for an answer. A picked row is drawn as picked.
    */
   found?: boolean;
-  /** Its encounter was played and ended (#2368): grey and struck through, and still a tap. */
+  /** Its encounter was played and ended (#2368): grey, its words struck through, and still a tap. */
   resolved?: boolean;
 }
 
