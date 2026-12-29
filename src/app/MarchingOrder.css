@@ -12,12 +12,18 @@
   background: var(--sheet);
 }
 
-/* The waiting tag stands in the card's top corner, clear of the circles and their flames, and takes no room: nothing
-   under the card moves when it comes and goes (#2345). */
+/* The waiting tag's own place: a tab in the card's top corner, flush with its edges, in the room the card keeps clear over
+   the circles, so it touches none of them at any width (#2357). It takes no room: nothing under the card moves when it
+   comes and goes (#2345). */
 .marching > .sync-tag {
   position: absolute;
-  inset-block-start: var(--space-1);
-  inset-inline-end: var(--space-2);
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  padding-inline: var(--space-2);
+  border-block-start: 0;
+  border-inline-end: 0;
+  border-radius: 0 var(--radius-card) 0 var(--radius);
+  background: none;
   line-height: 1;
   pointer-events: none;
 }
