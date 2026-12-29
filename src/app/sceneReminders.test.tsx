@@ -230,7 +230,7 @@ describe('the reminder card (M5 step 6)', () => {
     await openWaiting(user, /^Bog lurkers/);
     const card = within(await screen.findByRole('region', { name: 'Encounter waiting, Wandering things, Shallow things: Bog lurkers, 1d4' }));
     expect(screen.queryByRole('region', { name: 'Wandering things: hit' })).toBeNull();
-    expect(card.getByText('Bog lurkers, 1d4')).toBeTruthy();
+    expect(document.querySelector('.encounter-panel__words')!.textContent).toBe('Bog lurkers, 1d4');
     // A secret result: the GM shows the players the words in "Reveal to players" (sf-4, EN6), and nothing of the check:
     // the result itself stays unrevealed (sf-7a; its own lines open at the next Downtime, sf-22).
     // The reveal is the eye beside the card's title (F-059).

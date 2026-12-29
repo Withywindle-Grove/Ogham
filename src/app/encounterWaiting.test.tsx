@@ -181,7 +181,10 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(screen.queryByRole('region', { name: 'Wandering things: hit' })).toBeNull();
     expect(world.tables.waiting_encounters).toHaveLength(1);
     expect(card.getByRole('heading', { name: 'Bog lurkers' })).toBeTruthy();
-    expect(card.getByText('Bog lurkers, 1d4').className).toBe('encounter-panel__words');
+    // The dice in the row's words have their glyph (Francis, 2026-12-29).
+    const words = document.querySelector('.encounter-panel__words')!;
+    expect(words.textContent).toBe('Bog lurkers, 1d4');
+    expect(words.querySelector('[data-die="4"]')).not.toBeNull();
     expect(card.queryByText(/How many/)).toBeNull();
     expect(card.getByText('They wait under the reeds.')).toBeTruthy();
     expect(card.getByRole('button', { name: 'Bog lurker, 1d4: read it' })).toBeTruthy();
