@@ -46,6 +46,15 @@ const STATES: State[] = [
     },
   },
   {
+    name: 'no-email',
+    title: null,
+    open: async (page) => {
+      await page.goto('/layout.html');
+      await page.getByRole('button', { name: 'Email me a code' }).click();
+      await expect(page.getByRole('alert')).toBeVisible();
+    },
+  },
+  {
     name: 'wrong-code',
     title: { words: 'Check your email' },
     open: async (page) => {
