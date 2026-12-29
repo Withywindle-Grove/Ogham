@@ -854,6 +854,7 @@ export function StartingGear({
     const notes = pieces.filter((p) => p.why).map((p) => `${p.name} goes ${backpack ? `in ${withThe(backpack.toLowerCase())}` : 'in the pack'}: ${p.why}`);
     const weight = weightWords(pieces.map((p) => weighed(p.item, p.qty)), mode);
     const note = kitNote(kit);
+    const taken = takenOf(kit);
     const headings = [
       ...(blurbOf(kit.data) ? [{ label: 'About', text: blurbOf(kit.data) }] : []),
       // The kit's notes, right after About (cl-5, cl-14; frame 63-B2).
@@ -861,12 +862,12 @@ export function StartingGear({
       ...kitGroups(pieces, backpack).map((g) => ({ label: g.name, text: g.pieces.map((p) => (p.qty > 1 ? `${p.name} ×${p.qty}` : p.name)).join(', ') })),
       ...(notes.length > 0 ? [{ label: 'Why', text: notes.join(' ') }] : []),
       ...(typeof kit.data.classItems === 'string' && kit.data.classItems.trim() ? [{ label: 'Also', text: kit.data.classItems.trim() }] : []),
-      { label: 'Cost', text: price ? show(price) : 'Free' },
+      // The price is on the button (std-18); a kit already taken, or a free one, has no price there.
+      ...(price && !taken ? [] : [{ label: 'Cost', text: price ? show(price) : 'Free' }]),
       ...(weight ? [{ label: 'Weight', text: weight }] : []),
     ];
     // Each roll with what it gave and its own Change (Francis, retest 2, 2026-11-07): Change reopens the sequence at
     // that roll only. Before the kit is taken, each roll with its die, nothing to change.
-    const taken = takenOf(kit);
     const changeable = !!taken && refunds && taken.lines.length > 0;
     const all = kitRolls(kit.data, ctx);
     const kept = rollPicks[kit.packEntryId] ?? taken?.picks ?? [];
@@ -886,6 +887,7 @@ export function StartingGear({
         headings={headings}
         extra={<RolledPicks label={rolls.length > 0 ? 'Rolled at the table' : 'You choose'} picks={rolledPicks} />}
         picked={!!taken}
+        price={price ? show(price) : undefined}
         onPick={() => {
           tapKit(kit);
           setOpened(null);

@@ -158,12 +158,16 @@ describe('Gear (cr-14)', () => {
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
     await waitFor(() => expect(shopLeft()).toBe('78 gp to spend'));
     await user.click(screen.getByRole('button', { name: /Adventuring gear/ }));
-    // R3-10: the row's text opens the item's full entry, its cost the shop's, Pick at its foot adding it as Add does.
+    // R3-10, std-18: the row's text opens the item's full entry; the button at its foot shows the shop's price in place of
+    // "Pick", adding it as the row's does, and the price stands nowhere else.
     await user.click(screen.getByRole('button', { name: /^Storm lantern$/ }));
     const lantern = await screen.findByRole('dialog', { name: 'Storm lantern' });
-    expect(within(lantern).getByText('Cost')).toBeTruthy();
+    expect(within(lantern).queryByText('Cost')).toBeNull();
     expect(within(lantern).getByText('Weight')).toBeTruthy();
-    await user.click(within(lantern).getByRole('button', { name: 'Pick Storm lantern' }));
+    const buy = within(lantern).getByRole('button', { name: 'Pick Storm lantern, 8 gp' });
+    expect(buy.textContent).toBe('8 gp');
+    expect(lantern.textContent!.match(/8 gp/g)).toHaveLength(1);
+    await user.click(buy);
     await waitFor(() => expect(shopLeft()).toBe('70 gp to spend'));
     // A stackable item asks how many (the existing prompt), then comes off at once.
     await user.click(screen.getByRole('button', { name: 'Buy Dry rations, 1 gp' }));

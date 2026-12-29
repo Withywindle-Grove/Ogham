@@ -85,6 +85,23 @@ describe("how a foot fits its words (prt-6)", () => {
     expect(look(foot)).toBe('list');
   });
 
+  // Purpose (#2401, found in Safari at 375 px): words less than half a pixel wider than their part wrap all the same, so
+  // the foot takes 16 px; the browser's own rounding of a width that fits exactly does not.
+  it('takes 16 px for words a part of a pixel too wide, not for a rounding', () => {
+    const over = cardWith(343, [
+      [100, 80],
+      [171.9, 137],
+    ]);
+    stackFeet(over.card);
+    expect(look(over.foot)).toBe('16 px');
+    const exact = cardWith(343, [
+      [100, 80],
+      [171.515625, 137],
+    ]);
+    stackFeet(exact.card);
+    expect(look(exact.foot)).toBe('20 px');
+  });
+
   // Purpose (#2401): a page's foot of three in two columns gives its last button the whole row, so only the first two
   // are held to a half; the same words in three equal parts would make the list.
   it('measures the last button of a foot in fewer columns against the whole row', () => {

@@ -69,9 +69,9 @@ async function toDetails(page: Page) {
   await expect(h1(page)).toHaveText('Details');
 }
 
-async function checked(page: Page, name: string) {
+async function checked(page: Page, name: string, fullPage = true) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.screenshot({ path: `test-results/layout-screens/${name}.png`, fullPage: true });
+  await page.screenshot({ path: `test-results/layout-screens/${name}.png`, fullPage });
   expect(await wrapProblems(page)).toEqual([]);
   expect(await layoutProblems(page)).toEqual([]);
   expect(await accessibilityProblems(page)).toEqual([]);
@@ -201,6 +201,45 @@ for (const { width, height, scheme } of VIEWS.filter((v) => v.width !== 820)) {
     await coin.fill('500');
     await expect(coinTile(page)).toContainText('Roll again, or send it and the GM decides.');
     await checked(page, `106-nd-coin-outside-${width}-${scheme}`);
+  });
+
+  // Purpose (std-18, #2401): the pop-up of a kit and of a thing in the shop has the coins and the sum on its button, and
+  // the sum nowhere else; a free kit's keeps "Pick" and "Free"; a kit already taken has its cost back in words.
+  test(`the price on a pop-up's button at ${width} (${scheme})`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width, height });
+    await toGear(page, { theme: scheme }, 'kits');
+    const priced = async (name: string, price: string) => {
+      const sheet = page.getByRole('dialog', { name, exact: true });
+      const button = sheet.getByRole('button', { name: `Pick ${name}, ${price}`, exact: true });
+      await expect(button).toHaveText(price);
+      await expect(button.locator('svg')).toHaveCount(1);
+      expect((await box(button)).height).toBeGreaterThanOrEqual(44);
+      expect((await sheet.innerText()).split(price)).toHaveLength(2);
+      await expect(sheet.getByText('Cost', { exact: true })).toHaveCount(0);
+      return { sheet, button };
+    };
+    await page.getByRole('button', { name: /^Witch's kit/ }).click();
+    const kit = await priced("Witch's kit", '18 gp');
+    await checked(page, `106-nd-kit-entry-${width}-${scheme}`, false);
+    await kit.button.click();
+    await expect(page.getByRole('checkbox', { name: /^Pick Witch's kit/ })).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('button', { name: /^Witch's kit/ }).click();
+    await expect(kit.sheet).toContainText(/Cost\s*18 gp/);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^Gleaner's bundle/ }).click();
+    const free = page.getByRole('dialog', { name: "Gleaner's bundle" });
+    await expect(free.getByRole('button', { name: "Pick Gleaner's bundle", exact: true })).toHaveText('Pick');
+    await expect(free).toContainText(/Cost\s*Free/);
+    await page.keyboard.press('Escape');
+
+    await openShop(page, /^Adventuring gear/);
+    await page.getByRole('button', { name: 'Storm lantern', exact: true }).click();
+    const lantern = await priced('Storm lantern', '8 gp');
+    await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+    await checked(page, `106-nd-shop-entry-${width}-${scheme}`, false);
+    await lantern.button.click();
+    await expect(page.locator('.gear-tally__money')).toHaveText('74 gp to spend');
   });
 
   // Purpose: four kits stand in two columns on a tablet, a free one keeps "Pick", a price of three figures and a long

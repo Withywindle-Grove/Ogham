@@ -660,14 +660,21 @@ export function PickButton({
       {picked ? (
         (pickedLabel ?? 'Picked ✓')
       ) : price ? (
-        <span className="pick-row__price">
-          <Icon name="two-coins" size={24} />
-          {price}
-        </span>
+        <PriceWords price={price} />
       ) : (
         'Pick'
       )}
     </button>
+  );
+}
+
+/** A price as a button's words: two coins and the sum (std-18). */
+function PriceWords({ price }: { price: string }) {
+  return (
+    <span className="pick-row__price">
+      <Icon name="two-coins" size={24} />
+      {price}
+    </span>
   );
 }
 
@@ -1007,6 +1014,7 @@ export function EntryPanel({
   picked = false,
   pickedLabel,
   pickedSpoken,
+  price,
   onPick,
   onChip,
   onClose,
@@ -1069,6 +1077,8 @@ export function EntryPanel({
   pickedLabel?: string;
   /** Said with the name once picked, as on its row (`PickButton`): the takes mark's "picked twice" (2026-11-13). */
   pickedSpoken?: string;
+  /** What the pick costs, on its button in place of "Pick" (std-18), as on its row; the sum stands nowhere else here. */
+  price?: string | undefined;
   onPick?: () => void;
   /** A chip tapped (an open class): the step opens that entry. */
   onChip?: (id: string) => void;
@@ -1100,10 +1110,10 @@ export function EntryPanel({
       type="button"
       className={picked || !asSheet ? 'button-secondary' : 'button-primary'}
       aria-pressed={picked}
-      aria-label={picked ? (pickedSpoken ? `Pick ${name}, ${pickedSpoken}` : `Picked ${name}`) : book ? `Pick ${name}` : undefined}
+      aria-label={picked ? (pickedSpoken ? `Pick ${name}, ${pickedSpoken}` : `Picked ${name}`) : price ? `Pick ${name}, ${price}` : book ? `Pick ${name}` : undefined}
       onClick={onPick}
     >
-      {picked ? (pickedLabel ?? 'Picked ✓') : book ? 'Pick' : `Pick ${name}`}
+      {picked ? (pickedLabel ?? 'Picked ✓') : price ? <PriceWords price={price} /> : book ? 'Pick' : `Pick ${name}`}
     </button>
   );
   // A way back to another entry sits at the top in the book format (C3).

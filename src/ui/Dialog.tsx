@@ -163,6 +163,8 @@ function onFonts(measure: () => void): () => void {
 const LESS = 'dialog__actions--less';
 const LIST = 'dialog__actions--stacked';
 const MEASURE = 'dialog__actions--measure';
+/** What the browser's own rounding (1/64 px) can add to a width; words any wider than their part wrap (#2401, Safari). */
+const ROUNDING = 0.05;
 
 /**
  * Whether every button's words stand on one line in an equal part of the foot, as its classes now draw it. A foot drawn
@@ -175,7 +177,7 @@ function wordsFit(foot: HTMLElement, buttons: readonly Element[]): boolean {
   const whole = foot.getBoundingClientRect().width;
   const part = (whole - (parseFloat(style.columnGap) || 0) * (parts - 1)) / parts;
   foot.classList.add(MEASURE);
-  const fit = buttons.every((b) => b.getBoundingClientRect().width <= (parts < foot.children.length && b === foot.lastElementChild ? whole : part) + 0.5);
+  const fit = buttons.every((b) => b.getBoundingClientRect().width <= (parts < foot.children.length && b === foot.lastElementChild ? whole : part) + ROUNDING);
   foot.classList.remove(MEASURE);
   return fit;
 }
