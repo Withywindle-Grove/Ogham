@@ -9,6 +9,7 @@
 //      sign (as drawn: with signs they would not fit there); the toggle is on; nothing is cut, too small, or scrolls sideways, and axe finds no serious problem.
 //   3. After it: the toast with Undo, the character's row reads "Yours", and its party still names it; an archived character of a removed player is a
 //      whole row of Archived characters.
+//      An Undo that is refused, for the character was given on since, says why in a toast.
 //   4. A player who is making a character when they are removed sees the emptied screen, as on the tabs.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -145,6 +146,23 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
         await page.locator('.companies').evaluate((e) => e.scrollIntoView({ block: 'center' }));
         await expect(page.getByLabel(`Party for ${WREN}`)).toBeInViewport();
         await shot(page, 'party');
+      });
+
+      test('undo-refused', async ({ page }) => {
+        await players(page, '&removes=1');
+        await ask(page, WREN);
+        await answer(page).click();
+        await expect(page.getByText('Sam was removed.')).toBeVisible();
+        // Another of the GM's devices gave the character on, so the removal cannot be undone.
+        const refused = await page.evaluate((name) => (window as unknown as { __gmGives: (campaign: string, character: string, person: string) => Promise<string | null> }).__gmGives('The Drowned Marches', name, 'Jo'), WREN);
+        expect(refused).toBeNull();
+        await page.getByRole('button', { name: 'Undo' }).click();
+        const toast = page.locator('.toast-host');
+        await expect(toast).not.toContainText('Sam was removed.');
+        await expect(toast).toContainText(/changed/);
+        await expect(page.locator('li.gm__character-row', { hasText: WREN }).getByText(/^Jo, joined /)).toBeVisible();
+        await clean(page);
+        await shot(page, 'undo-refused');
       });
 
       test('archived', async ({ page }) => {
