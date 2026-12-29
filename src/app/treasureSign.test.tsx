@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // The sign on a row that gives treasure (#2383; approved by Francis, 28 Dec 2026), on the GM's place page and the stand-in
 // database. Invented places and things only. In plain words:
-//   * a row whose treasure is still there has the outline and the open hand; the row above it, with no treasure, has none;
+//   * a row whose treasure is still there ends in the open hand; the row above it, with no treasure, has none;
 //   * the sign stays while a part is left; all given, the row says "✓ Given"; Undo brings the sign back;
 //   * all destroyed, the row has neither; one hoard given changes no other row;
-//   * a thing that a person there holds has the sign until it goes;
+//   * a thing that a person there holds has the sign until it goes, also where only the book's text names the person;
 //   * until what went is read the hand's room is kept, with no sign and no "Given".
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -82,9 +82,10 @@ async function sent(placeId: string, of: { herons: number; whistle?: boolean }) 
 }
 
 /** The GM's page at the loft, after `before` was done there. */
-async function page(before?: (placeId: string) => Promise<unknown>) {
+async function page(before?: (placeId: string) => Promise<unknown>, room: Record<string, unknown> = ROOM) {
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } };
-  const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: ROOM.id, name: ROOM.name, data: ROOM } });
+  world.tables.library_entries.find((e) => e.pack_entry_id === ROOM.id)!.data = room;
+  const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: ROOM.id, name: ROOM.name, data: room } });
   if (!moved.ok) throw new Error(moved.message);
   const row = (await loadGroupPlaces(world.db, campaign, started.data.id))!.get(1)!;
   await before?.(row.placeId!);
@@ -101,12 +102,9 @@ async function page(before?: (placeId: string) => Promise<unknown>) {
 /** What a row of the book shows, by words in it: the sign, "Given", the hand's empty room, or nothing. */
 function signOf(words: string): 'sign' | 'given' | 'room' | null {
   const row = [...document.querySelectorAll<HTMLElement>('.book-rows__row')].find((el) => el.textContent!.includes(words))!;
-  const outlined = row.classList.contains('book-rows__row--gives');
   const hand = row.querySelector('.book-rows__hand');
   if (row.querySelector('.book-rows__given')) return 'given';
-  if (hand?.classList.contains('book-rows__hand--unread')) return outlined ? null : 'room';
-  // The outline and the hand always come together.
-  expect(outlined).toBe(hand !== null);
+  if (hand?.classList.contains('book-rows__hand--unread')) return 'room';
   return hand ? 'sign' : null;
 }
 const signs = () => ['wool blanket', '40 herons', 'brass key', 'mends nets', 'round his neck'].map(signOf);
@@ -120,6 +118,18 @@ describe('the sign on a row that gives treasure (#2383)', () => {
     await shows([null, 'sign', 'sign', null, 'sign']);
     expect(screen.getByRole('button', { name: 'Open the treasure: Under the bed' })).toBeTruthy();
     expect([...document.querySelectorAll('.book-rows__hand')].every((hand) => hand.closest('[aria-hidden="true"]') && !hand.closest('button'))).toBe(true);
+  });
+
+  // Purpose (Francis, 29 Dec 2026: no text that gives stands without its hand): at a place with no treasure of its own,
+  // where only the book's text names the person, the thing they hold has the hand, and the give from it says Given.
+  it('stands on a thing whose holder only the book’s text names', async () => {
+    const { id, name, type, gm: words } = ROOM;
+    await page(undefined, { id, name, type, gm: words });
+    await waitFor(() => expect(signOf('round his neck')).toBe('sign'));
+    await userEvent.click(screen.getByRole('button', { name: 'Open Tin bell' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Tin bell' })).getByRole('button', { name: 'Give' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: /^Give / })).getByRole('button', { name: 'Send to party stash' }));
+    await waitFor(() => expect(signOf('round his neck')).toBe('given'));
   });
 
   // Purpose: 30 of the 40 herons and the whistle gone, the row still gives.

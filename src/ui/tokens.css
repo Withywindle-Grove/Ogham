@@ -16,9 +16,7 @@
   --rule: #d6d3cc; /* passive dividers only */
   --control: #8a8378; /* the edge of anything tappable (≥3:1) */
   --outline: #191714; /* focus ring */
-  --give-line: #868c93; /* the silver line round a row that gives treasure (#2383): 3:1 on a tile */
-  --give-shine: #c9ced4; /* its shine, for show */
-  --give-hand: #73797f; /* the open hand after its words */
+  --give-hand: #73797f; /* the open hand after a text that gives treasure (#2383): 3:1 on a tile */
   --accent: #6e2a1f;
   --on-accent: #ffffff;
   --warning: #7a4a00; /* always with ▲ */
@@ -388,9 +386,7 @@
     --rule: #3a342b; /* passive dividers only */
     --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
     --outline: #e4dccb; /* focus ring */
-    --give-line: #8d9298; /* the silver line round a row that gives treasure (#2383): 3:1 on a tile */
-    --give-shine: #d5d9de; /* its shine, for show */
-    --give-hand: #b4b9bf; /* the open hand after its words */
+    --give-hand: #b4b9bf; /* the open hand after a text that gives treasure (#2383): 3:1 on a tile */
     --accent: #c9875a;
     --on-accent: #12100d;
     --warning: #f2d46b; /* always with ▲ */
@@ -516,9 +512,7 @@
   --rule: #3a342b; /* passive dividers only */
   --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
   --outline: #e4dccb; /* focus ring */
-  --give-line: #8d9298; /* the silver line round a row that gives treasure (#2383): 3:1 on a tile */
-  --give-shine: #d5d9de; /* its shine, for show */
-  --give-hand: #b4b9bf; /* the open hand after its words */
+  --give-hand: #b4b9bf; /* the open hand after a text that gives treasure (#2383): 3:1 on a tile */
   --accent: #c9875a;
   --on-accent: #12100d;
   --warning: #f2d46b; /* always with ▲ */

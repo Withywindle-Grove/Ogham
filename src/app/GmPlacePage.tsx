@@ -51,6 +51,7 @@ import { useRegionEyes } from './regionEyes.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
+import { peopleNamed } from './bookItemTap.tsx';
 import { CallsLine, type CallsAt } from './CallsToAdventure.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
 import { useMapRoom } from './placeMapRoom.ts';
@@ -338,7 +339,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     user,
     campaign,
     row: visited,
-    pieces,
+    named: peopleNamed(readEntry?.data ?? null, pieces),
     hands: sheetHeld(standing, blocked.explain),
     placePack: place?.pack?.packId ?? null,
     turns,

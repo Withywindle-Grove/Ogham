@@ -65,7 +65,7 @@ export function BookRowsSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       <Specimen name="The book's bold, italic and underlined words, with a link and links inside them, in each kind of row">
         <Place of="marks" eyes={EYES} />
       </Specimen>
-      <Specimen name="Rows and a box that give treasure, with the silver outline and the open hand; a row and a box all given">
+      <Specimen name="Rows and a box that give treasure, with the open hand; a row and a box all given">
         <Place of="treasure" eyes={EYES} giving={GIVING} />
       </Specimen>
       <Specimen name="The same rows while what went is still being read: the hand's room is kept">
