@@ -50,27 +50,29 @@ export function BookTable({
   const tableClass = ['book-table', titleStart ? 'book-table--title-start' : '', stack ? 'book-table--stack' : '', className ?? ''].filter(Boolean).join(' ');
   return (
     // Its own box scrolls sideways when the table truly cannot fit (the largest text size), never the page.
+    // The roles are written out: a table that stacks on a phone is laid out as a grid, and a browser may then stop
+    // reading it as a table (#2477).
     <div className={stack ? 'book-table__box book-table__box--stack' : 'book-table__box'} role="region" aria-label={title} tabIndex={0}>
-      <table className={tableClass}>
+      <table role="table" className={tableClass}>
         <caption className={bar ? undefined : 'visually-hidden'}>{title}</caption>
         {/* A table a pack gives no heads has no head row. */}
         {head.some(Boolean) && (
-          <thead>
-            <tr>
+          <thead role="rowgroup">
+            <tr role="row">
               {head.map((cell, m) => (
                 // Keyed by place: a head may be empty, and two may be (Add item's last two columns, 85-C1).
-                <th key={m} scope="col" className={cellClass(m)}>
+                <th key={m} role="columnheader" scope="col" className={cellClass(m)}>
                   {cell}
                 </th>
               ))}
             </tr>
           </thead>
         )}
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((row, n) => (
-            <tr key={n} className={n === marked ? 'book-table__marked' : undefined}>
+            <tr key={n} role="row" className={n === marked ? 'book-table__marked' : undefined}>
               {row.map((cell, m) => (
-                <td key={m} className={cellClass(m)}>
+                <td key={m} role="cell" className={cellClass(m)}>
                   {cell}
                   {n === marked && m === 0 && markedSpoken && <span className="visually-hidden">{markedSpoken}</span>}
                 </td>

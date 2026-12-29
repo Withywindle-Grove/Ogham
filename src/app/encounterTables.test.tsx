@@ -19,6 +19,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition, timeOption } from '../testing/depart.ts';
 import { nextStep } from '../testing/nextStep.ts';
+import { addPastExpedition } from '../testing/pastExpedition.ts';
 import { openDue, openWaiting } from '../testing/openWaiting.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 
@@ -236,6 +237,7 @@ describe('Encounter tables, full screen (B2)', () => {
 
   it('pins are made in the Table library ›, lead the list for the session, and vanish at End session, reappearing nowhere', async () => {
     const { gm, campaign } = table();
+    addPastExpedition(world, campaign);
     const user = await openScene(gm);
     // Prep, before the session: the pin belongs to the next one.
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
@@ -271,6 +273,7 @@ describe('Encounter tables, full screen (B2)', () => {
   // it again.
   it('Unpin takes a pin away with no toast, and the log’s Undo pins it again', async () => {
     const { gm, campaign } = table();
+    addPastExpedition(world, campaign);
     const user = await openScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
     const library = within(await screen.findByRole('dialog', { name: 'Table library' }));
@@ -328,7 +331,8 @@ describe('a supplement’s articles on the Scene (docs/specs/supplement-switches
   // Purpose: an article the campaign doesn't allow offers its table nowhere on the Scene (the GM can't pin or roll it),
   // while an allowed article's table is offered as before.
   it('offers an allowed article’s table, and not an unallowed one’s', async () => {
-    const { gm } = withZine();
+    const { gm, campaign } = withZine();
+    addPastExpedition(world, campaign);
     const user = await openScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
     const library = within(await screen.findByRole('dialog', { name: 'Table library' }));

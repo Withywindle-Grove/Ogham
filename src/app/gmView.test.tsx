@@ -173,7 +173,7 @@ describe('the Players row (C15a; M3a, M3b)', () => {
     await user.click(screen.getByRole('button', { name: 'More for Tam' }));
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     await user.click(within(await screen.findByRole('group', { name: 'Remove Tam' })).getByRole('button', { name: 'Remove' }));
-    const archived = (await screen.findByRole('heading', { name: 'Archived characters' })).parentElement as HTMLElement;
+    const archived = (await screen.findByRole('heading', { name: 'Archived characters' })).nextElementSibling as HTMLElement;
     await user.click(within(archived).getByRole('button', { name: /Restore/ }));
     await screen.findByRole('button', { name: 'More for Tam' });
     expect(screen.queryByRole('group', { name: 'Remove Tam' })).toBeNull();
@@ -185,17 +185,55 @@ describe('the Players row (C15a; M3a, M3b)', () => {
     world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
     world.addCharacter(campaign, 'Moss', { ownerId: sam, approval: 'rejected' });
     const user = await openPlayers();
-    const archived = (await screen.findByRole('heading', { name: 'Archived characters' })).parentElement as HTMLElement;
+    const archived = (await screen.findByRole('heading', { name: 'Archived characters' })).nextElementSibling as HTMLElement;
     expect(within(archived).getAllByRole('button').map((b) => b.textContent)).toEqual(['Restore', 'Delete permanently']);
     expect(screen.queryByRole('button', { name: "View Hollis’ sheet" })).toBeNull();
-    const approval = screen.getByRole('heading', { name: 'Waiting for approval' }).parentElement as HTMLElement;
-    expect(within(approval).getByText('New character waiting: Hollis')).toBeTruthy();
+    const approval = screen.getByRole('heading', { name: 'Waiting for approval' }).nextElementSibling as HTMLElement;
+    expect(within(approval).getByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
     expect(within(rowOf('Moss')).getByText('Moss (sent back)')).toBeTruthy();
     expect(buttonsOf(rowOf('Moss'))).toEqual(['View sheet', 'Delete']);
     await user.click(screen.getByRole('button', { name: "View Moss’ sheet" }));
     // The full sheet's page, not the view: no band.
     await screen.findByRole('button', { name: 'Back to Players' });
     expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  // Purpose: the page has one main-color button (#2461): the first waiting character's Approve, never a second one's nor
+  // Invite a player; a training request that waits above has plain buttons and takes it from nothing; and with the invite
+  // form open, the form's own is the one.
+  it('has one main button: the first Approve, or the invite form’s, also while a training request waits', async () => {
+    const main = () => [...document.querySelectorAll('.gm-players .button-primary')].map((b) => b.textContent);
+    world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
+    world.addCharacter(campaign, 'Moss', { ownerId: sam, approval: 'pending' });
+    await openPlayers();
+    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(2);
+    expect(main()).toEqual(['Approve']);
+    const first = screen.getAllByRole('group', { name: /^New character waiting: / })[0]!;
+    expect(within(first).getByRole('button', { name: 'Approve' }).className).toContain('button-primary');
+    cleanup();
+    world.tables.requests.push({
+      id: 'req-train', campaign_id: campaign, expedition_id: null, group_number: null, requester_id: sam, actor_id: wren, kind: 'training', direction: 'playerAsks', text: 'Wren asks to train for level 4', cost_text: '',
+      prompt: { training: 'tr-1', level: 4, weeks: 3, cost: { heron: 600 }, mentor: 'm1', mentorName: 'Dame Orrin' }, entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, undone: false, version: 1, created_by: sam, created_at: '2026-12-11T08:00:00Z',
+    });
+    const user = await openPlayers();
+    await screen.findByRole('button', { name: 'Allow' });
+    expect(main()).toEqual(['Approve']);
+    await user.click(screen.getByRole('button', { name: 'Invite a player' }));
+    expect(main()).toEqual(['Make invite link']);
+  });
+
+  // Purpose: a screen over Players closes the open invite, so the link just made is a row of Open invites on the way back
+  // (review of PR 2480, 10).
+  it('a link just made is in Open invites after the stash was open over the page', async () => {
+    const user = await openPlayers();
+    await user.click(screen.getByRole('button', { name: 'Invite a player' }));
+    await user.click(screen.getByRole('button', { name: 'Make invite link' }));
+    await screen.findByRole('button', { name: 'Deactivate link' });
+    expect(screen.queryByRole('heading', { name: 'Open invites' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Inventory' }));
+    await user.click(await screen.findByRole('button', { name: /^(Back to |‹ )Players$/ }));
+    await screen.findByRole('heading', { name: 'Open invites' });
+    expect(screen.getByRole('button', { name: 'Invite a player' })).toBeTruthy();
   });
 
   it("the GM's own character has the same row, and its band reads \"Your view of Ash\" alone", async () => {

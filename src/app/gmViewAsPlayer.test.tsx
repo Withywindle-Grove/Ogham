@@ -345,9 +345,9 @@ describe('the player-only actions in the GM’s view (C15d; pg32-6)', () => {
     // Out of the view, on Players, the change waiting where the GM answers it.
     await screen.findByRole('button', { name: 'Invite a player' });
     expect(screen.queryByRole('note')).toBeNull();
-    const approval = screen.getByRole('heading', { name: 'Waiting for approval' }).parentElement as HTMLElement;
+    const approval = screen.getByRole('heading', { name: 'Waiting for approval' });
     expect(approval.id).toBe('gm-waiting-approval');
-    expect(within(approval).getByText(/Muscle/)).toBeTruthy();
+    expect(within(approval.nextElementSibling as HTMLElement).getByText(/Muscle/)).toBeTruthy();
   });
 });
 

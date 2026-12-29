@@ -13,13 +13,16 @@ export function PersonRows({ label, children }: { label: string; children: React
   );
 }
 
-/** One row. `mark` fills the circle: a portrait, the initials or an icon. `line`: the quiet second line. `wide`: across both columns (the party as one, 97-G44). */
-export function PersonRow({ name, line, mark, dashed = false, wide = false, checked, onPick }: { name: string; line?: string; mark: ReactNode; dashed?: boolean; wide?: boolean; checked: boolean; onPick: () => void }) {
+/** One row. `mark` fills the circle: a portrait, the initials or an icon. `line`: the quiet second line. `wide`: across both columns (the party as one, 97-G44).
+ * With no `mark` the row is words alone, for a thing with no face (a month; #2381). */
+export function PersonRow({ name, line, mark, dashed = false, wide = false, checked, onPick }: { name: string; line?: string; mark?: ReactNode; dashed?: boolean; wide?: boolean; checked: boolean; onPick: () => void }) {
   return (
     <button type="button" role="radio" className={`person-row tile-surface${wide ? ' person-row--wide' : ''}`} aria-checked={checked} onClick={onPick}>
-      <span className={`person-row__circle${dashed ? ' person-row__circle--dashed' : ''}`} aria-hidden="true">
-        {mark}
-      </span>
+      {mark !== undefined && (
+        <span className={`person-row__circle${dashed ? ' person-row__circle--dashed' : ''}`} aria-hidden="true">
+          {mark}
+        </span>
+      )}
       <span className="person-row__words">
         <span className="person-row__name">{name}</span>
         {/* The space keeps the two apart where a screen reader joins them into one name. */}
