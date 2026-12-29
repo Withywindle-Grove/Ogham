@@ -12,6 +12,8 @@
 
 ### The standard look
 
+**The short form is [design/look.md](design/look.md), one page. Read it first. Where the two differ, that page wins: a new ruling goes there first, marked ◻ until it is built.**
+
 One look for each part, on every screen (std-1 to std-17, `design/rulings/design-standard-2026-12-27.md`; the parts as drawn: page 105, prt-1 to prt-12, `design/rulings/shared-parts-2026-12-27.md` and `design/rulings/shared-parts-2026-12-28.md`). **It wins over any other line of this document that describes an older look** (EB Garamond, Atkinson, square buttons, double or dotted lines, a button at its own width). A row in Components may still describe such a look: that is what the page has today, until its redraw. No page changes without its own approved drawing, except by the shared parts of page 105, which change on every page at once (prt-10). What keeps its own look for now: prt-9.
 
 | Part | The one look | Ruling |
