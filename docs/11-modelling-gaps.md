@@ -2,7 +2,7 @@
 
 Lists the rules and data shapes from real sources that the app or the pack format can't yet express.
 
-**Model what a pack needs, when it needs it** (Francis, 29 December 2026: "i'd prefer generally that we identify gaps when building packs and THEN model it in the app rather than spending time hypothesizing functionality that may never be needed"). A gap is found while a real pack is built; it gets its row here, and then the app models it. Do not draw, specify or build a function for a field or a rule that no real pack has. An example invented for a test is not a need. Before you write that packs have a thing, check it with whoever holds the packs.
+**Model what a pack needs, when it needs it** (Francis, 29 December 2026: "i'd prefer generally that we identify gaps when building packs and THEN model it in the app rather than spending time hypothesizing functionality that may never be needed"). A gap is found while a real pack is built; it gets its row here, and then the app models it. Do not draw, specify or build a function for a field or a rule that no real pack has. **The exception: a gap that Francis says we should model is built, also when no pack shows it** ("this is a gap that I identified, vs one that you identified. if i explicitly state we should model a gap, that is an exception to our rule", the same day). So the rule holds back only what Claude names. An example invented for a test is not a need. Before you write that packs have a thing, check it with whoever holds the packs.
 
 **How a gap row is written** (7c-12 f, 2026-12-03, `design/rulings/loop7c-pack-creation-skill-2026-12-03.md`; the steps that find a gap are the pack creation skill's, [`.claude/skills/pack-creation/`](../.claude/skills/pack-creation/)):
 
