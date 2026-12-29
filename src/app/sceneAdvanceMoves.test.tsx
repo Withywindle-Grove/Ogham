@@ -92,7 +92,7 @@ describe('the map of a step: Move on', () => {
   // Purpose 2.
   it('into another way of exploring: the toast names it, the band counts from its first step, one Undo puts it back', async () => {
     const { t, s, list } = await inTheHall();
-    await s.user.click(list.getByRole('button', { name: travelRow('5. The Landing', 'walk, 20 minutes, out of the Drowned Mill') }));
+    await s.user.click(list.getByRole('button', { name: travelRow('5. The Landing', 'walk, 20 minutes, to the Shingle Beach') }));
     await s.record.quiet();
     expect(s.record.shown()).toEqual([
       ...MOVED,
@@ -108,7 +108,7 @@ describe('the map of a step: Move on', () => {
   // Purpose 2 (its Undo).
   it('into another way of exploring: one Undo puts back the way, the place and the clock', async () => {
     const { t, s, list } = await inTheHall();
-    await s.user.click(list.getByRole('button', { name: travelRow('5. The Landing', 'walk, 20 minutes, out of the Drowned Mill') }));
+    await s.user.click(list.getByRole('button', { name: travelRow('5. The Landing', 'walk, 20 minutes, to the Shingle Beach') }));
     await s.record.quiet();
     await undoStep(s);
     expect(s.record.shown()).toEqual(UNDONE);
@@ -119,7 +119,7 @@ describe('the map of a step: Move on', () => {
   it('through a locked door: the toast says the door is open; one Undo locks it again', async () => {
     const { t, s, list } = await inTheHall();
     await s.user.click(list.getByRole('button', { name: travelRow('4. The Vault') }));
-    const door = within(await screen.findByRole('dialog', { name: 'Travel: Walk to 4. The Vault' }));
+    const door = within(await screen.findByRole('dialog', { name: 'Move on: Walk to 4. The Vault' }));
     await s.record.quiet();
     expect(s.record.shown()).toEqual([]);
     await s.user.click(door.getByRole('button', { name: 'Yes' }));

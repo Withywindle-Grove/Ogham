@@ -1,7 +1,7 @@
 // The Scene's last undoable commands and the campaign's settings, each with the row it answers (FX3-15 contract,
 // #849; answeredRows.ts): a reminder its own row, a pin and a row read by hand theirs, a called rest the caller's rest
 // row, the campaign's settings the campaign's row, the day's weather its roll. Every name is invented (hard rule 2).
-import { updateCampaign } from '../../core/campaignCommands.ts';
+import { revokeInvite, updateCampaign } from '../../core/campaignCommands.ts';
 import { breakNight, endNight, putNightAway, startNight } from '../../modules/expedition/groupNights.ts';
 import { toClock } from '../../modules/expedition/play.ts';
 import { addReminder, editReminder, toReminder } from '../../modules/expedition/reminderPlay.ts';
@@ -136,6 +136,10 @@ export const SCENE_AND_CAMPAIGN_ROW_CASES: RowCase[] = [
   }, { table: 'trap_changes' }),
   rowCase("the GM changes the campaign's settings", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, settings: { travelInDarkness: true } }), { table: 'campaigns' }),
   rowCase("the GM renames the campaign", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, name: 'The Reed Weirs' }), { table: 'campaigns' }),
+  rowCase('the GM deactivates an invite link', revokeInvite, 'gm', (w) => {
+    w.fake.addInvite(w.campaignId, 'REEDWEIR');
+    return { campaignId: w.campaignId, inviteId: String(w.fake.tables.invites.find((i) => i.code === 'REEDWEIR')!.id) };
+  }, { table: 'invites' }),
   rowCase("the GM enters the day's weather", enterWeather, 'gm', (w) => {
     withPack(w);
     underWay(w);

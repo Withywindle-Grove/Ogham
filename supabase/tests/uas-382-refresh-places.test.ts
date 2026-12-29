@@ -2,8 +2,8 @@
 // supabase/migrations/20261203220000_update_at_scale_382_refresh_places.sql). The GM's pack The Reed Fen goes from
 // version 1 to version 2: every location is reworded. TEST project only (CI: a local Supabase); invented content.
 //   Purpose:
-//   1. An untouched place takes the new version's words (name, notes, pieces, a piece added, one left out); one whose
-//      notes the GM edited keeps his words.
+//   1. An untouched place takes the new version's words (name, pieces, a piece added, one left out), and the notes an
+//      old import wrote there become empty (#2363); a place where the GM changed such a note by hand keeps his words.
 //   2. Hidden means hidden: a piece not yet shown stays unshown, and a player reads no new piece and none of the place's
 //      log lines; a piece players were shown (at the place, or from its town) keeps its words while the rest of that
 //      place refreshes, its name included.
@@ -13,14 +13,15 @@
 //   6. A campaign whose GM is someone else, and a retired one, are left as they are; the result counts the first.
 //   7. The database checks for itself: outside an Update the pack's words of a place can't be written; inside one, a place
 //      of another GM and a piece players were shown keep their words whatever the request says.
-//   8. The next Update refreshes the same place again (its words still read as the book's).
+//   8. The next Update refreshes the same place again (its words still read as the book's), and one whose shown piece
+//      kept its old words: the rest of it follows, a new piece is stored unshown (#2423).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
-import { editPlace, loadGroupPlaces, loadReadablePlaceEntry, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
+import { editPlace, loadGroupPlaces, loadReadablePlaceEntry, removePiece, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { refreshesOf } from '../../src/modules/expedition/refreshPlaces.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
@@ -41,6 +42,7 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
 }
 
 const SECRET = 'Wren the miller hides in the loft.';
+const LOCK_BY_HAND = 'Rusted shut. It opens at low water.';
 function fen(version: '1' | '2' | '3'): ReadPack {
   const two = version !== '1';
   const words = (text: string) => (version === '1' ? text : `${text} Reeds choke it now${version === '3' ? ', and frost' : ''}.`);
@@ -61,7 +63,7 @@ function fen(version: '1' | '2' | '3'): ReadPack {
           ...(two ? { hazards: [{ name: 'Wheel', appearance: 'The wheel groans', trigger: 'Touched', effect: 'It turns' }] } : { clues: [{ text: 'Flour on the stairs.' }] }),
         },
         { id: 'fen-lock', name: 'The Fen Lock', type: 'site', playerView: { text: words('A stone lock.') }, gm: { notes: 'Rusted shut.' } },
-        { id: 'ferry-house', name: 'The Ferry House', type: 'site', playerView: { name: two ? 'A tarred house' : 'A low house', text: words('A lamp in the window.'), exits: [{ text: words('A jetty.') }] } },
+        { id: 'ferry-house', name: 'The Ferry House', type: 'site', playerView: { name: two ? 'A tarred house' : 'A low house', text: words('A lamp in the window.'), exits: [{ text: words('A jetty.') }] }, ...(version === '3' ? { clues: [{ text: 'A wet boot by the door.' }] } : {}) },
         { id: 'fenwick', name: 'Fenwick', type: 'area', playerView: { text: 'Stalls under a clock tower.' } },
         { id: 'reed-chapel', name: 'The Reed Chapel', type: 'site', parentId: 'fenwick', playerView: { text: words('Candles in green glass.'), exits: [{ text: words('A vestry door.') }] } },
       ],
@@ -114,12 +116,13 @@ beforeAll(async () => {
   for (const campaignId of [world.campaignId, world.otherCampaignId]) await ok(as(world.gm, attachPack, { campaignId, packId }));
   for (const id of ['sunken-mill', 'fen-lock', 'ferry-house', 'fenwick', 'reed-chapel']) placeId[id] = await make(world.campaignId, id);
 
-  // The mill's notes hold the pack's line, as an import wrote it before the notes stopped (#1693).
+  // The mill's and the lock's notes hold the pack's line, as an import wrote it before the notes stopped (#1693).
   must(await world.admin.from('place_notes').update({ traps: SECRET }).eq('id', placeId['sunken-mill']!).select('id').single());
+  must(await world.admin.from('place_notes').update({ traps: 'Rusted shut.' }).eq('id', placeId['fen-lock']!).select('id').single());
 
-  // The GM edits the lock's notes.
+  // The GM changes the lock's by hand.
   const lock = await ok(as(world.gm, placeFromPack, { campaignId: world.campaignId, entry: (await loadReadablePlaceEntry(asDb(world.gm), packId, 'fen-lock'))! }));
-  await ok(as(world.gm, editPlace, { campaignId: world.campaignId, place: lock, notes: { doors: 'It opens at low water.' } }));
+  await ok(as(world.gm, editPlace, { campaignId: world.campaignId, place: lock, notes: { traps: LOCK_BY_HAND } }));
 
   // The party was at the ferry house and was shown its description; the chapel's was shown from its town, hidden again.
   const trip = await ok(as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon', placeId: placeId['ferry-house'] }));
@@ -182,16 +185,18 @@ describe('an Update and its Undo', () => {
     updated = await update(fen('2'));
   }, 60_000);
 
-  it('refreshes the untouched mill whole, and keeps the words of the lock the GM edited', async () => {
+  it("refreshes the untouched mill and empties the notes an old import wrote there; the lock's note the GM changed by hand stays", async () => {
     const mill = await wordsOf(placeId['sunken-mill']!);
     expect(mill.place.name).toBe('The Drowned Mill');
-    expect(mill.notes.traps).toContain(`${SECRET} Reeds choke it now.`);
+    expect(asMade['sunken-mill']!.notes.traps).toBe(SECRET);
+    expect(mill.notes).toEqual({ traps: '', puzzles: '', encounters: '', treasure: '', doors: '' });
     expect(mill.pieces.map((p) => [p.kind, p.body, p.gm_value, p.gm_trigger])).toEqual([
       ['description', 'Black water laps at a rotted millwheel. Reeds choke it now.', '', ''],
       ['exit', 'A sluice gate', 'Leads to fen-lock', ''],
       ['treasure', 'A tin box', '7 cp, 40 silver', ''],
       ['hazard', 'The wheel groans', 'Wheel', 'Touched → It turns'],
     ]);
+    expect((await wordsOf(placeId['fen-lock']!)).notes.traps).toBe(LOCK_BY_HAND);
     expect(await wordsOf(placeId['fen-lock']!)).toEqual(asMade['fen-lock']);
   });
 
@@ -221,9 +226,10 @@ describe('an Update and its Undo', () => {
     expect(JSON.stringify(updated.done)).not.toContain('Salt Marches');
   });
 
-  it('the Undo puts every old word back, the piece left out included, and takes the added one off', async () => {
+  it('the Undo puts every old word back, the emptied notes and the piece left out included, and takes the added one off', async () => {
     await updated.undo();
     expect(await version()).toBe('1');
+    expect((await wordsOf(placeId['sunken-mill']!)).notes.traps).toBe(SECRET);
     expect(await allWords()).toEqual(asMade);
     expect((await known()).map((r) => [r.place_name, r.body])).toEqual([['A low house','A lamp in the window.']]);
   });
@@ -232,11 +238,21 @@ describe('an Update and its Undo', () => {
     await update(fen('2'));
     const third = await update(fen('3'));
     expect((await bodies(placeId['sunken-mill']!))[0]).toBe('Black water laps at a rotted millwheel. Reeds choke it now, and frost.');
+    // A shown piece that kept version 1's words does not stop version 3 (#2423): the rest follows, and players read nothing new.
+    expect(await bodies(placeId['ferry-house']!)).toEqual(['A lamp in the window.', 'A jetty. Reeds choke it now, and frost.', 'A wet boot by the door.']);
+    expect(await bodies(placeId['reed-chapel']!)).toEqual(['Candles in green glass.', 'A vestry door. Reeds choke it now, and frost.']);
+    expect((await known()).map((r) => r.body)).toEqual(['A lamp in the window.']);
     const mill = await ok(as(world.gm, placeFromPack, { campaignId: world.campaignId, entry: (await loadReadablePlaceEntry(asDb(world.gm), packId, 'sunken-mill'))! }));
     await ok(as(world.gm, editPlace, { campaignId: world.campaignId, place: mill, notes: { traps: 'The loft floor is rotten.' } }));
     await third.undo();
     expect((await wordsOf(placeId['sunken-mill']!)).notes.traps).toBe('The loft floor is rotten.');
     expect((await bodies(placeId['sunken-mill']!))[0]).toBe('Black water laps at a rotted millwheel. Reeds choke it now.');
+    expect(await bodies(placeId['ferry-house']!)).toEqual(['A lamp in the window.', 'A jetty. Reeds choke it now.']);
+    // The GM takes the jetty off; the same Update again leaves it off, and stores the version's new line, the boot (#2423).
+    const jetty = (await wordsOf(placeId['ferry-house']!)).pieces[1]!;
+    await ok(as(world.gm, removePiece, { campaignId: world.campaignId, piece: jetty }));
+    await update(fen('3'));
+    expect(await bodies(placeId['ferry-house']!)).toEqual(['A lamp in the window.', 'A wet boot by the door.']);
   });
 });
 

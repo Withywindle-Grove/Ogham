@@ -29,6 +29,7 @@ import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion } fr
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { coinAmountIn } from '../modules/inventory/purse.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
+import { reversedForm } from '../modules/characters/magicTabView.ts';
 import { setPlaceMap } from '../modules/expedition/placeMap.ts';
 import { undoAddedMap } from './PlaceMap.tsx';
 import { registry } from './services.ts';
@@ -148,9 +149,11 @@ export function LogView({
           // Spells by their pack id (dec-8 B): a cast's line names the spell ("cast Mire lamp for Wren"), from the setting the reader's device has.
           // A pack's people by their pack id (dec5-gaps E, dg-16): a held send's GM line names whose it was; only the GM's read has them.
           const byKind = (kind: string) => new Map((setting?.all ?? []).filter((e) => e.kind === kind).map((e) => [e.packEntryId, e.name]));
+          // Each reversible spell's reversed name, from the same read (#2386): a cast the reversed way is named by it.
+          const reversedSpells = new Map((setting?.all ?? []).flatMap((e) => (e.kind === 'spell' ? [[e.packEntryId, reversedForm(e.data, []).name] as const] : [])).filter(([, name]) => name !== ''));
           // The exploration methods by id (EB7): a change of method's line names the method ("Now exploring by Wilderness.").
           const modeNames = new Map(methodsOf(readExploration(setting?.rulesSets ?? []).modes).map((m) => [m.id, m.name]));
-          setNames({ ...found, coinAmount: coinAmountIn(denominationsOf(setting?.rulesSets ?? [])), spells: byKind('spell'), heldPeople: byKind('npc'), modeNames });
+          setNames({ ...found, coinAmount: coinAmountIn(denominationsOf(setting?.rulesSets ?? [])), spells: byKind('spell'), reversedSpells, heldPeople: byKind('npc'), modeNames });
           setNotes(foundNotes ?? []);
           setParty(foundParty ?? []);
           if (!page) return setEvents('error');

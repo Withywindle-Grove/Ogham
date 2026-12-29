@@ -13,7 +13,6 @@ import {
   languagesOfPlan,
   languagesProblem,
   numberedBlurb,
-  rangeInWords,
   tapLanguage,
   type LanguagePicks,
   type LanguagesPlan,
@@ -112,7 +111,7 @@ export function LanguagesStep({
   const languageRow = (row: Row) => {
     if ('closed' in row) {
       const c = row.closed;
-      return <PickRow key={`closed:${c.id}`} name={c.name} fit={[{ text: `${rangeInWords(c.range)}.` }, { text: c.reason, warn: true }]} picked={false} closed onPick={() => refuse(`${c.reason}: ${c.name} can’t be learnt. Roll again at the table, or choose.`)} />;
+      return <PickRow key={`closed:${c.id}`} name={c.name} fit={[{ text: `${c.range}.` }, { text: c.reason, warn: true }]} picked={false} closed onPick={() => refuse(`${c.reason}: ${c.name} can’t be learnt. Roll again at the table, or choose.`)} />;
     }
     const o = row.open;
     return (

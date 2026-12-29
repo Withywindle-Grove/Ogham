@@ -7,10 +7,13 @@
 //     composePackPlace splits it; a piece already shown keeps its words, and the place counts as kept (D-1 A);
 //   * stored pieces pair with the new ones by their words: one added before shown ones is stored unshown, none is stored
 //     twice, and a new order, a reworded one and two with the same words keep their rows (#2351);
+//   * a shown piece's words, the book's old ones or the GM's, never stop a later Update from reaching the rest of the
+//     place; a piece the place never got is stored, one the GM removed stays off, a repeat of a shown one goes (#2423);
 //   * across an Update: a removed entry's place is left as it is, a renamed one is found through the old-id map, a place
 //     made by hand is never a candidate; the count of places refreshed and the kept ones by name;
 //   * a place renamed by an earlier Update keeps following its entry (#382), and a file's own key order is not new words;
-//   * a place an older import made, with the pack's lines in its notes, still follows its pack, its notes with it (#1693).
+//   * a place an older import made, with the pack's lines in its notes, still follows its pack (#1693), and the Update
+//     empties those notes; notes with a word of the GM's stay whole (#2363).
 import { describe, expect, it } from 'vitest';
 import type { PackEntry } from '../library/packFile.ts';
 import { composePackPlace, type PackPlaceEntry } from './placeFromPack.ts';
@@ -275,29 +278,243 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     expect(placeRefresh({ ...place, pieces: [...place.pieces, own] }, withClues([FLOUR]), withClues([BELL, FLOUR]))).toEqual({ outcome: 'kept-edited' });
   });
 
-  // Purpose: a place an earlier Update left without its new line, the last one doubled, differs from its book's words, so
-  // no later Update mends it by itself.
-  it('a place an earlier Update left with a doubled line is kept as it is', () => {
+  // Purpose: two unshown lines with the same words, one more than the book has, may be the GM's own, so the place is kept.
+  it('a place with a doubled line, neither shown, is kept as it is', () => {
     const made = madeFrom(withClues([FLOUR, ROPE, ROPE]));
     expect(placeRefresh(made, withClues([BELL, FLOUR, ROPE]), withClues([BELL, FLOUR, ROPE, BOOT]))).toEqual({ outcome: 'kept-edited' });
   });
 
-  // Purpose (#1693): the lines an older import put in the notes are not the GM's edit, so his place takes the new words,
-  // and those lines become the new version's, never emptied; the next Update then knows them again.
-  it('a place whose notes an older import wrote still refreshes, its notes with it, one Update after another', () => {
+  /** The stored clue pieces: [id, text, shown]. */
+  type Clue = [string, string, boolean];
+  const clue = ([id, text, shown]: Clue): StoredPackPiece => ({ id, kind: 'clue', text, gm: { value: '', trigger: '', statLine: '' }, shown });
+  /** The mill holding these clues beside its other pieces, `removed` ones taken off, through an Update from `was` to `now`: its clues after, or the outcome. */
+  const millAfter = (stored: Clue[], was: string[], now: string[], removed: Clue[] = [], change: Partial<StoredPackPlace> = {}) => {
+    const made = madeFrom(withClues([]));
+    const place = { ...made, pieces: [...made.pieces, ...stored.map(clue)], removed: removed.map(clue), ...change };
+    const result = placeRefresh(place, withClues(was), withClues(now));
+    return result.outcome === 'refresh' ? result.pieces.filter((p) => p.piece.kind === 'clue').map((p) => [p.id, p.piece.body, p.shown]) : result.outcome;
+  };
+  const OLD_FLOUR = 'Flour on the stairs, two days old.';
+
+  // Purpose (#2423): a shown line that kept its old words through one Update does not stop the next one: its new line is
+  // stored unshown, an unshown line takes its new words, and the shown line keeps its row, its words and its shown state.
+  it('after an Update that reworded a shown line, the next one still reaches the place', () => {
+    const v1 = withClues([FLOUR, ROPE]);
+    const v2 = withClues([OLD_FLOUR, ROPE]);
+    const v3 = { ...withClues([OLD_FLOUR, 'A dry rope hangs from the hoist.', BELL]), name: 'The Drowned Mill' };
+    const made = madeFrom(v1);
+    const first = placeRefresh(withPiece(made, made.pieces.findIndex((p) => p.text === FLOUR), { shown: true }), v1, v2);
+    if (first.outcome !== 'refresh') throw new Error(first.outcome);
+    // As the database stores that refresh.
+    const stored: StoredPackPlace = {
+      ...made,
+      pieces: first.pieces.map(({ id, shown, piece }, at) => ({ id: id ?? `new-${at}`, kind: piece.kind, text: piece.body, gm: { value: piece.gm_value, trigger: piece.gm_trigger, statLine: piece.gm_stat_line }, shown })),
+    };
+    const row = (text: string) => made.pieces.find((p) => p.text === text)!.id;
+    const second = placeRefresh(stored, v2, v3);
+    if (second.outcome !== 'refresh') throw new Error(second.outcome);
+    expect(second.name).toBe('The Drowned Mill');
+    expect(second.keptShown).toBe(1);
+    expect(second.pieces.filter((p) => p.piece.kind === 'clue').map((p) => [p.id, p.piece.body, p.shown])).toEqual([
+      [row(FLOUR), FLOUR, true],
+      [row(ROPE), 'A dry rope hangs from the hoist.', false],
+      [null, BELL, false],
+    ]);
+  });
+
+  // Purpose (#2423, Francis 28 Dec 2026): a shown line the GM reworded, its kind too, keeps the GM's words, and the rest
+  // of the place follows its pack.
+  it('a shown line the GM reworded keeps the GM’s words while the rest follows', () => {
+    expect(millAfter([['a', 'Flour on the stairs, and blood.', true], ['b', ROPE, false]], [FLOUR, ROPE], [FLOUR, ROPE, BELL])).toEqual([
+      ['a', 'Flour on the stairs, and blood.', true],
+      ['b', ROPE, false],
+      [null, BELL, false],
+    ]);
+    const made = withPiece(madeFrom(withClues([FLOUR, ROPE])), 2, { kind: 'other', shown: true });
+    const result = placeRefresh(made, withClues([FLOUR, ROPE]), withClues([FLOUR, ROPE, BELL]));
+    if (result.outcome !== 'refresh') throw new Error(result.outcome);
+    expect(result.pieces.filter((p) => p.piece.body === FLOUR)).toEqual([{ id: 'place-1-piece-2', shown: true, piece: expect.objectContaining({ kind: 'other', body: FLOUR }) }]);
+  });
+
+  // Purpose (#2423): a shown line rewritten in full by an earlier version still stands for that line, so its new words are
+  // not stored beside it when the next version adds another line.
+  it('a shown line kept through a full rewrite is not given its new words as a second line', () => {
+    expect(millAfter([['a', FLOUR, true]], [BOOT], [BOOT, BELL])).toEqual([
+      ['a', FLOUR, true],
+      [null, BELL, false],
+    ]);
+  });
+
+  // Purpose (#2423, review): a line the GM removed that the book does not have is no reason to store that rewrite beside
+  // the shown line.
+  it('a removed line the book does not have changes nothing for a shown one', () => {
+    expect(millAfter([['a', FLOUR, true]], [BOOT], [BOOT, BELL], [['r', ROPE, false]])).toEqual([
+      ['a', FLOUR, true],
+      [null, BELL, false],
+    ]);
+  });
+
+  // Purpose (#2423, review): a reworded book line as alike to a shown line the book dropped as to its own hidden one goes
+  // to its own, so its new words are stored.
+  it('of two lines as alike, the one the book has takes the new words', () => {
+    expect(millAfter([['a', 'A wet rope hangs from the beam.', true], ['b', ROPE, false]], [ROPE], ['A wet rope hangs from the wall.', BELL])).toEqual([
+      ['b', 'A wet rope hangs from the wall.', false],
+      [null, BELL, false],
+      ['a', 'A wet rope hangs from the beam.', true],
+    ]);
+  });
+
+  // Purpose (#2423): a shown line the book dropped in an earlier version is not taken for the old words of a new line of
+  // its kind, which would lose that line.
+  it('a shown line the book dropped before does not swallow a new one', () => {
+    expect(millAfter([['a', FLOUR, true]], [], [BELL])).toEqual([
+      [null, BELL, false],
+      ['a', FLOUR, true],
+    ]);
+  });
+
+  // Purpose (#2423): when the book goes back to the words players saw, the shown line has them, and no copy is stored.
+  it('a shown line whose words the book takes back is that line again', () => {
+    expect(millAfter([['a', FLOUR, true]], [BOOT], [FLOUR, BELL])).toEqual([
+      ['a', FLOUR, true],
+      [null, BELL, false],
+    ]);
+  });
+
+  // Purpose (#2423): a line the old version has and the place never got is no edit, and the refresh stores it, unshown.
+  it('a place that never got one of its lines gets it with the next Update', () => {
+    expect(millAfter([['a', FLOUR, true]], [BELL, FLOUR], [BELL, FLOUR, ROPE])).toEqual([
+      [null, BELL, false],
+      ['a', FLOUR, true],
+      [null, ROPE, false],
+    ]);
+  });
+
+  // Purpose (#2423): a line the GM took off stays off, in the same words or lightly reworded, while the rest follows; one
+  // stored again in the same words keeps its row.
+  it('a line the GM removed does not come back', () => {
+    expect(millAfter([['a', FLOUR, false]], [FLOUR], [FLOUR, BELL], [['gone', FLOUR, false]])).toEqual([
+      ['a', FLOUR, false],
+      [null, BELL, false],
+    ]);
+    expect(millAfter([['b', ROPE, false]], [FLOUR, ROPE], [FLOUR, ROPE, BELL], [['a', FLOUR, false]])).toEqual([
+      ['b', ROPE, false],
+      [null, BELL, false],
+    ]);
+    expect(millAfter([['b', ROPE, false]], [FLOUR, ROPE], [OLD_FLOUR, ROPE], [['a', FLOUR, false]])).toEqual([['b', ROPE, false]]);
+  });
+
+  // Purpose (#2423): a line the GM removed is held back only while the old version has it: one the new version adds is new.
+  it('a removed line the old version does not have is stored when the new one adds it', () => {
+    expect(millAfter([['b', ROPE, false]], [ROPE], [ROPE, BELL], [['a', BELL, false]])).toEqual([
+      ['b', ROPE, false],
+      [null, BELL, false],
+    ]);
+  });
+
+  // Purpose (#2423): an unshown repeat of a shown line, one more than the book has, is no edit, and the refresh leaves it
+  // out; two the book does have both stay.
+  it('an unshown repeat of a shown line is no edit and is taken off', () => {
+    expect(millAfter([['a', FLOUR, true], ['b', FLOUR, false]], [FLOUR], [FLOUR, BELL])).toEqual([
+      ['a', FLOUR, true],
+      [null, BELL, false],
+    ]);
+    expect(millAfter([['a', FLOUR, true], ['b', FLOUR, false]], [FLOUR, FLOUR], [FLOUR, FLOUR, BELL])).toEqual([
+      ['a', FLOUR, true],
+      ['b', FLOUR, false],
+      [null, BELL, false],
+    ]);
+  });
+
+  // Purpose (#2423): beside a shown line that kept its old words, each of the GM's own edits still keeps the whole place.
+  it('a place the GM edited keeps the GM’s words, whatever its shown lines kept', () => {
+    const seen: Clue = ['a', FLOUR, true];
+    const was = [OLD_FLOUR, ROPE];
+    const now = [OLD_FLOUR, ROPE, BELL];
+    expect(millAfter([seen, ['b', ROPE, false]], was, now)).not.toBe('kept-edited');
+    expect(millAfter([seen, ['b', 'A cut rope hangs from the hoist.', false]], was, now)).toBe('kept-edited');
+    expect(millAfter([seen, ['b', ROPE, false], ['c', 'Wren owes the ferryman money.', false]], was, now)).toBe('kept-edited');
+    const own = { ...clue(['c', 'Wren owes the ferryman money.', true]), byGm: true };
+    expect(millAfter([], was, now, [], { pieces: [...madeFrom(withClues([])).pieces, clue(seen), clue(['b', ROPE, false]), own] })).toBe('kept-edited');
+    expect(millAfter([seen, ['b', ROPE, false]], was, now, [], { name: 'Wren’s hideout' })).toBe('kept-edited');
+    expect(millAfter([seen, ['b', ROPE, false]], was, now, [], { playersName: 'The old mill' })).toBe('kept-edited');
+    expect(millAfter([seen, ['b', ROPE, false]], was, now, [], { notes: { ...madeFrom(OLD).notes, traps: 'The loft floor is rotten.' } })).toBe('kept-edited');
+  });
+
+  // Purpose (#2423, #2363): an import's notes one version behind the pack are nobody's edit while nobody has written them
+  // since the place was made, and the Update empties them; once written, they are the GM's and stay.
+  it('an import’s notes behind the pack are emptied only while nobody has written them', () => {
+    const behind = { ...madeFrom(OLD), notes: { ...madeFrom(OLD).notes, traps: 'Wren the miller hides in the barn.' } };
+    for (const next of [NEW, OLD]) {
+      const result = placeRefresh({ ...behind, notesAsMade: true }, OLD, next);
+      if (result.outcome !== 'refresh') throw new Error(result.outcome);
+      expect(Object.values(result.notes).join('')).toBe('');
+    }
+    expect(placeRefresh({ ...behind, notesAsMade: false }, OLD, NEW)).toEqual({ outcome: 'kept-edited' });
+    expect(placeRefresh({ ...behind, notesAsMade: false }, OLD, OLD)).toEqual({ outcome: 'unchanged' });
+  });
+
+  // Purpose (#2363 with #2423): an older import's notes and a shown line that kept its old words, together: new book words
+  // reach the rest of the place and the notes go; with no new book words only the notes go, and no line is stored or lost.
+  it('empties an older import’s notes beside a shown line that kept its old words', () => {
+    const made = madeFrom(withClues([]), 'place-1', true);
+    const place = { ...made, pieces: [...made.pieces, clue(['a', FLOUR, true])] };
+    const was = withClues([OLD_FLOUR, ROPE]);
+    const reached = placeRefresh(place, was, withClues([OLD_FLOUR, ROPE, BELL]));
+    if (reached.outcome !== 'refresh') throw new Error(reached.outcome);
+    expect(reached).toMatchObject({ keptShown: 1, keptEdited: false });
+    expect(Object.values(reached.notes).join('')).toBe('');
+    expect(reached.pieces.filter((p) => p.piece.kind === 'clue').map((p) => [p.id, p.piece.body, p.shown])).toEqual([
+      ['a', FLOUR, true],
+      [null, ROPE, false],
+      [null, BELL, false],
+    ]);
+    const notesOnly = placeRefresh(place, was, was);
+    if (notesOnly.outcome !== 'refresh') throw new Error(notesOnly.outcome);
+    expect(notesOnly).toMatchObject({ keptShown: 0, keptEdited: false });
+    expect(Object.values(notesOnly.notes).join('')).toBe('');
+    expect(notesOnly.pieces.map((p) => [p.id, p.piece.body, p.shown])).toEqual(place.pieces.map((p) => [p.id, p.text, p.shown]));
+  });
+
+  // Purpose (#1693, #2363): the lines an older import put in the notes are not the GM's edit, so his place takes the new
+  // words, and its notes are left empty; the next Update still finds it unedited.
+  it('a place whose notes an older import wrote refreshes with empty notes, one Update after another', () => {
     const next = mill('Black water laps at a broken millwheel.', { gm: { notes: 'Wren the miller hides in the cellar.' } });
     const result = placeRefresh(madeFrom(OLD, 'place-1', true), OLD, next);
     if (result.outcome !== 'refresh') throw new Error(result.outcome);
-    expect(result.notes.traps).toBe('Wren the miller hides in the cellar.');
+    expect(result.notes).toEqual(madeFrom(next).notes);
+    expect(Object.values(result.notes).join('')).toBe('');
     expect(placeRefresh({ ...madeFrom(next), notes: result.notes }, next, NEW).outcome).toBe('refresh');
   });
 
-  // Purpose (#1693): new book lines that only the old notes held are new words for such a place, and none for one
-  // made since the notes stopped.
-  it('a change of the book’s GM lines alone reaches only the notes an older import wrote', () => {
-    const next = mill('Black water laps at a rotted millwheel.', { gm: { notes: 'Wren the miller has fled.' } });
-    expect(placeRefresh(madeFrom(OLD, 'place-1', true), OLD, next).outcome).toBe('refresh');
-    expect(placeRefresh(madeFrom(OLD), OLD, next)).toEqual({ outcome: 'unchanged' });
+  // Purpose (#2363): those notes go though the book's words did not change, or only its GM's lines did; a place made
+  // since the notes stopped has nothing to change, and nor has one with a word of the GM's in those lines.
+  it('empties the notes an older import wrote though no other word of the place changed', () => {
+    const same = mill('Black water laps at a rotted millwheel.', { source: '' });
+    const lines = mill('Black water laps at a rotted millwheel.', { gm: { notes: 'Wren the miller has fled.' } });
+    const old = withPiece(madeFrom(OLD, 'place-1', true), 0, { shown: true });
+    for (const next of [same, lines]) {
+      const result = placeRefresh(old, OLD, next);
+      if (result.outcome !== 'refresh') throw new Error(result.outcome);
+      expect(Object.values(result.notes).join('')).toBe('');
+      expect(result.pieces.map((p) => [p.id, p.shown])).toEqual(old.pieces.map((p) => [p.id, p.shown]));
+      expect(result).toMatchObject({ keptShown: 0, keptEdited: false });
+      expect(placeRefresh(madeFrom(OLD), OLD, next)).toEqual({ outcome: 'unchanged' });
+      expect(placeRefresh({ ...old, notes: { ...old.notes, traps: `${old.notes.traps} Not now.` } }, OLD, next)).toEqual({ outcome: 'unchanged' });
+    }
+  });
+
+  // Purpose (#2363): in a place the GM edited elsewhere, only the old import's notes go: every word of his stays, and the
+  // place counts as kept when the book has new words for it.
+  it('empties an older import’s notes in a place the GM edited, and keeps his words', () => {
+    const his = withPiece({ ...madeFrom(OLD, 'place-1', true), name: 'Wren’s hideout' }, 0, { text: 'Black water.', shown: true });
+    for (const [next, keptEdited] of [[NEW, true], [OLD, false]] as const) {
+      const result = placeRefresh(his, OLD, next);
+      if (result.outcome !== 'refresh') throw new Error(result.outcome);
+      expect(result).toMatchObject({ name: 'Wren’s hideout', keptEdited });
+      expect(Object.values(result.notes).join('')).toBe('');
+      expect(result.pieces.map((p) => [p.id, p.shown, p.piece.body])).toEqual(his.pieces.map((p) => [p.id, p.shown, p.text]));
+    }
   });
 
   // Purpose (#1693): the GM's own line beside an older import's is an edit, as it was.
@@ -306,9 +523,10 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     expect(placeRefresh({ ...place, notes: { ...place.notes, traps: `${place.notes.traps}\nThe loft floor is rotten.` } }, OLD, NEW)).toEqual({ outcome: 'kept-edited' });
   });
 
-  it('new words the composer cannot take leave a place whose notes an older import wrote as the GM has it', () => {
+  // Purpose (#2363): new GM's lines too long for the notes no longer hold a place back, since none are written there.
+  it('new lines too long for the notes do not keep a place whose notes an older import wrote', () => {
     const tooLong = mill('Black water.', { gm: { notes: 'x'.repeat(4000 * 5 + 1) } });
-    expect(placeRefresh(madeFrom(OLD, 'place-1', true), OLD, tooLong)).toEqual({ outcome: 'kept-edited' });
+    expect(placeRefresh(madeFrom(OLD, 'place-1', true), OLD, tooLong).outcome).toBe('refresh');
   });
 });
 
@@ -328,6 +546,15 @@ describe('placesRefreshed: the places an Update reaches, for the preview', () =>
       { placeId: 'place-3', name: 'The Sunken Mill', shownKept: 1, entry: NEW },
     ]);
     expect(summary.refreshes.map((r) => r.placeId)).toEqual(['place-1', 'place-3']);
+  });
+
+  // Purpose (#2363): the card counts a place whose only change is its old notes, and names one whose GM edited it as kept.
+  it('counts a place whose only change is the notes an older import wrote', () => {
+    const summary = placesRefreshed([madeFrom(OLD, 'place-1', true)], [asPackEntry(OLD)], [asPackEntry(OLD)]);
+    expect([summary.refreshed, summary.kept, summary.refreshes.map((r) => r.placeId)]).toEqual([1, [], ['place-1']]);
+    const his = { ...madeFrom(OLD, 'place-2', true), name: 'Wren’s hideout' };
+    const kept = placesRefreshed([his], [asPackEntry(OLD)], [asPackEntry(NEW)]);
+    expect([kept.refreshed, kept.kept.map((k) => k.placeId), kept.refreshes.map((r) => r.placeId)]).toEqual([0, ['place-2'], ['place-2']]);
   });
 
   it('a place whose entry the new version removes is left as it is', () => {

@@ -146,6 +146,64 @@ describe('the Reference book (99-P15 to P17)', () => {
   });
 });
 
+/** The Abilities book at Steady flame, whose words name the rule "Deep dark" (#2373). `edit` changes the world first. */
+async function openSteadyFlame({ as = 'sam', edit }: { as?: 'sam' | 'gm'; edit?: () => void } = {}) {
+  const gm = world.addPerson('priya@lantern.example', 'Priya');
+  const sam = world.addPerson('sam@lantern.example', 'Sam');
+  brannoch = await addP1Character(world, { gm, sam, fenPack, head: 'details' });
+  addReference(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === brannoch)!.campaign_id), flag: '1' });
+  edit?.();
+  world.signInAs(as === 'gm' ? gm : sam);
+  const user = userEvent.setup();
+  render(<Root db={world.db} />);
+  await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+  if (as === 'gm') {
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: `View ${P1_CHARACTER}’s sheet` }));
+  }
+  await user.click(await screen.findByRole('button', { name: 'Character' }));
+  await user.click(screen.getByRole('button', { name: 'Abilities' }));
+  const book = await screen.findByRole('dialog', { name: 'Abilities' });
+  await user.click(await within(book).findByRole('button', { name: 'Steady flame' }));
+  return { user, book };
+}
+const panelData = (id: string) => world.tables.library_entries.find((e) => e.pack_id === 'pack-p1-fen' && e.pack_entry_id === id)!.data as Record<string, unknown>;
+
+describe('a link to a rule in an ability (#2373)', () => {
+  // Purpose: the tap opens the rule whole over the book, its heading, list and table with it, then its book and page; a
+  // link inside it opens in the same way, and says that a rule switched off is off.
+  it('opens the rule whole, and a link inside it', async () => {
+    const { user, book } = await openSteadyFlame();
+    await user.click(await within(book).findByRole('link', { name: 'Deep dark' }));
+    const rule = await screen.findByRole('dialog', { name: 'Deep dark' });
+    expect(within(rule).getByRole('heading', { name: 'A light in it' })).toBeTruthy();
+    expect(within(rule).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['A lamp shows half as far.', 'A candle shows only the hand that holds it.']);
+    expect(within(rule).getByRole('table', { name: 'What a light shows' }).textContent).toContain('999 paces');
+    expect(rule.textContent).toMatch(/Reedmarsh setting, The dark, p\.\s40$/);
+    expect(rule.textContent).not.toContain('Off in this campaign');
+    await user.click(within(rule).getByRole('link', { name: 'Winter nights' }));
+    expect((await screen.findByRole('dialog', { name: 'Winter nights' })).textContent).toContain('Off in this campaignA lamp burns for half its time.');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Deep dark' })).toBe(rule);
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Abilities' })).toBe(book);
+  });
+
+  // Purpose (hard rule 5): the pack keeps the rule for the GM: a player reads the link's words and nothing to tap, and
+  // the GM still has the link.
+  it.each(['sam', 'gm'] as const)('is plain words to a player when the rule is the GM’s, and a link to the GM (%s)', async (as) => {
+    const { user, book } = await openSteadyFlame({ as, edit: () => (panelData('deep-dark').gmOnly = true) });
+    if (as === 'gm') {
+      await user.click(await within(book).findByRole('link', { name: 'Deep dark' }));
+      expect(await screen.findByRole('dialog', { name: 'Deep dark' })).toBeTruthy();
+      return;
+    }
+    expect(await within(book).findByText(/See Deep dark\./)).toBeTruthy();
+    expect(within(book).queryByRole('link', { name: 'Deep dark' })).toBeNull();
+    expect(document.body.textContent).not.toContain('Eyes that see at night');
+  });
+});
+
 /** Everything the device keeps between visits, as one text. */
 const kept = () => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]);
 

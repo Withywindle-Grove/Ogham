@@ -1,6 +1,6 @@
 // The players' Scene's two rows of tiles (scene-build SB14, "The same frame"; #1683; page 97, 97-P1, 97-P3, 97-Q1, 97-Q2,
 // approved 2026-12-21; phone frames by Claude). A tile stands only where it can open something; Adventure always:
-//   PlayersTopTiles: Caller, Weather, Light; under them, Caller open, Vote and Notes (97-P5; #1686, #1692).
+//   PlayersTopTiles: Caller, Weather, Light (which of the two stand: playersTopFacts, #2357); under them, Caller open, Vote and Notes (97-P5; #1686, #1692).
 //   PlayersBottomTiles: Quest, Adventure (SB17; #1691), Move on; under them, Move on open, Rest, Wait and Travel to
 //   suggest (SB16; #1690; 97-P13, 97-Q5).
 // The tiles left in a row share its width: with one missing the last takes its place.

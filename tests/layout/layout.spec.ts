@@ -1078,6 +1078,39 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       await gmPlayers(page);
       await expect(page.getByRole('button', { name: 'Invite a player' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Deactivate link for RQ7KX2MP' })).toBeVisible();
+    },
+  },
+  {
+    // One invite link for many players (#2378): the panel once the link is made.
+    name: 'gm-invite-link',
+    open: async (page) => {
+      await page.goto('/layout.html?as=gm');
+      await campaignRow(page).click();
+      await gmPlayers(page);
+      await page.getByRole('button', { name: 'Invite a player' }).click();
+      await page.getByRole('button', { name: 'Make invite link' }).click();
+      await expect(page.getByRole('button', { name: 'Deactivate link', exact: true })).toBeVisible();
+    },
+  },
+  {
+    // The link turned off: its toast with Undo (#2378).
+    name: 'gm-invite-deactivated',
+    open: async (page) => {
+      await page.goto('/layout.html?as=gm');
+      await campaignRow(page).click();
+      await gmPlayers(page);
+      await page.getByRole('button', { name: 'Deactivate link for RQ7KX2MP' }).click();
+      await expect(page.getByText('Link deactivated.')).toBeVisible();
+    },
+  },
+  {
+    // What a player reads who opens a link that is off (#2378).
+    name: 'invite-not-found',
+    open: async (page) => {
+      await page.addInitScript(() => sessionStorage.setItem('grimoire.pendingInvite', 'DEADWEIR'));
+      await page.goto('/layout.html?as=player');
+      await expect(page.getByRole('heading', { name: 'Invite not found' })).toBeVisible();
     },
   },
   {
@@ -1350,8 +1383,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await expect(page.getByRole('heading', { name: 'Where are we?' })).toBeVisible();
-      // Set place is Move on's small tile (#1669).
-      await page.getByRole('button', { name: 'Move on' }).click();
+      // Set place stands in Move on's place (#2357).
       await expect(page.getByRole('button', { name: 'Set place' })).toBeVisible();
     },
   },
