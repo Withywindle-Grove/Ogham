@@ -4799,7 +4799,7 @@ describe('browsing setting rules', () => {
     expect(detail.getByText('Hit die').nextSibling?.textContent).toBe('d8');
     expect(detail.getByText('XP table').nextSibling?.textContent).toBe('Warden XP');
 
-    await user.click(detail.getByRole('button', { name: '‹ Back to the list' }));
+    await user.click(screen.getByRole('button', { name: '‹ Back to the list' })); // above the entry's tile, not in it (#2516)
     await user.type(screen.getByLabelText('Search these rules'), 'rope');
     expect(groups()).toEqual(['Items: 1']);
     expect(screen.getByRole('button', { name: 'Rope, 50 ft' })).toBeTruthy();
@@ -5100,7 +5100,7 @@ describe('formulas in the browser', () => {
     await user.click(article.getByRole('button', { name: 'Higher level' }));
     expect(article.getByText('Duration').nextSibling?.textContent).toBe('2 + level turns → 6 turns');
 
-    await user.click(article.getByRole('button', { name: '‹ Back to the list' }));
+    await user.click(screen.getByRole('button', { name: '‹ Back to the list' })); // above the entry's tile, not in it (#2516)
     await user.click(screen.getByText('Items: 1'));
     await user.click(screen.getByRole('button', { name: 'Rope' }));
     expect(within(await screen.findByRole('article', { name: 'Rope' })).queryByRole('group', { name: 'Work out at level' })).toBeNull();

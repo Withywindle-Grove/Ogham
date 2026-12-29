@@ -1,17 +1,20 @@
-/* The GM reference screen (M5 gate B4): search, the pack switcher, the panel list and a panel's entries. Wide
-   screens put the list beside the panel; a phone shows one after the other. Tables inside an entry scroll
-   sideways rather than wrap. */
+/* The GM reference screen (M5 gate B4) in the standard look (#2516): search, the pack switcher, the panel list and a
+   panel's entries. Wide screens put the list beside the panel; a phone shows one after the other. Tables inside an entry
+   scroll sideways rather than wrap. The label, the field and an entry's lines are RulesBrowser.css's. Tokens only. */
 
 .gm-reference {
   display: flex;
   flex-direction: column;
-  gap: var(--pad);
+  gap: var(--space-4);
   min-width: 0;
+  font-size: var(--text-weather-line);
 }
 
 .gm-reference__title {
   margin: 0;
-  font-family: var(--font-heading);
+  color: var(--book-label);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
   font-size: var(--text-24);
   line-height: var(--line-heading);
 }
@@ -19,7 +22,7 @@
 .gm-reference__book {
   display: flex;
   flex-direction: column;
-  gap: var(--pad);
+  gap: var(--space-5);
   min-width: 0;
 }
 
@@ -28,114 +31,113 @@
   /* A fixed 220 px list at the left (tf-10). */
   grid-template-columns: calc(var(--tap) * 5) minmax(0, 1fr);
   align-items: start;
-  gap: calc(var(--gutter) * 2);
+  gap: var(--space-6);
 }
 
+/* The row of packs is as wide as its names, not as the page. */
 .gm-reference__packs {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--gap);
+  min-inline-size: 0;
 }
 
-/* Long pack names wrap inside their button (tf-11). */
-.gm-reference__pack {
-  max-inline-size: 100%;
-  text-align: start;
+/* The rows of a list, edge to edge in their tile. */
+.gm-reference__rows.tile-surface {
+  overflow: hidden;
+}
+
+.gm-reference__rows .rules-browser__entry {
+  min-block-size: var(--tap-hp);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 0;
+  font-weight: var(--weight-book-name);
   overflow-wrap: anywhere;
 }
 
-.gm-reference__pack[aria-pressed='true'] {
-  border-color: var(--selected-edge);
-  box-shadow: inset 0 0 0 calc(var(--line-selected) - var(--line-control)) var(--selected-edge);
-  background: var(--selected);
-  color: var(--ink);
-  font-weight: 700;
+.gm-reference__rows .rules-browser__entry .auth__meta {
+  font-weight: var(--weight-book-text);
 }
 
-.gm-reference__panels {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.gm-reference__rows > * + * {
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
-/* Left-aligned (tf-10): written under the list so the rules browser's own entry style (loaded later) can't centre it. */
+/* The tile cuts what stands outside it, so the focus mark stands inside its row. */
+.gm-reference__rows .rules-browser__entry:focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
 .gm-reference__panels .gm-reference__panel {
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
   gap: var(--gap);
-  text-align: start;
-}
-
-/* "From the rules" · "The book's GM pages" (tf-10): quiet headings over the list's two parts. */
-.gm-reference__list-heading {
-  margin: var(--space-3) 0 var(--space-1);
-  color: var(--muted);
-  font-family: var(--font-body);
-  font-size: var(--text-14);
-  font-weight: 700;
-}
-
-.gm-reference__list-heading:first-child {
-  margin-block-start: 0;
 }
 
 .gm-reference__panel > span:first-child {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .gm-reference__content {
   display: flex;
   flex-direction: column;
-  gap: var(--pad);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.gm-reference__content > * {
   min-width: 0;
 }
 
 .gm-reference__back,
 .gm-reference__table {
   align-self: flex-start;
+  text-align: start;
 }
 
-.gm-reference__panel-title,
-.gm-reference__table-name {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: var(--text-20);
-  line-height: var(--line-heading);
+.gm-reference__back {
+  font-size: var(--text-weather-line);
 }
 
-.gm-reference__table-name {
-  overflow-wrap: anywhere;
+.gm-reference__tile {
+  padding: var(--space-4);
 }
 
-.gm-reference__panel-title:focus {
-  outline: none;
+/* A table's rows on their tile: thin lines, none under the last. */
+.gm-reference__tile :is(.table-rows__row, .table-item) {
+  border-radius: 0;
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
-.gm-reference__group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pad);
+.gm-reference__tile :is(.table-rows__list > :last-child .table-rows__row, .table-item:last-child) {
+  border-block-end: 0;
+}
+
+.gm-reference__group + .gm-reference__group {
+  margin-block-start: var(--space-5);
 }
 
 .gm-reference__group-name {
-  margin: 0;
-  padding-bottom: var(--space-1);
-  border-bottom: var(--row-rule);
-  font-size: var(--text-16);
-  font-weight: 700;
+  margin: 0 0 var(--space-3);
+  color: var(--book-label);
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
 }
 
 .gm-reference__entry {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
-  max-width: var(--reading-width);
   min-width: 0;
   overflow-x: auto;
   overflow-wrap: anywhere;
+}
+
+.gm-reference__entry + .gm-reference__entry {
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 .gm-reference__entry p {
@@ -144,6 +146,7 @@
 
 .gm-reference__heading {
   margin: 0;
-  font-size: var(--text-16);
-  font-weight: 700;
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
 }

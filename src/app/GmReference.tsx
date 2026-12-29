@@ -7,8 +7,9 @@
 //     pack; a pack switcher only with two or more packs; the panel list (fixed order) and the panel's entries, side
 //     by side on a wide screen, one after the other on a phone; it reopens on the panel last used.
 // What fills the panels is src/modules/library/gmReference.ts. Read only: nothing here changes the pack.
-// Wide (tf-10, 2026-11-03): a fixed 220 px list at the left under "From the rules" and "The book's GM pages"; the pack
-// switcher wraps, its pack in the Selected wash.
+// Wide (tf-10, 2026-11-03): a fixed 220 px list at the left under "From the rules" and "The book's GM pages".
+// The standard look (#2516, approved by Francis 2026-12-29): the packs are the shared row of choices, which stands as a
+// list where its names do not fit one or two rows; the lists and the open panel's entries stand on raised tiles.
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { linkedTables, readTable, rowLeadsTo, tableLookup, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
@@ -16,6 +17,9 @@ import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { buildReference, searchReference, type RefEntry, type RefPack, type RefPanel } from '../modules/library/gmReference.ts';
 import { Icon } from '../ui/icons.tsx';
+import { BookFacesScope } from '../ui/Dialog.tsx';
+import { ButtonRow } from '../ui/ButtonRow.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
 import { useLogUserId } from './campaignLog.tsx';
 import { LogPanel } from './LogPanel.tsx';
@@ -28,6 +32,7 @@ import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { useWide } from './useWide.ts';
 import { searchDone } from '../ui/searchDone.ts';
+import '../ui/bookFaces.css';
 import './GmReference.css';
 import { asOfWords, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { bookView } from '../modules/library/settingInPlay.ts';
@@ -125,24 +130,26 @@ export function GmReference({ db, campaign }: { db: Db; campaign: OpenCampaign }
   }, [db, userId, campaign.id]);
 
   return (
-    <section className="gm-reference" aria-labelledby="gm-reference-title">
-      <h2 id="gm-reference-title" className="gm-reference__title">
-        Reference
-      </h2>
-      {loaded === null && <p role="status">Opening…</p>}
-      {loaded === 'error' && (
-        <p className="form-error" role="alert">
-          Couldn't load the setting rules. Check your connection and try again.
-        </p>
-      )}
-      {loaded && loaded !== 'error' && loaded.asOf && (
-        // Offline on the device's stored copy (ruled 2026-11-07, ⚑ 4 B): one quiet line, gone when online.
-        <p className="auth__meta" role="status">
-          {asOfWords(loaded.asOf)}
-        </p>
-      )}
-      {loaded && loaded !== 'error' && <ReferenceBook campaignId={campaign.id} entries={loaded.entries} packs={loaded.packs} />}
-    </section>
+    <BookFacesScope.Provider value>
+      <section className="gm-reference book-faces" aria-labelledby="gm-reference-title">
+        <h2 id="gm-reference-title" className="gm-reference__title">
+          Reference
+        </h2>
+        {loaded === null && <p role="status">Opening…</p>}
+        {loaded === 'error' && (
+          <p className="form-error" role="alert">
+            Couldn't load the setting rules. Check your connection and try again.
+          </p>
+        )}
+        {loaded && loaded !== 'error' && loaded.asOf && (
+          // Offline on the device's stored copy (ruled 2026-11-07, ⚑ 4 B): one quiet line, gone when online.
+          <p className="auth__meta" role="status">
+            {asOfWords(loaded.asOf)}
+          </p>
+        )}
+        {loaded && loaded !== 'error' && <ReferenceBook campaignId={campaign.id} entries={loaded.entries} packs={loaded.packs} />}
+      </section>
+    </BookFacesScope.Provider>
   );
 }
 
@@ -218,12 +225,8 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
   );
 
   const switcher = many && (
-    <div className="gm-reference__packs" role="group" aria-label="Packs">
-      {book.map((p) => (
-        <button key={p.packId} type="button" className="button-secondary gm-reference__pack" aria-pressed={p.packId === pack.packId} onClick={() => go(p.packId, p.panels[0]!.id)}>
-          {p.name}
-        </button>
-      ))}
+    <div className="gm-reference__packs">
+      <ButtonRow label="Packs" options={book.map((p) => ({ value: p.packId, label: p.name }))} value={pack.packId} onChange={(id) => go(id, book.find((p) => p.packId === id)!.panels[0]!.id)} />
     </div>
   );
 
@@ -252,14 +255,14 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
     <nav className="gm-reference__panels" aria-label="Panels">
       {fromRules.length > 0 && (
         <>
-          <h3 className="gm-reference__list-heading">From the rules</h3>
-          {fromRules.map(panelButton)}
+          <SectionHeading level={3}>From the rules</SectionHeading>
+          <div className="gm-reference__rows tile-surface">{fromRules.map(panelButton)}</div>
         </>
       )}
       {fromBook.length > 0 && (
         <>
-          <h3 className="gm-reference__list-heading">The book's GM pages</h3>
-          {fromBook.map(panelButton)}
+          <SectionHeading level={3}>The book's GM pages</SectionHeading>
+          <div className="gm-reference__rows tile-surface">{fromBook.map(panelButton)}</div>
         </>
       )}
     </nav>
@@ -273,28 +276,30 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
       {table ? (
         // For reading, as from Table library ›: nothing is recorded; a row leading to another table offers it below.
         <div key={tablePath.join('/')}>
-          <h3 className="gm-reference__table-name">
+          <SectionHeading level={3}>
             {trail.join(' › ')}
             {table.die && <span className="auth__meta">{`, Roll ${table.die}`}</span>}
-          </h3>
-          <TableRows
-            table={table}
-            trail={trail}
-            column={null}
-            lit={null}
-            describe={describeRow}
-            links={links}
-            leadsTo={(row, col) => {
-              const id = rowLeadsTo(table, row, col, known);
-              return id ? (tables.get(id)?.name ?? id) : null;
-            }}
-          />
-          <div className="table-list">
-            {linkedTables(table, known)
-              .filter((id) => !tablePath.includes(id))
-              .map((id) => (
-                <TableListItem key={id} table={tables.get(id)!} tag={tables.get(id)!.die ?? ''} onOpen={() => setTablePath((p) => [...p, id])} />
-              ))}
+          </SectionHeading>
+          <div className="gm-reference__tile tile-surface">
+            <TableRows
+              table={table}
+              trail={trail}
+              column={null}
+              lit={null}
+              describe={describeRow}
+              links={links}
+              leadsTo={(row, col) => {
+                const id = rowLeadsTo(table, row, col, known);
+                return id ? (tables.get(id)?.name ?? id) : null;
+              }}
+            />
+            <div className="table-list">
+              {linkedTables(table, known)
+                .filter((id) => !tablePath.includes(id))
+                .map((id) => (
+                  <TableListItem key={id} table={tables.get(id)!} tag={tables.get(id)!.die ?? ''} onOpen={() => setTablePath((p) => [...p, id])} />
+                ))}
+            </div>
           </div>
         </div>
       ) : (
@@ -306,17 +311,19 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
       {hits.length === 0 ? (
         <p className="auth__meta">Nothing in the reference says “{query.trim()}”.</p>
       ) : (
-        hits.map((hit) => (
-          <EntryView
-            key={`${hit.pack.packId}:${hit.panel.id}:${hit.entry.key}`}
-            entry={hit.entry}
-            shortName={hit.pack.shortName}
-            where={many ? `${hit.panel.title}, ${hit.pack.name}` : hit.panel.title}
-            onTable={setTableId}
-            links={links}
-            packId={hit.pack.packId}
-          />
-        ))
+        <div className="gm-reference__tile tile-surface">
+          {hits.map((hit) => (
+            <EntryView
+              key={`${hit.pack.packId}:${hit.panel.id}:${hit.entry.key}`}
+              entry={hit.entry}
+              shortName={hit.pack.shortName}
+              where={many ? `${hit.panel.title}, ${hit.pack.name}` : hit.panel.title}
+              onTable={setTableId}
+              links={links}
+              packId={hit.pack.packId}
+            />
+          ))}
+        </div>
       )}
     </div>
   ) : (
@@ -371,30 +378,34 @@ function PanelView({ pack, panel, onTable, links, onBack }: { pack: RefPack; pan
           ‹ Reference
         </button>
       )}
-      <h3 ref={heading} tabIndex={-1} className="gm-reference__panel-title">
-        {panel.title}
-      </h3>
-      {panel.id === 'tables' ? (
-        <ul className="rules-browser__entries">
-          {panel.entries.map((entry) => (
-            <li key={entry.key}>
-              <button type="button" className="rules-browser__entry" onClick={() => onTable(entry.tableId ?? entry.key)}>
-                <span>{entry.heading} ›</span>
-                {entry.paragraphs[0] && <span className="auth__meta">{plainLinks(entry.paragraphs[0])}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        groups.map((group, i) => (
-          <div key={`${group.name ?? ''}-${i}`} className="gm-reference__group">
-            {group.name && <h4 className="gm-reference__group-name">{group.name}</h4>}
-            {group.entries.map((entry) => (
-              <EntryView key={entry.key} entry={entry} shortName={pack.shortName} onTable={onTable} links={links} packId={pack.packId} />
+      <div>
+        <SectionHeading level={3} focusRef={heading}>
+          {panel.title}
+        </SectionHeading>
+        {panel.id === 'tables' ? (
+          <ul className="rules-browser__entries gm-reference__rows tile-surface">
+            {panel.entries.map((entry) => (
+              <li key={entry.key}>
+                <button type="button" className="rules-browser__entry" onClick={() => onTable(entry.tableId ?? entry.key)}>
+                  <span>{entry.heading} ›</span>
+                  {entry.paragraphs[0] && <span className="auth__meta">{plainLinks(entry.paragraphs[0])}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="gm-reference__tile tile-surface">
+            {groups.map((group, i) => (
+              <div key={`${group.name ?? ''}-${i}`} className="gm-reference__group">
+                {group.name && <h4 className="gm-reference__group-name">{group.name}</h4>}
+                {group.entries.map((entry) => (
+                  <EntryView key={entry.key} entry={entry} shortName={pack.shortName} onTable={onTable} links={links} packId={pack.packId} />
+                ))}
+              </div>
             ))}
           </div>
-        ))
-      )}
+        )}
+      </div>
     </div>
   );
 }

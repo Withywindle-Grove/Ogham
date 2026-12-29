@@ -4352,6 +4352,10 @@ if (messagesFlag) (await import('./layoutMessages.ts')).addMessages(world, messa
 // &removes=1 (#2453; layoutRemovePlayer.ts).
 if (new URLSearchParams(window.location.search).get('removes') === '1') (await import('./layoutRemovePlayer.ts')).addRemovals(world, { gm, people: { Sam: sam, Jo: jo } });
 
+// &reference=one|five (#2516; layoutReferenceBooks.ts), on the GM's and the player's campaign, not the Player tab's page.
+const referenceFlag = new URLSearchParams(window.location.search).get('reference');
+if (referenceFlag === 'one' || referenceFlag === 'five') (await import('./layoutReferenceBooks.ts')).addReferenceBooks(world, referenceFlag, { campaign, gm });
+
 // &stillShown=1|many (#2083; layoutStillShown.ts).
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');
 if (stillShownFlag) (await import('./layoutStillShown.ts')).addStillShown(world, { campaign, flag: stillShownFlag });
