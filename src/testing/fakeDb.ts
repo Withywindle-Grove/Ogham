@@ -8227,7 +8227,7 @@ export function createFakeDb(): FakeWorld {
         if (shownRows.error) throw shownRows.error;
         parts.magic_rows_shown = shownRows.data ?? [];
         parts.finds_seen = await read(db.from('finds_seen').select('actor_id, seen_at').eq('campaign_id', id));
-        parts.members = await read(db.from('members').select('user_id, base_role').eq('campaign_id', id));
+        parts.members = await read(db.from('members').select('user_id, base_role').eq('campaign_id', id).order('user_id'));
         parts.purses = await read(db.from('purses').select('id, actor_id').eq('campaign_id', id));
         // Perf P3c (…_perf_733_player_reader_parts.sql): the requests (the newest 200) and the marching orders.
         parts.requests = await read(
