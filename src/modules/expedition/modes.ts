@@ -301,6 +301,9 @@ export interface SpecialSeason {
   weatherFrom: string | null;
   encounterSwap: { chance: Chance; tableId: string } | null;
   effects: string | null;
+  /** The GM's alone (#2432): when one starts and how long it lasts, as the pack says it; absent on a player's device. */
+  start?: string | null;
+  lasts?: string | null;
 }
 
 /** What a rules set adds around its modes: seasons, weather, special seasons and the wild encounter tables. */
@@ -646,6 +649,21 @@ const fallback = (id: string, name: string, unit: string, pace: Mode['pace']): M
 /** The plain fallbacks (05): the clock, lights and reminders, no checks, no rules of the app's own. */
 export const FALLBACK_MODES: readonly Mode[] = [fallback('dungeon', 'Dungeon', 'turn', 'turn'), fallback('wilderness', 'Wilderness', 'day', 'day')];
 
+/** How long a special season lasts: a number or a roll of the pack's, then its unit ("3 days", "1d6 days"). */
+function lastsWords(length: unknown): string | null {
+  if (!isRecord(length)) return null;
+  const amount = text(length.roll) ?? (typeof length.value === 'number' ? String(length.value) : null);
+  const unit = text(length.unit);
+  return amount && unit ? `${amount} ${amount === '1' || unit.endsWith('s') ? unit : `${unit}s`}` : null;
+}
+
+/** When one starts: the pack's words, else its chance alone ("On a roll of 1 on d20"). */
+function startWords(start: Record<string, unknown>): string | null {
+  const said = text(start.text);
+  const chance = said ? null : chanceOf(start.chance);
+  return said ?? (chance ? `On a roll of ${chance.on.join(' or ')} on ${chance.die}` : null);
+}
+
 function readSpecialSeason(data: Record<string, unknown>): SpecialSeason | null {
   const id = text(data.id);
   if (!id) return null;
@@ -658,6 +676,7 @@ function readSpecialSeason(data: Record<string, unknown>): SpecialSeason | null 
     weatherFrom: text(data.weatherFrom),
     encounterSwap: swap && chance && text(swap.tableId) ? { chance, tableId: swap.tableId as string } : null,
     effects: text(data.effects),
+    ...(isRecord(data.start) ? { start: startWords(data.start), lasts: lastsWords(data.start.length) } : {}),
   };
 }
 

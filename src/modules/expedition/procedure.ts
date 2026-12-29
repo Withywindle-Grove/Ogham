@@ -239,7 +239,7 @@ function weatherTable(expedition: Expedition, step: Step | null, weather: Weathe
     if (!special) continue;
     if (special.weatherTableId) return special.weatherTableId;
     if (weather?.tables[special.id]) return weather.tables[special.id]!;
-    if (special.weatherFrom) return step?.tableBySeason[special.weatherFrom] ?? weather?.tables[special.weatherFrom] ?? null;
+    if (special.weatherFrom) return step?.tableBySeason[special.weatherFrom] ?? weather?.tables[special.weatherFrom] ?? weather?.tables.any ?? null;
   }
   return (season ? step?.tableBySeason[season] : undefined) ?? step?.tableId ?? (season ? weather?.tables[season] : undefined) ?? weather?.tables.any ?? null;
 }

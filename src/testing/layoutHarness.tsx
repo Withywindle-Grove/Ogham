@@ -3818,7 +3818,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   }
   // &sky=due|in|session|messy|none with &outdoors=1 and &daylight=1, and &gmNotes=1 (#1677): the GM's top tiles' weather and notes.
   const sky = new URLSearchParams(window.location.search).get('sky');
-  if (started.data && (outdoors || openCourt) && daylightRules && sky && sky !== 'none') (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky);
+  if (started.data && (outdoors || openCourt) && daylightRules && sky && sky !== 'none') (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky, new URLSearchParams(window.location.search).get('special') === '1');
   if (new URLSearchParams(window.location.search).get('gmNotes') === '1') (await import('./gmTopScene.ts')).harbourNotes(world, campaign);
   if (placePageFlag === 'hand') await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
   if (placePageFlag === 'wreck' && started.data) {

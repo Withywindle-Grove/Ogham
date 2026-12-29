@@ -2592,6 +2592,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          outdoors: boolean | null
           over_mark: boolean
           place_id: string
           undone: boolean
@@ -2603,6 +2604,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          outdoors?: boolean | null
           over_mark?: boolean
           place_id: string
           undone?: boolean
@@ -2614,6 +2616,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          outdoors?: boolean | null
           over_mark?: boolean
           place_id?: string
           undone?: boolean
@@ -8608,6 +8611,28 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          outdoors: boolean | null
+          over_mark: boolean
+          place_id: string
+          undone: boolean
+          updated_at: string
+          way: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "exploration_choices"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      mark_outdoors: {
+        Args: { outdoors: boolean; place: string }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          outdoors: boolean | null
           over_mark: boolean
           place_id: string
           undone: boolean

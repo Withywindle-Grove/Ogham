@@ -127,6 +127,21 @@ describe('reading modes (G-07)', () => {
     expect(fen.wildEncounters?.regionalTables).toEqual({ 'Fen Reach': 'fen-reach-beasts' });
   });
 
+  // Purpose (#2432): when a special season starts and how long it lasts are the pack's words: the length a number or a roll,
+  // one unit or more; a chance only where the pack has no words; a player's copy, with no `start`, has neither.
+  it('a special season’s start and length in words', () => {
+    const read = (start?: unknown) => {
+      const { start: when, lasts } = readExploration([{ specialSeasons: [{ id: 'gloam', name: 'Gloam', ...(start ? { start } : {}) }] }]).specialSeasons[0]!;
+      return [when, lasts];
+    };
+    const chance = { die: 'd20', on: [1, 2] };
+    expect(read({ text: 'At a new moon.', chance, length: { roll: '1d6', unit: 'day' } })).toEqual(['At a new moon.', '1d6 days']);
+    expect(read({ chance, length: { value: 3, unit: 'day' } })).toEqual(['On a roll of 1 or 2 on d20', '3 days']);
+    expect(read({ text: 'At first frost.', length: { value: 1, unit: 'day' } })).toEqual(['At first frost.', '1 day']);
+    expect(read({ text: 'At first frost.' })).toEqual(['At first frost.', null]);
+    expect(read()).toEqual([undefined, undefined]);
+  });
+
   it('when two packs define modes, the GM picks one pack’s modes, all or nothing', () => {
     const other = { exploration: { modes: [{ id: 'skulk', name: 'Skulking', step: { value: 1, unit: 'turn' } }] } };
     expect(readExploration([fenRules, other]).modes.map((m) => m.id)).toEqual(['skulk']);

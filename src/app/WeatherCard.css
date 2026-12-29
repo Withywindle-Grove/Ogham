@@ -148,14 +148,39 @@
   margin: 0;
 }
 
-/* The GM's sheet (#1677): the lines on the ✕'s row keep the sheet's own spacing, and Change weather its own width. */
-.weather-sheet__change {
-  align-self: flex-start;
+/* Change weather at the pop-up's foot, its whole width (#2432; the approved sheet of 28 Dec 2026). */
+.dialog__actions > .weather-sheet__change {
+  flex: 1;
 }
 
-/* More air over the button than between the lines (97-G8, 97-H7). */
-.weather-sheet__now > .weather-sheet__change {
-  margin-block-start: var(--space-2);
+/* The row of seasons over the table, the open book at its end (#2432); each part as wide as its name asks. */
+.weather-sheet__seasons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+
+.weather-sheet__seasons > .button-row {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.weather-sheet__seasons > .button-row:not(.button-row--list) {
+  grid-auto-columns: auto;
+}
+
+.weather-sheet__seasons > .button-row:not(.button-row--list) > button {
+  padding-inline: var(--space-2);
+}
+
+/* One season's rule in the book's pop-up. */
+.weather-sheet__season-rule + .weather-sheet__season-rule {
+  margin-block-start: var(--space-4);
+}
+
+.weather-sheet__season-rule > * {
+  margin-block: 0 var(--space-1);
 }
 
 /* The Roll row with its ⓘ beside it (#1133 C-49, C-50), the ⓘ's 44 px reach kept out of the line. */

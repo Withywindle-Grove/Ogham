@@ -319,6 +319,100 @@ describe("the players' weather roll (M5b)", () => {
   });
 });
 
+// A special season of the pack, put on and off by the GM (#2432; the approved sheet of 28 Dec 2026). Purpose, in plain words:
+//   Over the weather table the GM picks a season; the table under it is that season's at once, and the day's roll takes it.
+//   It stays the next day, after a reload and for the players' roll, until the GM picks Calendar. A season that borrows a
+//   calendar season's weather rolls that one's table. A player's device is told no choice, no start and no table.
+describe('a special season (#2432)', () => {
+  /** The same rules with two special seasons: one with a table of its own, one that borrows summer's. */
+  async function special(options: Parameters<typeof table>[0] = {}) {
+    const t = await table(options);
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-fen-rules')!.data as Record<string, unknown>;
+    rules.specialSeasons = [
+      { id: 'gloam', name: 'Gloam', weatherTableId: 'gloam-sky' },
+      { id: 'longmist', name: 'Longmist', weatherFrom: 'summer', effects: 'Sound carries far.' },
+    ];
+    // As an import files it: when one starts is the GM's part.
+    world.tables.library_entry_secrets.push({ id: 'entry-fen-rules', pack_id: 'pack-fen', data: { specialSeasons: [{ ...(rules.specialSeasons as object[])[0], start: { text: 'At a new moon.', length: { roll: '1d6', unit: 'day' } } }, (rules.specialSeasons as object[])[1]] } });
+    world.tables.library_entries.push({ id: 'entry-gloam-sky', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'gloam-sky', name: 'Gloam sky', data: { id: 'gloam-sky', name: 'Gloam sky', die: 'd4', rows: [{ min: 1, max: 4, result: 'Dead calm' }] } });
+    return t;
+  }
+  /** A season put on before, as its pick saves it. */
+  const putOn = (campaign: string, id: string) => {
+    const row = world.tables.campaigns.find((c) => c.id === campaign)!;
+    row.settings = { ...(row.settings as object | undefined), specialSeason: id };
+  };
+  const savedSeason = (campaign: string) => (world.tables.campaigns.find((c) => c.id === campaign)!.settings as Record<string, unknown>).specialSeason;
+  /** What one person's device makes of the weather, read afresh. */
+  async function weatherFor(who: string, campaign: string, role: 'gm' | 'player') {
+    world.signInAs(who);
+    forgetCampaignSetting();
+    const viewer: CurrentUser = { id: who, roles: { [campaign]: role } };
+    const { result, unmount } = renderHook(() => useWeather(world.db, viewer, campaign));
+    await waitFor(() => expect(result.current.view.kind).not.toBe('loading'));
+    const { view } = result.current;
+    unmount();
+    if (!('now' in view)) throw new Error(view.kind);
+    return view;
+  }
+
+  it('the GM picks one: its table stands and is rolled; Calendar brings the calendar’s back', async () => {
+    const { gm, sam, campaign } = await special({ rolledBy: 'gm' });
+    const user = await open(gm, 'Scene');
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await user.click(await screen.findByRole('button', { name: 'Roll for weather' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Weather' }));
+    const season = within(sheet.getByRole('group', { name: 'Season' }));
+    const rows = () => sheet.getAllByRole('radio').map((r) => r.querySelector('.option-row__name')!.textContent);
+    expect(season.getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Calendar', 'true'], ['Gloam', 'false'], ['Longmist', 'false']]);
+    expect(rows()).toEqual(['Drizzle', 'Sucking mud']);
+
+    await user.click(season.getByRole('button', { name: 'Gloam' }));
+    await waitFor(() => expect(rows()).toEqual(['Dead calm']));
+    expect(season.getByRole('button', { name: 'Gloam', pressed: true })).toBeTruthy();
+    expect(savedSeason(campaign)).toBe('gloam');
+    await user.click(season.getByRole('button', { name: 'Longmist' }));
+    await waitFor(() => expect(rows()).toEqual(['Haze']));
+    await user.click(season.getByRole('button', { name: 'Calendar' }));
+    await waitFor(() => expect(rows()).toEqual(['Drizzle', 'Sucking mud']));
+    expect(world.tables.campaigns.find((c) => c.id === campaign)!.settings).toEqual(expect.not.objectContaining({ specialSeason: expect.anything() }));
+
+    await user.click(season.getByRole('button', { name: 'Gloam' }));
+    await waitFor(() => expect(rows()).toEqual(['Dead calm']));
+    await user.click(sheet.getByRole('radio', { name: /Dead calm/ }));
+    await waitFor(() => expect(weatherOf()).toMatchObject([{ table_id: 'gloam-sky', result: 'Dead calm' }]));
+    // Rolled, the day's weather is all that a player is told.
+    const theirs = await weatherFor(sam, campaign, 'player');
+    expect([theirs.kind, theirs.weather?.result, theirs.special]).toEqual(['in', 'Dead calm', undefined]);
+  });
+
+  it('it stays the next day and after a reload, for the players’ roll too; and their device has no start, no choice and no table', async () => {
+    const { gm, sam, campaign } = await special();
+    putOn(campaign, 'gloam');
+    const theirs = await weatherFor(sam, campaign, 'player');
+    expect([theirs.kind, theirs.now.tableId, theirs.die, theirs.special]).toEqual(['due', 'gloam-sky', 'd4', undefined]);
+    expect((await world.db.from('library_entries').select('kind').eq('kind', 'table')).data).toEqual([]);
+    expect((await world.db.from('library_entry_secrets').select('id')).data).toEqual([]);
+
+    world.signInAs(gm);
+    Object.assign(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!, { seconds: 86400 * 40 });
+    // 40 days on the calendar says summer; the season that is on still wins.
+    const mine = await weatherFor(gm, campaign, 'gm');
+    expect(mine.now).toMatchObject({ season: 'summer', tableId: 'gloam-sky' });
+    expect(mine.now.period).toBeGreaterThan(0);
+    expect(mine.special).toMatchObject({ on: 'gloam', seasons: [{ id: 'gloam', start: 'At a new moon.', lasts: '1d6 days' }, { id: 'longmist', effects: 'Sound carries far.' }] });
+  });
+
+  // Purpose: a pack updated to have the season no more leaves the calendar's; the GM's row says so. Where the pack keeps its
+  // seasons from players, their device is not told another season's table.
+  it('a season that the pack no longer has is the calendar’s again; one that a player cannot read asks for no roll', async () => {
+    const { gm, sam, campaign } = await special();
+    putOn(campaign, 'old-dusk');
+    expect(await weatherFor(gm, campaign, 'gm')).toMatchObject({ kind: 'due', now: { tableId: 'spring-sky' }, special: { on: null } });
+    expect((await weatherFor(sam, campaign, 'player')).kind).toBe('unset');
+  });
+});
+
 // The GM's view as the player (page 32, pg32-3; C15c of plans/test-feedback-2026-11-19.md). Purpose, in plain words:
 //   In the GM's view of Wren's Player tab the notices box holds Sam's weather prompt, with Sam's die; a roll the GM
 //   enters there is the GM's (the record and its log line name him), and its Undo puts it back to due.

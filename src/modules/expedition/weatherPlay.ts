@@ -21,6 +21,19 @@ export function weatherRolledByOf(settings: unknown): WeatherRolledBy {
   return isRecord(settings) && settings.weatherRolledBy === 'gm' ? 'gm' : 'players';
 }
 
+/**
+ * The special season the GM has put on (#2432), by its id in the pack: it stays until the GM picks the calendar or
+ * another. The app starts and ends none. Null: the calendar's season.
+ */
+export const specialSeasonOf = (settings: unknown): string | null => (isRecord(settings) ? str(settings.specialSeason) : null);
+
+/** The settings with that special season on, or with none (the calendar's season again). */
+export function withSpecialSeason(settings: object, id: string | null): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...settings };
+  delete next.specialSeason;
+  return id ? { ...next, specialSeason: id } : next;
+}
+
 /** One step's weather: the table and roll, the row's result, tags and own icon, who entered it and when, who changed it since. */
 export interface WeatherRoll {
   id: string;

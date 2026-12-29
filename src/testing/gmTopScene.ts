@@ -3,6 +3,7 @@
 //       `due` today's roll still to make, `in` drizzle rolled, `session` drizzle rolled before this session began (it stands),
 //       `messy` a long name, rolled, with a long effect, and a long name of one word (#2108)
 //   &sky=hundred  the same as `messy` on a d100, so its ranges are wide (#2108)
+//   &special=1  with &sky=: the pack has four special seasons (#2432), one with a table of its own, one of the calendar's
 //   &gmNotes=1  places with the GM's notes, one with a long name and a long first line
 import type { FakeWorld } from './fakeDb.ts';
 
@@ -14,6 +15,21 @@ const ROWS = [
   { roll: '5', result: 'Downpour', tags: ['downpour', 'slowed'] },
   { roll: '6', result: 'Gale', tags: ['gale'] },
 ];
+/** Four special seasons, the longest name of 11 letters: the shapes a pack writes (a table of its own; `weatherFrom`). */
+const SPECIAL = [
+  { id: 'cindermoult', name: 'Cindermoult', source: 'p. 9', weatherTableId: 'cinder-sky', start: { text: 'On the first hot day after midsummer, if the marsh has not flooded.', length: { roll: '1d6', unit: 'day' } }, effects: 'Ash falls from a clear sky. Torches burn half as long.' },
+  { id: 'longdusk', name: 'Longdusk', source: 'p. 9', weatherFrom: 'any', start: { text: 'When the lanterns are lit before noon.', length: { value: 3, unit: 'day' } } },
+  { id: 'brume', name: 'Brume', source: 'p. 10', weatherFrom: 'any', start: { chance: { die: 'd20', on: [1] }, length: { value: 1, unit: 'day' } }, effects: 'Sound carries far.' },
+  { id: 'gloam', name: 'Gloam', source: 'p. 10', weatherFrom: 'any' },
+];
+const CINDER = [
+  { roll: '1', result: 'Red haze', tags: ['mist'] },
+  { roll: '2', result: 'Still air' },
+  { roll: '3', result: 'Ash fall', tags: ['drizzle'] },
+  { roll: '4', result: 'Low sun' },
+  { roll: '5', result: 'Warm wind' },
+  { roll: '6', result: 'Black frost', tags: ['slowed'] },
+];
 const MESSY = 'Freezing fog rolling in off the Lantern Coast';
 const TAGS = {
   mist: { name: 'Missiles −1 beyond 30 ft', note: 'Shapes only past a stone’s throw', icon: 'fog' },
@@ -24,13 +40,17 @@ const TAGS = {
 };
 
 /** Call it once the expedition has started; `rules` the setting's rules set. */
-export function harbourSky(world: FakeWorld, campaign: string, expedition: string, rules: Record<string, unknown>, sky: string) {
+export function harbourSky(world: FakeWorld, campaign: string, expedition: string, rules: Record<string, unknown>, sky: string, special = false) {
   const hundred = sky === 'hundred';
   const messy = sky === 'messy' || hundred;
   const long = [...ROWS.slice(0, 3), { ...ROWS[3]!, result: 'Thunderstorm' }, { roll: '5-6', result: MESSY, tags: Object.keys(TAGS) }];
   const rows = hundred ? long.map((row, i) => ({ ...row, roll: ['1-10', '11-40', '41-80', '81-95', '96-100'][i]! })) : messy ? long : ROWS;
   world.tables.library_entries.push({ id: 'entry-harbour-sky', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'harbour-sky', name: 'Harbour sky', data: { id: 'harbour-sky', name: 'Harbour sky', die: hundred ? '1d100' : '1d6', rows } });
   rules.weather = { tables: { any: 'harbour-sky' }, tags: TAGS };
+  if (special) {
+    world.tables.library_entries.push({ id: 'entry-cinder-sky', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'cinder-sky', name: 'Cinder sky', data: { id: 'cinder-sky', name: 'Cinder sky', die: '1d6', rows: CINDER } });
+    rules.specialSeasons = SPECIAL;
+  }
   if (sky === 'due') return;
   const row = rows[messy ? 4 : 3]!;
   // Before every session, or after this one began.

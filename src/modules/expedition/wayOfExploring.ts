@@ -16,13 +16,15 @@ export function explorationMark(data: Record<string, unknown>): WayOfExploring |
   return WAYS_OF_EXPLORING.find((way) => way === data.exploration) ?? null;
 }
 
-/** The GM's choice for a place (scn-12), by the place's entry id in the chain's pack as it was when they chose. */
+/** The GM's choices for a place (scn-12; #2432), by the place's entry id in the chain's pack as it was when they chose. */
 export interface WayChoice {
   entryId: string;
   /** Null: the GM ended it, and the pack's mark (or the default) decides again. */
   way: WayOfExploring | null;
   /** A mark covered the place when they chose (an override); else none did, and a mark a pack update brings wins over it. */
   overMark: boolean;
+  /** The GM's mark of the open sky (#2432): outdoors, indoors; absent or null, no mark of theirs. */
+  outdoors?: boolean | null;
 }
 
 export interface ExploredPlace {
@@ -39,6 +41,10 @@ export interface ExploredPlace {
   method: Pick<Mode, 'id' | 'pace' | 'forArea'>;
 }
 
+/** The GM's choices on one place of the chain: the newest, by its id now or an old one. */
+const choiceAt = (place: ExploredPlace['chain'][number], choices: ExploredPlace['choices']): WayChoice | undefined =>
+  choices?.find((c) => c.entryId === place.entryId || place.oldIds?.includes(c.entryId));
+
 /**
  * The nearest answer up the chain, the GM's or the pack's, on one place the GM's; null with none. A choice the GM made
  * where no mark was counts only while no mark covers the place (scn-12).
@@ -46,7 +52,7 @@ export interface ExploredPlace {
 export function saidWayOf({ chain, choices }: Pick<ExploredPlace, 'chain' | 'choices'>): WayOfExploring | null {
   const marked = chain.some((place) => explorationMark(place.data) !== null);
   for (const place of chain) {
-    const choice = choices?.find((c) => c.entryId === place.entryId || place.oldIds?.includes(c.entryId));
+    const choice = choiceAt(place, choices);
     const said = (choice && (choice.overMark || !marked) ? choice.way : null) ?? explorationMark(place.data);
     if (said) return said;
   }
@@ -71,6 +77,18 @@ export function wayOfExploring({ chain, choices, known, method }: ExploredPlace)
 export const outdoorsMark = (data: Record<string, unknown>): boolean | null => (typeof data.outdoors === 'boolean' ? data.outdoors : null);
 
 /**
+ * The nearest mark of the open sky up the chain, on one place the GM's (#2432) before the pack's; null with none. The
+ * database's copy: private.outdoors_of_place.
+ */
+export function outdoorsSaid({ chain, choices }: Pick<ExploredPlace, 'chain' | 'choices'>): boolean | null {
+  for (const place of chain) {
+    const said = choiceAt(place, choices)?.outdoors ?? outdoorsMark(place.data);
+    if (said !== null) return said;
+  }
+  return null;
+}
+
+/**
  * The way that the weather and the players' tiles go by (tsr-12): outdoors, a place played as a Dungeon has the day's weather, as
  * the Wilderness has; indoors, no place has it. Null: no mark, so the way itself says it. The rest, the camp, the steps
  * and an encounter's distance keep the way.
@@ -82,13 +100,14 @@ export function skyWay(way: WayOfExploring, outdoors: boolean | null): WayOfExpl
 
 /**
  * The way where a mark outdoors counts and one indoors doesn't (#2438): for the dark, as a lit inn is not dark, and for the
- * weather of a day's travel, as a party that starts the day indoors still travels through it.
+ * weather of a day's travel, as a party that starts the day indoors still travels through it. A place with no way of its
+ * own (null) takes a mark outdoors alone; else the method says its way.
  */
-export const wayInTheOpen = <W extends WayOfExploring | null>(way: W, sky: W): W => (way === 'dungeon' ? sky : way);
+export const wayInTheOpen = <W extends WayOfExploring | null>(way: W, sky: W): W => (way === 'dungeon' || (way === null && sky !== 'dungeon') ? sky : way);
 
-/** `skyWay` of a group's place: the database's answer where there is one (`known`), else the nearest mark up the chain. */
-export const skyOf = ({ chain, known, way }: { chain: ExploredPlace['chain']; known?: WayOfExploring | null; way: WayOfExploring }): WayOfExploring =>
-  known ?? skyWay(way, chain.map((place) => outdoorsMark(place.data)).find((mark) => mark !== null) ?? null);
+/** `skyWay` of a group's place: the database's answer where there is one (`known`), else the nearest mark (`outdoorsSaid`). */
+export const skyOf = ({ chain, choices, known, way }: Pick<ExploredPlace, 'chain' | 'choices' | 'known'> & { way: WayOfExploring }): WayOfExploring =>
+  known ?? skyWay(way, outdoorsSaid({ chain, choices }));
 
 /** The way where only the expedition's method is known. */
 export const wayOfMethod = (method: ExploredPlace['method']): WayOfExploring => wayOfExploring({ chain: [], method });
