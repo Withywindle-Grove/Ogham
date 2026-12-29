@@ -8,7 +8,7 @@ import { plainLinks } from '../library/linkMarks.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { heldKey, type LiveSend } from './findSend.ts';
 import { countsOf, heldLineId, heldTreasureOf, whole, type HeldTreasure } from './heldTreasure.ts';
-import { leftWorth, type ThingRow } from './hoard.ts';
+import { leftWorth, pickedWorth, type ThingRow } from './hoard.ts';
 import type { RowUnits, Take } from './hoardUnits.ts';
 import { heldMagicOf, type MagicOnSheet } from './magicOnSheet.ts';
 
@@ -215,9 +215,18 @@ export const worthWords = (worth: Readonly<Record<string, number>> | null | unde
   return said ? `Worth about ${said}` : null;
 };
 
+/** A held thing's price as a treasure row says it: the lot's, unless the pack says each one's. */
+const priced = (thing: HeldThing) => ({ worth: thing.worth ?? null, valuedAs: thing.valuedAs ?? ('lot' as const), qty: thing.qty, pieces: thing.pieces });
+
 /** A lump's worth on its row, for what she still has of it (`leftWorth`); null when it names no coin or isn't known. */
 export function heldWorthWords(thing: HeldThing, denominations: readonly Denomination[]): string | null {
-  return worthWords(leftWorth({ worth: thing.worth ?? null, valuedAs: thing.valuedAs ?? 'lot', qty: thing.qty, pieces: thing.pieces }, thing.remaining ?? heldPieces(thing), denominations), denominations);
+  return worthWords(leftWorth(priced(thing), thing.remaining ?? heldPieces(thing), denominations), denominations);
+}
+
+/** What `n` picked of a lump of hers are worth ("150 herons"; #2384); null where one's worth is not known. */
+export function heldSomeWorth(thing: HeldThing, n: number, denominations: readonly Denomination[]): string | null {
+  const worth = pickedWorth(priced(thing), n, denominations);
+  return (worth && priceWords(denominations, worth)) || null;
 }
 
 /** Coin or a lump as a row of her sheet: a thing by its words, no library entry; coin is one thing. */

@@ -9,8 +9,8 @@
 //   Someone else: the name field and the foot are both in view once it is chosen.
 //   97-G28. Every treasure at the place in a box, its hand 44 px or more at the right; the title in the accent; Send all
 //        to party stash the one accent. Something of 999 and long words wrap inside their box.
-//   97-G30. A treasure's own sheet: no title (Francis, 2026-12-22, #1745), its words beside the ✕, Destroy and Give at
-//        the foot.
+//   97-G30. A treasure's own sheet: its name the red title beside the ✕ (std-5, #2384), its words under it, Destroy and
+//        Give at the foot.
 //   What was sent: a line under the boxes, with the send's toast over the page.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 // Pictures: test-results/layout-screens/give1672-<frame>-<width>-<scheme>.png, to be set beside the frames.
@@ -208,18 +208,20 @@ for (const size of SIZES) {
         await drawn(page, '97-G28', size.width, scheme);
       });
 
-      // Purpose: 97-G30, a treasure's own sheet without a title: its words and the ✕ share the first row; Destroy (#1674)
-      // and Give are under.
-      test('97-G30: a treasure’s own sheet has no title', async ({ page }) => {
+      // Purpose: 97-G30, a treasure's own sheet with its name as the title (#2384): the name and the ✕ share the first
+      // row, the words start under it; Destroy (#1674) and Give are under.
+      test('97-G30: a treasure’s own sheet has its name as the title, beside the ✕', async ({ page }) => {
         const list = await openWreck(page, scheme);
         await list.getByRole('button', { name: /^Hooded lantern/ }).click();
         const sheet = page.getByRole('dialog', { name: 'Hooded lantern' });
-        await expect(sheet.getByRole('heading')).toHaveCount(0);
+        await expect(sheet.getByRole('heading', { name: 'Hooded lantern' })).toHaveCount(1);
         await settled(page);
+        const title = (await sheet.getByRole('heading', { name: 'Hooded lantern' }).boundingBox())!;
         const words = (await sheet.locator('.treasure-item').boundingBox())!;
         const close = (await sheet.getByRole('button', { name: 'Close' }).boundingBox())!;
-        expect(close.x).toBeGreaterThanOrEqual(words.x + words.width);
-        expect(close.y).toBeLessThan(words.y + words.height);
+        expect(close.x).toBeGreaterThanOrEqual(title.x + title.width - 1);
+        expect(close.y).toBeLessThan(title.y + title.height);
+        expect(words.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
         expect(close.width).toBeGreaterThanOrEqual(44);
         await expectFoot(page, sheet, ['Destroy', 'Give'], phone);
         await drawn(page, '97-G30', size.width, scheme);

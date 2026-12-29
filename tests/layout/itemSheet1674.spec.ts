@@ -1,10 +1,10 @@
 // The item sheet and the magic item's rows (#1674; page 97, frames 97-G30 and 97-G31, approved 2026-12-21 and 22), on the
 // layout page's wreck (`magicItem=1|messy`; src/testing/layoutHarness.tsx), in a real browser at 1180 × 820, 1440 × 900
 // and 375 × 812, light and dark. Purposes, in plain words:
-//   97-G30. A tap on the lantern's box in the book's words opens its sheet: its words beside the ✕, then Destroy, plain,
-//        and Give, the one accent, side by side (one above the other on a phone).
+//   97-G30. A tap on the lantern's box in the book's words opens its sheet: its name as the title beside the ✕ (#2384), its
+//        words, then Destroy, plain, and Give, the one accent, side by side (one above the other on a phone).
 //   97-G31. The dagger's sheet: four rows, each with an eye of 44 px or more at the right, in one column; once a row is
-//        shown the spark stands at the head of the words.
+//        shown the spark stands before the title.
 //   Messy: a long name and twelve properties: the ✕ and the foot stay in view, the last row's eye can be reached.
 //   Carried (`magicShown=1`): the player who has it reads the shown rows with no eye; the GM's sheet of it has the eyes.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.

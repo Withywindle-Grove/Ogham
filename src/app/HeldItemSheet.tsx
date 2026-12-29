@@ -1,11 +1,11 @@
 // A magic item that a person at a place carries, on its own sheet (page 97, 97-G31, as Treasure here's and an encounter's):
 // its real name and each property, each with its eye, then Give. What is shown here is shown for the item wherever it goes.
-// A person's thing has no Destroy: it is hers. The GM's alone.
+// A stack of it has the number to give (#2384). A person's thing has no Destroy: it is hers. The GM's alone.
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { sameRows } from '../modules/expedition/magicOnSheet.ts';
-import { heldGivable } from '../modules/expedition/personGive.ts';
-import { heldThingWords, heldWorthWords, type HeldState } from '../modules/expedition/personHolds.ts';
+import { heldCount, heldGivable } from '../modules/expedition/personGive.ts';
+import { heldSomeWorth, heldThingWords, heldWorthWords, type HeldState } from '../modules/expedition/personHolds.ts';
 import type { Denomination } from '../modules/inventory/coinWords.ts';
 import type { ItemFields } from '../modules/library/itemFields.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -35,7 +35,7 @@ export function HeldItemSheet({
   /** The setting's item it is; null for a thing in words alone. */
   entry: { home: string; fields: ItemFields } | null;
   coins: readonly Denomination[];
-  onGive: () => void;
+  onGive: (qty: number) => void;
   onClose: () => void;
 }) {
   const blocked = useBlockedSheet();
@@ -55,9 +55,11 @@ export function HeldItemSheet({
         paragraphs={[...(words ? [words] : []), ...(entry?.fields.paragraphs ?? [])]}
         home={entry?.home ?? null}
         fields={entry?.fields ?? null}
+        of={heldCount(thing)}
+        worthOf={(n) => heldSomeWorth(thing, n, coins)}
         worth={thing.treasure === 'lump' ? heldWorthWords(thing, coins) : null}
         magic={{ name: rows.rows[0]!.text, face: rows.face, rows: rows.rows, eyes: same ? eyes.eyes : null, retry: eyes.failed || (eyes.eyes && !same) ? eyes.retry : null }}
-        onGive={onGive}
+        onGive={(_button, qty) => onGive(qty)}
         onDestroy={null}
         onClose={onClose}
       />
