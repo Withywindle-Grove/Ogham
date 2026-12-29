@@ -3,10 +3,12 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { changeRule, type Choices, type OptionalRule } from '../modules/library/options.ts';
 import { ownChoice } from '../modules/library/renamedChoices.ts';
 import './OptionalRules.css';
+import { switchChoices } from '../modules/library/ruleChoices.ts';
+import { ButtonRow, Switch } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 
-// Optional rules, as in the design: each rule's choices as buttons (the default marked), and "Use all defaults".
+// Optional rules, as in the design: each rule's choices as a row of choices, or a toggle for a yes and a no, under its name and its default, and "Use all defaults".
 // While attaching (a new campaign, or newly attached rules) every rule is open; afterwards locked rules can't
 // change (marked "Locked") and changing a "warn" rule asks first, once per rule. Each rule's name is a quiet ⓘ
 // button that opens, underneath, whether it can change later and the pack's notes: no room taken until asked.
@@ -43,12 +45,12 @@ export function OptionalRules({
     : options.filter((o) => o.changeLater === 'warn' && !confirmed.includes(o.id) && currentOf(o) !== o.defaultChoice);
 
   return (
-    <div className="optional-rules">
+    <div className="optional-rules tile-surface">
       {blocked.sheet}
       <div className="optional-rules__head">
         <button
           type="button"
-          className="button-secondary"
+          className="button-secondary button-secondary--small"
           onClick={() => (warnedByDefaults.length > 0 ? setAsking({ optionId: ALL, choiceId: '' }) : onChange(defaults))}
         >
           Use all defaults
@@ -76,21 +78,34 @@ export function OptionalRules({
           const result = changeRule(options, { ...defaults, ...choices }, option.id, choiceId, { attaching });
           if (result.ok) onChange(result.choices);
         };
+        const nameOf = (id: string) => option.choices.find((c) => c.id === id)?.name;
+        const pair = switchChoices(option.choices);
+        const pick = (choiceId: string) => {
+          if (choiceId === current) return;
+          if (locked) return blocked.explain(`${option.name} is locked`, `${LATER.lock} It stays ${nameOf(current) ?? 'as it is'}.`);
+          if (!attaching && option.changeLater === 'warn' && !confirmed.includes(option.id)) {
+            setAsking({ optionId: option.id, choiceId });
+          } else choose(choiceId);
+        };
         return (
           <div key={option.id} className="optional-rules__rule" role="group" aria-label={option.name}>
             <div className="optional-rules__name">
-              <button
-                type="button"
-                className="optional-rules__about"
-                aria-expanded={open === option.id}
-                onClick={() => setOpen(open === option.id ? null : option.id)}
-              >
-                {option.name}
-                <span className="optional-rules__about-mark" aria-hidden="true">
-                  {open === option.id ? ' ▴' : ' ⓘ'}
-                </span>
-              </button>
-              {locked && <span className="optional-rules__later">Locked</span>}
+              <div className="optional-rules__words">
+                <button
+                  type="button"
+                  className="optional-rules__about"
+                  aria-expanded={open === option.id}
+                  onClick={() => setOpen(open === option.id ? null : option.id)}
+                >
+                  {option.name}
+                  <span className="optional-rules__about-mark" aria-hidden="true">
+                    {open === option.id ? ' ▴' : ' ⓘ'}
+                  </span>
+                </button>
+                {nameOf(option.defaultChoice) && <span className="optional-rules__default">Default: {nameOf(option.defaultChoice)}</span>}
+                {locked && <span className="optional-rules__later">Locked</span>}
+              </div>
+              {pair && <Switch bare label={option.name} on={current === pair.on} onChange={(on) => pick(on ? pair.on : pair.off)} />}
             </div>
             {open === option.id && (
               // The rule's notes, then each choice's (its name in bold), then whether it can change later, last.
@@ -106,26 +121,9 @@ export function OptionalRules({
                 {LATER[option.changeLater] && <p className="optional-rules__later-note">{LATER[option.changeLater]}</p>}
               </div>
             )}
-            <div className="optional-rules__choices">
-              {option.choices.map((choice) => (
-                <button
-                  key={choice.id}
-                  type="button"
-                  className="optional-rules__choice"
-                  aria-pressed={current === choice.id}
-                  onClick={() => {
-                    if (choice.id === current) return;
-                    if (locked) return blocked.explain(`${option.name} is locked`, `${LATER.lock} It stays ${option.choices.find((c) => c.id === current)?.name ?? 'as it is'}.`);
-                    if (!attaching && option.changeLater === 'warn' && !confirmed.includes(option.id)) {
-                      setAsking({ optionId: option.id, choiceId: choice.id });
-                    } else choose(choice.id);
-                  }}
-                >
-                  <span>{choice.name}</span>
-                  {choice.id === option.defaultChoice && <span className="optional-rules__default">default</span>}
-                </button>
-              ))}
-            </div>
+            {!pair && (
+              <ButtonRow label={`Choose ${option.name}`} options={option.choices.map((c) => ({ value: c.id, label: c.name }))} value={current} onChange={pick} />
+            )}
             {asking?.optionId === option.id && (
               <Ask
                 label={`Change ${option.name}?`}

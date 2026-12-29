@@ -1,13 +1,14 @@
-import { useId, useState, type ChangeEvent } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import type { LibraryPack } from '../modules/library/library.ts';
 import type { Choices, OptionalRule } from '../modules/library/options.ts';
 import type { Adding } from './LoadQuestion.tsx';
 import { OptionalRules } from './OptionalRules.tsx';
-import { countsLine } from './PackPreview.tsx';
+import { wholeCounts } from './SettingRulesPack.tsx';
 import { ErrorToast } from '../ui/ToastHost.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import './SettingRules.css';
 
 /** Setting rules being added that have optional rules: they're picked first. imported: just put in the library. */
@@ -31,26 +32,24 @@ export function SettingRulesAdd({
   onFile: (event: ChangeEvent<HTMLInputElement>) => void;
 }) {
   const [adding, setAdding] = useState(false);
-  const importId = useId();
   return (
     <div className="setting-rules__add">
       {/* #1133 C, R4-18 (Francis, 2026-12-19: "take your advice"): where they come from and where they sit, behind the ⓘ
           beside the heading. */}
-      {/* Beside the label, not inside it: inside, the label's small caps would draw this ⓘ smaller and in another form. */}
       <div className="setting-rules__label-info">
-        <p className="label">Add more setting rules</p>
+        <SectionHeading level={3}>Add more setting rules</SectionHeading>
         <InfoWords title="Add more setting rules" words="From your library, or import a JSON or Markdown file. Newer additions sit on top, under any homebrew." />
       </div>
       {adding ? (
         notYetAttached.length === 0 ? (
           <p className="gm__meta">Everything in your library is already in this campaign.</p>
         ) : (
-          <ul className="setting-rules__library">
+          <ul className="setting-rules__library tile-surface">
             {notYetAttached.map((pack) => (
               <li key={pack.id} className="setting-rules__library-row">
                 <span className="setting-rules__library-text">
                   <span className="setting-rules__name">{pack.name}</span>
-                  <span className="gm__meta">{countsLine(pack.counts)}</span>
+                  <span className="gm__meta">{wholeCounts(pack.counts)}</span>
                 </span>
                 <button type="button" className="button-secondary" aria-label={`Add ${pack.name} to this campaign`} aria-busy={busy} onClick={() => onAdd(pack)}>
                   Add
@@ -61,19 +60,20 @@ export function SettingRulesAdd({
         )
       ) : null}
       <div className="setting-rules__actions">
-        <button type="button" className="button-secondary" onClick={() => setAdding(!adding)} aria-expanded={adding}>
-          From your library
-        </button>
-        <label htmlFor={importId} className="button-secondary setting-rules__file-button">
-          Import a file
-        </label>
-        <input
-          id={importId}
-          className="setting-rules__file"
-          type="file"
-          // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the import reads and checks the file.
-          onChange={onFile}
-        />
+        <ButtonGroup className="setting-rules__foot">
+          <button type="button" className="button-secondary" onClick={() => setAdding(!adding)} aria-expanded={adding}>
+            From your library
+          </button>
+          <label className="button-secondary setting-rules__file-button">
+            Import a file
+            <input
+              className="setting-rules__file"
+              type="file"
+              // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the import reads and checks the file.
+              onChange={onFile}
+            />
+          </label>
+        </ButtonGroup>
       </div>
     </div>
   );
@@ -96,21 +96,21 @@ export function ChooseOptions({
   onCancel: () => void;
 }) {
   return (
-    <div className="setting-rules">
-      <h3 className="fields__title">Optional rules for {choosing.name}</h3>
+    <div className="setting-rules setting-rules--page">
+      <SectionHeading level={3}>Optional rules for {choosing.name}</SectionHeading>
       <p className="gm__meta">Pick them now: some can't change once these rules are in the campaign.</p>
       <OptionalRules options={choosing.options} choices={choosing.choices} attaching onChange={onChange} />
       <ErrorToast message={problem} />
       <div className="setting-rules__actions">
-        <ButtonGroup>
+        <ButtonGroup className="setting-rules__foot">
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={onCancel}>
+            <Icon name="cancel" size={20} />
+            Cancel
+          </button>
           <button type="button" className="button-secondary" aria-busy={busy} onClick={onAdd}>
             {/* #1133 C, R3-29: the plus and the cancel at the left of their words. */}
             <Icon name="plus" size={20} />
             Add to this campaign
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
-            <Icon name="cancel" size={20} />
-            Cancel
           </button>
         </ButtonGroup>
       </div>
