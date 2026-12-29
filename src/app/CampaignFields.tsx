@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { FieldDefinition, FieldInputs } from '../modules/characters/fields.ts';
 import { traitRowName, type TraitList } from '../modules/characters/traitLists.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ButtonRow, InfoButton } from '../ui/parts.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
 
 /** What a field can say beside its input: an ⓘ explanation (≤ 3 sentences) and a one-line hint under it. */
 export interface FieldHelp {
@@ -21,6 +23,7 @@ export function CampaignFields({
   help = {},
   hide = () => false,
   traitLists = [],
+  tiles,
 }: {
   fields: FieldDefinition[];
   inputs: FieldInputs;
@@ -31,26 +34,57 @@ export function CampaignFields({
   hide?: (field: FieldDefinition) => boolean;
   /** The setting's trait lists: a list field fed by one (`from`) offers its entries; without the list, free text. */
   traitLists?: TraitList[];
+  /**
+   * Creation's Who they are (106-3): each field in a raised tile, two in a row on a tablet, and `second` right after the
+   * first. A group with the `step`'s own name has no heading, so it goes first: no other group's heading stands over it.
+   */
+  tiles?: { step: string; second: ReactNode };
 }) {
   const shown = fields.filter((f) => !f.hidden && !hide(f));
-  if (shown.length === 0) return null;
+  if (shown.length === 0) return tiles ? <div className="who-pair">{tiles.second}</div> : null;
   const groups: { name: string; fields: FieldDefinition[] }[] = [];
   for (const field of shown) {
     const group = groups.find((g) => g.name === field.group);
     if (group) group.fields.push(field);
     else groups.push({ name: field.group, fields: [field] });
   }
+  const input = (field: FieldDefinition) => (
+    <FieldInput key={field.id} field={field} value={inputs[field.key]} help={help[field.key]} list={field.from ? (traitLists.find((l) => l.id === field.from) ?? null) : null} onChange={(v) => onField(field.key, v)} tile={!!tiles} />
+  );
+  if (tiles) {
+    const headed = (name: string) => name !== '' && name !== tiles.step;
+    return [...groups.filter((g) => !headed(g.name)), ...groups.filter((g) => headed(g.name))].map((group, at) => (
+      <TileGroup key={group.name || '(none)'} name={group.name} heading={headed(group.name)}>
+        {group.fields.slice(0, 1).map(input)}
+        {at === 0 && tiles.second}
+        {group.fields.slice(1).map(input)}
+      </TileGroup>
+    ));
+  }
   return (
     <>
       {groups.map((group) => (
         <fieldset key={group.name || '(none)'} className="campaign-fields">
           {group.name && <legend className="campaign-fields__legend">{group.name}</legend>}
-          {group.fields.map((field) => (
-            <FieldInput key={field.id} field={field} value={inputs[field.key]} help={help[field.key]} list={field.from ? (traitLists.find((l) => l.id === field.from) ?? null) : null} onChange={(v) => onField(field.key, v)} />
-          ))}
+          {group.fields.map(input)}
         </fieldset>
       ))}
     </>
+  );
+}
+
+/** One group's tiles, under its section heading when it shows one. */
+function TileGroup({ name, heading, children }: { name: string; heading: boolean; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div role="group" {...(heading ? { 'aria-labelledby': id } : name ? { 'aria-label': name } : {})}>
+      {heading && (
+        <SectionHeading level={2} id={id}>
+          {name}
+        </SectionHeading>
+      )}
+      <div className="who-pair">{children}</div>
+    </div>
   );
 }
 
@@ -60,6 +94,7 @@ function FieldInput({
   help,
   list,
   onChange,
+  tile = false,
 }: {
   field: FieldDefinition;
   value: string | boolean | undefined;
@@ -67,12 +102,14 @@ function FieldInput({
   /** The trait list this field offers (M5b step 0b); null when it has none, or the setting lacks it (free text then). */
   list: TraitList | null;
   onChange: (value: string | boolean) => void;
+  /** In a raised tile, its label the shared small name (creation's Who they are). */
+  tile?: boolean;
 }) {
   const id = `campaign-field-${field.key}`;
   const [open, setOpen] = useState(false);
   if (field.type === 'checkbox') {
     return (
-      <label className="check">
+      <label className={tile ? 'check who-tile who-tile--check tile-surface' : 'check'}>
         <input type="checkbox" checked={value === true} onChange={(event) => onChange(event.target.checked)} />
         <span>{field.label}</span>
       </label>
@@ -83,22 +120,23 @@ function FieldInput({
   const choices = list ? list.entries.map((e) => ({ value: e.id, label: traitRowName(list, e) })) : field.choices.map((c) => ({ value: c, label: c }));
   const asList = field.type === 'list' && (!field.from || !!list);
   const asRow = asList && fitsOneRow(choices.map((c) => c.label));
+  const name = tile ? <SmallName>{field.label}</SmallName> : field.label;
   const label = (
     <span className="campaign-fields__label">
       {asRow ? (
-        <span className="label" id={`${id}-label`}>
-          {field.label}
+        <span className={tile ? undefined : 'label'} id={`${id}-label`}>
+          {name}
         </span>
       ) : (
-        <label className="label" htmlFor={id}>
-          {field.label}
+        <label className={tile ? undefined : 'label'} htmlFor={id}>
+          {name}
         </label>
       )}
       {help?.about && <InfoButton label={field.label} onOpen={() => setOpen(true)} />}
     </span>
   );
   return (
-    <div className="field">
+    <div className={tile ? 'who-tile tile-surface' : 'field'}>
       {label}
       {asRow ? (
         <ButtonRow label={field.label} options={choices} value={text || null} onChange={onChange} />

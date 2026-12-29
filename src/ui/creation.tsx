@@ -534,6 +534,7 @@ export function AverageStepper({
   onStep,
   wide = false,
   untouchedLine = AVERAGE_LINE,
+  unsaid = false,
 }: {
   id: string;
   label: string;
@@ -546,10 +547,18 @@ export function AverageStepper({
   onChange: (text: string) => void;
   onStep: (by: 1 | -1) => void;
   wide?: boolean;
+  /** Untouched, nothing shows it (std-25): the number has a typed one's look; a screen reader hears that it starts at the average. */
+  unsaid?: boolean;
 }) {
+  const quiet = unsaid && !touched;
   return (
     <span className="average-stepper">
-      <TypedStepper id={id} label={label} value={text} onChange={onChange} onStep={onStep} describedBy={`${id}-line`} wide={wide} average={!touched} />
+      <TypedStepper id={id} label={label} value={text} onChange={onChange} onStep={onStep} describedBy={quiet ? `${id}-average ${id}-line` : `${id}-line`} wide={wide} average={!touched && !unsaid} />
+      {quiet && (
+        <span className="visually-hidden" id={`${id}-average`}>
+          Starts at the average.
+        </span>
+      )}
       <span id={`${id}-line`} className="average-stepper__line">
         {touched ? caption : untouchedLine}
       </span>
@@ -1492,6 +1501,7 @@ export function FoldedGroup({
   open,
   onToggle,
   square = false,
+  tile = false,
 }: {
   label: string;
   note?: string;
@@ -1505,13 +1515,15 @@ export function FoldedGroup({
    * draws it; pl-1 as amended 2026-11-18). Creation's own folds keep the chevron until the app-wide change.
    */
   square?: boolean;
+  /** A raised tile of its own (Derived values, 106-3). */
+  tile?: boolean;
 }) {
   const [shown, setShown] = useState(!!open);
   // One fold mark in creation (cs-9): the chevron, down folded and up open; "+" means add. Elsewhere the +/− square.
   const creation = useContext(BookTypeScope) && !square;
   return (
     <details
-      className="creation-fold"
+      className={tile ? 'creation-fold creation-fold--tile tile-surface' : 'creation-fold'}
       open={open}
       onToggle={(event) => {
         setShown(event.currentTarget.open);
@@ -1607,10 +1619,10 @@ export function PickGroupHead({ id, title, meta, info }: { id?: string; title: s
 }
 
 /** A group of pick rows: its heading and count (never colour alone: the ✓ plus the words), then its rows. */
-export function PickGroup({ title, meta, info, children }: { title: string; meta?: string; /** An ⓘ after the title (#1133 R4-57). */ info?: ReactNode; children: ReactNode }) {
+export function PickGroup({ title, meta, info, three = false, children }: { title: string; meta?: string; /** An ⓘ after the title (#1133 R4-57). */ info?: ReactNode; /** Three rows in all: three columns on a tablet (106-3). */ three?: boolean; children: ReactNode }) {
   const id = useId();
   return (
-    <div className="pick-group pick-rows" role="group" aria-labelledby={id}>
+    <div className={`pick-group pick-rows${three ? ' pick-rows--three' : ''}`} role="group" aria-labelledby={id}>
       <PickGroupHead id={id} title={title} meta={meta} info={info} />
       {children}
     </div>
@@ -1896,13 +1908,13 @@ export function DerivedFields({
   // more come with gear when some have no value yet. Each figure's source is in words beside it (its note).
   const note = `${shown.length} ${shown.length === 1 ? 'figure' : 'figures'} the rules work out${shown.length < rows.length ? ', more as you pick gear' : ''}`;
   return (
-    <FoldedGroup label="Derived values" note={note} open={open} onToggle={onToggle}>
+    <FoldedGroup label="Derived values" note={note} open={open} onToggle={onToggle} tile>
       <dl className="derived-fields" aria-label="Derived values">
         {shown.map((r) => (
           <div key={r.key} className="derived-fields__row">
             <dt>
               <button type="button" className="derived-fields__label" onClick={() => onExplain(r)}>
-                {r.label}
+                <SmallName>{r.label}</SmallName>
               </button>
             </dt>
             <dd>

@@ -83,6 +83,15 @@ async function typeIn(user: User, label: string, value: string) {
   if (value) await user.type(field, value);
 }
 
+/** What a screen reader says after the hit points' name and number: the words its description points at. */
+const AVERAGE = 'Starts at the average.';
+const heardHp = () =>
+  (screen.getByRole('textbox', { name: 'Hit points' }).getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent?.trim())
+    .filter(Boolean)
+    .join(' ');
+
 /** Scores (GRT as given), Kindred, Class and Adjust scores, to "Who they are". */
 async function toWho(user: User, { grt = '9', race = 'Bog folk', klass = 'Lantern Warden' } = {}) {
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -150,16 +159,77 @@ describe('Who they are: Derived fields (cr-12, cr-23)', () => {
   });
 });
 
+describe('Who they are in the standard look (#2399; page 106, frame 106-3)', () => {
+  const field = (campaign: string, key: string, label: string, group: string, extra: Record<string, unknown> = {}) =>
+    world.tables.field_definitions.push({ id: `field-${key}`, campaign_id: campaign, applies_to: 'pc', key, label, type: 'text', choices: [], field_group: group, sort_order: 90, show_on_card: false, hidden: false, fill: null, required: false, created_at: '2026-10-18T12:00:00Z', ...extra });
+  const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  // Purpose (std-25): the step never shows the word "Average": an untouched number looks as a typed one. A screen reader
+  // hears that it starts at the average until it is touched; stepping back to the same number keeps that gone.
+  it('no "Average" on the step; untouched hit points only say so to a screen reader', async () => {
+    fenWorld({ hp: true });
+    const user = openApp();
+    await toWho(user);
+    const shown = document.querySelector('.creation-step')!.cloneNode(true) as Element;
+    for (const unseen of shown.querySelectorAll('.visually-hidden')) unseen.remove();
+    expect(shown.textContent).not.toMatch(/average/i);
+    expect(screen.getByRole('textbox', { name: 'Hit points' }).className).not.toContain('average');
+    expect(heardHp()).toBe(AVERAGE);
+    await user.click(screen.getByRole('button', { name: 'Raise Hit points' }));
+    await user.click(screen.getByRole('button', { name: 'Lower Hit points' }));
+    expect(heardHp()).toBe('4 rolled: 4 hit points');
+  });
+
+  // Purpose: a group with the step's own name shows no second heading, and goes before a group that has one, so its
+  // fields never read as that other group's; the other group keeps its heading, and each field still takes its words.
+  it("a group with the step's own name has no heading and goes first; another group keeps its heading", async () => {
+    const { campaign } = fenWorld();
+    world.tables.field_definitions = world.tables.field_definitions.filter((f) => f.key !== 'omen');
+    field(campaign, 'eyes', 'Eyes', 'Body', { sort_order: -1 });
+    field(campaign, 'oath', 'Oath', 'Who they are');
+    const user = openApp();
+    await toWho(user);
+    expect(screen.getAllByRole('heading', { name: 'Who they are' })).toHaveLength(1);
+    const body = screen.getByRole('heading', { name: 'Body', level: 2 });
+    const [motto, story, oath, eyes] = ['Motto', 'Backstory (optional)', 'Oath', 'Eyes'].map((name) => screen.getByRole('textbox', { name }));
+    // The backstory is right after the first own field.
+    expect([before(motto!, story!), before(story!, oath!), before(oath!, body), before(body, eyes!)]).toEqual([true, true, true, true]);
+    await user.type(eyes!, 'Peat brown');
+    await user.type(story!, 'Fished the weir.');
+    expect([(eyes as HTMLInputElement).value, (story as HTMLTextAreaElement).value]).toEqual(['Peat brown', 'Fished the weir.']);
+  });
+
+  // Purpose: with no field of its own the campaign still asks for the backstory.
+  it('the backstory is asked with no own field in the campaign', async () => {
+    fenWorld();
+    world.tables.field_definitions = world.tables.field_definitions.filter((f) => f.key !== 'motto' && f.key !== 'omen');
+    const user = openApp();
+    await toWho(user);
+    expect(screen.queryByRole('textbox', { name: 'Motto' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Backstory (optional)' })).toBeTruthy();
+  });
+
+  // Purpose: the portrait is asked beside the name, with no "(optional)", through the device's own chooser.
+  it('"Add a portrait" stands beside the name', async () => {
+    fenWorld();
+    const user = openApp();
+    await toWho(user);
+    const chooser = screen.getByLabelText('Add a portrait');
+    expect(chooser.getAttribute('type')).toBe('file');
+    expect(chooser.closest('.tile-surface')!.contains(screen.getByLabelText('Name'))).toBe(true);
+  });
+});
+
 describe('Who they are: hit points (cr-12)', () => {
   it("hp outside the die's range is explained; the roll gives the hit points, and the record keeps the roll", async () => {
     fenWorld({ hp: true });
     const user = openApp();
     await toWho(user);
-    // The Roll row with the class's die (final drafts C); the average prefilled, its line until touched.
+    // The Roll row with the class's die (final drafts C); the average prefilled, said only to a screen reader.
     expect(screen.getByText('Roll 1d8 for hit points and enter it.').closest('.roll-row')).toBeTruthy();
     expect((screen.getByRole('textbox', { name: 'Hit points' }) as HTMLInputElement).value).toBe('4');
-    expect(screen.getByText('Average')).toBeTruthy();
-    // Named once, by the group's heading (Design, 2026-11-07): no second label over the stepper.
+    expect(heardHp()).toBe(AVERAGE);
+    // Named once, by the tile's small name: no second label over the stepper.
     expect(screen.queryByText('Hit points', { selector: 'label' })).toBeNull();
     // No prompt beside the box (ct-4): the arithmetic only, once the die is in.
     expect(screen.queryByText('type what the dice showed')).toBeNull();
@@ -192,7 +262,7 @@ describe('Who they are: hit points (cr-12)', () => {
     const box = () => (screen.getByRole('textbox', { name: 'Hit points' }) as HTMLInputElement).value;
     await user.click(screen.getByRole('button', { name: 'Raise Hit points' }));
     expect(box()).toBe('5');
-    expect(screen.queryByText('Average')).toBeNull();
+    expect(heardHp()).toBe('5 rolled: 5 hit points');
     await typeIn(user, 'Hit points', '1');
     await user.click(screen.getByRole('button', { name: 'Lower Hit points' }));
     expect(box()).toBe('1');
@@ -216,7 +286,8 @@ describe('Who they are: hit points (cr-12)', () => {
     // The Roll row says only the roll; the modifier is said once, in the sum (cs-8, dec-10 D).
     expect(screen.getByText('Roll 1d8 for hit points and enter it.')).toBeTruthy();
     // Untouched, the line says what the average gives.
-    expect(screen.getByText('Average. −1 for Grit 5: 3 hit points')).toBeTruthy();
+    expect(screen.getByText('−1 for Grit 5: 3 hit points')).toBeTruthy();
+    expect(heardHp()).toBe(`${AVERAGE} −1 for Grit 5: 3 hit points`);
     await typeIn(user, 'Hit points', '1');
     expect(screen.getByText('1 rolled, −1 for Grit 5: 1 hit point, never below 1')).toBeTruthy();
   });
@@ -255,7 +326,7 @@ describe('Who they are: the hit-points re-roll (follow-up A, cf-1)', () => {
     // Roll again puts the average back, untouched; Undo brings the roll back.
     await user.click(callout.getByRole('button', { name: 'Roll again' }));
     expect((screen.getByRole('textbox', { name: 'Hit points' }) as HTMLInputElement).value).toBe('4');
-    expect(screen.getByText('Average')).toBeTruthy();
+    expect(heardHp()).toBe(AVERAGE);
     expect(screen.queryByRole('group', { name: 'Weak roll' })).toBeNull();
     await user.click((await screen.findAllByRole('button', { name: 'Undo' }))[0]!);
     expect((screen.getByRole('textbox', { name: 'Hit points' }) as HTMLInputElement).value).toBe('2');

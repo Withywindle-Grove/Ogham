@@ -2149,6 +2149,34 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
       const type = f.type === 'list' && !f.choices?.length && !fromList ? 'text' : f.type;
       world.tables.field_definitions.push({ id: `field-full-${f.key}`, campaign_id: census, applies_to: 'pc', key: f.key, label: f.label, type, choices: f.choices ?? [], field_group: f.group ?? '', sort_order: order, show_on_card: false, hidden: false, fill: f.fill ?? null, required: !!f.required, from_list: fromList, created_at: '2026-11-24T12:00:00Z' });
     });
+  // With &leanings=2 or 5 (#2399, page 106's rule for the alignments): that many to pick from on Who they are, not three.
+  const leanings = Number(new URLSearchParams(window.location.search).get('leanings'));
+  const leaning = world.tables.field_definitions.find((f) => f.id === 'field-full-alignment');
+  if (leanings && leaning) leaning.choices = ['Lantern', 'Reed', 'Mire', 'Causeway-keeper', 'Eel'].slice(0, leanings);
+  // With &secondWind=1 (#2399): the setting lets a low roll of the hit points be rolled again.
+  const fullPack = world.tables.campaign_packs.find((l) => l.id === 'campaign-pack-full');
+  if (new URLSearchParams(window.location.search).get('secondWind') === '1' && fullPack) fullPack.option_choices = { ...(fullPack.option_choices as Record<string, string>), 'fen-second-wind': 'on' };
+  // With &liege=1 (#2399): a field rolled on a table whose rows set the leaning, as knightsLiege.test.tsx's.
+  if (new URLSearchParams(window.location.search).get('liege') === '1') {
+    const rows = [['The Lantern Court', 'Lantern'], ['The Reed Moot', 'Reed'], ['The Drowned Hall', 'Mire']].map(([name, alignment], i) => ({ min: i + 1, max: i + 1, name, result: name, alignment, note: 'Sworn since the first flood.' }));
+    const oath = { key: 'lodge', label: 'Lodge', type: 'text', group: 'Who they are', from: 'fen-lodges', help: 'The lodge your character is sworn to.' };
+    const template = world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === 'fieldTemplate')!;
+    template.data = { ...(template.data as Record<string, unknown>), fields: [...((template.data as { fields: unknown[] }).fields), oath] };
+    world.tables.library_entries.push({ id: 'entry-full-table-fen-lodges', pack_id: 'pack-fen-full', kind: 'table', pack_entry_id: 'fen-lodges', name: 'Lodges', data: { id: 'fen-lodges', name: 'Lodges', die: 'd3', gmOnly: false, description: 'The lodge a character is sworn to.', rows } });
+    world.tables.field_definitions.push({ id: 'field-full-lodge', campaign_id: census, applies_to: 'pc', key: oath.key, label: oath.label, type: oath.type, choices: [], field_group: oath.group, sort_order: 80, show_on_card: false, hidden: false, fill: null, required: false, from_list: null, created_at: '2026-11-24T12:00:00Z' });
+  }
+  // With &ownFields=1 (#2399): the campaign asks more of its own on Who they are, one of each kind, two under "Body".
+  if (new URLSearchParams(window.location.search).get('ownFields') === '1')
+    for (const [at, [key, label, type, group, choices]] of (
+      [
+        ['oath', 'The oath sworn on the causeway at the first lantern of the long fen winter', 'text', 'Who they are', []],
+        ['lamp', 'Carries a lamp', 'checkbox', 'Who they are', []],
+        ['kin', 'Kin still living', 'number', 'Who they are', []],
+        ['hand', 'Hand', 'list', 'Body', ['Left', 'Right']],
+        ['marks', 'Marks and scars', 'longtext', 'Body', []],
+      ] as const
+    ).entries())
+      world.tables.field_definitions.push({ id: `field-full-${key}`, campaign_id: census, applies_to: 'pc', key, label, type, choices: [...choices], field_group: group, sort_order: 90 + at, show_on_card: false, hidden: false, fill: null, required: false, from_list: null, created_at: '2026-11-24T12:00:00Z' });
 }
 
 // #1133 group c's pictures (review of PR 1439; tests/layout/campaignScreens1133cScenes.spec.ts), a block of its own:

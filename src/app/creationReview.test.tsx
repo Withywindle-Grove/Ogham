@@ -382,7 +382,7 @@ describe('the creation review (cr-18)', () => {
     await waitFor(() => expect(tam().hp_max).toBeNull());
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tam');
     // The new class's die: its average again, untouched (final drafts A5, C).
-    expect(screen.getByText(/^Average/)).toBeTruthy();
+    expect(screen.getByText('Starts at the average.')).toBeTruthy();
     await user.clear(screen.getByRole('textbox', { name: 'Hit points' }));
     await user.type(screen.getByRole('textbox', { name: 'Hit points' }), '4');
     await next(user);

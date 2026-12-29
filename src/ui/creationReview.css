@@ -3,17 +3,13 @@
 .derived-fields {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-4);
   margin: 0;
 }
 
 .derived-fields__row {
   display: flex;
   flex-direction: column;
-  padding: var(--space-2) var(--space-3);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--surface);
 }
 
 .derived-fields__row dt {
@@ -21,13 +17,13 @@
 }
 
 .derived-fields__label {
+  min-inline-size: var(--tap);
   min-block-size: var(--tap);
   padding: 0;
   border: 0;
   background: none;
-  color: var(--muted);
+  color: var(--ink);
   font: inherit;
-  font-size: var(--text-14);
   text-align: start;
   text-decoration: underline dotted;
   cursor: pointer;

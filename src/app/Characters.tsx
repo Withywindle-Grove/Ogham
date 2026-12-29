@@ -13,6 +13,7 @@ import { handMarks } from '../modules/characters/movement.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { companiesOf, companiesOn, loadCompanies, type Company } from '../core/companies.ts';
 import { CampaignFields, type FieldHelp } from './CampaignFields.tsx';
+import { BackstoryTile, NameTile, StartingLevel, WhoTile } from './WhoFields.tsx';
 import { alignmentAbout, conModifierDice, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
 import { CampaignHeading } from './CampaignHeading.tsx';
@@ -89,10 +90,9 @@ import { playersSceneFromBefore, usePlayersScene } from './useCampaignStore.ts';
 import { CastingStatus, equipCheckWith } from './EquipWarning.tsx';
 import { StatusMarks, useStatusBook } from './Statuses.tsx';
 import { Breakdown, ChoiceCard, StackedButton } from '../ui/parts.tsx';
-import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { forgetKept, keptWhen, keptWords, readKept, type KeptPicks } from './keptCreation.ts';
-import { AVERAGE_LINE, ApprovalFold, AverageStepper, BookType, CreationLeave, CreationLoading, CreationStep, useBackWord, useCreationLeave, useLeaveWord, DerivedFields, DetailRow, EntryPanel, PickGroup, PickRow, StartOverCallout, TableFold, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
+import { ApprovalFold, AverageStepper, BookType, CreationLeave, CreationLoading, CreationStep, useBackWord, useCreationLeave, useLeaveWord, DerivedFields, DetailRow, EntryPanel, PickGroup, PickRow, StartOverCallout, TableFold, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
 import { alignmentEntry, fieldEntries, languageEntries, type EntryContext } from '../modules/characters/listEntries.ts';
 import { languageList } from '../modules/characters/creationGuide.ts';
 import { useFoldOpen } from './packOpen.ts';
@@ -137,8 +137,6 @@ const opensOnTap = (open?: () => void) =>
         },
       }
     : {};
-const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
-const TOP_LEVEL = LEVELS[LEVELS.length - 1]!;
 const HP_ERROR = 'HP max must be a whole number of at least 1, or left empty.';
 const asRecord = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 /** A character's saved values for the fields left off a form (`off`), to send back unchanged so they stay saved (of-9, cs-3). */
@@ -178,9 +176,6 @@ function CharacterFields({
   hide,
   traitLists,
   only,
-  namePlaceholder,
-  nameAction,
-  nameNote,
 }: {
   name: string;
   level: number;
@@ -205,16 +200,8 @@ function CharacterFields({
   traitLists?: TraitList[];
   /** Only one review step's inputs (a sent-back character, B18); all of them when left out. */
   only?: 'who' | 'hp' | 'details' | 'story';
-  /** The Name field's placeholder (R3-1: "Type a name, or roll for one" when there are tables). */
-  namePlaceholder?: string;
-  /** Beside the Name field where the row has room, else under it (R3-1: Roll for a name). */
-  nameAction?: ReactNode;
-  /** Under the Name field (R3-1: "From <table>, rolled 3 and 14…"). */
-  nameNote?: ReactNode;
 }) {
   const shows = (part: 'who' | 'hp' | 'details' | 'story') => !only || only === part;
-  // Set by the campaign unless the player proposes (B21): a set level shows as words, a proposal as a stepper.
-  const setLevel = levels?.max ?? null;
   return (
     <>
       {shows('who') && (
@@ -223,49 +210,22 @@ function CharacterFields({
         <label className="label" htmlFor="character-name">
           Name
         </label>
-        {(() => {
-          const input = (
-            <input
-              id="character-name"
-              className="field__input field__input--name"
-              type="text"
-              autoComplete="off"
-              maxLength={80}
-              placeholder={namePlaceholder}
-              value={name}
-              onChange={(event) => onName(event.target.value)}
-            />
-          );
-          return nameAction ? (
-            <div className="name-roll">
-              {input}
-              {nameAction}
-            </div>
-          ) : (
-            input
-          );
-        })()}
-        {nameNote}
+        <input
+          id="character-name"
+          className="field__input field__input--name"
+          type="text"
+          autoComplete="off"
+          maxLength={80}
+          value={name}
+          onChange={(event) => onName(event.target.value)}
+        />
       </div>
       {afterName}
       <div className="field" role="group" aria-labelledby="character-level-label">
         <span id="character-level-label" className="label">
           Starting level
         </span>
-        {setLevel !== null ? (
-          <p className="character-level">You start at level {setLevel}.</p>
-        ) : (
-          <LimitStepper
-            label="starting level"
-            value={level}
-            min={1}
-            max={TOP_LEVEL}
-            onChange={onLevel}
-            atLeast={{ title: 'Level 1 is the lowest.' }}
-            atMost={{ title: `Level ${TOP_LEVEL} is the highest.` }}
-          />
-        )}
-        <p className="auth__meta">{levels?.hint ?? "Your GM approves it. Ask them if you're not sure."}</p>
+        <StartingLevel level={level} onLevel={onLevel} levels={levels} />
       </div>
       </>
       )}
@@ -2243,57 +2203,55 @@ function CreateCharacterSteps({
         // of its own, not the class step's Next run twice (#1392).
         onNext={() => (check.problem ? toast({ text: check.problem }) : void send())}
       >
-        <CharacterFields
+        <div className="who-step">
+        <NameTile
           name={name}
-          level={level}
-          hp={hp}
-          backstory={backstory}
           onName={setName}
-          onLevel={changeLevel}
-          onHp={setHp}
-          onBackstory={setBackstory}
-          fieldDefs={fieldDefs}
-          fieldInputs={fieldInputs}
-          onField={setField}
-          levels={levels}
-          only="who"
           // The kindred's name tables (cs-1; R3-1): Roll for a name beside or under the field, where the name came from under it.
-          nameAction={nameRoll.button ?? undefined}
-          nameNote={nameRoll.fromLine ?? undefined}
-          namePlaceholder={nameRoll.has ? 'Type a name, or roll for one' : undefined}
+          placeholder={nameRoll.has ? 'Type a name, or roll for one' : undefined}
+          roll={nameRoll.button}
+          from={nameRoll.fromLine}
+          portraitAdded={portrait !== 'remove' && (portrait !== null || (whoChange && savedPortrait !== null))}
+          portrait={<PortraitPicker db={db} campaignId={campaign.id} name={name} currentAssetId={whoChange ? savedPortrait : null} choice={portrait} onChoice={setPortraitChoice} asButton />}
         />
-        {hpRule && (
-          // Hit points (final drafts C, mockup creation/final/03): the Roll row with the class's die, then the average
-          // stepper holding the die roll (the average prefilled); the app adds the score's bonus and shows the sum,
-          // never below 1. Without dice (the GM gives them) a plain stepper.
-          <PickGroup title="Hit points">
-            {hpRule.dice ? <RollRow die={dieOf(hpRule.dice)}>{hpAskLine(hpRule)}</RollRow> : <p className="creation-group__line">Enter the hit points your GM gives you.</p>}
-            {/* The group's heading names it (final drafts C): the stepper sits under the Roll row with no second label. */}
-            <div className="hp-roll">
-              <AverageStepper
-                id="character-hp"
-                label="Hit points"
-                text={hpKept ? '' : hpText}
-                touched={!hpLeftAverage}
-                caption={worked}
-                untouchedLine={[AVERAGE_LINE, hpAverage !== null && hpRule ? hpAverageLine(hpAverage, hpRule) : ''].filter(Boolean).join('. ')}
-                onChange={(text) => {
-                  setHpTouched(true);
-                  setHp(text);
-                }}
-                onStep={(by) => {
-                  const range = (hpRule.dice ? diceRange(hpRule.dice) : null) ?? { min: 1, max: 999 };
-                  const now = /^\s*\d+\s*$/.test(hpText) ? Number(hpText.trim()) : null;
-                  const next = now === null ? (hpAverage ?? range.min) : now + by;
-                  setHpTouched(true);
-                  if (next < range.min || next > range.max)
-                    return refuse(hpRule.dice ? `${hpRule.dice} gives ${range.min}–${range.max}.` : `Hit points run from ${range.min} to ${range.max}.`);
-                  setHp(String(next));
-                }}
-              />
-            </div>
-          </PickGroup>
-        )}
+        <div className="who-pair">
+          <WhoTile label="Starting level">
+            <StartingLevel level={level} onLevel={changeLevel} levels={levels} />
+          </WhoTile>
+          {hpRule && (
+            // Hit points (final drafts C, mockup creation/final/03): the Roll row with the class's die, then the average
+            // stepper holding the die roll (the average prefilled; no word says so, std-25); the app adds the score's bonus and shows the sum,
+            // never below 1. Without dice (the GM gives them) a plain stepper.
+            <WhoTile label="Hit points">
+              {hpRule.dice ? <RollRow die={dieOf(hpRule.dice)}>{hpAskLine(hpRule)}</RollRow> : <p className="creation-group__line">Enter the hit points your GM gives you.</p>}
+              {/* The tile's small name names it: the stepper sits under the Roll row with no second label. */}
+              <div className="hp-roll">
+                <AverageStepper
+                  id="character-hp"
+                  label="Hit points"
+                  text={hpKept ? '' : hpText}
+                  touched={!hpLeftAverage}
+                  caption={worked}
+                  untouchedLine={hpAverage !== null ? hpAverageLine(hpAverage, hpRule) : ''}
+                  unsaid
+                  onChange={(text) => {
+                    setHpTouched(true);
+                    setHp(text);
+                  }}
+                  onStep={(by) => {
+                    const range = (hpRule.dice ? diceRange(hpRule.dice) : null) ?? { min: 1, max: 999 };
+                    const now = /^\s*\d+\s*$/.test(hpText) ? Number(hpText.trim()) : null;
+                    const next = now === null ? (hpAverage ?? range.min) : now + by;
+                    setHpTouched(true);
+                    if (next < range.min || next > range.max)
+                      return refuse(hpRule.dice ? `${hpRule.dice} gives ${range.min}–${range.max}.` : `Hit points run from ${range.min} to ${range.max}.`);
+                    setHp(String(next));
+                  }}
+                />
+              </div>
+            </WhoTile>
+          )}
+        </div>
         {offerReroll && reroll && (
           <StartOverCallout
             text={reroll.note || 'By this setting’s rule you may roll the hit points again.'}
@@ -2380,10 +2338,12 @@ function CreateCharacterSteps({
           );
         })()}
         {alignments.length > 0 && alignmentField && (
-          <div className="field" role="group" aria-label={alignmentField.label}>
-            <p className="label">{alignmentField.label}</p>
-            {alignmentLine(setting.rulesSets) && <p className="creation-group__line">{alignmentLine(setting.rulesSets)}</p>}
-            {alignmentVisibility(setting.rulesSets) === 'owner' && <p className="creation-group__line">Only you and your GM see it.</p>}
+          <PickGroup title={alignmentField.label} three={offered.rows.filter((row) => !row.closed && !row.special).length === 3}>
+            {(alignmentLine(setting.rulesSets) || alignmentVisibility(setting.rulesSets) === 'owner') && (
+              <p className="creation-group__line">
+                <span>{alignmentLine(setting.rulesSets)}</span> {alignmentVisibility(setting.rulesSets) === 'owner' && <span>Only you and your GM see it.</span>}
+              </p>
+            )}
             {offered.line && <p className="creation-group__line">{offered.line}</p>}
             {(() => {
               // Open rows first; those needing the GM's approval fold after them (Francis, retest 2, 2026-11-07).
@@ -2420,7 +2380,7 @@ function CreateCharacterSteps({
                 </>
               );
             })()}
-          </div>
+          </PickGroup>
         )}
         {alignmentClosed && (
           <EntryPanel
@@ -2460,42 +2420,20 @@ function CreateCharacterSteps({
             />
           ) : null;
         })()}
-        <PortraitPicker db={db} campaignId={campaign.id} name={name} currentAssetId={whoChange ? savedPortrait : null} choice={portrait} onChoice={setPortraitChoice} />
-        <CharacterFields
-          name={name}
-          level={level}
-          hp={hp}
-          backstory={backstory}
-          onName={setName}
-          onLevel={changeLevel}
-          onHp={setHp}
-          onBackstory={setBackstory}
-          fieldDefs={fieldDefs}
-          fieldInputs={fieldInputs}
+        <CampaignFields
+          fields={fieldDefs}
+          inputs={fieldInputs}
           onField={setField}
           help={guidedHelp}
           // A field fed by a table has its own group above (cs-3).
           hide={(def) => hideFilled(def) || tableKeys.has(def.key)}
           traitLists={lists}
-          only="details"
+          tiles={{ step: guideTitle(setting.rulesSets, 'who', STEP_TITLES.who), second: <BackstoryTile value={backstory} onChange={setBackstory} /> }}
         />
-        <CharacterFields
-          name={name}
-          level={level}
-          hp={hp}
-          backstory={backstory}
-          onName={setName}
-          onLevel={changeLevel}
-          onHp={setHp}
-          onBackstory={setBackstory}
-          fieldDefs={fieldDefs}
-          fieldInputs={fieldInputs}
-          onField={setField}
-          only="story"
-        />
-        {/* One column at every width (Francis, retest 2, 2026-11-07): what the rules work out sits under the fields
-            the player fills, at the end of the step, never beside them. The open name table is a sheet. */}
+        {/* What the rules work out sits under the fields the player fills, at the end of the step, never beside them
+            (Francis, retest 2, 2026-11-07). The open name table is a sheet. */}
         {derivedValues}
+        </div>
         {nameRoll.sheet(true)}
         {breakdown && (
           <Dialog label={breakdown.title} onClose={() => setBreakdown(null)}>
