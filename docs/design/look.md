@@ -10,7 +10,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 ## Before you start
 1. **Base.** Draw on `main`, or on a branch that has every look commit above. Then put the ◻ lines into the drawing by hand.
 2. **Name what goes.** List what the page of today shows and does. Say what goes or moves ([docs/06](../06-screens-and-design.md), The standard look, Before a redraw).
-3. **The book's words come whole,** with their bold, italics, lists, tables and boxes. The app adds no rule, estimate or number of its own beside them. When the book is silent, the GM decides.
+3. **The book's words come whole,** with their bold, italics, lists, tables and boxes. The app adds no rule, estimate or number of its own beside them. When the book is silent, the GM decides. One exception: a page where a player makes a choice does not show the book's optional rules, unless the GM has switched one on ◻ (std-39).
 4. **Fewer things.** No control where the GM just decides. No title that repeats what was tapped, unless its ⓘ has no other words to stand after: Notes ◻ (std-34). No words that explain the screen. Character creation is the exception (Francis, 29 Dec 02:50 UTC): there "Type what you rolled." stays.
 
 ## The parts
@@ -23,10 +23,11 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Pop-up | Title red, 24 px, or none (4 above). ✕ at the top right; only the first row makes room for it. Back at the left of the first row |
 | Button | Round ends. Icon left of the words. Side by side: one height, equal widths, 8 px apart |
 | Foot of a pop-up | The buttons fill the row, 56 px high. The main one is at the right |
-| Main color | One main-color button on a screen. A card or pop-up with one clear end button has it there ◻; Move on is then quiet (std-26). Two such cards at once: not ruled, ask. A choice between two answers, a list of requests and Urgent stay plain |
+| Main color | One main-color button on a screen. Alone on a Scene card, it stands at the right ◻ (std-36). A card or pop-up with one clear end button has it there ◻; Move on is then quiet (std-26). Two such cards at once: not ruled, ask. A choice between two answers, a list of requests and Urgent stay plain |
 | Row of choices | One joined pill. Picked = `--selected` wash, `--selected-edge` line, bold. Never black. On/off = the toggle |
-| A number that a person sets | − and + in one pill; the word beside it is bold (std-20; hit points keep small capitals). A box for a dice result has none, because it also takes "3/7" (std-19); Roll for weather is the exception |
+| A number that a person sets | − and + in one pill; the word beside it is bold (std-20; hit points keep small capitals). A box for a dice result has none, because it also takes "3/7" (std-19); Roll for weather is the exception. Nor has a long number, four digits or more: a plain box to type in ◻ (std-38) |
 | A roll to type | The die's icon and the dice in words ("2d6"). On Roll for weather the number starts at the average, with − and + ◻. The word "Average" stands nowhere ◻, except "The average, not rolled" on the review of character creation (std-25) |
+| Dice in a card's words | The die's icon stands before the dice, for example before "1d4" ◻ (std-35). The words stay as they are |
 | Price | A button that takes coins shows two coins and the price, not "Buy" or "Pay" ◻. The price stands nowhere else beside it. Ask keeps its word (std-18) |
 | ⓘ | Immediately after the words it explains. Never alone, never at the end of the row ◻ (std-21, std-34) |
 | Open book | Opens a rule. At the top right, beside the ✕. No box, no word. One exception: in the pop-up of the date and weather, the book of the special seasons stands beside their row ◻ (#2432, as approved). In ink, like the ✕, not blue (Claude's reading; so drawn in #2462, which Francis approved) |
@@ -36,7 +37,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Cannot be used now | The inactive look, only where Francis approved it (std-31). A tap says why. Never `disabled` |
 
 ## Color ◻ (std-24, std-27, std-29; icons only; headings and titles are red, other words stay black, tiles stay white)
-Plum people · rose a fight · amber time · coral the land · blue things to read · green goods and trades, and a caster's spell books · a coin its metal · weather its own weather. The marching order's arrow goes from plum to coral. Memorise, the caster's glow and the embers keep their own colors. Use the shared part; set no color of your own.
+Plum people · rose a fight · amber time · coral the land · blue things to read · green goods and trades, and a caster's spell books · a coin its metal · weather its own weather. The marching order's arrow goes from plum to coral. **The three-dots menu** takes the same colors, not red (std-37): amber Rest, Camp, Advance time, Timers · plum Grant XP, Split party, Hooks and rumours · coral End expedition, Exploration · End session muted. Memorise, the caster's glow and the embers keep their own colors. Use the shared part; set no color of your own.
 
 ## The GM's Scene, right column
 Top: Caller, Weather (outdoors, with weather rules), Encounter. **No Light tile** ◻ (tsr-54, in place of tsr-42 for the GM; Francis: "no need for the light tile. we have light shown in the marching order"; players keep theirs). Then the map and the marching order. Then **Rules, Next turn, Move on**: three tiles, Next turn is not joined to Move on ◻. Feet left and Familiar ground stand on the map only ◻ (tsr-55). Treasure has the open hand alone, no silver border ◻ (tsr-57, in place of tsr-13's outline).
