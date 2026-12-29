@@ -1228,7 +1228,7 @@ export function ScoreTile({
   average = false,
 }: {
   id: string;
-  /** Untouched (final drafts A5): the average in the lighter weight and the line "Average". */
+  /** Untouched (std-25): nothing shows it, the number has a typed one's look; a screen reader hears that it starts at the average. */
   average?: boolean;
   /** The name shown: the full name where the setting has one (cw-11). */
   label: string;
@@ -1243,22 +1243,41 @@ export function ScoreTile({
   onExplain?: () => void;
 }) {
   return (
-    <div className="score-tile" role="group" aria-label={`${long} score`}>
-      {onExplain ? (
-        <button type="button" className="score-tile__key score-tile__name" aria-label={`${label}: what it does`} onClick={onExplain}>
-          <Icon name="info" size={20} />
-          {label}
-        </button>
-      ) : (
-        <p className="score-tile__key">{label}</p>
-      )}
+    <div className="score-tile tile-surface" role="group" aria-label={`${long} score`}>
+      <ScoreName label={label} onExplain={onExplain} />
       <div className="score-tile__value">
-        <TypedStepper id={id} label={long} value={value} onChange={onChange} onStep={onStep} placeholder="type" describedBy={`${id}-words`} average={average} />
+        <TypedStepper id={id} label={long} value={value} onChange={onChange} onStep={onStep} placeholder="type" describedBy={average ? `${id}-average ${id}-words` : `${id}-words`} />
       </div>
+      {average && (
+        <span className="visually-hidden" id={`${id}-average`}>
+          Starts at the average.
+        </span>
+      )}
       <p className="score-tile__words" id={`${id}-words`}>
-        {average ? AVERAGE_LINE : words}
+        {words}
       </p>
     </div>
+  );
+}
+
+/** A score's name on its tile, with the ⓘ right after it when a tap opens what the score does; a prime has the small name "Prime". */
+function ScoreName({ label, prime = false, onExplain }: { label: string; prime?: boolean; onExplain?: () => void }) {
+  const tag = prime && <SmallName>Prime</SmallName>;
+  if (!onExplain)
+    return (
+      <p className="score-tile__key">
+        {label}
+        {tag}
+      </p>
+    );
+  return (
+    <button type="button" className="score-tile__key score-tile__name" aria-label={`${label}${prime ? ', prime' : ''}: what it does`} onClick={onExplain}>
+      <span className="score-tile__label">
+        {label}
+        <Icon name="info" size={20} />
+      </span>
+      {tag}
+    </button>
   );
 }
 
@@ -1273,7 +1292,7 @@ export interface TileTap {
  * The Adjust variant (ct-3, option C; final draft 1): only a tradeable score has a tile, with only the control the
  * rule allows: − left of the number on a lowerable score above the floor, + right of it on a prime, none at or under
  * the floor. Under it the modifier now and the nearest thresholds, or the reason there's no control (the sign with it
- * when the score is already under the floor); the prime tagged "Prime" and a darker edge.
+ * when the score is already under the floor); the prime tagged "Prime".
  */
 export function AdjustTile({
   label,
@@ -1305,24 +1324,13 @@ export function AdjustTile({
     </button>
   );
   return (
-    <div className={`score-tile score-tile--adjust${prime ? ' score-tile--prime' : ''}`} role="group" aria-label={`${long} score`}>
-      {onExplain ? (
-        <button type="button" className="score-tile__key score-tile__name" aria-label={`${label}${prime ? ', prime' : ''}: what it does`} onClick={onExplain}>
-          <Icon name="info" size={20} />
-          {label}
-          {prime && <span className="score-tile__prime">Prime</span>}
-        </button>
-      ) : (
-        <p className="score-tile__key">
-          {label}
-          {prime && <span className="score-tile__prime">Prime</span>}
-        </p>
-      )}
+    <div className="score-tile tile-surface" role="group" aria-label={`${long} score`}>
+      <ScoreName label={label} prime={prime} onExplain={onExplain} />
       <div className="score-tile__value">
         {/* −2 and +1 in the one pill of − and + (105-4); a score with no trade stands bare. */}
         <span className={lower || raise ? 'stepper' : undefined}>
           {lower && tap(lower)}
-          <span className="stepper__value score-tile__now">{value}</span>
+          <span className={`stepper__value score-tile__now${lower || raise ? '' : ' stepper__value--bare'}`}>{value}</span>
           {raise && tap(raise)}
         </span>
       </div>
@@ -1383,7 +1391,7 @@ export function TradeChips({ chips, onUndo }: { chips: { key: string; text: stri
   return (
     <div className="trade-chips" role="group" aria-labelledby={id}>
       <h2 id={id} className="trade-chips__head">
-        Your trades
+        <SmallName>Your trades</SmallName>
       </h2>
       <div className="trade-chips__list">
         {chips.map((c, n) => (
@@ -1396,9 +1404,9 @@ export function TradeChips({ chips, onUndo }: { chips: { key: string; text: stri
   );
 }
 
-/** The tiles' grid: six on a tablet row, two columns on a phone. */
-export function ScoreTiles({ children, adjust }: { children: ReactNode; adjust?: boolean }) {
-  return <div className={`score-tiles${adjust ? ' score-tiles--adjust' : ''}`}>{children}</div>;
+/** The tiles' grid: three to a row on a tablet, one on a phone (106-2a, 106-2b). */
+export function ScoreTiles({ children }: { children: ReactNode }) {
+  return <div className="score-tiles">{children}</div>;
 }
 
 /** The scores strip under the title (cr-10): the race's name first, then each score, with a racial change live. */
@@ -1452,7 +1460,7 @@ export function StartOverCallout({
   keepLabel?: string;
 }) {
   return (
-    <div className="creation-callout" role="group" aria-label="Weak roll">
+    <div className="creation-callout tile-surface" role="group" aria-label="Weak roll">
       <p className="creation-callout__text">
         <b>Weak roll.</b> {text}
         {source && <span className="creation-callout__meta"> {source}</span>}
@@ -1463,7 +1471,7 @@ export function StartOverCallout({
           <Icon name="anticlockwise-rotation" size={20} />
           {startOverLabel}
         </button>
-        <button type="button" className="button-secondary button-secondary--small" onClick={onKeep}>
+        <button type="button" className="button-secondary" onClick={onKeep}>
           <Icon name="check-mark" size={20} />
           {keepLabel}
         </button>

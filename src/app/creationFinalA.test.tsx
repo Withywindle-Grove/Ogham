@@ -295,10 +295,10 @@ describe('creation on a tablet (A10)', () => {
     const css = readStyles('src/ui/creation.css');
     expect(css).toMatch(/@media \(min-width: 700px\) \{\s*\.creation-step--split \.creation-step__main \{\s*grid-template-columns: 2fr 3fr;/);
     expect(css).not.toMatch(/\.creation-review \{\s*grid-template-columns: repeat\(2/);
-    // The column grows with the screen (Design on #555): no cap on the step, four tiles across past 1000 px, and running
-    // text fills it too, a group's line at the normal reading size (Francis, 2026-12-28, #2376).
+    // The column grows with the screen (Design on #555): no cap on the step, and running text fills it too, a group's line
+    // at the normal reading size (Francis, 2026-12-28, #2376). The score tiles stay three across at most (106-2a).
     expect(css).not.toMatch(/\.creation-step \{[^}]*max-width/);
-    expect(css).toMatch(/@media \(min-width: 1000px\) \{\s*\.score-tiles \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
+    expect(css).not.toMatch(/\.score-tiles \{\s*grid-template-columns: repeat\(4/);
     expect(css).toMatch(/\.creation-step \.guided-instruction,[^{]*\{\s*max-inline-size: none;/);
     expect(css).toMatch(/\.creation-step \.creation-group__line \{\s*font-size: var\(--text-16\);/);
   });

@@ -74,7 +74,14 @@ const hint = () => screen.getByRole('status', { name: 'Step status' }).textConte
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent ?? '';
 const tile = (name: string) => screen.getByRole('group', { name: `${name} score` });
 const words = (name: string) => tile(name).querySelector('.score-tile__words')?.textContent ?? '';
-const AVERAGE = 'Average';
+/** What a screen reader hears after a score's name and number. */
+const heard = (name: string) =>
+  (screen.getByLabelText(name).getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)!.textContent)
+    .join(' ')
+    .trim();
+const AVERAGE = 'Starts at the average.';
 
 async function typeScore(user: User, name: string, value: string) {
   const field = screen.getByLabelText(name);
@@ -106,22 +113,30 @@ describe('Scores (final draft 1)', () => {
     expect(roll.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  // Purpose: an untouched score shows the average's line; stepping and stepping back keeps it gone (touched is a flag);
-  // the foot counts the scores rolled.
-  it('untouched tiles show the line; a step and a step back keep it gone; "N of 6 rolled"', async () => {
+  // Purpose (#2398, std-25): the step never shows the word "Average": an untouched score looks as a typed one and has what
+  // its number gives under it. A screen reader hears that it starts at the average until it is touched; stepping and
+  // stepping back keeps that gone (touched is a flag). The foot counts the scores rolled.
+  it('no "Average" on the step; an untouched score only says so to a screen reader; "N of 6 rolled"', async () => {
     fenWorld();
     const user = openApp();
     await toGuided(user);
-    expect(words('Muscle')).toBe(AVERAGE);
+    const shown = document.querySelector('.creation-step')!.cloneNode(true) as Element;
+    for (const unseen of shown.querySelectorAll('.visually-hidden')) unseen.remove();
+    expect(shown.textContent).not.toMatch(/average/i);
+    expect(screen.getByLabelText('Muscle').className).not.toContain('average');
+    expect(heard('Muscle')).toBe(AVERAGE);
+    expect(words('Muscle')).toBe('');
+    expect(words('Charm')).toBe('+3 hirelings');
+    expect(heard('Charm')).toBe(`${AVERAGE} +3 hirelings`);
     expect(hint()).toBe('0 of 6 rolled');
     const muscle = within(tile('Muscle'));
     await user.click(muscle.getByRole('button', { name: 'Raise Muscle' }));
     await user.click(muscle.getByRole('button', { name: 'Lower Muscle' }));
     expect((screen.getByLabelText('Muscle') as HTMLInputElement).value).toBe('9');
-    expect(words('Muscle')).not.toBe(AVERAGE);
-    expect(words('Wit')).toBe(AVERAGE);
+    expect(heard('Muscle')).toBe('');
+    expect(heard('Wit')).toContain(AVERAGE);
     await typeScore(user, 'Wit', '12');
-    expect(words('Wit')).toBe('+2 extra languages, literacy Reads');
+    expect(heard('Wit')).toBe('+2 extra languages, literacy Reads');
     expect(hint()).toBe('2 of 6 rolled');
   });
 
@@ -140,8 +155,8 @@ describe('Scores (final draft 1)', () => {
     await user.click(await screen.findByRole('button', { name: 'Continue' }));
     await screen.findByRole('heading', { name: 'Scores', level: 1 });
     expect((screen.getByLabelText('Wit') as HTMLInputElement).value).toBe('12');
-    expect(words('Wit')).not.toBe(AVERAGE);
-    expect(words('Muscle')).toBe(AVERAGE);
+    expect(heard('Wit')).not.toContain(AVERAGE);
+    expect(heard('Muscle')).toBe(AVERAGE);
     expect(hint()).toBe('1 of 6 rolled');
   });
 });

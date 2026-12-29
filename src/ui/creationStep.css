@@ -6,7 +6,7 @@
   flex-direction: column;
   gap: var(--space-4);
   inline-size: 100%;
-  /* One column that grows with the screen (Design on #555, P20: no empty sides): tiles three across, four past 1000 px,
+  /* One column that grows with the screen (Design on #555, P20: no empty sides): score tiles three across,
      lists and running text full width (below). */
   margin: var(--space-4) auto 0;
 }

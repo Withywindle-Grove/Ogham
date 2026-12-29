@@ -2,11 +2,11 @@
 // The step's frame in creation (dec-10 batch A; cs-3, cs-5, cs-9; pictures creation/final 16-A1, 16-A6, 16-A7). Invented
 // names only. Inside creation a fold has one mark, the chevron; a pick row's short lines run under it at its full
 // width, still said with its name; a tap anywhere on the row's text opens its entry. Outside creation both are as before.
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readStyles } from '../testing/readStyles.ts';
-import { BookType, FitLine, FoldedGroup, PickGroup, PickRow,PrimeXpTable } from './creation.tsx';
+import { AdjustTile, BookType,FitLine, FoldedGroup, PickGroup, PickRow,PrimeXpTable } from './creation.tsx';
 
 afterEach(cleanup);
 
@@ -118,12 +118,26 @@ describe('Adjust scores in the book format (dec-10 B; picture creation/final 17-
     render(<PrimeXpTable bands={bands} prime="Wits" />);
     expect(screen.getByRole('table').className).toContain('prime-xp');
   });
-  it("the Prime tag and creation's sheet titles take the book's parts", async () => {
-    // Purpose: the "Prime" tag is a small-capitals mark (Alegreya Sans SC, B4); a sheet's title in creation is balanced
-    // over its lines (B1).
+  it('a prime’s tile has the shared small name "Prime", after the name and its ⓘ, and no edge of its own', () => {
+    // Purpose (106-2b, #2398): the word marks the prime, not a box or a dark edge, and a number with no trade stands on
+    // the tile, not in a pill.
+    render(<AdjustTile label="Wits" long="Wits" value={13} prime words="" raise={{ label: '+1', aria: 'Raise Wits by 1', onTap: () => {} }} onExplain={() => {}} />);
+    render(<AdjustTile label="Grit" long="Grit" value={7} prime={false} words="" onExplain={() => {}} />);
+    const prime = screen.getByRole('group', { name: 'Wits score' });
+    expect(within(prime).getByText('Prime').className).toBe('small-name');
+    const name = within(prime).getByRole('button', { name: 'Wits, prime: what it does' });
+    expect(name.firstElementChild!.lastElementChild!.tagName.toLowerCase()).toBe('svg');
+    expect(name.textContent).toBe('WitsPrime');
+    const plain = screen.getByRole('group', { name: 'Grit score' });
+    expect(prime.className).toBe(plain.className);
+    expect(prime.querySelector('.stepper__value--bare')).toBeNull();
+    expect(plain.querySelector('.stepper__value--bare')?.textContent).toBe('7');
+    expect(plain.querySelector('.stepper')).toBeNull();
+  });
+  it("creation's sheet titles take the book's parts", async () => {
+    // Purpose: a sheet's title in creation is balanced over its lines (B1).
     const css = readStyles('src/ui/creation.css');
     const at = css.indexOf('.book-type :is(');
-    expect(css.slice(at, css.indexOf('{', at))).toContain('.score-tile__prime');
     // dec-10 E (pictures 20-E1, 20-E3): "Given" on a given spell or language is the same small-capitals mark.
     expect(css.slice(at, css.indexOf('{', at))).toContain('.pick-row__given');
     expect(css.replace(/\s+/g, ' ')).toContain('.book-type .dialog__title { text-wrap: balance; }');

@@ -200,9 +200,9 @@ describe('the Scores step (cr-2, cr-9)', () => {
     const user = openApp();
     await toGuided(user);
     expect((screen.getByLabelText('Muscle') as HTMLInputElement).value).toBe('9');
-    // Untouched (final drafts A5, slice B): the average's line, never "0 melee"; the foot counts what's rolled.
+    // Untouched (std-25, #2398): what its number gives, blank here, never "0 melee"; the foot counts what's rolled.
     expect(within(screen.getByRole('group', { name: 'Muscle score' })).queryByText('0 melee')).toBeNull();
-    expect(screen.getByRole('group', { name: 'Muscle score' }).querySelector('.score-tile__words')?.textContent).toBe('Average');
+    expect(screen.getByRole('group', { name: 'Muscle score' }).querySelector('.score-tile__words')?.textContent).toBe('');
     expect(hint()).toBe('0 of 6 rolled');
     await typeScore(user, 'CHARM', '');
     expect(hint()).toBe('Charm is missing');
@@ -216,7 +216,7 @@ describe('the Scores step (cr-2, cr-9)', () => {
     await typeScore(user, 'CHARM', '12');
     await user.click(within(screen.getByRole('group', { name: 'Muscle score' })).getByRole('button', { name: 'Raise Muscle' }));
     expect((screen.getByLabelText('Muscle') as HTMLInputElement).value).toBe('10');
-    // Touched: the average's line gives way to the caption, blank where the number changes nothing (P4).
+    // Touched: the same caption, blank where the number changes nothing (P4).
     expect(screen.getByRole('group', { name: 'Muscle score' }).querySelector('.score-tile__words')?.textContent ?? '').toBe('');
     expect(hint()).toBe('2 of 6 rolled');
     await next(user);

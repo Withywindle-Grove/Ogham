@@ -1822,7 +1822,7 @@ export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }:
         </button>
       )}
       {open && (
-        <div id={id} className="help-choose__panel" role="region" aria-label="Help me choose">
+        <div id={id} className="help-choose__panel tile-surface" role="region" aria-label="Help me choose">
           <button ref={closer} type="button" className="help-choose__close" aria-label="Close help" onClick={() => toggle(false)}>
             <span aria-hidden="true">✕</span>
           </button>

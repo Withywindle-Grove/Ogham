@@ -269,12 +269,12 @@ describe('the creation review (cr-18)', () => {
     expect(lines('Scores').some((l) => l.includes('(rolled'))).toBe(false);
     await user.click(screen.getByRole('button', { name: 'Change Scores' }));
     await screen.findByRole('heading', { name: /^Scores/ });
-    expect(screen.getByRole('group', { name: 'Muscle score' }).querySelector('.score-tile__words')?.textContent).toBe('Average');
+    expect(screen.getByRole('group', { name: 'Muscle score' }).textContent).toContain('Starts at the average.');
     const muscle = within(screen.getByRole('group', { name: 'Muscle score' }));
     await user.click(muscle.getByRole('button', { name: 'Raise Muscle' }));
     await user.click(muscle.getByRole('button', { name: 'Lower Muscle' }));
     expect((screen.getByLabelText('Muscle') as HTMLInputElement).value).toBe('9');
-    expect(screen.getByRole('group', { name: 'Muscle score' }).querySelector('.score-tile__words')?.textContent).not.toBe('Average');
+    expect(screen.getByRole('group', { name: 'Muscle score' }).textContent).not.toContain('Starts at the average.');
     await next(user);
     await screen.findByRole('heading', { name: 'Kindred' });
     await next(user);

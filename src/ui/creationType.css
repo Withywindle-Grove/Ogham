@@ -12,7 +12,7 @@
 }
 
 /* Creation's small-capitals labels in the book's small-capitals face (ts-1), not the browser's made-up capitals. */
-.book-type :is(.rolled-picks__head, .entry-panel__row dt, .trade-chips__head, .creation-review__tiles-label, .stat-tile__label, .label, .score-tile__prime, .pick-row__given) {
+.book-type :is(.rolled-picks__head, .entry-panel__row dt, .creation-review__tiles-label, .stat-tile__label, .label, .pick-row__given) {
   font-family: var(--font-book-descriptor);
   font-weight: var(--weight-book-descriptor);
   font-variant: normal;

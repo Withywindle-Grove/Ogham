@@ -78,7 +78,8 @@ describe('the book type inside creation (S2)', () => {
     const at = css.indexOf('.book-type :is(');
     expect(at).toBeGreaterThan(-1);
     const selector = css.slice(at, css.indexOf('{', at));
-    for (const label of ['.rolled-picks__head', '.entry-panel__row dt', '.trade-chips__head', '.creation-review__tiles-label', '.stat-tile__label', '.label']) expect(selector).toContain(label);
+    // "Your trades" and "Prime" are the shared small name since #2398 (SmallName.tsx).
+    for (const label of ['.rolled-picks__head', '.entry-panel__row dt','.creation-review__tiles-label', '.stat-tile__label', '.label']) expect(selector).toContain(label);
     const body = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
     expect(body).toContain('font-family: var(--font-book-descriptor);');
     expect(body).toContain('font-weight: var(--weight-book-descriptor);');

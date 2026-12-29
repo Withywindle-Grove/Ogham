@@ -1,7 +1,20 @@
 /* Scores and Adjust scores: the tiles, the trades, the strip and the average stepper (docs/06, Score tiles). Loaded by creation.css, in its order. Tokens only. */
-/* ⓘ before a name that opens its entry (cw-11), in the words' ink (106-1), never alone. */
-.score-tile__name .icon {
+/* The ⓘ right after the name it opens (cw-11; LOOK, ⓘ), in the words' ink. As in a row to pick, it takes no room of its
+   own on the line (its room is kept at the name's end), so it never drops to a line alone after a long name. */
+.score-tile__label {
+  min-inline-size: 0;
+  padding-inline-end: calc(var(--space-5) + var(--space-1));
+}
+
+/* "Prime" keeps its one line beside a long name. */
+.score-tile__key > .small-name {
   flex: none;
+}
+
+.score-tile__label > .icon {
+  display: inline-block;
+  margin-inline: var(--space-2) calc(-1 * (var(--space-5) + var(--space-1)));
+  vertical-align: -3px;
 }
 
 /* The average stepper (A5): the stepper, then its line (the average's, or the field's caption) under it. */
@@ -17,25 +30,15 @@
 }
 
 /*
- * Score tiles (the second test, 2026-11-02): 212 px tiles, four on an iPad's landscape row; − / number / + always on
- * one line. Every tile the same height: the rows share one height and the affects line reserves two lines. On a
- * phone, two per row (ruled B, 2026-11-02): 4 px between the controls, the score tiles' one exception to the 8 px rule.
+ * Score tiles (106-2a, 106-2b; ct3-2): three to a row on a tablet, never under 212 px, so a narrow screen takes two; on a
+ * phone one to a row (below). − / number / + always on one line; the rows of a tablet share one height.
  */
-/* Three per row at most: 3 + 3 in iPad landscape too (the third test, ct3-2; supersedes PR D's 4 + 2);
-   never under 212 px, so a narrower screen takes two. */
 .score-tiles {
   display: grid;
   inline-size: 100%;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(212px, calc((100% - 2 * var(--space-2)) / 3))), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(212px, calc((100% - 2 * var(--space-3)) / 3))), 1fr));
   grid-auto-rows: 1fr;
-  gap: var(--space-2);
-}
-
-/* Four tiles across past 1000 px (Design on #555), the column now filling the screen. */
-@media (min-width: 1000px) {
-  .score-tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  gap: var(--space-3);
 }
 
 /* A traded score's number before the trade (Design on #555): the quiet line under the value, the modifier after it. */
@@ -73,13 +76,17 @@
 
 .prime-xp td {
   padding: var(--space-2);
-  border-block-end: var(--line-hair) dotted var(--rule);
+  border-block-end: var(--line-hair) solid var(--rule);
   font-variant-numeric: tabular-nums;
 }
 
 .prime-xp th:last-child,
 .prime-xp td:last-child {
   text-align: end;
+}
+
+.prime-xp tbody tr:last-child td {
+  border-block-end: 0;
 }
 
 .prime-xp__you td {
@@ -100,10 +107,8 @@
 
 .trade-chips__head {
   margin: 0;
-  color: var(--muted);
-  font-size: var(--text-14);
-  font-weight: 400;
-  font-variant: small-caps;
+  /* The shared small name is the head's words; the heading adds no size of its own. */
+  font-size: var(--text-16);
 }
 
 .trade-chips__list {
@@ -114,16 +119,9 @@
 
 .score-tile {
   display: grid;
-  grid-template-rows: auto auto 1fr;
+  align-content: start;
   gap: var(--space-1);
   padding: var(--space-3);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--sheet);
-}
-
-.score-tile--prime {
-  border-color: var(--ink);
 }
 
 .score-tile__key {
@@ -131,11 +129,13 @@
   font-weight: 700;
 }
 
-/* The full name, a 44 px button that opens what the score does (cw-11). */
+/* The full name, a 44 px button that opens what the score does (cw-11). "Prime" goes under a long name, never beside it
+   at the cost of the name's room. */
 .score-tile__name {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
   min-block-size: var(--tap);
   padding: var(--space-2) 0;
   border: 0;
@@ -161,17 +161,6 @@
   padding-inline-start: var(--space-3);
 }
 
-/* The prime's tag (final drafts A9, mockup creation/final/01): "Prime" in a small outlined box beside the name. */
-.score-tile__prime {
-  display: inline-block;
-  margin-inline-start: var(--space-1);
-  padding: 0 var(--space-1);
-  border: var(--line-control) solid var(--ink);
-  border-radius: var(--radius);
-  font-weight: 700;
-  font-size: var(--text-14);
-}
-
 .score-tile__value {
   display: flex;
   flex-wrap: nowrap;
@@ -187,8 +176,9 @@
 
 .score-tile__words {
   margin: 0;
-  min-block-size: calc(2em * var(--line-body));
   overflow-wrap: anywhere;
+  /* Two lines share their words: never one word alone under a line. */
+  text-wrap: balance;
 }
 
 /* The scores strip: wraps on a phone. */
@@ -250,11 +240,32 @@
   font-weight: 700;
 }
 
-/* The start-over callout. */
+/* The start-over callout: a raised tile of its own (`tile-surface`); the Rules tab's choices, which share these rules,
+   draw their own box (ruleRows.css). */
 .creation-callout {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
+}
+
+/* Its two buttons: one height, equal widths (LOOK, Button), one over the other where their words do not fit side by side. */
+.creation-callout.tile-surface > .creation-callout__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  inline-size: 100%;
+  max-inline-size: 22rem;
+}
+
+.creation-callout.tile-surface > .creation-callout__actions > button {
+  padding-inline: var(--space-2);
+}
+
+/* As far under the tiles as the tiles are from each other. */
+.score-tiles + .creation-callout {
+  margin-block-start: var(--space-1);
+}
+
+.creation-callout:not(.tile-surface) {
   border: var(--line-control) solid var(--control);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -273,20 +284,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-/* The bank line under the adjust tiles. */
-.adjust-bank {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--surface);
-  font-size: var(--text-14);
 }
 
 /* Wider (mockup creation/13): three tiles across, the name with ⓘ centred above the centred stepper. */
@@ -335,7 +332,17 @@
 
   .score-tiles .score-tile__words {
     flex: 1 0 100%;
-    min-block-size: 0;
+  }
+
+  /* An empty line would still take a gap. */
+  .score-tiles .score-tile__words:empty {
+    display: none;
+  }
+
+  /* A narrower number, so a long name keeps one row with its − and + (106-2a). */
+  .score-tiles .typed-stepper__input {
+    flex-basis: 56px;
+    inline-size: 56px;
   }
 
   .score-tiles .score-tile__was {

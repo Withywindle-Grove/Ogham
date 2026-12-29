@@ -642,7 +642,7 @@ export function GuidedCreation({
                 setTyped({ ...typed, [key]: text });
               }}
               onStep={(by) => stepBy(key, by)}
-              // Untouched (A5): the average in the lighter weight and "Average".
+              // Untouched (A5, std-25): only a screen reader hears that it starts at the average.
               average={!touched.includes(key)}
               words={wordsOf(key)}
               onExplain={() => setExplained(key)}
@@ -1181,7 +1181,7 @@ export function GuidedCreation({
       onNext={() => (problem ? refuse(problem) : finish(trades))}
     >
       {keptAsRolled && <p className="creation-group__line">{keptAsRolled}, so it isn’t shown here</p>}
-      <ScoreTiles adjust>
+      <ScoreTiles>
         {keys
           .filter((key) => tradeable.lowerable.includes(key) || tradeable.raisable.includes(key))
           .map((key) => {
