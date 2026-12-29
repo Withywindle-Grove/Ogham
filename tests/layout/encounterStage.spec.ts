@@ -61,7 +61,11 @@ async function headStays(page: Page) {
   // The treasure is read after the panel is drawn. Until it stands the panel ends on a PC's screen, and as the page
   // scrolls the panel since #2358, nothing would scroll.
   await expect(panel.getByRole('list', { name: 'Treasure' }).getByRole('listitem')).toHaveCount(4);
-  await panel.getByRole('button', { name: 'Resolve encounter' }).scrollIntoViewIfNeeded();
+  // To the middle of the screen, not scrollIntoViewIfNeeded: at 1440 × 900 the button starts within a pixel or two of the
+  // screen's foot, and one that shows by a pixel is moved by its own height only, which leaves the first words in view.
+  const resolve = panel.getByRole('button', { name: 'Resolve encounter' });
+  await resolve.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(resolve).toBeInViewport({ ratio: 1 });
   const name = panel.getByRole('heading', { name: 'Two tide crabs' });
   await expect(name).toBeInViewport({ ratio: 1 });
   await expect(panel.getByText('Two tide crabs, hungry.')).not.toBeInViewport();
