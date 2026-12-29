@@ -84,6 +84,8 @@ for (const size of SIZES) {
         const [outer, inner] = await Promise.all([box(stair), box(stair.locator('.travel-row__text'))]);
         expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 1);
         expect(inner.y + inner.height).toBeLessThanOrEqual(outer.y + outer.height + 1);
+        // A way out of the Area names the Area it leads to (#2362).
+        await expect(stair).toContainText('to the Customs Quarter');
         await expect(sheet.locator('.travel-row').filter({ hasText: '7. The strongroom' })).toContainText('no time given, through the strongroom door, locked');
         // Not open yet: the row itself is no button.
         const gate = sheet.locator('.travel-row').filter({ hasText: '6. The reed gate' });

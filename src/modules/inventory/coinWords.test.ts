@@ -2,7 +2,7 @@
 // Invented coins only: crowns, herons, bits.
 import { describe, expect, it } from 'vitest';
 import { coinsOf } from '../characters/startingGear.ts';
-import { amountWords, coinLine, denominationsOf, priceText, worthWords, type Denomination } from './coinWords.ts';
+import { amountWords, coinLine, denominationsOf, inCoins, priceText, worthWords, type Denomination } from './coinWords.ts';
 
 const crowns: Denomination = { key: 'cr', label: 'crowns' };
 const herons: Denomination = { key: 'he', label: 'herons' };
@@ -148,6 +148,18 @@ describe('a price as the pack writes it', () => {
     expect(priceText({ gp: 0, sp: 'five' })).toBe('0 gp');
     expect(priceText(null)).toBe('');
     expect(priceText([12500])).toBe('');
+  });
+});
+
+describe('a worth written in the setting’s coins (#2360)', () => {
+  const worth = [{ ...bits, valueInBase: 1 }, { ...crowns, valueInBase: 100 }, { ...herons, valueInBase: 20 }];
+
+  // Purpose: the dearest coins come first and none is dearer than the price's own; what the coins can't write is null.
+  it('uses the dearest coins it may, and says when it cannot', () => {
+    expect(inCoins(worth, 135, 100)).toEqual({ cr: 1, he: 1, bi: 15 });
+    expect(inCoins(worth, 135, 20)).toEqual({ he: 6, bi: 15 });
+    expect(inCoins(worth.slice(1), 135, 100)).toBeNull();
+    expect(inCoins(fen, 135, 100)).toBeNull();
   });
 });
 

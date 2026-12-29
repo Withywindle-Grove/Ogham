@@ -14,6 +14,7 @@ import { CreationStep, nextIconOf, RollSequence, StartOverCallout, TableSheet } 
 import { SheetChangeCard } from './SheetChangeCards.tsx';
 import { SignedIn } from './SignedIn.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { ICON_SET } from '../ui/iconSet.ts';
 import { Stepper, Toast, TypedStepper } from '../ui/parts.tsx';
 import { START_WORDS, StartTimeForm, WhichSeason } from './CalendarStart.tsx';
 import { InviteCodeBox } from './Campaigns.tsx';
@@ -116,11 +117,14 @@ describe('#1133 group c: icons left of the words (rule 3)', () => {
     expect(back.textContent).toBe('');
   });
 
-  // Purpose: a table sheet's Take it, Done and Clear each draw their icon left of the word (R3-13).
-  it('a table sheet: Take it, Done and Clear draw their icons', () => {
+  // Purpose: a table sheet's Take it, Done and Clear each draw their icon left of the word (R3-13); Take it's is the
+  // tick, not the grabbing hand (Francis's pick, 2026-12-28, #2377).
+  it('a table sheet: Take it, Done and Clear draw their icons, Take it the tick', () => {
     const rows = [{ key: '1', text: 'A heron feather', picked: false, onPick: noop }];
     const { unmount } = render(<TableSheet label="Keepsake" groups={[{ rows }]} onDone={noop} onClear={noop} take={{ marked: false, onTake: noop }} preview />);
-    expect(hasIcon(screen.getByRole('button', { name: 'Take it' }))).toBe(true);
+    const takeIt = screen.getByRole('button', { name: 'Take it' });
+    expect(hasIcon(takeIt)).toBe(true);
+    expect(takeIt.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
     expect(hasIcon(screen.getByRole('button', { name: 'Clear' }))).toBe(true);
     unmount();
     render(<TableSheet label="Keepsake" groups={[{ rows }]} onDone={noop} preview />);

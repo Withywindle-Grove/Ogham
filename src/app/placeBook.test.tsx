@@ -2,7 +2,8 @@
 // The GM's place card in the book's own words, with an eye on each row (#1671; docs/specs/scene-build.md, SB3; page 97,
 // 97-G1 and 97-H2, approved 2026-12-21): the whole GM page on the stand-in database. Invented places, people and words
 // only (hard rule 2). In plain words:
-//   * a long fact shows whole, to its last words (pfs-3); a name the pack marks is bold and underlined, never a tap;
+//   * a long fact shows whole, to its last words (pfs-3);
+//   * a name the pack links opens what it names (#2355), over its row's own tap; one that nothing answers is words;
 //   * a heading folds what stands under it (sfm-1, #2038; page 102, 102-G1): shut at first, at each place anew; a shut
 //     one says how many of its rows players see;
 //   * an eye shows its row to the group on the page at once and is stored; a second tap hides it; no toast; a refused
@@ -133,15 +134,75 @@ describe('the book’s words on the card', () => {
     expect((await screen.findByText(new RegExp(LAST_WORDS))).textContent).toBe(LONG_FACT);
   });
 
-  // Purpose (srp-1): a name the pack marks reads as its words, in the marked look; nothing on it can be tapped, though a
-  // box beside it opens the same person.
-  it('marks a name and never makes it a tap', async () => {
-    page(await atShed());
-    const name = (await screen.findAllByText('Mother Sedge')).find((n) => n.classList.contains('book-rows__name'))!;
-    expect(name.tagName).toBe('STRONG');
-    expect(name.closest('button, a, [role="button"], [role="link"]')).toBeNull();
-    expect(within(words()).queryAllByRole('link')).toHaveLength(0);
+  // Purpose (#2355): a person the pack links in a sentence opens their sheet from their name there, by a tap and by Enter,
+  // and the pack's own mark is never printed.
+  it('opens the person a linked name is of', async () => {
+    const user = page(await atShed());
+    const name = await screen.findByRole('link', { name: 'Mother Sedge' });
+    expect(name.closest('strong, button')).toBeNull();
     expect(words().textContent).not.toContain('[[');
+    await user.click(name);
+    const sheet = await screen.findByRole('dialog', { name: 'Mother Sedge' });
+    await user.click(within(sheet).getByRole('button', { name: /Close/ }));
+    name.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Mother Sedge' })).toBeTruthy();
+  });
+
+  /** The shed with these rows alone, and a second place of the pack beside it. */
+  const linked = (...blocks: Record<string, unknown>[]) => {
+    world.tables.library_entries.push({ id: 'entry-old-weir', pack_id: 'pack-reed', kind: 'location', pack_entry_id: 'old-weir', name: 'The Old Weir', data: { id: 'old-weir', name: 'The Old Weir', type: 'location', gm: { text: { blocks: [{ p: 'Back to [[place:eel-shed|the shed]].' }] } } } });
+    return atShed({ ...SHED, gm: { text: { blocks } } });
+  };
+
+  // Purpose (#2355): in a row whose tap opens the treasure, the tap on a linked creature opens its stat block and leaves
+  // the treasure shut; the row's own tap still opens the treasure.
+  it('opens a creature linked in a treasure’s row, and the row still opens the treasure', async () => {
+    const user = page(await linked({ id: 'barrel', lead: 'Barrel', text: 'Guarded by a [[statBlock:bog-lurker|grey lurker]].', tap: { hoard: 'Tar barrel' } }));
+    await user.click(await screen.findByRole('link', { name: 'grey lurker' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Bog lurker' });
+    expect(screen.queryByRole('dialog', { name: 'Treasure here' })).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: /Close/ }));
+    await waitFor(async () => {
+      await user.click(screen.getByRole('button', { name: 'Open the treasure: Tar barrel' }));
+      expect(screen.getByRole('dialog', { name: 'Treasure here' })).toBeTruthy();
+    });
+  });
+
+  // Purpose (#2355): a linked place opens its page read ahead, and nobody moves; a link there to the party's own place
+  // goes back to the Scene, as Back to the Scene does.
+  it('reads a linked place ahead without moving the party', async () => {
+    const user = page(await linked({ p: 'A path leads to [[place:old-weir|the weir]].' }));
+    const visits = world.tables.group_places.length;
+    await user.click(await screen.findByRole('link', { name: 'the weir' }));
+    const card = await screen.findByRole('region', { name: 'Reading ahead: The Old Weir' });
+    expect(within(card).getByRole('button', { name: 'Back to the Scene' })).toBeTruthy();
+    expect(world.tables.group_places).toHaveLength(visits);
+    await user.click(await within(card).findByRole('link', { name: 'the shed' }));
+    expect(await screen.findByRole('link', { name: 'the weir' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back to the Scene' })).toBeNull();
+    expect(world.tables.group_places).toHaveLength(visits);
+  });
+
+  // Purpose (#2355): a linked thing opens its details and a linked table its rows, one in a cell of a written table too.
+  it('opens a linked thing and a linked table', async () => {
+    const user = page(await linked({ p: 'Roll on [[table:eel-drift|the drift]].' }, { table: { title: 'On the hook', die: 'd4', columns: ['', 'Find'], rows: [['1–4', 'An [[item:iron-key|iron key]]']] } }));
+    await user.click(await screen.findByRole('link', { name: 'iron key' }));
+    const entry = await screen.findByRole('dialog');
+    expect(within(entry).getByText(/Cold, and too large for the door/)).toBeTruthy();
+    await user.click(within(entry).getByRole('button', { name: /Close/ }));
+    await user.click(screen.getByRole('link', { name: 'the drift' }));
+    expect(within(await screen.findByRole('dialog')).getByText('A drowned bell')).toBeTruthy();
+  });
+
+  // Purpose (#2355): a link that nothing answers is plain words with no tap and no mark of a name: an entry no pack has,
+  // a kind the app opens nothing for, and the place the card itself is of.
+  it('leaves a link that nothing answers as words', async () => {
+    page(await linked({ p: 'The [[item:lost-bell|lost bell]], [[rule:cold-water|cold water]], [[place:eel-shed|this shed]], and [[npc:mother-sedge|the keeper]].' }));
+    await screen.findByRole('link', { name: 'the keeper' });
+    expect(within(words()).getAllByRole('link')).toHaveLength(1);
+    expect(words().querySelector('.book-rows__name')).toBeNull();
+    expect(words().textContent).toContain('The lost bell, cold water, this shed, and the keeper.');
   });
 
   // Purpose: a place whose pack entry can't be read says so with Try again, and the try reads it.

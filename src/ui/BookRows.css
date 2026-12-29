@@ -65,6 +65,15 @@
   width: var(--tap);
 }
 
+/* A linked name (#2355; 55-8 A) too long for a line breaks with it; it is wide enough without the Link in text's box. */
+.book-rows__long-link {
+  white-space: normal;
+}
+
+.book-rows__long-link::after {
+  content: none;
+}
+
 /* A tap covers the words it stands for, at least the tap size; a stat line's own button lies over it. */
 .book-rows__tap {
   position: absolute;

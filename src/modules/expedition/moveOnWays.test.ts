@@ -463,9 +463,9 @@ describe('the GM’s read', () => {
     expect((await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition))!.groups).toBe(2);
   });
 
-  // Purpose (97-G26): Travel has no Area headings. A way that leads out of the party's Area says so in its line, and the
-  // order stays the one order of places.
-  it('says which way leads out of the party’s Area', async () => {
+  // Purpose (97-G26, #2362): Travel has no Area headings. A way that leads out of the party's Area names the Area it leads
+  // to in its line, and the order stays the one order of places.
+  it('names the Area that a way out of the party’s own leads to', async () => {
     const t = await mere();
     const entries = t.world.tables.library_entries;
     const setParent = (id: string, parentId: string) => {
@@ -480,7 +480,7 @@ describe('the GM’s read', () => {
     const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
     expect(read.hereArea).toBe('harbour');
     expect(listed(read).slice(2)).toEqual([
-      ['3. The Sea Cave', '40 minutes, past the weir’s gap, out of the Drowned Harbour'],
+      ['3. The Sea Cave', '40 minutes, past the weir’s gap, to the Shingle Beach'],
       ['4. The Weir', 'walking, 20 minutes'],
       ['5. The Tower', '10 minutes, hidden from players'],
     ]);

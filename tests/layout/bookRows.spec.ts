@@ -49,7 +49,7 @@ for (const size of [
     test.use({ viewport: { width: size.width, height: size.height } });
 
     // Purpose (the lead on #786): a tapped table's range column takes one width, its widest range, figures on one line,
-    // so every result starts at the same place down the table ("1 to 2" and "11 to 12" alike), on a phone and a tablet.
+    // so every result starts at the same place down the table ("1–2" and "11–12" alike), on a phone and a tablet.
     test("every result of a tapped table starts at the same x, and every range stays on one line", async ({ page }) => {
       await page.goto('/gallery.html?theme=light');
       await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();

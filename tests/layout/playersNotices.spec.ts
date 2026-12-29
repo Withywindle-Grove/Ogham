@@ -4,9 +4,9 @@
 // dark. What it checks, in plain words:
 //   * wide, the tiles stand over the place's card, as wide as it, and the right column starts beside the first of them;
 //     upright, between the top row and the card; on a phone, first on the page;
-//   * "Got it" and ✕ are 44 px; a tile put away leaves the page and the bar's Notices counts it;
-//   * the Notifications menu drops under the bar at the left, 520 px wide, or a phone's width less its margins;
-//   * with no notice left their box takes no room;
+//   * "Got it" and ✕ are 44 px; a tile put away leaves the page, and with none left their box takes no room;
+//   * the Player tab's Notifications menu lists what still waits (#2372). It drops under the bar at the left, 520 px
+//     wide, or a phone's width less its margins; a row whose details are closed is gone from it;
 //   * who gave the call stands on a line of its own over the place and the day (#1906), on the tile and in the menu;
 //   * long words, a long giver and a long place stay inside their tile;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
@@ -32,6 +32,14 @@ async function settled(page: Page) {
   await waitForSettled(page, 'the notices');
 }
 
+/** The Notifications menu, from the Player tab's banner. */
+async function openMenu(page: Page) {
+  await page.locator('.top-row').getByRole('button', { name: /^Notices, \d+ new$/ }).click();
+  const menu = page.getByRole('dialog', { name: 'Notifications' });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
 const area = (page: Page, name: string) => page.locator(`.players-page__area[data-area="${name}"]`);
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
 const bottom = (b: { y: number; height: number }) => b.y + b.height;
@@ -43,18 +51,18 @@ async function checked(page: Page, name: string, within?: string) {
 }
 
 for (const width of [1180, 375] as const) {
-  test.describe(`the Notifications menu and "!" beside it (${width} px, light)`, () => {
+  test.describe(`the Scene's Notices and "!" beside it (${width} px, light)`, () => {
     test.use({ viewport: { width, height: 820 }, colorScheme: 'light', reducedMotion: 'reduce' });
 
-    // Purpose (the empty state): with nothing put away the menu says so in words.
-    test('says so when nothing is closed', async ({ page }) => {
+    // Purpose (the empty state): with nothing waiting, the Scene's Notices says so in words.
+    test('says so when nothing waits', async ({ page }) => {
       await page.goto('/layout.html?as=player&p1=1');
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
       await openTab(page, 'Scene');
       await page.locator('.top-row').getByRole('button', { name: 'Notices', exact: true }).click();
-      await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText('No closed notifications.')).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Notices' }).getByText('Nothing new.')).toBeVisible();
       await settled(page);
-      await checked(page, `97-P23-menu-empty-${width}-light`, '[role="dialog"]');
+      await checked(page, `2372-notices-empty-${width}-light`, '[role="dialog"]');
     });
 
     // Purpose (SB14: what waits for the player now is under "!"): a rest due is in the Urgent pop-up, and its Answer
@@ -75,17 +83,15 @@ for (const width of [1180, 375] as const) {
   });
 }
 
-// Purpose: the Player tab's own notices (two of them) are one row of the menu, which goes to their sheet (a tablet: a
-// phone's Player tab has its box, and tells the Scene no count).
+// Purpose: the Player tab's own notices (two of them) are one row of the menu, which goes to their sheet.
 test.describe('the Player tab’s notices from the menu (1180 px, light)', () => {
   test.use({ viewport: { width: 1180, height: 820 }, colorScheme: 'light', reducedMotion: 'reduce' });
   test('are one row that goes there', async ({ page }) => {
     await page.goto('/layout.html?as=player&p1=finish&notices=1');
     await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-    await openTab(page, 'Scene');
-    await page.getByRole('button', { name: `Got it: ${HOOK}` }).click();
-    await page.locator('.top-row').getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
-    const row = page.getByRole('dialog', { name: 'Notifications' }).getByRole('button', { name: /^On the Player tab/ });
+    await openTab(page, 'Player');
+    await openMenu(page);
+    const row = page.getByRole('dialog', { name: 'Notifications' }).getByRole('button', { name: /^More notices/ });
     await expect(row).toBeVisible();
     await settled(page);
     await checked(page, '97-P23-menu-others-1180-light', '[role="dialog"]');
@@ -130,9 +136,9 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         }
       });
 
-      // Purpose (97-P23, 97-Q4): what was put away is counted beside ≡ and listed in the menu under the bar; the emptied
-      // box leaves no gap over the page.
-      test('put away, they are counted and listed in the menu', async ({ page }) => {
+      // Purpose (#2372, 97-Q4): put away on the Scene, they are gone from the bar too; the emptied box leaves no gap over
+      // the page.
+      test('put away, they leave no gap and no count', async ({ page }) => {
         await openScene(page, '1');
         await page.getByRole('button', { name: `Got it: ${HOOK}` }).click();
         await page.getByRole('button', { name: `Put away: ${LEVEL}` }).click();
@@ -141,11 +147,16 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         const pageTop = (await box(page, '.players-page')).y;
         const firstShown = wide ? await box(page, '.players-page__area[data-area="card"] .players-page__tile') : (await area(page, 'top').boundingBox())!;
         expect(Math.abs(firstShown.y - pageTop)).toBeLessThanOrEqual(1);
-        const notices = page.locator('.top-row').getByRole('button', { name: /^Notices, \d+ waiting$/ });
-        await expect(notices).toBeVisible();
+        await expect(page.locator('.top-row').getByRole('button', { name: 'Notices', exact: true })).toBeVisible();
+      });
+
+      // Purpose (#2372, 97-P23): the Player tab's menu lists what waits, under the bar; a call's details, once closed, take
+      // it from the menu, and the level still stands there.
+      test('the menu lists what waits, and a call closed is gone', async ({ page }) => {
+        await openScene(page, '1');
+        await openTab(page, 'Player');
         const bar = await box(page, '.top-row');
-        await notices.click();
-        const menu = page.getByRole('dialog', { name: 'Notifications' });
+        const menu = await openMenu(page);
         await expect(menu.getByRole('button', { name: new RegExp(HOOK) })).toBeVisible();
         await expect(menu.getByRole('button', { name: LEVEL })).toBeVisible();
         const giver = (await menu.getByText('Mother Tallow, harbour clerk', { exact: true }).boundingBox())!;
@@ -155,16 +166,22 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         expect(card.y).toBeGreaterThanOrEqual(bar.y);
         expect(card.x).toBeLessThanOrEqual(32);
         expect(Math.round(card.width)).toBe(phone ? width - 32 : 520);
-        await checked(page, `97-P23-menu-${width}-${scheme}`, '[role="dialog"]');
-        // A row reads the hook again.
+        await checked(page, `2372-menu-${width}-${scheme}`, '[role="dialog"]');
         await menu.getByRole('button', { name: new RegExp(HOOK) }).click();
-        await expect(page.getByRole('dialog', { name: HOOK }).getByText(/^The harbour office of Saltwick/)).toBeVisible();
+        const words = page.getByRole('dialog', { name: HOOK });
+        await expect(words.getByText(/^The harbour office of Saltwick/)).toBeVisible();
         await settled(page);
-        await checked(page, `97-P23-again-${width}-${scheme}`, '[role="dialog"]');
+        await checked(page, `2372-read-${width}-${scheme}`, '[role="dialog"]');
+        await words.getByRole('button', { name: 'Close' }).click();
+        await openMenu(page);
+        await expect(menu.getByRole('button', { name: LEVEL })).toBeVisible();
+        await expect(menu.getByText(HOOK)).toHaveCount(0);
+        await settled(page);
+        await checked(page, `2372-menu-after-${width}-${scheme}`, '[role="dialog"]');
       });
 
       // Purpose (messy data): two rumours beside the hook, one with a very long text, at a long-named place, the hook from
-      // a giver with a long name and role: every word stays inside its tile, and inside the menu once it is put away.
+      // a giver with a long name and role: every word stays inside its tile, and inside the menu.
       test('long words and a long giver stay inside their tile and the menu', async ({ page }) => {
         await openScene(page, 'many');
         await expect(page.locator('.notice-tile')).toHaveCount(4);
@@ -180,9 +197,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(call.getByText(/^Brannoch Underhill-Vane of the Lantern Wardens, reeve/)).toBeVisible();
         await call.scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/97-notices-long-giver-${width}-${scheme}.png` });
-        await page.getByRole('button', { name: `Got it: ${HOOK}` }).click();
-        await page.locator('.top-row').getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
-        const menu = page.getByRole('dialog', { name: 'Notifications' });
+        await openTab(page, 'Player');
+        const menu = await openMenu(page);
         // Where its words end, read from the text itself: the line's box is as wide as the row.
         const wordsEnd = await menu.getByText(/^Brannoch Underhill-Vane/).evaluate((line) => {
           const range = document.createRange();

@@ -267,7 +267,6 @@ export function TableRows({
           {sheet ? <PlaceTableHead die={table.die ?? ''} name={table.name} /> : <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>}
           <BookType>
             <BookTapTable
-              dash
               head={!sheet}
               title={table.name}
               die={table.die ?? ''}
@@ -482,7 +481,6 @@ export function TableRollPopUp({
             <BookType>
               <BookTapTable
                 head={!atPlace}
-                dash={atPlace}
                 die={table.die ?? ''}
                 column={column ?? 'Encounter'}
                 label={table.name}

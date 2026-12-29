@@ -53,7 +53,7 @@
   display: block;
 }
 
-/* The box at the left of the rest (97-G14, 97-G15), and the boxes side by side (97-G16, 97-G17). */
+/* Distance's box at the left of the rest (97-G15), and the boxes side by side (97-G16, 97-G17). */
 .encounter-run__beside {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 4fr);

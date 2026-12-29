@@ -64,11 +64,3 @@
 .encounter-sheet__not-built strong {
   color: var(--ink);
 }
-
-/* One width whichever tab is open, off the phone (97-G11). */
-@media (min-width: 700px) {
-  .dialog:has(> .encounter-sheet) {
-    --encounter-sheet-width: 440px;
-    width: min(var(--encounter-sheet-width), 100%);
-  }
-}
