@@ -11,7 +11,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 1. **Base.** Draw on `main`, or on a branch that has every look commit above. Then put the ◻ lines into the drawing by hand.
 2. **Name what goes.** List what the page of today shows and does. Say what goes or moves ([docs/06](../06-screens-and-design.md), The standard look, Before a redraw).
 3. **The book's words come whole,** with their bold, italics, lists, tables and boxes. The app adds no rule, estimate or number of its own beside them. When the book is silent, the GM decides.
-4. **Fewer things.** No control where the GM just decides. No title that repeats what was tapped. No words that explain the screen. Character creation is the exception (Francis, 29 Dec 02:50 UTC): there "Type what you rolled." stays.
+4. **Fewer things.** No control where the GM just decides. No title that repeats what was tapped, unless an ⓘ needs words to stand after: Notes ◻ (std-34). No words that explain the screen. Character creation is the exception (Francis, 29 Dec 02:50 UTC): there "Type what you rolled." stays.
 
 ## The parts
 | Part | The look |
@@ -20,15 +20,15 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Page | Raised white tiles. No box in a tile, but for a box that the book prints ◻ (std-22) |
 | Section heading | Bitter bold, 20 px, **red**, no line under it ◻ (std-23). A place's own name on its card stays black |
 | Card or notice on the Scene | Title red, 24 px ◻, on every one: a vote, a timer, a trap, travel, the night (std-33; Francis: "No need to mock it up"). A place's own name is not such a title. On a night's notice the moon is amber ◻ (std-33) |
-| Pop-up | Title red, 24 px, or none. ✕ at the top right; only the first row makes room for it. Back at the left of the first row |
+| Pop-up | Title red, 24 px, or none (4 above). ✕ at the top right; only the first row makes room for it. Back at the left of the first row |
 | Button | Round ends. Icon left of the words. Side by side: one height, equal widths, 8 px apart |
 | Foot of a pop-up | The buttons fill the row, 56 px high. The main one is at the right |
 | Main color | One main-color button on a screen. A card or pop-up with one clear end button has it there ◻; Move on is then quiet (std-26). Two such cards at once: not ruled, ask. A choice between two answers, a list of requests and Urgent stay plain |
 | Row of choices | One joined pill. Picked = `--selected` wash, `--selected-edge` line, bold. Never black. On/off = the toggle |
 | A number that a person sets | − and + in one pill; the word beside it is bold (std-20; hit points keep small capitals). A box for a dice result has none, because it also takes "3/7" (std-19); Roll for weather is the exception |
 | A roll to type | The die's icon and the dice in words ("2d6"). On Roll for weather the number starts at the average, with − and + ◻. The word "Average" stands nowhere ◻, except "The average, not rolled" on the review of character creation (std-25) |
-| Price | The button shows two coins and the price, not "Buy" or "Pay". The price stands nowhere else beside it (std-18) |
-| ⓘ | Immediately after the words it explains. Never at the end of the row ◻ (std-21) |
+| Price | A button that takes coins shows two coins and the price, not "Buy" or "Pay" ◻. The price stands nowhere else beside it. Ask keeps its word (std-18) |
+| ⓘ | Immediately after the words it explains. Never alone, never at the end of the row ◻ (std-21) |
 | Open book | Opens a rule. At the top right, beside the ✕. No box, no word. In ink, like the ✕, not blue (Claude's reading; so drawn in #2462, which Francis approved) |
 | Line between rows | Thin, solid, `--rule` (lighter in dark ◻, std-30). No line under the last row. The dotted line under words that open something stays (std-10) |
 | Error, empty | Error: the grey band with a line at the left. Empty: muted words, 16 px |
