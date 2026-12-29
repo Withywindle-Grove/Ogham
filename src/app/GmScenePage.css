@@ -31,13 +31,6 @@
   min-inline-size: 0;
 }
 
-/* Weather and Light both on a phone (#2357): two rows of two, or "Encounter" breaks inside. */
-@media (max-width: 599px) {
-  .scene-page__tiles > .raised-tiles--4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 /* A tablet held upright (97-U1): the top row, the map its fourth tile once there is a map to draw; then the card, the
    marching order, the bottom row. What stands for a map not added yet is words, so it keeps a line of its own, last. */
 @media (min-width: 600px) and (max-width: 1023px) {
