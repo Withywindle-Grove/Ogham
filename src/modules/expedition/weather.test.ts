@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { timeUnits } from './clock.ts';
 import { readExploration, readWeather } from './modes.ts';
 import { weatherNow, type Expedition } from './procedure.ts';
-import { budgetNameOf, mayEnterWeather, sessionRollDue, weatherIconOf, weatherRolledByOf, weatherTagLines } from './weatherPlay.ts';
+import { budgetNameOf, mayEnterWeather,weatherIconOf, weatherRolledByOf, weatherTagLines } from './weatherPlay.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
 const DAY = 86400;
@@ -26,20 +26,11 @@ describe("which step's weather is due (A12: it lasts until the next rollEvery st
     expect(weatherNow({ ...every2, now: 4 * DAY })).toMatchObject({ period: 1 });
   });
 
-  // Purpose (SB6, "at the start of each day and each session unless the pack says otherwise"): a day's weather is asked
-  // for again when a session starts after its roll, and not once it is rolled in that session; no roll yet, no session,
-  // or a pack that rolls on its own beat asks for nothing more.
-  it('a new session asks for the day’s weather again, unless the pack rolls on another beat', () => {
+  // Purpose: the sheet says "Rolled at the start of each day." only for a pack that rolls once a day.
+  it('says whether the weather is rolled once a day, or on another beat of the pack’s', () => {
     const daily = weatherNow(wading({}, { weather: { tables: { any: 'fen-sky' } } }))!;
     const every2 = weatherNow(wading({}, { weather: { tables: { any: 'fen-sky' }, rollEvery: { value: 2, unit: 'day' } } }))!;
     expect([daily.daily, every2.daily]).toEqual([true, false]);
-    const session = { startedAt: '2026-12-02T19:00:00+00:00' };
-    const before = { rolledAt: '2026-12-01T21:00:00Z' };
-    expect(sessionRollDue(daily, before, session)).toBe(true);
-    expect(sessionRollDue(daily, { rolledAt: '2026-12-02T19:05:00Z' }, session)).toBe(false);
-    expect(sessionRollDue(every2, before, session)).toBe(false);
-    expect(sessionRollDue(daily, null, session)).toBe(false);
-    expect(sessionRollDue(daily, before, null)).toBe(false);
   });
 
   it('a season-keyed table waits for the season ("Waiting for the GM to set the season"), offering the tables to pick from; a season reads its own', () => {

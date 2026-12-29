@@ -245,9 +245,21 @@ describe("the players' weather roll (M5b)", () => {
     await waitFor(() => expect(result.current.view.kind).toBe('none'));
   });
 
-  // Purpose (scene-build SB6, #1677: "each day and each session"): the day's weather was rolled before this session began,
-  // so the GM's tile asks for the session's roll; the same row settles it, and the tile shows the weather again.
-  it('a new session asks the GM to roll the weather again; a tap on the row that stands settles it', async () => {
+  // Purpose (#2416; tsr-10): a session that starts on a day with no weather asks the GM to roll it, once.
+  it('a session starts and the day has no weather: the GM is asked once', async () => {
+    const { gm } = await table({ rolledBy: 'gm' });
+    const user = await open(gm, 'Scene');
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await user.click(await screen.findByRole('button', { name: 'Roll for weather' }));
+    await user.click(within(await screen.findByRole('dialog', { name: /Weather$/ })).getByRole('radio', { name: /Drizzle/ }));
+    expect(await screen.findByRole('button', { name: /^Weather: Drizzle/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Roll for weather' })).toBeNull();
+    expect(weatherOf()).toHaveLength(1);
+  });
+
+  // Purpose (#2416; tsr-11): the day's weather was rolled before this session began: it stands, and nothing asks for a
+  // second roll (it did, #1677).
+  it('a session starts and the day has its weather: the GM is asked nothing', async () => {
     const { gm, campaign } = await table({ rolledBy: 'gm' });
     const expedition = String(world.tables.expeditions.find((e) => e.campaign_id === campaign)!.id);
     const before = '2020-01-01T09:00:00Z';
@@ -257,11 +269,10 @@ describe("the players' weather roll (M5b)", () => {
     });
     const user = await open(gm, 'Scene');
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
-    await user.click(await screen.findByRole('button', { name: 'Roll for weather' }));
-    await user.click(within(await screen.findByRole('dialog', { name: /Weather$/ })).getByRole('radio', { name: /Drizzle/ }));
+    expect(await nextStep('Next day')).toBeTruthy();
     expect(await screen.findByRole('button', { name: /^Weather: Drizzle/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Roll for weather' })).toBeNull();
-    expect(weatherOf()).toMatchObject([{ id: 'weather-before', result: 'Drizzle', version: 2 }]);
+    expect(weatherOf()).toMatchObject([{ id: 'weather-before', result: 'Drizzle', version: 1 }]);
   });
 
   // Purpose (gpp-3, #1385): until the season is known the players wait for the GM; the GM sets the date from the Menu

@@ -9,6 +9,7 @@ import { optionSpecOn, specText } from '../library/optionGate.ts';
 import type { Choices } from '../library/options.ts';
 import { isPartOfDay, type Amount } from './clock.ts';
 import { NO_WILD, readCooking, readSleep, readTriggers, readWild, readYields, type Cooking, type SleepRules, type Trigger, type WildRules, type Yields } from './wildPack.ts';
+import { joinedRules } from './joinedRules.ts';
 import { onlyWhenOf, type OnlyWhen } from './townSwitches.ts';
 import { readPartyCondition, readPartyModifier, type PartyCondition, type PartyModifier } from './partyModifiers.ts';
 import type { WayOfExploring } from './wayOfExploring.ts';
@@ -668,13 +669,15 @@ export function readExploration(rulesSets: readonly Record<string, unknown>[], p
   const exploration = chosen && isRecord(chosen.r.exploration) ? chosen.r.exploration : {};
   const modes = records(exploration.modes).flatMap((m) => readMode(m) ?? []);
   const wild = isRecord(rules.wildEncounters) ? rules.wildEncounters : null;
+  // The seasons and the weather may come from any rules set in force, not only the one with the modes (#2416).
+  const joined = joinedRules(rulesSets);
   return {
     modes: modes.length ? modes : [...FALLBACK_MODES],
     fallback: modes.length === 0,
     playerReadable: exploration.playerReadable === true,
-    seasons: records(rules.seasons).flatMap((s) => (text(s.id) ? [{ id: s.id as string, name: text(s.name) ?? (s.id as string) }] : [])),
-    specialSeasons: records(rules.specialSeasons).flatMap((s) => readSpecialSeason(s) ?? []),
-    weather: readWeather(rules.weather),
+    seasons: records(joined.seasons).flatMap((s) => (text(s.id) ? [{ id: s.id as string, name: text(s.name) ?? (s.id as string) }] : [])),
+    specialSeasons: records(joined.specialSeasons).flatMap((s) => readSpecialSeason(s) ?? []),
+    weather: readWeather(joined.weather),
     wildEncounters: wild ? { typeTableId: text(wild.typeTableId), regionalTables: stringMap(wild.regionalTables), aquaticTableId: text(wild.aquaticTableId) } : null,
     note: noteOf(exploration),
   };

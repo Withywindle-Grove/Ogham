@@ -1,6 +1,6 @@
 // What the GM's top tiles read (#1677), for the layout page (tests/layout/gmTopTiles.spec.ts). Invented words only.
 //   &sky=due|in|session|messy  with &outdoors=1 and &daylight=1: the setting's weather table (page 97, 97-G8 to 97-G10):
-//       `due` today's roll still to make, `in` drizzle rolled, `session` drizzle rolled before this session began,
+//       `due` today's roll still to make, `in` drizzle rolled, `session` drizzle rolled before this session began (it stands),
 //       `messy` a long name, rolled, with a long effect, and a long name of one word (#2108)
 //   &sky=hundred  the same as `messy` on a d100, so its ranges are wide (#2108)
 //   &gmNotes=1  places with the GM's notes, one with a long name and a long first line

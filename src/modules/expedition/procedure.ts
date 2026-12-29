@@ -202,15 +202,13 @@ export function weatherFor(expedition: Pick<Expedition, 'mode' | 'rules' | 'situ
 
 /**
  * Whether the campaign has weather rules at all, for any way of travel (#2357; Francis, 28 Dec 2026): a weather block
- * whose option is on, the setting's general one or a mode's own, or a mode's weather step with no block over it. Every
- * attached rules set counts, though a roll reads the one that gives the modes (`readExploration`).
+ * whose option is on, the setting's general one or a mode's own, or a mode's weather step with no block over it. It
+ * reads what a roll reads (`readExploration`): the general block joined from every rules set in force (#2416).
  */
 export function hasWeatherRules(rulesSets: readonly Record<string, unknown>[], choices: Choices): boolean {
   const on = (weather: Weather) => optionOn(weather.onlyWithOption, choices);
-  return rulesSets.some((set) => {
-    const { weather, modes } = readExploration([set]);
-    return (weather !== null && on(weather)) || modes.some((m) => (m.weather ? on(m.weather) : !weather && m.procedure.some(isWeatherStep)));
-  });
+  const { weather, modes } = readExploration(rulesSets);
+  return (weather !== null && on(weather)) || modes.some((m) => (m.weather ? on(m.weather) : !weather && m.procedure.some(isWeatherStep)));
 }
 
 /**
@@ -273,7 +271,7 @@ export interface WeatherNow {
   tableChoices: string[];
   season: string | null;
   waitingForSeason: boolean;
-  /** It is rolled once a day, so each session's start asks for it too (SB6); any other `rollEvery` is the pack's own say. */
+  /** It is rolled once a day; any other `rollEvery` is the pack's own say. */
   daily: boolean;
   /** The weather block's tags, by id (empty without one). */
   tags: Weather['tags'];
