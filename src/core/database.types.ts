@@ -7996,6 +7996,7 @@ export type Database = {
           entered_at: string
           entered_by: string | null
           expedition_id: string
+          icon: string | null
           id: string
           period: number
           result: string
@@ -8014,6 +8015,7 @@ export type Database = {
           entered_at?: string
           entered_by?: string | null
           expedition_id: string
+          icon?: string | null
           id?: string
           period: number
           result: string
@@ -8032,6 +8034,7 @@ export type Database = {
           entered_at?: string
           entered_by?: string | null
           expedition_id?: string
+          icon?: string | null
           id?: string
           period?: number
           result?: string
@@ -8622,6 +8625,7 @@ export type Database = {
         Args: { as_player?: string; campaign: string }
         Returns: {
           group_number: number
+          outdoors: boolean
           way: string
         }[]
       }
@@ -10210,6 +10214,7 @@ export type Database = {
           entered_at: string
           entered_by: string | null
           expedition_id: string
+          icon: string | null
           id: string
           period: number
           result: string
@@ -10659,6 +10664,7 @@ export type Database = {
           entered_at: string
           entered_by: string | null
           expedition_id: string
+          icon: string | null
           id: string
           period: number
           result: string

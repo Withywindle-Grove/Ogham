@@ -168,6 +168,15 @@
   --coin-silver: #8a8886;
   --coin-copper: #a85a2c;
   --coin-pale: #5b6b85;
+  /* A weather icon's own colour (std-29, #2459): an icon only, never words; at least 3:1 on a tile, open or not. */
+  --sky-sun: #b07614; /* clear */
+  --sky-cloud: var(--muted); /* cloudy, and a weather with no icon named */
+  --sky-fog: #7f786d; /* fog */
+  --sky-rain: #2b6a9f; /* rain */
+  --sky-storm: #5b4a9c; /* storm */
+  --sky-frost: #2a839e; /* snow and cold */
+  --sky-wind: #47786c; /* wind */
+  --sky-coral: #c2562f; /* heat */
   /* The star line over what is pinned (99-P4): its ink, and the light and dark edges that carve it into the page. */
   --star-line: color-mix(in srgb, var(--control) 48%, var(--page));
   --star-line-light: #ffffff;
@@ -495,6 +504,14 @@
     --coin-silver: #827d74;
     --coin-copper: #d08a5c;
     --coin-pale: #dfe5ef;
+    --sky-sun: #e6ba66;
+    --sky-cloud: var(--muted);
+    --sky-fog: #958a78;
+    --sky-rain: #7ab3e6;
+    --sky-storm: #b3a2ee;
+    --sky-frost: #bfe0f0;
+    --sky-wind: #8fc0b1;
+    --sky-coral: #e9845f;
     --star-line-light: rgb(255 255 255 / 22%);
     --star-line-dark: rgb(0 0 0 / 90%);
     --moon: #dfe5ef;
@@ -621,6 +638,14 @@
   --coin-silver: #827d74;
   --coin-copper: #d08a5c;
   --coin-pale: #dfe5ef;
+  --sky-sun: #e6ba66;
+  --sky-cloud: var(--muted);
+  --sky-fog: #958a78;
+  --sky-rain: #7ab3e6;
+  --sky-storm: #b3a2ee;
+  --sky-frost: #bfe0f0;
+  --sky-wind: #8fc0b1;
+  --sky-coral: #e9845f;
   --star-line-light: rgb(255 255 255 / 22%);
   --star-line-dark: rgb(0 0 0 / 90%);
   --moon: #dfe5ef;

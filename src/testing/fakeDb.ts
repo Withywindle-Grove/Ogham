@@ -13,6 +13,7 @@ import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
 import { figuresWithBonus } from '../modules/inventory/lineItem.ts';
+import { weatherIconWord } from '../modules/expedition/modes.ts';
 import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { mayReadAsset, mayReadAssetRow, type AssetReader } from './fakeDb/assets.ts';
@@ -5160,8 +5161,8 @@ export function createFakeDb(): FakeWorld {
     return m ? [Number(m[1]), Number.MAX_SAFE_INTEGER] : null;
   };
   // The row's words with each link mark as its label, cut after that (#2072).
-  // mirrors: private.weather_reading from 20261226021540_fix_2103_link_marks_for_players.sql
-  const weatherRead = (campaign: unknown, tableId: unknown, roll: unknown): { result: string; tags: string[] } | string => {
+  // mirrors: private.weather_reading from 20270102000380_scene_2459_weather_icon.sql
+  const weatherRead = (campaign: unknown, tableId: unknown, roll: unknown): { result: string; tags: string[]; icon: string | null } | string => {
     const said = String(roll ?? '').replace(/\s+/g, '');
     if (!said) return 'Type what the dice showed.';
     if (!weatherTables(campaign).includes(String(tableId))) return "That isn't one of the setting's weather tables.";
@@ -5176,7 +5177,7 @@ export function createFakeDb(): FakeWorld {
         hit = !!range && n >= range[0] && n <= range[1];
       }
       const result = [r.result, r.value, Array.isArray(r.results) ? r.results[0] : undefined].map((v) => (typeof v === 'string' || typeof v === 'number' ? playerLinkText(String(v), []).trim() : '')).find(Boolean);
-      if (hit && result) return { result: result.slice(0, 1000), tags: Array.isArray(r.tags) ? (r.tags as unknown[]).filter((t): t is string => typeof t === 'string') : [] };
+      if (hit && result) return { result: result.slice(0, 1000), tags: Array.isArray(r.tags) ? (r.tags as unknown[]).filter((t): t is string => typeof t === 'string') : [], icon: weatherIconWord(r.icon) };
     }
     return `No row of the weather table has ${said}. Check the roll.`;
   };
@@ -5205,6 +5206,7 @@ export function createFakeDb(): FakeWorld {
         roll: String(args.roll).replace(/\s+/g, ''),
         result: reading.result,
         tags: reading.tags,
+        icon: reading.icon,
         entered_by: me(),
         entered_at: new Date().toISOString(),
         corrected_by: null,
@@ -5225,7 +5227,7 @@ export function createFakeDb(): FakeWorld {
       if (isStale(row, args.seen_version)) return staleResult;
       const reading = weatherRead(row.campaign_id, args.table_id, args.roll);
       if (typeof reading === 'string') return plain(reading);
-      changeRow('weather_rolls', row, { table_id: String(args.table_id).trim(), roll: String(args.roll).replace(/\s+/g, ''), result: reading.result, tags: reading.tags, corrected_by: me(), updated_at: new Date().toISOString() }, tag);
+      changeRow('weather_rolls', row, { table_id: String(args.table_id).trim(), roll: String(args.roll).replace(/\s+/g, ''), result: reading.result, tags: reading.tags, icon: reading.icon, corrected_by: me(), updated_at: new Date().toISOString() }, tag);
       return copy(row);
     },
     weather_die: (args) => {

@@ -1,0 +1,10 @@
+/* The weather's icon takes the colour of its weather (std-29; Francis, 29 Dec 2026), on any tile or card. */
+.weather-symbol--clear { color: var(--sky-sun); }
+.weather-symbol--cloudy { color: var(--sky-cloud); }
+.weather-symbol--fog { color: var(--sky-fog); }
+.weather-symbol--rain { color: var(--sky-rain); }
+.weather-symbol--storm { color: var(--sky-storm); }
+.weather-symbol--snow,
+.weather-symbol--cold { color: var(--sky-frost); }
+.weather-symbol--wind { color: var(--sky-wind); }
+.weather-symbol--heat { color: var(--sky-coral); }

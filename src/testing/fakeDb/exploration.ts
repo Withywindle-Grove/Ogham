@@ -7,10 +7,11 @@
 // mirrors: private.exploration_choice_of from 20261226021548_m4_1663_region_switches_and_way.sql
 // mirrors: private.way_of_place from 20270102000005_speed_2310_players_scene_plans.sql
 // mirrors: public.choose_exploration from 20261226021548_m4_1663_region_switches_and_way.sql
-// mirrors: public.group_exploration from 20261226021548_m4_1663_region_switches_and_way.sql
+// mirrors: public.group_exploration from 20270102000290_scene_2438_outdoors.sql
+// mirrors: private.outdoors_of_place from 20270102000290_scene_2438_outdoors.sql
 import type { ChainPlace } from '../../modules/expedition/areas.ts';
 import { withPlaceType } from '../../modules/expedition/placePlay.ts';
-import { explorationMark, WAYS_OF_EXPLORING, wayOfExploring, type WayChoice, type WayOfExploring } from '../../modules/expedition/wayOfExploring.ts';
+import { explorationMark, outdoorsMark, WAYS_OF_EXPLORING, wayOfExploring, type WayChoice, type WayOfExploring } from '../../modules/expedition/wayOfExploring.ts';
 
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
@@ -73,6 +74,8 @@ export function explorationRpcs<Tag>(tables: ExplorationTables, parts: Explorati
     return wayOfExploring({ chain, choices, method: { id: '', pace: 'day' } });
   };
 
+  const outdoorsOf = (place: Row): boolean | null => chainOf(place).map((c) => outdoorsMark(c.data)).find((mark) => mark !== null) ?? null;
+
   return {
     choose_exploration: ({ place: placeId, way }, tag) => {
       const place = tables.places.find((p) => p.id === placeId && !p.undone);
@@ -103,7 +106,8 @@ export function explorationRpcs<Tag>(tables: ExplorationTables, parts: Explorati
           .filter((v) => tables.expeditions.some((x) => x.id === v.expedition_id && !x.undone && (x.ended_at ?? null) === null))
           .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
-        return visit ? [{ group_number: group, way: place ? wayOfPlace(place) : null }] : [];
+        const way = place ? wayOfPlace(place) : null;
+        return visit ? [{ group_number: group, way, outdoors: (place ? outdoorsOf(place) : null) ?? (way && way !== 'dungeon') }] : [];
       });
       return { data: rows, error: null };
     },

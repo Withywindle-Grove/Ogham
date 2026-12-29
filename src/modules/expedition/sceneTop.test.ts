@@ -112,8 +112,6 @@ describe('the facts (S4)', () => {
     expect(weatherFact({ kind: 'due', table: 'Marsh weather, spring' })).toMatchObject({ value: 'To roll', sub: 'Marsh weather, spring.', state: 'due' });
     expect(weatherFact({ kind: 'in', result: 'Drizzle', line: 'Wet.' })).toMatchObject({ value: 'Drizzle', sub: 'Wet.', state: 'quiet' });
     expect(weatherFact({ kind: 'none' })).toBeNull();
-    // A session's roll due over the day's weather (SB6; #1677) reads as due.
-    expect(weatherFact({ kind: 'in', again: true, result: 'Drizzle', line: 'Wet.' })).toMatchObject({ value: 'To roll', state: 'due' });
   });
 
   // Purpose (#2357; Francis, 28 Dec 2026): a player's top row: outside the weather, with the light beside it while one is

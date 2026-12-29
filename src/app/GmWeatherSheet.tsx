@@ -3,9 +3,8 @@
 // (the headers rule, #1745), so its first line stands on the ✕'s row and "Weather" is its spoken name alone.
 //   * The weather is in: each effect in plain words, how long it lasts, what was rolled, and **Change weather**, which
 //     turns the sheet to the table. A change is logged as a correction.
-//   * A roll is due, at the start of a day or of a session (`again`): the table at once, "Roll 1d6, then tap the row.".
-//     A tap enters the row's roll (`rowRoll`, through `enterWeather`); a session's roll changes the weather that stands
-//     (`correctWeather`), so the row already in may be tapped too.
+//   * A roll is due, while the day has no weather: the table at once, "Roll 1d6, then tap the row.". A tap enters the
+//     row's roll (`rowRoll`, through `enterWeather`).
 //   * The table is the shared Tapped table (`BookTapTable`, its Effect column) in the book's type. Several tables (the
 //     season not known yet) are picked first.
 import { useState, type ReactNode } from 'react';
@@ -72,7 +71,7 @@ export function GmWeatherSheet({
   const [picked, setPicked] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
   const live = 'campaignId' in view ? view : null;
-  // The weather that stands: a session's roll or a change replaces it.
+  // The weather that stands: a change replaces it.
   const standing = live?.kind === 'in' ? live.weather : null;
 
   const { first, rest } = ((): { first: ReactNode; rest: ReactNode } => {
@@ -89,7 +88,7 @@ export function GmWeatherSheet({
     }
     if (!live) return { first: <p className="weather__quiet">No weather to roll now.</p>, rest: null };
     if (live.kind === 'unset') return { first: <p className="weather__quiet">Weather is due, but the setting rules name no weather table for it.</p>, rest: null };
-    if (standing && !live.again && !changing) return today(live);
+    if (standing && !changing) return today(live);
     return roll(live);
   })();
 
@@ -142,11 +141,9 @@ export function GmWeatherSheet({
         {!season && noSeason}
       </div>
     );
-    const rows = table ? weatherTableRows(table, at.again ? null : currentRollFor(standing, table.id), at.now.tags) : [];
+    const rows = table ? weatherTableRows(table, currentRollFor(standing, table.id), at.now.tags) : [];
     const effects = rows.some((row) => row.effects);
-    const foot = changing
-      ? 'Logged as a correction.'
-      : [at.now.daily && 'Rolled at the start of each day and each session.', standing && `${standing.result.trim().replace(/\.$/, '')} stands until then.`].filter(Boolean).join(' ');
+    const foot = changing ? 'Logged as a correction.' : at.now.daily ? 'Rolled at the start of each day.' : '';
     return {
       first: season || line,
       rest: (

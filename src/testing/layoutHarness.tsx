@@ -3001,6 +3001,7 @@ if (p1Page && p1Head) {
 //   &check=table  the harbour's own check, 1 in 6 on every move, on its own table (#1678)
 //   &check=none  the harbour without its own encounter check (the facts row's one fact, Light; see the harbour).
 //   &explored=dungeon  the harbour marked as a dungeon by its pack (SB1), so a group with no light has "No light".
+//   &open=1            with it: the pack marks the harbour outdoors too (#2438); &daylight=1 and &sky= give its weather.
 //   &strip=long  the harbour's own procedure of seven long-named steps (S7; see the harbour).
 //   &strip=words  the harbour's own procedure of seven steps, one named in two words and one in a single 14-letter word
 //                (scene-test-small-fixes: a label wraps between words only; see the harbour).
@@ -3090,6 +3091,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // the harbour an Area (`area`) and its spots Locations (`location`), with a sixth Location named at length (LA2's messy
   // data), so the trail's Locations panel and reading ahead can be drawn. Without it the harbour stays a Region.
   const p2pKinds = new URLSearchParams(window.location.search).get('kinds') === 'p2p';
+  // &open=1 with &explored=dungeon (#2438): the pack marks the harbour outdoors too, a dungeon's courtyard.
+  const openCourt = new URLSearchParams(window.location.search).get('open') === '1';
   const harbour = {
     id: 'drowned-harbour',
     name: harbourName,
@@ -3097,6 +3100,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     parentId: 'saltwick-island',
     // &explored=dungeon: the pack's mark (SB1), so "No light" shows; without it the harbour is explored as a wilderness.
     ...(new URLSearchParams(window.location.search).get('explored') === 'dungeon' ? { exploration: 'dungeon' } : {}),
+    ...(openCourt ? { outdoors: true } : {}),
     ...(new URLSearchParams(window.location.search).get('arrival') === '1' ? { arrivalId: 'the-breakwater' } : {}),
     identity: 'A silted harbour of five spots, crossed by boat or by swimming.',
     playerView: {
@@ -3815,7 +3819,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   }
   // &sky=due|in|session|messy|none with &outdoors=1 and &daylight=1, and &gmNotes=1 (#1677): the GM's top tiles' weather and notes.
   const sky = new URLSearchParams(window.location.search).get('sky');
-  if (started.data && outdoors && daylightRules && sky && sky !== 'none') (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky);
+  if (started.data && (outdoors || openCourt) && daylightRules && sky && sky !== 'none') (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky);
   if (new URLSearchParams(window.location.search).get('gmNotes') === '1') (await import('./gmTopScene.ts')).harbourNotes(world, campaign);
   if (placePageFlag === 'hand') await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
   if (placePageFlag === 'wreck' && started.data) {

@@ -59,7 +59,6 @@ const view = (kind: 'due' | 'in' | 'waiting', extra: Partial<Extract<WeatherView
   enteredBy: null,
   enteredByGm: false,
   changedBy: null,
-  again: false,
   ...extra,
 });
 
@@ -83,7 +82,7 @@ describe('the Weather sheet (S10)', () => {
       ['Squall', 'Wet. Mired'],
     ]);
     expect([...document.querySelectorAll('.book-tap-head__row > span')].map((head) => head.textContent)).toEqual(['d8', 'Weather', 'Effect']);
-    expect(s.getByText('Rolled at the start of each day and each session.')).toBeTruthy();
+    expect(s.getByText('Rolled at the start of each day.')).toBeTruthy();
     expect(s.queryByRole('heading')).toBeNull();
     expect(document.querySelectorAll('.button-primary')).toHaveLength(0);
     // Who rolls is behind the ⓘ beside the roll (#1133 C-49), not on the face.
@@ -104,7 +103,7 @@ describe('the Weather sheet (S10)', () => {
   });
 
   // Purpose: a weather table whose rows have no effect has no Effect column, so no row of "None"; and a setting that
-  // rolls on another beat than the day's is not said to roll each session.
+  // rolls on another beat than the day's is not said to roll each day.
   it('leaves out the Effect column where no row has one, and the foot where the roll is not a day’s', () => {
     const plain = readTable('fen-sky', 'Fen sky', { ...FEN_SKY, rows: FEN_SKY.rows.map(({ roll, result }) => ({ roll, result })) })!;
     const s = sheet(gm, view('due', { now: { ...now, daily: false } }), new Map([['fen-sky', plain]]));
@@ -148,15 +147,6 @@ describe('the Weather sheet (S10)', () => {
   // Purpose: weather with no effect says so, rather than an empty first line.
   it('says "No effect." for weather that has none', () => {
     expect(sheet(gm, view('in', { weather: { ...drizzle, result: 'Clear', tags: [] } })).getByText('No effect.')).toBeTruthy();
-  });
-
-  // Purpose (SB6: "each session"): when the session's roll is due over the day's weather, the table shows at once with no
-  // row marked, and the sheet says what stands until the roll.
-  it('a session’s roll shows the table at once, no row marked, and says what stands until then', () => {
-    const s = sheet(gm, view('in', { ...inDrizzle, again: true }));
-    expect(s.getAllByRole('radio')).toHaveLength(4);
-    expect(s.queryAllByRole('radio', { checked: true })).toHaveLength(0);
-    expect(s.getByText('Rolled at the start of each day and each session. Drizzle stands until then.')).toBeTruthy();
   });
 
   // Purpose (97-G8, "Rolled at the start of the day: 4."; T6's names, the lead 2026-11-15): the roll line names a player

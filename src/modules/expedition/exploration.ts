@@ -6,7 +6,7 @@ import { defineCommand, failed, fromError, isGm, ok, type CommandResult } from '
 import type { Db } from '../../core/supabase.ts';
 import { chooseWaySentence } from './placeLog.ts';
 import { readsAs } from './placePlay.ts';
-import { WAYS_OF_EXPLORING, wayOfExploring, type ExploredPlace, type WayOfExploring } from './wayOfExploring.ts';
+import { skyWay, wayInTheOpen, WAYS_OF_EXPLORING, wayOfExploring, type ExploredPlace, type WayOfExploring } from './wayOfExploring.ts';
 
 /** The second half of a change from Point to point was refused: the place has its way, the expedition its old method. */
 export const METHOD_NOT_CHANGED = 'The way is kept for this place, but the expedition still plays point to point. Pick the way again.';
@@ -51,6 +51,15 @@ export function readGroupWays(rows: readonly Record<string, unknown>[]): GroupWa
   return new Map(rows.map((r) => [Number(r.group_number), WAYS_OF_EXPLORING.find((way) => way === r.way) ?? null]));
 }
 
+/**
+ * The same rows, each group's way as the weather goes by it (`skyWay`; #2438). A row with no `outdoors`, from
+ * before the column, gives its way. Pure.
+ */
+export function readGroupSkies(rows: readonly Record<string, unknown>[]): GroupWays {
+  const outdoors = new Map(rows.map((r) => [Number(r.group_number), typeof r.outdoors === 'boolean' ? r.outdoors : null]));
+  return new Map([...readGroupWays(rows)].map(([group, way]) => [group, way && skyWay(way, outdoors.get(group) ?? null)]));
+}
+
 /** The way of the first of those groups: for what is one for the whole party (the weather). Pure. */
 export const firstWay = (ways: GroupWays | null | undefined): WayOfExploring | null => [...(ways?.values() ?? [])][0] ?? null;
 
@@ -60,6 +69,19 @@ export const firstWay = (ways: GroupWays | null | undefined): WayOfExploring | n
  */
 export const wayOfGroup = (ways: GroupWays | null | undefined, group: number, method: ExploredPlace['method'], unread: WayOfExploring): WayOfExploring =>
   ways?.size ? wayOfExploring({ chain: [], known: ways.get(group), method }) : unread;
+
+/** The first group's way as a day's travel reads its weather by it (`wayInTheOpen`); null where the database doesn't say. */
+export async function loadTravelWay(db: Db, campaignId: string): Promise<WayOfExploring | null> {
+  const { data, error } = await db.rpc('group_exploration', readsAs(campaignId));
+  const rows = error ? [] : ((data ?? []) as Record<string, unknown>[]);
+  return wayInTheOpen(firstWay(readGroupWays(rows)), firstWay(readGroupSkies(rows)));
+}
+
+/** Each of the reader's groups' ways as the weather goes by them (`readGroupSkies`); null when they can't be read. */
+export async function loadGroupSkies(db: Db, campaignId: string): Promise<GroupWays | null> {
+  const { data, error } = await db.rpc('group_exploration', readsAs(campaignId));
+  return error ? null : readGroupSkies((data ?? []) as Record<string, unknown>[]);
+}
 
 /** Each of the reader's groups' ways (the GM's: every group's); null when they can't be read. `asPlayer`: see `readsAs`. */
 export async function loadGroupWays(db: Db, campaignId: string, asPlayer?: string): Promise<GroupWays | null> {

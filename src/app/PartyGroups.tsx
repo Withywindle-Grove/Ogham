@@ -79,7 +79,7 @@ import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { sunToday } from '../modules/expedition/suggestionRows.ts';
-import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { wayInTheOpen, wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { PlayersPlaceCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
@@ -462,7 +462,7 @@ export function PartyGroups({
 
   const { members, marchers, expedition, places, scene, meeting, recent, setting, travel: travelRead, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, settings, turnTravellers } = loaded;
   // The weather is one for the whole party: the first group's way.
-  const travel = !travelRead ? null : gm ? travelAsExplored(travelRead, firstWay(gmWays)) : travelRead;
+  const travel = !travelRead ? null : gm ? travelAsExplored(travelRead, wayInTheOpen(firstWay(gmWays), firstWay(gmScene.value?.place.time?.skies))) : travelRead;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
   const groups = groupsOf(members, marchers.map((m) => m.id));
   const split = isSplit(groups);
@@ -714,6 +714,7 @@ export function PartyGroups({
         searching={searching}
         mode={expedition ? tripMode : null}
         way={gmWays && (gmWays.get(n) ?? null)}
+        sky={gmScene.value?.place.time?.skies?.get(n) ?? null}
         units={units}
         callerNow={callerNow}
         onChanged={changed}

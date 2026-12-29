@@ -127,20 +127,15 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(page.locator('.raised-tile--glowing')).toHaveCount(0);
       });
 
-      // Purpose (SB6, "each session"): drizzle rolled before this session began: the tile asks again, and the table's foot
-      // says what stands until then.
-      test('Weather: the roll of a new session', async ({ page }) => {
+      // Purpose (#2416; tsr-11): drizzle rolled before this session began stands for the day: the tile says it, and asks
+      // for nothing.
+      test('Weather: a new session keeps the day’s weather', async ({ page }) => {
         await openScene(page, '&sky=session');
-        const due = tile(page, 'Roll for weather');
-        await expect(due).toHaveClass(/raised-tile--glowing/);
-        await due.click();
-        const popUp = sheet(page, 'Weather');
-        await expect(popUp.getByText('Rolled at the start of each day and each session. Drizzle stands until then.')).toBeVisible();
-        await expect(popUp.getByRole('radio', { checked: true })).toHaveCount(0);
+        await expect(tile(page, 'Weather: Drizzle')).toBeVisible();
+        await expect(page.locator('.raised-tile--glowing')).toHaveCount(0);
+        await expect(tile(page, 'Roll for weather')).toHaveCount(0);
         await shot(page, 'weather-session');
         await clean(page);
-        await popUp.getByRole('radio').nth(3).click();
-        await expect(tile(page, 'Weather: Drizzle')).toBeVisible();
       });
 
       // Purpose (97-G8, 97-H7): the weather that is in is its rule, how long it lasts and what was rolled; Change weather
