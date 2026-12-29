@@ -98,6 +98,8 @@ export interface TownShops {
   shopIn(campaign: unknown, town: unknown, shop: unknown, only: string | null): Row | null;
   sellerOf(town: Row, key: string): string | undefined;
   worthsOf(campaign: unknown): Map<string, number>;
+  /** private.town_items, one item of any kind of list; `whole`: the entry with its hidden half. */
+  itemIn(campaign: unknown, id: string): { id: string; name: string; price: unknown; face: string | null; whole: Row } | undefined;
 }
 
 export function townShops<Tag>(tables: Tables, parts: TownShopParts<Tag>): TownShops & { rpcs: Record<string, (args: Row, tag: Tag) => Result> } {
@@ -112,7 +114,7 @@ export function townShops<Tag>(tables: Tables, parts: TownShopParts<Tag>): TownS
     const entry = parts.winningItem(campaign, id);
     if (!entry || !entryInPlay(tables, campaign, entry)) return undefined;
     const whole = parts.whole(entry);
-    return { id, name: text(whole.name) || id, category: text(whole.category), price: parts.readablePrice(campaign, whole), availability: whole.availability, forSale: parts.forSale(whole), atInn: innRowOf(whole) !== null, face: parts.faceOf(campaign, whole), entry: entry.id };
+    return { id, name: text(whole.name) || id, category: text(whole.category), price: parts.readablePrice(campaign, whole), availability: whole.availability, forSale: parts.forSale(whole), atInn: innRowOf(whole) !== null, face: parts.faceOf(campaign, whole), entry: entry.id, whole };
   };
 
   /** private.common_shop. */
@@ -296,5 +298,5 @@ export function townShops<Tag>(tables: Tables, parts: TownShopParts<Tag>): TownS
       return insert({ campaign_id: campaign, town_id: town, shop, trade, make, item: id, what: 'added', value: made ?? true }, tag);
     },
   };
-  return { rpcs, shopIn, sellerOf, worthsOf };
+  return { rpcs, shopIn, sellerOf, worthsOf, itemIn };
 }

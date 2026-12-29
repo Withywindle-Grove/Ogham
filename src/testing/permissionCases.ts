@@ -57,6 +57,7 @@ import { giveRumour } from '../modules/library/rumours.ts';
 import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
 import { changeCoins, setChangeFee, type CoinsToChange } from '../modules/requests/moneyChanger.ts';
+import { buyAtInn, takeRoom, type InnAsk } from '../modules/requests/townInn.ts';
 import { buyInShop, type Purchase } from '../modules/requests/townShopBuy.ts';
 import { addShopItem, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShopRef } from '../modules/requests/townShops.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
@@ -286,6 +287,8 @@ export interface CaseWorld {
   freshShopPurchase(buyer: 'wren' | 'ash'): Promise<Purchase>;
   /** A town like it with a money changer (#2266), and ten bits of Wren's or Ash's to change into a heron. */
   freshCoinChange(of: 'wren' | 'ash'): Promise<{ town: TownShopRef; change: CoinsToChange }>;
+  /** A town like it after the expedition, where both stand in an inn (#2269), and a room or its stew, which cost nothing. */
+  freshAtInn(buyer: 'wren' | 'ash', row: 'bunk' | 'stew'): Promise<InnAsk>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -1963,6 +1966,16 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can set the fee of a money changer', 'gm', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), true),
   rule("a player can't set the fee of a money changer", 'playerA', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), false),
   rule("an outsider can't set the fee of a money changer", 'outsider', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), false),
+  // A room and a meal at an inn of a town (#2269): a player for their own character, the GM for anyone's.
+  rule('a player can take a room for their own character', 'playerA', takeRoom, async (w) => ({ ...(await w.freshAtInn('wren', 'bunk')), pay: 'byDay' as const }), true),
+  rule("a player can't take a room for another player's character", 'playerA', takeRoom, async (w) => ({ ...(await w.freshAtInn('ash', 'bunk')), pay: 'byDay' as const }), false),
+  rule("an outsider can't take a room for a character", 'outsider', takeRoom, async (w) => ({ ...(await w.freshAtInn('wren', 'bunk')), pay: 'byDay' as const }), false),
+  rule("the GM can take a room for a player's character", 'gm', takeRoom, async (w) => ({ ...(await w.freshAtInn('ash', 'bunk')), pay: 'byDay' as const }), true),
+  // The stew costs nothing: allowed, and no line written.
+  quiet(rule('a player can buy a meal at an inn for their own character', 'playerA', buyAtInn, async (w) => ({ ...(await w.freshAtInn('wren', 'stew')), count: 1 }), true)),
+  rule("a player can't buy a meal at an inn for another player's character", 'playerA', buyAtInn, async (w) => ({ ...(await w.freshAtInn('ash', 'stew')), count: 1 }), false),
+  rule("an outsider can't buy a meal at an inn for a character", 'outsider', buyAtInn, async (w) => ({ ...(await w.freshAtInn('wren', 'stew')), count: 1 }), false),
+  quiet(rule("the GM can buy a meal at an inn for a player's character", 'gm', buyAtInn, async (w) => ({ ...(await w.freshAtInn('ash', 'stew')), count: 1 }), true)),
   // A town's shop (#2257): its stock, its prices, a make's eye, what it buys and an item more are the GM's to set.
   ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => {
     const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };

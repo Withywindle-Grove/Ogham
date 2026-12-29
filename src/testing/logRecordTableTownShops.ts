@@ -27,4 +27,15 @@ export const LOG_RECORD: LogRecordRow[] = [
       event('shop.changeCoins', 'purses', 'purse-wren', { coins: { bit: 1000 } }, { coins: { crown: 9, heron: 7 } }, { reason: JSON.stringify({ changed: { give: { bit: 1000 }, fee: { heron: 3 }, get: { crown: 9, heron: 7 }, who: 'actor-wren' } }) }),
     ],
   },
+  // #2269: a room and a meal at an inn, their sums and counts from the payment's own record.
+  {
+    label: 'lodging.takeRoom', names: gmReads, sentence: 'You took a room for Wren: Reed bed, 3 nights in advance (3 heron).',
+    events: [
+      event('lodging.takeRoom', 'town_rooms', 'room-1', null, { actor_id: 'actor-wren', name: 'Reed bed', pay: 'inAdvance', nights_ahead: 3 }, { reason: JSON.stringify({ paid: { who: 'actor-wren', name: 'Reed bed', count: 3, sum: { heron: 3 } } }) }),
+    ],
+  },
+  {
+    label: 'lodging.buy', names: gmReads, sentence: 'You bought Eel stew ×2 for Wren (4 heron).',
+    events: [event('lodging.buy', 'purses', 'purse-1', { coins: { heron: 4 } }, { coins: {} }, { reason: JSON.stringify({ paid: { who: 'actor-wren', name: 'Eel stew', count: 2, sum: { heron: 4 } } }) })],
+  },
 ];

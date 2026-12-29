@@ -965,6 +965,25 @@ beforeAll(async () => {
       must(await world.admin.from('purses').update({ coins: { bit: 10 } }).in('actor_id', [wren.id, ash.id]).select('id'));
       return { town: { campaignId, townId, shop: 'service:scales' }, change: { who: { wren, ash }[of], key: 'service:scales', from: 'bit', count: 10, into: 'heron', seen: { fee: {}, get: { heron: 1 } } } };
     },
+    async freshAtInn(buyer, row) {
+      // #2269: an expedition that ended in a town, and both in its inn, where a bunk and a stew cost nothing.
+      const { caller: wren, other: ash } = await this.freshCaller();
+      const { campaignId } = wren;
+      const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The feather inn', kind: 'homebrew' }).select('id').single()).id as string;
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
+      const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+      const services = [{ id: 'bunk', name: 'A bunk', price: { heron: 0 }, innList: 'lodging' }, { id: 'stew', name: 'Eel stew', price: { heron: 0 } }];
+      must(await world.admin.from('library_entries').insert([
+        entry('rulesSet', 'rules', { currency: [{ key: 'heron', valueInBase: 1 }] }), entry('location', 'market', {}), entry('location', 'rest', { parentId: 'market', offers: 'lodging' }), entry('shop', 'host', { locationId: 'rest', services }),
+      ]).select('id'));
+      const town = { 'place:rest': { name: 'rest', kind: 'other', shown: true, open: true } };
+      const market = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', pack_id: packId, pack_entry_id: 'market', safety: 'safe', town }).select('id').single()).id as string;
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+      must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: market }).select('id'));
+      must(await world.admin.from('expeditions').update({ ended_at: 0 }).eq('id', trip).select('id'));
+      for (const who of [wren, ash]) must(await world.admin.from('character_settlements').insert({ campaign_id: campaignId, actor_id: who.id, place_id: market, expedition_id: trip, spot: 'place:rest', arrived_seconds: 0 }).select('id'));
+      return { buyer: { wren, ash }[buyer], key: 'place:rest', ref: `service:host:${row}`, price: { heron: 0 } };
+    },
     async freshSceneVote(over) {
       // #1660: written as a call would leave it, with its time already over when asked, so no case waits.
       const { caller } = await this.freshCaller();

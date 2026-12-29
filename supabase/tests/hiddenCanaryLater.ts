@@ -13,6 +13,7 @@
 // And 92 (#2251): the GM's name of the place where End expedition put the party.
 // And 95 (#2259): an unidentified thing that Wren buys at that merchant's.
 // And 97 and 98 (#2266): a stored place and a money changer that the pack keeps for the GM, beside one that is open.
+// And 100 to 103 (#2269): a shut room there, a room of an inn the pack hides, and the room and the meal that Wren pays for.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -43,7 +44,9 @@ import { moveInTown } from '../../src/modules/expedition/townWhere.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { addCoin } from '../../src/modules/inventory/purse.ts';
 import { loadMoneyChanger } from '../../src/modules/requests/moneyChanger.ts';
+import { buyAtInn, loadOpenInn, takeRoom } from '../../src/modules/requests/townInn.ts';
 import { buyInShop } from '../../src/modules/requests/townShopBuy.ts';
 import { addShopItem, loadOpenShop, merchantShop, showShopMake } from '../../src/modules/requests/townShops.ts';
 import type { Db } from '../../src/core/supabase.ts';
@@ -132,9 +135,14 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   88: { what: "a shut group of people beside it, with its row's id (#2247)", told: [], gm: 'table library_entries, column data' },
   89: { what: 'an open rule of that place (#2247)', told: ['B'], tells: 'function scene_now_for_players', by: TOWN_PART, gm: 'table library_entries, column data' },
   90: { what: 'a rule of that place that the GM shut (#2247)', told: [], gm: 'table library_entries, column data' },
-  // #2264 and #2269 send the open special lines: then player B is told this one.
+  // #2264 sends the open special lines of a shop: then player B is told this one. (#2269 sends an inn's; that place is none.)
   91: { what: "an open special line of a shop there, which no read sends yet (#2244, #2247)", told: [], gm: 'table place_row_shows, column words' },
   92: { what: "the GM's name of the place where the expedition ended, a day away, which players read under another (#2251)", told: [], gm: 'table places, column name' },
+  // An inn at the merchant's where Wren stands (#2269).
+  100: { what: 'a special room of that inn, its eye shut (#2269)', told: [], gm: 'function town_inn_for_gm' },
+  101: { what: 'a room, with its price, of an inn that the pack hides (#2269)', told: [], gm: 'table library_entries, column data' },
+  102: { what: 'the room that Wren took, by the day (#2269)', told: ['A'], tells: 'table town_rooms, column name', gm: 'table town_rooms, column name' },
+  103: { what: 'what Wren ate there, paid with a coin (#2269)', told: ['A'], tells: 'table events, column reason', gm: 'table events, column reason' },
 };
 
 /**
@@ -271,6 +279,12 @@ const LABELS = `labels-${idMark(57)}`;
 /** A thing whose property says its own real name. */
 const saying = (n: number, id: string) => ({ magicItem: { name: mark(n), properties: [{ id, lead: 'Own', text: `${mark(n)} hums.` }] } });
 
+/** What the stall sells a guest (#2269): a shut special room, a room and a dish. */
+const INN_LINES = [
+  { id: `cn-${idMark(100)}`, name: `Bunk ${mark(100)}`, price: { heron: 1 }, innList: 'lodging', special: true },
+  { id: 'cn-bunk', name: `Bunk ${mark(102)}`, price: { heron: 1 }, innList: 'lodging' },
+  { id: 'cn-broth', name: `Broth ${mark(103)}`, price: { heron: 1 } },
+];
 /** The pack as first read, and as its Update makes it: the hut, the lamp, the hatch and the marsh have another id or name. */
 function laterPack(updated: boolean) {
   const travel = (name: string) => [{ by: 'walk', name, value: 1, unit: 'turn' }];
@@ -327,9 +341,9 @@ function laterPack(updated: boolean) {
         // Two places in the market, once it has its id of now: the key of its map names one, and the pack hides the other.
         ...(updated
           ? [
-              { id: `cn-${idMark(79)}`, name: `The ${mark(79)} cellar`, type: 'location', parentId: 'cn-market', key: `9${idMark(79)}`, hidden: true, offers: 'shop' },
+              { id: `cn-${idMark(79)}`, name: `The ${mark(79)} cellar`, type: 'location', parentId: 'cn-market', key: `9${idMark(79)}`, hidden: true, offers: ['shop', 'lodging'] },
               { id: 'cn-jetty', name: `The ${mark(80)} jetty`, type: 'location', parentId: 'cn-market', key: '2' },
-              { id: 'cn-stall', name: 'The tool stall', type: 'location', parentId: 'cn-market', offers: 'shop' },
+              { id: 'cn-stall', name: 'The tool stall', type: 'location', parentId: 'cn-market', offers: ['shop', 'lodging'] },
               {
                 id: `cn-${idMark(85)}`, name: `The ${mark(85)} loft`, type: 'location', parentId: 'cn-market',
                 gm: {
@@ -374,7 +388,7 @@ function laterPack(updated: boolean) {
           }
         : {}),
       // The merchant of a stall in the market (#2257).
-      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }, { itemId: 'cn-glass', inStock: true, price: { heron: 0 } }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(83)}` }] }] }, { id: 'cn-cask', name: 'The cask', locationId: `cn-${idMark(85)}`, services: [{ id: 'cn-dregs', name: `Dregs of ${mark(91)}`, note: `It tastes of ${mark(91)}.`, price: { heron: 1 }, special: true }] }] } : {}),
+      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }, { itemId: 'cn-glass', inStock: true, price: { heron: 0 } }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(83)}` }] }], services: INN_LINES }, { id: 'cn-cellarer', name: 'The cellarer', locationId: `cn-${idMark(79)}`, services: [{ id: `cn-${idMark(101)}`, name: `Cot ${mark(101)}`, price: { heron: numberMark(101) }, innList: 'lodging' }] }, { id: 'cn-cask', name: 'The cask', locationId: `cn-${idMark(85)}`, services: [{ id: 'cn-dregs', name: `Dregs of ${mark(91)}`, note: `It tastes of ${mark(91)}.`, price: { heron: 1 }, special: true }] }] } : {}),
     }),
   );
   if (!read.ok) throw new Error(read.message);
@@ -484,6 +498,14 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   // The open money changer answers that player, so the sweep asks beside a full answer; the kept one does not (#2266).
   const changer = async (key: string) => (await loadMoneyChanger(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key }))?.changer?.name ?? null;
   expect([await changer('service:cn-scales'), await changer(KEPT_CHANGER)], 'the money changers').toEqual(['The scales', null]);
+  // The stall takes guests too: Wren's player takes the open room by the day and eats (#2269).
+  const wren = { id: world.wrenId, campaignId, ownerUserId: world.playerA.id };
+  await gm(addCoin, { to: { campaignId, actorId: wren.id, locationId: null, ownerUserId: wren.ownerUserId, archived: false }, coins: { heron: 1 } });
+  const inn = (await loadOpenInn(world.playerA.db as unknown as typeof db, { campaignId, who: wren.id, key: 'place:cn-stall' }))?.inn;
+  expect([inn?.rooms.length, inn?.food.length], 'the shut room is not there').toEqual([1, 1]);
+  const guest = (row: { ref: string }) => ({ buyer: wren, key: 'place:cn-stall', ref: row.ref, price: { heron: 1 } });
+  expect((await did(world.playerA, takeRoom, { ...guest(inn!.rooms[0]!), pay: 'byDay' as const })).bought, 'the room is taken').toBe(true);
+  expect((await did(world.playerA, buyAtInn, { ...guest(inn!.food[0]!), count: 1 })).bought, 'the dish is paid').toBe(true);
   await sweepHere('the market, each on their own');
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.end', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });
 

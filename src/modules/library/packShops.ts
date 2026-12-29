@@ -87,12 +87,20 @@ export interface ServiceTerms {
   onItem: boolean;
   /** The item of the setting that holds its price and words, when the line names one. */
   item: StockItem | null;
+  /** At an inn (#2269): the line is a room, or food and more; null when it does not say, which reads as food and more. */
+  innList: 'lodging' | 'food' | null;
+  /** A room's beds; null when the line gives none. */
+  sleeps: number | null;
 }
 
 /** A service line's terms. */
 export function serviceTermsOf(line: Record<string, unknown>, coins: ReadonlySet<string>): ServiceTerms {
   const item = stockItemOf(line);
-  return { price: line.price === undefined && item ? null : readTownPrice(line.price, coins), per: text(line.per), onItem: line.onItem === true, item };
+  return {
+    price: line.price === undefined && item ? null : readTownPrice(line.price, coins), per: text(line.per), onItem: line.onItem === true, item,
+    innList: (['lodging', 'food'] as const).find((list) => list === text(line.innList)) ?? null,
+    sleeps: whole(line.sleeps) && line.sleeps > 0 ? line.sleeps : null,
+  };
 }
 
 /** One line of a merchant's `services`. `special`: it starts hidden from players, with an eye of its own. */

@@ -22,7 +22,7 @@ describe('what the setting says about towns (readTown)', () => {
   it('reads services, lodgings and lifestyles', () => {
     const town = readTown([base])!;
     expect(town.services.map((s) => s.id)).toEqual(['buy-gear', 'sell-pelts', 'strongroom', 'gossip']);
-    expect(town.lodgings).toEqual([{ name: 'The Lantern Rest', rate: '2 sp a night', sleeps: 2 }]);
+    expect(town.lodgings).toEqual([{ name: 'The Lantern Rest', rate: '2 sp a night', price: { ask: '2 sp' }, sleeps: 2 }]);
     expect(town.lifestyles).toEqual([{ name: 'Modest', rate: '1 gp a day' }]);
   });
 
@@ -150,7 +150,7 @@ describe('the places in town and things to do', () => {
   // place for the town page; a lodging without them reads as before.
   it("says a lodging's grade and keeps its inn", () => {
     const rules = readTown([{ downtime: { lodgings: [{ name: 'A room above the quay', grade: 'Comfortable', placeId: 'eel-and-lantern', rate: { sp: 2 }, per: 'night' }] } }]);
-    expect(rules!.lodgings).toEqual([{ name: 'A room above the quay', rate: '2 sp a night', sleeps: null, grade: 'Comfortable', placeId: 'eel-and-lantern' }]);
+    expect(rules!.lodgings).toEqual([{ name: 'A room above the quay', rate: '2 sp a night', price: { ask: '2 sp' }, sleeps: null, grade: 'Comfortable', placeId: 'eel-and-lantern' }]);
     const [room] = townPlacesOf(rules);
     expect(room!.words).toBe('Lodging, Comfortable, 2 sp a night');
     expect(room!.placeId).toBe('eel-and-lantern');

@@ -55,6 +55,15 @@ describe('what an inn has (innAt)', () => {
     expect(inn.lines.map((l) => [l.name, l.price])).toEqual([['Eel stew', { coins: { heron: 3 } }]]);
   });
 
+  // Purpose: a merchant's line that is a room stands apart from its food (#2269), and an old pack's room has its rate as coins.
+  it("splits the merchant's rooms from its food, and reads a rate as coins", () => {
+    const setting = readTown([{ currency, downtime: { lodgings: [{ name: 'Loft', rate: { heron: 2 }, per: 'night', placeId: 'heron-rest' }] } }]);
+    const inn = innAt({ entryId: 'heron-rest', data: { offers: 'lodging' } }, setting, [{ ...shop, services: [{ name: 'Attic', price: { heron: 5 }, innList: 'lodging', sleeps: 2 }, ...shop.services] }], COINS)!;
+    expect(inn.ownRooms.map((l) => [l.name, l.sleeps])).toEqual([['Attic', 2]]);
+    expect(inn.lines.map((l) => l.name)).toEqual(['Eel stew']);
+    expect(inn.rooms.map((r) => r.price)).toEqual([{ coins: { heron: 2 } }]);
+  });
+
   // Purpose: an inn with a quality keeps what is written on it beside that quality.
   it('gives the quality beside them', () => {
     expect(at({ offers: ['lodging'], quality: 'common' })).toMatchObject({ quality: { lodging: 'common', food: 'common' }, rooms: [{ name: 'Loft' }], lines: [{ name: 'Eel stew' }] });

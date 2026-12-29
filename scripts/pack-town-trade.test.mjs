@@ -161,6 +161,29 @@ describe('other mistakes are notes', () => {
     expect(after((pack) => (pack.shops[0].services = [{ price: { heron: 1 } }])).notes).toEqual(['shops: "nets": services: entry 1 has no name; the app leaves it out.']);
   });
 
+  // Purpose: an inn's room written right is silent; a wrong list word, wrong beds, beds on food, and a room where nobody sleeps are said (#2269).
+  it("names an inn's room that is not read", () => {
+    const line = 'shops: "nets": service "Attic"';
+    const of = (fields, place = 'heron-rest') =>
+      after((pack) => {
+        pack.shops[0].locationId = place;
+        pack.shops[0].services = [{ name: 'Attic', price: { heron: 5 }, ...fields }];
+      }).notes;
+    expect(of({ innList: 'lodging', sleeps: 2 })).toEqual([]);
+    expect(of({ innList: 'food' })).toEqual([]);
+    expect(of({ innList: 'bath' })).toEqual([`${line}: innList should be "lodging" or "food"; it reads as food.`]);
+    expect(of({ innList: 'lodging', sleeps: 0 })).toEqual([`${line}: sleeps should be a whole number above 0, the room's beds; it is left out.`]);
+    expect(of({ sleeps: 2 })).toEqual([`${line}: it has beds (sleeps) and isn't a room; write innList "lodging".`]);
+    expect(of({ innList: 'lodging' }, 'reedmouth')).toEqual([`${line}: it is a room, and the merchant's place doesn't offer "lodging"; nobody can take it.`]);
+  });
+
+  // Purpose: a room of the rules set that names an inn is said, as players never read it; one that names none is not (#2269).
+  it('names a room of the rules set that names an inn', () => {
+    const of = (room) => after((pack) => (pack.rulesSets[0].downtime = { lodgings: [{ name: 'Loft', rate: { heron: 2 }, ...room }] })).notes;
+    expect(of({})).toEqual([]);
+    expect(of({ placeId: 'heron-rest' })).toEqual(['rulesSets: "fen": downtime.lodgings "Loft" has a placeId; players never read such a room. Write it as a line of the inn\'s merchant (shops, services) with innList "lodging".']);
+  });
+
   // Purpose: an adventure names no coins, so any coin passes there; a price in parts of a coin does not.
   it('checks only the numbers where the pack names no coins', () => {
     const shops = (price) => betweenAdventuresFindings({ shops: [{ id: 's', name: 'S', services: [{ name: 'Ferry', price }] }] }).notes;

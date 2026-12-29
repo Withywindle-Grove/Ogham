@@ -46,6 +46,8 @@ export interface TownService {
 export interface TownLodging {
   name: string;
   rate: string;
+  /** The rate as coins (#2269), or what to ask; left out when the pack gives no rate. */
+  price?: TownPrice;
   sleeps: number | null;
   /** Its quality word as the pack writes it (pf-5, "Comfortable"); '' if none. */
   grade?: string;
@@ -184,6 +186,7 @@ export function readTown(rulesSets: readonly Record<string, unknown>[], choices:
     const name = text(l.name);
     if (!name) return [];
     const lodging: TownLodging = { name, rate: rateWords(l.rate, l.per), sleeps: typeof l.sleeps === 'number' && Number.isInteger(l.sleeps) ? l.sleeps : null };
+    if (l.rate !== undefined) lodging.price = readTownPrice(l.rate, coins);
     // pf-5: the quality word and the pack's inn that offers it, when the pack gives them.
     if (text(l.grade)) lodging.grade = text(l.grade);
     if (text(l.placeId)) lodging.placeId = text(l.placeId);
@@ -201,24 +204,30 @@ export function readTown(rulesSets: readonly Record<string, unknown>[], choices:
 /** The keys of the setting's coins, as the readers of a price need them. */
 export const coinKeysOf = (rulesSets: readonly Record<string, unknown>[]): ReadonlySet<string> => new Set(denominationsOf(rulesSets).map((coin) => coin.key));
 
-/** What an inn has: the quality whose list it serves, and the rooms and prices written on it. */
+/**
+ * What an inn has: the quality whose list it serves, and what is written on it. `rooms`: the setting's lodgings that name
+ * it (old packs); `ownRooms`: the lines of its merchants that are rooms (#2269); `lines`: their other lines.
+ */
 export interface Inn {
   quality: PlaceQuality | null;
   rooms: TownLodging[];
+  ownRooms: ShopService[];
   lines: ShopService[];
 }
 
 /**
  * The inn at a place (TWN1): a place that offers lodging, or that a lodging of the setting names, with its quality, the
  * setting's rooms that name it, and the lines of the merchants there (`shops`, their entries' data). Null when none of
- * the three is there: the place then has no Lodgings and food.
+ * the three is there: the place then has no Lodgings and food. For the GM's page alone: a player reads an inn from the
+ * database (townInn.ts, #2269), which leaves the setting's lodgings that name an inn out.
  */
 export function innAt(place: { entryId: string; data: Record<string, unknown> }, rules: TownRules | null, shops: readonly Record<string, unknown>[], coins: ReadonlySet<string>): Inn | null {
   const rooms = (rules?.lodgings ?? []).filter((l) => l.placeId === place.entryId);
   if (!offersOf(place.data).includes('lodging') && rooms.length === 0) return null;
   const quality = qualityOf(place.data);
-  const lines = shops.filter((shop) => text(shop.locationId) === place.entryId).flatMap((shop) => shopServices(shop, coins));
-  return quality || rooms.length > 0 || lines.length > 0 ? { quality, rooms, lines } : null;
+  const all = shops.filter((shop) => text(shop.locationId) === place.entryId).flatMap((shop) => shopServices(shop, coins));
+  const [ownRooms, lines] = [all.filter((line) => line.innList === 'lodging'), all.filter((line) => line.innList !== 'lodging')];
+  return quality || rooms.length > 0 || all.length > 0 ? { quality, rooms, ownRooms, lines } : null;
 }
 
 /** What a service does, in a few words ("pays 50% of the price"). */
