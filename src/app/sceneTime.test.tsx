@@ -1246,7 +1246,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await openWaiting(user, 'Weather: to roll');
     const notices = within(screen.getByRole('dialog', { name: 'Notices' }));
     expect(waitingTitles()).toContain('Weather: to roll');
-    expect(within(notices.getByRole('region', { name: 'Scene' })).getByText('Scene, weather')).toBeTruthy();
+    expect(notices.getByRole('region', { name: 'Scene' }).querySelector('[data-kind="weather"]')).toBeTruthy();
     await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Enter roll, Weather' }));
     expect(await screen.findByRole('dialog', { name: /Weather$/ })).toBeTruthy();
   });

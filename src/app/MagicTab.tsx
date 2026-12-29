@@ -73,10 +73,11 @@ const noUsesLeft = (per: string | null) => (!per || ['day', 'rest'].includes(per
  * spec magic-tab-read-and-cast, stories 35 and 36) a class that turns at the character's `level` (`turnsAt`), or a class
  * with powers and no slots from its first power (#1998, mgt-66). A caster of minor spells only (pp-13) and other kinds
  * of magic (a kindred's glamours, a shrine's blessing) are left out. `choices`: the campaign's options.
+ * `holdsRune`: it holds a rune of its class's second list, so it has the tab before its first pick too (#2521).
  */
-export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick<CharacterPlay, 'prepared'> | null, level: number, choices: Readonly<Record<string, string>> = {}): boolean {
+export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick<CharacterPlay, 'prepared'> | null, level: number, choices: Readonly<Record<string, string>> = {}, holdsRune = false): boolean {
   const caster = !!figures.klass?.spellcasting && slotsOf(figures.filled).some((n) => n > 0);
-  return caster || (play?.prepared.length ?? 0) > 0 || turnsAt(figures.klass, level) || powersGroupOf(figures.klass, level, choices) !== null;
+  return caster || (play?.prepared.length ?? 0) > 0 || turnsAt(figures.klass, level) || powersGroupOf(figures.klass, level, choices, holdsRune) !== null;
 }
 
 /**
@@ -84,7 +85,7 @@ export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick
  * the portrait and one row of tiles (`MagicTiles`), then every prepared spell in one list (`PreparedSpells`), by level
  * and then in the order prepared. Cast acts at once, with no toast (mgt-21; Undo is the Log's); a spell with two ways
  * opens its pop-up to ask which. A grey row's Cast says why. A class with powers and no slots (#1998; 104-A8, Q17) has
- * its powers there, with Use. The GM's view of a player's tab is this same page.
+ * its powers there, with Use, then its runes, to read (#2521). The GM's view of a player's tab is this same page.
  */
 export function MagicTab({
   db,
@@ -211,8 +212,9 @@ export function MagicTab({
   const listed = (row: MagicTabViewRow): PreparedSpell => {
     const choice = choiceOf(row);
     if (row.power) {
-      const uses = row.power.per === null ? 'at will' : lowerStart(usesWords({ count: row.times, per: row.power.per }));
-      return { key: keyOf(row), name: choice.name, line: [facts.powerLine(row.level), uses, facts.lineOf(choice)].filter(Boolean).join(', '), embers: row.embers, blocked: row.blocked !== null, power: powerIconOf(choice.entry?.data ?? {}) };
+      // A rune with no words says nothing of its limit: the app doesn't know it, so never "at will" (#2521).
+      const uses = row.power.words ?? (row.power.rune ? '' : row.power.per === null ? 'at will' : lowerStart(usesWords({ count: row.times, per: row.power.per })));
+      return { key: keyOf(row), name: choice.name, line: [facts.powerLine(row.level, row.power.rune), uses, facts.lineOf(choice)].filter(Boolean).join(', '), embers: row.embers, blocked: row.blocked !== null, power: powerIconOf(choice.entry?.data ?? {}) };
     }
     // The way memorised (MP-3, story 10), or the other way of a spell whose way is chosen at the cast (104-A2).
     const way = row.reversed ? `⇄ memorised as ${facts.reversedOf(choice)?.name || `${choice.name}, reversed`}` : row.reverse?.at === 'cast' && row.reverse.name ? `⇄ or ${row.reverse.name}` : '';

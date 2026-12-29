@@ -1,5 +1,5 @@
-/* Notices and Urgent (notices-for-the-gm; page 92, 92-2, 92-5, 92-P1, 92-P2): the head's "N waiting" before ✕, the
-   group headings in small capitals, each item on the surface with its source line over its card. No accent inside. */
+/* Notices and Urgent (notices-for-the-gm; page 92, 92-2, 92-5, 92-P1, 92-P2): the head's "N waiting" before ✕.
+   Urgent: each item on the surface with its source line over its card. No accent inside either. */
 
 .waiting-pop__count {
   align-self: center;
@@ -7,6 +7,11 @@
   color: var(--muted);
   font-size: var(--text-14);
   white-space: nowrap;
+}
+
+/* Notices' count in the look's letters; Urgent, the GM's and the player's, keeps its own until #2479. */
+.waiting-pop__count--notices {
+  font-family: var(--font-book-text);
 }
 
 .waiting-pop {
@@ -23,8 +28,65 @@
   min-width: 0;
 }
 
-.waiting-pop__heading {
-  margin: var(--space-2) 0 0;
+/* Notices: each group is a red heading over one raised tile, a thin line between its items, no box in it (#2484). */
+.waiting-pop__group {
+  gap: 0;
+}
+
+.waiting-pop__group + .waiting-pop__group {
+  margin-block-start: var(--space-4);
+}
+
+.waiting-pop__group > .section-heading {
+  color: var(--book-label);
+}
+
+.waiting-pop__tile {
+  padding: var(--space-1) var(--space-5);
+}
+
+.waiting-pop__tile .waiting-pop__item {
+  padding: var(--space-4) 0;
+  border-radius: 0;
+  background: none;
+}
+
+.waiting-pop__tile .waiting-pop__item + .waiting-pop__item {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+/* Every item starts with one bold line, and its foot has the page's height and letters. */
+.waiting-pop__tile .waiting-pop__item :is(.pack__name, .list-row .list-row__title, .caller-ask__title, .gm__row-name) {
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+}
+
+.waiting-pop__tile :is(.button-group, .move-sheet__two, .caller-ask__one) > button {
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-weather-line);
+}
+
+.waiting-pop__tile :is(.list-row, .list-row__body) {
+  min-block-size: var(--tap);
+}
+
+.waiting-pop__tile .pack__rows {
+  margin-block-start: calc(var(--space-1) * -1);
+}
+
+/* A made thing's row brings lines of its own: none in the tile but those between the items. */
+.waiting-pop__tile :is(.row-list, .list-row) {
+  border: 0;
+}
+
+.waiting-pop__tile :is(.pack__name, .auth__meta, .request__text) {
+  margin-block: 0;
+}
+
+.waiting-pop__tile .gm__approval {
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
 
 .waiting-pop__item {
@@ -73,5 +135,11 @@
 @media (max-width: 599px) {
   .dialog--wide:has(.waiting-pop) {
     --dialog-ground: var(--page);
+  }
+}
+
+@media (max-width: 699px) {
+  .waiting-pop__tile {
+    padding-inline: var(--space-4);
   }
 }
