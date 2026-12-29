@@ -4274,6 +4274,17 @@ if (new URLSearchParams(window.location.search).get('asksFail') === '1') {
     name === 'scene_suggestions_now' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
 }
 
+// &lineWay=fails|slow with bookRows=1 (#2437): the jetty's Straw describes a hidden way to the wreck, and the way can't be
+// shown, as on a dropped link, so the tap on Straw's eye shows the line alone and says so. `slow`, with
+// bookRows=folds: the crack's line, which stands under a heading, and the answer comes a second later.
+const lineWay = new URLSearchParams(window.location.search).get('lineWay');
+if (lineWay === 'fails' || lineWay === 'slow') {
+  world.tables.library_entries.push({ id: 'entry-reed-under-the-straw', pack_id: 'pack-reed', kind: 'route', pack_entry_id: 'under-the-straw', name: 'under-the-straw', data: { id: 'under-the-straw', from: 'the-jetty', to: 'the-wreck', type: 'secret', hidden: true, rows: { from: lineWay === 'slow' ? 'crack' : 'straw' } } });
+  const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+  (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+    name === 'reveal_way' ? new Promise((go) => setTimeout(() => go({ data: null, error: { message: 'Failed to fetch' } }), lineWay === 'slow' ? 1000 : 0)) : real(name, args);
+}
+
 // &notes=fail|elsewhere (#1692; the GM's Notes on a place too, #1958): each save of a player's Notes gets no answer; or
 // the first one finds the page written on another device since.
 const notesFlag = new URLSearchParams(window.location.search).get('notes');
