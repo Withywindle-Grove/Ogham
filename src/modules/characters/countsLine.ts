@@ -119,7 +119,7 @@ export function countsSentences(source: CountsSource, ctx: CountsContext): strin
   if (loyalty) out.push(`${signed(loyalty)} to your retainers’ loyalty.`);
   const hp = tempHpAtLevel(source.grantsTempHp, ctx.level);
   if (hp) {
-    const lead = hp.byLevel ? `Bonus hit points at your level (${ctx.level})` : 'Bonus hit points';
+    const lead = hp.byLevel ? `Temporary hit points at your level (${ctx.level})` : 'Temporary hit points';
     const how = durationWords(hp.duration);
     out.push(`${lead}: ${hp.amount}${how ? `, ${how}` : ''}.`);
   }

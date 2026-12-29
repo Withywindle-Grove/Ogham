@@ -5,7 +5,7 @@ import { possessive } from '../core/nameWords.ts';
 
 /**
  * "Only Wren's player and the GM can change Wren's hit points." (or why it can't change at all just now). `verb` for
- * another act: "can take Wren's bonus hit points" (pp-33; page 66, R8).
+ * another act: "can take Wren's temporary hit points" (pp-33; page 66, R8).
  */
 export function whoMayChange(user: CurrentUser, character: CharacterRef & { name: string }, what: string, verb = 'change'): string {
   if ((user.retired ?? []).includes(character.campaignId)) return RETIRED;
