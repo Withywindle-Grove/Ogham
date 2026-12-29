@@ -16,7 +16,7 @@
 //      gives none (#2520).
 //   8. The runes of the class's second list stand under its powers, by level, each with its list's word and neither embers
 //      nor Use; a tap opens one to read (#2521).
-//   9. A pinned rune on the Player tab is a row with its limit's words and no Cast (#2521).
+//   9. A pinned rune on the Player tab is a row with its limit's words and no Cast, and its pop-up has none (#2521).
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks (contrast with them) find nothing.
 // Each run saves its picture (`layout-screens/1998-<frame>-<width>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -202,6 +202,13 @@ for (const { width, height } of SIZES) {
         await waitForSettled(page, 'the Player tab');
         await sound(page);
         await save(page, 'runes-pinned', scheme);
+        await row.getByRole('button', { name: /^Rune of the lamp/ }).click();
+        const sheet = page.getByRole('dialog', { name: /^Rune of the lamp/ });
+        await expect(sheet.getByText('The marsh answers.')).toBeVisible();
+        await expect(sheet.getByRole('button', { name: /^(Cast|Use)/ })).toHaveCount(0);
+        await waitForSettled(page, 'the pinned rune');
+        await sound(page, '[role="dialog"]');
+        await save(page, 'runes-pinned-open', scheme, false);
       });
     });
   }
