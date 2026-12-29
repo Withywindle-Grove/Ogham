@@ -72,6 +72,7 @@ export const COPY_TABLES = [
   'character_settlements',
   // #2269: the rooms a character took at an inn, after the places and the characters.
   'town_rooms',
+  'town_room_shares',
   'weather_rolls',
   'group_lost',
   'camps',

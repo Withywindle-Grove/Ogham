@@ -39,6 +39,19 @@ export interface TakenRoom {
   nightsSlept: number;
 }
 
+/** The room that a character shares and another pays for. How it is paid, the sum and the nights are not theirs to read. */
+export interface SharedRoom {
+  id: string;
+  /** It is in this inn. */
+  here: boolean;
+  /** Null when its inn is not named to this player. */
+  ref: string | null;
+  name: string | null;
+  /** The character who pays, and the others who share it. */
+  payerId: string;
+  sharerIds: string[];
+}
+
 /** An inn as the player of the character who stands there reads it. */
 export interface OpenInn {
   name: string;
@@ -46,8 +59,10 @@ export interface OpenInn {
   food: InnRow[];
   /** The ways to pay for a room, in the setting's order; never empty. */
   pay: PayWay[];
-  /** The character's own room; `here`: it is in this inn. */
-  mine: (TakenRoom & { id: string; here: boolean }) | null;
+  /** The character's own room; `here`: it is in this inn; `sharerIds`: the characters who share it. */
+  mine: (TakenRoom & { id: string; here: boolean; sharerIds: string[] }) | null;
+  /** The room of another that they share; it can stand beside a room of their own. */
+  shared: SharedRoom | null;
 }
 
 /** A line as the GM reads it. */
@@ -66,8 +81,8 @@ export interface GmInn {
   rooms: GmInnRow[];
   food: GmInnRow[];
   pay: PayWay[];
-  /** Who sleeps here, the first to come first. */
-  sleepers: (TakenRoom & { actorId: string })[];
+  /** Who took a room here, the first to come first, and who shares it. */
+  sleepers: (TakenRoom & { id: string; actorId: string; sharerIds: string[] })[];
 }
 
 type Sent = Record<string, unknown>;
@@ -76,6 +91,7 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ''
 const orNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 const number = (value: unknown): number | null => (typeof value === 'number' ? value : null);
 const coins = (value: unknown): Coins | null => (isRecord(value) ? (value as Coins) : null);
+const ids = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id) => typeof id === 'string') : []);
 const ways = (value: unknown): PayWay[] => (Array.isArray(value) ? (value as PayWay[]) : []);
 
 const rowOf = (row: Sent): InnRow => ({ ref: text(row.ref), item: orNull(row.item), name: text(row.name), note: text(row.note), per: text(row.per), price: coins(row.price), sleeps: number(row.sleeps) });
@@ -85,14 +101,17 @@ const takenOf = (room: Sent): TakenRoom => ({ ref: text(room.ref), name: text(ro
 /** An inn as public.town_inn_for_players sends it; null for none. Pure. */
 export function readOpenInn(sent: unknown): OpenInn | null {
   if (!isRecord(sent)) return null;
-  const mine = isRecord(sent.mine) ? { ...takenOf(sent.mine), id: text(sent.mine.id), here: sent.mine.here === true } : null;
-  return { name: text(sent.name), rooms: records(sent.rooms).map(rowOf), food: records(sent.food).map(rowOf), pay: ways(sent.pay), mine };
+  const mine = isRecord(sent.mine) ? { ...takenOf(sent.mine), id: text(sent.mine.id), here: sent.mine.here === true, sharerIds: ids(sent.mine.sharers) } : null;
+  const shared = isRecord(sent.shared)
+    ? { id: text(sent.shared.id), here: sent.shared.here === true, ref: orNull(sent.shared.ref), name: orNull(sent.shared.name), payerId: text(sent.shared.payer), sharerIds: ids(sent.shared.sharers) }
+    : null;
+  return { name: text(sent.name), rooms: records(sent.rooms).map(rowOf), food: records(sent.food).map(rowOf), pay: ways(sent.pay), mine, shared };
 }
 
 /** An inn as public.town_inn_for_gm sends it; null for none. Pure. */
 export function readGmInn(sent: unknown): GmInn | null {
   if (!isRecord(sent)) return null;
-  const sleepers = records(sent.sleepers).map((room) => ({ ...takenOf(room), actorId: text(room.actor_id) }));
+  const sleepers = records(sent.sleepers).map((room) => ({ ...takenOf(room), id: text(room.id), actorId: text(room.actor_id), sharerIds: ids(room.sharers) }));
   return { rooms: records(sent.rooms).map(gmRowOf), food: records(sent.food).map(gmRowOf), pay: ways(sent.pay), sleepers };
 }
 
@@ -195,4 +214,62 @@ export const buyAtInn = defineCommand({
   },
 });
 
-export const TOWN_INN_COMMANDS = [takeRoom, buyAtInn] as const;
+/** Whose room a line is about and which character shares it, as the database wrote them on it. */
+const sharedOf = ({ reason }: LogEvent): Sent => {
+  const { shared } = sentIn(reason);
+  return isRecord(shared) ? shared : {};
+};
+const inWords = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join(''));
+
+/** "You shared Wren's room with Ash and Cy, and took Moss out of it." */
+const shareSentence: LogSentence = ({ main, events }, { by, names, named }) => {
+  const who = (event: LogEvent) => named(names.characters, sharedOf(event).who, 'a character');
+  const room = `${named(names.characters, sharedOf(main).payer, 'a character')}'s room`;
+  const joined = inWords(events.filter((e) => !e.before).map(who));
+  const out = inWords(events.filter((e) => e.before).map(who));
+  if (joined && out) return by(`shared ${room} with ${joined}, and took ${out} out of it`);
+  return by(joined ? `shared ${room} with ${joined}` : `took ${out} out of ${room}`);
+};
+/** "You ended Ash's stay in Wren's room.": one who left, or who shares another room or has their own now. */
+const leaveSentence: LogSentence = ({ main }, { by, names, named }) =>
+  by(`ended ${named(names.characters, sharedOf(main).who, 'a character')}'s stay in ${named(names.characters, sharedOf(main).payer, 'a character')}'s room`);
+
+/** The room a character pays for, and every character who shares it from now on: the new ones join, the others leave. */
+export interface ShareAsk {
+  payer: Buyer;
+  roomId: string;
+  sharerIds: string[];
+}
+export const shareRoom = defineCommand({
+  name: 'lodging.shareRoom',
+  describe: shareSentence,
+  describeUndo: undone('lodging.shareRoom', 'undid a change of who shares a room'),
+  undo: ['making'],
+  log: 'simple',
+  target: ({ payer }: ShareAsk) => payer,
+  allowed: mayPay,
+  // Null: the same characters shared it already.
+  wrote: (_input, row: string | null) => (row ? { table: 'town_room_shares' as const, id: row } : null),
+  run: async (db, _user, { payer, roomId, sharerIds }): Promise<CommandResult<string | null>> => {
+    const { data, error } = await db.rpc('share_town_room', { campaign: payer.campaignId, room: roomId, sharers: sharerIds });
+    return error ? fromError(error) : ok(data);
+  },
+});
+
+/** A character leaves the room that another pays for. */
+export const leaveRoom = defineCommand({
+  name: 'lodging.leaveRoom',
+  describe: leaveSentence,
+  describeUndo: undone('lodging.leaveRoom', 'undid leaving a shared room'),
+  undo: [],
+  log: 'simple',
+  target: ({ sharer }: { sharer: Buyer; roomId: string }) => sharer,
+  allowed: mayPay,
+  wrote: (_input, row: string) => ({ table: 'town_room_shares' as const, id: row }),
+  run: async (db, _user, { sharer, roomId }): Promise<CommandResult<string>> => {
+    const { data, error } = await db.rpc('leave_town_room', { campaign: sharer.campaignId, actor: sharer.id, room: roomId });
+    return error ? fromError(error) : ok(data);
+  },
+});
+
+export const TOWN_INN_COMMANDS = [takeRoom, buyAtInn, shareRoom, leaveRoom] as const;

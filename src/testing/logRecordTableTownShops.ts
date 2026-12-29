@@ -38,4 +38,13 @@ export const LOG_RECORD: LogRecordRow[] = [
     label: 'lodging.buy', names: gmReads, sentence: 'You bought Eel stew ×2 for Wren (4 heron).',
     events: [event('lodging.buy', 'purses', 'purse-1', { coins: { heron: 4 } }, { coins: {} }, { reason: JSON.stringify({ paid: { who: 'actor-wren', name: 'Eel stew', count: 2, sum: { heron: 4 } } }) })],
   },
+  // #2270: who shares a room, and one whose stay in it is over.
+  {
+    label: 'lodging.shareRoom', names: gmReads, sentence: "You shared Wren's room with Moss.",
+    events: [event('lodging.shareRoom', 'town_room_shares', 'share-1', null, { room_id: 'room-1', actor_id: 'actor-moss' }, { reason: JSON.stringify({ shared: { payer: 'actor-wren', who: 'actor-moss' } }) })],
+  },
+  {
+    label: 'lodging.leaveRoom', names: gmReads, sentence: "You ended Moss's stay in Wren's room.",
+    events: [event('lodging.leaveRoom', 'town_room_shares', 'share-1', { ended_by: null }, { ended_by: 'left' }, { reason: JSON.stringify({ shared: { payer: 'actor-wren', who: 'actor-moss' } }) })],
+  },
 ];

@@ -4,13 +4,13 @@
 import type { TownPlaceRef } from '../../modules/expedition/town.ts';
 import { serviceRowId } from '../../modules/expedition/bookRowShows.ts';
 import { addCoin, type Coins } from '../../modules/inventory/purse.ts';
-import { buyAtInn, loadGmInn, loadOpenInn, takeRoom, type GmInn, type InnAsk, type InnPurchaseOutcome, type InnRow, type OpenInn, type RoomAsk, type RoomOutcome } from '../../modules/requests/townInn.ts';
+import { buyAtInn, leaveRoom, loadGmInn, loadOpenInn, shareRoom, takeRoom, type GmInn, type InnAsk, type InnPurchaseOutcome, type InnRow, type OpenInn, type RoomAsk, type RoomOutcome } from '../../modules/requests/townInn.ts';
 import { CURRENCY } from '../townPriceCases.ts';
 import { buyerOf, carrierOf, refusal, sentences, type Buying } from './buying.ts';
-import { arrive, atTheHeron, heron } from './heron.ts';
-import { endTrip, go } from './inTown.ts';
+import { arrive, atTheHeron, everything, heron } from './heron.ts';
+import { endTrip, everyTownRead, go } from './inTown.ts';
 import type { CharacterHandle, PlaceHandle, Row } from './sceneBuilder.ts';
-import { newestLine, type ScenarioContext, type Who } from './scenario.ts';
+import { logRead, newestLine, readText, type ScenarioContext, type Who } from './scenario.ts';
 import { eye, type Market, TOWN } from './stiltMarket.ts';
 
 const inn = (id: string, name: string): TownPlaceRef => ({ key: `place:${id}`, name, group: 'other' });
@@ -19,7 +19,8 @@ export const TAVERN = inn('mud-jug', 'The Mud Jug');
 /** An inn whose eye stays shut. */
 export const TOAD = inn('toad-house', 'The Toad House');
 /** Words, ids and the price of the inn that nobody was told of. */
-export const TOAD_WORDS = ['Toad', 'toad-house', 'Croak', '737'];
+// The price is long, so no running number of a log line on a new database is the same.
+export const TOAD_WORDS = ['Toad', 'toad-house', 'Croak', '7373737'];
 /** The special lines of the Heron Rest. */
 export const CELLAR_ROOM = serviceRowId('rest-host', 'eel-cellar');
 const SPECIALS = ['Eel cellar', 'eel-cellar', 'Black pie', 'black-pie'];
@@ -56,7 +57,7 @@ const SHOPS: Row[] = [
       { id: 'mend', name: 'Mend a net', price: { heron: 1 }, onItem: true },
     ],
   },
-  { id: 'toad-host', name: 'Croak', locationId: 'toad-house', services: [{ id: 'toad-room', name: 'Toad room', price: { bit: 737 }, innList: 'lodging' }] },
+  { id: 'toad-host', name: 'Croak', locationId: 'toad-house', services: [{ id: 'toad-room', name: 'Toad room', price: { bit: 7373737 }, innList: 'lodging', sleeps: 2 }] },
 ];
 export const ALL_WAYS = ['byDay', 'inAdvance', 'afterwards'];
 
@@ -65,10 +66,11 @@ export interface Inns extends Buying {
 }
 
 /** Everyone in town, Wren in the Heron Rest with these coins. `pay`: the setting's ways to pay; null: it gives none. */
-export async function atTheInn(ctx: ScenarioContext, { coins = { crown: 2, heron: 5 } as Coins, pay = ALL_WAYS as unknown } = {}): Promise<Inns> {
+export async function atTheInn(ctx: ScenarioContext, { coins = { crown: 2, heron: 5 } as Coins, pay = ALL_WAYS as unknown, rooms = [] as Row[] } = {}): Promise<Inns> {
   const h = await atTheHeron(ctx, [...heron(), ...PLACES], {
     items: ITEMS,
-    shops: SHOPS,
+    // `rooms`: more lines of the Heron Rest's host.
+    shops: SHOPS.map((shop) => (shop.id === 'rest-host' ? { ...shop, services: [...(shop.services as Row[]), ...rooms] } : shop)),
     rulesSets: [
       {
         id: 'fen-rules', name: 'Fen rules', currency: CURRENCY,
@@ -120,6 +122,35 @@ export async function taken(ctx: ScenarioContext, who: Who, asked: InnAsk, way?:
 }
 export const eat = (ctx: ScenarioContext, who: Who, asked: InnAsk, count = 1): Promise<InnPurchaseOutcome> => ctx.as(who, buyAtInn, { ...asked, count });
 export const refused = refusal;
+
+const withoutTick = (read: string): string => JSON.stringify(JSON.parse(read, (key, value: unknown) => (key === 'tick' ? undefined : value)));
+/** Everything a person's device can ask for: the Scene, the town, the log, the tables, and each inn for each character. */
+export const allOf = async (ctx: ScenarioContext, who: Who, m: Inns, more: readonly CharacterHandle[] = []): Promise<string[]> => [
+  withoutTick((await everything(ctx, who, m.h)).all),
+  withoutTick(`[${(await everyTownRead(ctx, who, m)).replace(/([}\]])(?=[[{])/, '$1,')}]`),
+  (await logRead(ctx, who, m.h.campaign.id)).all,
+  await ctx.read(who, async (db) => {
+    const campaign = m.h.campaign.id;
+    const tables = await Promise.all((['town_rooms', 'town_room_shares', 'events', 'purses', 'messages', 'requests', 'place_row_shows', 'campaign_clocks'] as const).map(async (table) => (await db.from(table as 'events').select('*').eq('campaign_id', campaign)).data));
+    const inns: unknown[] = [];
+    for (const at of [REST, TAVERN, TOAD]) {
+      for (const c of [m.h.wren, m.h.ash, ...more]) inns.push((await db.rpc('town_inn_for_players', { campaign, who: c.id, entry_key: at.key })).data);
+      inns.push((await db.rpc('town_inn_for_gm', { campaign, town: m.market.id, entry_key: at.key })).data);
+    }
+    return readText([tables, inns]);
+  }),
+];
+
+/** The one who pays, or the GM, says who shares the room from now on: the id of a row that changed, null for none. */
+export const shareWith = (ctx: ScenarioContext, who: Who, payer: CharacterHandle, roomId: string, sharers: readonly { id: string }[]): Promise<string | null> =>
+  ctx.as(who, shareRoom, { payer: buyerOf(payer), roomId, sharerIds: sharers.map((c) => c.id) });
+export const leaveIt = (ctx: ScenarioContext, who: Who, sharer: CharacterHandle, roomId: string): Promise<string> => ctx.as(who, leaveRoom, { sharer: buyerOf(sharer), roomId });
+/** The newest line of sharing, or of leaving, on that row. */
+export const shareLine = (ctx: ScenarioContext, m: Market, row: string | null, command: 'lodging.shareRoom' | 'lodging.leaveRoom' = 'lodging.shareRoom'): Promise<string> =>
+  newestLine(ctx, { campaignId: m.h.campaign.id, table: 'town_room_shares', id: String(row) }, command);
+/** Undo of who shares a room, or of leaving it, from the newest such line on that row, or from `line`: null, or why not. */
+export const undoShare = async (ctx: ScenarioContext, who: Who, m: Market, row: string | null, command?: 'lodging.shareRoom' | 'lodging.leaveRoom', line?: string): Promise<string | null> =>
+  refusal(ctx.undo(who, { campaignId: m.h.campaign.id, eventId: line ?? (await shareLine(ctx, m, row, command)) }));
 
 /** Undo of a room, from the line that it was taken with, or of a payment, from the purse's newest: null, or why not. */
 export const undoAt = async (ctx: ScenarioContext, who: Who, m: Market, command: 'lodging.takeRoom' | 'lodging.buy', id: string, table = command === 'lodging.buy' ? 'purses' : 'town_rooms'): Promise<string | null> => {

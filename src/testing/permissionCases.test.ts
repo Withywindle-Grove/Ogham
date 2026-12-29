@@ -89,6 +89,10 @@ const world: CaseWorld = {
     change: { who: of === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), key: 'service:scales', from: 'bit', count: 10, into: 'heron', seen: { fee: {}, get: { heron: 1 } } },
   }),
   freshAtInn: async (buyer, row) => ({ buyer: buyer === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), key: 'place:rest', ref: `service:host:${row}`, price: { heron: 0 } }),
+  freshSharedRoom: async (payer) => {
+    const [wren, ash] = [character('actor-wren', 'playerA', 'approved'), character('actor-ash', 'playerB', 'approved')];
+    return { ...(payer === 'wren' ? { payer: wren, sharer: ash } : { payer: ash, sharer: wren }), roomId: 'room-1' };
+  },
   freshAttachedPack: async () => ({ campaignPackId: 'campaign-pack-fresh', packId: 'pack-fresh', ownerUserId: users.gm.id }),
   freshHomebrewEntry: async () => 'dazed',
   carrier: async (of) => carriers[of],

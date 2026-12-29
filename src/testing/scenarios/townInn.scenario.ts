@@ -37,6 +37,7 @@ export const scenarios: Scenario[] = [
         ],
         pay: ALL_WAYS,
         mine: null,
+        shared: null,
       });
       // The GM reads as that player, and the whole.
       expect(await innFor(ctx, m, { who: 'gm', asPlayer: 'playerA' }), ctx.side).toEqual(inn);
@@ -61,7 +62,7 @@ export const scenarios: Scenario[] = [
       expect([await coinsOf(ctx, m.h.wren), await roomsOf(ctx, m.h.wren)], ctx.side).toEqual([{ crown: 2, heron: 5 }, [['The attic', 'byDay', 0, null]]]);
       const second = await taken(ctx, 'playerA', await ask(ctx, m, 'Reed bed'), { pay: 'inAdvance', nights: 7 });
       expect(await coinsOf(ctx, m.h.wren), ctx.side).toEqual({ crown: 1, heron: 8 });
-      expect((await innFor(ctx, m))!.mine, ctx.side).toEqual({ id: second, here: true, ref: 'item:reed-bed', name: 'Reed bed', pay: 'inAdvance', price: { heron: 1 }, nightsAhead: 7, nightsSlept: 0 });
+      expect((await innFor(ctx, m))!.mine, ctx.side).toEqual({ id: second, here: true, ref: 'item:reed-bed', name: 'Reed bed', pay: 'inAdvance', price: { heron: 1 }, nightsAhead: 7, nightsSlept: 0, sharerIds: [] });
       await taken(ctx, 'playerA', await ask(ctx, m, 'The attic'), { pay: 'afterwards' });
       expect(await coinsOf(ctx, m.h.wren), `nothing back (${ctx.side})`).toEqual({ crown: 1, heron: 8 });
       expect(await roomsOf(ctx, m.h.wren), ctx.side).toEqual([['Reed bed', 'inAdvance', 7, 'another'], ['The attic', 'afterwards', 0, null], ['The attic', 'byDay', 0, 'another']]);

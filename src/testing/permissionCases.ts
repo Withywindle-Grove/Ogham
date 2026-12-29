@@ -57,7 +57,7 @@ import { giveRumour } from '../modules/library/rumours.ts';
 import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
 import { changeCoins, setChangeFee, type CoinsToChange } from '../modules/requests/moneyChanger.ts';
-import { buyAtInn, takeRoom, type InnAsk } from '../modules/requests/townInn.ts';
+import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../modules/requests/townInn.ts';
 import { buyInShop, type Purchase } from '../modules/requests/townShopBuy.ts';
 import { addShopItem, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShopRef } from '../modules/requests/townShops.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
@@ -289,6 +289,8 @@ export interface CaseWorld {
   freshCoinChange(of: 'wren' | 'ash'): Promise<{ town: TownShopRef; change: CoinsToChange }>;
   /** A town like it after the expedition, where both stand in an inn (#2269), and a room or its stew, which cost nothing. */
   freshAtInn(buyer: 'wren' | 'ash', row: 'bunk' | 'stew'): Promise<InnAsk>;
+  /** That bunk for two, which one of them took and pays for (#2270); the other shares it, or could. */
+  freshSharedRoom(payer: 'wren' | 'ash', shared: boolean): Promise<{ payer: InnAsk['buyer']; sharer: InnAsk['buyer']; roomId: string }>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -1976,6 +1978,29 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't buy a meal at an inn for another player's character", 'playerA', buyAtInn, async (w) => ({ ...(await w.freshAtInn('ash', 'stew')), count: 1 }), false),
   rule("an outsider can't buy a meal at an inn for a character", 'outsider', buyAtInn, async (w) => ({ ...(await w.freshAtInn('wren', 'stew')), count: 1 }), false),
   quiet(rule("the GM can buy a meal at an inn for a player's character", 'gm', buyAtInn, async (w) => ({ ...(await w.freshAtInn('ash', 'stew')), count: 1 }), true)),
+  // Sharing a room (#2270): the one who pays says who, the one who shares may leave, and the GM may do both.
+  ...([
+    ['a player can share the room their own character pays for', 'playerA', 'wren', true],
+    ["a player can't share a room that another player's character pays for", 'playerA', 'ash', false],
+    ["an outsider can't share a character's room", 'outsider', 'wren', false],
+    ["the GM can share the room of a player's character", 'gm', 'ash', true],
+  ] as const).map(([says, who, of, may]) =>
+    rule(says, who, shareRoom, async (w) => {
+      const { payer, sharer, roomId } = await w.freshSharedRoom(of, false);
+      return { payer, roomId, sharerIds: [sharer.id] };
+    }, may),
+  ),
+  ...([
+    ['a player can take their own character out of a room that another pays for', 'playerA', 'ash', true],
+    ["a player can't make another player's character leave a room, as only its own player or the GM may", 'playerA', 'wren', false],
+    ["an outsider can't make a character leave a shared room", 'outsider', 'ash', false],
+    ["the GM can make a player's character leave a shared room", 'gm', 'wren', true],
+  ] as const).map(([says, who, of, may]) =>
+    rule(says, who, leaveRoom, async (w) => {
+      const { sharer, roomId } = await w.freshSharedRoom(of, true);
+      return { sharer, roomId };
+    }, may),
+  ),
   // A town's shop (#2257): its stock, its prices, a make's eye, what it buys and an item more are the GM's to set.
   ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => {
     const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };

@@ -1,7 +1,7 @@
 // What the GM sets in a town's shop, with the row each command answers (#2257; answeredRows.ts). Every name is invented
 // (hard rule 2).
 import { changeCoins, setChangeFee, type CoinsToChange } from '../../modules/requests/moneyChanger.ts';
-import { buyAtInn, takeRoom, type InnAsk } from '../../modules/requests/townInn.ts';
+import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../../modules/requests/townInn.ts';
 import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
 import { addShopItem, commonShop, setShopBuying, setShopPrice, setShopStock, showShopMake, merchantShop, type TownShopRef } from '../../modules/requests/townShops.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
@@ -46,13 +46,24 @@ function atInn(w: RowWorld, row: 'bunk' | 'stew'): InnAsk {
   const t = w.fake.tables;
   t.library_entries.push(
     { id: 'entry-rest', pack_id: 'pack-forge', kind: 'location', pack_entry_id: 'rest', name: 'rest', data: { id: 'rest', name: 'rest', parentId: 'market', offers: 'lodging' }, removed: false },
-    { id: 'entry-host', pack_id: 'pack-forge', kind: 'shop', pack_entry_id: 'host', name: 'host', data: { id: 'host', name: 'host', locationId: 'rest', services: [{ id: 'bunk', name: 'A bunk', price: { heron: 1 }, innList: 'lodging' }, { id: 'stew', name: 'Eel stew', price: { heron: 1 } }] }, removed: false },
+    { id: 'entry-host', pack_id: 'pack-forge', kind: 'shop', pack_entry_id: 'host', name: 'host', data: { id: 'host', name: 'host', locationId: 'rest', services: [{ id: 'bunk', name: 'A bunk', price: { heron: 1 }, innList: 'lodging', sleeps: 2 }, { id: 'stew', name: 'Eel stew', price: { heron: 1 } }] }, removed: false },
   );
   t.expeditions.push({ id: 'trip-market', campaign_id: campaignId, mode: 'dungeon', started_at: 0, ended_at: 0, undone: false, version: 1 });
   t.group_places.push({ id: 'visit-market', campaign_id: campaignId, expedition_id: 'trip-market', group_number: 1, place_id: townId, arrived_at: 0, undone: false, version: 1 });
   t.character_settlements.push({ id: 'settled-wren', campaign_id: campaignId, actor_id: w.wrenId, place_id: townId, expedition_id: 'trip-market', spot: 'place:rest', named_by_move: true, left_by: null, undone: false });
   t.purses.push({ id: 'purse-wren', campaign_id: campaignId, actor_id: w.wrenId, location_id: null, coins: { heron: 3 }, version: 1 });
   return { buyer: { id: w.wrenId, campaignId, ownerUserId: w.player.id }, key: 'place:rest', ref: `service:host:${row}`, price: { heron: 1 } };
+}
+/** Wren pays for a bunk there, and another character of that player is in the town: in the bunk's other bed, or not yet (#2270). */
+function sharedBunk(w: RowWorld, shared: boolean) {
+  const { buyer: payer, key: inn, ref: room } = atInn(w, 'bunk');
+  const { campaignId } = payer;
+  const t = w.fake.tables;
+  const sharer = { id: w.fake.addCharacter(campaignId, 'Ash', { ownerId: w.player.id }), campaignId, ownerUserId: w.player.id };
+  const open = { ended_seconds: null, ended_by: null, undone: false };
+  t.town_rooms.push({ id: 'room-bunk', campaign_id: campaignId, actor_id: payer.id, town_id: 'place-market', inn, room, name: 'A bunk', price: { heron: 1 }, pay: 'byDay', nights_ahead: 0, nights_slept: 0, taken_seconds: 0, ...open });
+  if (shared) t.town_room_shares.push({ id: 'share-bunk', campaign_id: campaignId, room_id: 'room-bunk', actor_id: sharer.id, began_seconds: 0, ...open });
+  return { payer, sharer, roomId: 'room-bunk' };
 }
 const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
 
@@ -71,4 +82,12 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('a player changes coins', changeCoins, 'player', coinsToChange, { table: 'purses' }),
   rowCase('a player takes a room at an inn', takeRoom, 'player', (w) => ({ ...atInn(w, 'bunk'), pay: 'byDay' as const }), { table: 'town_rooms' }),
   rowCase('a player buys a meal at an inn', buyAtInn, 'player', (w) => ({ ...atInn(w, 'stew'), count: 1 }), { table: 'purses' }),
+  rowCase('a player shares a room', shareRoom, 'player', (w) => {
+    const { payer, sharer, roomId } = sharedBunk(w, false);
+    return { payer, roomId, sharerIds: [sharer.id] };
+  }, { table: 'town_room_shares' }),
+  rowCase('a player leaves a shared room', leaveRoom, 'player', (w) => {
+    const { sharer, roomId } = sharedBunk(w, true);
+    return { sharer, roomId };
+  }, { table: 'town_room_shares' }),
 ];

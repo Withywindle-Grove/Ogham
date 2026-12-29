@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { describeEntry, type LogEvent, type LogNames } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
-import { buyAtInn, loadGmInn, loadOpenInn, readGmInn, readOpenInn, takeRoom, type InnAsk } from './townInn.ts';
+import { buyAtInn, leaveRoom, loadGmInn, loadOpenInn, readGmInn, readOpenInn, shareRoom, takeRoom, type InnAsk } from './townInn.ts';
 
 const asked: InnAsk = { buyer: { id: 'wren', campaignId: 'c', ownerUserId: 'sam' }, key: 'place:heron-rest', ref: 'item:reed-bed', price: { heron: 1 } };
 const user = { id: 'sam', roles: { c: 'player' as const } };
@@ -14,8 +14,8 @@ describe('what an inn sends', () => {
   // Purpose: none is none, and a part that is missing reads as nothing rather than breaking the pop-up.
   it('reads none, and an inn with parts missing', () => {
     for (const read of [readOpenInn, readGmInn]) for (const none of [null, undefined, 'words', []]) expect(read(none)).toBeNull();
-    expect(readOpenInn({ name: 'The Heron Rest' })).toEqual({ name: 'The Heron Rest', rooms: [], food: [], pay: [], mine: null });
-    expect(readGmInn({ sleepers: [{ actor_id: 'wren', pay: 'byDay' }] })).toEqual({ rooms: [], food: [], pay: [], sleepers: [{ actorId: 'wren', ref: '', name: '', pay: 'byDay', price: {}, nightsAhead: 0, nightsSlept: 0 }] });
+    expect(readOpenInn({ name: 'The Heron Rest' })).toEqual({ name: 'The Heron Rest', rooms: [], food: [], pay: [], mine: null, shared: null });
+    expect(readGmInn({ sleepers: [{ actor_id: 'wren', pay: 'byDay' }] })).toEqual({ rooms: [], food: [], pay: [], sleepers: [{ id: '', actorId: 'wren', sharerIds: [], ref: '', name: '', pay: 'byDay', price: {}, nightsAhead: 0, nightsSlept: 0 }] });
   });
   // Purpose: an inn that could not be read is told apart from one that is not there.
   it('tells a failed read from no inn', async () => {
@@ -24,6 +24,28 @@ describe('what an inn sends', () => {
       expect(await load(db(null))).toEqual({ inn: null });
       expect(await load(db({ message: 'offline' }))).toBeNull();
     }
+  });
+});
+
+describe('a shared room', () => {
+  const wren = asked.buyer;
+  const ask = { payer: wren, roomId: 'room-1', sharerIds: ['ash'] };
+  // Purpose: the one who shares gets the room, who pays and who else is there, and a room of an inn not named to them has no words.
+  it('reads who shares the room, and the room that they share', () => {
+    const read = readOpenInn({ mine: { id: 'room-1', here: true, pay: 'byDay', sharers: ['ash', 7] }, shared: { id: 'room-2', here: false, ref: null, name: null, payer: 'cy', sharers: ['moss'] } })!;
+    expect([read.mine?.sharerIds, read.shared]).toEqual([['ash'], { id: 'room-2', here: false, ref: null, name: null, payerId: 'cy', sharerIds: ['moss'] }]);
+  });
+  // Purpose: the whole set goes in one request, a set that is so already has no Undo, and a refusal is an error with its words.
+  it('sends the set, and names the row that an Undo is on', async () => {
+    const sent: unknown[] = [];
+    const db = (data: unknown, error: object | null) => ({ rpc: async (name: string, args: unknown) => (sent.push([name, args]), { data, error }) }) as unknown as Db;
+    expect(await shareRoom.run(db('share-1', null), user, ask)).toMatchObject({ ok: true, value: 'share-1' });
+    expect(await leaveRoom.run(db('share-1', null), user, { sharer: { ...wren, id: 'ash' }, roomId: 'room-1' })).toMatchObject({ ok: true, value: 'share-1' });
+    expect(sent).toEqual([['share_town_room', { campaign: 'c', room: 'room-1', sharers: ['ash'] }], ['leave_town_room', { campaign: 'c', actor: 'ash', room: 'room-1' }]]);
+    expect([shareRoom.wrote!(ask, 'share-1'), shareRoom.wrote!(ask, null)]).toEqual([{ table: 'town_room_shares', id: 'share-1' }, null]);
+    const none = { code: 'P0001', message: "There aren't enough beds in that room: it has 2." };
+    expect(await shareRoom.run(db(null, none), user, ask)).toMatchObject({ ok: false, message: none.message });
+    expect((await leaveRoom.run(db(null, none), user, { sharer: wren, roomId: 'room-1' })).ok).toBe(false);
   });
 });
 
@@ -88,6 +110,23 @@ describe('the log of an inn', () => {
   });
   it('says a meal, its count and its sum', () => {
     expect(line('lodging.buy', 'purses', { coins: {} }, { coins: {} }, { reason: paid('Eel stew', 2, { heron: 4 }) })).toBe('You bought Eel stew ×2 for Wren (4 heron).');
+  });
+  // Purpose: who shares a room is said by name, from each line's own record: who joined, who was taken out, or both.
+  it('says who shares a room, and who left it', () => {
+    const own = { ...names, characters: new Map([['wren', 'Wren'], ['ash', 'Ash'], ['moss', 'Moss'], ['cy', 'Cy']]) };
+    const said = (type: string, lines: [who: string, joined: boolean][]) => {
+      const events = lines.map(([who, joined], i): LogEvent => ({
+        id: `e${i}`, seq: i, type, level: 'simple', actorUserId: 'sam', targetTable: 'town_room_shares', targetId: who, before: joined ? null : { ended_by: null }, after: joined ? { actor_id: who } : { ended_by: 'out' },
+        fiat: false, reason: JSON.stringify({ shared: { payer: 'wren', who } }), revertsEventId: null, requestId: 'r', createdAt: '2026-12-29T12:00:00Z',
+      }));
+      return describeEntry({ main: events[0]!, events }, own, registry);
+    };
+    expect(said('lodging.shareRoom', [['ash', true]])).toBe("You shared Wren's room with Ash.");
+    expect(said('lodging.shareRoom', [['ash', true], ['cy', true], ['moss', true]])).toBe("You shared Wren's room with Ash, Cy and Moss.");
+    expect(said('lodging.shareRoom', [['moss', false], ['ash', true]])).toBe("You shared Wren's room with Ash, and took Moss out of it.");
+    expect(said('lodging.shareRoom', [['moss', false]])).toBe("You took Moss out of Wren's room.");
+    expect(said('lodging.leaveRoom', [['ash', false]])).toBe("You ended Ash's stay in Wren's room.");
+    expect(line('lodging.leaveRoom', 'town_room_shares', { ended_by: null }, { ended_by: 'left' })).toBe("You ended a character's stay in a character's room.");
   });
   // Purpose: each Undo has words of its own.
   it('says each Undo', () => {

@@ -4,30 +4,11 @@
 import { expect } from 'vitest';
 import { showBookRow } from '../../modules/expedition/bookRowShows.ts';
 import { buyerOf } from './buying.ts';
-import { ask, atTheInn, CELLAR_ROOM, eat, gmInn, innFor, innLines, type Inns, REST, SPECIAL_WORDS, taken, TAVERN, TOAD, TOAD_WORDS, undoAt } from './inns.ts';
-import { everything } from './heron.ts';
-import { everyTownRead, go } from './inTown.ts';
-import { leaksIn, logRead, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { allOf, ask, atTheInn, CELLAR_ROOM, eat, gmInn, innFor, innLines, REST, SPECIAL_WORDS, taken, TOAD, TOAD_WORDS, undoAt } from './inns.ts';
+import { go } from './inTown.ts';
+import { leaksIn, type Scenario } from './scenario.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2269 (…_town_2269_rooms.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2269-rooms.test.ts' });
-
-const withoutTick = (read: string): string => JSON.stringify(JSON.parse(read, (key, value: unknown) => (key === 'tick' ? undefined : value)));
-/** Everything a person's device can ask for: the Scene, the town, the log, the tables, and each inn for each character. */
-const allOf = async (ctx: ScenarioContext, who: Who, m: Inns): Promise<string[]> => [
-  withoutTick((await everything(ctx, who, m.h)).all),
-  withoutTick(`[${(await everyTownRead(ctx, who, m)).replace(/([}\]])(?=[[{])/, '$1,')}]`),
-  (await logRead(ctx, who, m.h.campaign.id)).all,
-  await ctx.read(who, async (db) => {
-    const campaign = m.h.campaign.id;
-    const tables = await Promise.all((['town_rooms', 'events', 'purses', 'messages', 'requests', 'place_row_shows', 'campaign_clocks'] as const).map(async (table) => (await db.from(table as 'events').select('*').eq('campaign_id', campaign)).data));
-    const inns: unknown[] = [];
-    for (const at of [REST, TAVERN, TOAD]) {
-      for (const c of [m.h.wren, m.h.ash]) inns.push((await db.rpc('town_inn_for_players', { campaign, who: c.id, entry_key: at.key })).data);
-      inns.push((await db.rpc('town_inn_for_gm', { campaign, town: m.market.id, entry_key: at.key })).data);
-    }
-    return readText([tables, inns]);
-  }),
-];
 
 export const scenarios: Scenario[] = [
   {
@@ -67,7 +48,7 @@ export const scenarios: Scenario[] = [
     async run(ctx) {
       const m = await atTheInn(ctx);
       for (const who of ['playerA', 'playerB'] as const) expect(leaksIn((await allOf(ctx, who, m)).join(''), TOAD_WORDS), `${who} (${ctx.side})`).toEqual([]);
-      expect((await gmInn(ctx, m, TOAD))!.rooms.map((r) => [r.name, r.price]), ctx.side).toEqual([['Toad room', { bit: 737 }]]);
+      expect((await gmInn(ctx, m, TOAD))!.rooms.map((r) => [r.name, r.price]), ctx.side).toEqual([['Toad room', { bit: 7373737 }]]);
       await go(ctx, 'gm', m, [m.h.wren], TOAD);
       const toad = await innFor(ctx, m, { at: TOAD });
       expect(toad?.rooms.map((r) => r.name), ctx.side).toEqual(['Toad room']);

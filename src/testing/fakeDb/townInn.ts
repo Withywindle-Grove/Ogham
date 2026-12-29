@@ -4,12 +4,12 @@
 // mirrors: private.lodging_pay from 20270102000520_town_2269_rooms.sql
 // mirrors: private.town_inn from 20270102000520_town_2269_rooms.sql
 // mirrors: private.inn_row_open from 20270102000520_town_2269_rooms.sql
-// mirrors: public.town_inn_for_players from 20270102000520_town_2269_rooms.sql
-// mirrors: public.town_inn_for_gm from 20270102000520_town_2269_rooms.sql
+// mirrors: public.town_inn_for_players from 20270102000550_town_2270_share_room.sql
+// mirrors: public.town_inn_for_gm from 20270102000550_town_2270_share_room.sql
 // mirrors: private.pay_service from 20270102000520_town_2269_rooms.sql
 // mirrors: private.inn_guest from 20270102000520_town_2269_rooms.sql
 // mirrors: private.inn_row_for from 20270102000520_town_2269_rooms.sql
-// mirrors: public.take_town_room from 20270102000520_town_2269_rooms.sql
+// mirrors: public.take_town_room from 20270102000550_town_2270_share_room.sql
 // mirrors: public.buy_at_town_inn from 20270102000520_town_2269_rooms.sql
 import { readBetweenAdventures } from '../../modules/expedition/betweenAdventures.ts';
 import { serviceRowId } from '../../modules/expedition/bookRowShows.ts';
@@ -18,6 +18,7 @@ import { plainTrimmed as text } from '../../modules/library/linkMarks.ts';
 import { readTownPrice, shopServices } from '../../modules/library/packShops.ts';
 import { isObject } from './inventory.ts';
 import { townPrice, type TownShops } from './townShops.ts';
+import { townShare, type ShareParts } from './townShare.ts';
 import { settlementReadable } from './townWhere.ts';
 
 type Row = Record<string, unknown>;
@@ -49,7 +50,7 @@ export interface InnParts<Tag> {
   entryNow(pack: unknown, entryId: unknown): Row | undefined;
   chain(pack: unknown, entryId: unknown): Row[];
   /** The row of this table that the same request wrote. */
-  madeBefore(table: 'town_rooms' | 'purses', tag: Tag): unknown;
+  madeBefore(table: 'town_rooms' | 'purses' | 'town_room_shares', tag: Tag): unknown;
   /** private.begin_coin_action's own refusal: a request with no id. */
   untagged(tag: Tag, command: string): Result | null;
   /** private.pay_price, with its line of the log. */
@@ -57,6 +58,8 @@ export interface InnParts<Tag> {
   clock(campaign: unknown): number;
   change(row: Row, patch: Row, tag: Tag, reason: string): void;
   logMade(row: Row, tag: Tag, reason: string): void;
+  /** Writes a line of a share (./townShare.ts). */
+  logShare: ShareParts<Tag>['log'];
   allOrNothing(run: () => Result): Result;
 }
 
@@ -138,6 +141,22 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
       : undefined;
   const denied = no("You don't have permission to do that.", '42501');
 
+  // Who shares a room (#2270).
+  const shares = townShare<Tag>(tables, {
+    newId: parts.newId,
+    me: parts.me,
+    guestOf,
+    whereOf: parts.whereOf,
+    bedsOf: (room) => {
+      const town = tables.places!.find((p) => p.id === room.town_id);
+      return ((town && innAt(town, parts.keyNow(town, String(room.inn)))?.rooms.find((r) => r.ref === room.room)?.sleeps) as number | null | undefined) ?? null;
+    },
+    madeBefore: parts.madeBefore,
+    untagged: parts.untagged,
+    clock: parts.clock,
+    log: parts.logShare,
+  });
+
   /** private.inn_row_for: the town and the row that `guest` may pay for, or the refusal. */
   const rowFor = (campaign: unknown, guest: Row, key: unknown, part: 'rooms' | 'food', ref: unknown): { town: Row; row: Row } | { refusal: Result } => {
     const gm = parts.isGm(campaign);
@@ -186,6 +205,7 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
     };
     rooms().push(made);
     parts.logMade(made, tag, paid.reason);
+    shares.endShareOf(actor, made.id, tag);
     return { data: made.id, error: null };
   };
 
@@ -201,6 +221,16 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
     return 'refusal' in paid ? paid.refusal : { data: paid.purse, error: null };
   };
 
+  /** What the one who shares reads of the room: never how it is paid (L9), and no words of an inn that is not named to them. */
+  const sharedBy = (who: unknown, reader: unknown, town: Row, key: unknown): Row | null => {
+    const room = shares.roomSharedBy(who);
+    const at = room && tables.places!.find((p) => p.id === room.town_id);
+    if (!room || !at) return null;
+    const inn = parts.keyNow(at, String(room.inn));
+    const told = parts.namesTo(at, reader).some((n) => n.entry_key === inn && n.listed);
+    return { id: room.id, here: at.id === town.id && inn === key, ref: told ? room.room : null, name: told ? room.name : null, payer: room.actor_id, sharers: shares.sharersOf(room).filter((id) => id !== who) };
+  };
+
   const rpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     town_inn_for_players: ({ campaign, who, entry_key, as_player }) => {
       const reader = parts.readerOf(campaign, who, as_player);
@@ -211,7 +241,7 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
       const told = (rows: Row[]) => rows.filter(isOpen).map((r) => ({ ref: r.ref, item: r.face === null ? r.item : null, name: r.name, note: r.note, per: r.per, price: r.price, sleeps: r.sleeps }));
       const mine = rooms().find((r) => r.actor_id === who && isLive(r));
       const here = !!mine && mine.town_id === where!.town.id && parts.keyNow(where!.town, String(mine.inn)) === entry_key;
-      return { data: structuredClone({ name: named!.name, rooms: told(inn.rooms), food: told(inn.food), pay: payWays(campaign), mine: mine ? { id: mine.id, here, ...taken(mine) } : null }), error: null };
+      return { data: structuredClone({ name: named!.name, rooms: told(inn.rooms), food: told(inn.food), pay: payWays(campaign), mine: mine ? { id: mine.id, here, ...taken(mine), sharers: shares.sharersOf(mine) } : null, shared: sharedBy(who, reader, where!.town, entry_key) }), error: null };
     },
 
     town_inn_for_gm: ({ campaign, town, entry_key }) => {
@@ -219,12 +249,14 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
       const inn = at ? innAt(at, String(entry_key)) : null;
       if (!at || !inn) return { data: null, error: null };
       const key = parts.keyNow(at, String(entry_key));
-      const sleepers = rooms().filter((r) => r.town_id === at.id && isLive(r) && parts.keyNow(at, String(r.inn)) === key).map((r) => ({ actor_id: r.actor_id, ...taken(r) }));
+      const sleepers = rooms().filter((r) => r.town_id === at.id && isLive(r) && parts.keyNow(at, String(r.inn)) === key).map((r) => ({ id: r.id, actor_id: r.actor_id, sharers: shares.sharersOf(r), ...taken(r) }));
       return { data: structuredClone({ ...inn, pay: payWays(campaign), sleepers }), error: null };
     },
 
     take_town_room: (args, tag) => parts.allOrNothing(() => take(args, tag)),
     buy_at_town_inn: (args, tag) => parts.allOrNothing(() => buy(args, tag)),
+    share_town_room: (args, tag) => parts.allOrNothing(() => shares.rpcs.share_town_room(args, tag)),
+    leave_town_room: (args, tag) => parts.allOrNothing(() => shares.rpcs.leave_town_room(args, tag)),
   };
-  return { rpcs };
+  return { rpcs, shares };
 }

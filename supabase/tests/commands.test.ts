@@ -972,7 +972,7 @@ beforeAll(async () => {
       const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The feather inn', kind: 'homebrew' }).select('id').single()).id as string;
       must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
       const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
-      const services = [{ id: 'bunk', name: 'A bunk', price: { heron: 0 }, innList: 'lodging' }, { id: 'stew', name: 'Eel stew', price: { heron: 0 } }];
+      const services = [{ id: 'bunk', name: 'A bunk', price: { heron: 0 }, innList: 'lodging', sleeps: 2 }, { id: 'stew', name: 'Eel stew', price: { heron: 0 } }];
       must(await world.admin.from('library_entries').insert([
         entry('rulesSet', 'rules', { currency: [{ key: 'heron', valueInBase: 1 }] }), entry('location', 'market', {}), entry('location', 'rest', { parentId: 'market', offers: 'lodging' }), entry('shop', 'host', { locationId: 'rest', services }),
       ]).select('id'));
@@ -983,6 +983,17 @@ beforeAll(async () => {
       must(await world.admin.from('expeditions').update({ ended_at: 0 }).eq('id', trip).select('id'));
       for (const who of [wren, ash]) must(await world.admin.from('character_settlements').insert({ campaign_id: campaignId, actor_id: who.id, place_id: market, expedition_id: trip, spot: 'place:rest', arrived_seconds: 0 }).select('id'));
       return { buyer: { wren, ash }[buyer], key: 'place:rest', ref: `service:host:${row}`, price: { heron: 0 } };
+    },
+    async freshSharedRoom(who, shared) {
+      // #2270: that bunk, taken by one of the two; the other shares it, or could.
+      const { buyer: payer, key: inn, ref: room } = await this.freshAtInn(who, 'bunk');
+      const { campaignId } = payer;
+      const stands = must(await world.admin.from('character_settlements').select('actor_id, place_id').eq('campaign_id', campaignId)) as { actor_id: string; place_id: string }[];
+      const taken = { campaign_id: campaignId, actor_id: payer.id, town_id: stands[0]!.place_id, inn, room, name: 'A bunk', price: { heron: 0 }, pay: 'byDay', taken_seconds: 0 };
+      const roomId = must(await world.admin.from('town_rooms').insert(taken).select('id').single()).id as string;
+      const sharer = { id: stands.find((s) => s.actor_id !== payer.id)!.actor_id, campaignId, ownerUserId: who === 'wren' ? world.playerB.id : world.playerA.id };
+      if (shared) must(await world.admin.from('town_room_shares').insert({ campaign_id: campaignId, room_id: roomId, actor_id: sharer.id, began_seconds: 0 }).select('id'));
+      return { payer, sharer, roomId };
     },
     async freshSceneVote(over) {
       // #1660: written as a call would leave it, with its time already over when asked, so no case waits.
