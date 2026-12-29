@@ -122,6 +122,39 @@ export function markedDeep(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, PLAIN_KEYS.includes(k) ? playerLinkMarks(v, []) : markedDeep(v)]));
 }
 
+/**
+ * private.player_marked_text: markedText, but a link whose target is open stays too, also inside a style mark (#2505). A
+ * style mark in such a link's label is its words. Each kept link is set aside while markedText reads the rest.
+ */
+// mirrors: private.player_marked_text from 20270102000580_text_2505_setting_keeps_marks.sql
+export function playerMarkedText(text: string, open: readonly string[]): string {
+  if (!text.includes('[[mark:')) return playerLinkText(text, open);
+  let done = text
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0001-\u0007]/g, '')
+    .replace(/(\[\[[A-Za-z]+:)\s+/g, '$1')
+    .replace(/(\[\[[A-Za-z]+:[^\][|:\s]*)\s*:\s*/g, '$1:');
+  const kept: string[] = [];
+  for (const [mark, kind, id, holds = ''] of [...done.matchAll(/\[\[(?!mark:)([A-Za-z]+):([^\][|":]+)(\|(?:\[\[mark:[A-Za-z]*\|[^\][|]*\]\]|[^\]])*)?\]\]/g)]) {
+    const label = holds.replace(/\[\[mark:[A-Za-z]*\|([^\][|]*)\]\]/g, '$1');
+    // Where a style mark went, not even one `[` may stay: two pieces could meet and make a mark of another entry.
+    if (label.includes(label === holds ? '[[' : '[') ||!open.includes(`${kind}:${id!.trim()}`)) continue;
+    kept.push(`[[${kind}:${id}${label}]]`);
+    done = done.replaceAll(mark, () => `\u0006${kept.length}\u0007`);
+  }
+  // eslint-disable-next-line no-control-regex
+  return markedText(done).replace(/\u0006(\d+)\u0007/g, (_, n: string) => kept[Number(n) - 1]!);
+}
+
+/** private.player_marked_data: playerMarkedText through an entry's data; a name, a title, an id and each key as playerLinkMarks gives them. */
+// mirrors: private.player_marked_data from 20270102000580_text_2505_setting_keeps_marks.sql
+export function playerMarkedData(value: unknown, open: readonly string[]): unknown {
+  if (!holdsMark(value)) return value;
+  if (typeof value === 'string') return playerMarkedText(value, open);
+  if (Array.isArray(value)) return value.map((v) => playerMarkedData(v, open));
+  return Object.fromEntries(Object.entries(value as Row).map(([k, v]) => [playerLinkText(k, open), PLAIN_KEYS.includes(k) ? playerLinkMarks(v, open) : playerMarkedData(v, open)]));
+}
+
 /** private.player_link_marks: playerLinkText through a value, each string and each key. */
 export function playerLinkMarks(value: unknown, open: readonly string[]): unknown {
   if (!holdsMark(value)) return value;

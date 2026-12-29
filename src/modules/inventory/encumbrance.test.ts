@@ -51,6 +51,14 @@ const coinRules = combineEncumbrance([
   },
 ]);
 
+describe("a level's words", () => {
+  // Purpose: Load draws a level's effect and speed in one plain line, so the book's marks and a link in them are their words (#2505).
+  it("reads a level's effect and speed as plain words", () => {
+    const rules = combineEncumbrance([{ mode: 'slot', slot: { tiers: [{ label: 'Laden', maxSlots: 10, effect: '[[mark:b|Slowed]], see [[rule:pace|the pace]]', movement: 'At a [[mark:i|crawl]]' }] } }]);
+    expect(rules.slot?.tiers).toEqual([{ label: 'Laden', max: 10, effect: 'Slowed, see the pace', movement: 'At a crawl' }]);
+  });
+});
+
 describe('slot mode', () => {
   const kit = () => [
     line('Iron pot', { slots: 2 }),

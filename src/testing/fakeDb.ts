@@ -45,7 +45,7 @@ import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePu
 import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
-import { holdsMark, linksOpenToPlayers, linkTargets, markedDeep, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
+import { holdsMark, linksOpenToPlayers, linkTargets, markedDeep, plainText, playerLinkMarks, playerLinkText, playerMarkedData } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
@@ -7622,8 +7622,8 @@ export function createFakeDb(): FakeWorld {
     // reader may see them in THIS campaign: the GM all of them; another member the player-facing ones (a patch's
     // items judged by this campaign's packs alone) and the tables a pack opens; nobody else anything. The readable
     // part only. (The fake doesn't model which items a campaign has opened: a member reads every item of its packs.)
-    // A player's rows follow the rule for link marks (#2103); the face of an item that starts unidentified isn't made here.
-    // mirrors: private.library_read from 20261226021540_fix_2103_link_marks_for_players.sql
+    // A player's rows follow the rule for link marks (#2103) and keep the book's style marks (#2505).
+    // mirrors: private.library_read from 20270102000580_text_2505_setting_keeps_marks.sql
     campaign_library: ({ campaign, packs, after_id, page_size }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       const gm = isGmOf(campaign);
@@ -7634,7 +7634,9 @@ export function createFakeDb(): FakeWorld {
       const asRead = (e: Row): Row => {
         if (gm || !(holdsMark(e.data) || holdsMark(e.name))) return e;
         const open = linksOpenToPlayers(tables, campaign, linkTargets(JSON.stringify(e.data)), itemOpen, unidentifiedCategories(tables, campaign));
-        return { ...e, name: playerLinkText(String(e.name), []), data: playerLinkMarks(e.data, open) };
+        // An unidentified item's face (data made by libraryFaces, not the row's own) is plain words, as the database gives it.
+        const face = !tables.library_entries.some((own) => own.id === e.id && own.data === e.data);
+        return { ...e, name: playerLinkText(String(e.name), []), data: face ? playerLinkMarks(e.data, []) : playerMarkedData(e.data, open) };
       };
       const attached = tables.campaign_packs
         .filter((cp) => cp.campaign_id === campaign && (!Array.isArray(packs) || packs.includes(cp.pack_id)))

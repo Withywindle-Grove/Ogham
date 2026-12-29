@@ -25,6 +25,25 @@ export const TEXT_CASES: { says: string; text: string; read: string }[] = [
   { says: 'reads a text with no mark as before', text: `[[npc:${OLD_TOM}|Old Tom]] is [[place:low-hall]].`, read: 'Old Tom is low hall.' },
 ];
 
+/** The links a player may open in OPEN_CASES, as private.links_open_to_players gives them. */
+export const OPEN_LINKS = ['item:silver-key', 'spell:lull'];
+/** A text of the setting as a pack writes it, and as a player who may open OPEN_LINKS reads it (private.player_marked_text; #2505). */
+export const OPEN_CASES: { says: string; text: string; read: string }[] = [
+  { says: 'keeps an open link beside a mark', text: '[[mark:b|Low]] by [[item:silver-key|the key]]', read: '[[mark:b|Low]] by [[item:silver-key|the key]]' },
+  { says: 'keeps an open link inside a mark, and makes a closed one its label', text: `[[mark:bi|See [[item:silver-key|the key]] and [[npc:${OLD_TOM}|a man]]]] now`, read: '[[mark:bi|See [[item:silver-key|the key]] and a man]] now' },
+  { says: 'keeps an open link round a mark, its label plain', text: '[[item:silver-key|the [[mark:i|old]] key]] [[mark:b|waits]]', read: '[[item:silver-key|the old key]] [[mark:b|waits]]' },
+  { says: 'makes a closed link round a mark its label', text: `[[npc:${OLD_TOM}|the [[mark:i|old]] man]] and [[item:silver-key]]`, read: 'the old man and [[item:silver-key]]' },
+  { says: 'keeps an open link in a mark of a wrong form', text: '[[mark:x|by [[spell:lull|the lull]]]] [[mark:b|now]]', read: 'by [[spell:lull|the lull]] [[mark:b|now]]' },
+  { says: 'keeps two open links, one written twice', text: '[[item:silver-key|a key]], [[spell:lull|a lull]], [[item:silver-key|a key]] [[mark:u|x]]', read: '[[item:silver-key|a key]], [[spell:lull|a lull]], [[item:silver-key|a key]] [[mark:u|x]]' },
+  { says: 'reads an open link with blanks as before', text: '[[item: silver-key |the key]] [[mark:u|x]]', read: '[[item:silver-key |the key]] [[mark:u|x]]' },
+  { says: 'makes a link that names a pack its label', text: '[[item:fen:silver-key|the key]] [[mark:u|x]]', read: 'the key [[mark:u|x]]' },
+  { says: 'drops the id of a link that nobody closed, before an open one', text: `[[mark:b|Not]] [[npc:${OLD_TOM} nor [[item:silver-key|the key]]`, read: '[[mark:b|Not]]  nor [[item:silver-key|the key]]' },
+  { says: 'drops an id that a mark with no words hides in an open link', text: `[[item:silver-key|a [[[mark:b|]][npc:${OLD_TOM}|b]] [[mark:b|now]]`, read: ' b [[mark:b|now]]' },
+  { says: 'drops the id of a link in an open link', text: `[[item:silver-key|see [[npc:${OLD_TOM}|him]]]] [[mark:b|now]]`, read: 'see him [[mark:b|now]]' },
+  { says: 'takes out the signs it sets links aside with', text: `[[mark:b|a]] \u00061\u0007 [[item:silver-key|k]] \u0001npc:${OLD_TOM.replace('-', ' ')}\u0002`, read: `[[mark:b|a]] 1 [[item:silver-key|k]] npc:old tom` },
+  { says: 'reads a text with no mark as before', text: `[[npc:${OLD_TOM}|Old Tom]] has [[item:silver-key|the key]].`, read: 'Old Tom has [[item:silver-key|the key]].' },
+];
+
 const TREE = 'Red Tree';
 /** A stored text, a magic thing's true name, and the text with the name masked by MASK_FACE (private.words_masked). */
 export const MASK_CASES: { says: string; text: string; name: string; read: string }[] = [

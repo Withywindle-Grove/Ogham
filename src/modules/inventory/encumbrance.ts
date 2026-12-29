@@ -7,7 +7,7 @@
 // never count. A bag with `weightEmpty` and `weightFull` weighs by how full it is, and its contents never count
 // either (eq-5); an item's `carryBonus` raises its wearer's limit while worn or held (eq-6).
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
-import { plainTrimmed } from '../library/linkMarks.ts';
+import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
 import { weighed, type ThingMark } from './thingConditions.ts';
 
 export interface Tier {
@@ -178,7 +178,8 @@ export interface ScoreMove {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const wholeOrNull = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null);
 const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value);
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
+/** A text of the pack, each mark in it as its words: the Pack tab draws it as one plain line (#2505). */
+const text = (value: unknown) => (typeof value === 'string' ? plainLinks(value) : '');
 /** A movement: text ("120 ft"), or a whole number some packs write (30, read as "30"; pack review area 2, 2026-11-03). */
 const movementText = (value: unknown) => (wholeOrNull(value) !== null ? String(value) : text(value));
 
