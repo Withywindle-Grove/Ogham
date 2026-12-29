@@ -76,6 +76,7 @@ const READERS_EXEMPT = [
   'scripts/docs-only.mjs',
   'scripts/docs-only.test.mjs',
   'scripts/fold-09.mjs', // part of the docs check, which a docs-only commit runs
+  'scripts/look-page.mjs', // the same: the docs check holds the form that it reads; no app code or test reads the page
 ];
 
 function walk(dir) {

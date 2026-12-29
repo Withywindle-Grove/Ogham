@@ -1,10 +1,10 @@
 # The look: read this first, before you draw, build or check a screen
 
-In force since 29 Dec 2026 (Francis). At most 70 lines: a new rule replaces a line, it does not add a second one. Read it from `origin/main`: it changes. ◻ = ruled, not built yet. **Draw it all the same. Build it only when your ticket names it;** the shared part then changes it everywhere at once. The ids (std-…, tsr-…, twn-…) lead to the ruling files in `rulings/`.
+In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a new rule replaces a line, it does not add a second one (`npm run docs:check` counts them). Read it from `origin/main`: it changes. ◻ = ruled, not built yet. **Draw it all the same. Build it only when your ticket names it;** the shared part then changes it everywhere at once. The ids (std-…, tsr-…, twn-…) lead to the ruling files in `rulings/`.
 
 **What wins.** This page wins over `docs/06`, a drawing and a ticket, for how a part looks; the code is no source for the look. What a screen holds and does stays as its approved drawing has it, unless a line here names it. One exception: **Francis's own words about that very screen win over this page,** and the page then names the exception. If it does not name it yet, quote the words with their date and tell the driver; do not choose in silence. Words that a later "everywhere" of Francis replaced do not count. A screen that is not redrawn yet keeps its old look; nobody copies from it, and nobody changes it without its own approved drawing.
 
-**Look commits,** the merges that changed the look. A branch that lacks one shows an old look: take `main` in before you make a picture.
+**Look commits,** the merges that changed the look. A branch that lacks one shows an old look (`npm run look:behind`): take `main` in before you make a picture.
 - `9d5613ace` shared parts (PR 2319)
 
 ## Before you start
@@ -50,4 +50,4 @@ Weather card after the roll ◻ (std-32): the weather's words as the red title, 
 - **A person, a group and a boxed rule at a place** are full tiles in the book's box color, not white (twn-7; Francis, 26 Dec: "Npc should be colored tile like source material").
 
 ## After you draw or build
-A session that did not make the pictures checks them with [the picture checklist](look-checklist.md). No picture goes to Francis before its record is clean.
+Run `npm run look:check -- <page>` (`docs/testing.md`) and mend what is yours in its "off" lines. Then a session that did not make the pictures checks them with [the picture checklist](look-checklist.md). No picture goes to Francis before its record is clean.

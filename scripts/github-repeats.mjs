@@ -34,8 +34,6 @@ export const REPEATS_LOOPS = {
   'player-tab': PLAYER_TICKET,
   // Not in the GitHub check trial: its commits keep the full check on the machine that makes them.
   'pack-tab': /^pack-tab-\d+(-|$)/,
-  // The same. For the loop of #2306 only: its line comes out when the loop is on main.
-  'shared-parts': /^shared-parts-\d+(-|$)/,
   // The town's build (#2238), this loop only: its line comes out when the loop is on main.
   town: TOWN_TICKET,
 };
