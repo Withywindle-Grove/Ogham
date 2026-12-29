@@ -13,10 +13,14 @@ import { trimBlanks } from './library.ts';
 
 type Row = Record<string, unknown>;
 
-/** Like private.plain_link_text (…_players_never_get_link_ids.sql): the app's plainLinks, then anything still starting
- *  a mark is dropped up to its `]]` or the next space, so no id is left. */
-// mirrors: private.plain_link_text from 20261113200000_players_never_get_link_ids.sql
-export const plainText = (value: string): string => plainLinks(value).replace(/\[\[[A-Za-z]+:[^\]\s]*(\]\])?/g, '');
+/** Like private.plain_link_text: the app's plainLinks, then anything still starting
+ *  a mark is dropped up to its `]]` or the next space, again until none is left, so no id is left. */
+// mirrors: private.plain_link_text from 20270102000580_text_2505_setting_keeps_marks.sql
+export function plainText(value: string): string {
+  let done = plainLinks(value);
+  while (/\[\[[A-Za-z]+:/.test(done)) done = done.replace(/\[\[[A-Za-z]+:[^\]\s]*(\]\])?/g, '');
+  return done;
+}
 
 /**
  * private.link_targets: what the marks in a text name, each once, as `kind:id`, the id's blanks trimmed. A mark that names
@@ -110,8 +114,8 @@ export function markedText(text: string): string {
 }
 const innermost = (text: string): string | undefined => /\[\[[A-Za-z]+:(?:(?!\[\[|\]\])[\s\S])*\]\]/.exec(text)?.[0];
 
-/** What stays plain words in a rule's JSON, whatever a pack wrote: names, titles, leads, ids, a table's column heads. */
-const PLAIN_KEYS = ['id', 'name', 'title', 'heading', 'lead', 'group', 'source', 'columns', 'die', 'tableRef', 'statBlockId'];
+/** What stays plain words in a rule's JSON, whatever a pack wrote: names, titles, headings, leads, ids, a table's column heads. */
+const PLAIN_KEYS = ['id', 'name', 'title', 'h', 'heading', 'lead', 'group', 'source', 'columns', 'die', 'tableRef', 'statBlockId'];
 
 /** private.plain_link_marks: a rule's JSON as a player reads it, each text through markedText. */
 // mirrors: private.plain_link_marks from 20270102000320_text_2367_marks_for_players.sql
@@ -132,7 +136,7 @@ export function playerMarkedText(text: string, open: readonly string[]): string 
   let done = text
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0001-\u0007]/g, '')
-    .replace(/(\[\[[A-Za-z]+:)\s+/g, '$1')
+    .replace(/(\[\[(?!mark:)[A-Za-z]+:)\s+/g, '$1')
     .replace(/(\[\[[A-Za-z]+:[^\][|:\s]*)\s*:\s*/g, '$1:');
   const kept: string[] = [];
   for (const [mark, kind, id, holds = ''] of [...done.matchAll(/\[\[(?!mark:)([A-Za-z]+):([^\][|":]+)(\|(?:\[\[mark:[A-Za-z]*\|[^\][|]*\]\]|[^\]])*)?\]\]/g)]) {

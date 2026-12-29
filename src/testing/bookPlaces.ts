@@ -323,13 +323,18 @@ const LONG_TRAP_HAZARDS = [
   { name: 'The strongbox’s needle', row: 'chest', kind: 'treasure', chance: { die: 'd6', on: [1] } },
 ];
 
-/** A place of BOOK_PLACES with its traps, and the conditions and the rule that they name; `folds` has one, a heading. */
+/** A place of BOOK_PLACES with its traps, and the conditions and the rule that they name; `folds` has one, a heading; `marks` one, a box
+ *  with a stat line (#2486). */
 export function withTraps(of: keyof typeof BOOK_PLACES): BookPlace {
   const { place, entries } = BOOK_PLACES[of];
   const { gm } = place as { gm: { text: { blocks: Record<string, unknown>[] } } };
   if (of === 'folds') {
     const headed = gm.text.blocks.map((b) => (b.h === 'Crack in the Floor' ? { ...b, id: 'crack' } : b));
     return { place: { ...place, gm: { text: { blocks: headed } }, hazards: [{ name: 'Crack in the Floor', row: 'crack', kind: 'room', chance: { die: 'd6', on: [1] } }] }, entries };
+  }
+  if (of === 'marks') {
+    const pit = { id: 'crab-pit', title: 'Crab pit', box: [{ p: 'The [[mark:b|net floor]] drops into the crabs.' }, { statLine: '[[mark:b|AC]] 4, [[mark:b|HD]] 1 (5 hp), [[mark:b|Att]] 1 × pincer (1d4)', statBlockId: 'tide-crab' }] };
+    return { place: { ...place, gm: { text: { blocks: [...gm.text.blocks, pit] } }, hazards: [{ name: 'Crab pit', row: 'crab-pit', kind: 'room', chance: { die: 'd6', on: [1, 2] } }] }, entries };
   }
   const blocks = of === 'long' ? gm.text.blocks : gm.text.blocks.flatMap((b) => (b.id === 'straw' ? [b, ...TRAP_BLOCKS] : [b]));
   return {

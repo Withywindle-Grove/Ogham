@@ -1187,7 +1187,7 @@ if (new URLSearchParams(window.location.search).get('links') === '1') {
   if (play && Array.isArray(play.prepared)) (play.prepared as unknown[]).push({ spell: 'mire-grip', level: 1 });
   fen('item', 'fen-candle', 'Fen candle', { category: 'gear', weightCoin: 1, description: 'A stub of rush and tallow that burns green.' });
   fen('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A thing of reeds and mud.' });
-  const lanternNotes = 'Burns a [[item:fen-candle|fen candle]] a night; a [[statBlock:bog-lurker|bog lurker]] shuns its light.';
+  const lanternNotes = 'Burns [[mark:bu|a [[item:fen-candle|fen candle]] a night]]; a [[statBlock:bog-lurker|bog lurker]] shuns its light.';
   line('line-reed-lantern', wren, 'Reed lantern', { weight_coin: 10, item_data: { notes: lanternNotes }, source_pack_id: 'pack-fen' });
 }
 // Take from the stash (K12, PK4b), only with ?stash=1: a stack of 999 with a long name (the "Take" sheet), and a heavy
@@ -5326,6 +5326,28 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <La1133cScene scene={la1133c} db={harnessDb(world.db)} gm={gm} campaignId={campaign} />
+    </StrictMode>,
+  );
+} else if (mapParts === 'levelFileRefuses') {
+  // The tile's own "Feet in one square" (#2429) on a level of 1 ft that this database does not hold: the least size, a
+  // size that is none, and a save that is refused. As the GM's Scene page holds it: the book's faces, the Scene's pop-ups.
+  const [{ LevelSquareFeet }, { LevelFileTile }, { BookFaces }, { ScenePopUpScope }, { ToastHost: Toasts, BookToasts: InBook }] = await Promise.all([import('../app/PlaceMap.tsx'), import('../ui/MapParts.tsx'), import('../ui/BookFaces.tsx'), import('../ui/Dialog.tsx'), import('../ui/ToastHost.tsx')]);
+  await import('../gallery/Gallery.css');
+  const grid = { id: 'no-such-grid', feet: 1 };
+  createRoot(root).render(
+    <StrictMode>
+      <Toasts>
+        <InBook>
+          <main className="gallery__map-page">
+            <h1>Ground floor</h1>
+            <ScenePopUpScope.Provider value>
+              <BookFaces>
+                <LevelFileTile file="gull-ground.uvtt" sending={false} feet={<LevelSquareFeet db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } }} campaignId={campaign} grid={grid} onChanged={() => undefined} />} onAdd={() => undefined} />
+              </BookFaces>
+            </ScenePopUpScope.Provider>
+          </main>
+        </InBook>
+      </Toasts>
     </StrictMode>,
   );
 } else if (mapParts) {

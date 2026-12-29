@@ -187,8 +187,9 @@ export function spreadTextFields(file) {
 }
 
 const STYLE_START = `[[${STYLE_KIND}`;
-/** The fields that hold a name, a title, a heading, a lead or an id: words with one look of their own, or words the app compares. */
-const NO_STYLE = /^(?:name|names|title|lead|h|heading|hoard|key|id|ids)$|[a-z](?:Name|Title|Id|Ids|Ref|Refs)$/;
+/** The fields that hold a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id: words
+ * with one look of their own, or words the app compares. The app sends players such words with no mark. */
+const NO_STYLE = /^(?:name|names|title|label|lead|h|heading|group|source|columns|die|hoard|key|id|ids)$|[a-z](?:Name|Title|Id|Ids|Ref|Refs)$/;
 /** The field a path ends in ("locations[0].gm.text.blocks[2].list[1]" gives "list"). */
 const fieldOf = (path) => path.replace(/(?:\[\d+\])+$/, '').replace(/^.*\./, '');
 
@@ -253,7 +254,7 @@ export function styleMarkErrors(file) {
   if (marked.length === 0) return [];
   const names = trueNames(file);
   return marked.flatMap(([path, text]) => [
-    ...(NO_STYLE.test(fieldOf(path)) ? [`${path}: a mark for bold, italic or underline has no place in a name, a title, a heading, a lead or an id; write the words alone.`] : []),
+    ...(NO_STYLE.test(fieldOf(path)) ? [`${path}: a mark for bold, italic or underline has no place in a name, a title, a heading, a lead, a label, a source, a table's heads or an id; write the words alone.`] : []),
     ...styleFaults(text, names).map((fault) => `${path}: ${fault}`),
   ]);
 }

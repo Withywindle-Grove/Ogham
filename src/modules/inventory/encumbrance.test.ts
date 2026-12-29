@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveRules } from '../library/options.ts';
+import { speedFromTier } from './carriedReading.ts';
 import { bagFill, carriedLoad, combineEncumbrance, fillWords, isTreasure, modesOffered, speedOf, speedUnitOf, toLoadLine, type CarriedLoad, type LoadLine } from './encumbrance.ts';
 
 const loadOf = (carried: CarriedLoad) => ('load' in carried ? carried.load : null);
@@ -56,6 +57,14 @@ describe("a level's words", () => {
   it("reads a level's effect and speed as plain words", () => {
     const rules = combineEncumbrance([{ mode: 'slot', slot: { tiers: [{ label: 'Laden', maxSlots: 10, effect: '[[mark:b|Slowed]], see [[rule:pace|the pace]]', movement: 'At a [[mark:i|crawl]]' }] } }]);
     expect(rules.slot?.tiers).toEqual([{ label: 'Laden', max: 10, effect: 'Slowed, see the pace', movement: 'At a crawl' }]);
+  });
+
+  // Purpose: the database keeps a level's name as the pack wrote it, so a name with a mark shows plain words and still
+  // finds its level's speed by the written one.
+  it("shows a marked level's name plain, and finds its speed by the database's word", () => {
+    const rules = combineEncumbrance([{ mode: 'slot', slot: { tiers: [{ label: '[[mark:b|Laden]]', maxSlots: 10, effect: '', movement: '60 ft' }] } }]);
+    expect(rules.slot?.tiers[0]?.label).toBe('Laden');
+    expect(speedFromTier(rules, 'slot', '[[mark:b|Laden]]')).toBe(60);
   });
 });
 

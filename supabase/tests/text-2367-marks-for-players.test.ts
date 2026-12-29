@@ -5,7 +5,7 @@
 //   Purpose:
 //   1. A text keeps bold, italic and underline; a link inside, round or across a mark leaves its label and never its id.
 //   2. A true name is masked with a mark round it, inside it and across it.
-//   3. A block of a place's book text, and a rule's JSON, keep marks in texts, items and cells; a name, a title, a lead
+//   3. A block of a place's book text, and a rule's JSON, keep marks in texts, items and cells; a name, a title, a heading, a lead
 //      and a table's heads are plain, so the roll's column is still found by its head.
 //   4. No one who signs in may call the functions.
 import { describe, expect, it } from 'vitest';
@@ -43,7 +43,7 @@ describe("the book's marks in what players are sent, in the database", () => {
       `select (select jsonb_agg(private.book_block(b.x) order by b.n) from jsonb_array_elements(${quoted(blocks)}::jsonb) with ordinality b(x, n)) as blocks, private.plain_link_marks(${quoted({ name: '[[mark:b|Tide]]', text: { blocks: blocks.slice(1, 4) } })}::jsonb) as rule`,
     );
     const lead = { lead: 'Cold', text: '[[mark:i|wet]]' };
-    expect(read!.blocks).toEqual([{ h: '[[mark:i|The hall]]' }, lead, { list: ['[[mark:u|one]]'] }, table, { box: [{ p: '[[mark:b|in a box]]' }], title: 'Box' }]);
+    expect(read!.blocks).toEqual([{ h: 'The hall' }, lead, { list: ['[[mark:u|one]]'] }, table, { box: [{ p: '[[mark:b|in a box]]' }], title: 'Box' }]);
     expect(read!.rule).toEqual({ name: 'Tide', text: { blocks: [lead, { list: ['', '[[mark:u|one]]'] }, table] } });
   }, 60_000);
 

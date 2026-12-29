@@ -22,6 +22,8 @@ export const TEXT_CASES: { says: string; text: string; read: string }[] = [
   { says: 'keeps the outer of two marks, a link in the inner one its label', text: `[[mark:i|by [[mark:b|[[npc:${OLD_TOM}|a man]]]] only]]`, read: '[[mark:i|by a man only]]' },
   { says: 'makes a mark with a bracket or a bar in it its words', text: '[[mark:b|a ] b]] [[mark:b|a|b]]', read: 'a ] b a|b' },
   { says: 'leaves nothing of a mark with no words', text: 'a[[mark:b|]]b[[mark:i| ]]c', read: 'ab c' },
+  { says: 'leaves no link where a broken one is taken out of brackets', text: `[[[x:]][npc:${OLD_TOM}|a man]]`, read: ' man]]' },
+  { says: 'makes a mark with a blank before its letters its words', text: '[[mark: b|Low]] [[mark:i|hall]]', read: 'Low [[mark:i|hall]]' },
   { says: 'reads a text with no mark as before', text: `[[npc:${OLD_TOM}|Old Tom]] is [[place:low-hall]].`, read: 'Old Tom is low hall.' },
 ];
 
@@ -40,6 +42,8 @@ export const OPEN_CASES: { says: string; text: string; read: string }[] = [
   { says: 'drops the id of a link that nobody closed, before an open one', text: `[[mark:b|Not]] [[npc:${OLD_TOM} nor [[item:silver-key|the key]]`, read: '[[mark:b|Not]]  nor [[item:silver-key|the key]]' },
   { says: 'drops an id that a mark with no words hides in an open link', text: `[[item:silver-key|a [[[mark:b|]][npc:${OLD_TOM}|b]] [[mark:b|now]]`, read: ' b [[mark:b|now]]' },
   { says: 'drops the id of a link in an open link', text: `[[item:silver-key|see [[npc:${OLD_TOM}|him]]]] [[mark:b|now]]`, read: 'see him [[mark:b|now]]' },
+  { says: 'leaves no link where a broken one is taken out of brackets, beside an open one', text: `[[item:silver-key|k]] [[[x:|]][npc:${OLD_TOM}|a man]]`, read: '[[item:silver-key|k]]  man]]' },
+  { says: 'makes a mark with a blank before its letters its words, beside an open link', text: '[[mark: b|Low]] [[item:silver-key|k]] [[mark:i|x]]', read: 'Low [[item:silver-key|k]] [[mark:i|x]]' },
   { says: 'takes out the signs it sets links aside with', text: `[[mark:b|a]] \u00061\u0007 [[item:silver-key|k]] \u0001npc:${OLD_TOM.replace('-', ' ')}\u0002`, read: `[[mark:b|a]] 1 [[item:silver-key|k]] npc:old tom` },
   { says: 'reads a text with no mark as before', text: `[[npc:${OLD_TOM}|Old Tom]] has [[item:silver-key|the key]].`, read: 'Old Tom has [[item:silver-key|the key]].' },
 ];

@@ -6,11 +6,11 @@
 --      closed become their words; so does a mark inside another mark or inside a link. A text with no such mark reads as private.player_link_text gives it.
 --   2. private.book_text(jsonb), new: the same for a value of a pack, trimmed; null when it isn't words.
 --      private.book_words stays plain: it reads names and titles, and the mask below looks for those names.
---   3. private.book_block: a paragraph, a heading, a list's items and the text after a lead go through (2). A lead, a
+--   3. private.book_block: a paragraph, a list's items and the text after a lead go through (2). A heading, a lead, a
 --      title, a source and an id stay plain.
 --   4. private.plain_link_marks: each string goes through (1), so a place's rules, a shared section, a place's activity
---      and a table's cells keep the marks. What is under a name, a title, a lead, an id, a source or a table's column
---      heads stays plain (private.place_row_words finds the roll's column by its head, "d6").
+--      and a table's cells keep the marks. What is under a name, a title, a heading, a lead, an id, a source or a table's
+--      column heads stays plain (private.place_row_words finds the roll's column by its head, "d6").
 --   5. private.words_masked: a hidden name that a mark cuts, or that stands in a mark with other words, is found too: the
 --      words are searched without their marks. On a find the whole text goes out as plain words, the name masked. A name
 --      is never looked for in the mark's own letters.
@@ -96,9 +96,9 @@ begin
   end if;
   marker := markers[1];
   body := raw -> marker;
-  if marker in ('p', 'h') then
+  if marker = 'p' then
     return case when private.book_text(body) is not null then jsonb_build_object(marker, private.book_text(body)) end;
-  elsif marker in ('source', 'statLine', 'tableRef') then
+  elsif marker in ('h', 'source', 'statLine', 'tableRef') then
     return case when private.book_words(body) is not null then jsonb_build_object(marker, private.book_words(body)) end;
   elsif marker = 'lead' then
     if private.book_words(body) is null or private.book_text(raw -> 'text') is null then
@@ -161,9 +161,9 @@ begin
     from jsonb_array_elements(body) with ordinality e(value, at);
     return walked;
   elsif jsonb_typeof(body) = 'object' then
-    -- Names, titles, leads and ids are plain words, whatever a pack wrote; so are a table's column heads and die.
+    -- Names, titles, headings, leads and ids are plain words, whatever a pack wrote; so are a table's column heads and die.
     select coalesce(jsonb_object_agg(e.key, case
-      when e.key = any (array['id', 'name', 'title', 'heading', 'lead', 'group', 'source', 'columns', 'die', 'tableRef', 'statBlockId'])
+      when e.key = any (array['id', 'name', 'title', 'h', 'heading', 'lead', 'group', 'source', 'columns', 'die', 'tableRef', 'statBlockId'])
         then private.player_link_marks(e.value, '{}')
       else private.plain_link_marks(e.value) end), '{}'::jsonb) into walked
     from jsonb_each(body) e;

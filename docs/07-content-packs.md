@@ -1022,7 +1022,7 @@ One level of nesting: a box holds blocks, never another box; a list holds string
 
 | Rule | What it says |
 |---|---|
-| Where | In every text read as rule text (this section's fields, their lists and cells), in a table's rows and in a place's book text. Never in a name, a title, a heading, a lead or an id |
+| Where | In every text read as rule text (this section's fields, their lists and cells), in a table's rows and in a place's book text. Never in a name, a title, a heading, a lead, a label, a group, a source, a table's heads or an id |
 | What it holds | Words and whole links. No `]` and no `\|` in the words, no space at either end. A link never holds a mark, and a mark never holds a mark |
 | Underline | An underline alone points to a detail in the same text, and is no tap. A link leads elsewhere, and is one |
 | A hidden thing's true name | Whole inside one mark, or outside all: the app hides the name by finding it whole |

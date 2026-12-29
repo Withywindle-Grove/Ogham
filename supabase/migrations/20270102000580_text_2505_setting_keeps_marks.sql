@@ -10,10 +10,14 @@
 --      as before; so does each key.
 --   3. private.library_read: the data of an entry that is no unidentified item goes through (2). A name and an
 --      unidentified item's face stay plain, as before.
+--   4. private.plain_link_text: its last pass runs until no start of a mark is left. It ran once, and where it took a
+--      piece out, the words on each side could meet as a whole link with its id ("[[[x:]][npc:id|a man]]"). Every read
+--      that strips links is covered. Any other text reads as before.
 -- The read's name, arguments, fields and rows are unchanged, and so is all that the GM reads. An entry with no style mark
--- reads as before. private.player_link_text, private.player_link_marks and private.marked_text do not change.
+-- reads as before, but for (4). private.player_link_text, private.player_link_marks and private.marked_text do not change.
 -- Writes no row; drops, renames and deletes nothing. A device that holds a pack reads the new words when it next reads
 -- that pack: after an import of it, or a change of what the players may see.
+-- builds on: private.plain_link_text(text) from 20261113200000_players_never_get_link_ids.sql
 -- builds on: private.library_read from 20261226021540_fix_2103_link_marks_for_players.sql
 
 -- 1. A text with its style marks and the links a player may open ------------------------------------------------------------
@@ -29,14 +33,15 @@ begin
   if done is null or strpos(done, '[[mark:') = 0 then
     return private.player_link_text(done, open_links);
   end if;
+  -- The signs that links are set aside with never come from a pack.
+  done := regexp_replace(done, '[' || chr(1) || '-' || chr(7) || ']', '', 'g');
   if coalesce(cardinality(open_links), 0) = 0 then
     return private.marked_text(done);
   end if;
   -- Each link that stays is set aside as chr(6) its number chr(7) while private.marked_text reads the rest: that function
   -- leaves no link at all, so no other id can stay. The blanks beside a link's colons go first, as in
-  -- private.player_link_text, so a target reads the same here.
-  done := regexp_replace(done, '[' || chr(1) || '-' || chr(7) || ']', '', 'g');
-  done := regexp_replace(done, '(\[\[[A-Za-z]+:)[[:space:]]+', '\1', 'g');
+  -- private.player_link_text, so a target reads the same here. A style mark's blank stays: such a mark is its words.
+  done := regexp_replace(done, '(\[\[(?!mark:)[A-Za-z]+:)[[:space:]]+', '\1', 'g');
   done := regexp_replace(done, '(\[\[[A-Za-z]+:[^][|:[:space:]]*)[[:space:]]*:[[:space:]]*', '\1:', 'g');
   -- A link's label ends at its first `]`, but for the end of a style mark inside it.
   for m in select distinct x from regexp_matches(done, '\[\[(?!mark:)([A-Za-z]+):([^][|":]+)(\|(?:[^]]|\[\[mark:[A-Za-z]*\|[^][|]*\]\])*)?\]\]', 'g') x loop
@@ -72,7 +77,7 @@ begin
     else
       -- Names, titles, leads and ids are plain words, whatever a pack wrote: the keys of private.plain_link_marks.
       return (select jsonb_object_agg(private.player_link_text(e.key, open_links), case
-          when e.key = any (array['id', 'name', 'title', 'heading', 'lead', 'group', 'source', 'columns', 'die', 'tableRef', 'statBlockId'])
+          when e.key = any (array['id', 'name', 'title', 'h', 'heading', 'lead', 'group', 'source', 'columns', 'die', 'tableRef', 'statBlockId'])
             then private.player_link_marks(e.value, open_links)
           else private.player_marked_data(e.value, open_links) end) from jsonb_each(body) e);
   end case;
@@ -218,3 +223,46 @@ language sql stable security definer set search_path = '' as $$
   left join faces f on f.id = r.id
   order by r.id;
 $$;
+
+-- 4. No start of a mark is left ---------------------------------------------------------------------------------------------
+
+-- As in 20261113200000_players_never_get_link_ids.sql, but the last pass.
+create or replace function private.plain_link_text(body text) returns text
+language plpgsql immutable set search_path = '' as $$
+declare
+  found text[];
+  target text;
+  label text;
+  words text;
+  done text := body;
+  n integer := 0;
+begin
+  if done is null then
+    return null;
+  end if;
+  loop
+    -- As linkMarks.ts: `[[`, the kind's letters, `:`, a target with no `]` or `|`, then an optional `|label` with no `]`.
+    found := regexp_match(done, '\[\[([A-Za-z]+):([^]|]+)(\|([^]]*))?\]\]');
+    exit when found is null or n >= 200;
+    target := found[2];
+    label := btrim(coalesce(found[4], ''), E' \t\r\n');
+    if label <> '' then
+      words := label;
+    else
+      if position(':' in target) > 0 then
+        target := substr(target, position(':' in target) + 1);
+      end if;
+      words := btrim(regexp_replace(btrim(target), '[-_]+', ' ', 'g'));
+    end if;
+    done := replace(done, '[[' || found[1] || ':' || found[2] || coalesce(found[3], '') || ']]', words);
+    n := n + 1;
+  end loop;
+  -- Anything still shaped like the start of a mark goes, with whatever follows it up to `]]` or the next space.
+  -- Again until none is left: what stood round a piece can meet and make another. Each turn makes the text shorter.
+  while done ~ '\[\[[A-Za-z]+:' loop
+    done := regexp_replace(done, '\[\[[A-Za-z]+:[^][:space:]]*(\]\])?', '', 'g');
+  end loop;
+  return done;
+end;
+$$;
+revoke execute on function private.plain_link_text(text) from public, anon, authenticated;

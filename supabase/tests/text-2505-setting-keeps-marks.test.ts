@@ -5,7 +5,7 @@
 //   Purpose:
 //   1. A text keeps its style marks and the links a player may open; every other link is its label and its id is nowhere.
 //   2. With no link open, a text of the setting reads as a place's text does (private.marked_text).
-//   3. In an entry's data a name, a title, a lead, an id and a table's heads are plain words; a value with no mark is as it was.
+//   3. In an entry's data a name, a title, a heading, a lead, an id and a table's heads are plain words; a value with no mark is as it was.
 //   4. No one who signs in may call the functions.
 import { describe, expect, it } from 'vitest';
 import { OLD_TOM, OPEN_CASES, OPEN_LINKS, TEXT_CASES } from '../../src/testing/textMarkCases.ts';
@@ -33,12 +33,12 @@ describe("the book's marks in a player's copy of the setting, in the database", 
 
   it("keeps marks in an entry's texts and cells alone, and an unmarked value as it was", () => {
     const text = '[[mark:b|Cold]] by [[mark:i|[[item:silver-key|the key]]]]';
-    const entry = { id: '[[mark:b|x]]', name: '[[mark:b|Tide]]', group: '[[mark:i|Fen]]', text: { blocks: [{ title: '[[mark:b|Box]]', box: [{ lead: '[[mark:b|Low]]', text }] }, { list: [text] }] }, columns: ['[[mark:b|d6]]'], rows: [['1-2', text], [3, null]], [`[[npc:${OLD_TOM}|Kept]]`]: true };
+    const entry = { id: '[[mark:b|x]]', name: '[[mark:b|Tide]]', group: '[[mark:i|Fen]]', text: { blocks: [{ title: '[[mark:b|Box]]', box: [{ lead: '[[mark:b|Low]]', text }] }, { h: '[[mark:b|Low water]]' }, { list: [text] }] }, columns: ['[[mark:b|d6]]'], rows: [['1-2', text], [3, null]], [`[[npc:${OLD_TOM}|Kept]]`]: true };
     const plain = { rows: [['1-2', 'Leeches'], []], text: 'No mark [here].', open: {}, none: null, n: 3 };
     const [read] = query<{ entry: unknown; plain: unknown; same: boolean }>(
       `select private.player_marked_data(${quoted(entry)}::jsonb, ${links(OPEN_LINKS)}) as entry, private.player_marked_data(${quoted(plain)}::jsonb, ${links(OPEN_LINKS)}) as plain`,
     );
-    expect(read!.entry).toEqual({ id: 'x', name: 'Tide', group: 'Fen', text: { blocks: [{ title: 'Box', box: [{ lead: 'Low', text }] }, { list: [text] }] }, columns: ['d6'], rows: [['1-2', text], [3, null]], Kept: true });
+    expect(read!.entry).toEqual({ id: 'x', name: 'Tide', group: 'Fen', text: { blocks: [{ title: 'Box', box: [{ lead: 'Low', text }] }, { h: 'Low water' }, { list: [text] }] }, columns: ['d6'], rows: [['1-2', text], [3, null]], Kept: true });
     expect(read!.plain).toEqual(plain);
   }, 60_000);
 

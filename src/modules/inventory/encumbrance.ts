@@ -180,6 +180,11 @@ const wholeOrNull = (value: unknown) => (typeof value === 'number' && Number.isI
 const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value);
 /** A text of the pack, each mark in it as its words: the Pack tab draws it as one plain line (#2505). */
 const text = (value: unknown) => (typeof value === 'string' ? plainLinks(value) : '');
+/** A level's name in plain words; where the pack wrote a mark in it, as written too: the database's word for the level. */
+const labelled = (value: unknown): Pick<Tier, 'label' | 'rawLabel'> => {
+  const label = text(value);
+  return typeof value === 'string' && value !== label ? { label, rawLabel: value } : { label };
+};
 /** A movement: text ("120 ft"), or a whole number some packs write (30, read as "30"; pack review area 2, 2026-11-03). */
 const movementText = (value: unknown) => (wholeOrNull(value) !== null ? String(value) : text(value));
 
@@ -198,8 +203,7 @@ function readTiers(value: unknown, maxKey: 'max' | 'maxSlots'): Tier[] {
     .flatMap((tier): Tier[] => {
       const max = wholeOrNull(tier[maxKey]);
       // A level with no label is kept (B16, FX2-5): its name comes from another pack, or it reads as built.
-      const label = text(tier.label);
-      return max === null ? [] : [{ label, max, effect: text(tier.effect), ...(movementText(tier.movement) ? { movement: movementText(tier.movement) } : {}) }];
+      return max === null ? [] : [{ ...labelled(tier.label), max, effect: text(tier.effect), ...(movementText(tier.movement) ? { movement: movementText(tier.movement) } : {}) }];
     })
     .sort((a, b) => a.max - b.max);
 }
@@ -611,7 +615,7 @@ function readBand(value: unknown): Tier[] {
     .flatMap((entry): Tier[] => {
       const max = wholeOrNull(entry.maxSlots);
       const movement = movementText(entry.speed) || movementText(entry.movement);
-      return max === null ? [] : [{ label: text(entry.label), max, effect: text(entry.effect), ...(movement ? { movement } : {}) }];
+      return max === null ? [] : [{ ...labelled(entry.label), max, effect: text(entry.effect), ...(movement ? { movement } : {}) }];
     })
     .sort((a, b) => a.max - b.max);
 }
