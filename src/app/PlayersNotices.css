@@ -232,6 +232,11 @@
   justify-content: space-between;
 }
 
+/* The menu's line stands between its rows, none under the last (#2372). */
+.notifications .list-row:last-child {
+  border-block-end: 0;
+}
+
 /* A row's origin in the menu: a line each, as on the tile. */
 .notifications__origin {
   display: block;
