@@ -166,8 +166,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(row.getByRole('button')).toHaveText(['Calendar', 'Cindermoult', 'Longdusk', 'Brume', 'Gloam']);
         await expect(row.getByRole('button', { pressed: true })).toHaveText('Calendar');
         const whole = async () => {
-          if (width === 375) await expect(row).toHaveClass(/button-row--list/);
-          else await expect(row).not.toHaveClass(/button-row--list/);
+          await expect(row).toHaveAttribute('data-shape', width === 375 ? 'list' : /^(row|tight|words)$/);
           expect(await row.getByRole('button').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))).toEqual([]);
         };
         await whole();

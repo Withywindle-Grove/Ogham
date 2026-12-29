@@ -169,6 +169,44 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
       });
 
+      // Purpose (#2432; drawing B, Francis 2026-12-29): with weather rules, under the four ways stands the switch Outdoors: a
+      // thin line over it from the row's left edge, the same room over the line, over the switch and under it. A tap turns it
+      // with the pop-up open and moves nothing; the page's Weather tile goes and comes with it.
+      test('⋯: the switch Outdoors under the ways', async ({ page }) => {
+        await openScene(page, '&explored=dungeon&open=1&daylight=1&sky=in');
+        await expect(page.getByRole('button', { name: /^Weather: Drizzle/ })).toBeVisible();
+        await page.getByRole('button', { name: 'Time options' }).click();
+        await page.getByRole('button', { name: /^Exploration(?! method)/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Exploration', exact: true });
+        const outdoors = sheet.getByRole('switch', { name: 'Outdoors' });
+        const track = outdoors.locator('.switch__track');
+        await expect(outdoors).toBeChecked();
+        await settled(page);
+        const card = await box(sheet);
+        const line = await box(sheet.locator('.exploration-sheet__sky'));
+        const on = await box(track);
+        const over = on.y - line.y;
+        expect(Math.abs(over - (card.y + card.height - on.y - on.height)), 'the room over and under').toBeLessThanOrEqual(2);
+        expect((await box(outdoors)).height).toBeGreaterThanOrEqual(44);
+        const ways = await box(sheet.getByRole('group', { name: 'Way of exploring' }));
+        expect(Math.abs(line.y - ways.y - ways.height - over), 'the room between the ways and the line').toBeLessThanOrEqual(2);
+        expect(Math.abs(line.x - ways.x)).toBeLessThanOrEqual(1);
+        const face = (l: Locator) => l.evaluate((el) => getComputedStyle(el).fontFamily);
+        await expect(outdoors.locator('.switch__name')).toHaveCSS('font-size', '20px');
+        expect(await face(outdoors.locator('.switch__name'))).toBe(await face(sheet.getByRole('button', { name: 'Dungeon' })));
+        await page.screenshot({ path: `test-results/layout-screens/exploration-outdoors-on-${width}-${scheme}.png` });
+        await clean(page);
+        await outdoors.click();
+        await expect(outdoors).not.toBeChecked();
+        await expect(page.getByRole('button', { name: /^Weather/, includeHidden: true })).toHaveCount(0);
+        await settled(page);
+        expect([await box(sheet), await box(track)]).toEqual([card, on]);
+        await page.screenshot({ path: `test-results/layout-screens/exploration-outdoors-off-${width}-${scheme}.png` });
+        await clean(page);
+        await outdoors.click();
+        await expect(page.getByRole('button', { name: /^Weather: Drizzle/, includeHidden: true })).toHaveCount(1);
+      });
+
       // Purpose (rgs-1, rgs-2): the short facts stand under the place's name, before the first heading, at the reading size;
       // each heading has its eye on its own line, all at one right edge inside the sheet, read aloud as "Shown to the
       // players" (a shared section is everyone's, #1924); a tap opens the eye there and then, and moves nothing.

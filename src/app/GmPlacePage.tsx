@@ -774,7 +774,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={travelOn} onRest={(length) => sceneMover()?.rest(group, length)} />}
       {/* The caller's ask (sl-1, #911; 81-3 C): an item of Notices, Move making the GM's move as built. */}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} onNoTime={moveNoTime} />
-      <ExploringOffer now={coming || (!between && way === undefined) ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), groupLabel, expeditionId, settlement: atSettlement }} />
+      <ExploringOffer now={coming || (!between && way === undefined) ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), outdoors: between ? null : !noSky, groupLabel, expeditionId, settlement: atSettlement }} />
       {hoards.sheets}
       {person.sheets}
       {taps.sheets}

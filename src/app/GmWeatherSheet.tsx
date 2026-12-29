@@ -172,7 +172,7 @@ export function GmWeatherSheet({
             <p className="weather__quiet">{rollLine(at)}</p>
           </div>
           <div className="dialog__actions">
-            <button type="button" className="button-secondary weather-sheet__change" onClick={() => setChanging(true)}>
+            <button type="button" className="button-secondary" onClick={() => setChanging(true)}>
               <DieGlyph die={die ?? 6} size={20} />
               Change weather
             </button>

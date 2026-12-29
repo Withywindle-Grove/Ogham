@@ -157,14 +157,6 @@
   min-inline-size: 0;
 }
 
-.weather-sheet__seasons > .button-row:not(.button-row--list) {
-  grid-auto-columns: auto;
-}
-
-.weather-sheet__seasons > .button-row:not(.button-row--list) > button {
-  padding-inline: var(--space-2);
-}
-
 /* One season's rule in the book's pop-up. */
 .weather-sheet__season-rule + .weather-sheet__season-rule {
   margin-block-start: var(--space-4);
