@@ -139,7 +139,7 @@ describe("a merchant's service lines (shopServices)", () => {
       { name: 'Ferry', price: { from: { bit: 1 }, to: { bit: 9 } }, per: 'crossing' },
       { name: 'Marsh gin', itemRef: 'fen-rules:marsh-gin', special: true },
     ];
-    const plain = { note: '', per: '', onItem: false, special: false, item: null };
+    const plain = { note: '', per: '', onItem: false, special: false, item: null, innList: null, sleeps: null };
     expect(shopServices({ services }, COINS)).toEqual([
       { ...plain, id: 'read-ring', name: 'Read a ring', note: 'By lamplight', price: { coins: { crown: 3 } }, onItem: true },
       { ...plain, id: 'ferry', name: 'Ferry', price: { ask: '1 bit to 9 bit' }, per: 'crossing' },
@@ -150,11 +150,19 @@ describe("a merchant's service lines (shopServices)", () => {
   // Purpose: a line with no price and no item is Ask; a line with no name is left out; a list that isn't one is empty.
   it('holds with absent fields and each bad shape', () => {
     expect(shopServices({ services: [{ name: 'A tale' }, { price: { bit: 1 } }, 'ferry', { name: 'Odd', per: 4, onItem: 'yes', special: 1 }] }, COINS)).toEqual([
-      { id: 'a tale', name: 'A tale', note: '', price: { ask: '' }, per: '', onItem: false, special: false, item: null },
-      { id: 'odd', name: 'Odd', note: '', price: { ask: '' }, per: '', onItem: false, special: false, item: null },
+      { id: 'a tale', name: 'A tale', note: '', price: { ask: '' }, per: '', onItem: false, special: false, item: null, innList: null, sleeps: null },
+      { id: 'odd', name: 'Odd', note: '', price: { ask: '' }, per: '', onItem: false, special: false, item: null, innList: null, sleeps: null },
     ]);
     expect(shopServices({}, COINS)).toEqual([]);
     expect(shopServices({ services: 'ferry' }, COINS)).toEqual([]);
+  });
+
+  // Purpose: a line at an inn says if it is a room or food, and a room its beds; a word or number of no use reads as not said.
+  it("reads an inn's room and its beds", () => {
+    const of = (line: Record<string, unknown>) => shopServices({ services: [{ name: 'Loft', ...line }] }, COINS).map((read) => [read.innList, read.sleeps]);
+    expect(of({ innList: 'lodging', sleeps: 2 })).toEqual([['lodging', 2]]);
+    expect(of({ innList: 'food' })).toEqual([['food', null]]);
+    for (const line of [{}, { innList: 'bath', sleeps: 0 }, { innList: 1, sleeps: 1.5 }, { innList: null, sleeps: 'two' }]) expect(of(line)).toEqual([[null, null]]);
   });
 });
 

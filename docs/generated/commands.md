@@ -155,6 +155,8 @@ Every change goes through one of these commands, which checks `can(user, command
 | `light.keepLit` | verbose | Player A: a player can switch Keep lit on for their own light | Player A: a player can't switch Keep lit for someone else's light |
 | `light.light` | verbose | Player A: a player can light their own character's light<br>GM: the GM can light any character's light | Player B: a player can't light someone else's character's light<br>Outsider: an outsider can't light a light |
 | `light.refill` | simple | Player A: a player can refill their own character's lamp from its pack | Player B: a player can't refill someone else's lamp<br>Outsider: an outsider can't refill a lamp |
+| `lodging.buy` | simple | Player A: a player can buy a meal at an inn for their own character<br>GM: the GM can buy a meal at an inn for a player's character | Player A: a player can't buy a meal at an inn for another player's character<br>Outsider: an outsider can't buy a meal at an inn for a character |
+| `lodging.takeRoom` | simple | Player A: a player can take a room for their own character<br>GM: the GM can take a room for a player's character | Player A: a player can't take a room for another player's character<br>Outsider: an outsider can't take a room for a character |
 | `map.hide` | simple | GM: the GM can hide a reveal again | Player B: a player can't hide a reveal |
 | `map.reveal` | simple | GM: the GM can reveal a room to the players | Player A: a player can't reveal part of the map<br>Outsider: an outsider can't reveal part of the map |
 | `map.sendDoors` | none | GM: the GM can send which door of a level is which way | Player A: a player can't send which door of a level is which way<br>Outsider: an outsider can't send which door of a level is which way |

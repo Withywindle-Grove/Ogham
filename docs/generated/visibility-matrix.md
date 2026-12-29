@@ -117,6 +117,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `table_reads` | the GM reads | the GM records one | the GM undoes one | — |
 | `town_piece_resets` | the GM reads | — | — | — |
 | `town_piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
+| `town_rooms` | the GM, and each player their own | — | an undo | — |
 | `town_shop_marks` | the GM reads | — | an undo by the GM | — |
 | `trainings` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
 | `trap_alerts` | the GM reads | — | — | — |

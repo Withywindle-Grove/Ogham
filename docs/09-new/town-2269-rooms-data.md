@@ -1,0 +1,8 @@
+- 2026-12-29 — [packs] A line of an inn's merchant says if it is a room (`innList`) and its beds (`sleeps`); a `downtime.lodgings` entry with a `placeId` shows on the GM's page only, and the pack checker says so — Why: the rules set is on every device before the players know the inn — Claude — #2269
+- 2026-12-29 — [perm] An inn is read by the player whose character stands there, when the pop-up opens; the GM reads all of it, with who sleeps where — Why: nothing of an inn may be in the page's own reads (L9) — Claude — #2269
+- 2026-12-29 — [perm] A room, its sum and its Undo are read by the character's player and the GM alone, in the table, the log and the live signal — Why: L9 — Claude — #2269
+- 2026-12-29 — [items] The town's rule on prices does not change a price at an inn; a setting with no ways to pay has "by the day" alone (twn-46, twn-47) — Why: both rulings, now in the database — Claude — #2269
+- 2026-12-29 — [items] A character has one room at a time, in any town: another room ends the one before and gives no coin back; its Undo opens that one again — Why: one room a night, and every room stays on record — Claude — #2269
+- 2026-12-29 — [items] The same room can be taken again only to pay it in another way, and never once it is paid in advance — Why: a second tap must not pay twice — Claude — #2269
+- 2026-12-29 — [items] An item whose name the players may not read is on no inn's list of theirs, and a line that sells a thing for a pack is not sold as food — Why: the first would tell that it is there, the second is a service of the town (#2264) — Claude — #2269
+- 2026-12-29 — [data] The ways to pay are stored in the pack's own words (`byDay`, `inAdvance`, `afterwards`) — Why: one set of words for one thing — Claude — #2269

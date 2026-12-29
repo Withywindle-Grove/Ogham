@@ -6,7 +6,7 @@
 //     says which one, and reads the shop again.
 //   * A purchase is the buyer's and the GM's to read. It changes nothing of the shop.
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
-import type { LogEvent, LogSentence } from '../../core/events.ts';
+import type { LogEvent, LogNames, LogSentence } from '../../core/events.ts';
 import type { Coins } from './townShops.ts';
 
 /** The database's codes for the three answers in which nothing was bought. */
@@ -38,8 +38,8 @@ export interface Purchase {
   equipped?: boolean;
 }
 
-export type PurchaseOutcome =
-  | { bought: true; lineId: string }
+export type PurchaseOutcome = { bought: true; lineId: string } | NotBought;
+export type NotBought =
   /** `price`: the price of one now; null: the GM names it now. */
   | { bought: false; why: 'price'; price: Coins | null; message: string }
   | { bought: false; why: 'stock'; message: string }
@@ -47,14 +47,28 @@ export type PurchaseOutcome =
   | { bought: false; why: 'coins'; missing: Coins; message: string };
 
 type Sent = Record<string, unknown>;
-const isRecord = (value: unknown): value is Sent => typeof value === 'object' && value !== null && !Array.isArray(value);
-const sentIn = (words: unknown): Sent => {
+export const isRecord = (value: unknown): value is Sent => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const sentIn = (words: unknown): Sent => {
   try {
     const read: unknown = typeof words === 'string' ? JSON.parse(words) : null;
     return isRecord(read) ? read : {};
   } catch {
     return {};
   }
+};
+
+/** The answer to a purchase in which nothing was bought; null for any other fault. */
+export function notBought({ code, message, details }: { code?: string; message: string; details?: string }): NotBought | null {
+  const told = sentIn(details);
+  if (code === OUT_OF_STOCK) return { bought: false, why: 'stock', message };
+  if (code === OTHER_PRICE) return { bought: false, why: 'price', price: isRecord(told.price) ? (told.price as Coins) : null, message };
+  if (code === TOO_LITTLE_COIN) return { bought: false, why: 'coins', missing: isRecord(told.missing) ? (told.missing as Coins) : {}, message };
+  return null;
+}
+/** " (4 bit, 2 heron)", or nothing for a sum of 0. */
+export const inBrackets = (sum: Coins, names: LogNames): string => {
+  const said = Object.entries(sum).filter(([, n]) => Number(n) > 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([coin, n]) => names.coinAmount?.(coin, Number(n)) ?? `${Number(n)} ${coin}`);
+  return said.length > 0 ? ` (${said.join(', ')})` : '';
 };
 
 /** What was bought, as the purchase wrote it on its lines (a price of 0 on a joined stack leaves none). */
@@ -78,8 +92,7 @@ export const buySentence: LogSentence = ({ events }, { by, names, named, item, c
   const place = typeof line?.targetId === 'string' ? names.itemPlaces?.get(line.targetId) : undefined;
   const who = named(names.characters, said?.who ?? row.actor_id ?? place?.actor_id, 'a character');
   const what = said ? counted(said.name, said.count) : counted(item(row, line?.targetId), count);
-  const sum = Object.entries(said?.sum ?? {}).filter(([, n]) => Number(n) > 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([coin, n]) => names.coinAmount?.(coin, Number(n)) ?? `${Number(n)} ${coin}`);
-  return by(`bought ${what} for ${who}${sum.length > 0 ? ` (${sum.join(', ')})` : ''}`);
+  return by(`bought ${what} for ${who}${inBrackets(said?.sum ?? {}, names)}`);
 };
 
 /** "You undid buying Tarred twine ×2." */
@@ -105,11 +118,7 @@ export const buyInShop = defineCommand({
       ...(containerLineId ? { container: containerLineId } : {}), ...(equipped ? { equipped } : {}),
     });
     if (!error) return ok({ bought: true, lineId: data });
-    const { message } = error;
-    const told = sentIn(error.details);
-    if (error.code === OUT_OF_STOCK) return ok({ bought: false, why: 'stock', message });
-    if (error.code === OTHER_PRICE) return ok({ bought: false, why: 'price', price: isRecord(told.price) ? (told.price as Coins) : null, message });
-    if (error.code === TOO_LITTLE_COIN) return ok({ bought: false, why: 'coins', missing: isRecord(told.missing) ? (told.missing as Coins) : {}, message });
-    return fromError(error);
+    const why = notBought(error);
+    return why ? ok(why) : fromError(error);
   },
 });

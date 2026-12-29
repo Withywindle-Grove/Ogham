@@ -54,6 +54,14 @@ function termsNotes(at, line, coins, notes) {
   for (const mark of ['onItem', 'special']) if (line[mark] !== undefined && typeof line[mark] !== 'boolean') notes.push(`${at}: ${mark} should be true or false; it reads as false.`);
 }
 
+/** A merchant's line at an inn (#2269): whether it is a room, and the room's beds. */
+function innLineNotes(at, line, offersLodging, notes) {
+  if (line.innList !== undefined && line.innList !== 'lodging' && line.innList !== 'food') notes.push(`${at}: innList should be "lodging" or "food"; it reads as food.`);
+  if (line.sleeps !== undefined && !(isWhole(line.sleeps) && line.sleeps > 0)) notes.push(`${at}: sleeps should be a whole number above 0, the room's beds; it is left out.`);
+  else if (line.sleeps !== undefined && line.innList !== 'lodging') notes.push(`${at}: it has beds (sleeps) and isn't a room; write innList "lodging".`);
+  if (line.innList === 'lodging' && !offersLodging) notes.push(`${at}: it is a room, and the merchant's place doesn't offer "lodging"; nobody can take it.`);
+}
+
 /** A town's own rule on prices. */
 function priceRuleFindings(at, rule, errors, notes) {
   if (!isObject(rule)) {
@@ -144,7 +152,7 @@ function buysFindings(at, buys, errors, notes) {
 }
 
 /** A merchant: its trades with their goods and makes, what it buys, its service lines. */
-function shopFindings(shop, coins, errors, notes) {
+function shopFindings(shop, coins, inns, errors, notes) {
   const at = `shops: "${label(shop)}"`;
   if (shop.trades !== undefined && !Array.isArray(shop.trades)) notes.push(`${at}: trades should be a list; the app reads the stock as one trade, "Goods".`);
   const trades = entriesOf(shop, 'trades');
@@ -154,7 +162,10 @@ function shopFindings(shop, coins, errors, notes) {
   if (shop.buys !== undefined) buysFindings(`${at}: buys`, shop.buys, errors, notes);
   const services = entriesOf(shop, 'services');
   listNotes(`${at}: services`, services, notes);
-  for (const line of services) termsNotes(`${at}: service "${label(line)}"`, line, coins, notes);
+  for (const line of services) {
+    termsNotes(`${at}: service "${label(line)}"`, line, coins, notes);
+    innLineNotes(`${at}: service "${label(line)}"`, line, inns.has(shop.locationId), notes);
+  }
 }
 
 /** The `group` mark, on a person or on a box of a place's book text. */
@@ -196,13 +207,18 @@ export function townTradeFindings(file, errors, notes) {
   const coins = coinsOf(file);
   for (const place of entriesOf(file, 'locations')) placeFindings(place, errors, notes);
   errors.push(...readArrivalArt(file).problems);
-  for (const shop of entriesOf(file, 'shops')) shopFindings(shop, coins, errors, notes);
+  const inns = new Set(entriesOf(file, 'locations').filter((place) => [place.offers].flat().includes('lodging')).map((place) => place.id));
+  for (const shop of entriesOf(file, 'shops')) shopFindings(shop, coins, inns, errors, notes);
   groupNotes(file, notes);
   for (const item of entriesOf(file, 'items')) innRowNotes(item, notes);
   entriesOf(file, 'rulesSets').forEach((rules, i) => {
     const at = `rulesSets: "${label(rules, `#${i + 1}`)}"`;
     const section = rules.betweenAdventures;
     if (isObject(section) && section.fullDayRest !== undefined) restNotes(`${at}: betweenAdventures.fullDayRest`, section.fullDayRest, notes);
+    // The rules set is on every device before a player knows the inn, so a room there would tell of it (#2269).
+    for (const room of isObject(rules.downtime) ? entriesOf(rules.downtime, 'lodgings') : []) {
+      if (room.placeId !== undefined) notes.push(`${at}: downtime.lodgings "${label(room)}" has a placeId; players never read such a room. Write it as a line of the inn's merchant (shops, services) with innList "lodging".`);
+    }
     for (const service of isObject(rules.settlement) ? entriesOf(rules.settlement, 'services') : []) termsNotes(`${at}: settlement.services "${label(service)}"`, service, coins, notes);
   });
 }

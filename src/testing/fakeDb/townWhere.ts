@@ -300,5 +300,5 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
       return { data: made, error: null };
     },
   };
-  return { rpcs, placesKnown, townParts, whereOf, namesTo };
+  return { rpcs, placesKnown, townParts, whereOf, namesTo, keyNow };
 }

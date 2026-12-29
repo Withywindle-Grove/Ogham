@@ -7249,6 +7249,98 @@ export type Database = {
           },
         ]
       }
+      town_rooms: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          ended_by: string | null
+          ended_seconds: number | null
+          id: string
+          inn: string
+          name: string
+          nights_ahead: number
+          nights_slept: number
+          pay: string
+          price: Json
+          room: string
+          taken_seconds: number
+          town_id: string
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          ended_by?: string | null
+          ended_seconds?: number | null
+          id?: string
+          inn: string
+          name: string
+          nights_ahead?: number
+          nights_slept?: number
+          pay: string
+          price: Json
+          room: string
+          taken_seconds: number
+          town_id: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          ended_by?: string | null
+          ended_seconds?: number | null
+          id?: string
+          inn?: string
+          name?: string
+          nights_ahead?: number
+          nights_slept?: number
+          pay?: string
+          price?: Json
+          room?: string
+          taken_seconds?: number
+          town_id?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "town_rooms_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_rooms_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_rooms_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_rooms_town_id_fkey"
+            columns: ["town_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       town_shop_marks: {
         Row: {
           campaign_id: string
@@ -10021,6 +10113,17 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      buy_at_town_inn: {
+        Args: {
+          actor: string
+          campaign: string
+          entry_key: string
+          how_many: number
+          ref: string
+          seen_price: Json
+        }
+        Returns: string
       }
       buy_in_town_shop: {
         Args: {
@@ -13862,9 +13965,34 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      take_town_room: {
+        Args: {
+          actor: string
+          campaign: string
+          entry_key: string
+          nights?: number
+          pay_way: string
+          room: string
+          seen_price: Json
+        }
+        Returns: string
+      }
       tell_item: {
         Args: { facts: string[]; line: string; seen_version?: number }
         Returns: number
+      }
+      town_inn_for_gm: {
+        Args: { campaign: string; entry_key: string; town: string }
+        Returns: Json
+      }
+      town_inn_for_players: {
+        Args: {
+          as_player?: string
+          campaign: string
+          entry_key: string
+          who: string
+        }
+        Returns: Json
       }
       town_names_for_players: {
         Args: { as_player?: string; campaign: string }
