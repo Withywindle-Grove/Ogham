@@ -196,6 +196,9 @@ export const LINES_UNREAD = 'Couldn’t load the places’ lines.';
 export const TABLES_UNREAD = 'Couldn’t load the tables.';
 export const WATCH_UNREAD = 'Couldn’t load the watch’s stat block.';
 
+/** No pieces: one list, so that what is worked out from it is kept. */
+const NO_PIECES: Piece[] = [];
+
 /** The same place of the same pack. */
 const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, b: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined): boolean => !!a && !!b && a.packId === b.packId && a.entryId === b.entryId;
 
@@ -204,7 +207,7 @@ const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) =
 
 export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, way, units, callerNow, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
-  const pieces = row?.pieces ?? [];
+  const pieces = row?.pieces ?? NO_PIECES;
   const picture = row?.picture ?? null;
   // The move is shown and its answer is not in (#2302): the place's words show, and nothing of the visit may be read by
   // its row or changed until then.
@@ -562,6 +565,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       onTap={taps.tapBox}
       onCreature={(id, button, box) => taps.openEntry('statBlock', id, button, box)}
       onTable={(id, button) => taps.openRows(id, 'card', button)}
+      giving={taps.giving}
       links={taps.links}
       traps={{ group, placeId: reading ? null : (visited?.place?.id ?? null), party: callerNow.people, held: trapRefused, onDone: onChanged }}
     />

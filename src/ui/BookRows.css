@@ -49,6 +49,70 @@
   overflow-wrap: anywhere;
 }
 
+/* A row that gives treasure (#2383): 12 px from its neighbours, also once it is given, and the outline outside the words'
+   own column, so no word moves. Two such rows stand further apart, so that their outlines do not touch. */
+.book-rows__group > .book-rows__row--treasure:not(:first-child),
+.book-rows__group > .book-rows__row--treasure + .book-rows__row {
+  margin-block-start: var(--space-2);
+}
+
+.book-rows__group > .book-rows__row--treasure + .book-rows__row--treasure {
+  margin-block-start: var(--space-4);
+}
+
+:not(.book-rows__group) > :is(.book-rows__row--treasure:not(.book-rows__box), .book-rows__group:has(> .book-rows__row--treasure:last-child)) + :is(.book-rows__row--treasure:not(.book-rows__box), .book-rows__group:has(> .book-rows__row--treasure:first-child)) {
+  margin-block-start: var(--space-2);
+}
+
+/* One soft shine across the silver, no glow. */
+.book-rows__row--gives {
+  --give-edge: linear-gradient(115deg, var(--give-line) 30%, var(--give-shine) 48%, var(--give-line) 66%);
+}
+
+/* The mask leaves the line alone, so the words stand on the card's own ground. The words' tap and links lie over it. */
+.book-rows__row--gives:not(.book-rows__box) > .book-rows__words::before {
+  position: absolute;
+  inset: calc(-1 * var(--space-1) * 1.5) calc(-1 * var(--space-2));
+  border: var(--line-hair) solid transparent;
+  border-radius: var(--radius-card);
+  background: var(--give-edge) border-box;
+  content: '';
+  mask:
+    linear-gradient(currentcolor 0 0) padding-box exclude,
+    linear-gradient(currentcolor 0 0);
+  pointer-events: none;
+}
+
+/* A list's marks stand in from the row's edge: the outline goes with them. */
+.book-rows__row--gives-list:not(.book-rows__box) > .book-rows__words::before {
+  inset-inline-start: calc(var(--space-5) - var(--space-2));
+}
+
+/* Taller than the words, but it makes its line no taller: no row under it moves when it goes. */
+.book-rows__hand {
+  display: inline-block;
+  margin-block: calc(-1 * var(--space-1));
+  margin-inline-start: var(--space-1);
+  color: var(--give-hand);
+  line-height: 0;
+  vertical-align: middle;
+}
+
+.book-rows__hand--unread {
+  visibility: hidden;
+}
+
+.book-rows__given {
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.book-rows__given > .icon {
+  vertical-align: text-bottom;
+}
+
 /* A trap's name (97-G70): bold and underlined, in the ink; its tap lies over the row's own. */
 .book-rows__trap {
   color: inherit;
@@ -272,6 +336,15 @@ ul.book-rows__list > li::before {
   border: var(--line-hair) solid color-mix(in srgb, var(--muted) 30%, transparent);
   border-radius: var(--radius-card);
   background: var(--surface);
+}
+
+/* A box that gives has the silver in place of its own line (#2383). */
+.book-rows__row--gives.book-rows__box:not(.book-rows__row--eye),
+.book-rows__row--gives.book-rows__box.book-rows__row--eye > .book-rows__words {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--surface) 0 0) padding-box,
+    var(--give-edge) border-box;
 }
 
 /* The tap covers the box's padding too. */

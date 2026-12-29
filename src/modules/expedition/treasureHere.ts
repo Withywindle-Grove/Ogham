@@ -117,6 +117,22 @@ export interface TreasureGone {
   sends: SendHere[];
   /** Each row with nothing left, by `rowKey`: who got it, each once (null: the party stash); `none` when some of it was destroyed or given outside the party, which has no taker here. */
   gone: ReadonlyMap<string, readonly (string | null)[] | 'none'>;
+  /** The rows of which something went to the party, by `rowKey`, whatever is left of them. */
+  toParty: ReadonlySet<string>;
+}
+
+/**
+ * What a tap in the book's words can give (#2383): something now; nothing more, and some of it went to the party (`given`);
+ * or nothing, and none of it did. `unread`: what went from the place is not read yet.
+ */
+export type Giving = 'toGive' | 'given' | 'none' | 'unread';
+
+/** What these rows can give: `left` the place's stacks still here. Coin the setting has no word for can't be given. */
+export function givingOf(rows: readonly HoardRow[], left: readonly TreasureStack[], { toParty }: Pick<TreasureGone, 'toParty'>): Giving {
+  const keys = new Set(rows.map(rowKey));
+  const here = left.filter((stack) => keys.has(rowKey(stack.row)));
+  if (here.some(canGive)) return 'toGive';
+  return here.length === 0 && [...keys].some((key) => toParty.has(key)) ? 'given' : 'none';
 }
 
 /** Reads what went of these rows, from the GM's log of sends. A row the book writes with nothing in it is never "gone". */
@@ -147,5 +163,5 @@ export function treasureGone(rows: readonly HoardRow[], gone: GoneUnits, coins: 
     const allSent = (sentOf.get(stack.id) ?? 0) >= stack.left;
     out.set(key, allSent && out.get(key) !== 'none' ? [...takers.get(key)!] : 'none');
   }
-  return { sends, gone: out };
+  return { sends, gone: out, toParty: new Set(takers.keys()) };
 }
