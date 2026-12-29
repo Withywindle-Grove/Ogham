@@ -15,7 +15,7 @@
 //   6. 999 castings and 0 castings fit, and with larger text at 375 px nothing spills.
 //   7. From a pinned spell on the Player tab the same pop-up writes the count in words, beside its embers (99-P19).
 //   8. While a spell may fail (#2426, approved 2026-12-28), the setting's words are the last line over Cast, with the
-//      book's red label, in the pop-up with one Cast and in the one with two.
+//      book's red label, in the pop-up with one way and in the one with Reverse.
 //   Each pop-up: 44 px targets, nothing past the screen, and the layout and accessibility checks find nothing.
 // Named pictures go to test-results/layout-screens (2132-*), beside the approved frames.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -217,7 +217,7 @@ for (const size of SIZES) {
 
       for (const { risk, label, spell, buttons } of [
         { risk: 'watch', label: 'After a watch', spell: 'Glimmer', buttons: ['Cast'] },
-        { risk: 'badRest', label: 'After a bad night', spell: 'Mire grip', buttons: ['Mire release', 'Mire grip'] },
+        { risk: 'badRest', label: 'After a bad night', spell: 'Mire grip', buttons: ['Reverse', 'Cast'] },
       ]) {
         test(`8. ${label.toLowerCase()} the setting's words stand over Cast, ${spell} (${at})`, async ({ page }) => {
           await toMagicTab(page, scheme, { risk });

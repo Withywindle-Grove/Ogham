@@ -424,6 +424,35 @@ describe('a broken night (97-G96, 97-G97)', () => {
     expect(world.tables.character_statuses.filter((s) => s.ended_at === null && !s.undone).map((s) => [s.actor_id, s.name])).toEqual([[t.wren, 'Weary']]);
   });
 
+  // Purpose (#2462): an effect the book ends has no row, for a bad sleeper too, and the morning ends it; one the book leaves
+  // open has a row with the book's words, unchanged, in the book's own bold; one typed by hand has the GM's own note.
+  it('asks only what the book leaves open, with its words', async () => {
+    const t = await table();
+    const condition = (id: string, name: string, duration: object) =>
+      world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind: 'condition', pack_entry_id: id, name, data: { id, name, duration } });
+    condition('sight', 'Heron sight', { value: 1, unit: 'rest', text: 'The sight stays [[mark:b|until the traveler rests]].' });
+    condition('luck', 'Marsh luck', { value: 1, unit: 'rest', night: 'ends', text: 'Gone by morning.' });
+    const add = async (status_name: string, more: object) => {
+      const { error } = await world.db.rpc('add_status' as never, { campaign: t.campaign, actors: [t.ash], status_name, stacking: false, until_rest: true, source: 'typed', ...more } as never);
+      if (error) throw new Error((error as { message: string }).message);
+    };
+    await add('Heron sight', { condition_id: 'sight', source: 'condition' });
+    await add('Marsh luck', { condition_id: 'luck', source: 'condition' });
+    await add('Lamp blessing', { note: 'From the shrine keeper.' });
+    const user = scene(t);
+    await startSleep(user);
+    await user.click((await tile(NIGHT)).getByRole('button', { name: 'Encounter' }));
+    const broken = await tile('The night is broken');
+    await broken.findByRole('group', { name: 'Ash, Heron sight' });
+    const rows = [...document.querySelectorAll('.night__effect')].map((row) => [...row.querySelectorAll('p')].map((p) => p.textContent));
+    expect(rows).toEqual([['Ash, Heron sight', 'The sight stays until the traveler rests.'], ['Ash, Lamp blessing', 'From the shrine keeper.']]);
+    expect(screen.getByText('until the traveler rests').tagName).not.toBe('P');
+    for (const name of ['Ash, Heron sight', 'Ash, Lamp blessing']) await user.click(within(broken.getByRole('group', { name })).getByRole('button', { name: 'Stays' }));
+    await user.click(broken.getByRole('button', { name: 'Morning' }));
+    await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
+    expect(world.tables.character_statuses.filter((s) => s.actor_id === t.ash && s.ended_at === null && !s.undone).map((s) => s.name).sort()).toEqual(['Heron sight', 'Lamp blessing', 'Weary']);
+  });
+
   // Purpose (tsr-29): a setting that does not say when its tiredness ends is not ended by a good night, and nothing is asked.
   it('leaves on the tiredness of a setting that does not say when it ends', async () => {
     const t = await table();

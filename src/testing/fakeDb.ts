@@ -54,6 +54,7 @@ import { characterDeath, deadReceiver } from './fakeDb/characterDies.ts';
 import { marksOn, modifiersHidden, modifiersMoved, thingMarks, writesMarks } from './fakeDb/thingMarks.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
 import { castStatusesIn } from './fakeDb/castStatuses.ts';
+import { endAtDawn } from './fakeDb/untilDawn.ts';
 import { copySpellIn } from './fakeDb/copySpell.ts';
 import { movePointsIn, takesPointsBack } from './fakeDb/movePoints.ts';
 
@@ -1794,6 +1795,7 @@ export function createFakeDb(): FakeWorld {
     const was = structuredClone(row);
     Object.assign(row, patch);
     if (table === 'inventory_lines') Object.assign(row, storedLine(row, was));
+    if ((table === 'character_statuses' || table === 'status_secrets') && 'ends_at' in patch) endAtDawn(tables, row);
     if (table === 'character_statuses') Object.assign(row, statusWords(row, was));
     if (table === 'check_results') Object.assign(row, checkWords(row, was));
     if ('version' in row) row.version = Number(row.version) + 1;
@@ -4325,7 +4327,8 @@ export function createFakeDb(): FakeWorld {
   // `night` (M13 of the Scene build): a night's end; everyone in it has rested, whatever they answered. One that names no
   // next rest leaves the countdown as it is, with a called rest and its answer (#2106).
   // `stays` and `bonusStays`, in a night alone: what the GM said stays on for one who slept badly (#2425).
-  // mirrors: private.apply_rest_flow from 20270102000280_scene_2425_until_good_rest.sql
+  // `outlastsRest` on the condition: no rest ends it, so it goes on as one of the setting's (#2462).
+  // mirrors: private.apply_rest_flow from 20270102000440_scene_2462_ends_or_stays.sql
   const applyRests = (campaign: unknown, from: number, rest: unknown, tag: Tag, night = false) => {
     const staysOn = (key: 'stays' | 'bonusStays', id: unknown) => {
       const ids = (rest as Row)[key];
@@ -4347,7 +4350,7 @@ export function createFakeDb(): FakeWorld {
     // The condition first (the fake has no transactions: add_status would otherwise see this request's other rows).
     if (pushers.length > 0 && cond && typeof cond.name === 'string' && cond.name.trim()) {
       statusRpcs.add_status!(
-        { campaign, actors: pushers.map((r) => r.actor_id), status_name: cond.name, condition_id: cond.conditionId ?? null, icon: cond.icon ?? null, stacking: cond.stacks === true, levels: cond.levels ?? null, note: cond.note ?? null, source: 'rest' },
+        { campaign, actors: pushers.map((r) => r.actor_id), status_name: cond.name, condition_id: cond.conditionId ?? null, icon: cond.icon ?? null, stacking: cond.stacks === true, levels: cond.levels ?? null, note: cond.note ?? null, source: cond.outlastsRest === true && conditionWholeIn(campaign, String(cond.conditionId ?? '')) ? 'condition' : 'rest' },
         restTag,
       );
     }
@@ -4449,6 +4452,7 @@ export function createFakeDb(): FakeWorld {
         if (sec) changeRow('status_secrets', sec, back, tag);
         else {
           const row = { id: st.id, campaign_id: st.campaign_id, ...back, version: 1 };
+          endAtDawn(tables, row);
           tables.status_secrets.push(row);
           log('status_secrets', null, structuredClone(row), tag);
         }
@@ -4562,10 +4566,15 @@ export function createFakeDb(): FakeWorld {
             players_name: secretOf.playersName, parts: secretOf.parts, shown: [], version: 1,
           });
         }
+        endAtDawn(tables, row);
         Object.assign(row, statusWords(row, null));
         tables.character_statuses.push(row);
         log('character_statuses', null, structuredClone(row), tag);
-        if (secretly) tables.status_secrets.push({ id: row.id, campaign_id: args.campaign, ends_at: now + timer!, total_seconds: timer, unit: args.timer_unit ?? null, length_figures: figures, version: 1 });
+        if (secretly) {
+          const kept: Row = { id: row.id, campaign_id: args.campaign, ends_at: now + timer!, total_seconds: timer, unit: args.timer_unit ?? null, length_figures: figures, version: 1 };
+          endAtDawn(tables, kept);
+          tables.status_secrets.push(kept);
+        }
         touched.push(row);
       }
       if (ending) changeRow('character_statuses', ending, { ended_at: now, end_reason: 'removed', ended_for: touched[0]?.id ?? null }, tag);
@@ -7976,7 +7985,7 @@ export function createFakeDb(): FakeWorld {
   // normal way only.
   // With `targets` or a concentration spell it puts statuses on people too (#1002; fakeDb/castStatuses.ts).
   // mirrors: public.cast_spell from 20261228000020_mgt3_1002_cast_statuses.sql
-  const castStatuses = castStatusesIn({ tables, log, changeRow, newId, clockNow });
+  const castStatuses = castStatusesIn({ tables, log, changeRow, newId, clockNow, endAtDawn: (row) => endAtDawn(tables, row) });
   const copies = copySpellIn({ tables, log, newId, mayPlay: mayPlayActor, requestTargets, entryInPlay: castStatuses.entryInPlay, listWithBookInHand: books.listWithBookInHand });
   const movedPoints = movePointsIn({
     actors: () => tables.actors,

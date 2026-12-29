@@ -28,7 +28,7 @@ const plain = (id: string, powers: RestCharacter['powers'] = []): RestCharacter 
 const [wren, ash] = [caster('wren'), plain('ash')];
 const pike = plain('pike', [{ name: 'Bird friend', uses: 1, refill: 'rest' }, { name: 'Tide call', uses: 1, refill: 'day' }]);
 /** Ash's effect "until rest". */
-const luck = { id: 'luck', characterId: 'ash', name: 'Marsh luck', bonus: false };
+const luck = { id: 'luck', characterId: 'ash', name: 'Marsh luck', bonus: false, words: null };
 
 const rule = (over: Partial<NightRule> = {}): NightRule => ({ modeId: 'creep', text: null, source: null, heal: null, conditions: [], spellsAfterBad: false, spellRisk: null, rolls: false, ...over });
 
@@ -157,7 +157,7 @@ describe('who has a circle, and what the morning gives', () => {
   // Purpose (#2425): what the GM said stays on goes with a bad sleeper alone, a status by its id and bonus hit points by
   // their own mark; a good sleeper's answer, given before the GM tapped the circle on, is not sent.
   it('sends what stays on for a bad sleeper alone', () => {
-    const effects = [luck, { id: 'sight', characterId: 'ash', name: 'Heron sight', bonus: false }, { id: 'bonus:ash', characterId: 'ash', name: 'Lamp blessing', bonus: true }];
+    const effects = [luck, { id: 'sight', characterId: 'ash', name: 'Heron sight', bonus: false, words: null }, { id: 'bonus:ash', characterId: 'ash', name: 'Lamp blessing', bonus: true, words: null }];
     const sent = (well: string[], stays: string[]) => nightResults([ash], new Set(well), null, effects, new Set(stays));
     expect(sent([], ['sight'])).toEqual([{ characterId: 'ash', well: false, stays: ['sight'] }]);
     expect(sent([], ['luck', 'bonus:ash'])).toEqual([{ characterId: 'ash', well: false, stays: ['luck'], bonusStays: true }]);

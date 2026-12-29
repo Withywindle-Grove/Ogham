@@ -1,7 +1,21 @@
 /* The GM's night (scene-build SB26; #1805; 97-G95 to 97-G99; the phone 97-H45 to 97-H48). Tokens only. */
-/* The title is a size up from a one-line notice's, as the frames draw it. */
+/* A notice's title is red, 24 px, and a night's moon amber, as the color of time (std-24, std-33; #2462). Under the last
+   button is as much room as at its sides. */
+.notice-tile--gm:has(.night) {
+  padding-block-end: 0;
+}
+
 .notice-tile--gm:has(.night) .notice-tile__title {
-  font-size: var(--text-30);
+  color: var(--book-label);
+  font-size: var(--text-24);
+}
+
+.notice-tile--gm:has(.night) .notice-mark {
+  color: var(--sky-amber);
+}
+
+.notice-tile--gm > .notice-tile__below:has(> .night) {
+  padding-block-end: var(--space-5);
 }
 
 .night {
@@ -109,13 +123,34 @@
   gap: var(--space-3);
 }
 
+/* The book's words small beneath the name (#2462); the choice stands level with the name, one place in each row. */
+.night__effect--words {
+  align-items: start;
+}
+
+.night .night__effect-words {
+  margin-block-start: var(--space-1);
+  font-size: var(--text-16);
+}
+
+@media (min-width: 600px) {
+  /* The name in the middle of the choice beside it. */
+  .night__effect--words .night__effect-name {
+    padding-block-start: calc((var(--tap-step) + 2 * var(--line-hair) - var(--text-20) * var(--line-body)) / 2);
+  }
+}
+
 .night__morning {
   inline-size: 100%;
 }
 
 @media (max-width: 599px) {
-  .notice-tile--gm:has(.night) .notice-tile__title {
-    font-size: var(--text-20);
+  .notice-tile--gm:has(.night) {
+    padding-block-start: var(--space-4);
+  }
+
+  .notice-tile--gm > .notice-tile__below:has(> .night) {
+    padding-block-end: var(--space-4);
   }
 
   .night {

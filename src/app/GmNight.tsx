@@ -13,6 +13,7 @@ import type { NightEffect } from '../modules/expedition/nightEffects.ts';
 import { nightLines, nightPeople, nightResults, riskLine, watchPeople, type NightRule } from '../modules/expedition/nightRules.ts';
 import { ruleBlocks, type RuleBlock } from '../modules/expedition/placeRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { StyledWords } from '../ui/BookMarks.tsx';
 import { ButtonRow } from '../ui/ButtonRow.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
@@ -82,13 +83,13 @@ export function NightAsk({ check, onEncounter, onQuiet }: { /** The place's chec
   );
 }
 
-/** Whether an effect "until rest" of a bad sleeper ends with the night or stays. */
+/** Whether an effect "until rest" of a bad sleeper, left open by the book, ends with the night or stays. */
 export type EffectAnswer = 'ends' | 'stays';
 const ANSWERS = [{ value: 'ends', label: 'Ends' }, { value: 'stays', label: 'Stays' }] as const;
 
 /**
  * Who slept well, what each answer does in this setting, whether each bad sleeper's effect "until rest" ends or stays
- * (#2425), and Morning (97-G96, 97-G97, 97-G99). With nobody to ask, Morning alone. Where the setting's spells may fail
+ * (#2425), asked only where the book leaves it open and with the book's words beside it (#2462), and Morning (97-G96, 97-G97, 97-G99). With nobody to ask, Morning alone. Where the setting's spells may fail
  * after a watch, who of the casters stood one, and the rule under the lines (#2426).
  */
 export function NightSlept({
@@ -140,11 +141,18 @@ export function NightSlept({
           </div>
           {effects.length > 0 && (
             <div className="night__effects">
-              {effects.map(({ id, who, name }) => (
-                <div key={id} className="night__effect">
-                  <p>
-                    <strong>{who}</strong>, {name}
-                  </p>
+              {effects.map(({ id, who, name, words }) => (
+                <div key={id} className={`night__effect${words ? ' night__effect--words' : ''}`}>
+                  <div>
+                    <p className="night__effect-name">
+                      <strong>{who}</strong>, {name}
+                    </p>
+                    {words && (
+                      <p className="night__effect-words">
+                        <StyledWords>{words}</StyledWords>
+                      </p>
+                    )}
+                  </div>
                   <ButtonRow label={`${who}, ${name}`} options={ANSWERS} value={answers.get(id) ?? null} onChange={(answer) => onAnswer(id, answer)} />
                 </div>
               ))}
@@ -187,7 +195,7 @@ export interface GmNightNow {
   rule: NightRule | null;
   /** The place's check, once for the night; null: none. */
   check: string | null;
-  /** The group's effects "until rest"; null: not read. */
+  /** The group's effects "until rest" that the book leaves open; null: not read. */
   effects: readonly NightEffect[] | null;
   onEncounter: () => void;
   onPutAway: () => void;

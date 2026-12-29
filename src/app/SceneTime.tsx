@@ -3248,7 +3248,7 @@ export function SceneTime({
                 group: restFacts(nightGroup).group,
                 rule: nightRuleFor(restFacts(nightGroup)),
                 check: nightCheck(),
-                effects: statusBook && statusBook !== 'error' ? nightEffects(restFacts(nightGroup).group, liveStatuses, now) : null,
+                effects: statusBook && statusBook !== 'error' ? nightEffects(restFacts(nightGroup).group, liveStatuses, now, { conditions: statusBook.conditions, spells: entriesInPlay(setting.all).flatMap((e) => (e.kind === 'spell' ? [{ ...e.data, name: e.name }] : [])), pressingOn: mode?.rest?.end ?? null }) : null,
                 onEncounter: () => void encounterAtNight(nightHere),
                 onPutAway: () => void putTheNightAway(nightHere),
                 onMorning: (results) => void endTheNight(nightHere, results),

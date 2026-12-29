@@ -51,9 +51,9 @@ const MANY = sleepersOf(['Fenna of the Long Causeway below the Old Lantern', 'Br
 
 /** One not answered, one that stays, and one of a very long name. */
 const EFFECTS = [
-  { id: 'gallery-sight', characterId: 'Wren', who: 'Wren', name: 'Heron’s sight', bonus: false },
-  { id: 'gallery-lame', characterId: 'Wren', who: 'Wren', name: 'Marsh luck', bonus: false },
-  { id: 'gallery-long', characterId: 'Briar', who: 'Briar', name: 'The blessing of the Old Lantern over the Long Causeway at Saltwick Stair', bonus: false },
+  { id: 'gallery-sight', characterId: 'Wren', who: 'Wren', name: 'Heron’s sight', bonus: false, words: 'The sight stays [[mark:b|until the traveler rests]].' },
+  { id: 'gallery-lame', characterId: 'Wren', who: 'Wren', name: 'Marsh luck', bonus: false, words: null },
+  { id: 'gallery-long', characterId: 'Briar', who: 'Briar', name: 'The blessing of the Old Lantern over the Long Causeway at Saltwick Stair', bonus: false, words: 'From the shrine keeper.' },
 ];
 
 /** The casters, who of them stood watch, and the setting's rule. */

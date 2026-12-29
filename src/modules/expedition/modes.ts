@@ -10,6 +10,7 @@ import type { Choices } from '../library/options.ts';
 import { isPartOfDay, type Amount } from './clock.ts';
 import { NO_WILD, readCooking, readSleep, readTriggers, readWild, readYields, type Cooking, type SleepRules, type Trigger, type WildRules, type Yields } from './wildPack.ts';
 import { joinedRules } from './joinedRules.ts';
+import { nightEndOf, type NightEnd } from './nightLength.ts';
 import { onlyWhenOf, type OnlyWhen } from './townSwitches.ts';
 import { readPartyCondition, readPartyModifier, type PartyCondition, type PartyModifier } from './partyModifiers.ts';
 import type { WayOfExploring } from './wayOfExploring.ts';
@@ -184,6 +185,8 @@ export interface Rest {
   length: Amount | null;
   condition: string | null;
   note: string | null;
+  /** What a night does to the condition of pressing on, and the book's words for it (07 `night`, `text`; #2462). */
+  end?: NightEnd;
   /** The book's page for the rest rule (07 `source`, G-07); absent when the pack gives none. */
   source?: string;
 }
@@ -568,11 +571,16 @@ export function readWeather(value: unknown): Weather | null {
   return { tables, rollEvery: amountOf(value.rollEvery) ?? { value: 1, unit: 'day' }, onlyWithOption: optionSpecOf(value), tags };
 }
 
+const endOf = (value: Record<string, unknown>): { end?: NightEnd } => {
+  const end = nightEndOf(value);
+  return end.night || end.words ? { end } : {};
+};
+
 /** A mode's rest. Its note keeps its links: `RestRule` draws them as taps. */
 function readRest(value: unknown): Rest | null {
   if (!isRecord(value)) return null;
   const every = amountOf(value.every);
-  return every && every.value > 0 ? { every, length: amountOf(value.length), condition: text(value.condition), note: text(value.note) ?? text(value.notes), ...sourceOf(value) } : null;
+  return every && every.value > 0 ? { every, length: amountOf(value.length), condition: text(value.condition), note: text(value.note) ?? text(value.notes), ...endOf(value), ...sourceOf(value) } : null;
 }
 
 function readCamp(value: unknown): Camp | null {

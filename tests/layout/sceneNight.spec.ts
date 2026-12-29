@@ -8,7 +8,8 @@
 //     over the button; each limit and each tap that a sleeping group holds says why;
 //   * the GM's tile: Encounter and Quiet night, one size, on one line; the place's check under them;
 //   * who slept well: a circle each, a tap of 44 px or more, and Morning across the tile;
-//   * each effect "until rest" of a bad sleeper (#2425): its words, and Ends and Stays with nothing picked;
+//   * each effect "until rest" of a bad sleeper that the book leaves open (#2425, #2462): the book's words, and Ends and
+//     Stays with nothing picked;
 //   * who stood watch (#2426): a circle for each caster, off, under who slept well, in one size, and the setting's rule;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
 // Each test saves its picture, to stand beside its frame.
@@ -165,9 +166,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(tile).toBeVisible();
         await tile.scrollIntoViewIfNeeded();
         await checked(page, `2424-notice-${at}`);
-        await page.getByRole('button', { name: 'Move on', exact: true }).click();
-        const moves = page.getByRole('group', { name: 'Move on' });
-        const inactive = [moves.getByRole('button', { name: 'Next turn' }), moves.getByRole('button', { name: 'Set place' })];
+        // The bottom row holds both since #2357: Rules, Next turn and the way on (here Set place).
+        const inactive = [page.getByRole('button', { name: 'Next turn' }), page.getByRole('button', { name: 'Set place' })];
         for (const one of inactive) {
           await expect(one).toHaveAttribute('aria-disabled', 'true');
           await expect(one).toHaveAccessibleDescription('End the night first.');
@@ -257,8 +257,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await checked(page, `1805-morning-${at}`);
       });
 
-      // Purpose (#2425; drawing approved 2026-12-28): under the two lines stands a row for each effect "until rest" of
-      // each bad sleeper, with nothing picked: the words at the left and Ends and Stays at the right, on a phone under the
+      // Purpose (#2425; drawing approved 2026-12-28): under the two lines stands a row for each open effect of each bad
+      // sleeper, with nothing picked: the words at the left and Ends and Stays at the right, on a phone under the
       // words. A picked circle has the wash and the 2 px edge and no glow. Morning with a row unanswered says why.
       test('the effects of those who slept badly', async ({ page }) => {
         await open(page, 'gm', 'effects');
@@ -274,11 +274,27 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(picked).toHaveCSS('border-top-color', await colour(page, '--selected-edge'));
         await expect(picked).toHaveCSS('box-shadow', /^\S.* 0px 0px 0px 1px inset$/);
         await expect(tile.locator('.night__lines p').last()).toHaveText(/Weary, slow and sore, until a good night’s rest\.$/);
-        const rows = await allOf(tile.locator('.night__effect'), { atLeast: 3 });
-        expect(rows).toHaveLength(3);
+        // Purpose (#2462; drawing approved 2026-12-29): the effect the book ends has no row; each other one has the book's
+        // words, or the GM's note, small under its name, and the choice stands level with the name. The title is red, 24 px,
+        // the moon amber, and under Morning is as much room as at its sides.
+        const rows = await allOf(tile.locator('.night__effect'), { atLeast: 2 });
+        expect(rows).toHaveLength(2);
+        await expect(tile.locator('.night__effect-words')).toHaveText(['The sight stays until the traveler rests.', 'From the shrine keeper.']);
+        await expect(tile.getByText('until the traveler rests', { exact: true })).toHaveCSS('font-weight', '700');
+        const title = tile.locator('.notice-tile__title');
+        await expect(title).toHaveCSS('color', await colour(page, '--book-label'));
+        await expect(title).toHaveCSS('font-size', '24px');
+        await expect(tile.locator('.notice-mark').first()).toHaveCSS('color', await colour(page, '--sky-amber'));
+        const [paper, morning] = [await box(tile), await box(tile.getByRole('button', { name: 'Morning' }))];
+        const [under, beside] = [paper.y + paper.height - morning.y - morning.height, paper.x + paper.width - morning.x - morning.width];
+        expect(Math.abs(under - beside)).toBeLessThanOrEqual(1);
+        expect(Math.round(under)).toBeGreaterThanOrEqual(width === 375 ? 16 : 24);
         const edge = await box(tile.locator('.night'));
         for (const row of rows) {
-          const [words, choice] = [await box(row.locator('p')), await box(row.locator('.button-row'))];
+          const name = await box(row.locator('.night__effect-name'));
+          const [words, choice] = [await box(row.locator('.night__effect-words')), await box(row.locator('.button-row'))];
+          expect(words.y).toBeGreaterThanOrEqual(name.y + name.height);
+          if (width !== 375) expect(Math.abs(choice.y - name.y)).toBeLessThanOrEqual(1);
           if (width === 375) {
             expect(choice.y).toBeGreaterThanOrEqual(words.y + words.height);
             expect(Math.abs(choice.x - words.x)).toBeLessThanOrEqual(1);
@@ -290,6 +306,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         }
         await tile.scrollIntoViewIfNeeded();
         await checked(page, `2425-until-rest-${at}`);
+        await tile.screenshot({ path: `test-results/layout-screens/2462-notice-${at}.png` });
         await tile.getByRole('group', { name: 'Tamsin, Heron’s sight' }).getByRole('button', { name: 'Stays' }).click();
         await tile.getByRole('button', { name: 'Morning' }).click();
         await expect(page.getByText('Say for each effect if it ends or stays.')).toBeVisible();
