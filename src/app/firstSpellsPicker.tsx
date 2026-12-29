@@ -37,6 +37,7 @@ import {
   type SpellChoice,
 } from '../modules/characters/firstSpells.ts';
 import { EntryPanel, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
 import { LaterTable, RolledTable } from './SpellRollTables.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
@@ -280,8 +281,8 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
       <>
         {options.length > SEARCH_ABOVE && (
           <div className="field pick-group__search">
-            <label className="label" htmlFor={`${id}-${group}-search`}>
-              Search spells
+            <label htmlFor={`${id}-${group}-search`}>
+              <SmallName>Search spells</SmallName>
             </label>
             <input id={`${id}-${group}-search`} className="field__input" type="search" {...searchDone} autoComplete="off" value={query[group] ?? ''} onChange={(e) => setQuery({ ...query, [group]: e.target.value })} />
           </div>

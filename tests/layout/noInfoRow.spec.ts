@@ -2,7 +2,8 @@
 // approved 2026-12-06), in a real browser on the creation world (?as=new&creation=full&bare=1: Deep croak has no words
 // of its own), walked to Languages. Deep croak's entry has nothing beyond its row, so its row shows no ⓘ; the other
 // tongues keep theirs. What it checks, in plain words:
-//   * a row without an ⓘ keeps its name in line with a row that has one (the ⓘ's room kept empty);
+//   * a row without an ⓘ has its name in line with a row that has one, whose ⓘ stands right after its name (Francis,
+//     2026-12-29; #2396);
 //   * its name is not a button, and Pick picks;
 //   * at 1180 × 820 and 375 px, light and dark: the layout and accessibility checks (44 px targets, no sideways
 //     scroll, axe) find nothing.
@@ -62,13 +63,22 @@ for (const size of [
       const bare = page.locator('.pick-row').filter({ has: pick });
       await expect(bare.locator('button.pick-row__body')).toHaveCount(0);
       await expect(page.getByRole('button', { name: /Deep croak/ })).toHaveCount(0);
-      await expect(bare.locator('.pick-row__no-info .icon')).toBeHidden();
-      // A tongue with words keeps its ⓘ; its ⓘ and the bare row's kept room start at the same place.
+      await expect(bare.locator('.pick-row__name .icon')).toHaveCount(0);
+      // A tongue with words keeps its ⓘ; the two names start at the same place, and the ⓘ is 8 px after its name's words.
       const withInfo = page.locator('.pick-row').filter({ has: page.locator('button.pick-row__body .icon') }).last();
       await withInfo.scrollIntoViewIfNeeded();
-      const roomX = await bare.locator('.pick-row__no-info .icon').evaluate((el) => el.getBoundingClientRect().left);
-      const infoX = await withInfo.locator('button.pick-row__body .icon').evaluate((el) => el.getBoundingClientRect().left);
-      expect(Math.abs(roomX - infoX)).toBeLessThanOrEqual(1);
+      // Measured from each row's own edge: on a tablet the two stand side by side (#2396).
+      const words = (el: Element) => {
+        const range = document.createRange();
+        range.selectNode(el.firstChild!);
+        const lines = [...range.getClientRects()];
+        const info = el.querySelector('.icon')?.getBoundingClientRect();
+        return { left: lines[0]!.left - el.closest('.pick-row')!.getBoundingClientRect().left, gap: info ? info.left - lines.at(-1)!.right : null };
+      };
+      const plain = await bare.locator('.pick-row__name').evaluate(words);
+      const marked = await withInfo.locator('.pick-row__name').evaluate(words);
+      expect(Math.abs(plain.left - marked.left)).toBeLessThanOrEqual(1);
+      expect(Math.round(marked.gap!)).toBe(8);
       await bare.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/layout-screens/70-F4-no-info-${size.width}-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);

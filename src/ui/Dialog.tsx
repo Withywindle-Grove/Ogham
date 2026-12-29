@@ -602,8 +602,8 @@ export function Dialog({
   );
 }
 
-/** Back (prt-7): the arrow and the word, one look for a step of a run and for a full screen. */
-function BackButton({ to, onBack }: { to: string | undefined; onBack: () => void }) {
+/** Back (prt-7): the arrow and the word, one look for a step of a run, for a full screen and for creation's bar (#2396). */
+export function BackButton({ to, onBack }: { to?: string | undefined; onBack: () => void }) {
   return (
     <button type="button" className="dialog__back" aria-label={to === undefined ? 'Back' : `Back to ${to}`} onClick={onBack}>
       <Icon name="back" size={20} />

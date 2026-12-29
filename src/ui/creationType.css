@@ -29,9 +29,9 @@
   text-wrap: balance;
 }
 
-/* A step's group headings in the book's sub-heading style (dec-10 D; 19-D1, 19-D4): a pick group's title ("Hit points",
-   "Pick 2") and a field group's legend ("Who they are", "Body"). */
-.book-type :is(.pick-group__title, .campaign-fields__legend) {
+/* A field group's legend ("Who they are", "Body") in the book's sub-heading style (dec-10 D; 19-D1, 19-D4). A pick
+   group's title is the shared section heading (#2396). */
+.book-type .campaign-fields__legend {
   font-family: var(--font-book-text);
   font-weight: var(--weight-book-name);
   font-size: var(--text-20);

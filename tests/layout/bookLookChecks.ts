@@ -6,10 +6,10 @@ import type { Locator } from '@playwright/test';
 
 export type Scheme = 'light' | 'dark';
 
-/** Every heading that reads the book sub-heading's look (bookFaces.css and the twelve CSS readers CEF1 moved). */
+/** Every heading that reads the book sub-heading's look (bookFaces.css and the CSS readers CEF1 moved). A pick group's
+ * title left this list with #2396: it is the shared section heading (creationStep.spec.ts checks it). */
 export const SUBHEADS = [
   '.book-subhead',
-  '.book-type .pick-group__title',
   '.book-type .campaign-fields__legend',
   '.players-page__heading',
   '.find-card__head',

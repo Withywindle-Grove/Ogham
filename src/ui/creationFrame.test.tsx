@@ -6,7 +6,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readStyles } from '../testing/readStyles.ts';
-import { BookType, FitLine, FoldedGroup, PickRow, PrimeXpTable } from './creation.tsx';
+import { BookType, FitLine, FoldedGroup, PickGroup, PickRow,PrimeXpTable } from './creation.tsx';
 
 afterEach(cleanup);
 
@@ -131,11 +131,19 @@ describe('Adjust scores in the book format (dec-10 B; picture creation/final 17-
 });
 
 describe("creation's section headings (dec-10 D; pictures creation/final 19-D1, 19-D4)", () => {
-  it("a step's group headings (Hit points, Who they are, Body) take the book's sub-heading style inside creation", async () => {
-    // Purpose: inside creation a pick group's title and a field group's legend read as the book's sub-headings (Bitter
-    // 700, the sub-heading's colour; page 70, cef-10), as the entries' do (S3); outside creation they are as before.
+  it('a pick group’s heading is the shared section heading, its count beside the title and said after a comma', () => {
+    // Purpose: a group's name has one look on every page (#2396), so the group draws the shared part and no style of its own.
+    render(<BookType><PickGroup title="Pick 2" meta="0 of 2 picked">{null}</PickGroup></BookType>);
+    const heading = screen.getByRole('heading', { level: 2, name: 'Pick 2, 0 of 2 picked' });
+    expect(heading.className).toBe('section-heading');
+    expect(screen.getByRole('group').getAttribute('aria-labelledby')).toBe(heading.id);
+    expect(readStyles('src/ui/creation.css')).not.toContain('.pick-group__title');
+  });
+  it("a field group's legend (Who they are, Body) takes the book's sub-heading style inside creation", () => {
+    // Purpose: inside creation a field group's legend reads as the book's sub-headings (Bitter 700, the sub-heading's
+    // colour; page 70, cef-10), as the entries' do (S3); outside creation it is as before.
     const css = readStyles('src/ui/creation.css').replace(/\s+/g, ' ');
-    const at = css.indexOf('.book-type :is(.pick-group__title, .campaign-fields__legend)');
+    const at = css.indexOf('.book-type .campaign-fields__legend');
     expect(at).toBeGreaterThan(-1);
     const body = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
     for (const rule of ['font-family: var(--font-book-text);', 'font-weight: var(--weight-book-name);', 'color: var(--book-subhead);']) expect(body).toContain(rule);
@@ -168,10 +176,8 @@ describe("creation's tapped tables in the book's style (dec-10 D, #759's review;
 
 describe("Weapon skills' count heading (dec-10 E, picture creation/final 20-E4)", () => {
   it('sits right over its first group, with no empty band between them', async () => {
-    // Purpose: "Pick 2" and the first group's heading ("Weapons") are one block: only the step's own gap between them,
-    // not the count's margin and the group's margin as well.
+    // Purpose: "Pick 2" and the first group's heading ("Weapons") are one block: the group's own margin goes.
     const css = readStyles('src/ui/creation.css').replace(/\s+/g, ' ');
-    expect(css).toContain('.weapon-skills__count { margin-block-end: 0; }');
-    expect(css).toContain('.weapon-skills__count + .pick-group { margin-block-start: 0; }');
+    expect(css).toContain('.creation-step__content > .section-heading + .pick-group { margin-block-start: 0; }');
   });
 });

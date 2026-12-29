@@ -40,11 +40,35 @@
   border-block-end: var(--line-hair) solid var(--rule);
 }
 
-/* Creation's app bar (final drafts A1): ← | the title, centred | ⋯, the two ends one tap wide each. */
+/* Creation's app bar (106-1, #2396): ← Back, the title in the middle, ⋯; no line under it. The two ends share what the
+   title leaves, so it stands in the page's middle until it is long; then it wraps, and Back and ⋯ keep their room. */
 .creation-step__bar--app {
-  grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
-  gap: var(--space-1);
-  padding-block-end: var(--space-1);
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(var(--tap), 1fr);
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.creation-step__bar--app > .creation-step__icon {
+  justify-self: end;
+}
+
+/* The counter and the scores line (106-1): one over the other on a phone, one line on a tablet, "Step 4" at its end. */
+.creation-step__line {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 700px) {
+  .creation-step__line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .creation-step__line > .step-counter:not(:last-child) {
+    order: 1;
+    flex: none;
+  }
 }
 
 .creation-step__icon {
@@ -63,10 +87,7 @@
 
 .creation-step__title--centred {
   text-align: center;
-  /* One line in the bar (mockup creation/final): a long title ends in "…"; ← and ⋯ keep their 44 px. */
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  text-wrap: balance;
 }
 
 /* The ⋯ in the bar: the ink colour and size of ←. */
@@ -120,6 +141,30 @@ body:has(.creation-step__bar--app) .top-row {
   gap: var(--space-2);
 }
 
+/* On a tablet Help me choose stands at the right end of the step's own line (106-1); open, it takes the full width under
+   the line and the roll. On a phone it is under them, at its own width. */
+@media (min-width: 700px) {
+  .creation-step__why {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-3);
+  }
+
+  .creation-step__why > * {
+    grid-column: 1;
+  }
+
+  .creation-step__why > .help-choose {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .creation-step__why > .help-choose:has(> .help-choose__panel) {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+}
+
 .creation-step__main {
   display: grid;
   gap: var(--space-4);
@@ -137,6 +182,10 @@ body:has(.creation-step__bar--app) .top-row {
     top: calc(var(--top-row-h, 0px) + var(--pad));
     max-height: calc(100dvh - var(--top-row-h, 0px) - 2 * var(--pad));
     overflow-y: auto;
+    /* Room inside the scrolling box for the raised entry's shadow, taken back from the space round it; at the top 4 px
+       less, as the list beside it starts 4 px down: the two tiles start level. */
+    margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2));
+    padding: var(--space-2);
   }
 }
 

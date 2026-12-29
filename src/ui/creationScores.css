@@ -1,8 +1,7 @@
 /* Scores and Adjust scores: the tiles, the trades, the strip and the average stepper (docs/06, Score tiles). Loaded by creation.css, in its order. Tokens only. */
-/* ⓘ before a name that opens its entry (cw-11): in the info colour, with the words, never alone. */
+/* ⓘ before a name that opens its entry (cw-11), in the words' ink (106-1), never alone. */
 .score-tile__name .icon {
   flex: none;
-  color: var(--info);
 }
 
 /* The average stepper (A5): the stepper, then its line (the average's, or the field's caption) under it. */

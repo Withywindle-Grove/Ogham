@@ -4,9 +4,6 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--surface);
 }
 
 .entry-panel__head {
@@ -173,7 +170,7 @@
 }
 
 .entry-panel__book > li + li {
-  border-block-start: var(--line-hair) dotted var(--rule);
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 .entry-panel__book-row {

@@ -315,7 +315,7 @@ export function useTraitListPicker({
   return {
     body: (
       <>
-        <div role="group" aria-label={list.name}>
+        <div className="pick-rows" role="group" aria-label={list.name}>
           {/* The step's one list, so it starts open (m5b-one-table-open, 2026-11-09: a step that is only one table or
               trait list is never collapsed); its fold row names the count and the pick, or "1 of 2 picked" (pf-16). */}
           <TableFold alone count={list.entries.length} picked={entryNames.length > 0 ? entryNames.join(', ') : null} {...(countLine ? { note: countLine } : {})}>

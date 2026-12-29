@@ -11,7 +11,7 @@ import { readSpread, spreadBlocks } from '../modules/library/spread.ts';
 import { SpreadReader } from '../ui/SpreadReader.tsx';
 import { entryByRef, stackOrder } from '../modules/library/stack.ts';
 import { alphabetical } from '../modules/characters/creationOrder.ts';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { abilityDescription, abilityKeys, abilityNote, cappedLine, classesFor, classKindredId, creationMethods, defaultRace, kindredOf, methodHides, methodsToPick, offeredToKindred, raceAsPlayed, raceScores, raceStep, readScore, withRace, type CappedScore, type CreationMethod, type ScoreLimits } from '../modules/characters/creation.ts';
 import { adjustmentRule, scoreLimitsOf, scoresRule, startOverTriggered } from '../modules/characters/creationRules.ts';
 import {
@@ -536,12 +536,12 @@ export function GuidedCreation({
         hint={methodHint(method, method ? stepsWith(method) : 0)}
         onNext={() => (method ? setStep('scores') : refuse('Pick one first.'))}
       >
-        <div role="group" aria-label="Methods">
+        <div className="pick-rows" role="group" aria-label="Methods">
           {picks.map((m) => {
             const option = setting.all.find((e) => e.kind === 'option' && e.packEntryId === m.id);
             const isOpen = opened === m.id;
             return (
-              <div key={m.id}>
+              <Fragment key={m.id}>
                 <PickRow
                   name={m.name}
                   blurb={blurbOf(optionData(m.id))}
@@ -567,7 +567,7 @@ export function GuidedCreation({
                     asSheet
                   />
                 )}
-              </div>
+              </Fragment>
             );
           })}
         </div>
@@ -796,7 +796,7 @@ export function GuidedCreation({
         }}
       >
         {notice?.step === 'race' && !race && <Note tone="info">{notice.text}</Note>}
-        <div role="group" aria-label="Races">
+        <div className="pick-rows" role="group" aria-label="Races">
           {openRaces.map(raceRow)}
           <ApprovalFold key="race-approval" count={gmRaces.length} more={openRaces.length > 0} holdsPick={!!race && gmRaces.includes(race)}>
             {gmRaces.map(raceRow)}
@@ -950,7 +950,7 @@ export function GuidedCreation({
         {open.length === 0 && classes.length > 0 && <p className="auth__meta">{NO_CLASS_OPEN}</p>}
         {/* The classes needing the GM's approval fold after the open ones (retest 2), each with the sign and why; a
             closed one's tap opens its entry, which offers Ask the GM to allow it (final drafts C). */}
-        <div role="group" aria-label="Classes">
+        <div className="pick-rows" role="group" aria-label="Classes">
           {freeClasses.map(row)}
           <ApprovalFold key="class-approval" count={gmClasses.length} more={freeClasses.length > 0} holdsPick={!!klass && gmClasses.some((c) => c.packEntryId === klass.packEntryId)}>
             {gmClasses.map(row)}
@@ -1053,7 +1053,7 @@ export function GuidedCreation({
         onNext={() => (keptClosed ? refuse(keptClosed) : picked || patronLater || !anyOpen ? onward() : setPatronAsk(true))}
       >
         {/* Every patron needs the GM's approval (14-07): their rows under one line, no fold. */}
-        <div role="group" aria-label={`${words.tile}s`}>
+        <div className="pick-rows" role="group" aria-label={`${words.tile}s`}>
           {/* Closed patrons fold after the rest, as closed alignment rows do (cw-8; retest 2, 2026-11-07). */}
           {free.length === 0 ? (
             <>

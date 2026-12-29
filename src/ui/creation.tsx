@@ -21,7 +21,7 @@
 //   typed entry the list doesn't have, with an optional note (cr-15, cr-17). ReviewSections: the review's read-only
 //   cards, each with a small Change button back to its step (cr-18, cw-11).
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { BookPopUpScope, BookTypeScope, Dialog, SheetScope } from './Dialog.tsx';
+import { BackButton, BookPopUpScope, BookTypeScope, Dialog, SheetScope } from './Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
@@ -35,6 +35,8 @@ import type { TableOf } from '../modules/expedition/placeRules.ts';
 import { BookBlocks, BookWords, type BookLinks } from './BookBlocks.tsx';
 import { BookTable } from './BookTable.tsx';
 import { RuleText } from './RuleText.tsx';
+import { SectionHeading } from './SectionHeading.tsx';
+import { SmallName } from './SmallName.tsx';
 import { entryHasMore, type EntryContent } from './entryHasMore.ts';
 import './creation.css';
 
@@ -315,9 +317,7 @@ export function CreationStep({
         // does), the title centred, ⋯ at the right holding Leave; the counter under the bar. No ‹ or ›.
         <>
           <header className="creation-step__bar creation-step__bar--app">
-            <button type="button" className="creation-step__icon" aria-label="Back" onClick={footBack || footQuiet ? onBack : leave}>
-              <Icon name="back" />
-            </button>
+            <BackButton onBack={footBack || footQuiet ? onBack : leave} />
             <h1 id={`${id}-title`} className="creation-step__title creation-step__title--centred">
               {title}
             </h1>
@@ -328,7 +328,6 @@ export function CreationStep({
               </span>
             </button>
           </header>
-          {count}
           {menuOpen && (
             <Dialog label="More" onClose={() => setMenuOpen(false)}>
               <div className="creation-menu" onClickCapture={onMenuTap}>
@@ -367,7 +366,13 @@ export function CreationStep({
           <span className="creation-offline__line">{OFFLINE_LINE}</span>
         </div>
       )}
-      {strip}
+      {/* The counter over the scores line; on a tablet it stands at that line's right end (106-1). Set-up's is in its bar. */}
+      {(strip || (leave && count)) && (
+        <div className="creation-step__line">
+          {leave && count}
+          {strip}
+        </div>
+      )}
       <div className="creation-step__why">
         {/* No empty line (a trait list without notes has only its Roll row; Design on #570). */}
         {why ? <GuidedInstruction>{why}</GuidedInstruction> : null}
@@ -638,7 +643,6 @@ export function PickRow({
   onPutBack,
   price,
   note,
-  plain = false,
 }: {
   name: string;
   blurb?: string;
@@ -675,8 +679,8 @@ export function PickRow({
   onOpen?: () => void;
   /**
    * What `onOpen` opens (cef-9): an entry with nothing beyond its short line (`entryHasMore`) leaves the row with no ⓘ,
-   * its column kept empty so the names line up, and its name and lines as text, not a button; Pick picks. A closed row
-   * keeps its ⓘ: its entry says why and asks the GM. Left out: the ⓘ as ever.
+   * its name and lines as text, not a button; Pick picks. A closed row keeps
+   * its ⓘ: its entry says why and asks the GM. Left out: the ⓘ as ever.
    */
   entry?: EntryContent;
   /** Not allowed (cw-8): full contrast, no Pick button; the row's text taps through to `onOpen ?? onPick`, which explains. */
@@ -686,13 +690,6 @@ export function PickRow({
    * the word **Given** where the Pick would be; no button. The text still opens the entry (or says where it comes from).
    */
   given?: boolean;
-  /**
-   * The **plain** variant (C3; page M2, frame M2o, approved 2026-11-19; Francis on #1069's ⚑ 2, 2026-11-19: "go with
-   * approved"): no box, a dotted rule under each row, the name with its line under it and the button at the right,
-   * beside even a long name. Picked, only the button is washed ("Picked ✓"); the row has no wash and no edge. Only the
-   * mode sheet whose modes draw from a stack (a Quiver, a Pouch) uses it; a Grip and a Stance keep the boxed rows.
-   */
-  plain?: boolean;
 }) {
   // A same-named entry's source names it to a screen reader's Pick (sn-1): "Pick Lantern Warden (from Fen rules)".
   const fullName = `${name}${nameFromWords(from)}`;
@@ -731,10 +728,6 @@ export function PickRow({
       {nothingMore ? (
         <span className="pick-row__body pick-row__body--text">
           <span className="pick-row__name">
-            {/* The ⓘ's room kept empty (cef-9; frame 70-F4), so this name lines up with its neighbours'. */}
-            <span className="pick-row__no-info">
-              <Icon name="info" size={20} />
-            </span>
             {name}
           </span>
           {!creation && lines}
@@ -749,9 +742,9 @@ export function PickRow({
           {...(creation && hasLines && onOpen ? { 'aria-describedby': linesId } : {})}
         >
           <span className="pick-row__name">
-            {/* ⓘ marks a name that opens its entry (cw-11); a row with no entry has none. */}
-            {onOpen && <Icon name="info" size={20} />}
+            {/* ⓘ, right after the name, marks one that opens its entry (cw-11); a row with no entry has none. */}
             {name}
+            {onOpen && <Icon name="info" size={20} />}
           </span>
           {!creation && lines}
         </button>
@@ -773,7 +766,7 @@ export function PickRow({
     </>
   );
   return (
-    <div className={`pick-row${creation ? ' pick-row--lines' : ''}${picked || given ? ' pick-row--picked' : ''}${closed ? ' pick-row--closed' : ''}${given ? ' pick-row--given' : ''}${name.length > LONG_PICK_NAME ? ' pick-row--long' : ''}${picked && pickedSpoken ? ' pick-row--takes' : ''}${plain ? ' pick-row--plain' : ''}`}>
+    <div className={`pick-row tile-surface${creation ? ' pick-row--lines' : ''}${picked || given ? ' pick-row--picked' : ''}${closed ? ' pick-row--closed' : ''}${given ? ' pick-row--given' : ''}${name.length > LONG_PICK_NAME ? ' pick-row--long' : ''}${picked && pickedSpoken ? ' pick-row--takes' : ''}`}>
       {creation ? (
         <>
           {/* Inside creation (dec-10 A; cs-3, cs-5): the name and Pick on a line of their own, the short lines under it. */}
@@ -1207,7 +1200,7 @@ export function EntryPanel({
     );
   }
   return (
-    <aside className="entry-panel" aria-label={name}>
+    <aside className="entry-panel tile-surface" aria-label={name}>
       <div className="entry-panel__head">
         <h2 className={`entry-panel__name${book ? ' book-heading' : ''}`}>{name}</h2>
         {meta && !book && <p className="entry-panel__meta">{meta}</p>}
@@ -1533,7 +1526,7 @@ export function FoldedGroup({
           </span>
         )}
       </summary>
-      <div className="creation-fold__rows">{children}</div>
+      <div className="creation-fold__rows pick-rows">{children}</div>
     </details>
   );
 }
@@ -1588,12 +1581,11 @@ export function ApprovalFold({ count, more = true, holdsPick = false, label, chi
   );
 }
 
-/** A group of pick rows: its heading and count (never colour alone: the ✓ plus the words), then its rows. */
-export function PickGroup({ title, meta, info, children }: { title: string; meta?: string; /** An ⓘ after the title (#1133 R4-57). */ info?: ReactNode; children: ReactNode }) {
-  const id = useId();
+/** A pick group's heading: the shared section heading with the title, an ⓘ after it, and the count beside it. */
+export function PickGroupHead({ id, title, meta, info }: { id?: string; title: string; meta?: ReactNode; info?: ReactNode }) {
   return (
-    <div className="pick-group" role="group" aria-labelledby={id}>
-      <h2 id={id} className="pick-group__head">
+    <SectionHeading level={2} id={id}>
+      <span className="pick-group__head">
         <span className="pick-group__title">{title}</span>
         {/* The ⓘ right after the title, so it stays beside it when the meta wraps at 375 (review of PR 1439, round 2). */}
         {info}
@@ -1601,7 +1593,17 @@ export function PickGroup({ title, meta, info, children }: { title: string; meta
         {meta && <span className="visually-hidden">,</span>}
         {meta && ' '}
         {meta && <span className="pick-group__meta">{meta}</span>}
-      </h2>
+      </span>
+    </SectionHeading>
+  );
+}
+
+/** A group of pick rows: its heading and count (never colour alone: the ✓ plus the words), then its rows. */
+export function PickGroup({ title, meta, info, children }: { title: string; meta?: string; /** An ⓘ after the title (#1133 R4-57). */ info?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div className="pick-group pick-rows" role="group" aria-labelledby={id}>
+      <PickGroupHead id={id} title={title} meta={meta} info={info} />
       {children}
     </div>
   );
@@ -1810,21 +1812,21 @@ export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: {
     setOpen(false);
   };
   return (
-    <div className="other-row">
+    <div className="other-row tile-surface">
       <button type="button" className="other-row__open" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>
           <span className="other-row__name">Other</span>
           {blurb && <span className="other-row__blurb">{blurb}</span>}
         </span>
-        <span className="creation-fold__square" aria-hidden="true">
+        <span className="other-row__mark" aria-hidden="true">
           <Icon name={open ? 'minus' : 'plus'} size={20} />
         </span>
       </button>
       {open && (
         <div className="other-row__form">
           <div className="field">
-            <label className="label" htmlFor={`${id}-name`}>
-              {label}
+            <label htmlFor={`${id}-name`}>
+              <SmallName>{label}</SmallName>
             </label>
             <input
               id={`${id}-name`}
@@ -1844,8 +1846,8 @@ export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: {
           </div>
           {withNote && (
             <div className="field">
-              <label className="label" htmlFor={`${id}-note`}>
-                A note (optional)
+              <label htmlFor={`${id}-note`}>
+                <SmallName>A note (optional)</SmallName>
               </label>
               <input id={`${id}-note`} className="field__input" type="text" autoComplete="off" maxLength={80} value={note} onChange={(e) => setNote(e.target.value)} />
             </div>
@@ -2088,8 +2090,8 @@ export function ReviewSections({
 export function StepField({ id, label, hint, children }: { id: string; label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <div className="field creation-field">
-      <label className="label" htmlFor={id}>
-        {label}
+      <label htmlFor={id}>
+        <SmallName>{label}</SmallName>
       </label>
       {children}
       {hint && (

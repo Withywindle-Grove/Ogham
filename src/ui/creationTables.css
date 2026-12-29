@@ -211,6 +211,7 @@
 .book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row, .pick-row) {
   border: 0;
   border-radius: 0;
+  box-shadow: none;
 }
 
 /* A row inside a cell or a counted row's wrapper takes the band of its wrapper; a row that is itself the table's child
@@ -369,7 +370,7 @@
   min-block-size: var(--tap);
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--ink);
   cursor: pointer;
 }
 

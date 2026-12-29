@@ -31,8 +31,8 @@
 }
 
 /*
- * Creation's pick rows (ct-1): the text opens the entry, the Pick button at the end picks. Picked: the Selected wash, an
- * accent edge on the start side, and the button pressed (Picked ✓): three cues, never colour alone. The button sits
+ * Creation's pick rows (ct-1; 106-1): the text opens the entry, the Pick button at the end picks. Picked: the Selected
+ * wash, one even edge, and the button pressed (Picked ✓): three cues, never colour alone. The button sits
  * beside the name, on its line (after-test A6); outside creation only a long name (pick-row--long) lets it wrap under the
  * text; inside creation (`pick-row--lines`) a long name wraps beside Pick and only the takes mark drops Pick under it.
  */
@@ -40,9 +40,8 @@
   flex-wrap: nowrap;
   align-items: flex-start;
   padding: var(--space-2);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--sheet);
+  /* A raised tile (`tile-surface`); the unseen line keeps a row's size the same picked or not. */
+  border: var(--line-selected) solid transparent;
 }
 
 .pick-row--long,
@@ -87,8 +86,30 @@
 
 .pick-row--picked {
   border-color: var(--selected-edge);
-  border-inline-start: var(--line-strong) solid var(--selected-edge);
   background: var(--selected);
+  box-shadow: none;
+}
+
+/* Rows to pick in two columns on a tablet, one while an entry is open beside them (106-1), in a pop-up and on a phone.
+   What is not a row (the heading, a search, a fold, a line of words) takes the whole width. */
+.pick-rows:has(> :is(.pick-row, .other-row)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.pick-rows:has(> :is(.pick-row, .other-row)) > * {
+  margin-block: 0;
+}
+
+.pick-rows > :not(.pick-row, .other-row) {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 700px) {
+  .creation-step:not(.creation-step--split) .pick-rows:has(> :is(.pick-row, .other-row)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* The pick's buttons at the row's end: Pick, and in the count variant (R3-8) the − square before it, 8 px apart. */
@@ -120,48 +141,6 @@
   color: var(--ink);
 }
 
-/* The plain variant (C3; page M2, frame M2o, approved 2026-11-19): a Quiver's or a Pouch's rows. No box, a dotted rule
-   under each row (the last too), the name level with the pop-up's heading, the button at the right and beside even a
-   long name. Picked, only the button is washed (above); the row keeps no wash and no edge. */
-.pick-row.pick-row--plain,
-.pick-row.pick-row--plain.pick-row--picked {
-  flex-wrap: nowrap;
-  align-items: center;
-  padding: var(--space-1) 0;
-  border: 0;
-  border-block-end: var(--row-rule);
-  border-radius: 0;
-  background: none;
-}
-
-/* Inside the book's type (the Player tab) a plain row is the lines variant, a column: its name at the left and its
-   button at the right across the row, as M2o draws it, not both centred in the middle (found with row C8). */
-.pick-row.pick-row--plain.pick-row--lines {
-  align-items: stretch;
-}
-
-.pick-row--plain.pick-row--lines .pick-row__top {
-  align-items: center;
-}
-
-.pick-row--plain.pick-row--lines .pick-row__lines {
-  padding-inline: 0;
-}
-
-.pick-row--plain + .pick-row--plain {
-  margin-block-start: 0;
-}
-
-.pick-row--plain .pick-row__body {
-  padding-inline: 0;
-}
-
-/* In the book's pop-ups (tfb-1, row C8; the Quiver on the Player tab, frame M2o): a kind's name in the book's bold, as
-   drawn under the red heading. The Pack tab's Quiver keeps the Sheet's own. */
-.dialog--book .pick-row--plain .pick-row__name {
-  font-weight: var(--weight-book-name);
-}
-
 .pick-row__body {
   display: flex;
   flex: 1 1 calc(var(--tap) * 4);
@@ -185,21 +164,21 @@
   overflow-wrap: anywhere;
 }
 
+/* The ⓘ right after the name it opens. It takes no room of its own on the line (its room is kept at the name's end), so it
+   never drops to a line alone after a long name. */
+.pick-row__name:has(> .icon) {
+  padding-inline-end: calc(var(--space-5) + var(--space-1));
+}
+
 .pick-row__name .icon {
   display: inline-block;
-  margin-inline-end: var(--space-2);
-  color: var(--info);
+  margin-inline: var(--space-2) calc(-1 * (var(--space-5) + var(--space-1)));
   vertical-align: -3px;
 }
 
-/* A row whose entry has nothing more (cef-9; frame 70-F4): its name is text, not a button, and the ⓘ's room stays
-   empty (the same icon, unseen) so the name lines up with its neighbours'. */
+/* A row whose entry has nothing more (cef-9): its name is text, not a button, with no ⓘ. */
 .pick-row__body--text {
   cursor: auto;
-}
-
-.pick-row__no-info .icon {
-  visibility: hidden;
 }
 
 .pick-row--lines:has(.pick-row__body--text) .pick-row__lines {
@@ -262,10 +241,6 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
-  min-block-size: var(--tap);
-  margin: 0;
-  font: inherit;
-  font-weight: 700;
 }
 
 .pick-group__meta {
@@ -278,23 +253,18 @@
   margin-block-end: var(--space-2);
 }
 
-/* Other… after a list of pick rows; the weapon skills' count line (ct-8) over its groups. */
-/* The count's heading sits right over its first group (picture creation/final 20-E4): only the step's own gap between
-   them, not the group's margin as well (the empty band the build had, dec-10 E). */
-.weapon-skills__count {
-  margin-block-end: 0;
-}
-
-.weapon-skills__count + .pick-group {
+/* The weapon skills' count (ct-8) sits right over its first group (picture creation/final 20-E4): not the group's margin
+   as well (the empty band the build had, dec-10 E). */
+.creation-step__content > .section-heading + .pick-group {
   margin-block-start: 0;
 }
 
-.other-row,
-.pick-row + .other-row {
-  margin-block-start: var(--space-2);
+/* The typed picks and Other after the weapon groups: as far from the last tile as the tiles are from each other. */
+.creation-step__content > .pick-rows:not(.pick-group) {
+  margin-block-start: var(--space-1);
 }
 
-/* Other… (cr-15, cr-17): a row that opens the typed entry. */
+/* Other… (cr-15, cr-17; 106-S3): a raised tile after the rows, whose words and round + open the typed entry in it. */
 .other-row__open {
   display: flex;
   align-items: center;
@@ -303,9 +273,9 @@
   inline-size: 100%;
   min-block-size: var(--tap);
   padding: var(--space-2) var(--space-3);
-  border: var(--line-control) dashed var(--control);
-  border-radius: var(--radius);
-  background: var(--sheet);
+  border: 0;
+  border-radius: inherit;
+  background: none;
   color: var(--ink);
   font: inherit;
   text-align: start;
@@ -313,7 +283,19 @@
 }
 
 .other-row {
-  inline-size: 100%;
+  align-self: start;
+}
+
+.other-row__mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  border: var(--line-hair) solid var(--pill-line);
+  border-radius: 50%;
+  background: var(--button-fill);
 }
 
 .other-row__open > span:first-child {
@@ -335,7 +317,7 @@
 .other-row__form {
   display: grid;
   gap: var(--space-2);
-  margin-block-start: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-3);
 }
 
 .other-row__actions {
@@ -348,8 +330,6 @@
 .derived-line {
   margin: var(--space-3) 0 0;
   padding: var(--space-2) var(--space-3);
-  border: var(--line-control) solid var(--rule);
-  border-radius: var(--radius);
   color: var(--muted);
   font-size: var(--text-14);
   overflow-wrap: anywhere;

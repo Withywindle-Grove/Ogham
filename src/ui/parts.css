@@ -1818,20 +1818,16 @@ details[open] > summary > .disclosure::before {
   justify-items: start;
 }
 
-/* Full width (final drafts A6), its words on one line. */
+/* At its own width (106-1), its words on one line. */
 .help-choose__link {
   display: inline-flex;
-  justify-self: stretch;
-  justify-content: center;
   align-items: center;
   gap: var(--space-2);
-  inline-size: 100%;
   white-space: nowrap;
 }
 
 .help-choose__link .icon {
   flex: none;
-  color: var(--info);
 }
 
 /* Open: a full-width box that grows to its text, the ✕ at its top right (room kept for it at the right). */

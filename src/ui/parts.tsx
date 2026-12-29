@@ -1790,7 +1790,7 @@ export function StepCounter({ children }: { children: ReactNode }) {
 }
 
 /**
- * Help me choose (05, M5b step 0): a full-width button with ⓘ under the why-line (final drafts A6). Open, it becomes a
+ * Help me choose (05, M5b step 0): a button with ⓘ at its own width, at the end of the step's line (106-1). Open, it becomes a
  * full-width box that grows to its text, closed by a ✕ at its top right (no worded close button). It shows the pack's
  * longer guidance for the step; without any, the choices' blurbs side by side (ruled 2026-11-01, ⚑ 1). With neither
  * there's nothing to show, so the button isn't there.
