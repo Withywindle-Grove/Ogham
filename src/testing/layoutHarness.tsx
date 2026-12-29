@@ -2811,6 +2811,8 @@ if (p1Page && p1Head) {
     };
     rules.data = { ...(rules.data as Record<string, unknown>), levelUp: { gates: levelUpFlag === 'ready' ? [] : [{ kind: 'time', note: 'Wardens rise only between journeys, in downtime.', source: 'p. 40' }, training] } };
     Object.assign(world.tables.campaigns.find((c) => c.id === actor.campaign_id)!, { mode: levelUpFlag === 'downtime' ? 'downtime' : 'adventure' });
+    // Downtime is owed only while an expedition is open (#1462, #2251): the gate does not read the stored mode.
+    if (levelUpFlag === 'gated' || messy) world.tables.expeditions.push({ id: 'expedition-level', campaign_id: actor.campaign_id, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gm, undone: false, version: 1 });
     if (levelUpFlag === 'given') {
       world.tables.given_levels.push({ id: 'p1-given-4', campaign_id: actor.campaign_id, actor_id: p1Id, class_index: 0, level: 4, reason: 'At the keep’s door', undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z' });
     }
