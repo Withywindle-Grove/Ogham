@@ -332,6 +332,14 @@ describe('races’ save bonus by CON, optional abilities, skill targets and magi
   it('warns on a skill target that is neither a number nor { value, when }, and on magic resistance nothing reads', () => {
     expect(creationNotes(withRace((r) => (r.skillTargets.swim = { value: 4 })))).toEqual([expect.stringMatching(/skillTargets "swim" should be a whole number, or \{ value/)]);
     expect(creationNotes(withRace((r) => (r.skillTargets = [5])))).toEqual([expect.stringMatching(/skillTargets should be \{/)]);
+    // A class may carry only the one for a situation (#2532).
+    const ofClass = (skillTargets) => withRace((r, f) => (f.classes[0].skillTargets = skillTargets));
+    expect(creationNotes(ofClass({ swim: { value: 4, when: 'wading' } }))).toEqual([]);
+    expect(creationCounts(ofClass({ swim: { value: 4, when: 'wading' } }))).toMatchObject({ 'classes with a skill target in a situation': 1 });
+    expect(creationCounts(withRace())).not.toHaveProperty('classes with a skill target in a situation');
+    expect(creationNotes(ofClass({ swim: 4 }))).toEqual([expect.stringMatching(/^classes: .*skillTargets "swim" is a plain number, which the app doesn't read on a class/)]);
+    expect(creationNotes(ofClass({ swim: { value: 4 } }))).toEqual([expect.stringMatching(/skillTargets "swim" should be \{ value/)]);
+    expect(creationNotes(ofClass([4]))).toEqual([expect.stringMatching(/skillTargets should be \{ <skill id>: \{ value, when \} \}/)]);
     expect(creationNotes(withRace((r) => (r.magicResistance = '2')))).toEqual([expect.stringMatching(/magicResistance should be a whole number/)]);
     expect(creationNotes(withRace((r, f) => delete f.rulesSets[0].saveModifiers))).toEqual([expect.stringMatching(/magicResistance is read through a rules set's saveModifiers/)]);
   });

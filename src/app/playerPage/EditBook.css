@@ -15,6 +15,10 @@
   border-block-end: var(--line-hair) solid var(--rule);
 }
 
+.edit-book__row:last-child {
+  border-block-end: 0;
+}
+
 .edit-book__name {
   min-inline-size: 0;
   line-height: var(--line-heading);

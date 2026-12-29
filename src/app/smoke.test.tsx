@@ -1599,10 +1599,10 @@ describe('invites', () => {
     expect(within(await screen.findByRole('dialog', { name: 'THAC0' })).getByText('THAC0 18 for a Lantern Warden at level 3.')).toBeTruthy();
     await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Close' }));
 
-    // The Skills book says the odds as a percent (ptb-3): 2 of the 6 faces.
+    // The Skills book says the odds in the pack's form (#2532).
     const skills = await openBook(user, 'Skills');
     await user.click(skills.getByRole('button', { name: 'Hide in reeds' }));
-    expect(skills.getByRole('article', { name: 'Hide in reeds' }).textContent).toContain('33% or lower');
+    expect(skills.getByRole('article', { name: 'Hide in reeds' }).textContent).toContain('2-in-6');
     await user.click(skills.getByRole('button', { name: 'Back to Skills' }));
     await user.click(skills.getByRole('button', { name: 'Listen at water' }));
     expect(skills.getByRole('article', { name: 'Listen at water' }).textContent).toContain('Your GM rolls this one secretly and tells you what happens.');

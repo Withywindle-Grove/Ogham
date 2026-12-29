@@ -3,7 +3,7 @@
 // (`?new=player&p1=skillbook` and `=skillbookmessy`, layoutP1Books.ts), at five widths, light and dark. In plain words:
 //   1. The names stand with their stars at the left of the words, the chosen one framed, its star inside the frame; on
 //      a phone the names alone, then the words with "Skills" to go back.
-//   2. The chance is a percent over the words, its number bold; the words stand in the book's labels, list and table.
+//   2. The check is its roll over the words, a d100's a percent, its number bold; the words stand in the book's labels, list and table.
 //   3. An ability not gained yet has a muted name that can still be read.
 //   4. A star's tap pins at once and turns no page; why it could not pin opens over the book in its own form.
 //   5. Long names, chances of 0 and 999, a long page and larger text: nothing past the screen or under the ✕, every
@@ -83,7 +83,7 @@ for (const scheme of SCHEMES) {
         if (!twoPages) await book.getByRole('button', { name: 'Back to Abilities' }).click();
         await entry(book, LATER_ABILITY).click();
         await expect(book.getByText('At level 9')).toBeVisible();
-        await expect(book.locator('.book-page__chance')).toHaveText('33% or lower');
+        await expect(book.locator('.book-page__chance')).toHaveText('2-in-6');
         await sound(page, book);
         await save(page, `abilities-later-${at}`);
         // A figure the setting works out, with its table.

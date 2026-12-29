@@ -2,7 +2,7 @@
 // with the setting's fill hooks; fields linked by a sheet layout's `fill` show their value, and the rest are listed
 // in "From your setting" on the full sheet.
 import { classDataAsCast } from '../modules/characters/spellListPick.ts';
-import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests, type BestFill, type Filled } from '../modules/library/fills.ts';
+import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests, skillTargetsAtTimes, targetNotes, type BestFill, type Filled, type TargetAtTimes } from '../modules/library/fills.ts';
 import { AC_KEY, explainFigure, signed, type Explaining, type FigureContext } from '../modules/characters/explain.ts';
 import { abilityKeys, abilityNames, classRace, raceDataAsPlayed, raceRefAsPlayed } from '../modules/characters/creation.ts';
 import { storedScore } from '../modules/characters/scores.ts';
@@ -39,8 +39,10 @@ export interface SettingFilled {
   notes: Record<string, string>;
   /** What the race says: a save's bonus by CON or its `saveBonus`, a skill target in a situation (fills.ts raceNotes). */
   raceNotes: Record<string, string>;
-  /** What the class says: its `saveBonus` (cs-7). */
+  /** What the class says and the race does not: its `saveBonus` (cs-7), a skill target in a situation (#2532). */
   classNotes: Record<string, string>;
+  /** The skill targets that hold only in a situation, the race's then the class's, by the skill's id. */
+  skillTargets: Record<string, TargetAtTimes[]>;
   /** Which class skill stands in for each everyone's skill with `fill.best`, by its id (ga-4; the Skills list's one row, plf-1). */
   bests: Record<string, BestFill>;
 }
@@ -66,8 +68,9 @@ export function settingFills(setting: CampaignSetting, character: FillFor, field
   const filled = { ...hooked, ...ruleFills(setting.rulesSets, skillsFor, hooked) };
   const saveKeys = Object.keys(filled).filter((k) => k.startsWith('saves.')).map((k) => k.slice('saves.'.length));
   const ofRace = joinNotes(raceNotes(race, character.scores), saveBonusNotes(race, saveKeys));
-  const ofClass = saveBonusNotes(klass, saveKeys);
-  return { filled, links: new Map(fieldDefs.flatMap((f) => (f.fill ? [[f.key, f.fill] as const] : []))), notes: joinNotes(ofRace, ofClass), raceNotes: ofRace, classNotes: ofClass, bests: skillBests(setting.rulesSets, skillsFor, hooked) };
+  const skillTargets = skillTargetsAtTimes(race, klass);
+  const ofClass = joinNotes(saveBonusNotes(klass, saveKeys), targetNotes(skillTargets, skillTargetsAtTimes(race)));
+  return { filled, links: new Map(fieldDefs.flatMap((f) => (f.fill ? [[f.key, f.fill] as const] : []))), notes: joinNotes(ofRace, ofClass), raceNotes: ofRace, classNotes: ofClass, skillTargets, bests: skillBests(setting.rulesSets, skillsFor, hooked) };
 }
 
 /**
@@ -151,6 +154,8 @@ export interface CharacterFigures {
   /** The race's and the class's part of `notes`, for a breakdown that names who says it. */
   raceNotes: Record<string, string>;
   classNotes: Record<string, string>;
+  /** The skill targets that hold only in a situation, by the skill's id (settingFills). */
+  skillTargets: Record<string, TargetAtTimes[]>;
   /** Which class skill stands in for each everyone's skill with `fill.best` (settingFills); the Skills list reads it (plf-1). */
   bests: Record<string, BestFill>;
   /** The same, by the campaign field that shows the figure (its `fill`). */
@@ -306,6 +311,7 @@ export function characterFigures(
     notes,
     raceNotes: fills?.raceNotes ?? {},
     classNotes: fills?.classNotes ?? {},
+    skillTargets: fills?.skillTargets ?? {},
     bests: fills?.bests ?? {},
     fieldNotes,
     acBonuses,

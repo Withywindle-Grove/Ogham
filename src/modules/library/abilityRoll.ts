@@ -12,7 +12,7 @@ const ABILITY_ROLL_MODES = ['x-in-6', 'equal-or-over'] as const;
 export interface AbilityRoll {
   die: (typeof ABILITY_ROLL_DICE)[number];
   target: number;
-  /** As a skill's (CS-5a): "x-in-6" (the default) or "equal-or-over" ("5+ on d6"). Absent when the pack leaves it out. */
+  /** As a skill's (CS-5a): "x-in-6" (the default) or "equal-or-over" ("5+ on 1d6"). Absent when the pack leaves it out. */
   rollMode?: (typeof ABILITY_ROLL_MODES)[number];
 }
 
@@ -48,7 +48,7 @@ export function abilityRollOf(value: unknown): AbilityRoll | null {
   return { die: value.die, target: value.target, ...(value.rollMode ? { rollMode: value.rollMode } : {}) };
 }
 
-/** A roll's chance of success as whole faces of whole sides (skillChance.ts): "5+ on d6" is 2 of 6. */
+/** A roll's chance of success as whole faces of whole sides (skillChance.ts): "5+ on 1d6" is 2 of 6. */
 export function abilityRollChance(roll: AbilityRoll): SkillChance {
   const sides = facesOf(roll.die);
   return { hits: roll.rollMode === 'equal-or-over' ? sides - roll.target + 1 : roll.target, sides };

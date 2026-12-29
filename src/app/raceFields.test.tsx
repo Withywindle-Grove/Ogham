@@ -191,7 +191,24 @@ describe('a save bonus by CON and a skill target in a situation, beside the figu
     const saves = savesOf(figures.filled, setting.rulesSets, figures.notes);
     expect(saves.find((s) => s.key === 'R')).toMatchObject({ value: '13', raceNote: '+2 to the roll vs rot' });
     expect(saves.find((s) => s.key === 'M')).toMatchObject({ value: '12', raceNote: '+2 to the roll' });
-    expect(skillsOf(figures.filled, figures.klass, figures.notes).find((s) => s.code === 'delve')?.raceNote).toBe('4 when wading');
+    expect(skillsOf(figures.filled, figures.klass, figures.skillTargets, setting.rulesSets).find((s) => s.code === 'delve')?.atTimes).toEqual([{ shown: '4+', when: 'wading' }]);
+  });
+
+  // Purpose (#2532, G-85): a class may carry a target for one situation as a kindred can; the figure stays, the same
+  // target from both is said once, and one equal to the figure is not said.
+  it('says a class’s skill target in a situation as it says a kindred’s, each once', () => {
+    const delve = (ofClass: unknown, raceRef: string | null) => {
+      const withClass = settingOfEntries([entryOf('rulesSet', rules), entryOf('race', mossKin), entryOf('class', { ...warden, skillTargets: { delve: ofClass } }), entryOf('hook', hook)]);
+      const figures = characterFigures(withClass, { ...character, raceRef }, fieldDefs);
+      const skill = skillsOf(figures.filled, figures.klass, figures.skillTargets, withClass.rulesSets).find((s) => s.code === 'delve')!;
+      return { shown: skill.shown, atTimes: skill.atTimes, note: figures.notes['skills.delve'] };
+    };
+    expect(delve({ value: 5, when: 'foraging' }, null)).toEqual({ shown: '6+', atTimes: [{ shown: '5+', when: 'foraging' }], note: '5 when foraging' });
+    expect(delve({ value: 5, when: 'foraging' }, 'moss-kin')).toEqual({ shown: '6+', atTimes: [{ shown: '4+', when: 'wading' }, { shown: '5+', when: 'foraging' }], note: '4 when wading; 5 when foraging' });
+    expect(delve({ value: 4, when: 'wading' }, 'moss-kin')).toEqual({ shown: '6+', atTimes: [{ shown: '4+', when: 'wading' }], note: '4 when wading' });
+    expect(delve({ value: 6, when: 'foraging' }, null).atTimes).toBeUndefined();
+    // A plain number is no target for a situation, and a class's changes no figure.
+    expect(delve(3, null)).toEqual({ shown: '6+', atTimes: undefined, note: undefined });
   });
 
   it('says nothing beside the saves for a low CON', () => {
