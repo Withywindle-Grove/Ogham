@@ -9,13 +9,17 @@
 // - Each closed issue with no section is listed, unless its title starts "Spec:": that is the spec's parent, which
 //   has no section. Only the titles of the issues with no section are read; an issue GitHub does not hold (404) is
 //   listed too. A ticket the text neither closes nor has a section for is not seen.
-// Exit 0: every closed ticket has its section. Exit 1: one or more have none (each named), or the text closes
-// nothing. Exit 2: not checked (a wrong call, or GitHub could not be read).
+// - Lists each duty from ticket to ticket that is bounced or late and not settled (#2231; the marks and the `[settled
+//   #<n>]` line: scripts/handoffs.mjs), read from the text and from the comments of the tickets it closes. This run cannot
+//   read the private briefs or fix-lines, so there a done duty needs its settled line.
+// Exit 0: every closed ticket has its section, and no duty is bounced or late. Exit 1: one or more have none (each named),
+// a duty is bounced or late, or the text closes nothing. Exit 2: not checked (a wrong call, or GitHub could not be read).
 // The driver runs it before the review brief and before the `ready` label; CI's `local-review` job runs it
 // (.claude/agents/driver.md). It reads through `gh api` (REST); GraphQL is refused in this project's sessions.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { duties, NEVER, settledLine } from './handoffs.mjs';
 import { appendedSections } from './pr-text-post.mjs';
 
 const USAGE = 'Usage: npm run pr-text:check -- <pr>';
@@ -23,7 +27,7 @@ const CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b/gi;
 
 /** The one place this script calls `gh`: its arguments. Returns its output. */
 function realGh(args) {
-  return execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 }
 
 /** The lines of a Markdown text outside its fenced code blocks. */
@@ -62,9 +66,36 @@ export function missingSections(text) {
 const notFound = (failure) => /\b404\b|Not Found/.test(String(failure?.stderr || failure?.message || failure));
 const why = (failure) => String(failure?.stderr || failure?.message || failure).trim().split('\n')[0];
 
+/** The bounced and late duties of a pull request that no line settles. */
+function openDuties(pr, body, closed, gh) {
+  const comments = closed.flatMap((ticket) => {
+    const texts = [];
+    for (let page = 1; ; page++) {
+      let batch;
+      try {
+        batch = JSON.parse(gh(['api', `repos/{owner}/{repo}/issues/${ticket}/comments?per_page=100&page=${page}`, '--jq', '[.[] | {body: (.body // ""), created_at}]']));
+      } catch (failure) {
+        if (notFound(failure)) return []; // A mistyped number: the section check names it.
+        throw failure;
+      }
+      texts.push(...batch.map((comment) => ({ ticket, ...comment })));
+      if (batch.length < 100) return texts;
+    }
+  });
+  const closedAt = (n) => {
+    try {
+      return gh(['api', `repos/{owner}/{repo}/issues/${n}`, '--jq', '.closed_at // ""']).trim() || null;
+    } catch (failure) {
+      if (notFound(failure)) return NEVER;
+      throw failure;
+    }
+  };
+  return duties({ pr, body, comments, closedAt }).filter((one) => !one.settled && (one.bounced || one.late()));
+}
+
 /**
  * Runs the command. `deps` stand in for the world in tests: gh(args), log and error. Returns the exit code: 0 clean,
- * 1 a section missing or nothing closed, 2 not checked.
+ * 1 a section missing, a duty bounced or late, or nothing closed, 2 not checked.
  */
 export function run(argv, deps = {}) {
   const { gh = realGh, log = console.log, error = console.error } = deps;
@@ -104,10 +135,22 @@ export function run(argv, deps = {}) {
   if (missing.length > 0) {
     for (const { n, title } of missing) error(`- #${n} (${title}): the text of #${pr} closes it, but holds no "## #${n}" section.`);
     error(`Add each with npm run pr-text:post -- ${pr} <its pr-text file> --append "#<n>", or reword a line that does not mean to close it.`);
-    return 1;
   }
+  let open;
+  try {
+    open = openDuties(pr, body, closed, gh);
+  } catch (failure) {
+    error(`Not checked: the duties between the tickets of #${pr} could not be read (${why(failure)}).`);
+    return missing.length > 0 ? 1 : 2;
+  }
+  if (open.length > 0) {
+    for (const one of open) error(`- [hand-off #${one.ticket}] ${one.duty}: ${one.bounced ? 'bounced' : 'late'} (from ${one.from})`);
+    error(`Nobody will do these by themselves. Do each, or say why it is not needed, then add its line to the text of #${pr}:`);
+    for (const one of open) error(`  ${settledLine(one)}`);
+  }
+  if (missing.length > 0 || open.length > 0) return 1;
   const tickets = [...ticketSections(body)].filter((n) => closed.includes(n)).sort((a, b) => a - b);
-  log(`#${pr}: every closed ticket has its section (${tickets.map((n) => `#${n}`).join(', ') || 'none besides the parent'}).`);
+  log(`#${pr}: every closed ticket has its section (${tickets.map((n) => `#${n}`).join(', ') || 'none besides the parent'}), and no duty is bounced or late.`);
   return 0;
 }
 
