@@ -55,18 +55,20 @@ function patchesTest(sub, rest, { bases, world, before, isTestWord }) {
   });
 }
 
-/** The command without the text of its here-documents, which no shell runs, but for one fed to a shell (`bash <<EOF`). */
+/**
+ * The command without the text of its here-documents, which no shell runs, but for one fed to a shell (`bash <<EOF`). A
+ * `<<` whose closing word never comes opens none.
+ */
 function withoutNotes(command) {
+  const lines = command.split(/\r?\n/);
   const out = [];
-  let end = null;
-  for (const line of command.split(/\r?\n/)) {
-    if (end !== null) {
-      if (line.trim() === end) end = null;
-      continue;
-    }
-    out.push(line);
-    const opened = /(?<!<)<<-?\s*(["']?)([\w-]+)\1/.exec(line);
-    if (opened && !/\b(?:ba|z|da|k)?sh\b/.test(line)) end = opened[2];
+  for (let i = 0; i < lines.length; i++) {
+    out.push(lines[i]);
+    const opened = /(?<!<)<<-?\s*(["']?)([\w-]+)\1/.exec(lines[i]);
+    // `check-slot.sh` names a script: only `sh`, `bash` and the like as a word of their own read the text as commands.
+    if (!opened || /(?<![\w.-])(?:ba|z|da|k)?sh\b/.test(lines[i])) continue;
+    const end = lines.findIndex((line, at) => at > i && line.trim() === opened[2]);
+    if (end > 0) i = end;
   }
   return out.join('\n');
 }
@@ -84,7 +86,7 @@ export function appliesTestPatch(command, { bases, world, isTestWord }) {
   return parts.some((part, index) => {
     const w = words(part);
     if (/^(?:echo|printf|e?grep|rg)$/.test(programOf(w[0] ?? ''))) return false;
-    const before = parts.slice(0, index).filter((segment) => !WRITES_NO_PATCH.test(segment));
+    const before = parts.slice(0, index).filter((segment) => !WRITES_NO_PATCH.test(segment.replace(/(?:\d*|&)>{1,2}\s*(?:&\d|\/dev\/null)/g, '')));
     return w.some((word, verb) => {
       if (w.quoted.has(verb) || programOf(word.replace(/^.*[({&`]/, '')) !== 'git') return false;
       let at = verb + 1;

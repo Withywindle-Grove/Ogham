@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { ON_GITHUB } from './github-check.mjs';
 
 const slot = fileURLToPath(new URL('./check-slot.sh', import.meta.url));
 const hasFlock = spawnSync('flock', ['--version']).status === 0;
@@ -127,9 +126,9 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
 
   // Purpose: in the cloud a ticket's commits had the quick check only (#1899, #2233), and its merges may owe their repeat
   // runs (#1913). A fast-forward runs no hook, so the slot refuses a merge without --no-ff into any loop's integration
-  // branch or ticket branch, on any machine (this one is not a cloud session). Into a branch with a slash in its name a
-  // fast-forward goes through.
-  it.skipIf(!ON_GITHUB)("refuses a merge without --no-ff on any loop's branches, and not elsewhere", { timeout: 60_000 }, () => {
+  // branch or ticket branch, on any machine (this one is not a cloud session), the switch on or off. Into a branch with a
+  // slash in its name a fast-forward goes through.
+  it("refuses a merge without --no-ff on any loop's branches, and not elsewhere", { timeout: 60_000 }, () => {
     const { git, run, log } = withMergeHook('#!/bin/sh\n', { CLAUDE_CODE_REMOTE: '' });
     const start = git('rev-parse', 'HEAD');
     for (const branch of ['mist-loop', 'mist-loop-107-lamp']) {

@@ -269,6 +269,17 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect(trailer('HEAD')).toBe('');
   });
 
+  // Purpose: with the switch off, a branch may still owe its runs, so the slot is still told that a merge into a loop's
+  // branch needs --no-ff (a fast-forward would run no hook and drop them); a branch outside the loops needs none.
+  it.each([true, false])('covers the branches of the loops against a fast-forward, the switch on: %s', (onGitHub) => {
+    const { git } = repo({ onGitHub });
+    const covers = (branch) => {
+      git('checkout', '-q', '-b', branch);
+      return spawnSync('node', ['scripts/github-check.mjs', 'covers'], { cwd: git('rev-parse', '--show-toplevel') }).status;
+    };
+    expect(['bog-loop', 'bog-loop-107-lamp', 'claude/bog', 'fix-107-lamp'].map(covers)).toEqual([0, 0, 1, 1]);
+  });
+
   // Purpose: with the switch off, a ticket branch gets the full check, and GitHub is not asked.
   it('runs the full check on every branch while the checks on GitHub are off', () => {
     const { git, write, checks, count } = repo();

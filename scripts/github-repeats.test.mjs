@@ -92,10 +92,10 @@ describe('how a merge repeats its tests', () => {
     throw new Error('asked');
   };
 
-  // Purpose: a merge into scene-build goes without repeats only for a known tree with five green runs. With no proof, a
+  // Purpose: a merge into an integration branch goes without repeats only for a known tree with five green runs. With no proof, a
   // branch that owes its repeats runs the related tests here. One that owes none repeats its changed test files, as
   // before, and GitHub is not asked.
-  it('takes scene-build without repeats only on proof', () => {
+  it('merges into an integration branch without repeats only on proof', () => {
     expect(plan()).toBe('proved');
     expect(plan({ known: false })).toBe('related');
     for (const state of ['red', 'running', 'none', 'unread']) expect(plan({ verdict: () => state }), state).toBe('related');

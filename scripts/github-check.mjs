@@ -9,7 +9,8 @@
 //                                         branch, in a cloud session, whose tree is the merged commit's own, and that
 //                                         exact commit has a green GitHub check; else 1, and the full check runs
 // scripts/check-slot.sh calls:
-//   node scripts/github-check.mjs covers  exit 0 on an integration branch or a ticket branch, on any machine: a
+//   node scripts/github-check.mjs covers  exit 0 on an integration branch or a ticket branch, on any machine, the
+//                                         switch on or off (a branch may still owe its runs): a
 //                                         merge there needs --no-ff, since a fast-forward runs no hook and would land
 //                                         a cloud ticket's commits, which had the quick check only
 // A builder and the driver call:
@@ -203,7 +204,7 @@ function verdict(ref = 'HEAD') {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [step, arg] = process.argv.slice(2);
-  const steps = { quick: () => quick(arg), known, covers: () => (branchRole(branchNow()) === null ? 1 : 0), verdict: () => verdict(arg) };
+  const steps = { quick: () => quick(arg), known, covers: () => (branchRole(branchNow(), true) === null ? 1 : 0), verdict: () => verdict(arg) };
   if (!steps[step]) {
     console.error('Usage: node scripts/github-check.mjs quick [<merged commit>] | known | covers | verdict [<commit>]');
     process.exit(3);

@@ -113,6 +113,7 @@ describe('a patch', () => {
     'git apply \\\n  tests.patch',
     'bash <<EOF\ngit apply tests.patch\nEOF',
     "cat > note.txt <<'EOF'\nthe guard's rule\nEOF\ngit apply tests.patch",
+    'echo "a <<b"\ngit apply tests.patch',
   ])('blocks %s, whose patch holds a test file', (command) => expect(apply(command)).toBe(MESSAGE));
 
   it.each([
@@ -148,6 +149,8 @@ describe('a patch', () => {
     'git commit -m "git apply is read now"',
     // A commit message, as this very change wrote it: a here-document that no shell reads is a note.
     "cat > msg <<'E'\n- git apply and git am of a patch are refused\nE\ngit add -A",
+    "scripts/check-slot.sh git commit -F - <<'E'\n- git apply and git am of a patch are refused\nE",
+    'git apply --check app.patch 2>&1 && git apply app.patch',
   ])('lets %s through', (command) => expect(apply(command)).toBeNull());
 });
 

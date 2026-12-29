@@ -158,7 +158,7 @@ In force for every loop (Francis, 26 December 2026, "All eight", #2233). It bega
 | `fix-<n>-…`, for the test-first guards | the full check | the full check |
 | A name with a slash (`claude/…`), `main` | the full check | the full check |
 
-A cloud commit on a branch that is no ticket branch, `fix-…` and `main` apart, says so in one line, with the name to give it. A merge does not. **The switch** is `ON_GITHUB` in `scripts/github-check.mjs`: `false` turns this and the five runs off everywhere, for a day when GitHub's machines run short. Every merge then runs its checks here, and a branch that still owes its five runs has its related tests repeated here at its merge. Below, `<loop>` is the integration branch.
+A cloud commit on a branch that is no ticket branch, `fix-…` and `main` apart, says so in one line, with the name to give it; the slot repeats it as its last line. A merge does not. **The switch** is `ON_GITHUB` in `scripts/github-check.mjs`: `false` turns this and the five runs off everywhere, for a day when GitHub's machines run short. Every merge then runs its checks here, and a branch that still owes its five runs has its related tests repeated here at its merge. The slot still refuses a merge there without `--no-ff`. Below, `<loop>` is the integration branch.
 
 **A commit on such a branch:**
 1. Commit through `scripts/check-slot.sh git commit …`, as always. The hook runs the names scan and the fix-branch check, then `npm run check:quick` in place of `npm run check`. A docs-only commit runs the docs check, as always. `--no-verify` stays forbidden. The commit gets no `Checked-tree:` trailer, and the hook says so.
