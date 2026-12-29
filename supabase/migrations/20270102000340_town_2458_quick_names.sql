@@ -10,9 +10,10 @@
 -- `plan_cache_mode`: on a small or new database, one question it asks (private.named_in_doubt) was planned again at each call
 -- all the same, 0.2 ms a place. With this mark the plans are kept while this function runs, there and in what it calls.
 -- Each of those looks up a few rows by campaign, pack and id, so one plan fits them all.
--- It changes two private functions, which nobody signed in can run, and it drops, renames and deletes nothing.
+-- A repair goes with it: who is where in a town is always read in the same order (the last function; its reason is there).
+-- It changes three private functions, which nobody signed in can run, and it drops, renames and deletes nothing.
 -- `#variable_conflict use_column`: a name that is a column and also an input or an output stays the column, as in SQL.
--- A later migration that replaces one of them keeps plpgsql (supabase/tests/town-2458-quick-names.test.ts checks it).
+-- A later migration that replaces one of the first two keeps plpgsql (supabase/tests/town-2458-quick-names.test.ts checks it).
 --
 -- builds on: private.town_place_name from 20270102000090_town_2243_names.sql
 create or replace function private.town_place_name(the_town public.places, entry_id text, listed text) returns table (name text, map_number text)
@@ -100,5 +101,43 @@ begin
     else exists (select 1 from kept where may = jsonb_build_array(wanted))
   end
   );
+end;
+$$;
+
+-- A repair of #2247. The last query below had no order, so its rows could come in another order once a character stood at a
+-- place that the reader has no name for: a device could tell that somebody moved. Only the order changes: the characters
+-- by when they were made, as private.characters_in_towns and private.scene_parts_town_known give them.
+--
+-- builds on: private.town_whereabouts_to from 20270102000270_town_2247_players_read.sql
+create or replace function private.town_whereabouts_to(campaign uuid, reader uuid, names jsonb default null)
+returns table (actor_id uuid, town_id uuid, town_name text, entry_key text, place_name text, map_number text)
+language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+begin
+  return query
+  with everyone as materialized (
+    select * from private.characters_in_towns(town_whereabouts_to.campaign)
+  ), towns as materialized (
+    select t as town, exists (select 1 from everyone c where c.town_id = t.id and c.spot is not null) as has_places
+    from public.places t
+    where t.id in (select c.town_id from everyone c where c.owner_user_id = town_whereabouts_to.reader)
+  ), named as materialized (
+    select (n.value ->> 'town_id')::uuid as town_id, n.value ->> 'entry_key' as entry_key, n.value ->> 'name' as name, n.value ->> 'map_number' as map_number
+    from jsonb_array_elements(coalesce(town_whereabouts_to.names,
+      private.town_names_in(array(select (w.town).id from towns w where w.has_places), town_whereabouts_to.reader))) n
+    where n.value -> 'common' = 'false'::jsonb
+  )
+  select c.actor_id, c.town_id,
+    case when exists (
+      select 1 from public.group_places gp
+      join public.expeditions x on x.id = gp.expedition_id and not x.undone
+      where gp.place_id = c.town_id and not gp.undone and private.visit_shown(gp.id)
+    ) then private.plain_link_text(coalesce(nullif((w.town).players_name, ''), (w.town).name)) end,
+    n.entry_key, n.name, n.map_number
+  from everyone c
+  join towns w on (w.town).id = c.town_id
+  left join named n on n.town_id = c.town_id and n.entry_key = private.town_key_now(w.town, c.spot)
+  -- The same wherever a character is: the order of the rows must not tell that somebody moved (L3).
+  order by (select a.created_at from public.actors a where a.id = c.actor_id), c.actor_id;
 end;
 $$;
