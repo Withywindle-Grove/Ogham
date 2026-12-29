@@ -64,14 +64,15 @@ function Card({ w, as, coins = [{ key: 'heron', label: 'herons' }] }: { w: Retur
 
 describe('the GM’s training request card (75-D4)', () => {
   // Purpose (75-D4 as redrawn 17 Dec; la-4; #1330): Not yet · Allow are one button group, Not yet with the cancel icon
-  // and Allow, the one accent, with the check-mark, each icon at the left of its word.
+  // and Allow with the check-mark, both plain (a list of requests has no main button, #2461), each icon at the left of
+  // its word.
   it('draws Not yet · Allow as one group with their icons', () => {
     render(<Card w={world()} />);
     const notYet = screen.getByRole('button', { name: 'Not yet' });
     const allow = screen.getByRole('button', { name: 'Allow' });
     expect(notYet.parentElement).toBe(allow.parentElement);
     expect(allow.parentElement!.className).toContain('button-group');
-    expect(allow.className).toBe('button-primary');
+    expect(allow.className).toBe('button-secondary');
     expect(notYet.firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
     expect(allow.firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
   });
