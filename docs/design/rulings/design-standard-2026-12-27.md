@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: the standard look (no loop yet; it goes with the architecture review)
-absorbed-into: `docs/06-screens-and-design.md`, The standard look (2026-12-27; std-18 to std-37 on 2026-12-29). Built: the shared parts (PR #2319). Each later ruling names its ticket below
+absorbed-into: `docs/06-screens-and-design.md`, The standard look (2026-12-27; std-18 to std-38 on 2026-12-29). Built: the shared parts (PR #2319). Each later ruling names its ticket below
 supersedes: ft-1 (a foot button at its own width); R3-6 for buttons and chips (square corners); 96-1B (Not now stacked above the main button, on a tablet); the 2026-10-25 rule "tablet keeps the primary action top right"; 97-G68 for the look of a joined row (the open tab filled in the accent); 97-G27 for the grey fill and the glow of a person row; the "Figures" conformance row (the slashed zero); by the later rulings: the ink of std-4 and of the book sub-heading (cef-10, page 70) (std-23), the line "Average" of final drafts A3 and A5 (std-25), and the ⓘ on its own line at the right (#1330; std-21)
 ---
 
@@ -58,6 +58,7 @@ Times are UTC. "Built with" names the ticket; until it is on `main` the ruling i
 | std-35 | Dice named in a card's words have the die's icon before them. (Claude) that it holds for every card, and that the words themselves do not change | 29 Dec, 13:52, on Finding the way: "The die roll needs the die icon"; the same minute, on the encounter card, at "1d4": "Needs the Die Roll." | #2452 |
 | std-36 | A main button that stands alone on a Scene card stands at the right. (Claude) that it holds for every such card; the foot of a pop-up stays full width (std-6) | 29 Dec, 13:52, on the encounter card's Done: "Active button to the right." | #2452 |
 | std-37 | The icons of the three-dots menu take std-24's colors, not red. Amber: Rest, Camp, Advance time, Timers. Plum: Grant XP, Split party, Hooks and rumours. Coral: End expedition, Exploration. End session is muted | 29 Dec, 14:01, on the picture of the menu, today beside new: "approved" | #2455 |
+| std-38 | An exception to std-19 and std-20: a long number is a plain box to type in, without − and +. (Claude) long is four digits or more when the page opens | 29 Dec, 14:29: "for longform numbers, yes you can use just the box as you outline above" | #2483 |
 
 The palette's source is `docs/design/notes/style-direction-brief.md` (23 October 2026, a draft). The rest of that brief stays on hold.
 

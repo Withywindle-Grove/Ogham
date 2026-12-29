@@ -25,7 +25,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Foot of a pop-up | The buttons fill the row, 56 px high. The main one is at the right |
 | Main color | One main-color button on a screen. Alone on a Scene card, it stands at the right ◻ (std-36). A card or pop-up with one clear end button has it there ◻; Move on is then quiet (std-26). Two such cards at once: not ruled, ask. A choice between two answers, a list of requests and Urgent stay plain |
 | Row of choices | One joined pill. Picked = `--selected` wash, `--selected-edge` line, bold. Never black. On/off = the toggle |
-| A number that a person sets | − and + in one pill; the word beside it is bold (std-20; hit points keep small capitals). A box for a dice result has none, because it also takes "3/7" (std-19); Roll for weather is the exception |
+| A number that a person sets | − and + in one pill; the word beside it is bold (std-20; hit points keep small capitals). A box for a dice result has none, because it also takes "3/7" (std-19); Roll for weather is the exception. Nor has a long number, four digits or more: a plain box to type in ◻ (std-38) |
 | A roll to type | The die's icon and the dice in words ("2d6"). On Roll for weather the number starts at the average, with − and + ◻. The word "Average" stands nowhere ◻, except "The average, not rolled" on the review of character creation (std-25) |
 | Dice in a card's words | The die's icon stands before the dice, for example before "1d4" ◻ (std-35). The words stay as they are |
 | Price | A button that takes coins shows two coins and the price, not "Buy" or "Pay" ◻. The price stands nowhere else beside it. Ask keeps its word (std-18) |
