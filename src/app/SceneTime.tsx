@@ -116,17 +116,17 @@ import { durationChoices, loadRests, restNow, statusEffects, type CharacterRest 
 import { answerGroupRest, answerRest, callerIn, callRest, restAsksOf, restAwaitsAnswer, restFlowsNow, type GroupAnswer, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { answeringCaller } from './partyCircles.ts';
-import { breakNight, endNight, putNightAway, startNight, type GroupNight, type NightResult } from '../modules/expedition/groupNights.ts';
-import { nightCheckWords, nightEnd } from '../modules/expedition/nightRules.ts';
+import { breakNight, endNight, NIGHT_REFUSALS, putNightAway, startNight, type GroupNight, type NightResult } from '../modules/expedition/groupNights.ts';
+import { nightCheckWords, nightEnd, untilWords } from '../modules/expedition/nightRules.ts';
 import type { RestLength } from '../modules/expedition/sceneSuggestions.ts';
 import { GmNight } from './GmNight.tsx';
-import { nightRuleFor, restRuleText, restSheetChoices, studyMinutes, type RestSheetFacts } from './nightView.ts';
+import { nightRuleFor, restRuleText, restSheetChoices, studyMinutes, wakingHourOf, type RestSheetFacts } from './nightView.ts';
 import { RestLengthSheet } from './RestLengthSheet.tsx';
 import { useGroupNights } from './useGroupNights.tsx';
 import { GmNoticeSource } from './gmNotices.tsx';
 import { GmRestAnswers, GmRestFirstLine, restNotices, restWaitsForWords } from './GmRest.tsx';
 import { PlayersRestContext, type PlayersRestView } from './PlayersRestTile.tsx';
-import { NIGHT_WORDS, restAnswerWords } from './restWords.ts';
+import { NIGHT_WORDS, restAnswerWords, type Sleeping } from './restWords.ts';
 import { PromptSlot } from './PromptSlot.tsx';
 import { PlayersSceneFactsContext } from './PlayersScenePage.tsx';
 import { FindInPromptSlot, RevealedCard } from './CallCard.tsx';
@@ -1158,15 +1158,21 @@ export function SceneTime({
   // The group whose page shows, and its open night (SB26, #1805). While it sleeps nothing moves it, and the tap says why.
   const nightGroup = page?.group ?? groupsInPlay[0]?.number ?? 1;
   const nightHere = expedition ? nights.get(nightGroup) : undefined;
+  /** When a group's night ends, in words; null while none is known here. */
+  const nightUntil = (group: number): string | null => {
+    const night = nights.get(group);
+    return night ? untilWords(night.endsAt, units) : null;
+  };
+  const sleepingAs = (g: { number: number }): Sleeping => ({ name: groupName(g.number), until: nightUntil(g.number) });
   const heldByNight = (): boolean => {
-    if (nightHere) refusal.refuse(NIGHT_WORDS.open);
+    if (nightHere) refusal.refuse(NIGHT_WORDS.open(nightUntil(nightGroup)));
     return nightHere !== undefined;
   };
   /** The end of the expedition is every group's: a night open on another page holds it too, or that group gets no morning. */
   const endHeldByNight = (): boolean => {
     if (heldByNight()) return true;
     const sleeping = groupsInPlay.filter((g) => nights.has(g.number));
-    if (expedition && sleeping.length > 0) refusal.refuse(NIGHT_WORDS.others(sleeping.map((g) => groupName(g.number))));
+    if (expedition && sleeping.length > 0) refusal.refuse(NIGHT_WORDS.others(sleeping.map(sleepingAs)));
     return !!expedition && sleeping.length > 0;
   };
   /** A change still on its way holds what would act on what it brings; the tap says so. `saving`: any command, for a tap that sends one. */
@@ -1832,13 +1838,13 @@ export function SceneTime({
   /** What the Rest sheet and the night read of the setting, for a group. */
   const restFacts = (group: number): RestSheetFacts & { group: Marcher[] } => ({ setting, mode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupsInPlay.find((g) => g.number === group)?.ids.includes(m.id)), links: settingLinks });
   /**
-   * "Until morning" (SB26, #1805): the group's night opens, its end fixed now; the clock stays. The camp has a night of
-   * its own, so with one open for the group this explains that.
+   * "Sleep" (SB26, #1805): the group's night opens, its end fixed now, at the hour the GM set (#2424), else at the one
+   * the app fills in; the clock stays. The camp has a night of its own, so with one open for the group this explains that.
    */
-  async function startTheNight(group: number) {
-    if (nights.has(group)) return refusal.refuse(NIGHT_WORDS.open);
+  async function startTheNight(group: number, endsAt = nightEnd(now, units, studyMinutes(setting, restFacts(group).group))) {
+    if (nights.has(group)) return refusal.refuse(NIGHT_WORDS.open(nightUntil(group)));
     if ((openCamps ?? []).some((c) => c.camp.group === group)) return refusal.refuse(NIGHT_WORDS.camp.title, NIGHT_WORDS.camp.why);
-    const started = await act(startNight, { campaignId: campaign.id, group, endsAt: nightEnd(now, units, studyMinutes(setting, restFacts(group).group)) });
+    const started = await act(startNight, { campaignId: campaign.id, group, endsAt }, (message) => (message === NIGHT_REFUSALS.again ? NIGHT_WORDS.already : message));
     if (started) putNight(group, started);
   }
   /** An encounter broke the night: the tile stays for the morning, and the Encounter tile's own tap follows. */
@@ -1880,10 +1886,10 @@ export function SceneTime({
     if (travelUnread) show({ text: TRAVEL_UNREAD, error: true });
   }
   /** The Rest sheet's button. */
-  const goToRest = (length: RestLength) => {
+  const goToRest = (length: RestLength, endsAt?: number) => {
     setRestLengths(null);
     if (length === 'due') void openRest();
-    else void startTheNight(nightGroup);
+    else void startTheNight(nightGroup, endsAt);
   };
 
   const openFlows = flows.filter((f) => f.open);
@@ -2310,11 +2316,11 @@ export function SceneTime({
     let made = false;
     for (const g of groupsInPlay.filter((each) => !asleep.has(each.number))) {
       // Another device may have begun this group's night a moment ago: on another group's page the refusal names it.
-      const named = (message: string) => (message === NIGHT_WORDS.open && g.number !== nightGroup ? NIGHT_WORDS.others([groupName(g.number)]) : message);
+      const named = (message: string) => (message !== NIGHT_REFUSALS.camp ? message : g.number === nightGroup ? NIGHT_WORDS.open(null) : NIGHT_WORDS.others([{ name: groupName(g.number), until: null }]));
       if (await actOn(openCamp, { target: { campaignId: campaign.id, group: g.number, mine: false }, day, quick, fire }, named)) made = true;
     }
     // Said once the camps are sent: Make camp's own sheet has closed by then, so the reason does not go with it.
-    if (made && sleepers.length > 0) refusal.refuse(NIGHT_WORDS.noCamp(sleepers.map((g) => groupName(g.number))));
+    if (made && sleepers.length > 0) refusal.refuse(NIGHT_WORDS.noCamp(sleepers.map(sleepingAs)));
     // No toast: each group's camp card shows the camp (92-7); each camp's Undo is in the log.
   }
   // Which watch? (D18): a hit of the camp's night check while the group camps asks which watch was awake.
@@ -3110,7 +3116,7 @@ export function SceneTime({
           checks: checksDue,
           session: sessionNow === 'running' ? null : sessionNow === 'none' ? 'start' : 'resume',
           encounter: encounterNow(),
-          nights: expedition ? [...nights.keys()] : [],
+          nights: expedition ? [...nights.values()].map((n) => ({ group: n.group, until: untilWords(n.endsAt, units) })) : [],
         }}
       />
       {stripRow}
@@ -3254,6 +3260,7 @@ export function SceneTime({
               setting={setting}
               now={{
                 night: nightHere,
+                until: untilWords(nightHere.endsAt, units),
                 split: splitFlows,
                 group: restFacts(nightGroup).group,
                 rule: nightRuleFor(restFacts(nightGroup)),
@@ -3268,6 +3275,7 @@ export function SceneTime({
           {gm && restLengths && expedition && (
             <RestLengthSheet
               choices={restSheetChoices(restFacts(nightGroup))}
+              waking={(more) => wakingHourOf(restFacts(nightGroup), more)}
               start={restLengths.start}
               button="Rest"
               countdown={bandRest && restSheetLines(bandRest, mode?.rest ? restEveryWords(mode.rest) : null).map((l) => `${l.label} ${l.words}`).join(' ')}

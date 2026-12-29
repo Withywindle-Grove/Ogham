@@ -2,13 +2,16 @@
 // Causeway: `?night=…` makes it nine in the evening, with four in the party, an encounter check, and rules for a night.
 //   &night=1       the evening, with nothing begun; Bram, Sam's, is the caller;
 //   &night=rolls   the same, and the setting's sleepers roll, so a quiet night asks who failed;
-//   &night=asked   Tamsin, another player's, asks Bram's player for a rest until morning;
-//   &night=line    with no caller, Tamsin's rest until morning is the GM's line;
+//   &night=noon    the same as `1` at noon, and Tamsin has spells that take an hour to make ready (#2424);
+//   &night=split   the same as `1` with Moss and Briar in Group 2 (#2424);
+//   &night=asked   Tamsin, another player's, asks Bram's player for a sleep;
+//   &night=line    with no caller, Tamsin's sleep is the GM's line;
 //   &night=long    `rolls` with ten sleepers, one of a very long name, and three things a bad night does.
 // Invented words. The suggestion is sent through the app's own command, as its player.
 import type { FakeWorld } from './fakeDb.ts';
 
 const EVENING = 21 * 3600;
+const NOON = 12 * 3600;
 const RULE =
   'A night in the reeds is eight hours of sleep, by turns at the fire. Whoever sleeps it through wakes with 1 HP more and has their spells again. Whoever is woken for long is weary in the morning, and has no new spells.';
 
@@ -35,8 +38,21 @@ export async function addNight(world: FakeWorld, { campaign, caller, asks, asked
 
   const names = long ? ['Fenna of the Long Causeway below the Old Lantern', 'Moss', 'Briar', 'Reed', 'Pike', 'Sedge', 'Wick', 'Otter'] : ['Moss', 'Briar'];
   for (const name of names) world.addCharacter(campaign, name, { ownerId: askedBy });
-  world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = EVENING;
-  world.tables.expeditions.find((e) => e.campaign_id === campaign)!.started_at = EVENING - 1200;
+  const now = flag === 'noon' ? NOON : EVENING;
+  world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = now;
+  world.tables.expeditions.find((e) => e.campaign_id === campaign)!.started_at = now - 1200;
+  if (flag === 'split') {
+    world.tables.party_groups.push({ id: 'group-causeway-2', campaign_id: campaign, number: 2 });
+    for (const who of world.tables.actors.filter((a) => a.campaign_id === campaign && ['Moss', 'Briar'].includes(String(a.name))))
+      world.tables.party_group_members.push({ id: who.id, actor_id: who.id, campaign_id: campaign, group_number: 2, version: 1 });
+  }
+  if (flag === 'noon') {
+    const entry = (kind: string, id: string, data: Row) =>
+      world.tables.library_entries.push({ id: `entry-causeway-${id}`, pack_id: 'pack-causeway', kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+    entry('class', 'reed-singer', { spellcasting: { listId: 'reed-songs', type: 'book', fromLevel: 1, recoverMinutes: 60 }, progression: [{ level: 1, spellSlots: [1] }] });
+    entry('hook', 'reed-slots', { kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['spellSlots'] });
+    Object.assign(world.tables.actors.find((a) => a.id === asks)!, { classes: [{ classRef: 'reed-singer', level: 1, xp: 0 }] });
+  }
   if (flag !== 'line') Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { caller } });
 
   if (flag !== 'asked' && flag !== 'line') return;

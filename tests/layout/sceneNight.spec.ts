@@ -1,8 +1,11 @@
 // A night's rest in the Scene (scene-build SB26, #1805; page 97, 97-P45, 97-P46 and 97-G95 to 97-G99, approved
 // 2026-12-22; the phone's 97-Q25 and 97-H45 to 97-H48 by Claude), in a real browser on the layout page's invented
 // causeway at nine in the evening (`&night=…`), at 1180, 1024, 820, 1440 and 375 px, light and dark. In plain words:
-//   * the Rest sheet: two choices of one size on the ✕'s line, the chosen one with the accent's edge, the setting's rule
-//     and its page under them, and one accent button across the sheet; the asked length has who asks on it;
+//   * the Rest sheet: two raised tiles of one size on the ✕'s line, the chosen one with the wash and the thin edge and no
+//     glow, the setting's rule and its page under them, and one accent button across the sheet; the asked length has who
+//     asks on it;
+//   * the GM's own sheet at noon (#2424, approved 2026-12-28): "Rest until", bold, at the left and − and + at the right,
+//     over the button; each limit and each tap that a sleeping group holds says why;
 //   * the GM's tile: Encounter and Quiet night, one size, on one line; the place's check under them;
 //   * who slept well: a circle each, a tap of 44 px or more, and Morning across the tile;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
@@ -13,14 +16,15 @@ import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './
 import { expectTab, openTab } from './playerTabs.ts';
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
-const accent = (page: Page) =>
-  page.evaluate(() => {
+/** A token's colour in this scheme. */
+const colour = (page: Page, token: string) =>
+  page.evaluate((name) => {
     const probe = document.body.appendChild(document.createElement('i'));
-    probe.style.color = 'var(--accent)';
+    probe.style.color = `var(${name})`;
     const { color } = getComputedStyle(probe);
     probe.remove();
     return color;
-  });
+  }, token);
 
 async function open(page: Page, as: 'gm' | 'player', night: string) {
   await page.goto(`/layout.html?as=${as}&night=${night}`);
@@ -62,11 +66,15 @@ const oneLine = async (button: Locator) => expect(await button.evaluate((el) => 
 })).toBe(1);
 
 /** The sheet's two lengths, the chosen one, and its button across the sheet. */
-async function lengthsFit(page: Page, sheet: Locator, chosen: 'One turn' | 'Until morning', button: string) {
-  const [turn, night] = [sheet.locator('.rest-length').filter({ hasText: 'One turn' }), sheet.locator('.rest-length').filter({ hasText: 'Until morning' })];
+async function lengthsFit(page: Page, sheet: Locator, chosen: 'One turn' | 'Sleep', button: string) {
+  const [turn, night] = [sheet.locator('.rest-length').filter({ hasText: 'One turn' }), sheet.locator('.rest-length').filter({ hasText: 'Sleep' })];
   await sideBySide(sheet, turn, night);
-  await expect(chosen === 'One turn' ? turn : night).toHaveCSS('border-top-color', await accent(page));
-  await expect(chosen === 'One turn' ? night : turn).not.toHaveCSS('border-top-color', await accent(page));
+  // The picked look (std-16): the wash and the thin edge; the other tile is raised, with neither.
+  const [picked, other] = chosen === 'One turn' ? [turn, night] : [night, turn];
+  await expect(picked).toHaveCSS('background-color', await colour(page, '--selected'));
+  await expect(picked).toHaveCSS('border-top-color', await colour(page, '--selected-edge'));
+  await expect(picked).toHaveCSS('box-shadow', /^\S.* 0px 0px 0px 1px inset$/);
+  await expect(other).toHaveCSS('background-color', await colour(page, '--tile-fill'));
   const [first, last] = [await box(turn), await box(sheet.getByRole('button', { name: button, exact: true }))];
   expect(Math.abs(first.x - last.x)).toBeLessThanOrEqual(1);
   expect(last.height).toBeGreaterThanOrEqual(56);
@@ -102,25 +110,85 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(sheet.getByText('10 minutes')).toBeVisible();
         await lengthsFit(page, sheet, 'One turn', 'Suggest to the GM');
         await checked(page, `97-P46-one-turn-${at}`, '[role="dialog"]');
-        await sheet.getByText('Until morning').click();
-        await expect(sheet.getByText('9 hours')).toBeVisible();
+        await sheet.getByText('Sleep', { exact: true }).click();
+        await expect(sheet.getByText('8 hours')).toBeVisible();
+        await expect(sheet.getByText('Rest until')).toHaveCount(0);
         await expect(sheet.getByText(/^A night’s rest\. A night in the reeds is eight hours of sleep/)).toBeVisible();
         await expect(sheet.getByText('Causeway Rules, page 15')).toBeVisible();
-        await lengthsFit(page, sheet, 'Until morning', 'Suggest to the GM');
-        await checked(page, `97-P45-until-morning-${at}`, '[role="dialog"]');
+        await lengthsFit(page, sheet, 'Sleep', 'Suggest to the GM');
+        await checked(page, `97-P45-sleep-${at}`, '[role="dialog"]');
       });
 
       // Purpose (SB16, SB26; no frame draws it): the caller's sheet opens on the length asked for, with who asks on it, inside the tile.
       test('the caller’s sheet, asked by a player', async ({ page }) => {
         await open(page, 'player', 'asked');
-        await page.getByRole('group', { name: 'Tamsin: “Let’s rest until morning.”' }).getByRole('button').first().click();
+        await page.getByRole('group', { name: 'Tamsin: “Let’s sleep.”' }).getByRole('button').first().click();
         const sheet = page.getByRole('dialog', { name: 'Rest', exact: true });
-        await lengthsFit(page, sheet, 'Until morning', 'Suggest to the GM');
-        const night = sheet.locator('.rest-length').filter({ hasText: 'Until morning' });
+        await lengthsFit(page, sheet, 'Sleep', 'Suggest to the GM');
+        const night = sheet.locator('.rest-length').filter({ hasText: 'Sleep' });
         const [tile, circle] = [await box(night), await box(night.locator('.portrait'))];
         expect(circle.x + circle.width).toBeLessThan(tile.x + tile.width);
         expect(circle.y).toBeGreaterThan(tile.y);
         await checked(page, `1805-asked-${at}`, '[role="dialog"]');
+      });
+
+      // Purpose (#2424): at noon, with a caster, the sleep ends at 21:00. The line stands inside the sheet over the
+      // button, its words bold, − and + 44 px or more; at an hour of rest − says why; the tile names the hour; and Next
+      // turn, held while the party sleeps, says the hour too.
+      test('the GM sets the hour a sleep ends', async ({ page }) => {
+        await open(page, 'gm', 'noon');
+        const sheet = await startNight(page);
+        await sheet.getByText('Sleep', { exact: true }).click();
+        await expect(sheet.getByText('9 hours')).toBeVisible();
+        await lengthsFit(page, sheet, 'Sleep', 'Rest');
+        const [words, pill, rest] = [sheet.getByText('Rest until'), sheet.getByRole('group', { name: 'hours of rest' }), sheet.getByRole('button', { name: 'Rest', exact: true })];
+        await expect(pill.locator('output')).toHaveText('21:00');
+        await expect(words).toHaveCSS('font-weight', '700');
+        const [left, right, foot] = [await box(words), await box(pill), await box(rest)];
+        expect(left.x + left.width).toBeLessThan(right.x);
+        expect(Math.abs(left.x - foot.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(right.x + right.width - (foot.x + foot.width))).toBeLessThanOrEqual(1);
+        expect(right.y + right.height).toBeLessThan(foot.y);
+        await checked(page, `2424-rest-until-${at}`, '[role="dialog"]');
+        const less = sheet.getByRole('button', { name: 'Less hours of rest' });
+        for (let tap = 0; tap < 9; tap += 1) await less.click();
+        await expect(pill.locator('output')).toHaveText('13:00');
+        await expect(page.getByText('1 hour at least.')).toBeVisible();
+        await checked(page, `2424-an-hour-at-least-${at}`);
+        // The first tap only closes the reason.
+        for (let tap = 0; tap < 9; tap += 1) await sheet.getByRole('button', { name: 'More hours of rest' }).click();
+        await expect(pill.locator('output')).toHaveText('21:00');
+        await rest.click();
+        const tile = page.getByRole('group', { name: 'Party rests until 21:00' });
+        await expect(tile).toBeVisible();
+        await tile.scrollIntoViewIfNeeded();
+        await checked(page, `2424-notice-${at}`);
+        await page.getByRole('button', { name: 'Move on', exact: true }).click();
+        await page.getByRole('group', { name: 'Move on' }).getByRole('button', { name: 'Next turn' }).click();
+        await expect(page.getByText('The party rests until 21:00. End the night, or put it away.')).toBeVisible();
+        await checked(page, `2424-held-${at}`);
+      });
+
+      // Purpose (#2424): on the awake group's page the two pop-ups that name the sleepers say when their night ends.
+      test('the sleepers are named with their hour', async ({ page }) => {
+        await open(page, 'gm', 'split');
+        const groups = page.getByRole('group', { name: 'Group in focus' });
+        await groups.getByRole('button', { name: /Group 2/ }).click();
+        const sheet = await startNight(page);
+        await sheet.getByText('Sleep', { exact: true }).click();
+        await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
+        await expect(page.getByRole('group', { name: 'Group 2 rests until 05:00' })).toBeVisible();
+        await groups.getByRole('button', { name: /Group 1/ }).click();
+        await page.getByRole('button', { name: 'Time options' }).click();
+        await page.getByRole('button', { name: /^End expedition/ }).click();
+        await expect(page.getByText('Group 2 rests until 05:00. End the night there first, or put it away.')).toBeVisible();
+        await checked(page, `2424-others-${at}`);
+        // The first tap only closes the words.
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Time options' }).click();
+        await page.getByRole('button', { name: /^Camp/ }).click();
+        await expect(page.getByText('Group 2 rests until 05:00, so it makes no camp.')).toBeVisible();
+        await checked(page, `2424-no-camp-${at}`);
       });
 
       // Purpose (97-G98, 97-G95, 97-H45): the GM's own sheet, then the tile of the night: the clock stands still, and Next
@@ -131,9 +199,9 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await lengthsFit(page, sheet, 'One turn', 'Rest');
         await expect(sheet.getByText(/^Next\. In \d+ turns?\.$/)).toBeVisible();
         await checked(page, `97-G98-gm-rest-${at}`, '[role="dialog"]');
-        await sheet.getByText('Until morning').click();
+        await sheet.getByText('Sleep', { exact: true }).click();
         await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
-        const tile = page.getByRole('group', { name: 'Party rests until morning' });
+        const tile = page.getByRole('group', { name: 'Party rests until 05:00' });
         await expect(tile.getByText('Roll 1d6 once for the night. On a 1, something comes.')).toBeVisible();
         await tile.scrollIntoViewIfNeeded();
         await sideBySide(tile, tile.getByRole('button', { name: 'Encounter' }), tile.getByRole('button', { name: 'Quiet night' }));
@@ -151,9 +219,9 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       test('the night is broken', async ({ page }) => {
         await open(page, 'gm', '1');
         const sheet = await startNight(page);
-        await sheet.getByText('Until morning').click();
+        await sheet.getByText('Sleep', { exact: true }).click();
         await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
-        await page.getByRole('group', { name: 'Party rests until morning' }).getByRole('button', { name: 'Encounter' }).click();
+        await page.getByRole('group', { name: 'Party rests until 05:00' }).getByRole('button', { name: 'Encounter' }).click();
         await page.getByRole('dialog').last().getByRole('button', { name: /^Close/ }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         const tile = page.getByRole('group', { name: 'The night is broken' });
@@ -181,7 +249,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         test(`a quiet night where ${count} sleepers roll`, async ({ page }) => {
           await open(page, 'gm', flag);
           const sheet = await startNight(page);
-          await sheet.getByText('Until morning').click();
+          await sheet.getByText('Sleep', { exact: true }).click();
           await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
           await page.getByRole('button', { name: 'Quiet night' }).click();
           const tile = page.getByRole('group', { name: 'A quiet night' });
@@ -198,12 +266,14 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         });
       }
 
-      // Purpose (SB16, SB26): with no caller a player's rest until morning is the GM's line, and its tap starts the night.
+      // Purpose (SB16, SB26): with no caller a player's sleep is the GM's line, and its tap starts the night.
       test('the GM’s line starts the night', async ({ page }) => {
         await open(page, 'gm', 'line');
-        await page.getByRole('button', { name: /Party will rest until morning\./ }).first().click();
-        await expect(page.getByRole('group', { name: 'Party rests until morning' })).toBeVisible();
-        await expect(page.getByRole('group', { name: 'Party will rest until morning.' })).toHaveCount(0);
+        await expect(page.getByRole('group', { name: 'Party will sleep.' })).toBeVisible();
+        await checked(page, `2424-line-${at}`);
+        await page.getByRole('button', { name: /Party will sleep\./ }).first().click();
+        await expect(page.getByRole('group', { name: 'Party rests until 05:00' })).toBeVisible();
+        await expect(page.getByRole('group', { name: 'Party will sleep.' })).toHaveCount(0);
         await checked(page, `1805-from-a-line-${at}`);
       });
     });

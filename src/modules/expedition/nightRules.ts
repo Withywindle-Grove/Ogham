@@ -2,8 +2,10 @@
 // approved 2026-12-22). Pure, and no rule of any setting's own is held here: what a good and a bad night do is the
 // sleep step of the way of exploring (07, Camp: `onGoodRest`, `onBadRest`, `newSpellsOnBadRest`). The night's rows and
 // commands are groupNights.ts's; src/app/GmNight.tsx draws the tile, src/app/RestLengthSheet.tsx the choice.
-//   restOffers    the Rest sheet's two choices: this way of exploring's own rest, and "Until morning"
-//   nightEnd      when a night that starts now ends
+//   restOffers    the Rest sheet's two choices: this way of exploring's own rest, and "Sleep"
+//   nightEnd      when a night that starts now ends, before the GM changes it
+//   wakingHour    the hour the GM sets (#2424), with how far it goes
+//   untilWords    "21:00", or "morning" on a clock without hours
 //   nightRuleOf   what the setting says of a night
 //   nightPeople   who has a circle in "Who slept well?"
 //   nightResults  what each one gets in the morning, as night.end sends it
@@ -11,7 +13,7 @@
 import { restApply } from '../characters/nightRest.ts';
 import { restRows, type RestCharacter } from '../characters/magicView.ts';
 import type { Choices } from '../library/options.ts';
-import { partOf } from './camp.ts';
+import { clockWords, partOf } from './camp.ts';
 import { isPartOfDay, morningStarts, toSeconds, type TimeUnits } from './clock.ts';
 import type { NightResult } from './groupNights.ts';
 import { campOf, optionOn, type Chance, type Mode, type Step } from './modes.ts';
@@ -26,23 +28,57 @@ import { plainTrimmed } from '../library/linkMarks.ts';
 const SLEEP_HOURS = 8;
 
 /**
- * When a night that starts now ends: after its sleep and the time to make spells ready, and never before dawn, so one
- * that starts early runs on to the next dawn. On a clock without hours it ends on the next day's morning.
+ * When a night that starts now ends: after its sleep and the time to make spells ready, whatever the hour (tsr-28). On a
+ * clock without hours it ends on the next day's morning.
  */
 export function nightEnd(now: number, units: TimeUnits, studyMinutes: number): number {
   const { hour, minute = 60 } = units;
   const day = units.day!;
-  const dawnOf = (count: number) => count * day + morningStarts(units);
-  const today = Math.floor(now / day);
-  if (!hour) return dawnOf(today + 1);
-  const dawn = now < dawnOf(today) ? dawnOf(today) : dawnOf(today + 1);
-  return Math.max(dawn, now + SLEEP_HOURS * hour + studyMinutes * minute);
+  if (!hour) return (Math.floor(now / day) + 1) * day + morningStarts(units);
+  return now + SLEEP_HOURS * hour + studyMinutes * minute;
+}
+
+/** When a night ends, after "rests until": "21:00"; "morning" on a clock without hours. */
+export function untilWords(endsAt: number, units: TimeUnits): string {
+  const { hour, minute = 60 } = units;
+  return hour ? clockWords(endsAt / minute, units.day! / minute) : 'morning';
+}
+
+/** The hour the GM wakes the party (#2424; tsr-28), `more` hours from the one filled in. */
+export interface WakingHour {
+  endsAt: number;
+  /** "21:00". */
+  at: string;
+  /** "9 hours": the whole rest. */
+  words: string;
+  /** How far `more` goes: to an hour of rest, and to a day of it. */
+  least: number;
+  most: number;
+  /** The day of the clock, in hours. */
+  dayHours: number;
+}
+
+/** Null on a clock without hours: there is no hour to set. */
+export function wakingHour({ now, units, studyMinutes, more }: { now: number; units: TimeUnits; studyMinutes: number; more: number }): WakingHour | null {
+  const { hour } = units;
+  if (!hour) return null;
+  const day = units.day!;
+  const filled = nightEnd(now, units, studyMinutes) - now;
+  const endsAt = now + filled + more * hour;
+  return {
+    endsAt,
+    at: untilWords(endsAt, units),
+    words: lengthWords(endsAt - now, units),
+    least: -Math.floor((filled - hour) / hour),
+    most: Math.max(0, Math.floor((day - filled) / hour)),
+    dayHours: Math.floor(day / hour),
+  };
 }
 
 /** One of the Rest sheet's choices. */
 export interface RestOffer {
   length: RestLength;
-  /** "One turn", "Until morning". */
+  /** "One turn", "Sleep". */
   name: string;
   /** "10 minutes", "9 hours"; empty where the clock has no hours, or the name says it all. */
   words: string;
@@ -55,7 +91,7 @@ const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'E
  * exploring with no rest rule has the night alone.
  */
 export function restOffers({ mode, units, now, studyMinutes }: { mode: Mode | null; units: TimeUnits; now: number; studyMinutes: number }): RestOffer[] {
-  const night: RestOffer = { length: 'morning', name: 'Until morning', words: units.hour ? lengthWords(nightEnd(now, units, studyMinutes) - now, units) : '' };
+  const night: RestOffer = { length: 'morning', name: 'Sleep', words: units.hour ? lengthWords(nightEnd(now, units, studyMinutes) - now, units) : '' };
   if (!mode?.rest) return [night];
   const { value, unit } = mode.rest.length ?? mode.step;
   const one = isPartOfDay(unit) ? 'part of the day' : unit.replace(/s$/, '');

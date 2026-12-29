@@ -4334,7 +4334,7 @@ if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(worl
 const suggestFlag = new URLSearchParams(window.location.search).get('suggest');
 if (suggestFlag) await (await import('./layoutPlayersSuggest.ts')).addPlayersSuggestion(world, campaign, suggestFlag);
 
-// &night=1|rolls|asked|line|long (#1805; layoutNight.ts): an evening on the Weary Causeway.
+// &night=1|noon|split|rolls|asked|line|long (#1805; layoutNight.ts): an evening on the Weary Causeway.
 const nightFlag = new URLSearchParams(window.location.search).get('night');
 if (nightFlag) await (await import('./layoutNight.ts')).addNight(world, { campaign: causeway, caller: bram, asks: causewayTamsin, askedBy: jo, flag: nightFlag });
 

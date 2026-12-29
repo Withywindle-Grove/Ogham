@@ -6,7 +6,7 @@
 //     already), everyone's rest, and what each character got, all of it or none. One Undo opens the night again. It is a
 //     move of the clock (`CLOCK_MOVES`, play.ts), so Roll back takes a night as one move.
 //   * WHICH NIGHT STANDS is the database's one reading, at each read (private.standing_night): nothing here ends one.
-//   * Its lines (hard rule 5): players read that the party rested until morning. What a character got is a line for its
+//   * Its lines (hard rule 5): players read that the party slept. What a character got is a line for its
 //     player and the GM, so the sentence below says only what its reader's own events hold.
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
@@ -43,6 +43,15 @@ export interface NightResult {
   /** What it has now, with its words, put on after the rest: this rest does not end it. */
   conditions?: readonly NonNullable<RestApply['condition']>[];
 }
+
+/**
+ * The database's own sentences where another device began the group's night a moment ago: at a camp, and at a second
+ * night. They say "until morning", which a night need not last to (#2424), so the Scene says its own words in their place.
+ */
+export const NIGHT_REFUSALS = {
+  camp: 'The party rests until morning. End the night, or put it away.',
+  again: 'The party rests until morning already.',
+} as const;
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 const target = (input: { campaignId: string }) => ({ campaignId: input.campaignId });
@@ -142,7 +151,7 @@ const resultWords = (entry: LogEntry, { names }: LogWords): string[] => {
  */
 export const morningSentence: LogSentence = (entry, words) => {
   const results = resultWords(entry, words);
-  return `The party rested until morning.${ranOutWords(entry, words)}${results.length > 0 ? ` ${results.join('. ')}.` : ''}`;
+  return `The party slept.${ranOutWords(entry, words)}${results.length > 0 ? ` ${results.join('. ')}.` : ''}`;
 };
 
 /** `days`, `resetTown`: as every step that reaches a new day takes them (`StepExtras`, play.ts). */

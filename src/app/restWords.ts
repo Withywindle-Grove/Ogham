@@ -15,14 +15,28 @@ export interface RestRuleText {
   plain?: boolean;
 }
 
-/** A night's rest (SB26, #1805). `open`: why a tap that would move a sleeping group does nothing. */
+/** A group that sleeps, and when its night ends ("21:00", `untilWords`); null where this device has not read it. */
+export interface Sleeping {
+  name: string;
+  until: string | null;
+}
+
+/** "Group 1 rests until 21:00"; two groups with one hour share it, and with two hours none is said. */
+const rests = (groups: readonly Sleeping[]): string => {
+  const until = groups.every((g) => g.until === groups[0]?.until) ? groups[0]?.until : null;
+  return `${andList(groups.map((g) => g.name))} ${groups.length === 1 ? 'rests' : 'rest'}${until ? ` until ${until}` : ''}`;
+};
+
+/** A night's rest (SB26, #1805; the hour, #2424). `open`: why a tap that would move a sleeping group does nothing. */
 export const NIGHT_WORDS = {
-  open: 'The party rests until morning. End the night, or put it away.',
+  open: (until: string | null) => `${rests([{ name: 'The party', until }])}. End the night, or put it away.`,
   /** End expedition, tapped on an awake group's page while others sleep. */
-  others: (groups: readonly string[]) => `${andList(groups)} ${groups.length === 1 ? 'rests' : 'rest'} until morning. End the night there first, or put it away.`,
-  camp: { title: 'Until morning', why: 'The party has made camp. The camp’s own night gives the morning.' },
+  others: (groups: readonly Sleeping[]) => `${rests(groups)}. End the night there first, or put it away.`,
+  camp: { title: 'Sleep', why: 'The party has made camp. The camp’s own night gives the morning.' },
   /** Camp, tapped for the awake groups while others sleep. */
-  noCamp: (groups: readonly string[]) => `${andList(groups)} ${groups.length === 1 ? 'rests until morning, so it makes' : 'rest until morning, so they make'} no camp.`,
+  noCamp: (groups: readonly Sleeping[]) => `${rests(groups)}, so ${groups.length === 1 ? 'it makes' : 'they make'} no camp.`,
+  /** Sleep, tapped where another device began this group's night a moment ago. */
+  already: 'The party rests already.',
   unread: 'The party couldn’t be read. Check your connection and try again.',
   who: 'Who slept well?',
 } as const;

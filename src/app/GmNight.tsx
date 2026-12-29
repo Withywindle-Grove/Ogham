@@ -1,5 +1,5 @@
 // The GM's night (scene-build SB26; #1805; page 97, 97-G95 to 97-G97, 97-G99, approved 2026-12-22; the phone's 97-H45 to
-// 97-H48 by Claude): one notice on the group's page while its night is open (`GmNight`). First "Party rests until morning", with the
+// 97-H48 by Claude): one notice on the group's page while its night is open (`GmNight`). First "Party rests until 21:00", with the
 // place's check, rolled once; then, where the night broke or the setting's sleepers roll, who slept well and what each
 // answer does. SceneTime.tsx holds the night and sends the morning.
 import { useEffect, useRef, useState } from 'react';
@@ -118,8 +118,8 @@ export function NightSlept({
 }
 
 /** The notice round either of the two (SB2): its title, the setting's rule on a night, and ✕, which puts the night away. */
-export function nightNotice({ night, quiet, split, rule, below, onClose }: { night: GroupNight; /** The sleepers of a quiet night roll too (nrs-12). */ quiet: boolean; split: boolean; rule: readonly RuleBlock[] | null; below: GmNotice['below']; onClose: () => void }): GmNotice {
-  const words = night.broken ? 'The night is broken' : quiet ? 'A quiet night' : `${split ? groupName(night.group) : 'Party'} rests until morning`;
+export function nightNotice({ night, until, quiet, split, rule, below, onClose }: { night: GroupNight; /** "21:00" (`untilWords`). */ until: string; /** The sleepers of a quiet night roll too (nrs-12). */ quiet: boolean; split: boolean; rule: readonly RuleBlock[] | null; below: GmNotice['below']; onClose: () => void }): GmNotice {
+  const words = night.broken ? 'The night is broken' : quiet ? 'A quiet night' : `${split ? groupName(night.group) : 'Party'} rests until ${until}`;
   return {
     id: `${night.id}:${night.broken ? 'broken' : quiet ? 'quiet' : 'ask'}`,
     icon: 'night-sleep',
@@ -135,6 +135,8 @@ export function nightNotice({ night, quiet, split, rule, below, onClose }: { nig
 /** What a group's open night needs from the Scene. */
 export interface GmNightNow {
   night: GroupNight;
+  /** When it ends: "21:00", or "morning" on a clock without hours. */
+  until: string;
   split: boolean;
   /** The group's characters in play. */
   group: readonly Pick<Marcher, 'id' | 'name' | 'portraitAssetId'>[];
@@ -155,7 +157,7 @@ export interface GmNightNow {
  * the morning, so a spell cast meanwhile counts. Nothing the GM taps here is kept before Morning: after a reload a
  * quiet night asks again.
  */
-export function GmNight({ db, campaignId, setting, now: { night, split, group, rule, check, onEncounter, onPutAway, onMorning, onUnread } }: { db: Db; campaignId: string; setting: CampaignSetting | null; now: GmNightNow }) {
+export function GmNight({ db, campaignId, setting, now: { night, until, split, group, rule, check, onEncounter, onPutAway, onMorning, onUnread } }: { db: Db; campaignId: string; setting: CampaignSetting | null; now: GmNightNow }) {
   const line = useLogVersion();
   // `order`: as the page's marching order stands, the front at the right (97-G97).
   const [read, setRead] = useState<{ people: readonly RestCharacter[]; order: readonly string[] } | null>(null);
@@ -224,5 +226,5 @@ export function GmNight({ db, campaignId, setting, now: { night, split, group, r
     <SkeletonRows rows={2} label="Reading the party" />
   );
   const blocks: RuleBlock[] | null = rule?.text ? [...ruleBlocks(rule.text), ...(rule.source ? [{ kind: 'source' as const, text: rule.source }] : [])] : null;
-  return <GmNoticeSource source="night" notices={[nightNotice({ night, quiet, split, rule: blocks, below, onClose: onPutAway })]} />;
+  return <GmNoticeSource source="night" notices={[nightNotice({ night, until, quiet, split, rule: blocks, below, onClose: onPutAway })]} />;
 }

@@ -72,7 +72,7 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
     <NightSlept db={{} as Db} campaignId="gallery" sleepers={sleepers} well={new Set(well)} lines={lines} onToggle={nothing} onMorning={nothing} />
   );
   const night = (name: string, now: GroupNight, quiet: boolean, below: ReactElement) => {
-    const { icon, words, side, below: drawn } = nightNotice({ night: now, quiet, split: false, rule: NIGHT_RULE, below, onClose: nothing });
+    const { icon, words, side, below: drawn } = nightNotice({ night: now, until: '21:00', quiet, split: false, rule: NIGHT_RULE, below, onClose: nothing });
     return (
       <Specimen name={name}>
         <BookFaces>
@@ -97,7 +97,7 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
             <GmNoticeTile icon="hourglass" words="Vote" tap={null} onTap={nothing} side={<div className="notice-tile__side">2:41</div>} />
             <GmNoticeTile
               icon="night-sleep"
-              words="Party rests until morning"
+              words="Party rests until 21:00"
               tap={null}
               onTap={nothing}
               onClose={nothing}

@@ -5,7 +5,7 @@ import type { RestCharacter } from '../characters/magicView.ts';
 import { castKey } from '../characters/magicState.ts';
 import { timeUnits } from './clock.ts';
 import { modeById, readExploration, type Mode } from './modes.ts';
-import { nightCheckWords, nightEnd, nightLines, nightPeople, nightResults, nightRuleOf, restOffers, type NightRule } from './nightRules.ts';
+import { nightCheckWords, nightEnd, nightLines, nightPeople, nightResults, nightRuleOf, restOffers, untilWords, wakingHour, type NightRule } from './nightRules.ts';
 import type { Condition } from './statusPlay.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
@@ -31,29 +31,41 @@ const pike = plain('pike', [{ name: 'Bird friend', uses: 1, refill: 'rest' }, { 
 const rule = (over: Partial<NightRule> = {}): NightRule => ({ modeId: 'creep', text: null, source: null, heal: null, conditions: [], spellsAfterBad: false, rolls: false, ...over });
 
 describe("the night's length (nrs-4)", () => {
-  // Purpose: eight hours of sleep end the night only where dawn has come by then; one that starts earlier runs on to
-  // the next dawn, whatever the hour it starts at.
-  it('is eight hours, and never ends before dawn', () => {
-    expect(nightEnd(at(21), units, 0)).toBe(at(6, 1));
-    expect(nightEnd(at(22), units, 0)).toBe(at(6, 1));
-    expect(nightEnd(at(23), units, 0)).toBe(at(7, 1));
+  // Purpose (tsr-28): eight hours of sleep, whatever the hour they start at: a sleep at noon ends in the evening, and
+  // one at nine in the evening before dawn.
+  it('is eight hours from any hour', () => {
+    expect(nightEnd(at(12), units, 0)).toBe(at(20));
+    expect(nightEnd(at(21), units, 0)).toBe(at(5, 1));
     expect(nightEnd(at(2, 3), units, 0)).toBe(at(10, 3));
-    expect(nightEnd(at(14), units, 0)).toBe(at(6, 1));
-    // At dawn itself the next one is a day away.
-    expect(nightEnd(at(6), units, 0)).toBe(at(6, 1));
   });
 
-  // Purpose: the time to make spells ready comes after the sleep, so it makes only a night that starts late longer.
+  // Purpose (tsr-30): the time to make spells ready comes after the sleep, at any hour.
   it('adds the time to make spells ready after the sleep', () => {
-    expect(nightEnd(at(21), units, 60)).toBe(at(6, 1));
+    expect(nightEnd(at(12), units, 60)).toBe(at(21));
     expect(nightEnd(at(23), units, 60)).toBe(at(8, 1));
   });
 
-  // Purpose: a clock with days and no hours has no length to say; the night goes to the next day's morning.
+  // Purpose (#2424): the GM's hour moves an hour at a time from the one filled in, with the rest's whole length beside
+  // it, from an hour of rest to a whole day; midnight is 00:00; an odd time to make spells ready keeps its minutes.
+  it('takes the hour the GM sets, from an hour of rest to a day', () => {
+    const set = (more: number, studyMinutes = 60) => wakingHour({ now: at(12), units, studyMinutes, more })!;
+    expect(set(0)).toEqual({ endsAt: at(21), at: '21:00', words: '9 hours', least: -8, most: 15, dayHours: 24 });
+    expect(set(3)).toMatchObject({ endsAt: at(0, 1), at: '00:00', words: '12 hours' });
+    expect(set(set(0).least)).toMatchObject({ endsAt: at(13), at: '13:00', words: '1 hour' });
+    expect(set(set(0).most)).toMatchObject({ endsAt: at(12, 1), at: '12:00', words: '1 day' });
+    const odd = set(0, 30);
+    expect(odd).toMatchObject({ at: '20:30', words: '8 hours 30 minutes' });
+    expect([set(odd.least, 30).at, set(odd.most, 30).endsAt <= at(12, 1)]).toEqual(['13:30', true]);
+  });
+
+  // Purpose: a clock with days and no hours has no length to say and no hour to set; the night goes to the next day's
+  // morning, and is said so.
   it('goes to the next day on a clock without hours', () => {
     const days = { day: DAY };
     expect(nightEnd(2 * DAY, days, 60)).toBe(3 * DAY + DAY / 4);
-    expect(restOffers({ mode: null, units: days, now: 2 * DAY, studyMinutes: 0 })).toEqual([{ length: 'morning', name: 'Until morning', words: '' }]);
+    expect(restOffers({ mode: null, units: days, now: 2 * DAY, studyMinutes: 0 })).toEqual([{ length: 'morning', name: 'Sleep', words: '' }]);
+    expect(wakingHour({ now: 2 * DAY, units: days, studyMinutes: 0, more: 0 })).toBeNull();
+    expect(untilWords(3 * DAY + DAY / 4, days)).toBe('morning');
   });
 });
 
@@ -65,7 +77,7 @@ describe("the Rest sheet's choices (97-P45)", () => {
   it('names the rest by its own length, and the night by its hours', () => {
     expect(offers({ every: { value: 5, unit: 'turn' }, length: { value: 1, unit: 'turn' } })).toEqual([
       { length: 'due', name: 'One turn', words: '10 minutes' },
-      { length: 'morning', name: 'Until morning', words: '9 hours' },
+      { length: 'morning', name: 'Sleep', words: '8 hours' },
     ]);
     expect(offers({ every: { value: 5, unit: 'turn' }, length: { value: 2, unit: 'turn' } })[0]).toMatchObject({ name: 'Two turns', words: '20 minutes' });
   });

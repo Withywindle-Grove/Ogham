@@ -38,8 +38,8 @@ export const scenarios: Scenario[] = [
       expect(await morning(ctx, t, second, [{ characterId: t.ash.id, well: true, heal: 1 }]), `the clock as it was (${ctx.side})`).toMatchObject({ seconds: NIGHT, version: clock.version });
       expect((await restOf(ctx, t, t.ash)).rested_at, `and rested (${ctx.side})`).toBe(NIGHT);
       // No clock moved: every player's line is the rest's, and only Ash's player reads the result.
-      expect(await newestWords(ctx, 'playerA', t), ctx.side).toBe('The party rested until morning.');
-      expect(await newestWords(ctx, 'playerB', t), ctx.side).toBe(`The party rested until morning. ${t.ash.name}: 1 HP back.`);
+      expect(await newestWords(ctx, 'playerA', t), ctx.side).toBe('The party slept.');
+      expect(await newestWords(ctx, 'playerB', t), ctx.side).toBe(`The party slept. ${t.ash.name}: 1 HP back.`);
       await undoFromToast(ctx, t, second);
       expect(await kept(ctx, t), `the toast's Undo (${ctx.side})`).toEqual(before);
 

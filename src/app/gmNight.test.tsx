@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // A night's rest on the GM's Scene (scene-build SB26, #1805; page 97, 97-G95 to 97-G99), clicked through against the
 // stand-in database. Invented characters, way of exploring and condition. The tests, purpose first:
-//   - "Until morning" opens the night: the clock stays, and every tap that would move the group says why it waits; ✕
-//     puts the night away.
+//   - "Sleep" opens the night: the clock stays, and every tap that would move the group says why it waits; ✕ puts the
+//     night away.
+//   - The GM sets the hour the night ends (#2424), from an hour of rest to a day.
 //   - A quiet night is one tap: the clock goes to the night's end with the setting's healing, and the log's Undo gives
 //     the night back whole.
 //   - An encounter breaks the night: the page's Encounter opens; with it over the GM taps who slept well, and the
@@ -23,6 +24,8 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { GmNoticesProvider, GmNoticeTiles } from './gmNotices.tsx';
 import { checkDueFor, GmSceneNowOffer, GmScenePageProvider, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup, useOfferSplit, type EncounterNow } from './gmScenePageNow.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
+import { RestLengthSheet } from './RestLengthSheet.tsx';
+import { NIGHT_WORDS } from './restWords.ts';
 import { SceneTime } from './SceneTime.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -42,7 +45,7 @@ afterEach(() => {
 });
 
 const HOUR = 3600;
-const HELD = 'The party rests until morning. End the night, or put it away.';
+const HELD = 'The party rests until 08:00. End the night, or put it away.';
 const SLEEP = { id: 'sleep', name: 'Sleep', icon: 'rest', kind: 'note', note: 'Whoever sleeps the night through wakes stronger.', source: 'Fen Rules, page 12', onGoodRest: [{ heal: 1 }], onBadRest: [{ condition: 'weary' }] };
 
 /** Wren and Ash on an expedition, both hurt, at midnight: a night is eight hours. `sleep`: the setting's sleep step. */
@@ -114,21 +117,21 @@ const menu = async (user: User, name: string | RegExp) => {
   await user.click(await screen.findByRole('button', { name: 'Time options' }));
   await user.click(within(document.querySelector<HTMLElement>('.more-menu__panel')!).getByRole('button', { name }));
 };
-const untilMorning = async (user: User) => {
+const startSleep = async (user: User) => {
   await menu(user, 'Rest');
   const sheet = within(await screen.findByRole('dialog', { name: 'Rest' }));
-  await user.click(sheet.getByRole('radio', { name: /^Until morning/ }));
+  await user.click(sheet.getByRole('radio', { name: /^Sleep/ }));
   await user.click(sheet.getByRole('button', { name: 'Rest' }));
 };
 const tile = async (name: string) => within(await screen.findByRole('group', { name }));
-const NIGHT = 'Party rests until morning';
+const NIGHT = 'Party rests until 08:00';
 const seconds = (t: Table) => world.tables.campaign_clocks.find((c) => c.campaign_id === t.campaign)!.seconds;
 const hp = (t: Table) => [t.wren, t.ash].map((id) => world.tables.actors.find((a) => a.id === id)!.hp_current);
 const weary = (t: Table) => [t.wren, t.ash].map((id) => world.tables.character_statuses.some((s) => s.actor_id === id && s.condition_id === 'weary' && s.ended_at === null && !s.undone));
 const openNights = () => world.tables.group_nights.filter((n) => n.closed === null && !n.undone);
 const moves = () => world.tables.events.filter((e) => e.type === 'clock.advance').length;
 
-describe('until morning (97-G98, 97-G95)', () => {
+describe('a sleep (97-G98, 97-G95)', () => {
   // Purpose (SB26): the button opens the night and moves no time; while it stands, Next turn, Camp, Rest, End expedition,
   // Split party and Advance time change nothing and say the same words; ✕ puts it away with nothing given, and Next turn
   // and Split party work again.
@@ -136,7 +139,7 @@ describe('until morning (97-G98, 97-G95)', () => {
     const t = await table();
     const onSplit = vi.fn();
     const user = scene(t, { onSplit });
-    await untilMorning(user);
+    await startSleep(user);
     const night = await tile(NIGHT);
     expect(openNights()).toMatchObject([{ group_number: 1, ends_at: 8 * HOUR }]);
     expect(seconds(t)).toBe(0);
@@ -185,6 +188,88 @@ describe('until morning (97-G98, 97-G95)', () => {
     expect(onSplit).toHaveBeenCalledOnce();
   });
 
+  // Purpose (#2424): the GM sets the hour in the sheet, and the length beside it follows. The clock, a light and a
+  // status with a time all go to that hour and no further, and one Undo from the log takes the night back.
+  it('ends at the hour the GM sets, with what runs on the clock, and one Undo', async () => {
+    const t = await table();
+    const status = async (name: string, hours: number) => {
+      const { error } = await world.db.rpc('add_status' as never, { campaign: t.campaign, actors: [t.wren], status_name: name, stacking: false, timer_seconds: hours * HOUR, source: 'typed' } as never);
+      if (error) throw new Error((error as { message: string }).message);
+    };
+    await status('Heron sight', 4);
+    await status('Marsh luck', 6);
+    const light = (id: string, hours: number) => ({
+      id, actor_id: t.wren, campaign_id: t.campaign, line_id: null, type_id: 'lamp', name: id, lit_at: 0, burn_seconds: hours * HOUR, full_seconds: hours * HOUR, warn_seconds: 600,
+      left_seconds: null, consumed: false, fuel_item: null, keep_lit: false, out_at: null, spell_id: null, before_cast: null, version: 1,
+    });
+    world.tables.character_lights.push(light('Short lamp', 4), light('Long lamp', 6));
+    const running = () => [
+      ...world.tables.character_statuses.filter((s) => s.ended_at === null && !s.undone).map((s) => String(s.name)),
+      ...world.tables.character_lights.filter((l) => l.lit_at !== null).map((l) => String(l.name)),
+    ];
+    const all = ['Heron sight', 'Marsh luck', 'Short lamp', 'Long lamp'];
+    expect(running()).toEqual(all);
+    const user = scene(t);
+    await menu(user, 'Rest');
+    const sheet = within(await screen.findByRole('dialog', { name: 'Rest' }));
+    expect(sheet.queryByText('Rest until')).toBeNull();
+    await user.click(sheet.getByRole('radio', { name: /^Sleep 8 hours/ }));
+    expect(sheet.getByText('08:00')).toBeTruthy();
+    for (let tap = 0; tap < 3; tap += 1) await user.click(sheet.getByRole('button', { name: 'Less hours of rest' }));
+    expect(sheet.getByText('05:00')).toBeTruthy();
+    expect(sheet.getByRole('radio', { name: /^Sleep 5 hours/ })).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'Rest' }));
+    await user.click((await tile('Party rests until 05:00')).getByRole('button', { name: 'Quiet night' }));
+    await waitFor(() => expect(seconds(t)).toBe(5 * HOUR));
+    await waitFor(() => expect(running()).toEqual(['Marsh luck', 'Long lamp']));
+    expect((await undoNewestFromLog(world, t.user, t.campaign, 'night.end')).ok).toBe(true);
+    expect(await tile('Party rests until 05:00')).toBeTruthy();
+    expect([seconds(t), running().sort()]).toEqual([0, all.sort()]);
+  });
+
+  // Purpose (#2424; hard rule 10): − stops at an hour of rest and + at a day, and each says why; the hour stays.
+  it('stops at an hour of rest and at a day, and says why', async () => {
+    const user = scene(await table());
+    await menu(user, 'Rest');
+    const sheet = within(await screen.findByRole('dialog', { name: 'Rest' }));
+    await user.click(sheet.getByRole('radio', { name: /^Sleep/ }));
+    const taps = async (name: string, times: number) => {
+      for (let tap = 0; tap < times; tap += 1) await user.click(sheet.getByRole('button', { name }));
+    };
+    await taps('Less hours of rest', 7);
+    expect(screen.queryByText('1 hour at least.')).toBeNull();
+    await taps('Less hours of rest', 1);
+    expect(await screen.findByText('1 hour at least.')).toBeTruthy();
+    expect(sheet.getByText('01:00')).toBeTruthy();
+    // The first tap only closes the reason.
+    await taps('More hours of rest', 25);
+    expect(await screen.findByText('24 hours at most.')).toBeTruthy();
+    expect(sheet.getByRole('radio', { name: /^Sleep 1 day/ })).toBeTruthy();
+  });
+
+  // Purpose (#2424): a clock without hours has no hour to set: no line, and the button starts the night as it did.
+  it('has no hour to set on a clock without hours', async () => {
+    const onGo = vi.fn();
+    render(<RestLengthSheet choices={[{ length: 'morning', name: 'Sleep', words: '', rule: null }]} button="Rest" waking={() => null} onGo={onGo} onClose={nothing} />);
+    expect(screen.queryByText('Rest until')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Rest' }));
+    expect(onGo.mock.calls).toEqual([['morning']]);
+  });
+
+  // Purpose (#2424): another device began this group's night a moment ago, which this one has not read. The database
+  // refuses the second night, and the Scene says it in its own words, with no "until morning".
+  it('says that the party rests already, in the Scene’s words', async () => {
+    const t = await table();
+    const user = scene(t);
+    await screen.findByRole('button', { name: 'Next turn' });
+    await act(async () => new Promise((done) => setTimeout(done, 300)));
+    const began = await world.db.rpc('start_night' as never, { campaign: t.campaign, party_group: 1, ends_at: 8 * HOUR } as never);
+    if (began.error) throw new Error((began.error as { message: string }).message);
+    await startSleep(user);
+    expect(await screen.findByText('The party rests already.')).toBeTruthy();
+    expect(openNights()).toHaveLength(1);
+  });
+
   // Purpose: a way of exploring with no rest rule has the night alone in its sheet; the ⋯ still has Rest there.
   it('is the sheet’s one choice with no rest rule', async () => {
     const t = await table({ rest: false, sleep: null });
@@ -201,7 +286,7 @@ describe('until morning (97-G98, 97-G95)', () => {
     const { error } = await world.db.rpc('open_camp' as never, { campaign: t.campaign, group_number: 1, day: 0, quick: false, fire: null } as never);
     if (error) throw new Error((error as { message: string }).message);
     const user = scene(t);
-    await untilMorning(user);
+    await startSleep(user);
     expect(await screen.findByText(/The party has made camp/)).toBeTruthy();
     expect(openNights()).toEqual([]);
   });
@@ -213,7 +298,7 @@ describe('a quiet night', () => {
   it('is one tap to the morning, and the log’s Undo opens the night again', async () => {
     const t = await table();
     const user = scene(t);
-    await untilMorning(user);
+    await startSleep(user);
     await user.click((await tile(NIGHT)).getByRole('button', { name: 'Quiet night' }));
     await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
     expect([hp(t), weary(t)]).toEqual([[3, 3], [false, false]]);
@@ -229,7 +314,7 @@ describe('a quiet night', () => {
   it('asks who failed where the setting’s sleepers roll', async () => {
     const t = await table({ sleep: { ...SLEEP, kind: 'roll' } });
     const user = scene(t);
-    await untilMorning(user);
+    await startSleep(user);
     await user.click((await tile(NIGHT)).getByRole('button', { name: 'Quiet night' }));
     const quiet = await tile('A quiet night');
     expect(seconds(t)).toBe(0);
@@ -247,7 +332,7 @@ describe('a quiet night', () => {
   it('gives no morning when the party can’t be read', async () => {
     const t = await table();
     const user = scene(t);
-    await untilMorning(user);
+    await startSleep(user);
     const night = await tile(NIGHT);
     const from = world.db.from.bind(world.db);
     const failed = { data: null, error: { message: 'Failed to fetch' } };
@@ -266,7 +351,7 @@ describe('a broken night (97-G96, 97-G97)', () => {
     const t = await table();
     const onEncounter = vi.fn();
     const user = scene(t, { onEncounter });
-    await untilMorning(user);
+    await startSleep(user);
     await user.click((await tile(NIGHT)).getByRole('button', { name: 'Encounter' }));
     await waitFor(() => expect(onEncounter).toHaveBeenCalledOnce());
     const broken = await tile('The night is broken');
@@ -310,7 +395,7 @@ describe('a broken night (97-G96, 97-G97)', () => {
   it('has Morning alone where the night does nothing for anyone', async () => {
     const t = await table({ sleep: null });
     const user = scene(t);
-    await untilMorning(user);
+    await startSleep(user);
     const night = await tile(NIGHT);
     // No rule on a night in this setting: no book icon either.
     expect(night.queryByRole('button', { name: /rule/ })).toBeNull();
@@ -328,7 +413,8 @@ describe("the sleeping group's page", () => {
   // opens. The awake group's page has them as ever. (Split party is the ⋯ menu's row, held in the first test above.)
   it('holds Travel, Change groups and Join up', async () => {
     const t = await table();
-    const page = async (nights: number[]) => {
+    const page = async (asleep: number[]) => {
+      const nights = asleep.map((group) => ({ group, until: '08:00' }));
       cleanup();
       world.signInAs(t.gm);
       render(
@@ -362,6 +448,16 @@ describe("the sleeping group's page", () => {
   });
 });
 
+describe('two groups asleep, in words', () => {
+  // Purpose (#2424): two groups with one hour share it; with two hours, or one this device has not read, none is said.
+  it('says an hour only where it is everyone’s', () => {
+    const named = (one: string | null, other: string | null) => NIGHT_WORDS.noCamp([{ name: 'Group 1', until: one }, { name: 'Group 2', until: other }]);
+    expect(named('21:00', '21:00')).toBe('Group 1 and Group 2 rest until 21:00, so they make no camp.');
+    expect(named('21:00', '05:00')).toBe('Group 1 and Group 2 rest, so they make no camp.');
+    expect(named('21:00', null)).toBe('Group 1 and Group 2 rest, so they make no camp.');
+  });
+});
+
 describe('a split party', () => {
   // Purpose (SB26): each group has a night of its own. With Group 1 asleep, Group 2's page shows no tile and its Next
   // turn moves the clock; Group 1's tile names the group.
@@ -370,12 +466,12 @@ describe('a split party', () => {
     const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
     if (split.error) throw new Error((split.error as { message: string }).message);
     const user = scene(t);
-    await untilMorning(user);
-    expect(await tile('Group 1 rests until morning')).toBeTruthy();
+    await startSleep(user);
+    expect(await tile('Group 1 rests until 08:00')).toBeTruthy();
     const other = scene(t, { group: 2 });
     await other.click(await screen.findByRole('button', { name: 'Next turn' }));
     await waitFor(() => expect(seconds(t)).toBe(600));
-    expect(screen.queryByRole('group', { name: 'Group 1 rests until morning' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Group 1 rests until 08:00' })).toBeNull();
     expect(openNights()).toMatchObject([{ group_number: 1 }]);
   });
 
@@ -385,12 +481,12 @@ describe('a split party', () => {
     const t = await table();
     const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
     if (split.error) throw new Error((split.error as { message: string }).message);
-    await untilMorning(scene(t));
-    expect(await tile('Group 1 rests until morning')).toBeTruthy();
+    await startSleep(scene(t));
+    expect(await tile('Group 1 rests until 08:00')).toBeTruthy();
     const other = scene(t, { group: 2 });
     await screen.findByRole('button', { name: 'Next turn' });
     await menu(other, 'End expedition');
-    expect(await screen.findByText('Group 1 rests until morning. End the night there first, or put it away.')).toBeTruthy();
+    expect(await screen.findByText('Group 1 rests until 08:00. End the night there first, or put it away.')).toBeTruthy();
     expect(world.tables.expeditions[0]!.ended_at).toBeNull();
     world.tables.group_nights.forEach((n) => Object.assign(n, { closed: 'away' }));
     const free = scene(t, { group: 2 });
@@ -416,19 +512,20 @@ describe('a split party', () => {
     await act(async () => new Promise((done) => setTimeout(done, 300)));
     await menu(user, 'Camp');
     if (quick) await user.click(await screen.findByRole('button', { name: 'Quick camp' }));
-    expect(await screen.findByText('Group 1 rests until morning, so it makes no camp.')).toBeTruthy();
+    expect(await screen.findByText('Group 1 rests until 08:00, so it makes no camp.')).toBeTruthy();
     await act(async () => new Promise((done) => setTimeout(done, 100)));
-    expect(screen.getByText('Group 1 rests until morning, so it makes no camp.')).toBeTruthy();
+    expect(screen.getByText('Group 1 rests until 08:00, so it makes no camp.')).toBeTruthy();
     expect(world.tables.camps.map((c) => c.group_number)).toEqual([2]);
     expect(openNights()).toMatchObject([{ group_number: 1 }]);
   });
 
   // Purpose (#2191): another device began Group 1's night a moment ago, which this one has not read yet. Camp from Group 2's
   // page is refused for Group 1 by the database, and the words name Group 1, as End expedition's do; from Group 1's own
-  // page they are the page's own words.
+  // page they are the page's own words. This device does not know the hour, so none is said, nor the database's "until
+  // morning" (#2424).
   it.each([
-    [2, 'Group 1 rests until morning. End the night there first, or put it away.'],
-    [1, HELD],
+    [2, 'Group 1 rests. End the night there first, or put it away.'],
+    [1, 'The party rests. End the night, or put it away.'],
   ])('says which group’s night refused the camp, from Group %s’s page', async (group, words) => {
     const t = await table();
     const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
@@ -466,8 +563,8 @@ describe('a split party', () => {
     const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
     if (split.error) throw new Error((split.error as { message: string }).message);
     const user = scene(t);
-    await untilMorning(user);
-    const night = await tile('Group 1 rests until morning');
+    await startSleep(user);
+    const night = await tile('Group 1 rests until 08:00');
     expect(screen.getByText('Check due: none')).toBeTruthy();
     await user.click(night.getByRole('button', { name: 'Quiet night' }));
     expect(await screen.findByText('Check due: 2')).toBeTruthy();
@@ -482,12 +579,12 @@ describe('a split party', () => {
     if (split.error) throw new Error((split.error as { message: string }).message);
     for (const group of [1, 2]) {
       const user = scene(t, { group });
-      await untilMorning(user);
-      expect(await tile(`Group ${group} rests until morning`)).toBeTruthy();
+      await startSleep(user);
+      expect(await tile(`Group ${group} rests until 08:00`)).toBeTruthy();
     }
     for (const group of [1, 2]) {
       const user = scene(t, { group });
-      await user.click((await tile(`Group ${group} rests until morning`)).getByRole('button', { name: 'Quiet night' }));
+      await user.click((await tile(`Group ${group} rests until 08:00`)).getByRole('button', { name: 'Quiet night' }));
       await waitFor(() => expect(openNights()).toHaveLength(2 - group));
       expect(seconds(t)).toBe(8 * HOUR);
     }

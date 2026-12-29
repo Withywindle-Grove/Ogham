@@ -138,16 +138,16 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('night.break', 'group_nights', 'night-1', { broken: false }, { broken: true })),
   row('night.putAway', priya, "You put away the party's night: no night happened.",
     event('night.putAway', 'group_nights', 'night-1', { closed: null }, { closed: 'putAway' })),
-  row('night.end', priya, 'The party rested until morning. Moss: Sore-boned. Wren: spells ready, 2 HP back.',
+  row('night.end', priya, 'The party slept. Moss: Sore-boned. Wren: spells ready, 2 HP back.',
     event('night.end', 'campaign_clocks', 'clock-1', { seconds: 600 }, { seconds: 33000 }),
     event('night.rested', 'character_rests', 'rest-wren', { rested_at: null }, { rested_at: 33000 }),
     event('night.slept', 'character_play', 'actor-wren', { spells_cast: { '1:mire-lamp': 1 } }, { spells_cast: {} }),
     event('night.slept', 'actors', 'actor-wren', { hp_current: 3 }, { hp_current: 5 }),
     event('night.slept', 'character_statuses', 'status-sore', null, { actor_id: 'actor-moss', name: 'Sore-boned', stacks: 1 }),
     event('night.end', 'group_nights', 'night-1', { closed: null }, { closed: 'morning' })),
-  row('night.rested', sam, 'The party rested until morning.',
+  row('night.rested', sam, 'The party slept.',
     event('night.rested', 'character_rests', 'rest-wren', { rested_at: null }, { rested_at: 33000 })),
-  row('night.slept', sam, 'The party rested until morning. Wren: Bird friend back.',
+  row('night.slept', sam, 'The party slept. Wren: Bird friend back.',
     event('night.slept', 'character_play', 'actor-wren', { uses_spent: { 'Bird friend': 1 } }, { uses_spent: {} })),
   // Who a place's rule caught (M14 of the Scene build, #1911): Priya, the GM, reads the rule and what it did; Sam reads the
   // people's own lines, which name no rule.
@@ -252,7 +252,7 @@ export const LOG_RECORD: LogRecordRow[] = [
   row('playerNotes.write', priya, 'Sam wrote in their Notes.',
     event('playerNotes.write', 'player_notes', 'page-1', { body: 'The bell.' }, { body: 'The bell, the rope.' }, bySam)),
   // Suggestions (M8 part 2 of the Scene build, #1661), added after the record's base.
-  row('sceneSuggestion.send', priya, 'Sam suggested resting until morning.',
+  row('sceneSuggestion.send', priya, 'Sam suggested sleeping.',
     event('sceneSuggestion.send', 'scene_suggestions', 'suggestion-1', null, { kind: 'rest', rest_length: 'morning', undone: false }, bySam)),
   row('sceneSuggestion.passOn', priya, 'Sam passed a suggestion on to the GM.',
     event('sceneSuggestion.passOn', 'scene_suggestions', 'suggestion-1', { to_gm: false }, { to_gm: true }, bySam)),
