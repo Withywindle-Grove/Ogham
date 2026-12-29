@@ -11,7 +11,8 @@
 //   * a foot that is not drawn (no width) is left alone;
 //   * every Dialog measures its feet as it opens (the measure is wired to the card);
 //   * a button that comes into a foot without the card changing size is measured too;
-//   * a font that loads after the pop-up opened makes its feet measured again (Safari never fires `loadingdone`);
+//   * a font that loads after the pop-up opened makes its feet measured again (Safari never fires `loadingdone`), but
+//     not after one that changes no word;
 //   * a card that gets wider has its feet measured again; one whose height alone changes does not (each measure lays the
 //     whole page out again: the gallery's Safari check ran out of time on it, run 52400717374);
 //   * a foot gives its buttons in the order written: the plain one, then the main one.
@@ -163,19 +164,27 @@ describe("a Dialog's feet are measured (prt-6)", () => {
     await waitFor(() => expect(look(screen.getByTestId('foot'))).toBe('list'));
   });
 
-  it('measures again after a font that starts to load once the pop-up is open, as Safari loads it', async () => {
+  it('measures again after a font that starts to load once the pop-up is open, as Safari loads it, and not when it changes no word', async () => {
     // Safari's document.fonts: `ready` is settled as the pop-up opens, then `loading` and a new `ready`, no `loadingdone`.
     let arrive = () => {};
     const fonts = Object.assign(new EventTarget(), { ready: Promise.resolve() });
     Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
     try {
       let word = 80;
+      let measures = 0;
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        if (this.tagName === 'BUTTON') measures += 1;
         return rect(this.tagName === 'BUTTON' ? word : 100);
       });
+      // jsdom draws no words, so it has no box for them.
+      Object.defineProperty(Range.prototype, 'getBoundingClientRect', { value: () => rect(word), configurable: true });
       render(<Foot two />);
       await fonts.ready;
       expect(look(screen.getByTestId('foot'))).toBe('list');
+      measures = 0;
+      fonts.dispatchEvent(new Event('loading'));
+      await fonts.ready;
+      expect(measures, 'the same words: nothing measured').toBe(0);
       fonts.ready = new Promise<void>((done) => (arrive = done));
       fonts.dispatchEvent(new Event('loading'));
       word = 40;
@@ -183,6 +192,7 @@ describe("a Dialog's feet are measured (prt-6)", () => {
       await waitFor(() => expect(look(screen.getByTestId('foot'))).toBe('20 px'));
     } finally {
       cleanup();
+      Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect');
       Reflect.deleteProperty(document, 'fonts');
     }
   });

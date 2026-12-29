@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { Icon } from './icons.tsx';
 import { CloseButton } from './parts.tsx';
 import { useTabShown } from './tabShown.ts';
+import { onFonts, wordWidths } from './wordWidths.ts';
 import './Dialog.css';
 import './bookFaces.css';
 
@@ -148,18 +149,6 @@ export function giveFocusBack(openers: readonly HTMLElement[]): void {
   }
 }
 
-/**
- * Runs `measure` once the webfonts are in, now and after each later load, as they change the words' widths. WebKit fires
- * `loading` on document.fonts but never `loadingdone` (as in useTileColumns). Returns its clean-up.
- */
-function onFonts(measure: () => void): () => void {
-  const fonts = typeof document !== 'undefined' && 'fonts' in document ? document.fonts : null;
-  const loaded = () => void fonts?.ready.then(measure);
-  loaded();
-  fonts?.addEventListener('loading', loaded);
-  return () => fonts?.removeEventListener('loading', loaded);
-}
-
 const LESS = 'dialog__actions--less';
 const LIST = 'dialog__actions--stacked';
 const MEASURE = 'dialog__actions--measure';
@@ -198,37 +187,39 @@ export function stackFeet(card: HTMLElement): void {
 /**
  * Keeps every foot in this card at the size its words fit (prt-6): on open, when the room changes, when
  * a button comes or goes or its words change (a foot's buttons can change without the card changing size), and
- * after each load of a webfont (it changes the buttons' widths).
+ * after a webfont that changes the words' widths.
  */
 function useStackedFeet(card: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const el = card.current;
     if (!el) return;
     let open = true;
-    // What the feet hang on beside their words: the card's width, the room round it (a card as narrow as its content
-    // does not widen with the screen) and the text size. Never the height: each measure lays the whole page out again.
-    const room = () => [el.clientWidth, el.parentElement?.clientWidth, document.documentElement.dataset.textSize].join('|');
+    // What the feet hang on: the card's width, the room round it (a card as narrow as its content does not widen with the
+    // screen), the text size and the widths of the words. Never the height: each measure lays the whole page out again.
+    const state = () =>
+      [el.clientWidth, el.parentElement?.clientWidth, document.documentElement.dataset.textSize, wordWidths(el.querySelectorAll('.dialog__actions > button'))].join('|');
     let measured = '';
     const run = () => {
       if (!open) return;
       stackFeet(el);
-      measured = room();
+      measured = state();
+    };
+    const runIfChanged = () => {
+      if (open && state() !== measured) run();
     };
     run();
     // In the next frame, as the row of choices does: a resize that is taken back at once measures nothing.
     let frame = 0;
     const resized = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        if (room() !== measured) run();
-      });
+      frame = requestAnimationFrame(runIfChanged);
     };
     const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resized) : null;
     size?.observe(el);
     // Elements and words only, never attributes: the foot's classes are ours, so the measure can't set itself off.
     const content = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
     content?.observe(el, { subtree: true, childList: true, characterData: true });
-    const fontsDone = onFonts(run);
+    const fontsDone = onFonts(runIfChanged);
     return () => {
       open = false;
       fontsDone();
@@ -259,7 +250,9 @@ function useFit(card: RefObject<HTMLElement | null>): boolean {
     const run = () => {
       if (!open) return;
       const head = el.querySelector<HTMLElement>(':scope > .dialog__head');
-      el.style.setProperty('--dialog-head-block', `${head?.offsetHeight ?? 0}px`);
+      const block = `${head?.offsetHeight ?? 0}px`;
+      // Written only when it changed: a write makes the next read lay the whole page out again.
+      if (el.style.getPropertyValue('--dialog-head-block') !== block) el.style.setProperty('--dialog-head-block', block);
       setLong(overflows(el));
     };
     run();

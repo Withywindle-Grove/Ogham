@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { Icon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
+import { onFonts, wordWidths } from './wordWidths.ts';
 import './ButtonRow.css';
 
 /**
@@ -41,13 +42,16 @@ function useRowShape(words: string, fixed: boolean): RefObject<HTMLDivElement | 
     let open = true;
     let frame = 0;
     // What the shape hangs on. The box round the row too: a list in a box as wide as its words does not grow with it.
-    const room = () => [row.clientWidth, row.parentElement?.clientWidth, getComputedStyle(row).fontSize].join('|');
+    const state = () => [row.clientWidth, row.parentElement?.clientWidth, getComputedStyle(row).fontSize, wordWidths(row.children)].join('|');
     let measured = '';
     const run = () => {
       // A row that is not drawn (a hidden tab) keeps its shape.
       if (!open || row.clientWidth === 0) return;
       shapeRow(row);
-      measured = room();
+      measured = state();
+    };
+    const runIfChanged = () => {
+      if (open && state() !== measured) run();
     };
     run();
     // In the next frame: a change of shape inside the observer's own call is a loop to the browser.
@@ -55,24 +59,18 @@ function useRowShape(words: string, fixed: boolean): RefObject<HTMLDivElement | 
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
             cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => {
-              if (room() !== measured) run();
-            });
+            frame = requestAnimationFrame(runIfChanged);
           })
         : null;
     size?.observe(row);
     if (row.parentElement) size?.observe(row.parentElement);
-    // The fonts, now and after each later load: WebKit fires `loading` but never `loadingdone` (as in useTileColumns).
-    const fonts = 'fonts' in document ? document.fonts : null;
-    const fontsLoaded = () => void fonts?.ready.then(run);
-    fontsLoaded();
-    fonts?.addEventListener('loading', fontsLoaded);
+    const fontsDone = onFonts(runIfChanged);
     // The text size: applyTextSize writes it on the root, which can leave the row's box as it was.
     const sized = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
     sized?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-text-size'] });
     return () => {
       open = false;
-      fonts?.removeEventListener('loading', fontsLoaded);
+      fontsDone();
       sized?.disconnect();
       cancelAnimationFrame(frame);
       size?.disconnect();
