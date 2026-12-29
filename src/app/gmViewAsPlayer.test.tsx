@@ -21,7 +21,7 @@
 //      outside the view, none opens and the button acts (pg32-7c).
 //   8. Cancel on a request, and the answers to the GM's offer, open their pop-ups and write nothing; Cancel's "Go to
 //      Waiting for you" names the request.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -237,13 +237,14 @@ describe('the player’s numbers in the GM’s view (C15c; pg32-3)', () => {
       await user.click(within(list).getByRole('button', { name: new RegExp(`^${name}`) }));
       return screen.findByRole('dialog', { name: new RegExp(`^${name}`) });
     };
-    // Move: Heron thoughts up, above Steady flame.
+    // Move: Heron thoughts up, above Steady flame, by its row's arrow key.
     let before = world.tables.events.length;
-    await user.click(within(await popUpOf('Heron thoughts')).getByRole('button', { name: 'Move Heron thoughts up' }));
+    const mover = await screen.findByRole('slider', { name: 'Move Heron thoughts' });
+    act(() => mover.focus());
+    await user.keyboard('{ArrowUp}');
     await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Heron thoughts' }, { kind: 'trait', key: 'Steady flame' }]));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
     // Unpin from the pop-up's star, then the log's Undo.
-    await user.click(within(screen.getByRole('dialog', { name: /^Heron thoughts/ })).getByRole('button', { name: 'Close' }));
     before = world.tables.events.length;
     await user.click(within(await popUpOf('Steady flame')).getByRole('button', { name: 'Unpin' }));
     await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Heron thoughts' }]));

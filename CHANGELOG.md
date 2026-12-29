@@ -4,6 +4,7 @@ What's new in Tome, newest first, in plain words. Each loop gets an entry when i
 
 ## December 2026
 
+- **No more Order in a pop-up.** The pop-up of a pinned spell or ability lost its Order row with the two arrows. To change the order on the Player tab, hold a row and drag it. With a keyboard, go to the row with Tab and press the up or down arrow: a frame now shows which row moves.
 - **One look for buttons, pop-ups and rows.** Buttons have round ends. The buttons at the foot of a pop-up fill the row, with the main one at the right. A row of choices is one pill cut into parts, and − and + stand in one pill round their number. A name you pick from a list, such as who gets a treasure, is a raised white tile. An error stands in a gray band with a line at its left. "Give to", "Spend" and "Move the party where?" show no title. The session's number has a − and a +. A trap's picked state has its own color: red for armed, green for disarmed, blue for sprung.
 - **The Scene is quicker.** When the GM moves the party, opens the ways on or taps an eye, it shows at the tap. When the GM changes something, each player's Scene shows the news first and reads the rest after, and only when the rest changed.
 - **Move on keeps its place.** While a move is saved, the marching order, Rules and Move on no longer jump up and back, so a quick second tap no longer misses.

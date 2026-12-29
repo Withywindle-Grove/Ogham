@@ -219,16 +219,6 @@ export function pinnedTraits<T extends { name: string }>(all: readonly T[], pins
   return { pinned, rest: all.filter((a) => !keys.has(a.name)) };
 }
 
-/**
- * The names of the abilities and traits pinned, in the player's order (euf-4), among `names` (every ability and trait
- * the character has): a pin whose thing is gone, and a spell's, are left out. The order Move up and Move down step
- * through, and the one hold to move rearranges. Pure.
- */
-export function pinnedNames(pins: readonly Pin[], names: readonly string[]): string[] {
-  const has = new Set(names);
-  return livePins(pins, { spell: () => false, trait: (key) => has.has(key) }).map((p) => p.key);
-}
-
 type Target = { id: string; campaignId: string; ownerUserId: string | null };
 const mayChange = (user: { id: string } & Parameters<typeof isGm>[0], character: Target) =>
   isGm(user, character.campaignId) || (isMember(user, character.campaignId) && character.ownerUserId === user.id);

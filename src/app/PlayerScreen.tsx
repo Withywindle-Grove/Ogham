@@ -893,7 +893,7 @@ export function PlayerScreen({
 
   // Turning, where the class has it, is an act with its own button (ptb-24): the page's left.
   const turning = setting ? turningFor(setting, figures, character.level) : null;
-  const pinsRow = play && { db, user, character, play, onChanged: () => playChanged(), withUses: traitsWithUses(figures, character.level, traitPowers).map((a) => a.name), onRefused: (words: string) => toastMove({ text: words, error: true }) };
+  const pinsRow = play && { db, user, character, play, onChanged: () => playChanged() };
   const sheetPins = pinsRow ? sheetPinsOf(pinsRow) : undefined;
 
   const headProps: PlayerPageData['head'] = { db, user, character, book: statuses.book, onStatusesChanged: statuses.reload, casting, onPortraitSaved: sheetChanged, onOpenLog: () => select('log'), hp: hpShown[0], downAt };
