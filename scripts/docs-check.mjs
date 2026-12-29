@@ -9,11 +9,13 @@
 //   6. The decisions log (docs/09) is as the last fold left it, and each file of new lines waiting in docs/09-new/ is
 //      well-formed (scripts/fold-09.mjs; retro of loop 7b, adventure-format).
 //   7. No coding-standards id (cs-N, docs/12) is defined by two rule rows (retro of the log words trial, finding 3).
+//   8. The page of the look (docs/design/look.md) is short enough, and its look commits can be read (look-page.mjs).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LOG, loggedLines, NEW_DIR, newFileProblems, stampProblems, strayEntries, waitingFiles } from './fold-09.mjs';
+import { LOOK_PAGE, lookPageProblems } from './look-page.mjs';
 
 const STATUSES = ['pending', 'absorbed', 'superseded'];
 const GAP_STATUSES = ['open', 'verify', 'ruled', 'done', 'wontfix'];
@@ -189,12 +191,15 @@ function main() {
   const standards = 'docs/12-coding-standards.md';
   if (existsSync(standards)) for (const problem of codingStandardProblems(readFileSync(standards, 'utf8'))) say(standards, problem);
 
+  // 8. The page of the look.
+  if (existsSync(LOOK_PAGE)) for (const problem of lookPageProblems(readFileSync(LOOK_PAGE, 'utf8'))) say(LOOK_PAGE, problem);
+
   if (problems.length) {
     console.error(`The docs check found ${problems.length} problem(s). Fix the file named at the start of each line:\n`);
     for (const problem of problems) console.error(`- ${problem}`);
     return 1;
   }
-  console.log('Docs check passed: links, ruling headers, mockup index, inventory paths, the gaps register, the coding-standards ids and the decisions log.');
+  console.log('Docs check passed: links, ruling headers, mockup index, inventory paths, the gaps register, the coding-standards ids, the page of the look and the decisions log.');
   return 0;
 }
 

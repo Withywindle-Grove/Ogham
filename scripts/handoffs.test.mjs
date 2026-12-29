@@ -23,9 +23,17 @@ function briefsFolder(files) {
   return root;
 }
 
-/** A GitHub reader over invented texts: the pull request's body and each ticket's comments. */
-function reader({ body, comments = {} }) {
-  return { pullBody: () => body, issueComments: (n) => comments[n] ?? [] };
+/**
+ * A GitHub reader over invented texts: the pull request's body, each ticket's comments (a text, or [text, hour]; hour 5
+ * with none) and the hour each closed ticket was closed.
+ */
+function reader({ body, comments = {}, closed = {} }) {
+  const at = (hour) => `2026-12-29T${String(hour).padStart(2, '0')}:00:00Z`;
+  return {
+    pullBody: () => body,
+    issueComments: (n) => (comments[n] ?? []).map((one) => (Array.isArray(one) ? { body: one[0], created_at: at(one[1]) } : { body: one, created_at: at(5) })),
+    closedAt: (n) => (n in closed ? at(closed[n]) : null),
+  };
 }
 
 describe('the hand-off check', () => {
@@ -193,6 +201,108 @@ describe('the hand-off check', () => {
     expect(run(['88', '--briefs', folder], { reader: reader({ body: '[hand-off #212] Pass the reversed flag' }), log: (l) => lines.push(l) })).toBe(0);
     expect(run(['88', '--briefs', folder], { reader: reader({ body: 'Closes #212' }), log: (l) => lines.push(l) })).toBe(0);
     expect(lines.at(-1)).toContain('No hand-off lines');
+  });
+
+  /** Runs the check on a body and comments with the given briefs, and returns its exit code and its lines as one text. */
+  function check(world, briefs = {}, more = []) {
+    const lines = [];
+    const code = run(['88', '--briefs', briefsFolder(briefs), ...more], { reader: reader(world), log: (line) => lines.push(line) });
+    return { code, out: lines.join('\n') };
+  }
+  const GIVE = '- [hand-off #212] `wardWay` takes the way of the group.';
+  const GIVE_BACK = '- [hand-off #211] Pass `wardWay` once both branches meet.';
+
+  // Two tickets that hand each other duties about the same code name are both marked bounced, also when a brief holds
+  // one of them; the run ends red and prints the line that settles each (#2231).
+  it('marks a duty bounced when two tickets hand the same name to each other', () => {
+    const world = { body: 'Closes #211\nCloses #212', comments: { 211: [GIVE], 212: [GIVE_BACK] } };
+    const { code, out } = check(world, { 'brief-212.md': 'Row: #212\n`wardWay` takes the way of the group.\n' });
+    expect(code).toBe(1);
+    expect(out).toContain('takes the way of the group.: bounced (from #211)');
+    expect(out).toContain('once both branches meet.: bounced (from #212)');
+    expect(out).toContain('- [settled #212] wardway takes the way of the group: <where');
+    expect(out).toContain('- [settled #211] pass wardway once both branches meet: <where');
+  });
+
+  // Not bounced: two tickets that hand each other duties with no code name in common (each is its own duty), and a
+  // plain word that both write inside other code.
+  it('marks no bounce without a shared code name', () => {
+    const world = { body: 'Closes #211\nCloses #212', comments: { 211: ['[hand-off #212] Call `bogStep({ place: null })`'], 212: ['[hand-off #211] Draw `lampRow(place)` in the `lurker` list'] } };
+    expect(check(world).out).not.toContain('bounced');
+  });
+
+  // A duty in no brief is late when it was written after its ticket finished: after its status comment, or after GitHub
+  // closed it. One written before that, or for a ticket still open, is "not in brief". A comment that is no status does
+  // not finish a ticket.
+  it('marks a duty late when it was written after its ticket finished', () => {
+    const body = 'Closes #211\nCloses #212';
+    const STATUS = "Model: Opus\n\n1. **What's built**: the lamp row";
+    const given = (hour, more, closed) => check({ body, comments: { 211: [[GIVE, hour]], 212: more }, closed }).out;
+    expect(given(7, [[STATUS, 6]])).toContain(': late (from #211)');
+    expect(given(5, [[STATUS, 6]])).toContain(': not in brief (from #211)');
+    expect(given(7, [['A question.', 6]])).toContain(': not in brief (from #211)');
+    expect(given(7, [], { 212: 6 })).toContain(': late (from #211)');
+    expect(given(5, [], { 212: 6 })).toContain(': not in brief (from #211)');
+    // With both, the earlier one counts, whichever it is.
+    expect(given(7, [[STATUS, 6]], { 212: 8 })).toContain(': late (from #211)');
+    expect(given(7, [[STATUS, 8]], { 212: 6 })).toContain(': late (from #211)');
+  });
+
+  // A duty that only the pull request's text holds has no time of its own: it is late when its ticket is finished.
+  it('marks a duty with no comment late when its ticket is closed', () => {
+    const body = `Closes #211\n## #211\n${GIVE}`;
+    expect(check({ body, closed: { 212: 6 } }).out).toContain(': late (from pull request 88)');
+    expect(check({ body }).out).toContain(': not in brief');
+    // The same line in the giver's comment gives the time.
+    expect(check({ body, comments: { 211: [[GIVE, 5]] }, closed: { 212: 6 } }).out).toContain(': not in brief');
+  });
+
+  // A late duty that a brief or the fix-lines file holds is carried, and a bounced one only by the fix-lines file.
+  it('takes a late duty that is carried, and a bounced one in the fix-lines file', () => {
+    expect(check({ body: `Closes #211\n## #211\n${GIVE}`, closed: { 212: 6 } }, { 'b.md': 'Row: #212\n`wardWay` takes the way of the group.' }).code).toBe(0);
+    const fix = join(briefsFolder({ 'fix-lines.md': '#211: pass `wardWay` once both branches meet\n#212: `wardWay` takes the way of the group\n' }), 'fix-lines.md');
+    expect(check({ body: 'Closes #211\nCloses #212', comments: { 211: [GIVE], 212: [GIVE_BACK] } }, {}, ['--fix-lines', fix]).code).toBe(0);
+  });
+
+  // A settled line ends a duty only with its ticket, its first words and a reason, in the pull request's text. The line
+  // the run prints, with the reason filled in, is enough, and it is not listed as a line that can't be read.
+  it('takes a settled line with a reason, and no other', () => {
+    const world = (line) => ({ body: `Closes #211\n## #211\n### Hand-offs\n${GIVE}\n${line}`, closed: { 212: 6 } });
+    const printed = /- \[settled #212\] .*/.exec(check(world('')).out)[0];
+    expect(check(world(printed.replace(/<.*>/, 'done in 1a2b3c4'))).code).toBe(0);
+    for (const line of [printed.replace(/<.*>/, ''), printed.replace('#212', '#213').replace(/<.*>/, 'done in 1a2b3c4'), '- [settled #212] another duty: done in 1a2b3c4'])
+      expect(check(world(line)).out, line).toContain(': late');
+    expect(check({ body: `Closes #211\n## #211\n${GIVE}`, comments: { 211: [printed.replace(/<.*>/, 'done')] }, closed: { 212: 6 } }).out).toContain(': late');
+  });
+
+  // The printed line as it stands, or a long duty repeated whole with no reason, settles nothing; the same with a reason
+  // does.
+  it('takes neither the printed placeholder nor the rest of a long duty as a reason', () => {
+    const long = '[hand-off #212] Draw the lamp row of the ward under the title: the warden needs it before the first turn of the bog lurker';
+    const world = (line) => ({ body: `Closes #211\n## #211\n${long}\n${line}`, closed: { 212: 6 } });
+    const printed = /- \[settled #212\] .*/.exec(check(world('')).out)[0];
+    const whole = long.replace('hand-off', 'settled');
+    for (const line of [printed, whole]) expect(check(world(line)).out, line).toContain(': late');
+    for (const line of [printed.replace(/<.*>/, 'done in 1a2b3c4'), `${whole}: done in 1a2b3c4`]) expect(check(world(line)).code, line).toBe(0);
+  });
+
+  // Two duties for one ticket that start with the same words each need their own line, and the printed lines differ.
+  it('settles one duty with one line when two start alike', () => {
+    const start = '[hand-off #212] Draw the lamp row of the ward under its title and above the bog map, ';
+    const body = `Closes #211\n## #211\n${start}in light\n${start}in dark`;
+    const printed = check({ body, closed: { 212: 6 } }).out.match(/- \[settled #212\] .*/g).map((line) => line.replace(/<.*>/, 'done in 1a2b3c4'));
+    expect(new Set(printed).size).toBe(2);
+    expect(check({ body: `${body}\n${printed[0]}`, closed: { 212: 6 } }).out).toContain('in dark: late');
+    expect(check({ body: `${body}\n${printed.join('\n')}`, closed: { 212: 6 } }).code).toBe(0);
+  });
+
+  // GitHub failing while a ticket's closing time is read is "not checked" too, never a crash.
+  it('exits 2 when a closing time cannot be read', () => {
+    const world = reader({ body: `Closes #211\n## #211\n${GIVE}` });
+    const closedAt = () => {
+      throw new Error('HTTP 502');
+    };
+    expect(run(['88', '--briefs', briefsFolder({})], { reader: { ...world, closedAt }, log: () => {} })).toBe(2);
   });
 
   // Missing arguments, an unreadable GitHub or an unreadable folder exit 2: not checked.

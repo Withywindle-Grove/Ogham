@@ -287,16 +287,36 @@ describe('your campaigns', () => {
 });
 
 describe("the GM's Campaign screen", () => {
+  // Purpose (#2374, Francis 2026-12-28): a campaign just made opens on Players with the invite form open; the same
+  // campaign opened later from Your campaigns opens on the Scene.
+  it('a campaign just made opens on the invite form; opened again, it opens on the Scene', async () => {
+    world.signInAs(world.addPerson('priya@lantern.example', 'Priya'));
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
+    await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
+    await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
+    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    expect(screen.getByLabelText("Who's it for? (optional)")).toBeTruthy();
+    expect(screen.queryByText(/Approved characters join the marching order here/)).toBeNull();
+
+    await openMenuItem(user, 'Your campaigns');
+    await user.click(await screen.findByRole('button', { name: /The Lantern Road/ }));
+    expect(await screen.findByText(/Approved characters join the marching order here/)).toBeTruthy();
+    expect(screen.queryByLabelText("Who's it for? (optional)")).toBeNull();
+    // Nor does the form wait, open, on Players.
+    await gmPlayers(user);
+    expect(await screen.findByRole('button', { name: 'Invite a player' })).toBeTruthy();
+  });
+
   it('a GM invites a player right after creating the campaign, copies the link, and can deactivate it', async () => {
     world.signInAs(world.addPerson('priya@lantern.example', 'Priya'));
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
     await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
     await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
-    await gmPlayers(user);
 
-    // Leaving the Players tab closes an open invite form (M4b re-test, 2026-10-26).
-    await user.click(await screen.findByRole('button', { name: 'Invite a player' }));
+    // The form is open from the start (#2374). Leaving the Players tab closes it (M4b re-test, 2026-10-26).
+    expect(await screen.findByText("We don't email invites yet. Copy or share the link.")).toBeTruthy();
     await openTab(user, 'Rules');
     await openTab(user, /^Players/);
     expect(screen.queryByText("We don't email invites yet. Copy or share the link.")).toBeNull();
@@ -335,9 +355,8 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
     await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
     await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
-    await gmPlayers(user);
-    await user.click(await screen.findByRole('button', { name: 'Invite a player' }));
-    await user.click(screen.getByRole('button', { name: 'Make invite link' }));
+    // The form is open from the start (#2374).
+    await user.click(await screen.findByRole('button', { name: 'Make invite link' }));
     const code = (await screen.findByText(/\/join\/[A-Z2-9]{8}$/)).textContent!.slice(-8);
     const stored = () => world.tables.invites.find((invite) => invite.code === code)!.status;
 
@@ -375,7 +394,7 @@ describe("the GM's Campaign screen", () => {
     expect(row.querySelector('.gm__row-main')!.textContent).toMatch(/^Wren, level 1Sam, joined /);
     expect(screen.queryByText(/\(active\)/)).toBeNull();
     expect(screen.queryByText(/Hollis \(waiting for approval\)/)).toBeNull();
-    expect(await screen.findByText('New character waiting: Hollis')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
   });
 
   function waitingCharacter(hpMax: number | null = 5) {
@@ -398,11 +417,13 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await gmPlayers(user);
 
-    expect(await screen.findByText('New character waiting: Hollis')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
     expect(screen.getByText('Raised by lock-keepers.')).toBeTruthy();
-    // A6: the review card reads like the player's review: who they are (with the level) first, then the rest.
+    // A6: the review card reads like the player's review: the name and the level first, then the rest. With no class and
+    // no kindred "Who they are" would only say them again, so it is not there (#2461).
+    expect(screen.getByText('Hollis, level 2')).toBeTruthy();
     expect(screen.getByText('From Sam, freeform')).toBeTruthy();
-    expect(screen.getByText('Level 2')).toBeTruthy();
+    expect(screen.queryByText('Who they are')).toBeNull();
     // HP isn't asked at approval (ruled 2026-10-24).
     expect(screen.queryByLabelText('HP max')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Approve' }));
@@ -451,7 +472,7 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await gmPlayers(user);
     await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
-    await user.selectOptions(screen.getByLabelText('Ask for level'), '1');
+    await user.click(screen.getByRole('button', { name: 'Less level' }));
     await user.click(screen.getByRole('button', { name: 'Ask for level 1' }));
     await screen.findByText(/Sent back to Sam/);
     expect(world.tables.actors.find((a) => a.name === 'Hollis')).toMatchObject({ approval: 'rejected', level: 1, hp_max: null, review_note: 'Your GM asks for level 1.' });

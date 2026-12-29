@@ -65,9 +65,12 @@ export function ReviewScreen({
   onExplain,
   onBack,
   layout = 'auto',
+  rows = false,
 }: {
   /** "phone" shows the phone version at any width (the gallery). */
   layout?: 'auto' | 'phone';
+  /** On the GM's approval card (#2461): each section a row under a thin line, its title beside its lines; the heading is only spoken. */
+  rows?: boolean;
   /**
    * The sent-back foot (clo-2, frame 22-G5): given, the action sits in a foot at the end at every width, under a rule:
    * how many parts the GM ticked ("1 part marked", none when none are), then Back (plain) and the action (accent).
@@ -92,11 +95,13 @@ export function ReviewScreen({
   );
   const marked = sections.filter((s) => s.flagged).length;
   return (
-    <section className={`review${layout === 'phone' ? ' review--phone' : ''}`} aria-label={heading}>
+    <section className={`review${layout === 'phone' ? ' review--phone' : ''}${rows ? ' review--rows' : ''}`} aria-label={heading}>
+      {!rows && (
       <div className="review__head">
         <h2 className="review__heading">{heading}</h2>
         {main && !onBack && <div className="top-action">{main}</div>}
       </div>
+      )}
       {note}
       {sections.map((s) => {
         // Sent back (clo-2, 22-G5): each card keeps its Change, the one tap that opens its step; the card is read.

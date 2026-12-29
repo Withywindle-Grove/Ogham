@@ -18,6 +18,12 @@
   line-height: var(--line-body);
 }
 
+/* The words' own left edge (#2381). */
+.marching__invite {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+
 /* A split party: the group's name, or who is elsewhere. */
 .marching__say {
   margin: 0;

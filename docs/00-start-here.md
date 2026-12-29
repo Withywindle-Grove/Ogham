@@ -32,6 +32,7 @@ Live: what is true now, kept current. History: read only, never a rule.
 | `intents/` | What Francis wants, in his words: the start of a loop; its status line says whether it is done | Live |
 | `specs/` | One spec per loop | Live until built, then the loop's record (`05` says how a feature behaves) |
 | `design/r1/`, `design/mockups/`, `design/built/` | The R1 design of record; approved mockups; pictures of built screens | Live |
+| `design/look.md`, `design/look-checklist.md` | The look on one page, the newest rule for every screen; the twelve questions for a picture | Live |
 | `design/rulings/` | One file per sitting of rulings | Live (a ruling is never rewritten) |
 | `design/notes/` | The design agent's working notes | History (the rulings and specs win) |
 | `reviews/`, `health/` | Review reports; project review reports | Live |

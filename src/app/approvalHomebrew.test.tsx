@@ -83,7 +83,7 @@ async function openCard() {
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await openTab(user, /^Players/);
-  await screen.findByText('New character waiting: Hollis');
+  await screen.findByRole('group', { name: 'New character waiting: Hollis' });
   return user;
 }
 

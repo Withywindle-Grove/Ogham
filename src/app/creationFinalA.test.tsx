@@ -220,7 +220,7 @@ describe('no middle dot in creation (A9)', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, /^Players/);
-    await screen.findByText('New character waiting: Tam');
+    await screen.findByRole('group', { name: 'New character waiting: Tam' });
     expect([...found]).toEqual([]);
   });
 });
