@@ -10,7 +10,7 @@ import type { ItemFields } from '../modules/library/itemFields.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { HandRowAct } from '../ui/HandRow.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
-import { Breakdown, ButtonRow, StackedButton, StackedGroup, WarningLine } from '../ui/parts.tsx';
+import { Breakdown, ButtonRow, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { PlaceTiles, type PlaceTile } from '../ui/PlaceTiles.tsx';
 import { ThingPopUp } from '../ui/ThingPopUp.tsx';
@@ -171,12 +171,12 @@ export function ItemPopUp({
       condition={onAlter && <StackedButton icon="anvil-impact" label="Alter condition" aria-label={`Alter condition of ${name}`} aria-haspopup="dialog" onClick={onAlter} />}
       foot={
         (onPutAway || pack?.onTake || onGive || onDrop) && (
-          <StackedGroup>
+          <>
             {onPutAway && <StackedButton icon="knapsack" label="Put away" aria-label={`Put away ${name}`} onClick={onPutAway} />}
             {pack?.onTake && <StackedButton icon="knapsack" label="Take" aria-label={`Take ${name}`} onClick={pack.onTake} />}
             {onGive && <StackedButton icon="open-palm" label="Give" aria-label={`Give ${name}`} aria-haspopup="dialog" onClick={onGive} />}
             {onDrop && <StackedButton icon="drop-weapon" label="Drop" aria-label={`Drop ${name}`} onClick={onDrop} />}
-          </StackedGroup>
+          </>
         )
       }
       onClose={onClose}
@@ -224,11 +224,11 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** The grip switch (ptb-27; 99-P18): the whole width, the side in use filled with ink. Long names stand as a list. */
+/** The grip switch (ptb-27; 99-P18): the row of choices at the whole width. */
 function WaySwitch({ choice }: { choice: WayChoice }) {
   return (
     <div className="item-popup__way">
-      <ButtonRow label={choice.label} joined options={choice.options} value={choice.value} onChange={(value) => (value === choice.value ? undefined : choice.onPick(value))} />
+      <ButtonRow label={choice.label} options={choice.options} value={choice.value} onChange={(value) => (value === choice.value ? undefined : choice.onPick(value))} />
     </div>
   );
 }
@@ -241,7 +241,7 @@ function WeaponRolls({ rolls, figure }: { rolls: readonly AttackRoll[]; figure: 
       {rolls.map((roll, n) => {
         const face = rollFace(roll);
         return (
-          <section key={n} className="item-popup__roll" aria-label={roll.line}>
+          <section key={n} className="tile-surface item-popup__roll" aria-label={roll.line}>
             <p className="item-popup__figure">
               <b>{face.figure}</b> {face.label}
             </p>

@@ -87,6 +87,9 @@ for (const size of SIZES) {
           return Math.abs((line.top + line.bottom) / 2 - mid(card.querySelector('button[aria-label="Close"]')!));
         });
         expect(level).toBeLessThanOrEqual(4);
+        // Each card is a raised tile with no box of its own (std-16, #2325).
+        const boxes = await sheet.locator('.hooks-sheet__card').evaluateAll((els) => els.map((el) => { const s = getComputedStyle(el); return s.borderTopWidth === '0px' && s.boxShadow !== 'none'; }));
+        expect(boxes).toEqual([true, true, true, true]);
         await drawn(page, '97-G41', size.width, scheme);
 
         await tap(page, 'The Drowned Harbour');
@@ -123,11 +126,12 @@ for (const size of SIZES) {
         await tap(page, /^Saltwick, /);
         await tap(page, /^17: /);
         const who = page.getByRole('dialog', { name: 'Who hears it?' });
-        await expect(who.locator('.dialog__title')).toHaveText('Who hears it?');
+        // No title of its own (Francis, 2026-12-28).
+        await expect(who.locator('.dialog__title')).toHaveCount(0);
         const people = who.getByRole('radio');
         await expect(people.first()).toHaveAttribute('aria-checked', 'true');
-        const accent = await colourOf(page, '--accent');
-        expect(await people.first().evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(accent);
+        const edge = await colourOf(page, '--selected-edge');
+        expect(await people.first().evaluate((el) => { const s = getComputedStyle(el); return [s.borderTopColor, s.boxShadow]; })).toEqual([edge, 'none']);
         const widths = await people.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
         if (!phone) expect(widths[0]! / widths[1]!).toBeGreaterThan(1.9);
         await expect(who.locator('.button-primary')).toHaveCount(1);

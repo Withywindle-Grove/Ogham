@@ -6,7 +6,6 @@ import { timeWords } from '../modules/expedition/moveOn.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
 import { Icon } from './icons.tsx';
 import { TIME_ROW_MAX, TimeRow, type TimeChosen, type TimeUnit } from './TimeRow.tsx';
-import './AdvanceTimeSheet.css';
 
 export type AdvanceUnit = 'turn' | 'hour' | 'day';
 
@@ -83,10 +82,12 @@ export function AdvanceTimeSheet({
             {said}
           </p>
         )}
-        <button type="button" className="button-primary advance-time__go" onClick={() => void go()}>
-          <Icon name="hourglass" size={24} />
-          {`${amount < 0 ? 'Roll back' : 'Advance'} ${timeWords(Math.abs(amount), time.unit)}`}
-        </button>
+        <div className="dialog__actions">
+          <button type="button" className="button-primary advance-time__go" onClick={() => void go()}>
+            <Icon name="hourglass" size={24} />
+            {`${amount < 0 ? 'Roll back' : 'Advance'} ${timeWords(Math.abs(amount), time.unit)}`}
+          </button>
+        </div>
       </Dialog>
     </SheetScope.Provider>
   );

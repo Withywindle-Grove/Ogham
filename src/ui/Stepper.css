@@ -1,0 +1,155 @@
+/* − and + (Stepper.tsx; page 105, 105-4 and 105-4P; std-9, prt-3, prt-8): one pill, the number between the two, or the
+   two joined where the number stands apart (hit points). The lines between the parts are the pill's own ground, seen
+   through the 1 px gaps, as in the row of choices. Tokens only. */
+.stepper {
+  display: inline-flex;
+  flex: none;
+  gap: var(--line-hair);
+  overflow: hidden;
+  box-sizing: border-box;
+  /* As wide as its parts: a grid or a column that stretches what it holds would pull the number's box to its own width. */
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  border: var(--line-hair) solid var(--pill-line);
+  border-radius: var(--radius-pill);
+  background: var(--pill-line);
+  color: var(--ink);
+  vertical-align: middle;
+}
+
+/* 56 by 48, whatever stands between them; an icon, or a step of its own size in words ("+5"). */
+.stepper__step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap-hp);
+  min-block-size: var(--tap-step);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--button-fill);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-20);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stepper__step:active {
+  background: var(--button-press);
+}
+
+.stepper__value {
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+  box-sizing: border-box;
+  min-inline-size: 72px;
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: var(--popup);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-24);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+
+/* The pill cuts its corners: the parts at its ends are round too, and a focus mark stands inside its part. */
+.stepper > :first-child {
+  border-end-start-radius: var(--radius-pill);
+  border-start-start-radius: var(--radius-pill);
+}
+
+.stepper > :last-child {
+  border-end-end-radius: var(--radius-pill);
+  border-start-end-radius: var(--radius-pill);
+}
+
+.stepper > :focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
+/* Hit points and the damage pad: 56 px high. */
+.stepper--tall > .stepper__step {
+  min-block-size: var(--tap-hp);
+}
+
+/* A figure ("2-in-6", "5+"): one width for every figure of a list, so the buttons line up; never broken. */
+.stepper--figure > .stepper__value {
+  min-inline-size: 104px;
+  font-size: var(--text-20);
+  white-space: nowrap;
+}
+
+/* The changed stepper (#1844; 99-P28): the figure before, small and struck through, then the new one in the accent. */
+.stepper__value:has(> .stepper__was) {
+  display: block;
+  align-content: center;
+}
+
+.stepper__was {
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-text);
+}
+
+.stepper__now {
+  color: var(--accent);
+}
+
+/* Nothing picked yet: a round + alone, a button of its own. */
+.stepper--alone {
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+
+.stepper--alone > .stepper__step {
+  box-sizing: border-box;
+  inline-size: var(--tap-step);
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-button);
+}
+
+.stepper--alone > :focus-visible {
+  outline-offset: 2px;
+}
+
+/* The number that is typed: the box gives way in a narrow place, − and + never do. */
+.typed-stepper__input {
+  flex: 1 1 88px;
+  inline-size: 88px;
+  min-inline-size: var(--tap-step);
+  padding-inline: 0;
+}
+
+.typed-stepper__input--wide {
+  flex-basis: 104px;
+  inline-size: 104px;
+}
+
+/* The average stepper, untouched (final drafts A5): the average in the lighter weight, muted; the line under it says so. */
+.typed-stepper__input--average {
+  color: var(--muted);
+  font-weight: var(--weight-book-text);
+}
+
+.typed-stepper__input::placeholder {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+@media (max-width: 599px) {
+  .stepper--figure > .stepper__value {
+    min-inline-size: 88px;
+  }
+}

@@ -1,8 +1,8 @@
 // The pictures of a .zip that did not go in (ticket #2015; page 103, frames 103-1A, 103-2 and 103-P1, approved
 // 2026-12-23), in a real browser on the layout page. Invented pack only. What it checks, in plain words:
 //   * the Rules library's sheet lists each picture with its reason; its foot holds "Add from a file" and the accent "Try
-//     again", 44 px high, one width, 8 px apart, at the sheet's end; nothing scrolls sideways, axe finds no fault;
-//   * after an Update the foot carries Undo too, and on a phone the pair goes under it, inside the sheet;
+//     again", 56 px high, one width, 8 px apart, at the sheet's end; nothing scrolls sideways, axe finds no fault;
+//   * after an Update the foot carries Undo too, and on a phone the three are a list, inside the sheet (#2321);
 //   * while they are sent, the lost rows say so;
 //   * New campaign: the row under the pack, and "See them" opens the same sheet, whose last picture takes the row away;
 //   * in light and dark, on a phone and a tablet. Saves `test-results/layout-screens/pictures-not-in-*.png`.
@@ -54,14 +54,18 @@ async function openLibrary(page: Page) {
 /** Every picture gets through from now on; or, held, none is answered. */
 const setLost = (page: Page, ids: string) => page.evaluate((now) => ((window as unknown as { harnessLost: string }).harnessLost = now), ids);
 
-/** The foot's two buttons: a finger's height, one width, 8 px apart, at the sheet's end and inside it. */
-async function footHolds(sheet: Locator) {
+/** The foot's two buttons: a finger's height, one width, 8 px apart, at the sheet's end and inside it;
+ * one under the other where the foot is a list. */
+async function footHolds(sheet: Locator, list = false) {
   const [add, again, card] = await Promise.all([sheet.getByRole('button', { name: 'Add from a file' }).boundingBox(), sheet.getByRole('button', { name: 'Try again' }).boundingBox(), sheet.boundingBox()]);
-  expect(add!.height).toBeGreaterThanOrEqual(44);
+  expect(add!.height).toBeGreaterThanOrEqual(56);
   expect(again!.height).toBeCloseTo(add!.height, 0);
   expect(again!.width).toBeCloseTo(add!.width, 0);
-  expect(again!.y).toBeCloseTo(add!.y, 0);
-  expect(again!.x - (add!.x + add!.width)).toBeCloseTo(8, 0);
+  if (list) expect(again!.y - (add!.y + add!.height)).toBeCloseTo(8, 0);
+  else {
+    expect(again!.y).toBeCloseTo(add!.y, 0);
+    expect(again!.x - (add!.x + add!.width)).toBeCloseTo(8, 0);
+  }
   const end = card!.x + card!.width - (again!.x + again!.width);
   expect(end).toBeGreaterThan(0);
   expect(end).toBeLessThanOrEqual(32);
@@ -115,7 +119,7 @@ for (const size of [
       });
 
       // Purpose (fxl-12, ⚑ C-3): after an Update the foot carries Undo as well, with a long map name in the list: the three
-      // buttons stand inside the sheet at every width, the pair under Undo where they don't fit beside it.
+      // buttons stand inside the sheet at every width, thirds of a row, or a list where they don't fit (prt-6, #2321).
       test('after an Update: Undo and the two buttons inside the sheet', async ({ page }) => {
         await openLibrary(page);
         await setLost(page, '');
@@ -128,7 +132,7 @@ for (const size of [
         await page.locator('.library__preview .button-primary').click();
         const sheet = page.getByRole('dialog', { name: 'Updated: Heron Isle' });
         await expect(sheet.getByText(`${LONG}: map`)).toBeVisible();
-        await footHolds(sheet);
+        await footHolds(sheet, size.width < 700);
         const [undo, card] = await Promise.all([sheet.getByRole('button', { name: 'Undo' }).boundingBox(), sheet.boundingBox()]);
         expect(undo!.height).toBeGreaterThanOrEqual(44);
         expect(undo!.x).toBeGreaterThan(card!.x);

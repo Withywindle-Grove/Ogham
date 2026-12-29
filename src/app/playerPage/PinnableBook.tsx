@@ -10,9 +10,7 @@ export function PinnableBook({ label, pages, at, star, onClose }: { label: 'Skil
   const twoPages = useCreationSplit();
   if (pages.length === 0) {
     return (
-      <Dialog label={label} untitled onClose={onClose}>
-        <p>No {label.toLowerCase()}.</p>
-      </Dialog>
+      <Dialog label={label} firstRow={<p>No {label.toLowerCase()}.</p>} onClose={onClose} />
     );
   }
   const sections = pages.map((page) => ({

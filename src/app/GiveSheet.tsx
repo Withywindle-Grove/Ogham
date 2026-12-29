@@ -11,7 +11,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
-import { aboveStackedFoot, ActionBar, TypedStepper } from '../ui/parts.tsx';
+import { aboveTheFoot, TypedStepper } from '../ui/parts.tsx';
 import { PersonRow, PersonRows } from '../ui/PersonRows.tsx';
 import { rememberPlace, rememberedPlace } from './lastPlace.ts';
 import { circleInitials } from './partyCircles.ts';
@@ -118,7 +118,7 @@ export function GiveSheet({
 
   const title = titleOf(qty ?? of);
   const counted = (
-    <div className="dialog__title dialog__title--large give-sheet__title">
+    <div className="dialog__title give-sheet__title">
       Give
       <TypedStepper id={`${id}-count`} label="How many" value={typed ?? String(of)} onChange={setTyped} onStep={step} wide={of > 999} />
       <span className="give-sheet__thing">{besideCount(title)}</span>
@@ -126,7 +126,7 @@ export function GiveSheet({
   );
 
   return (
-    <Dialog label={title} largeTitle firstRow={of > 1 ? counted : undefined} onClose={onClose}>
+    <Dialog label={title} firstRow={of > 1 ? counted : undefined} onClose={onClose}>
       {words && <p className="hoard-sheet__words">{words}</p>}
       {order.length === 0 && !stashFirst && !onSomeoneElse ? (
         // #1133 C-65 (Francis, 2026-12-19): the fact alone; Send to party stash says the rest.
@@ -138,6 +138,7 @@ export function GiveSheet({
             <PersonRow
               key={p.actorId}
               name={p.name}
+              line={p.kind === 'hireling' ? 'Hireling' : undefined}
               dashed={rankOf(p) > 0}
               mark={
                 p.kind === 'animal' && !p.portraitAssetId ? (
@@ -158,11 +159,11 @@ export function GiveSheet({
       {picked === OTHER && onSomeoneElse && (
         <label className="field" htmlFor={`${id}-other`}>
           <span className="label">Who or what gets it</span>
-          <input id={`${id}-other`} className="field__input" maxLength={100} value={otherName} onChange={(event) => setOtherName(event.target.value)} onFocus={(event) => aboveStackedFoot(event.currentTarget)} />
+          <input id={`${id}-other`} className="field__input" maxLength={100} value={otherName} onChange={(event) => setOtherName(event.target.value)} onFocus={(event) => aboveTheFoot(event.currentTarget)} />
         </label>
       )}
       {blocked.sheet}
-      <ActionBar pair>
+      <div className="dialog__actions">
         {onStash && (
           <button type="button" className="button-secondary" aria-busy={busy} onClick={(event) => withCount(event.currentTarget, onStash)}>
             <Icon name="locked-chest" size={24} />
@@ -173,7 +174,7 @@ export function GiveSheet({
           <Icon name="open-palm" size={24} />
           Give
         </button>
-      </ActionBar>
+      </div>
     </Dialog>
   );
 }

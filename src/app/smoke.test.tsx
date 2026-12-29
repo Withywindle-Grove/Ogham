@@ -5913,8 +5913,8 @@ describe('the Pack tab (M4 step 4)', () => {
     // Its card (92-2, MG-3) opens the GM's sheet (85-D2): the homebrew box is there, beside Approve.
     await gmUser.click(await screen.findByRole('button', { name: /^Made: Mossy idol/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Mossy idol' }));
-    // Its name in the book's heading, as the item sheet's (85-D2; review of PR 1060, finding 4).
-    expect(sheet.getByRole('heading', { name: 'Mossy idol' }).classList.contains('book-heading')).toBe(true);
+    // Its name in the pop-up's one title, as the item sheet's (std-5; review of PR 1060, finding 4).
+    expect(sheet.getByRole('heading', { name: 'Mossy idol' }).className).toBe('dialog__title');
     // The day it was made (the test world's own day), then where it waits.
     expect(sheet.getByText(/^Made by Wren, [^.]+\. Waiting in Notices\.$/)).toBeTruthy();
     await gmUser.click(sheet.getByRole('checkbox', { name: 'Also add to the campaign homebrew' }));

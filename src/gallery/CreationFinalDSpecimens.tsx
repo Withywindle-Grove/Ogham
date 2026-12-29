@@ -58,11 +58,11 @@ export function CreationFinalDSpecimens({ Specimen }: { Specimen: SpecimenPart }
         <Dialog label="Start over?" onClose={none} preview>
           <p className="reading">Everything you chose for Oswin Adderbald goes, and creation begins again at step 1. Nothing has been sent to your GM yet.</p>
           <div className="dialog__actions">
-            <button type="button" className="button-primary">
-              Start over
-            </button>
             <button type="button" className="button-secondary">
               Keep going
+            </button>
+            <button type="button" className="button-secondary">
+              Start over
             </button>
           </div>
         </Dialog>
@@ -77,11 +77,11 @@ export function CreationFinalDSpecimens({ Specimen }: { Specimen: SpecimenPart }
           </p>
           <p className="reading">The connection dropped while sending. Everything you chose is still here. Try again when you’re back online, or save and leave and send later from your sheet.</p>
           <div className="dialog__actions">
-            <button type="button" className="button-primary">
-              Try again
-            </button>
             <button type="button" className="button-secondary">
               Save and leave
+            </button>
+            <button type="button" className="button-primary">
+              Try again
             </button>
           </div>
         </Dialog>
@@ -91,11 +91,11 @@ export function CreationFinalDSpecimens({ Specimen }: { Specimen: SpecimenPart }
           <p className="reading">You left a character on this device on Thursday: Scores, Stone kin, Reed Witch.</p>
           <p className="auth__meta">Kept on this device only.</p>
           <div className="dialog__actions">
-            <button type="button" className="button-primary">
-              Continue
-            </button>
             <button type="button" className="button-secondary">
               Start again
+            </button>
+            <button type="button" className="button-primary">
+              Continue
             </button>
           </div>
         </Dialog>

@@ -1,0 +1,20 @@
+/* The section heading (SectionHeading.tsx; page 105, frame 105-5). Tokens only. It is an element beside what it heads,
+   not alone in a wrapper: the first thing in its parent has no space above it. */
+.section-heading {
+  margin: var(--space-5) 0 var(--space-2);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.section-heading:first-child {
+  margin-block-start: 0;
+}
+
+/* A pop-up sets its children `--gap` apart: the space round the heading is the same 24 and 8 px, that gap counted in. */
+.dialog > .section-heading:not(:first-child) {
+  margin-block: calc(var(--space-5) - var(--gap)) calc(var(--space-2) - var(--gap));
+}

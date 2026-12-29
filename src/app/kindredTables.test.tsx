@@ -139,11 +139,11 @@ describe('the Name field’s roll (cs-1)', () => {
     // The only box is the typed roll (any table with a die, #571 round 3); the row is still the tap.
     expect(within(sheet).getAllByRole('textbox').map((box) => box.id)).toEqual([within(sheet).getByLabelText('What you rolled').id]);
     // In the book's style (cs-7, dec-10 D; 19-D2): the part's title bar, a head row naming the die, the rows one banded
-    // block; the parts are the two-sided switch, its chosen side marked without a tick (ds-1d).
+    // block; the parts are the row of choices (#2322), its chosen part pressed.
     const head = sheet.querySelector('.book-tap-head')!;
     expect(head.querySelector('.book-tap-head__bar')?.textContent).toBe(within(sheet).getByRole('group', { name: 'Parts of the name' }).querySelector('[aria-pressed="true"]')?.textContent);
     expect(head.querySelector('.book-tap-head__row')?.textContent).toBe('d6Name');
-    expect(sheet.querySelector('.button-row--switch')).not.toBeNull();
+    expect(within(sheet).getByRole('group', { name: 'Parts of the name' }).className).toBe('button-row');
     await user.click(within(sheet).getByRole('radio', { name: /^1 Bramble/ }));
     await user.click(within(sheet).getByRole('radio', { name: /^2 Mudfoot/ }));
     // Marked only: the typed name stays until Use this name.

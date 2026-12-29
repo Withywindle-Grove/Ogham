@@ -166,7 +166,7 @@ import { loadTravelMorning } from './travelView.ts';
 import { ordinal, watchesOf } from '../modules/expedition/camp.ts';
 import type { NightAsked } from '../modules/expedition/nightCheck.ts';
 import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
-import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
+import { ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { Icon as UiIcon } from '../ui/icons.tsx';
 import { StartExpedition, type StartPick } from './StartExpedition.tsx';
 import { PLACE_GONE } from '../modules/expedition/placeMove.ts';
@@ -2378,7 +2378,8 @@ export function SceneTime({
       }}
     />
   );
-  // Make camp's sheet (S2, T6b): only where the setting has two ways to camp (its quick-camp rule). No title (#1745).
+  // Make camp's sheet (S2, T6b): only where the setting has two ways to camp (its quick-camp rule). No title (#1745). The
+  // main one is last (Claude's order, 28 Dec 2026, #2321).
   const campDialog = asking === 'camp' && campRule?.quick && (
     <SheetScope.Provider value>
       <Dialog
@@ -2388,20 +2389,20 @@ export function SceneTime({
         firstRow={
           <StackedGroup>
             <StackedButton
+              icon="sleeping-bag"
+              label="Quick camp"
+              onClick={() => {
+                setAsking(null);
+                void makeCamp(true);
+              }}
+            />
+            <StackedButton
               icon="camping-tent"
               label="Make camp"
               variant="primary"
               onClick={() => {
                 setAsking(null);
                 void makeCamp(false);
-              }}
-            />
-            <StackedButton
-              icon="sleeping-bag"
-              label="Quick camp"
-              onClick={() => {
-                setAsking(null);
-                void makeCamp(true);
               }}
             />
           </StackedGroup>
@@ -3556,7 +3557,7 @@ function ToDayDialog({ today, onClose, onConfirm }: { today: number; onClose: ()
           {problem}
         </p>
       )}
-      <ActionBar>
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"
@@ -3568,7 +3569,7 @@ function ToDayDialog({ today, onClose, onConfirm }: { today: number; onClose: ()
         >
           {wholeOf(day) ? `Go to day ${wholeOf(day)}` : 'Go to day'}
         </button>
-      </ActionBar>
+      </div>
     </Dialog>
   );
 }

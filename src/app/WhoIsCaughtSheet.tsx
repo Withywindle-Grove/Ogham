@@ -182,7 +182,7 @@ export function WhoIsCaughtSheet({ db, user, campaignId, group, trap, at, words,
           </RemoveChip>
         );
       })}
-      <button type="button" className="who-is-caught__add" aria-label={`Add an effect to ${p.name}`} onClick={() => setAdding(p)}>
+      <button type="button" className="chip who-is-caught__add" aria-label={`Add an effect to ${p.name}`} onClick={() => setAdding(p)}>
         + Effect
       </button>
     </>
@@ -191,7 +191,7 @@ export function WhoIsCaughtSheet({ db, user, campaignId, group, trap, at, words,
   return (
     <SheetScope.Provider value>
       <BookFacesScope.Provider value>
-        <Dialog wide largeTitle label="Who is caught?" titleIcon={<TrapMark kind={trap.kind} size={28} />} onClose={onClose}>
+        <Dialog wide label="Who is caught?" titleIcon={<TrapMark kind={trap.kind} size={28} />} onClose={onClose}>
           <div className="who-is-caught">
             {words}
             {read === null ? (
@@ -213,7 +213,7 @@ export function WhoIsCaughtSheet({ db, user, campaignId, group, trap, at, words,
                     under={underOf}
                   />
                 )}
-                <div className="dialog__actions who-is-caught__foot">
+                <div className="dialog__actions">
                   <button type="button" className="button-primary" onClick={() => void apply()}>
                     {saving ? 'Saving…' : <FitWords words={applyWords(names)} shorter={applyCountWords(names)} />}
                   </button>

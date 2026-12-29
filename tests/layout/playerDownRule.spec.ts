@@ -3,7 +3,7 @@
 // What it checks, in plain words:
 //   1. The Down ring leads the rings, 84 px, and its tap opens the setting's rule with its source; the title is the
 //      book's red; a player has no Dies.
-//   2. The GM has Dies at the foot's right, at least 44 px high; after it the toast has Undo, and the rule no Dies.
+//   2. The GM has Dies alone in the foot, as wide as it, 56 px high (#2321); after it the toast has Undo, and the rule no Dies.
 //   3. A long rule scrolls inside its pop-up; with no words the pop-up says only the mark; larger text keeps inside.
 //   Each is saved as a picture; no sideways scroll, targets of 44 px, nothing cut, axe clean.
 import { expect, type Page } from '@playwright/test';
@@ -79,8 +79,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await ring(page).click();
         const dies = rule(page).getByRole('button', { name: 'Dies' });
         const [button, card] = [(await dies.boundingBox())!, (await rule(page).boundingBox())!];
-        expect(button.height).toBeGreaterThanOrEqual(44);
-        expect(button.x).toBeGreaterThan(card.x + card.width / 2);
+        expect(button.height).toBeGreaterThanOrEqual(55.5);
+        expect(button.width, 'as wide as the foot').toBeGreaterThan(card.width * 0.85);
         await save(page, `99-G2-down-rule-gm-${at}`);
         await clean(page);
         await dies.click();

@@ -53,9 +53,7 @@ type EditBookProps = { db: Db; user: CurrentUser; onClose: () => void };
 export function EditBook({ editing, status, ...props }: EditBookProps & { editing: SheetEditing | null; status: ReactNode }) {
   if (editing) return <Book {...props} {...editing} />;
   return (
-    <Dialog label="Edit" untitled onClose={props.onClose}>
-      {status}
-    </Dialog>
+    <Dialog label="Edit" firstRow={status} onClose={props.onClose} />
   );
 }
 

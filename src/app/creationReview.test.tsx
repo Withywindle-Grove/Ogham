@@ -689,9 +689,9 @@ describe('the creation review (cr-18)', () => {
       ['Keep going', false],
       ['Start over', false],
     ]);
-    // la-4 (79-4 G2; #1121): the pair is one button group inside the foot's own box, in the same order.
-    const group = sheet.getByRole('button', { name: 'Keep going' }).closest('.dialog__actions > .button-group');
-    expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['Keep going', 'Start over']);
+    // std-6 (#2321): the pair are the foot's own two parts, in the same order.
+    const foot = sheet.getByRole('button', { name: 'Keep going' }).closest('.dialog__actions');
+    expect([...(foot?.children ?? [])].map((b) => b.textContent)).toEqual(['Keep going', 'Start over']);
     // #1133 R3-10: Start over draws the turned-back arrow; Keep going has no icon that fits.
     expect(sheet.getByRole('button', { name: 'Start over' }).querySelector('svg.icon')).not.toBeNull();
     expect(sheet.getByRole('button', { name: 'Keep going' }).querySelector('svg.icon')).toBeNull();

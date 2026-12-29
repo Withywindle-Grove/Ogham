@@ -63,7 +63,7 @@ for (const width of [1180, 375] as const) {
         await shot(page, `ten-${width}-${scheme}`);
         const inView = async () => {
           const card = (await sheet.boundingBox())!;
-          const foot = (await sheet.locator('.who-slipped__foot button').boundingBox())!;
+          const foot = (await sheet.locator('.dialog__actions button').boundingBox())!;
           const title = (await sheet.getByRole('heading').first().boundingBox())!;
           expect(foot.y + foot.height).toBeLessThanOrEqual(card.y + card.height);
           expect(title.y).toBeGreaterThanOrEqual(card.y);
@@ -71,7 +71,7 @@ for (const width of [1180, 375] as const) {
         await inView();
         // The sheet itself never slides sideways (the page's own check does not look inside it).
         expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
-        expect(await sheet.locator('.who-slipped__foot svg').evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(19.5);
+        expect(await sheet.locator('.dialog__actions svg').evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(19.5);
         // A word that fits the tile is never broken in two.
         const word = await sheet.locator('.picked-people__name', { hasText: 'Bartholomew' }).evaluate((el) => {
           const range = document.createRange();
@@ -99,7 +99,7 @@ for (const width of [1180, 375] as const) {
         await shot(page, `ten-end-${width}-${scheme}`);
         await inView();
         // The condition's length needs a roll: the sheet asks for it, headed by the condition and the people.
-        await sheet.locator('.who-slipped__foot button').click();
+        await sheet.locator('.dialog__actions button').click();
         const ask = page.getByRole('dialog', { name: /^Numbed on Ash/ });
         await expect(ask.getByRole('button', { name: 'Add Numbed' })).toBeVisible();
         await shot(page, `length-${width}-${scheme}`);

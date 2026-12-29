@@ -139,9 +139,11 @@ export function WhichSeason({
           </Chip>
         ))}
       </div>
-      <button type="button" className="button-secondary button-secondary--small" onClick={onNotNow}>
-        Not now
-      </button>
+      <div className="dialog__actions">
+        <button type="button" className="button-secondary button-secondary--small" onClick={onNotNow}>
+          Not now
+        </button>
+      </div>
     </Dialog>
   );
 }
@@ -327,7 +329,7 @@ export function SetDateSheet({
               {problem}
             </p>
           )}
-          <div className="top-sheet__foot">
+          <div className="dialog__actions">
             <StackedButton icon="calendar" label="Set the date" variant="primary" onClick={() => void save()} />
           </div>
         </div>
