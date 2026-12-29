@@ -203,7 +203,7 @@
   --radius-sheet: 20px;
   --radius-pill: 999px;
   --divider: var(--line-strong) double var(--rule);
-  --row-rule: var(--line-hair) dotted var(--rule);
+  --row-rule: var(--line-hair) solid var(--rule);
 
   /* Fonts */
   /* The app's own faces, by name, so a scope in the book's type can take one back (the Pack tab's list, 85-A1). */
@@ -364,11 +364,12 @@
   /* the glow round Load's alert past the limit (#1885; 100-P25) */
   --alert-glow: 0 0 14px color-mix(in srgb, var(--danger) 55%, transparent);
   --tile-glow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
-  --tile-ring: 0 0 0 3px var(--page), 0 0 0 5px var(--ink);
   --tile-height: calc(120px * var(--text-scale, 1));
   --tile-height-phone: calc(92px * var(--text-scale, 1));
   --map-tile-height: calc(256px * var(--text-scale, 1)); /* the players' map in two columns (97-P1; #1952) */
   --map-tile-height-phone: calc(180px * var(--text-scale, 1)); /* a map tile on a phone (97-H2, 97-Q2) */
+  --weather-circle: calc(96px * var(--text-scale, 1)); /* the weather's icon in its circle, as wide as the light's ring (std-32) */
+  --weather-circle-phone: calc(72px * var(--text-scale, 1));
   --tile-icon: calc(56px * var(--text-scale, 1));
   --tile-icon-phone: calc(40px * var(--text-scale, 1));
   /* the Magic tab's row of a portrait and its tiles (#2141; 104-A1, 104-Q1) */
@@ -392,7 +393,8 @@
     --sheet: #1e1a16;
     --ink: #f1eadc;
     --muted: #b5aa96;
-    --rule: #3a342b; /* passive dividers only */
+    --rule: #474036; /* passive dividers only */
+    --chosen-face: #3a342b; /* the chosen one's raised face on a track */
     --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
     --pill-line: #958a78; /* a joined pill's edge and lines, stronger than the control edge: 3:1 on the button fill (prt-8) */
     --outline: #e4dccb; /* focus ring */
@@ -421,7 +423,7 @@
        accent (the accent is 4.17:1 there, under 4.5 for 16 px words) */
     --track: var(--popup);
     --track-edge: var(--rule);
-    --track-chosen: var(--rule);
+    --track-chosen: var(--chosen-face);
     --track-chosen-text: var(--accent-4);
     --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
     --book-subhead: var(--muted);
@@ -526,7 +528,8 @@
   --sheet: #1e1a16;
   --ink: #f1eadc;
   --muted: #b5aa96;
-  --rule: #3a342b; /* passive dividers only */
+  --rule: #474036; /* passive dividers only */
+  --chosen-face: #3a342b; /* the chosen one's raised face on a track */
   --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
   --pill-line: #958a78; /* a joined pill's edge and lines, stronger than the control edge: 3:1 on the button fill (prt-8) */
   --outline: #e4dccb; /* focus ring */
@@ -555,7 +558,7 @@
      accent (the accent is 4.17:1 there, under 4.5 for 16 px words) */
   --track: var(--popup);
   --track-edge: var(--rule);
-  --track-chosen: var(--rule);
+  --track-chosen: var(--chosen-face);
   --track-chosen-text: var(--accent-4);
   --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
   --book-subhead: var(--muted);

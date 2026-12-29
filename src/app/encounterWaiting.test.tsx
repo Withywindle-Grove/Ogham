@@ -770,12 +770,12 @@ describe('the Encounter waiting card (fl-2)', () => {
     expect(screen.getByRole('button', { name: 'Resolve encounter' }).className).toContain('button-primary');
   });
 
-  // Purpose (97-G13): before a run the table line and Change stand above one row of Start encounter (the accent, its horn
-  // beside the word) and Done (secondary).
-  it('before a run puts Start encounter and Done on one row under the table line, Start encounter the accent', () => {
+  // Purpose (97-G13; #2452): before a run the table line and Change stand above one row of Done (secondary) and Start
+  // encounter (the accent, its horn beside the word), the main button at the right.
+  it('before a run puts Done and Start encounter on one row under the table line, Start encounter the accent at the right', () => {
     tableCards([picked('a')], run(null));
     const start = screen.getByRole('button', { name: 'Start encounter' });
-    expect(rowOf()).toEqual(['Start encounter', 'Done']);
+    expect(rowOf()).toEqual(['Done', 'Start encounter']);
     expect(start.className).toContain('button-primary');
     expect(screen.getByRole('button', { name: 'Done' }).className).toContain('button-secondary');
     expect(before(screen.getByText('Encounters in the harbour, 15–16.'), start)).toBe(true);
@@ -843,7 +843,7 @@ describe('the Encounter waiting card (fl-2)', () => {
     expect(screen.queryByRole('button', { name: /Message|Reveal/ })).toBeNull();
     cleanup();
     cards([], { accent: true, met: [met], ...run(null) });
-    expect(rowOf()).toEqual(['Start encounter', 'Done']);
+    expect(rowOf()).toEqual(['Done', 'Start encounter']);
     expect(screen.getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
     expect(screen.getByRole('button', { name: 'Done' }).className).toContain('button-secondary');
   });

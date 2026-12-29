@@ -237,6 +237,11 @@
   border-radius: var(--radius-card);
 }
 
+.travel__lost-card--due {
+  border: 0;
+  background: var(--tile-fill);
+}
+
 .travel__lost-line,
 .travel__rolled {
   margin: 0;

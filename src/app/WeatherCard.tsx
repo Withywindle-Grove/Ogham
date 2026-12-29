@@ -28,17 +28,24 @@ import {
   loadWeather,
   loadWeatherDie,
   loadWeatherPeople,
+  weatherIconOf,
   weatherRolledByOf,
   weatherTagLines,
   weatherTagParts,
   type WeatherRoll,
   type WeatherRolledBy,
 } from '../modules/expedition/weatherPlay.ts';
+import { ROLL_FOR_WEATHER } from '../modules/expedition/sceneTop.ts';
+import { withStop } from '../modules/expedition/weatherSheet.ts';
+import { diceAverage, diceRange } from '../modules/characters/creationRules.ts';
 import { firstWay, loadGroupSkies, type GroupWays } from '../modules/expedition/exploration.ts';
 import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
-import { DieGlyph, RollRow, dieOf } from '../ui/dice.tsx';
-import { Icon } from '../ui/icons.tsx';
-import { StackedButton, StepSymbol } from '../ui/parts.tsx';
+import { DieGlyph, dieOf } from '../ui/dice.tsx';
+import { Icon, WeatherSymbol } from '../ui/icons.tsx';
+import { useAverageField } from '../ui/creation.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
+import { TypedStepper } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { useGmSettings } from './gmSettings.tsx';
@@ -47,6 +54,7 @@ import { settledChoices } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
+import '../ui/RaisedTile.css';
 import './WeatherCard.css';
 
 export type WeatherView =
@@ -223,81 +231,104 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
   return { enter, correct };
 }
 
-/** The roll a player types: what the dice showed (a number, or "3/7" for a die read in two parts). */
+/** The dice as the card, the tile and the sheets say them: "1d6", "2d6". Null when the table names none. */
+const saidDice = (die: string | null) => (die ? die.trim().replace(/^d/i, '1d') : null);
+
+/** The dice to roll, as their picture and in words ("2d6"); with none named, the general dice. */
+export function WeatherDice({ die, size }: { die: string | null; size: number }) {
+  const drawn = die ? dieOf(die) : null;
+  return (
+    <span className="weather-dice">
+      {drawn ? <DieGlyph die={drawn} size={size} /> : <Icon name="rolling-dices" size={size === TITLE_DIE ? 24 : 20} />}
+      {die && <span className="weather-dice__said">{saidDice(die)}</span>}
+    </span>
+  );
+}
+
+/** The dice's size in the title of the roll, a step over its words. */
+const TITLE_DIE = 32;
+
+/** What every place that asks for the weather's roll says first (#2452): the dice, then "Roll for weather". */
+export const WeatherRollTitle = ({ die }: { die: string | null }) => (
+  <span className="weather-roll-title">
+    <WeatherDice die={die} size={TITLE_DIE} />
+    {ROLL_FOR_WEATHER}
+  </span>
+);
+
+/**
+ * The roll a player types (#2452; Francis, 29 Dec 2026): one look on the Scene's card, in Urgent, in Notices and in the
+ * Weather sheet, under `WeatherRollTitle`. The field starts at the dice's average, with − and + inside what the dice can
+ * show; with no dice named, or two dice read apart ("3/7"), it is an empty box.
+ */
 export function RollForm({
-  label,
-  die = null,
+  die,
   onEnter,
-  stacked = false,
-  inNotice = false,
-  inUrgent = false,
-  typed: heldTyped,
+  plain = false,
+  typed,
   onTyped,
 }: {
-  label: string;
-  die?: string | null;
+  die: string | null;
   onEnter: (roll: string) => Promise<boolean>;
-  stacked?: boolean;
-  /** The typed roll, when held above (the notices box keeps it while a turned tablet moves the box, row C1). */
+  /** In the player's Urgent pop-up (92-11): no accent inside the pop-up. */
+  plain?: boolean;
+  /** The typed roll, when held above (the notices box keeps it while a turned tablet moves the box, row C1); '' for none. */
   typed?: string | undefined;
   onTyped?: ((typed: string) => void) | undefined;
-  /** In the notices sheet (row C1): the notice's line says what to roll, so the box keeps the words as its name alone, and Enter roll is the sheet's one accent. */
-  inNotice?: boolean;
-  /**
-   * In the player's Urgent pop-up (92-11, 92-P4; review of c6ad5cef, P1): the box, then Enter roll as one plain button
-   * with the dice, the card's whole width. No accent inside the pop-up.
-   */
-  inUrgent?: boolean;
 }) {
   const id = useId();
-  const [ownTyped, setOwnTyped] = useState('');
-  const typed = heldTyped ?? ownTyped;
-  const setTyped = onTyped ?? setOwnTyped;
+  const blocked = useBlockedSheet();
+  const average = die ? diceAverage(die) : null;
+  const range = die ? diceRange(die) : null;
+  const field = useAverageField({ average: average ?? 0, text: typed || (average === null ? '' : String(average)), touched: !!typed });
   const [problem, setProblem] = useState<string | null>(null);
+  const label = rollWords(saidDice(die));
+  const change = (text: string) => {
+    field.onChange(text);
+    onTyped?.(text);
+  };
+  function step(by: 1 | -1) {
+    if (average === null || !range) return;
+    const next = (field.value ?? average) + by;
+    if (by < 0 && next < range.min) return blocked.explain(`${range.min} is the lowest roll.`, `${saidDice(die)} shows no less.`, tappedButton());
+    if (by > 0 && next > range.max) return blocked.explain(`${range.max} is the highest roll.`, `${saidDice(die)} shows no more.`, tappedButton());
+    // A number typed past the dice comes back inside them.
+    change(String(Math.min(range.max, Math.max(range.min, next))));
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const said = typed.trim();
+    const said = field.text.trim();
     if (!said) return setProblem('Type what the dice showed, like 4.');
     if (!/^\d{1,4}(\s*\/\s*\d{1,4})?$/.test(said)) return setProblem('Type a whole number, like 4.');
     setProblem(null);
-    if (await onEnter(said)) setTyped('');
+    if (await onEnter(said)) onTyped?.('');
   }
   return (
     <form className="weather__form" onSubmit={(event) => void submit(event)}>
-      {stacked ? (
-        // The Weather sheet's (T6): a plain line with the die, "Roll d8.", over the box; the box keeps its full name.
-        <RollRow die={die ? dieOf(die) : null}>{die ? `Roll ${die}.` : 'Roll the dice.'}</RollRow>
-      ) : inNotice || inUrgent ? null : (
-        <label className="label" htmlFor={id}>
-          {label}
-        </label>
-      )}
       <div className="weather__entry">
-        <input id={id} aria-label={stacked || inNotice || inUrgent ? label : undefined} className="field__input field__input--short" type="text" inputMode="numeric" autoComplete="off" maxLength={9} value={typed} onChange={(e) => setTyped(e.target.value)} />
-        {stacked ? (
-          // The Weather sheet's (T6): the stacked Enter with its tick, the sheet's one accent.
-          <StackedButton icon="confirmed" label="Enter" variant="primary" submit />
-        ) : inUrgent ? (
-          <StackedButton icon="rolling-dices" label="Enter roll" submit wide />
+        {average !== null && range ? (
+          <TypedStepper id={id} label={field.touched ? label : `${label}, starts at the average`} stepLabel="the roll" value={field.text} onChange={change} onStep={step} />
         ) : (
-          <button type="submit" className={inNotice ? 'button-primary' : 'button-secondary'}>
-            {/* The dice, as the urgent Enter roll's (#1133 C-15). */}
-            <Icon name="rolling-dices" size={24} />
-            Enter roll
-          </button>
+          <input id={id} aria-label={label} className="field__input" type="text" inputMode="numeric" autoComplete="off" maxLength={9} value={field.text} onChange={(e) => change(e.target.value)} />
         )}
+        <button type="submit" className={plain ? 'button-secondary' : 'button-primary'}>
+          {/* The dice, as the urgent Enter roll's (#1133 C-15). */}
+          <Icon name="rolling-dices" size={24} />
+          Enter roll
+        </button>
       </div>
       {problem && (
         <p className="form-error" role="alert">
           {problem}
         </p>
       )}
+      {blocked.sheet}
     </form>
   );
 }
 
-/** "Roll d8 for the weather", or without a die named, "Roll for the weather". */
-export const rollWords = (die: string | null) => (die ? `Roll ${die} for the weather` : 'Roll for the weather');
+/** The field's spoken name: "Roll 1d8 for the weather", or without a die named, "Roll for the weather". */
+const rollWords = (die: string | null) => (die ? `Roll ${die} for the weather` : 'Roll for the weather');
 
 /**
  * The players' weather card on Scene: the roll while it's due (Enter roll when "Weather rolled by" is Players), then the
@@ -324,27 +355,25 @@ export function WeatherCard({
   if (view.kind === 'none' || view.kind === 'loading') return null;
   if (view.kind === 'error') {
     return (
-      <section className="weather" aria-label="Weather">
-        <p className="weather__quiet" role="alert">
-          Couldn't load today's weather. Check your connection.
-        </p>
-      </section>
+      <p className="form-error" role="alert">
+        Couldn't load today's weather. Check your connection.
+      </p>
     );
   }
 
   if (view.kind === 'in' && view.weather) {
     if (folded) return null;
+    const icon = weatherIconOf(view.weather, view.now.tags) ?? 'cloudy';
     return (
-      <section className="weather weather--in" aria-label="Today's weather">
+      <section className="weather weather--in tile-surface" aria-label="Today's weather">
         <button type="button" className="weather__fold" aria-label="Fold today's weather into the icon by the date" onClick={onFold}>
-          <StepSymbol symbol="weather" label="Weather" />
           <span className="weather__words">
-            <span className="weather__title">{`Today's weather: ${view.weather.result}`}</span>
-            {view.lines.length > 0 && (
+            <span className="weather__title weather__title--now">{view.weather.result}</span>
+            {view.parts.length > 0 && (
               <span className="weather__lines">
-                {view.lines.map((line) => (
-                  <span key={line} className="weather__line">
-                    {line}
+                {view.parts.map((part) => (
+                  <span key={part.label} className="weather__line">
+                    <b>{withStop(part.label)}</b> {part.words.map(withStop).join(' ')}
                   </span>
                 ))}
               </span>
@@ -352,6 +381,10 @@ export function WeatherCard({
             <span className="weather__quiet">
               {[view.enteredBy ? `Entered by ${view.enteredBy}` : null, view.changedBy ? `changed by ${view.changedBy}` : null].filter(Boolean).join(', ')}
             </span>
+          </span>
+          {/* The circle's edge takes the icon's colour by the icon's own class. */}
+          <span className={`weather__ring weather-symbol--${icon}`} aria-hidden="true">
+            <WeatherSymbol name={icon} />
           </span>
         </button>
       </section>
@@ -363,23 +396,24 @@ export function WeatherCard({
 
   if (view.kind === 'waiting') {
     return (
-      <section className="weather" aria-label="Weather">
+      <section className="weather tile-surface" aria-label="Weather">
         <p className="weather__title">
-          <StepSymbol symbol="weather" label="Weather" small /> Weather
+          <WeatherSymbol size={32} /> Weather
         </p>
         <p className="weather__quiet">Waiting for the GM to set the season</p>
       </section>
     );
   }
 
-  // Due.
+  // Due: for who may enter it, it is to be resolved before the party moves on, so it glows (std-28). It locks nothing.
+  const enters = mayEnter(user, view);
   return (
-    <section className="weather weather--due" aria-label="Weather">
+    <section className={`weather weather--due tile-surface${enters ? ' raised-tile--glowing' : ''}`} aria-label="Weather">
       <p className="weather__title">
-        <StepSymbol symbol="weather" label="Weather" small /> Weather due
+        <WeatherRollTitle die={view.die} />
       </p>
-      {mayEnter(user, view) ? (
-        <RollForm label={rollWords(view.die)} onEnter={(roll) => enter(view, view.now.tableId!, roll)} />
+      {enters ? (
+        <RollForm die={view.die} onEnter={(roll) => enter(view, view.now.tableId!, roll)} />
       ) : (
         <p className="weather__quiet">The GM rolls today's weather.</p>
       )}
@@ -437,29 +471,20 @@ export function useWeatherNotice(
   const gm = useSeesAsGm(user, campaignId);
   if (view.kind === 'waiting' && !gm) return { key: 'weather', title: 'Weather: no season set yet.' };
   if (view.kind !== 'due' || gm || !mayEnter(user, view)) return null;
-  const die = view.die ? dieOf(view.die) : null;
-  const label = view.die ? `Weather due: roll ${view.die}` : 'Weather due: enter the roll';
   const due = `${view.expeditionId}:${view.now.startsAt}`;
   return {
     key: 'weather',
     act: true,
     // The notices box's plain words when it holds this notice alone (fx2-9, B4): the title draws the die's picture.
-    said: label,
-    title: view.die ? (
-      <>
-        Weather due: roll {die && <DieGlyph die={die} size={20} />}
-        {view.die}
-      </>
-    ) : (
-      label
-    ),
+    said: view.die ? `${ROLL_FOR_WEATHER}: ${saidDice(view.die)}` : ROLL_FOR_WEATHER,
+    title: <WeatherRollTitle die={view.die} />,
     action: (
       <RollForm
-        label={label}
-        inNotice={!urgent}
-        inUrgent={urgent}
+        key={due}
+        die={view.die}
+        plain={urgent}
         onEnter={(roll) => enter(view, view.now.tableId!, roll, true)}
-        typed={held ? (held.roll?.due === due ? held.roll.text : '') : undefined}
+        typed={held?.roll?.due === due ? held.roll.text : undefined}
         onTyped={held ? (text) => held.onRoll({ due, text }) : undefined}
       />
     ),

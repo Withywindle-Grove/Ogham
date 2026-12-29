@@ -2,19 +2,19 @@
    urgent strip. Tokens only. */
 
 .weather {
+  --font-heading: var(--font-book-text);
+  --font-body: var(--font-book-text);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--rule);
+  gap: var(--space-3);
   min-width: 0;
+  padding: var(--space-4);
+  font-family: var(--font-book-text);
 }
 
-.weather--due {
-  padding: var(--space-3);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--tint);
+/* The result's own tap fills the card. */
+.weather--in {
+  padding: 0;
 }
 
 .weather__title {
@@ -22,16 +22,56 @@
   align-items: center;
   gap: var(--space-2);
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--text-20);
   line-height: var(--line-body);
   font-weight: var(--weight-heading);
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
+/* The dice, their words, then "Roll for weather" (#2452): on the card, in Urgent, in Notices and in the Weather sheet. */
+.weather-roll-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.weather-dice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.weather-dice > svg {
+  flex: none;
+}
+
+/* On the Weather tile: the dice as large as every tile's icon, their words beside it. */
+.raised-tile__icon:has(> .weather-dice) {
+  inline-size: auto;
+}
+
+.raised-tile__icon > .weather-dice {
+  block-size: 100%;
+}
+
+.raised-tile__icon > .weather-dice > svg {
+  inline-size: auto;
+  block-size: 100%;
+  aspect-ratio: 1;
+}
+
+.raised-tile__icon .weather-dice__said {
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+}
+
 .weather__quiet {
   margin: 0;
-  font-size: var(--text-14);
+  font-size: var(--text-16);
   line-height: var(--line-body);
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -41,26 +81,22 @@
   display: none;
 }
 
-/* A sheet with nothing but this line: the empty line's size (docs/06, The standard look). */
-.dialog__first-row > .weather__quiet {
-  font-size: var(--text-16);
-}
-
-/* The result: the whole card is the tap that folds it into the icon by the date. */
+/* The result (std-32): the whole card is the tap that puts it away; the words, then the weather's icon in a circle in the
+   middle of the card's height. The space at the circle's right is one on every card, whatever its height. */
 .weather__fold {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
   min-height: var(--tap);
-  padding: var(--space-2);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
   color: var(--ink);
   font: inherit;
   text-align: start;
   cursor: pointer;
-  min-width: 0;
 }
 
 .weather__words,
@@ -71,8 +107,51 @@
   min-width: 0;
 }
 
-.weather__words .weather__title {
+.weather__words {
+  flex: 1 1 0;
+  gap: var(--space-2);
+}
+
+.weather__words > .weather__quiet {
+  font-size: var(--text-14);
+}
+
+/* The weather's own words, in the red of a section heading. */
+.weather__title--now {
   display: block;
+  color: var(--book-label);
+  line-height: var(--line-heading);
+}
+
+.weather__line b {
+  font-weight: var(--weight-heading);
+}
+
+.weather__ring {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: var(--weather-circle);
+  block-size: var(--weather-circle);
+  margin-inline-end: var(--space-6);
+  border: var(--line-control) solid currentcolor;
+  border-radius: 50%;
+}
+
+.weather__ring > svg {
+  display: block;
+  inline-size: calc(var(--weather-circle) * 0.68);
+  block-size: calc(var(--weather-circle) * 0.68);
+}
+
+/* A phone: the words are high and narrow, so the circle stands at the top, in the corner. */
+@media (max-width: 599px) {
+  .weather__ring {
+    --weather-circle: var(--weather-circle-phone);
+    align-self: start;
+    margin-inline-end: 0;
+  }
 }
 
 .weather__line {
@@ -81,33 +160,29 @@
   overflow-wrap: anywhere;
 }
 
-.weather__actions,
-.weather__entry {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.weather__actions > button,
-.weather__entry > button,
-.weather > .button-secondary {
-  min-height: var(--tap);
-}
-
-.weather > .button-secondary {
-  align-self: flex-start;
-}
-
 .weather__form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
 }
 
-.weather__form .label {
-  margin: 0;
+/* The field and Enter roll: one height, equal widths, together as wide as the card; one under the other where it is narrow. */
+.weather__entry {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.weather__entry > * {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: none;
+  min-block-size: var(--tap-hp);
+}
+
+.weather__entry .stepper__step {
+  flex: 1 0 var(--tap-hp);
 }
 
 .weather__fold:focus-visible {

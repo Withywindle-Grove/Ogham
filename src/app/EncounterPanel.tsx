@@ -138,8 +138,6 @@ export function EncounterPanel({
       {quiet}
       <div ref={foot} className="encounter-panel__foot">
         <ButtonGroup>
-          {/* In a pop-up the main button is the last one (std-6). */}
-          {!inPopUp && start}
           {!answered && (
             // Alone it is the accent on the place page; in the pop-up it never is (F-059's tiers).
             <button type="button" className={loop || inPopUp ? 'button-secondary' : 'button-primary'} onClick={onDone}>
@@ -147,7 +145,8 @@ export function EncounterPanel({
               Done
             </button>
           )}
-          {inPopUp && start}
+          {/* The main button is the last one (std-6). */}
+          {start}
           {answered && (
             <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={loop.onAgain}>
               <Icon name="anticlockwise-rotation" size={24} />

@@ -93,7 +93,7 @@ for (const size of [
           await expect(card.getByRole('navigation', { name: 'Where it sits' })).toContainText('The Drowned Harbour');
           const small = card.getByRole('button', { name: 'Open the picture of The jetty' });
           await expect(small.locator('img')).toBeVisible();
-          await expect(card.locator('.headed-piece__heading')).toHaveText(['What everyone knows', 'The ferry guild', /^Slick planks$|^Falling into the harbour$/, ...(words === 'the jetty' ? [/^Falling into the harbour$/] : [])]);
+          await expect(card.locator('.headed-piece .section-heading')).toHaveText(['What everyone knows', 'The ferry guild', /^Slick planks$|^Falling into the harbour$/, ...(words === 'the jetty' ? [/^Falling into the harbour$/] : [])]);
           await expect(card).not.toContainText(/Danger|armour|10 XP/);
           const parts = card.locator('.place-trail, .players-place__name, .book-rows, .headed-piece');
           const [cardBox, pictureBox, nameBox] = await Promise.all([card.boundingBox(), small.boundingBox(), card.locator('.players-place__name').boundingBox()]);

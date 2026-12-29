@@ -89,6 +89,14 @@ async function open(as: string, tab: 'Scene' | 'Player') {
 }
 
 const card = () => screen.findByRole('region', { name: /weather/i });
+/** The roll's field, named with its dice; "starts at the average" until it is touched (#2452). */
+const FIELD = /^Roll 1d6 for the weather/;
+/** Types what the dice showed over the average, and enters it. */
+async function enterRoll(user: ReturnType<typeof userEvent.setup>, where: ReturnType<typeof within>, roll: string) {
+  await user.clear(where.getByLabelText(FIELD));
+  await user.type(where.getByLabelText(FIELD), roll);
+  await user.click(where.getByRole('button', { name: 'Enter roll' }));
+}
 /** The notices: the phone's box with its one notice, or the tablet's Notices in the Menu bar (mpd-3). */
 const NOTICES = /, open it$|^Notices, \d+ new$/;
 /** The GM's Weather fact (S4), which opens the Weather sheet (S10). */
@@ -96,29 +104,32 @@ const weatherFact = async () => within(await screen.findByRole('group', { name: 
 const weatherOf = () => world.tables.weather_rolls.filter((w) => !w.undone);
 
 describe("the players' weather roll (M5b)", () => {
+  // Purpose (#2452, 10b): the result stands under its own name with no "Today's weather:" before it, each effect as its
+  // bold name and its words, and the weather's icon in its circle.
   it('a player enters it on Scene: everyone sees the result and each tag in plain words; Undo makes it due again', async () => {
     const { campaign, sam } = await table();
     const user = await open(sam, 'Scene');
     const due = within(await card());
-    expect(due.getByText('Weather due')).toBeTruthy();
-    await user.type(due.getByLabelText('Roll d6 for the weather'), '5');
+    expect(due.getByText('Roll for weather')).toBeTruthy();
     // Enter roll draws the dice at the left of its word (#1133 C-15).
     expect(due.getByRole('button', { name: 'Enter roll' }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
-    await user.click(due.getByRole('button', { name: 'Enter roll' }));
-    const shown = within(await screen.findByRole('region', { name: "Today's weather" }));
-    expect(shown.getByText("Today's weather: Sucking mud")).toBeTruthy();
-    expect(shown.getByText('Wet, Lighting a campfire is hard')).toBeTruthy();
-    expect(shown.getByText('Mired, −2 travel points')).toBeTruthy();
+    await enterRoll(user, due, '5');
+    const region = await screen.findByRole('region', { name: "Today's weather" });
+    const shown = within(region);
+    expect(shown.getByText('Sucking mud')).toBeTruthy();
+    expect(shown.queryByText(/^Today's weather/)).toBeNull();
+    expect([...region.querySelectorAll('.weather__line')].map((line) => line.textContent)).toEqual(['Wet. Lighting a campfire is hard.', 'Mired. −2 travel points.']);
+    expect([...region.querySelectorAll('.weather__line b')].map((name) => name.textContent)).toEqual(['Wet.', 'Mired.']);
+    expect(region.querySelector('.weather__ring svg')).not.toBeNull();
     expect(shown.getByText('Entered by Sam')).toBeTruthy();
     expect(weatherOf()).toMatchObject([{ campaign_id: campaign, result: 'Sucking mud', tags: ['wet', 'mired'], period: 0 }]);
     // Players never get the GM's Change…, and their device never read the weather table.
     expect(shown.queryByRole('button', { name: 'Change' })).toBeNull();
     expect((await world.db.from('library_entries').select('kind').eq('kind', 'table')).data).toEqual([]);
     // Undo from the toast: the record stays, marked undone, and it's due again.
-    // The card's title and the toast now read the same words; the toast is the one inside .toast.
     const toast = (await screen.findAllByText("Today's weather: Sucking mud")).map((el) => el.closest('.toast')).find(Boolean) as HTMLElement;
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    expect(await within(await card()).findByText('Weather due')).toBeTruthy();
+    expect(await within(await card()).findByText('Roll for weather')).toBeTruthy();
     expect(weatherOf()).toEqual([]);
     expect(world.tables.weather_rolls.map((w) => w.undone)).toEqual([true]);
   });
@@ -134,13 +145,13 @@ describe("the players' weather roll (M5b)", () => {
     const choice = { id: 'choice-vault', campaign_id: campaign, place_id: 'place-vault', way: 'wilderness', over_mark: false, undone: false, created_at: at, updated_at: at };
     world.tables.exploration_choices.push(choice);
     await open(sam, 'Scene');
-    expect(await within(await card()).findByText('Weather due')).toBeTruthy();
+    expect(await within(await card()).findByText('Roll for weather')).toBeTruthy();
     cleanup();
     choice.way = 'dungeon';
     await open(sam, 'Scene');
     // Its reads have come back: nothing says the weather.
     await act(async () => new Promise((done) => setTimeout(done, 400)));
-    expect(screen.queryByText('Weather due')).toBeNull();
+    expect(screen.queryByText('Roll for weather')).toBeNull();
   });
 
   it("the same prompt is behind the player's \"!\"; entering there closes it, and Scene shows the result folded by the date", async () => {
@@ -153,9 +164,9 @@ describe("the players' weather roll (M5b)", () => {
     const user = await open(sam, 'Player');
     await user.click(await screen.findByRole('button', { name: /^Urgent, [1-9]\d* waiting$/ }));
     const notices = within(within(await screen.findByRole('dialog', { name: 'Urgent' })).getByRole('region', { name: 'The GM asks' }));
-    await user.type(await notices.findByLabelText('Weather due: roll d6'), '2');
-    await user.click(notices.getByRole('button', { name: 'Enter roll' }));
-    await waitFor(() => expect(screen.queryByLabelText('Weather due: roll d6')).toBeNull());
+    await notices.findByLabelText(FIELD);
+    await enterRoll(user, notices, '2');
+    await waitFor(() => expect(screen.queryByLabelText(FIELD)).toBeNull());
     expect(weatherOf()).toMatchObject([{ result: 'Drizzle' }]);
     // The Scene's store slice is open from the Player tab too (perf P3b): it reads the roll with the campaign's tick,
     // after the tick's settle, not on the Scene's opening. The roll is in before the Scene opens once that read is.
@@ -179,8 +190,7 @@ describe("the players' weather roll (M5b)", () => {
     await world.db.rpc('start_session', { campaign });
     const user = await open(sam, 'Scene');
     const due = within(await card());
-    await user.type(due.getByLabelText('Roll d6 for the weather'), '1');
-    await user.click(due.getByRole('button', { name: 'Enter roll' }));
+    await enterRoll(user, due, '1');
     expect(await screen.findByRole('region', { name: "Today's weather" })).toBeTruthy();
     // No fold by itself: well past the old 8 seconds, it's still open.
     await act(async () => {});
@@ -198,7 +208,7 @@ describe("the players' weather roll (M5b)", () => {
     const row = weatherOf()[0]!;
     await world.db.rpc('correct_weather', { weather: String(row.id), table_id: 'spring-sky', roll: '6', seen_version: Number(row.version) }).setHeader('x-grimoire-command', encodeEventTag({ type: 'weather.correct', level: 'simple', requestId: crypto.randomUUID(), fiat: true }));
     world.signInAs(sam);
-    expect(await screen.findAllByText("Today's weather: Sucking mud", undefined, { timeout: 3000 })).not.toHaveLength(0);
+    expect(await screen.findAllByText('Sucking mud', undefined, { timeout: 3000 })).not.toHaveLength(0);
     await act(async () => {});
     await act(async () => {
       vi.advanceTimersByTime(20000);
@@ -290,7 +300,7 @@ describe("the players' weather roll (M5b)", () => {
     cleanup();
     forgetCampaignSetting();
     await open(sam, 'Scene');
-    expect(within(await card()).getByLabelText('Roll d8 for the weather')).toBeTruthy();
+    expect(within(await card()).getByLabelText(/^Roll 1d8 for the weather/)).toBeTruthy();
   });
 
   it("players wait while the season is unknown, in the card and the Player tab's notices box", async () => {
@@ -300,11 +310,26 @@ describe("the players' weather roll (M5b)", () => {
     expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByText('Weather: no season set yet.')).toBeTruthy();
   });
 
-  it('with "Weather rolled by: GM", players see who rolls it and get no prompt', async () => {
+  // Purpose (#2452; std-28): the card glows only for one who may enter the roll.
+  it('with "Weather rolled by: GM", players see who rolls it and get no prompt, and the card does not glow', async () => {
     const { sam } = await table({ rolledBy: 'gm' });
     await open(sam, 'Scene');
-    expect(within(await card()).getByText("The GM rolls today's weather.")).toBeTruthy();
-    expect(screen.queryByLabelText('Roll d6 for the weather')).toBeNull();
+    const shown = await card();
+    expect(within(shown).getByText("The GM rolls today's weather.")).toBeTruthy();
+    expect(screen.queryByLabelText(FIELD)).toBeNull();
+    expect(shown.classList.contains('raised-tile--glowing')).toBe(false);
+  });
+
+  // Purpose (#2452; std-28, std-30): the roll due is what the page asks for: its card glows, its field starts at the
+  // average of the dice, and Enter roll is the page's one main-colour button.
+  it('while the roll is due the card glows, starts at the average, and Enter roll is the one accent', async () => {
+    const { sam } = await table();
+    await open(sam, 'Scene');
+    const due = await card();
+    expect(due.classList.contains('raised-tile--glowing')).toBe(true);
+    expect((within(due).getByLabelText('Roll 1d6 for the weather, starts at the average') as HTMLInputElement).value).toBe('3');
+    expect(within(due).queryByText(/average/i)).toBeNull();
+    expect([...document.querySelectorAll('.button-primary')].map((b) => b.textContent)).toEqual(['Enter roll']);
   });
 
   it('"Weather rolled by" sits in Table and players of Rules for this campaign, Players by default', async () => {
@@ -335,8 +360,8 @@ describe("the weather prompt in the GM's view as the player (C15c)", () => {
     await user.click(await screen.findByRole('button', { name: NOTICES }));
     const notices = within(await screen.findByRole('dialog', { name: 'Notices' }));
     const before = world.tables.events.length;
-    await user.type(await notices.findByLabelText('Weather due: roll d6'), '2');
-    await user.click(notices.getByRole('button', { name: 'Enter roll' }));
+    await notices.findByLabelText(FIELD);
+    await enterRoll(user, notices, '2');
     await waitFor(() => expect(weatherOf()).toMatchObject([{ result: 'Drizzle', entered_by: gm }]));
     expect(world.tables.events.slice(before).map((e) => [e.type, e.actor_user_id])).toEqual([['weather.enter', gm]]);
     const toast = (await screen.findAllByText(/Drizzle/)).map((el) => el.closest('.toast')).find(Boolean) as HTMLElement;

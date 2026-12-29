@@ -165,17 +165,17 @@ describe('the Weather sheet (S10)', () => {
   // even if one were handed to it; it reads nothing from the database to draw; its Enter is its one accent.
   it("a player's sheet is a number box: no table, no rows, no read, and Enter its one accent", () => {
     const s = sheet(player, view('due'));
-    expect(s.getByLabelText('Roll d8 for the weather')).toBeTruthy();
-    // T6's plain line with the die over the box, "Roll d8.", not a small-capitals field label.
-    expect(s.getByText('Roll d8.')).toBeTruthy();
-    expect(s.queryByText('Roll d8 for the weather')).toBeNull();
+    expect(s.getByLabelText('Roll 1d8 for the weather, starts at the average')).toBeTruthy();
+    // The dice and what to roll stand once, on the ✕'s row, not again over the box (#2452).
+    expect(s.getAllByText('1d8')).toHaveLength(1);
+    expect(s.queryByText(/^Roll 1?d8/)).toBeNull();
     expect(s.queryByRole('radio')).toBeNull();
     expect(s.queryByText('Fen sky')).toBeNull();
     for (const row of FEN_SKY.rows) expect(s.queryByText(row.result)).toBeNull();
     expect(s.queryByText(/tap the row/)).toBeNull();
     const accents = document.querySelectorAll('.button-primary');
     expect(accents).toHaveLength(1);
-    expect(accents[0]!.textContent).toBe('Enter');
+    expect(accents[0]!.textContent).toBe('Enter roll');
   });
 
   // Purpose: a player who doesn't roll it reads who does; while the season is unknown, the player waits.
@@ -196,7 +196,7 @@ describe('the Weather sheet (S10)', () => {
       return s.getByRole('button', { name: 'Close' }).closest('.dialog__head')!.querySelector('.dialog__first-row')!.textContent;
     };
     expect(headOf(view('in', inDrizzle))).toBe('Drizzle.');
-    expect(headOf(view('due'))).toBe("Today's roll: yours");
+    expect(headOf(view('due'))).toBe('1d8Roll for weather');
     expect(headOf(view('due', { rolledBy: 'gm' }))).toBe("The GM rolls today's weather.");
     expect(headOf(view('waiting'))).toBe('Waiting for the GM to set the season');
     expect(headOf({ kind: 'loading' } as WeatherView)).toBe("Loading today's weather…");

@@ -109,7 +109,7 @@ describe('the date line (S1, frame TB)', () => {
 describe('the facts (S4)', () => {
   // Purpose: the weather fact is due while today's weather is to roll, says it when it is in, and is absent without a weather rule.
   it('follows the weather', () => {
-    expect(weatherFact({ kind: 'due', table: 'Marsh weather, spring' })).toMatchObject({ value: 'To roll', sub: 'Marsh weather, spring.', state: 'due' });
+    expect(weatherFact({ kind: 'due', table: 'Marsh weather, spring', die: '2d6' })).toMatchObject({ value: 'Roll for weather', sub: 'Marsh weather, spring.', state: 'due', die: '2d6' });
     expect(weatherFact({ kind: 'in', result: 'Drizzle', line: 'Wet.' })).toMatchObject({ value: 'Drizzle', sub: 'Wet.', state: 'quiet' });
     expect(weatherFact({ kind: 'none' })).toBeNull();
   });

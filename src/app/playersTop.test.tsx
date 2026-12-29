@@ -325,14 +325,15 @@ describe("the players' top (S15, T9a)", () => {
     }
     expect(time().queryByRole('group', { name: 'Quick actions' })).toBeNull();
     // The weather as the GM sees it.
-    expect((await factNamed('Weather')).getAttribute('aria-label')).toBe('Weather: To roll.');
+    expect((await factNamed('Weather')).getAttribute('aria-label')).toBe('Weather: Roll for weather.');
     // The Weather fact opens the player's half of the Weather sheet (S10a, T6): a number box, the table never drawn.
     const user = userEvent.setup();
     await user.click(await factNamed('Weather'));
     const sheet = within(await screen.findByRole('dialog', { name: /Weather$/ }));
     expect(sheet.queryByRole('table')).toBeNull();
+    await user.clear(sheet.getByRole('textbox'));
     await user.type(sheet.getByRole('textbox'), '3');
-    await user.click(sheet.getByRole('button', { name: 'Enter' }));
+    await user.click(sheet.getByRole('button', { name: 'Enter roll' }));
     await waitFor(async () => expect((await factNamed('Weather')).getAttribute('aria-label')).toMatch(/^Weather: Drizzle\./));
     // The weather table never reached this screen: not its name, not its rows.
     expect(document.body.textContent).not.toContain('Spring sky');
@@ -566,7 +567,7 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
   // Purpose (#2357, F58): with a light lit, outside by day the top row has the weather and the Light; in a dungeon it
   // has the Light and no weather. In a campaign with no weather rules it has the Light alone in both.
   it.each([
-    ['wade', 'with weather rules', ['To roll', 'Light']],
+    ['wade', 'with weather rules', ['Roll for weather', 'Light']],
     ['creep', 'with weather rules', ['Light']],
     ['wade', 'with no weather rules', ['Light']],
     ['creep', 'with no weather rules', ['Light']],
@@ -587,9 +588,9 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
   // outdoors has the weather and no "No light"; unmarked it has "No light" and no weather. A place marked indoors has no
   // weather, and is not called dark. Nothing on the page says why.
   it.each([
-    [{ exploration: 'dungeon', outdoors: true }, ['Weather: To roll']],
+    [{ exploration: 'dungeon', outdoors: true }, ['Weather: Roll for weather']],
     [{ exploration: 'dungeon' }, ['Light: No light']],
-    [{ exploration: 'wilderness' }, ['Weather: To roll']],
+    [{ exploration: 'wilderness' }, ['Weather: Roll for weather']],
     [{ exploration: 'wilderness', outdoors: false }, []],
   ])('with nothing lit, at a place marked %j the facts are %j', async (marks, labels) => {
     const { sam, moveTo } = await table({ mode: 'creep' });

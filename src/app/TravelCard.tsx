@@ -49,6 +49,7 @@ import { useLogChanged } from './campaignLog.tsx';
 import { useSendToSceneCard } from './sceneCard.tsx';
 import { registry } from './services.ts';
 import { dayStartFor, terrainOf, travelDayNow, type TravelView } from './travelView.ts';
+import '../ui/RaisedTile.css';
 import './TravelCard.css';
 
 export interface TravelCardProps {
@@ -288,7 +289,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
   async function enterRoll() {
     if (!lost || !lostRoll.trim()) return refusal.refuse('What did the dice show?');
     setBusy(true);
-    const result = await runCommand(registry, db, user, enterLostRoll, { target: { campaignId: campaign.id, group, mine, gettingLost: view.gettingLost }, lost, roll: lostRoll.trim() });
+    const result = await runCommand(registry, db, user, enterLostRoll, { target: lostTarget, lost, roll: lostRoll.trim() });
     setBusy(false);
     setLostRoll('');
     onChanged();
@@ -310,6 +311,9 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
   const lostCheck = mode.checks.find((c) => isLostCheck(c, iconForCheck(mode, c.id)));
   const lostPrompt = lostCheck ? checkPrompt(lostCheck, iconForCheck(mode, lostCheck.id), rules, { terrain: terrainNow, routeType: row?.routeId ?? null, weatherTags, party: view.party?.get(group), choices: view.choices }) : null;
   const lostOpen = gm || view.gettingLost === 'open';
+  const lostTarget = { campaignId: campaign.id, group, mine, gettingLost: view.gettingLost };
+  // Finding the way is to be resolved before the party moves on (std-28): for the GM until he says, for who rolls until the roll is in.
+  const lostGlows = gm || (!lost?.roll && registry.can(user, enterLostRoll.name, lostTarget));
 
   // A player's card before the GM's device has started the day: nothing to count yet.
   if (!gm && !row) {
@@ -409,7 +413,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
         </div>
       )}
       {lost && lostOpen && (
-        <div className="travel__lost-card" role="group" aria-label="Lost">
+        <div className={lostGlows ? 'travel__lost-card travel__lost-card--due raised-tile--glowing' : 'travel__lost-card'} role="group" aria-label="Lost">
           <p className="travel__lost-line">
             {`Lost since day ${lost.sinceDay + 1}${lost.attempts > 0 ? `, still lost ${lost.attempts === 1 ? 'one morning' : `${lost.attempts} mornings`}` : ''}`}
             {lostPrompt && `, finding the way: ${chanceWords(lostPrompt)}`}

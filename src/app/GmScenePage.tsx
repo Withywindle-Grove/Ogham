@@ -11,7 +11,7 @@ import { useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
-import type { Fact } from '../modules/expedition/sceneTop.ts';
+import { ROLL_FOR_WEATHER, type Fact } from '../modules/expedition/sceneTop.ts';
 import { DieGlyph } from '../ui/dice.tsx';
 import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
@@ -30,6 +30,7 @@ import { factName } from './SceneBand.tsx';
 import { useSceneMover } from './sceneMove.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
 import { usePhone } from './useWide.ts';
+import { WeatherDice } from './WeatherCard.tsx';
 import './GmScenePage.css';
 
 const TILE_ICON = 56;
@@ -133,7 +134,7 @@ export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes
       <RaisedTiles columns={sky ? 3 : 2} label="The party now">
         <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} word={name} name={`Caller: ${name}`} open={open} onClick={() => setOpen((on) => !on)} />
         {rollDue ? (
-          <RaisedTile look={noticeShows ? 'quiet' : 'glowing'} icon={<DieGlyph die={6} size={TILE_ICON} />} word="Roll for weather" onClick={onWeather} />
+          <RaisedTile look={noticeShows ? 'quiet' : 'glowing'} icon={<WeatherDice die={sky.die} size={TILE_ICON} />} word={ROLL_FOR_WEATHER} name={ROLL_FOR_WEATHER} onClick={onWeather} />
         ) : sky ? (
           <RaisedTile icon={<WeatherSymbol name={sky.icon} size={TILE_ICON} />} word={sky.value} name={factName(sky)} onClick={onWeather} />
         ) : null}

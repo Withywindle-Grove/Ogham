@@ -3,8 +3,8 @@
 // (sf-4; page 44, EN1 B: the row's words, a creature's detail row, the picked line with Change…, Reveal…, Message… and
 // Done the accent; a camp night's Who is awake…, the watch answered; no row yet), Resolve encounter's XP tab (#1679), the camp's
 // Watches step by watch (fl-3: boxes with names as chips, + Add, a full watch, Split evenly, a caster on watch) and the
-// Open card (What we know's, and the location view's on a phone: bq-4). The budget
-// card, the Lost card, the camp card and What we know read the database, so their pictures are the layout scenes'
+// Open card (the location view's on a phone: bq-4). The budget
+// card, the Lost card and the camp card read the database, so their pictures are the layout scenes'
 // (tests/layout/layout.spec.ts, the wilderness scenes on layoutHarness.tsx's Fen treks).
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { EncounterWaitingSource } from '../app/EncounterWaiting.tsx';
@@ -128,7 +128,7 @@ export function WildernessSpecimens({ Specimen }: { Specimen: (props: { name: st
           <WatchesStep info={NIGHT_INFO} members={MEMBERS} mine={MEMBERS.slice(0, 1)} watches={watches} casters={new Set(['wick'])} onSet={(next) => next !== 'full' && setWatches(next)} />
         </div>
       </Specimen>
-      <Specimen name="Open card (What we know; the location view on a phone): the place, the empty state's Set place, a long name">
+      <Specimen name="Open card (the location view on a phone): the place, the empty state's Set place, a long name">
         <OpenCard title="Moss Landing" summary="Around them: Bog, 2 of 5 pieces shown" label="Moss Landing: Around them: Bog, 2 of 5 pieces shown" onOpen={() => undefined} /> {/* words: names */}
         <OpenCard title="Where are we?" summary="Around them: Bog, Set place" label="Where are we?: Around them: Bog, Set place" onOpen={() => undefined} />
         <OpenCard

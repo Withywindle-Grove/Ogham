@@ -15,8 +15,7 @@
 // reads only the log and stays outside (pa-9).
 //
 // Perf P3c (#733) adds the other readers on a player's tabs: the requests and the marching orders (in `shared`), the
-// town's shown pieces (`townPieces`; its pictures stay outside, ⚑ 14) and What we know's places (`shown`, from the
-// known places already in the answer; the revealed maps' files stay outside).
+// town's shown pieces (`townPieces`; its pictures stay outside, ⚑ 14).
 //
 // Perf P3d (#738) adds the Player screen's host (`host`, in `shared`: the reader's own characters as their rows, their
 // alignments, the active character, the campaign's character fields and companies; src/app turns the rows into
@@ -42,7 +41,7 @@ import { asShown, readShownMagicRows } from './magicItemRows.ts';
 import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
-import { readLastShownPlaces, readMeeting, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
+import { readLastShownPlaces, readMeeting, readScenePlaces, type ScenePlace } from './placePlay.ts';
 import { readShownBookRows, type ShownBookPlace, type ShownBookRowSent } from './bookRowShows.ts';
 import { readGroupSkies, readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
@@ -71,8 +70,6 @@ export interface PlayersScene {
   townsHere: Set<number>;
   /** scene_town_pieces: the pieces shown of the places in town (perf P3c; their pictures are read outside, ⚑ 14). */
   townPieces: SceneTownPiece[];
-  /** loadShownPlaces: What we know's places, from known_places_campaign (perf P3c). */
-  shown: ShownPlaces;
   /** loadVisitedPlaces: the places each of the reader's groups has visited, and those above them it may know (SB14, Browsing). */
   visited: VisitedPlace[];
   /** loadShownBookRows: the rows of each place's book text shown to the reader's groups (SB3). */
@@ -270,7 +267,6 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     towns: readSceneTowns(rows('scene_town')),
     townsHere: readTownsHere(rows('scene_town_here') as { group_number: unknown }[]),
     townPieces: readSceneTownPieces(rows('scene_town_pieces')),
-    shown: readShownPlaces(rows('known_places_campaign')),
     visited: readVisitedPlaces(rows('visited_place_names')),
     // The answer is JSON, typed as the columns public.scene_place_rows says; the reader checks the words themselves.
     bookRows: readShownBookRows(rows('scene_place_rows') as unknown as ShownBookRowSent[]),
