@@ -144,12 +144,15 @@ export function GmCampaign({
   db,
   user,
   campaign,
+  startInviting = false,
   onBack,
   onRetiredChange,
 }: {
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
+  /** Just made: opens on Players with "Invite a player" open, not on the Scene (#2374). */
+  startInviting?: boolean;
   onBack: () => void;
   /** After retiring or bringing back the campaign: when it was retired, or null. */
   onRetiredChange?: (retiredAt: string | null) => void;
@@ -178,7 +181,7 @@ export function GmCampaign({
       current = false;
     };
   }, [db, user.id, campaign.id, logVersion, flagsVersion]);
-  const [inviting, setInviting] = useState(false);
+  const [inviting, setInviting] = useState(startInviting);
   // The link shown in the open invite panel: its own row waits until the panel goes (#2378).
   const [shownInvite, setShownInvite] = useState<string | null>(null);
   // The next panel starts with no link, so no row waits for it.
@@ -196,10 +199,11 @@ export function GmCampaign({
   }, [toCompanies]);
   const [reviewed, setReviewed] = useState<string | null>(null);
   // The GM's sections, the same on every device (ruled 2026-10-23): Scene · Players · Rules. The campaign opens on
-  // Scene, the GM console (ruled 2026-10-29); Players is one tap away. Players' devices are unchanged.
+  // Scene, the GM console (ruled 2026-10-29); Players is one tap away. Players' devices are unchanged. One just made
+  // opens on Players, where its players are invited (#2374).
   // After a reload into a new version, the section the GM was on (placeOnReload.ts).
   const [section, setSection] = useState<'scene' | 'players' | 'rules'>(
-    () => tabToRestore<'scene' | 'players' | 'rules'>(campaign.id, ['scene', 'players', 'rules']) ?? 'scene',
+    () => tabToRestore<'scene' | 'players' | 'rules'>(campaign.id, ['scene', 'players', 'rules']) ?? (startInviting ? 'players' : 'scene'),
   );
   useEffect(() => tabRestored(campaign.id), [campaign.id]);
   useEffect(() => noteTab(campaign.id, section), [campaign.id, section]);
@@ -747,6 +751,14 @@ export function GmCampaign({
                     const listed = !Array.isArray(players) || !gmRead || whoseIs(marcher.id, players, gmCharacters) !== 'gone';
                     return marcher.kind === 'pc' && listed ? () => setViewing({ id: marcher.id, name: marcher.name, tab: 'player', from: 'Scene' }) : null;
                   }}
+                  onInvite={
+                    retired
+                      ? undefined
+                      : () => {
+                          select('players');
+                          setInviting(true);
+                        }
+                  }
                 />
                 <Exploration db={db} user={user} campaignId={campaign.id} />
                 </GmScenePageProvider>
@@ -850,7 +862,14 @@ export function GmCampaign({
             {Array.isArray(players) && (
               <div className="gm__block">
                 <h3 className="label">Players</h3>
-                {players.length === 0 && <p className="gm__meta">No players yet. Invite someone to get started.</p>}
+                {players.length === 0 && (
+                  <>
+                    <p className="gm__meta">No players yet. Invite someone to get started.</p>
+                    <button type="button" className="button-quiet gm__to-scene" onClick={() => select('scene')}>
+                      Go to the Scene ›
+                    </button>
+                  </>
+                )}
                 {(players.length > 0 || gmCharacters.length > 0) && (
                   <ul className="gm__list">
                     {/* One line per character, naming its player; no player column (ruled 2026-10-26). A player

@@ -1,0 +1,18 @@
+/* A new campaign's first questions (#2381): each a section heading over one raised tile, Start expedition's Where box
+   (docs/06, The standard look). Tokens only. */
+.first-scene {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+/* The headings are red (Francis, 2026-12-29). #2455 gives the shared heading this colour; then this rule goes. */
+.first-scene .section-heading {
+  color: var(--book-label);
+}
+
+/* In one column the first heading stands under the tiles: with the area's own 12 px, a section heading's 24 px. */
+@media (max-width: 1023px) {
+  .first-scene {
+    margin-block-start: var(--space-3);
+  }
+}
