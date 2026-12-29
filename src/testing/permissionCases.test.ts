@@ -84,6 +84,10 @@ const world: CaseWorld = {
   freshCharacterSwitch: async () => ({ id: 'switch-fresh', campaignId, playerUserId: users.playerA.id, actorId: 'actor-moss', status: 'waiting', endReason: null, createdAt: '2026-12-25T09:00:00Z', version: 1 }),
   freshInTown: async () => ({ campaignId, wren: character('actor-wren', 'playerA', 'approved'), ash: character('actor-ash', 'playerB', 'approved') }),
   freshShopPurchase: async (buyer) => ({ buyer: buyer === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), key: 'service:general', trade: 'goods', make: '', ref: 'feather', count: 1, price: { heron: 0 } }),
+  freshCoinChange: async (of) => ({
+    town: { campaignId, townId: 'place-market', shop: 'service:scales' },
+    change: { who: of === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), key: 'service:scales', from: 'bit', count: 10, into: 'heron', seen: { fee: {}, get: { heron: 1 } } },
+  }),
   freshAttachedPack: async () => ({ campaignPackId: 'campaign-pack-fresh', packId: 'pack-fresh', ownerUserId: users.gm.id }),
   freshHomebrewEntry: async () => 'dazed',
   carrier: async (of) => carriers[of],

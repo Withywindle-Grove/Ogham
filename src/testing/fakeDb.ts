@@ -23,6 +23,7 @@ import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, rea
 import { addedNotes, markThatStands, playerAdds, putAwayUpTo, takeBackAnswer, takenBack } from './fakeDb/addedNotes.ts';
 import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
 import { timerRpcs } from './fakeDb/timers.ts';
+import { moneyChangers } from './fakeDb/moneyChanger.ts';
 import { townShops } from './fakeDb/townShops.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
@@ -53,7 +54,7 @@ import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts
 import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
-import { boughtStays, buyRpc, isPayment, paymentUndoRefusal } from './fakeDb/payment.ts';
+import { boughtStays, buyRpc, isOwnTrade, isPayment, paymentUndoRefusal } from './fakeDb/payment.ts';
 import { characterDeath, deadReceiver } from './fakeDb/characterDies.ts';
 import { marksOn, modifiersHidden, modifiersMoved, thingMarks, withModifiers, writesMarks } from './fakeDb/thingMarks.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
@@ -805,9 +806,9 @@ export function createFakeDb(): FakeWorld {
             (table === 'reminders' && !((!before || before.is_public === true) && (!after || after.is_public === true)))
         ? 'gm'
         : // Like private.log_audience (M13 of the Scene build): what a character got in a night, and every Undo of it.
-          // And every line of a purchase and of its Undo (#2259).
+          // And every line of a character's own trade, such as a purchase, and of its Undo (#2259, #2266).
           // mirrors: private.log_audience from 20270102000480_town_2259_buy.sql
-          (table === 'actors' || carried) && (!approved || tag?.type === 'shop.buy' || reverting?.type === 'shop.buy' || (table !== 'character_rests' && (tag?.type === 'night.slept' || isNightResult(tables.events, reverting))))
+          (table === 'actors' || carried) && (!approved || isOwnTrade(tag?.type) || isOwnTrade(reverting?.type) || (table !== 'character_rests' && (tag?.type === 'night.slept' || isNightResult(tables.events, reverting))))
           ? (table === 'actors' ? row.owner_type : carrier?.owner_type) === 'user'
             ? 'owner'
             : 'gm'
@@ -2735,6 +2736,11 @@ export function createFakeDb(): FakeWorld {
     const unkept = isPlainObject(args.sight) ? doorsOfLevels.keepSight(level, Number(args.party_group), args.sight, tag) : null;
     return unkept ? { data: null, error: unkept } : copy(row);
   };
+  /** private.group_read_as, for one of the reader's own characters in play. */
+  const readerWith = (campaign: unknown, who: unknown, asPlayer: unknown): string | undefined => {
+    const reader = readerAs(campaign, asPlayer);
+    return isMemberOf(campaign) && activeIn(campaign).some((a) => a.id === who && (a.owner_type ?? 'user') === 'user' && a.owner_user_id === reader) ? reader : undefined;
+  };
   // A town's shops: prices, stock and what the GM sets there (#2257): src/testing/fakeDb/townShops.ts.
   const shops = townShops<Tag>(tables, {
     newId: () => newId('town-shop-mark'),
@@ -2756,16 +2762,33 @@ export function createFakeDb(): FakeWorld {
       const named = whole.identified !== false && !startsUnidentified(whole, unidentifiedCategories(tables, campaign)) && said(visiblePart(whole).name) !== '';
       return named ? null : said(whole.appearsAs) || singularOf(campaign, faceCategory(said(whole.category)));
     },
-    readerOf: (campaign, who, asPlayer) => {
-      const reader = readerAs(campaign, asPlayer);
-      return isMemberOf(campaign) && activeIn(campaign).some((a) => a.id === who && (a.owner_type ?? 'user') === 'user' && a.owner_user_id === reader) ? reader : undefined;
-    },
+    readerOf: readerWith,
     whereOf: inTowns.whereOf,
     namesTo: inTowns.namesTo,
     secretCondition: (campaign, id) => !!secretConditionIn(campaign, id),
     plainText,
     entryNow: fakeLocationNow,
     chain: fakeChain,
+    changerOf: (town, key) => changers.changerOf(town, key),
+  });
+  // The money changer there (#2266): src/testing/fakeDb/moneyChanger.ts.
+  const changers: ReturnType<typeof moneyChangers<Tag>> = moneyChangers<Tag>(tables, {
+    me,
+    isGm: isGmOf,
+    isMember: isMemberOf,
+    repeated,
+    readerOf: readerWith,
+    whereOf: inTowns.whereOf,
+    namesTo: inTowns.namesTo,
+    servicesOf: names.servicesOf,
+    coinChanging: names.coinChanging,
+    worthsOf: shops.worthsOf,
+    untagged: (tag) => {
+      const action = coinAction(tag, 'shop.changeCoins');
+      return 'refusal' in action ? action.refusal : null;
+    },
+    purseOf: (campaign, actor) => purseOf(campaign, actor, null),
+    writePurse: (purse, coins, tag, reason) => writePurse(purse, coins, tag, reason),
   });
   // A purchase there (#2259): src/testing/fakeDb/payment.ts.
   const buying = buyRpc<Tag>(tables, {
@@ -3849,6 +3872,7 @@ export function createFakeDb(): FakeWorld {
     }),
     // A town's shops: src/testing/fakeDb/townShops.ts and payment.ts.
     ...shops.rpcs,
+    ...changers.rpcs,
     buy_in_town_shop: buying,
     // Dies (#1828, KM2 #1870): src/testing/fakeDb/characterDies.ts.
     character_dies: (args, tag) => death.dies(args, tag),

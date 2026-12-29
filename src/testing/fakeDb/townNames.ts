@@ -2,10 +2,14 @@
 // places, the key of its map, and the setting's common shops and services. Held to the database by
 // src/testing/scenarios/townNames.scenario.ts and townNamesRules.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.town_of_group from 20270102000090_town_2243_names.sql
-// mirrors: private.town_common_rows from 20270102000090_town_2243_names.sql
+// mirrors: private.town_services from 20270102000530_town_2266_money_changer.sql
+// mirrors: private.town_common_rows from 20270102000530_town_2266_money_changer.sql
+// mirrors: private.coin_changing from 20270102000530_town_2266_money_changer.sql
+// mirrors: private.has_stored_place from 20270102000530_town_2266_money_changer.sql
 // mirrors: private.town_names from 20270102000090_town_2243_names.sql
-import { readTown } from '../../modules/expedition/town.ts';
-import { mapKeyOf, offersOf } from '../../modules/expedition/townFields.ts';
+import { readBetweenAdventures } from '../../modules/expedition/betweenAdventures.ts';
+import { readTown, type TownService } from '../../modules/expedition/town.ts';
+import { mapKeyOf, offersOf, readStoredPlaces, stackedList } from '../../modules/expedition/townFields.ts';
 import { campaignChoices, entryInPlay } from './entriesInPlay.ts';
 
 type Row = Record<string, unknown>;
@@ -43,24 +47,43 @@ export function townNames(tables: Record<string, Row[]>, parts: TownNameParts) {
     return towns.find((t) => !!t.settlement) ?? towns.find((t) => !!t.safety);
   };
 
-  const commonRows = (town: Row): Row[] => {
+  const setsOf = (campaign: unknown): Row[] => {
     const homebrew = (cp: Row) => (tables.packs!.find((p) => p.id === cp.pack_id)?.kind === 'homebrew' ? 1 : 0);
-    const sets = tables.campaign_packs!
-      .filter((cp) => cp.campaign_id === town.campaign_id)
+    return tables.campaign_packs!
+      .filter((cp) => cp.campaign_id === campaign)
       .sort((x, y) => homebrew(x) - homebrew(y) || Number(x.priority ?? 0) - Number(y.priority ?? 0))
       .flatMap((cp) => tables.library_entries!.filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet'));
+  };
+  const coinChanging = (campaign: unknown): boolean => readBetweenAdventures(setsOf(campaign).map(wholeOf), campaignChoices(tables, campaign)).coinChanging;
+  /** A stored place that the pack keeps for the GM is none here. */
+  const hasStoredPlace = (campaign: unknown): boolean => {
+    const marked = setsOf(campaign).map((e): Row => {
+      const downtime = wholeOf(e).downtime as { storedPlaces?: Row[] } | undefined;
+      return Array.isArray(downtime?.storedPlaces) ? { ...wholeOf(e), downtime: { storedPlaces: downtime.storedPlaces.map((s) => ({ ...s, kept: 'downtime' in secretsOf(e) })) } } : wholeOf(e);
+    });
+    const storedPlaces = stackedList(marked, 'downtime', 'storedPlaces').filter((s) => !s.kept);
+    return readStoredPlaces([{ downtime: { storedPlaces } }], campaignChoices(tables, campaign)).length > 0;
+  };
+
+  /** private.town_services; `shown`: its eye is open. */
+  const servicesOf = (town: Row): (TownService & { shown: boolean })[] => {
+    const sets = setsOf(town.campaign_id);
     const kept = new Set(sets.filter((e) => 'settlement' in secretsOf(e)).flatMap((e) => ((wholeOf(e).settlement as { services?: Row[] }).services ?? []).map((s) => words(s.id))));
     const size = words((town.settlement as Row | null)?.size).toLowerCase();
     const state = (town.town ?? {}) as Record<string, { shown?: boolean }>;
     return (readTown(sets.map(wholeOf), campaignChoices(tables, town.campaign_id))?.services ?? [])
       .filter((s) => s.kind !== 'other' && !kept.has(s.id))
       .filter((s) => !size || !s.sizes?.length || s.sizes.some((z) => z.toLowerCase() === size))
-      .filter((s) => state[`service:${s.id}`]?.shown ?? town.common_shut !== true)
+      .filter((s) => s.kind !== 'change' || coinChanging(town.campaign_id) || hasStoredPlace(town.campaign_id))
+      .map((s) => ({ ...s, shown: state[`service:${s.id}`]?.shown ?? town.common_shut !== true }));
+  };
+  const commonRows = (town: Row): Row[] =>
+    servicesOf(town)
+      .filter((s) => s.shown)
       .map((s) => {
         const shop = s.kind === 'buy' || s.kind === 'sell';
         return { entry_key: `service:${s.id}`, name: parts.plainText(s.name), map_number: null, in_key: false, listed: true, shop, service: !shop, common: true };
       });
-  };
 
   /** The places and the bare lines that the key's eye names: by the id a place has now, its mark where it has no number. */
   const inKey = (town: Row, ownIds: unknown[], eyes: ReadonlyMap<string, unknown>): { may: Map<string, string | null>; bare: { mark: string; name: string }[] } => {
@@ -139,5 +162,5 @@ export function townNames(tables: Record<string, Row[]>, parts: TownNameParts) {
       const town = townOfGroup(campaign, group);
       return town ? namesOf(town).map((row) => ({ group_number: group, ...row })) : [];
     });
-  return { forGroups, townOfGroup, namesOf };
+  return { forGroups, townOfGroup, namesOf, servicesOf, coinChanging };
 }

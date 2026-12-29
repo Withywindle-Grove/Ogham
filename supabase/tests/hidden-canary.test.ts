@@ -158,7 +158,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { keepSceneSecrets, LURKER, mayReadScene, SCENE_SECRETS, sceneSecretsIn, suggestPaths, type SceneRun, type SceneTools } from './hiddenCanaryScene.ts';
-import { keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets } from './hiddenCanaryLater.ts';
+import { KEPT_CHANGER, keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets } from './hiddenCanaryLater.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { STORE_DOOR } from '../../src/testing/scenarios/gullTower.ts';
@@ -876,6 +876,9 @@ const ASKED_AGAIN: Record<string, () => Record<string, unknown>[]> = {
   item_table: () => [{}, { row_at: 0 }, { row_at: 1 }],
   // What a pack said of its ways and places, for each pack with a level (#1955).
   door_shape: () => [sceneRun.packId, sceneRun.laterPackId].filter(Boolean).map((pack) => ({ pack })),
+  // The money changer of that town, and the one that the pack keeps for the GM (#2266).
+  money_changer_for_players: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
+  money_changer_for_gm: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
 };
 
 /**

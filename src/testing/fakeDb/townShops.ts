@@ -9,7 +9,7 @@
 // mirrors: public.town_shop_for_gm from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: private.town_seller from 20270102000480_town_2259_buy.sql
 // mirrors: public.town_shop_for_players from 20270102000480_town_2259_buy.sql
-// mirrors: public.set_in_town_shop from 20270102000100_town_2257_prices_and_stock.sql
+// mirrors: public.set_in_town_shop from 20270102000530_town_2266_money_changer.sql
 // mirrors: public.add_to_town_shop from 20270102000100_town_2257_prices_and_stock.sql
 import { innRowOf, stackedList, townPricesOf } from '../../modules/expedition/townFields.ts';
 import { denominationsOf } from '../../modules/inventory/coinWords.ts';
@@ -58,6 +58,8 @@ export interface TownShopParts<Tag> {
   /** private.location_now and private.place_chain. */
   entryNow(pack: unknown, entryId: unknown): Row | undefined;
   chain(pack: unknown, entryId: unknown): Row[];
+  /** private.money_changer (./moneyChanger.ts). */
+  changerOf(town: Row, key: unknown): { changing: boolean; fee_from_pack: boolean } | null;
 }
 
 /** private.town_price, on what the readers read: null is an Ask. */
@@ -252,8 +254,15 @@ export function townShops<Tag>(tables: Tables, parts: TownShopParts<Tag>): TownS
       if (!parts.isGm(campaign)) return denied;
       const before = parts.madeBefore(tag);
       if (before) return answer(marks().find((m) => m.id === before));
-      if (!['stock', 'price', 'shown', 'buys', 'share'].includes(String(what))) return raised("That can't be set in a shop.");
-      const here = shopIn(campaign, town, shop, String(item));
+      if (!['stock', 'price', 'shown', 'buys', 'share', 'fee'].includes(String(what))) return raised("That can't be set in a shop.");
+      if (what === 'fee') {
+        const at = tables.places!.find((p) => p.id === town && p.campaign_id === campaign && !p.undone);
+        const changer = at ? parts.changerOf(at, shop) : null;
+        if (!changer?.changing) return raised('Nobody changes coins there.');
+        if (changer.fee_from_pack) return raised("The setting names this fee, so it can't be changed.");
+        if (value !== null && !(Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 100)) return raised('A fee is a whole number, 0 to 100.');
+      }
+      const here = what === 'fee' ? {} : shopIn(campaign, town, shop, String(item));
       if (!here) return raised("That shop isn't in this town.");
       if (what === 'shown' && !has(tradeOf(here, trade), 'makes', 'id', make)) return raised("That make isn't sold here.");
       if ((what === 'stock' || what === 'price') && !has(tradeOf(here, trade), 'rows', 'make', make)) return raised("That item isn't in this shop.");

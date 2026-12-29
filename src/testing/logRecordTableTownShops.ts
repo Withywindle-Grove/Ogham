@@ -19,4 +19,12 @@ export const LOG_RECORD: LogRecordRow[] = [
       event('shop.buy', 'inventory_lines', 'line-twine', null, { name: 'Tarred twine', qty: 2, actor_id: 'actor-wren' }, { reason: JSON.stringify({ bought: { who: 'actor-wren', count: 2, name: 'Tarred twine', sum: { heron: 4 } } }) }),
     ],
   },
+  // #2266: a change of coins, from the purse's line, and the GM's fee for it.
+  row('shop.setChangeFee', 'You set the fee to change coins to 3%.', 3),
+  {
+    label: 'shop.changeCoins', names: gmReads, sentence: 'You changed 1000 bit into 9 crown, 7 heron for Wren (fee 3 heron).',
+    events: [
+      event('shop.changeCoins', 'purses', 'purse-wren', { coins: { bit: 1000 } }, { coins: { crown: 9, heron: 7 } }, { reason: JSON.stringify({ changed: { give: { bit: 1000 }, fee: { heron: 3 }, get: { crown: 9, heron: 7 }, who: 'actor-wren' } }) }),
+    ],
+  },
 ];
