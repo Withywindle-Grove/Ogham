@@ -14,6 +14,7 @@
 //   - Where a spell may fail after a watch (#2426), each caster is asked if they stood one, and the rule stands under the
 //     night's lines; nothing of it where the setting lacks the rule.
 //   - Nobody to ask: one tap to the morning. The camp has its own night. A party that can't be read has no morning.
+//   - What the night holds looks inactive (#2424, #2466): Next turn, the way on, four rows of the ⋯ menu, the group buttons.
 //   - In a split party the other group plays on. With no rest rule the sheet has the night alone.
 import { act, cleanup, render,screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -656,6 +657,94 @@ describe('what cannot run while the group sleeps', () => {
     expect(await screen.findByRole('dialog', { name: HELD })).toBeTruthy();
     const awake = await page([]);
     for (const tile of awake.tiles) expect([tile.getAttribute('aria-disabled'), tile.getAttribute('aria-describedby')], tile.textContent!).toEqual([null, null]);
+  });
+
+  /** The ⋯ menu's inactive rows, each with the reason a screen reader hears; the menu is closed again. */
+  const inactiveRows = async (user: User): Promise<Record<string, string>> => {
+    await user.click(await screen.findByRole('button', { name: 'Time options' }));
+    const rows = within(document.querySelector<HTMLElement>('.more-menu__panel')!).getAllByRole('button');
+    const found = rows.filter((row) => row.getAttribute('aria-disabled') === 'true').map((row) => [row.querySelector('[hidden]')!.previousSibling!.textContent!, document.getElementById(row.getAttribute('aria-describedby')!)!.textContent!]);
+    await user.keyboard('{Escape}');
+    return Object.fromEntries(found) as Record<string, string>;
+  };
+
+  // Purpose (#2466): in the ⋯ menu the four rows the night holds look inactive, with the reason; no other row does. The
+  // look is gone before the night, after the morning and once the night is put away, and Undo of the night's end brings it back.
+  it('shows the menu’s four held rows as inactive, from the night’s start to its end, and again with Undo', async () => {
+    const t = await table();
+    const user = scene(t);
+    await screen.findByRole('button', { name: 'Next turn' });
+    expect(await inactiveRows(user)).toEqual({});
+    const four = { 'End expedition': HELD, Rest: HELD, Camp: HELD, 'Split party': HELD };
+    await startSleep(user);
+    await tile(NIGHT);
+    expect(await inactiveRows(user)).toEqual(four);
+    await user.click((await tile(NIGHT)).getByRole('button', { name: 'Quiet night' }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: NIGHT })).toBeNull());
+    expect(await inactiveRows(user)).toEqual({});
+    expect((await undoNewestFromLog(world, t.user, t.campaign, 'night.end')).ok).toBe(true);
+    const night = await tile(NIGHT);
+    expect(await inactiveRows(user)).toEqual(four);
+    await user.click(night.getByRole('button', { name: `Close: ${NIGHT}` }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: NIGHT })).toBeNull());
+    expect(await inactiveRows(user)).toEqual({});
+  });
+
+  // Purpose (#2466): on the awake group's page only End expedition looks inactive, and its reason names the sleepers and
+  // their hour, as its tap does.
+  it('shows only End expedition as inactive while another group sleeps', async () => {
+    const t = await table();
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    await startSleep(scene(t));
+    await tile('Group 1 rests until 08:00');
+    const other = scene(t, { group: 2 });
+    await screen.findByRole('button', { name: 'Next turn' });
+    await waitFor(async () => expect(await inactiveRows(other)).toEqual({ 'End expedition': 'Group 1 rests until 08:00. End the night there first, or put it away.' }));
+  });
+
+  // Purpose (#2466): on a sleeping group's page Change groups and Join up look inactive together, and so does Change
+  // groups alone, where no group is near enough to join; each says why to a screen reader and on a tap. On the awake
+  // group's page none does.
+  it.each([
+    ['side by side', true, ['Change groups', 'Join up']],
+    ['alone', false, ['Change groups']],
+  ])('shows the group buttons as inactive: %s', async (_, near, names) => {
+    const t = await table();
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    if (!near) {
+      const loose = world.db as unknown as { rpc: (name: string, args: unknown) => unknown };
+      const rpc = loose.rpc.bind(world.db);
+      loose.rpc = (name, args) => (name === 'groups_meeting' ? Promise.resolve({ data: [{ group_number: 1, meets: 1 }, { group_number: 2, meets: 2 }], error: null }) : rpc(name, args));
+    }
+    const page = async (nights: number[]) => {
+      cleanup();
+      world.signInAs(t.gm);
+      render(
+        <ToastHost>
+          <GmNoticesProvider>
+            <GmScenePageProvider>
+              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights }} />
+              <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
+            </GmScenePageProvider>
+          </GmNoticesProvider>
+        </ToastHost>,
+      );
+      await screen.findByRole('button', { name: 'Change groups' });
+      return { user: userEvent.setup(), buttons: within(document.querySelector<HTMLElement>('.groups__actions')!).getAllByRole('button') };
+    };
+    const asleep = await page([1]);
+    expect(asleep.buttons).toHaveLength(names.length);
+    for (const [at, button] of asleep.buttons.entries()) {
+      expect(screen.getByRole('button', { name: names[at]! })).toBe(button);
+      expect([button.getAttribute('aria-disabled'), button.classList.contains('button--unavailable')], names[at]).toEqual(['true', true]);
+      expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toBe(HELD);
+    }
+    await asleep.user.click(asleep.buttons.at(-1)!);
+    expect(await screen.findByText((words, element) => words === HELD && !element?.closest('button'))).toBeTruthy();
+    const awake = await page([2]);
+    for (const button of awake.buttons) expect([button.getAttribute('aria-disabled'), button.getAttribute('aria-describedby'), button.classList.contains('button--unavailable')]).toEqual([null, null, false]);
   });
 });
 

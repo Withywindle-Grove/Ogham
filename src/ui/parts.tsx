@@ -1896,6 +1896,7 @@ export function StackedButton({
   wide = false,
   beside = false,
   busy,
+  unavailable,
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
@@ -1931,12 +1932,23 @@ export function StackedButton({
   beside?: boolean;
   /** Its request is on its way (`aria-busy`): a tap meanwhile does nothing, as the caller guards (LogView's Undo). */
   busy?: boolean;
+  /**
+   * Why it can't be used now (#2466), only where docs/06 lists the look ("Never a disabled button"): `.button--unavailable`,
+   * never the accent. The tap still runs, so the caller says why; a screen reader hears it here.
+   */
+  unavailable?: string;
 }) {
-  const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', beside && 'stacked-button--beside', className].filter(Boolean).join(' ');
+  const why = useId();
+  const classes = [variant === 'primary' && !unavailable ? 'button-primary' : 'button-secondary', unavailable && 'button--unavailable', 'stacked-button', wide && 'stacked-button--wide', beside && 'stacked-button--beside', className].filter(Boolean).join(' ');
   return (
-    <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} aria-busy={busy} onClick={onClick}>
+    <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} aria-busy={busy} aria-disabled={unavailable ? true : undefined} aria-describedby={unavailable ? why : undefined} onClick={onClick}>
       {icon !== 'none' && <Icon name={icon ?? GENERIC_MARK} size={24} />}
       <span>{label}</span>
+      {unavailable && (
+        <span id={why} hidden>
+          {unavailable}
+        </span>
+      )}
     </button>
   );
 }

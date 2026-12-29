@@ -191,13 +191,14 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await sheet.getByText('Sleep', { exact: true }).click();
         await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
         await expect(page.getByRole('group', { name: 'Group 2 rests until 05:00' })).toBeVisible();
-        await page.getByRole('button', { name: 'Change groups' }).click();
+        // Playwright waits for `aria-disabled` to go before a click; a finger does not (#2466).
+        await page.getByRole('button', { name: 'Change groups' }).click({ force: true });
         await expect(page.getByText('End the night first.').filter({ visible: true })).toHaveCount(1);
         await checked(page, `2424-change-groups-${at}`);
         await page.keyboard.press('Escape');
         await groups.getByRole('button', { name: /Group 1/ }).click();
         await page.getByRole('button', { name: 'Time options' }).click();
-        await page.getByRole('button', { name: /^End expedition/ }).click();
+        await page.getByRole('button', { name: /^End expedition/ }).click({ force: true });
         await expect(page.getByText('Group 2 rests until 05:00. End the night there first, or put it away.')).toBeVisible();
         await checked(page, `2424-others-${at}`);
         // The first tap only closes the words.
@@ -207,6 +208,79 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(page.getByText('Group 2 rests until 05:00, so it makes no camp.')).toBeVisible();
         await checked(page, `2424-no-camp-${at}`);
       });
+
+      // Purpose (#2466; drawing approved 2026-12-29): in the ⋯ menu of a sleeping group the four held rows have muted
+      // words and a grey icon at 45 %, with no fill and no edge; every row keeps its height and the others their colours;
+      // a tap says why.
+      test('the menu’s rows that the night holds look inactive', async ({ page }) => {
+        await open(page, 'gm', '1');
+        const sheet = await startNight(page);
+        await sheet.getByText('Sleep', { exact: true }).click();
+        await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
+        await expect(page.getByRole('group', { name: 'Party rests until 05:00' })).toBeVisible();
+        await page.getByRole('button', { name: 'Time options' }).click();
+        const panel = page.locator('.more-menu__panel');
+        const rows = await allOf(panel.getByRole('button'), { atLeast: 8 });
+        const [muted, ink, accent] = [await colour(page, '--muted'), await colour(page, '--ink'), await colour(page, '--accent')];
+        const held: string[] = [];
+        for (const row of rows) {
+          const off = (await row.getAttribute('aria-disabled')) === 'true';
+          if (off) {
+            held.push((await row.innerText()).trim());
+            await expect(row).toHaveAccessibleDescription('End the night first.');
+            await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+            await expect(row).toHaveCSS('border-top-width', '0px');
+          }
+          await expect(row).toHaveCSS('color', off ? muted : ink);
+          await expect(row.locator('.more-menu__symbol')).toHaveCSS('color', off ? muted : accent);
+          await expect(row.locator('.more-menu__symbol')).toHaveCSS('opacity', off ? '0.45' : '1');
+          expect((await box(row)).height).toBeGreaterThanOrEqual(44);
+        }
+        expect(held).toEqual(['End expedition', 'Rest', 'Camp', 'Split party']);
+        await checked(page, `2466-menu-${at}`);
+        await panel.screenshot({ path: `test-results/layout-screens/2466-menu-close-${at}.png` });
+        await panel.getByRole('button', { name: 'Rest', exact: true }).click({ force: true });
+        await expect(page.getByRole('dialog', { name: 'End the night first.' })).toBeVisible();
+        await checked(page, `2466-menu-says-why-${at}`);
+      });
+
+      // Purpose (#2466; drawing approved 2026-12-29): the group buttons of a sleeping group, the two side by side and Change
+      // groups alone, are flat with a thin edge, light muted words and the icon at 45 %; the two keep one size.
+      for (const [flag, names] of [
+        ['split', ['Change groups', 'Join up']],
+        ['apart', ['Change groups']],
+      ] as const) {
+        test(`the group buttons look inactive (${flag})`, async ({ page }) => {
+          await open(page, 'gm', flag);
+          const sheet = await startNight(page);
+          await sheet.getByText('Sleep', { exact: true }).click();
+          await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
+          await expect(page.getByRole('group', { name: 'Group 1 rests until 05:00' })).toBeVisible();
+          const row = page.locator('.groups__actions');
+          await expect(row.getByRole('button')).toHaveText(names.map((name) => new RegExp(`^${name}`)));
+          for (const name of names) {
+            const button = row.getByRole('button', { name, exact: true });
+            await expect(button).toHaveAttribute('aria-disabled', 'true');
+            await expect(button).toHaveAccessibleDescription('End the night first.');
+            await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+            await expect(button).toHaveCSS('box-shadow', 'none');
+            await expect(button).toHaveCSS('border-top-color', await colour(page, '--rule'));
+            await expect(button).toHaveCSS('color', await colour(page, '--muted'));
+            await expect(button).toHaveCSS('font-weight', '400');
+            await expect(button.locator('svg')).toHaveCSS('opacity', '0.45');
+            expect((await box(button)).height).toBeGreaterThanOrEqual(44);
+          }
+          if (names.length === 2) {
+            const [change, join] = [row.getByRole('button', { name: 'Change groups' }), row.getByRole('button', { name: 'Join up' })];
+            // On a phone the two stand one over the other, as while the group is awake.
+            if (width !== 375) await sideBySide(row, change, join);
+            else expect([(await box(change)).width, (await box(change)).height]).toEqual([(await box(join)).width, (await box(join)).height]);
+          }
+          await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+          await checked(page, `2466-groups-${flag}-${at}`);
+          await row.screenshot({ path: `test-results/layout-screens/2466-groups-${flag}-close-${at}.png` });
+        });
+      }
 
       // Purpose (97-G98, 97-G95, 97-H45): the GM's own sheet, then the tile of the night: the clock stands still, and Next
       // turn says why it waits.

@@ -155,6 +155,7 @@ export function MenuItem({
   onClick,
   children,
   sub,
+  unavailable,
 }: {
   /** The item's symbol; or, instead, `avatar`: a letter in a ring (a character in the phone's drawer, slice E). */
   icon?: IconName | SetIconName;
@@ -164,15 +165,19 @@ export function MenuItem({
   onClick: () => void;
   children: ReactNode;
   sub?: string;
+  /** Why it can't be used now (#2466): the words muted, the icon grey. The tap still runs, so the caller says why; a screen reader hears it here. */
+  unavailable?: string;
 }) {
   const subId = useId();
+  const whyId = useId();
   return (
     <button
       type="button"
-      className={current ? 'more-menu__item more-menu__item--current' : 'more-menu__item'}
+      className={['more-menu__item', current && 'more-menu__item--current', unavailable && 'more-menu__item--unavailable'].filter(Boolean).join(' ')}
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
-      aria-describedby={sub ? subId : undefined}
+      aria-disabled={unavailable ? true : undefined}
+      aria-describedby={[sub && subId, unavailable && whyId].filter(Boolean).join(' ') || undefined}
     >
       {avatar !== undefined ? (
         <span className="more-menu__avatar" aria-hidden="true">
@@ -190,6 +195,12 @@ export function MenuItem({
         </span>
       ) : (
         children
+      )}
+      {/* `hidden`: no part of the row's name, and the description may still point at it. */}
+      {unavailable && (
+        <span id={whyId} hidden>
+          {unavailable}
+        </span>
       )}
     </button>
   );

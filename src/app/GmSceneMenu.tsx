@@ -13,6 +13,8 @@ export interface GmSceneMenuRow {
   onTap: () => void;
   /** What the row opens still waits for a read (DC4): the waiting tag stands after the words. */
   waiting?: boolean;
+  /** Why it can't be used now (#2466): the row looks inactive, a screen reader hears this, and the tap still runs, to say it. */
+  unavailable?: string;
   /** What stands now, quiet at the row's right: "Exploration … Wilderness" (97-G46). */
   now?: string;
 }
@@ -24,7 +26,7 @@ export function GmSceneMenu({ rows }: { rows: GmSceneMenuRows }) {
   return rows.map(
     (row) =>
       row && (
-        <MenuItem key={row.id} icon={row.icon} onClick={row.onTap}>
+        <MenuItem key={row.id} icon={row.icon} unavailable={row.unavailable} onClick={row.onTap}>
           {row.words}
           {row.waiting !== undefined && <SyncTag waiting={row.waiting} />}
           {row.now !== undefined && <span className="scene-menu__now"> {row.now}</span>}
