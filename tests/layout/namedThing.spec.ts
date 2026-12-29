@@ -81,6 +81,18 @@ for (const width of [1180, 375] as const) {
   }
 }
 
+// Purpose: the gallery loads the Link in text's style after the book rows', so its rule that a name never breaks won over the
+// long name's: the name with "✓ Given" ran 210 px out of a phone's screen.
+test('a long name breaks with its line whichever style loads last', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/gallery.html?theme=light');
+  await page.evaluate(() => document.fonts.ready);
+  const long = page.locator('#book-rows').getByRole('link', { name: 'the hooded lantern of the nine drowned wardens of Saltwick Quay, given' });
+  await expect(long).toBeVisible();
+  const right = await long.evaluate((el) => Math.max(...[...el.getClientRects()].map((line) => line.right)));
+  expect(right).toBeLessThanOrEqual(375);
+});
+
 // Purpose: the hand changes no line's height: the gin's box is as high as the same words with the hand taken away; and a
 // tap on it opens the gin, not the person whose box it stands in.
 test('the hand is the link’s own tap, and its line is no taller', async ({ page }) => {
