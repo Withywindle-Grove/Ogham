@@ -1662,7 +1662,7 @@ export interface BookTapRow {
   picked: boolean;
   /** A tap: picks, or, for a closed row, says why it can't be taken (the caller's toast). Every row stays a tap. */
   onPick: () => void;
-  /** Opens the row's entry (a rolled spell's rules; the build's ⓘ, kept under cs-30): a 44 px ⓘ beside the row. */
+  /** Opens the row's entry (a rolled spell's rules; the build's ⓘ, kept under cs-30): a 44 px ⓘ right after the name. */
   onOpen?: () => void;
   /**
    * How many times it is taken or marked (a kit's roll made twice, a pick-up-to-N table; R3-8): one ✓ each (✓✓), the
@@ -1716,8 +1716,8 @@ export function BookTapTable({ title, die, column, label, rows, multiple = false
 
 /**
  * One row of a tapped table (`BookTapTable`, and the Table sheet's Pick table variant, `PickTableSheet`): the book's
- * compact row, ✓ a time it is taken or marked (the count said aloud only), with its − square and ⓘ beside it when it
- * has them. Built once, drawn by both.
+ * compact row, ✓ a time it is taken or marked (the count said aloud only), its ⓘ right after its name (std-21, #2404) and
+ * its − square beside it when it has them. Built once, drawn by both.
  */
 export function BookTapCell({ row, rangeWidth, multiple }: { row: BookTapRow; rangeWidth: number | undefined; multiple: boolean }) {
   const { range } = row;
@@ -1725,21 +1725,16 @@ export function BookTapCell({ row, rangeWidth, multiple }: { row: BookTapRow; ra
   const times = row.times ?? 0;
   // Taken more than once: one ✓ a time, the count read aloud only ("1–2 Eel knife, picked twice").
   const spoken = times > 1 ? [`${range} ${name}, picked ${timesInWords(times)}`, row.line].filter(Boolean).join(', ') : undefined;
-  const option = <OptionRow compact range={range} rangeWidth={rangeWidth} name={row.name} summary={row.line ?? ''} notAllowed={row.warn} notAllowedLabel="" selected={row.picked} checks={Math.max(times, 1)} label={spoken} multiple={multiple} resolved={row.resolved} onPick={row.onPick} />;
+  const option = <OptionRow compact range={range} rangeWidth={rangeWidth} name={row.name} summary={row.line ?? ''} notAllowed={row.warn} notAllowedLabel="" selected={row.picked} checks={Math.max(times, 1)} label={spoken} multiple={multiple} resolved={row.resolved} info={row.onOpen && { label: `${name}: read it`, onOpen: row.onOpen }} onPick={row.onPick} />;
   const less = times >= 1 && row.onPutBack;
   const found = row.found && !row.picked;
-  if (!row.onOpen && !less && !found) return option;
+  if (!less && !found) return option;
   return (
     <div className={found ? 'book-tap-table__cell book-tap-table__cell--found' : 'book-tap-table__cell'}>
       {option}
       {less && (
         <button type="button" className="button-secondary pick-row__less" aria-label={`Put back one ${range ? `${range}: ` : ''}${name}`} onClick={row.onPutBack}>
           <Icon name="minus" size={20} />
-        </button>
-      )}
-      {row.onOpen && (
-        <button type="button" className="book-tap-table__open" aria-label={`${name}: read it`} onClick={row.onOpen}>
-          <Icon name="info" size={20} />
         </button>
       )}
     </div>
@@ -1812,6 +1807,11 @@ export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
+  // In a pop-up, whose foot stands over the end of the list: the opened form comes into view whole, its Add with it.
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open && row.current?.closest('.dialog')) row.current.scrollIntoView?.({ block: 'nearest' });
+  }, [open]);
   const add = () => {
     if (!name.trim()) return onEmpty();
     onAdd(name.trim().slice(0, max), note.trim().slice(0, 80));
@@ -1820,7 +1820,7 @@ export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: {
     setOpen(false);
   };
   return (
-    <div className="other-row tile-surface">
+    <div ref={row} className="other-row tile-surface">
       <button type="button" className="other-row__open" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>
           <span className="other-row__name">Other</span>

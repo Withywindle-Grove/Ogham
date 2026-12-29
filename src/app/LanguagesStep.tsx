@@ -131,7 +131,7 @@ export function LanguagesStep({
     );
   };
   // A numbered row in the table (dec-10 E): a closed one keeps its place and its ▲ reason, and its tap says why; one
-  // needing the GM's leave is picked all the same, the sign its line. The build's ⓘ stays beside an open one (cs-30).
+  // needing the GM's leave is picked all the same, the sign its line. The build's ⓘ stays on an open one (cs-30).
   const tableRow = (row: Row): BookTapRow => {
     if ('closed' in row) {
       const c = row.closed;

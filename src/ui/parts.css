@@ -1085,6 +1085,7 @@
 
 /* Chosen (✓) and viewed (no ✓) share the heavier border. */
 .option-row[aria-checked='true'],
+.option-row:has(> [aria-checked='true']),
 .option-row[aria-current='true'],
 .destinations__row[aria-checked='true'] {
   border-color: var(--selected-edge);
@@ -1122,6 +1123,44 @@
   font-family: var(--font-body);
   font-weight: 400;
   font-size: var(--text-16);
+}
+
+/* The ⓘ variant (std-21, #2404): the row's own tap lies over the whole row, the ⓘ over that, right after the name's last
+   word. The ⓘ takes no room of its own on the line (its room is kept at the name's end), so it never drops to a line
+   alone, and its 44 px make no line taller. */
+.option-row--info {
+  position: relative;
+}
+
+.option-row__tap {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.option-row__name:has(> .option-row__info) {
+  padding-inline-end: calc(var(--tap) - var(--space-1));
+}
+
+.option-row__info {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  margin-block: calc((var(--space-5) - var(--tap)) / 2);
+  margin-inline: calc(-1 * var(--space-1)) calc(var(--space-1) - var(--tap));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  vertical-align: middle;
+  cursor: pointer;
 }
 
 .option-row__marks {

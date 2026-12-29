@@ -106,7 +106,7 @@ export function TappedTableSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           <RollRow die={dieOf('d6')}>Roll d6, then tap the row.</RollRow>
           <BookTapTable title="Stone kin knacks" die="d6" column="Knack" label="Stone kin knacks" rows={knackRows} />
         </Specimen>
-        <Specimen name="A class's rolled spells (20-E2): each row's ⓘ beside it, a long name, a row already yours">
+        <Specimen name="A class's rolled spells (20-E2): each row's ⓘ after its name, a long name, a row already yours">
           <RollRow die={dieOf('d4')}>Roll d4, then tap the row.</RollRow>
           <BookTapTable title="First whispers" die="d4" column="Spell" label="First whispers" rows={whisperRows} />
         </Specimen>

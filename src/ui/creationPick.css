@@ -298,8 +298,10 @@
   cursor: pointer;
 }
 
+/* Opened in a pop-up it scrolls into view (OtherRow): it stops above the foot, its button and the space around it. */
 .other-row {
   align-self: start;
+  scroll-margin-block-end: calc(var(--tap-hp) + var(--space-8));
 }
 
 .other-row__mark {

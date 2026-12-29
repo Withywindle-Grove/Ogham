@@ -89,7 +89,8 @@ async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean
   await expect(h1(page)).toHaveText('First spells');
   await page.getByRole('checkbox', { name: 'Pick Reed whisper' }).click();
   await page.getByRole('checkbox', { name: 'Pick Mire grip' }).click();
-  await page.getByRole('radio', { name: /Damp wick/ }).click();
+  // On its number: on a phone the middle of a short row is the ⓘ after its name (#2404).
+  await page.getByRole('radio', { name: /Damp wick/ }).click({ position: { x: 20, y: 20 } });
   await page.getByRole('checkbox', { name: 'Pick Frog chorus' }).click();
   await page.getByRole('checkbox', { name: 'Pick Dry boots' }).click();
   await next(page);

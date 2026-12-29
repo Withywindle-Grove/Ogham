@@ -2104,8 +2104,11 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   // With &bare=1 (cef-9, CEF2a, #705; frame 70-F4): Deep croak has no words of its own, so its entry has nothing beyond
   // its row and the Languages step draws its row with no ⓘ. Only with the flag.
   const bareTongue = new URLSearchParams(window.location.search).get('bare') === '1';
+  // With &rolledTongues=1 (#2404) the setting's tongues have a number each on one die, so the step draws its roll table.
+  const rolledTongues = new URLSearchParams(window.location.search).get('rolledTongues') === '1';
   const withBareTongue = (rules: Record<string, unknown>): Record<string, unknown> => {
     const languages = rules.languages as { list?: Record<string, unknown>[] } | undefined;
+    if (rolledTongues && languages?.list) return { ...rules, languages: { ...languages, list: languages.list.map((l, i) => ({ blurb: 'A speech of the fen, slow and low.', ...l, roll: { die: 'd12', min: i + 1, max: i + 1 } })) } };
     if (!bareTongue || !languages?.list) return rules;
     return { ...rules, languages: { ...languages, list: languages.list.map((l) => (l.id === 'deep-croak' ? { id: l.id, name: l.name } : l)) } };
   };
@@ -2827,9 +2830,11 @@ if (p1Page && p1Head) {
   // nothing to choose (E3);
   // `previewmessy`: a long-named new ability, and 12 What changes rows. `previewgarb` (#1378): as `previewset`, and Wren
   // serves the Heron Mother, whose tier 2 garb (a reed mantle) comes with the second-level spells the Warden casts from
-  // level 4. Invented names and figures.
-  if (levelUpFlag === 'preview' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb') {
+  // level 4. `previewroll` (#2404; 106-7): in place of the knack, one more marsh rite, rolled on the class's table of six;
+  // Wren has the first. Invented names and figures.
+  if (levelUpFlag === 'preview' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb' || levelUpFlag === 'previewroll') {
     const messy = levelUpFlag === 'previewmessy';
+    const rolled = levelUpFlag === 'previewroll';
     const set = levelUpFlag === 'previewset' || levelUpFlag === 'previewgarb';
     const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
     rules.data = { ...(rules.data as Record<string, unknown>), levelUp: { gates: [] } };
@@ -2870,7 +2875,23 @@ if (p1Page && p1Head) {
       );
       Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { creation: { patron: { id: 'heron-mother', name: heron.name } } });
     }
-    if (!set) world.tables.library_entries.push({
+    if (rolled) {
+      const rites = [
+        ['still-water', 'Still Water', 'Calm a pool or a reach of river.'],
+        ['mend-net', 'Mend the Net', 'Knots and tears close up as you watch.'],
+        ['herons-patience', 'Heron’s Patience', 'Stand unseen while you do not move.'],
+        ['fog-hand', 'Fog Hand', 'A hand of fog that carries one small thing.'],
+        ['smoke-reading', 'Smoke Reading', 'Learn which way a fire’s maker went.'],
+        ['dry-boots', 'Dry Boots', 'Water does not touch your feet.'],
+      ] as const;
+      const add = (kind: string, found: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-pack-p1-fen-${kind}-${String(found.id)}`, pack_id: 'pack-p1-fen', kind, pack_entry_id: String(found.id), name: String(found.name), data: found });
+      warden.data = { ...(warden.data as Record<string, unknown>), spellcasting: { listId: 'marsh-rites', known: { listLevel: 1, byLevel: [{ level: 4, count: 1 }] }, firstSpells: { rollTable: 'first-rite' } } };
+      for (const [id, name, blurb] of rites) add('spell', { id, name, blurb, duration: { text: '3 turns' }, range: '30 feet' });
+      add('spellList', { id: 'marsh-rites', name: 'Marsh rites', levels: [{ level: 1, spells: rites.map(([id]) => id) }] });
+      add('table', { id: 'first-rite', name: 'Marsh rites', die: 'd6', gmOnly: false, rows: rites.map(([id, result], i) => ({ min: i + 1, max: i + 1, result, spells: [id] })) });
+      Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { spell_book: ['still-water'] });
+    }
+    if (!set && !rolled) world.tables.library_entries.push({
       id: 'entry-pack-p1-fen-traitList-fen-knack', pack_id: 'pack-p1-fen', kind: 'traitList', pack_entry_id: 'fen-knack', name: 'Fen knack',
       data: {
         id: 'fen-knack', name: 'Fen knack', atLevels: [1, 4, 8], forClasses: ['lantern-warden'], source: 'p. 22',

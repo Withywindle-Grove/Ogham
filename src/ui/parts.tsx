@@ -1157,7 +1157,14 @@ export function OptionRow({
   label,
   multiple = false,
   resolved = false,
+  info,
 }: {
+  /**
+   * The **ⓘ** variant (a tapped table's row with an entry to read; std-21, #2404): the ⓘ stands right after the row's
+   * name, with its last word, a 44 px tap of its own. The rest of the row stays one tap: a button of the row's size under
+   * the ⓘ, since a button can't hold another; the words are read by it, so hidden from a screen reader themselves.
+   */
+  info?: { label: string; onOpen: () => void };
   /** The row's words, the book's bold, italic and underline with them (#2368). */
   name: string;
   summary: string;
@@ -1194,10 +1201,13 @@ export function OptionRow({
   current?: boolean;
   onPick: () => void;
 }) {
-  return (
-    <button type="button" role={multiple ? 'checkbox' : 'radio'} aria-label={label} aria-checked={!!selected} aria-current={current ? 'true' : undefined} className={`option-row${compact ? ' option-row--compact' : ''}${resolved ? ' option-row--resolved' : ''}`} onClick={onPick}>
+  const className = `option-row${compact ? ' option-row--compact' : ''}${resolved ? ' option-row--resolved' : ''}`;
+  const state = { role: multiple ? 'checkbox' : 'radio', 'aria-checked': !!selected, 'aria-current': current ? 'true' : undefined } as const;
+  const read = info ? true : undefined;
+  const parts = (
+    <>
       {range !== undefined && (
-        <span className="option-row__range" style={rangeWidth ? { minInlineSize: `${rangeWidth}ch` } : undefined}>
+        <span className="option-row__range" aria-hidden={read} style={rangeWidth ? { minInlineSize: `${rangeWidth}ch` } : undefined}>
           {range}
         </span>
       )}
@@ -1205,13 +1215,20 @@ export function OptionRow({
       {range !== undefined && ' '}
       <span className="option-row__body">
         <span className="option-row__name">
-          <StyledWords>{name}</StyledWords>
-          {marks && <span className="option-row__marks"> {marks}</span>}
+          <span aria-hidden={read}>
+            <StyledWords>{name}</StyledWords>
+            {marks && <span className="option-row__marks"> {marks}</span>}
+          </span>
+          {info && (
+            <button type="button" className="option-row__info" aria-label={info.label} onClick={info.onOpen}>
+              <Icon name="info" size={20} />
+            </button>
+          )}
         </span>
-        {summary && <span className="option-row__summary"><StyledWords>{summary}</StyledWords></span>}
-        {resolved && <span className="visually-hidden">, resolved</span>}
+        {summary && <span className="option-row__summary" aria-hidden={read}><StyledWords>{summary}</StyledWords></span>}
+        {resolved && !info && <span className="visually-hidden">, resolved</span>}
         {notAllowed && (
-          <span className="option-row__not-allowed">
+          <span className="option-row__not-allowed" aria-hidden={read}>
             <strong>
               <WarningSign />
               {notAllowedLabel}
@@ -1224,7 +1241,20 @@ export function OptionRow({
       <span className="row-check" aria-hidden="true">
         {selected ? '✓'.repeat(Math.max(1, checks)) : ''}
       </span>
-    </button>
+    </>
+  );
+  if (!info)
+    return (
+      <button type="button" {...state} aria-label={label} className={className} onClick={onPick}>
+        {parts}
+      </button>
+    );
+  const spoken = label ?? [[range, plainLinks(name), marks].filter(Boolean).join(' '), plainLinks(summary), notAllowed && [notAllowedLabel, notAllowed].filter(Boolean).join(' '), resolved && 'resolved'].filter(Boolean).join(', ');
+  return (
+    <div className={`${className} option-row--info`}>
+      <button type="button" {...state} aria-label={spoken} className="option-row__tap" onClick={onPick} />
+      {parts}
+    </div>
   );
 }
 

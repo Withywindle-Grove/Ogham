@@ -92,7 +92,8 @@ export type PreviewChoice =
   | { kind: 'trait'; key: string; listId: string; name: string; count: number; sub: string }
   | { kind: 'spell'; key: string; name: string; count: number; sub: string }
   /** New level-0 spells (`known.byLevel`): named "Level 0" here; the sheet names them in the pack's own word (lv-1). */
-  | { kind: 'known'; key: string; name: string; count: number; sub: string }
+  /** `rolled`: its powers are on the class's roll table, so it says "Roll", never "Pick" or "Choose" (#2404; tsr-48). */
+  | { kind: 'known'; key: string; name: string; count: number; sub: string; rolled?: true }
   | { kind: 'expertise'; key: string; name: string; count: number; sub: string };
 
 export interface LevelUpPreview {

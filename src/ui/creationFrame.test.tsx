@@ -171,7 +171,7 @@ describe("creation's tapped tables in the book's style (dec-10 D, #759's review;
     // puts each row in a cell; the book's rules reach all of them, not only the name table's option rows.
     const css = readCss('src/ui/creation.css');
     expect(css).toContain('.book-type :is(.table-sheet__rows, .table-sheet__long) > :nth-child(even) { background: var(--book-band); }');
-    expect(css).toContain(".book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row[aria-checked='true'], .pick-row--picked)");
+    expect(css).toContain(".book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row:is([aria-checked='true'], :has(> [aria-checked='true'])), .pick-row--picked)");
     // The banding itself, a table's own rows and a cell's alike, is checked in a real browser: tests/layout/bookRows.spec.ts.
   });
   it('the parts take a second row rather than running past a phone’s sheet', () => {
