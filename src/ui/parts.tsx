@@ -1819,11 +1819,39 @@ export function StepCounter({ children, spoken = false }: { children: ReactNode;
   return <p className={spoken ? 'visually-hidden' : 'step-counter'}>{children}</p>;
 }
 
+/** The choices Help me choose has a line for. */
+export const blurbsOf = <T extends { blurb: string }>(choices: readonly T[] = []): T[] => choices.filter((c) => c.blurb.trim() !== '');
+
+/** What Help me choose says: the help's paragraphs, else the choices' blurbs side by side. */
+export function HelpWords({ help, blurbs }: { help: string | null; blurbs: { name: string; blurb: string }[] }) {
+  return (
+    <>
+      {help ? (
+        help.split(/\n\s*\n/).map((paragraph, n) => (
+          <p key={n} className="help-choose__text">
+            {plainLinks(paragraph)}
+          </p>
+        ))
+      ) : blurbs.length === 0 ? null : (
+        <ul className="help-choose__side">
+          {blurbs.map((c) => (
+            <li key={c.name} className="help-choose__choice">
+              <span className="help-choose__name">{c.name}</span>
+              <span className="help-choose__blurb">{plainLinks(c.blurb)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 /**
  * Help me choose (05, M5b step 0): a button with ⓘ at its own width, at the end of the step's line (106-1). Open, it becomes a
  * full-width box that grows to its text, closed by a ✕ at its top right (no worded close button). It shows the pack's
  * longer guidance for the step; without any, the choices' blurbs side by side (ruled 2026-11-01, ⚑ 1). With neither
- * there's nothing to show, so the button isn't there.
+ * there's nothing to show, so the button isn't there. New campaign's steps have it; a step of
+ * character creation has its button in the foot, which opens the same words in a pop-up (`CreationStep`, #2492).
  */
 export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }: { help: string | null; choices?: { name: string; blurb: string }[]; defaultOpen?: boolean; /** After the help's words (R3-7: the prime experience table). */ extra?: ReactNode }) {
   // `defaultOpen` draws it open (the gallery's specimen, #526); in the app it starts folded.
@@ -1841,7 +1869,7 @@ export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }:
     moved.current = true;
     setOpen(next);
   };
-  const withBlurbs = choices.filter((c) => c.blurb.trim() !== '');
+  const withBlurbs = blurbsOf(choices);
   if (!help && withBlurbs.length === 0 && !extra) return null;
   return (
     <div className="help-choose">
@@ -1856,22 +1884,7 @@ export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }:
           <button ref={closer} type="button" className="help-choose__close" aria-label="Close help" onClick={() => toggle(false)}>
             <span aria-hidden="true">✕</span>
           </button>
-          {help ? (
-            help.split(/\n\s*\n/).map((paragraph, n) => (
-              <p key={n} className="help-choose__text">
-                {plainLinks(paragraph)}
-              </p>
-            ))
-          ) : withBlurbs.length === 0 ? null : (
-            <ul className="help-choose__side">
-              {withBlurbs.map((c) => (
-                <li key={c.name} className="help-choose__choice">
-                  <span className="help-choose__name">{c.name}</span>
-                  <span className="help-choose__blurb">{plainLinks(c.blurb)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <HelpWords help={help} blurbs={withBlurbs} />
           {extra}
         </div>
       )}

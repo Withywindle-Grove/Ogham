@@ -150,6 +150,37 @@ async function pairStands(page: Page, words: [string, string], at: string) {
   for (const b of foot) expect(b.lines, `${b.words} on one line (${at})`).toBe(1);
 }
 
+/**
+ * The quiet pair, Decide later and Help me choose (#2492): at the left of the page's pair on a tablet, over it on a phone,
+ * where it is the whole row; one height, one width, 8 px apart, each on one line. Answers with the words it has.
+ */
+async function asideStands(page: Page, at: string): Promise<string> {
+  const buttons = await page.locator('.dialog__actions--aside > button').evaluateAll((all) =>
+    all.map((b) => {
+      const r = b.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents([...b.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())!);
+      return { words: b.textContent!.trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height, lines: range.getClientRects().length, size: getComputedStyle(b).fontSize };
+    }),
+  );
+  if (buttons.length === 0) return '';
+  const row = await box(page.locator('.creation-step__foot'));
+  const [first] = await footNow(page);
+  const [one, two] = buttons as [(typeof buttons)[number], (typeof buttons)[number] | undefined];
+  expect(one.left, `at the left (${at})`).toBeCloseTo(row.x, 0);
+  for (const b of buttons) expect([b.height, b.lines, b.size], `${b.words}: 56 px, one line, 16 px (${at})`).toEqual([56, 1, '16px']);
+  if (two) {
+    expect(two.width, `one width (${at})`).toBeCloseTo(one.width, 0);
+    expect(two.left - one.right, `8 px apart (${at})`).toBeCloseTo(8, 0);
+  }
+  if (page.viewportSize()!.width >= 700) expect(one.top, `on the pair's line (${at})`).toBeCloseTo(first!.top, 0);
+  else {
+    expect((two ?? one).right, `the whole row (${at})`).toBeCloseTo(row.x + row.width, 0);
+    expect(first!.top - one.bottom, `8 px over the pair (${at})`).toBeCloseTo(8, 0);
+  }
+  return buttons.map((b) => b.words).join(', ');
+}
+
 /** The lists of the page whose last row has a line under it. The lines to write on of Freeform are fields, not rows. */
 const linesUnderLast = (page: Page) =>
   page.locator('.creation-step__content').evaluate((content) =>
@@ -174,27 +205,20 @@ for (const { width, height, scheme } of VIEWS) {
     test('every step, then the review as 106-5 and 106-S4', async ({ page }) => {
       test.slow();
       const seen: string[] = [];
+      const asides: string[] = [];
       await toReview(page, {
         kept: { theme: scheme },
         at: async (step) => {
           seen.push(step);
-          const words = await footNow(page);
-          if (step === '01-method') await pairStands(page, ['Save and leave', 'Next'], step);
-          else if (wide) await pairStands(page, ['Back', 'Next'], step);
-          else if (await page.locator('.creation-step__later').isVisible()) {
-            // X1: Decide later, the arrow alone and Next on one line, one height.
-            const later = await box(page.locator('.creation-step__later'));
-            for (const b of words) {
-              expect(b.top, step).toBeCloseTo(later.y, 0);
-              expect(b.height, step).toBeCloseTo(later.height, 0);
-            }
-            expect(words[1]!.left - words[0]!.right, step).toBeCloseTo(8, 0);
-          } else await pairStands(page, ['Back', 'Next'], step);
+          await pairStands(page, [step === '01-method' ? 'Save and leave' : 'Back', 'Next'], step);
+          asides.push(await asideStands(page, step));
           expect(await linesUnderLast(page), step).toEqual([]);
           await checked(page, `106-step-${step}-${at}`);
         },
       });
       expect(seen).toHaveLength(13);
+      // The walk met the quiet pair in both its forms: the two together, and Help me choose alone.
+      expect(asides).toEqual(expect.arrayContaining(['Decide later, Help me choose', 'Help me choose']));
 
       const tiles = await Promise.all((await allOf(page.locator('.creation-review__column > section'), { atLeast: 10 })).map(box));
       // No step number and no line (#2402): the cards start 16 px under the bar.

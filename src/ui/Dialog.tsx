@@ -184,7 +184,7 @@ export function stackFeet(card: HTMLElement): void {
     const buttons = [...foot.children].filter((part) => part.tagName === 'BUTTON');
     // No button to measure, or not drawn.
     if (buttons.length === 0 || foot.getBoundingClientRect().width === 0) continue;
-    // Not in equal parts: a creation step's foot with Decide later on a phone (X1).
+    // Not in equal parts: a foot its page lays out itself.
     if (getComputedStyle(foot).display === 'flex') continue;
     if (wordsFit(foot, buttons)) continue;
     foot.classList.add(LESS);

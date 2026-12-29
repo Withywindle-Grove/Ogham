@@ -26,7 +26,7 @@ import { onFonts } from './wordWidths.ts';
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
-import { ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, OptionRow, SkeletonRows, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
+import { blurbsOf, ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, HelpWords, OptionRow, SkeletonRows, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { useRefusal } from './refusal.tsx';
 import { plainLinks } from '../modules/library/linkMarks.ts';
@@ -382,6 +382,8 @@ export function CreationStep({
   ) : fromReview ? (
     <StepCounter>From the review</StepCounter>
   ) : null;
+  // Opened from the review: its Back is a long word, so the foot's two pairs are two rows on an upright tablet too (#2492).
+  const rows = fromReview ? ' dialog__actions--rows' : '';
   const nextWords = fromReview && unchanged ? 'Back to review' : nextLabel;
   const nextIcon = nextIconOf(nextWords);
   // Opened from the review and nothing changed (22-G4, a fix): one "Back to review", not two; it is Next's (the step
@@ -401,6 +403,10 @@ export function CreationStep({
   useEffect(() => {
     window.scrollTo?.({ top: 0 });
   }, [title, at]);
+  // Help me choose, with something to say (its button is not there without).
+  const blurbs = blurbsOf(helpChoices);
+  const helps = !footExtra && (!!help || !!helpExtra || blurbs.length > 0);
+  const [helpOpen, setHelpOpen] = useState(false);
   // The foot's line: what is left, or why Next waits.
   const footHint = (
     <p className={`creation-step__hint${(stop || offline) && !busy ? ' creation-step__hint--stop' : ''}`} role="status" aria-label="Step status">
@@ -443,36 +449,46 @@ export function CreationStep({
         {/* No empty line (a trait list without notes has only its Roll row; Design on #570). */}
         {intro ? <div className="creation-step__intro">{intro}</div> : why ? <GuidedInstruction>{why}</GuidedInstruction> : null}
         {roll}
-        <HelpMeChoose help={help} choices={helpChoices} extra={helpExtra} />
+        {/* New campaign's steps keep it here: their foot has a button of its own (`footExtra`). */}
+        {footExtra && <HelpMeChoose help={help} choices={helpChoices} extra={helpExtra} />}
       </div>
       <div className="creation-step__main">
         <div className="creation-step__content">{children}</div>
         {panel && <div className="creation-step__side">{panel}</div>}
       </div>
-      {/* The foot (ex-4, ex-9; G-208, Francis 2026-11-20): what is left on its own line, then Decide later, Back and
-          Next on one line, never staggered; a skipped step's hint sits at the left of that line (23-H3, L5). The review's
+      {/* The foot (ex-4, ex-9; G-208, Francis 2026-11-20): what is left on its own line, then Decide later, Help me
+          choose, Back and Next on one line, on a phone two rows of halves (#2492); a skipped step's hint sits at the left
+          of that line (23-H3, L5). The review's
           stacked foot keeps its own (cs-36). A foot with an extra
           button (the New campaign steps) keeps the older order: the extra, the hint, then Back and Next (ex-9 rules on
           creation steps only; #1093 review, 3). */}
       <div ref={foot} className={`creation-step__foot${footQuiet ? ' creation-step__foot--stacked' : ''}${footExtra ? ' creation-step__foot--extra' : ''}`}>
         {!footExtra && footHint}
-        {decideLater && (
-          <button type="button" className="button-secondary button-secondary--small creation-step__later" onClick={decideLater.onPick}>
-            {decideLater.label ?? 'Decide later'}
-          </button>
+        {/* Decide later and Help me choose, at the left (Francis, 2026-12-29, #2492): one height and one width. */}
+        {(decideLater || helps) && (
+          <div className={`dialog__actions dialog__actions--page dialog__actions--aside${rows}`}>
+            {decideLater && (
+              <button type="button" className="button-secondary creation-step__later" onClick={decideLater.onPick}>
+                {decideLater.label ?? 'Decide later'}
+              </button>
+            )}
+            {helps && (
+              <button type="button" className="button-secondary creation-step__help" aria-haspopup="dialog" onClick={() => setHelpOpen(true)}>
+                <Icon name="info" size={20} />
+                Help me choose
+              </button>
+            )}
+          </div>
         )}
         {footExtra}
         {footExtra && footHint}
         {/* Back beside Next on every step after the first (ct3-5); one height and one width for the pair (#2401). */}
-        <div className={`dialog__actions dialog__actions--page${decideLater ? ' dialog__actions--later' : skipped ? ' dialog__actions--beside' : ''} creation-step__actions`}>
+        <div className={`dialog__actions dialog__actions--page${skipped ? ' dialog__actions--beside' : ''}${rows} creation-step__actions`}>
           {footBack && !oneWayBack && (
             <button type="button" className="button-secondary creation-step__foot-back" aria-label={backWord ?? (backInFoot && !leave ? 'Back' : 'Back to the step before')} onClick={onBack}>
               {/* #1133 R3-11 (Francis, 2026-12-19): icon left of each word in the foot. */}
               <Icon name="back" size={20} />
-              {/* A phone's foot with Decide later shows Back's icon alone (creationStep.css), so the three keep one line (X1);
-                  "Back to review" too (the driver's ruling, review 14 of PR 1439): "From the review" stands where the
-                  step counter would be, and the aria-label says where it goes (P22). */}
-              <span className="creation-step__foot-word">{backWord ?? 'Back'}</span>
+              {backWord ?? 'Back'}
             </button>
           )}
           {/* The review's quiet pair before its accent (cs-36): Start over and Save and leave, then Send outermost. */}
@@ -496,6 +512,16 @@ export function CreationStep({
           </button>
         </div>
       </div>
+      {helpOpen && helps && (
+        // Its words in a pop-up: at the page's top they would be out of sight from the foot (#2492). A pop-up of its own also
+        // where the step stands in a sheet (the Expertise pop-up).
+        <SheetScope.Provider value={false}>
+          <Dialog label="Help me choose" onClose={() => setHelpOpen(false)}>
+            <HelpWords help={help} blurbs={blurbs} />
+            {helpExtra}
+          </Dialog>
+        </SheetScope.Provider>
+      )}
       {tip}
     </section>
   );
