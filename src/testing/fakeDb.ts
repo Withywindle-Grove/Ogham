@@ -53,7 +53,7 @@ import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts
 import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
-import { boughtStays, buyRpc, isPayment, paymentUndoRefusal } from './fakeDb/payment.ts';
+import { boughtStays, buyRpc, isOwnTrade, isPayment, paymentUndoRefusal } from './fakeDb/payment.ts';
 import { characterDeath, deadReceiver } from './fakeDb/characterDies.ts';
 import { marksOn, modifiersHidden, modifiersMoved, thingMarks, withModifiers, writesMarks } from './fakeDb/thingMarks.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
@@ -804,9 +804,9 @@ export function createFakeDb(): FakeWorld {
             (table === 'reminders' && !((!before || before.is_public === true) && (!after || after.is_public === true)))
         ? 'gm'
         : // Like private.log_audience (M13 of the Scene build): what a character got in a night, and every Undo of it.
-          // And every line of a purchase and of its Undo (#2259).
+          // And every line of a character's own trade, such as a purchase, and of its Undo (#2259, #2266).
           // mirrors: private.log_audience from 20270102000480_town_2259_buy.sql
-          (table === 'actors' || carried) && (!approved || tag?.type === 'shop.buy' || reverting?.type === 'shop.buy' || (table !== 'character_rests' && (tag?.type === 'night.slept' || isNightResult(tables.events, reverting))))
+          (table === 'actors' || carried) && (!approved || isOwnTrade(tag?.type) || isOwnTrade(reverting?.type) || (table !== 'character_rests' && (tag?.type === 'night.slept' || isNightResult(tables.events, reverting))))
           ? (table === 'actors' ? row.owner_type : carrier?.owner_type) === 'user'
             ? 'owner'
             : 'gm'

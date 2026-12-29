@@ -3,7 +3,7 @@
 // townBuyUndo.scenario.ts (src/testing/scenarios/). The copies, checked by the function-lineage check:
 // mirrors: private.pay_price from 20270102000080_town_2258_pay_any_coins.sql
 // mirrors: private.is_payment from 20270102000080_town_2258_pay_any_coins.sql
-// mirrors: private.undo_payment from 20270102000080_town_2258_pay_any_coins.sql
+// mirrors: private.undo_payment from 20270102000510_town_2266_own_trades.sql
 // mirrors: private.undo_own_payment from 20270102000080_town_2258_pay_any_coins.sql
 // mirrors: private.undo_check_bought from 20270102000480_town_2259_buy.sql
 // mirrors: public.buy_in_town_shop from 20270102000480_town_2259_buy.sql
@@ -20,6 +20,9 @@ const CHANGED = "That's changed since. Undo the later change first.";
 
 /** private.payment_commands: the commands that pay. */
 export const PAYMENT_COMMANDS: readonly string[] = ['shop.buy'];
+/** Those marked `own_trade` (#2266): their lines, and those of their Undo, are the character's player's and the GM's. */
+const OWN_TRADES: readonly unknown[] = ['shop.buy'];
+export const isOwnTrade = (type: unknown): boolean => OWN_TRADES.includes(type);
 
 /** private.pay_price: the coins that a purse is left with, or the refusal. `worths`: private.campaign_coin_worths. */
 export function paid(held: Coins, price: Coins, worths: ReadonlyMap<string, number>, whose: string): { coins: Coins } | { refusal: Result } {

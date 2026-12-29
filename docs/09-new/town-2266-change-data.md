@@ -1,0 +1,1 @@
+- 2026-12-29 — [core] Each command on the closed list of payments says if it is one character's own trade (`own_trade`); the Undo of such a payment is then read by that character's player and the GM alone, and other devices hear only the clock — Why: the Undo of a purchase was private by the command's name, and each later trade needs the same — Claude — #2266
