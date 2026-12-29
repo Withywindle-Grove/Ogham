@@ -22,12 +22,18 @@ const TEXT = [
   'Built the reader.',
 ].join('\n');
 
-/** A stand-in for `gh`: answers the pull request's body, and each issue's title from `titles`; records each call. */
-function fakeGh(body, titles = {}) {
+/**
+ * A stand-in for `gh`: answers the pull request's body, each issue's title from `titles`, its comments from `comments` and
+ * its closing time from `closed` (open with none); records each call.
+ */
+function fakeGh(body, titles = {}, { comments = {}, closed = [] } = {}) {
   const calls = [];
   const gh = (args) => {
     calls.push(args);
+    const of = /issues\/(\d+)\/comments\?/.exec(args[1])?.[1];
+    if (of) return JSON.stringify((comments[of] ?? []).map((text) => ({ body: text, created_at: '2026-12-29T05:00:00Z' })));
     const n = /issues\/(\d+)$/.exec(args[1])?.[1];
+    if (args.includes('.closed_at // ""')) return closed.includes(Number(n)) ? '2026-12-29T06:00:00Z\n' : '\n';
     if (args.includes('.body // ""')) return body;
     if (n && args.includes('.title')) {
       if (!(n in titles)) throw new Error(`HTTP 404: Not Found (issue ${n})`);
@@ -114,6 +120,50 @@ describe('pr-text:check', () => {
     const { code, out } = runWith(['600'], gh);
     expect(code).toBe(0);
     expect(out).toContain('none besides the parent');
+  });
+
+  // A duty that two tickets hand to each other, and one for a ticket that is closed, end the check red, each named with
+  // the line that settles it; a duty for a ticket that is still open does not, because this run reads no brief (#2231).
+  it('exits 1 on a bounced and a late duty, and not on one for an open ticket', () => {
+    const text = `${TEXT}\n[hand-off #510] Keep the lamp row\n\n## #502\n\nBuilt the pop-up.`;
+    const comments = { 501: ['[hand-off #502] `wardWay` takes the group'], 502: ['[hand-off #501] pass `wardWay` along'] };
+    const both = runWith(['600'], fakeGh(text, { 500: 'Spec: lantern-ward' }, { comments, closed: [510] }).gh);
+    expect(both.code).toBe(1);
+    expect(both.err).toContain('[hand-off #502] `wardWay` takes the group: bounced (from #501)');
+    expect(both.err).toContain('[hand-off #501] pass `wardWay` along: bounced (from #502)');
+    expect(both.err).toContain('[hand-off #510] Keep the lamp row: late');
+    expect(both.err).toContain('- [settled #510] keep the lamp row: <where');
+    expect(runWith(['600'], fakeGh(text, { 500: 'Spec: lantern-ward' }).gh).code).toBe(0);
+  });
+
+  // A settled line in the text ends a late duty.
+  it('exits 0 when a late duty is settled', () => {
+    const text = `${TEXT}\n[hand-off #510] Keep the lamp row\n- [settled #510] keep the lamp row: done in #502\n\n## #502\n\nBuilt.`;
+    expect(runWith(['600'], fakeGh(text, { 500: 'Spec: lantern-ward' }, { closed: [510] }).gh).code).toBe(0);
+  });
+
+  // A ticket number that GitHub does not hold (a 404) is a finding, not "not checked": a duty for it is late, and the
+  // comments of a closed one are taken as none.
+  it('reads a ticket that GitHub does not hold as one that nobody will do', () => {
+    const text = `${TEXT}\n[hand-off #5100] Keep the lamp row\n\n## #502\n\nBuilt.`;
+    const { gh } = fakeGh(text, { 500: 'Spec: lantern-ward' });
+    const gone = (args) => {
+      if (/issues\/(?:5100$|501\/comments)/.test(args[1])) throw new Error('HTTP 404: Not Found');
+      return gh(args);
+    };
+    const { code, err } = runWith(['600'], gone);
+    expect(code).toBe(1);
+    expect(err).toContain('[hand-off #5100] Keep the lamp row: late');
+  });
+
+  // When the comments cannot be read, a missing section still ends red, and a text with none is "not checked".
+  it('exits 2 when only the comments cannot be read', () => {
+    const cut = (gh) => (args) => {
+      if (args[1].includes('/comments')) throw new Error('HTTP 502');
+      return gh(args);
+    };
+    expect(runWith(['600'], cut(fakeGh(TEXT, { 500: 'Spec: lantern-ward', 502: 'LW-2' }).gh)).code).toBe(1);
+    expect(runWith(['600'], cut(fakeGh(`${TEXT}\n\n## #502\n`, { 500: 'Spec: lantern-ward' }).gh)).code).toBe(2);
   });
 
   // When GitHub cannot be reached (the body, or a title with a failure other than a 404), nothing is judged: exit 2,

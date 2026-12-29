@@ -1879,7 +1879,8 @@ if (new URLSearchParams(window.location.search).get('date') === '1') {
     },
   });
   world.tables.campaign_packs.push({ id: 'link-mere', campaign_id: mere, pack_id: 'pack-mere', option_choices: {}, overrides: {}, priority: 1 });
-  Object.assign(world.tables.campaigns.find((c) => c.id === mere)!, { mode: 'adventure' });
+  // With &first=1 it is a campaign just made, so its Scene asks where and when (#2381).
+  if (new URLSearchParams(window.location.search).get('first') !== '1') Object.assign(world.tables.campaigns.find((c) => c.id === mere)!, { mode: 'adventure' });
 }
 
 // A full character on the invented fixture pack (sheet plan order 4, Design 2026-11-05), only with ?full=1: Tamsin, a
@@ -4367,6 +4368,9 @@ if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') wo
 const unreadFlag = new URLSearchParams(window.location.search).get('unread');
 if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag);
 
+// &removes=1 (#2453; layoutRemovePlayer.ts).
+if (new URLSearchParams(window.location.search).get('removes') === '1') (await import('./layoutRemovePlayer.ts')).addRemovals(world, { gm, people: { Sam: sam, Jo: jo } });
+
 // &stillShown=1|many (#2083; layoutStillShown.ts).
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');
 if (stillShownFlag) (await import('./layoutStillShown.ts')).addStillShown(world, { campaign, flag: stillShownFlag });
@@ -5188,6 +5192,12 @@ const knowledge = new URLSearchParams(window.location.search).get('knowledge');
 const placeCard = new URLSearchParams(window.location.search).get('placeCard');
 const viewPopUps = new URLSearchParams(window.location.search).get('viewPopUps');
 const encounterRun = new URLSearchParams(window.location.search).get('encounterRun');
+// &setOut=1, and any &training, &tables or &linkMarks scene: every campaign has been on an expedition before, so the GM's
+// Scene is the page between expeditions, not a new campaign's first card (#2381).
+if (['setOut', 'training', 'tables', 'linkMarks'].some((flag) => new URLSearchParams(window.location.search).get(flag))) {
+  const { addPastExpedition } = await import('./pastExpedition.ts');
+  for (const { id } of world.tables.campaigns) if (!world.tables.expeditions.some((e) => e.campaign_id === id)) addPastExpedition(world, String(id));
+}
 const popupsFit = new URLSearchParams(window.location.search).get('popupsFit');
 const door = new URLSearchParams(window.location.search).get('door');
 const turnTile = new URLSearchParams(window.location.search).get('turnTile');

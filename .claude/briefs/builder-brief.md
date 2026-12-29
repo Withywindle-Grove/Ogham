@@ -14,6 +14,7 @@ If a guard, a hook or a permission check blocks you, stop and report to the driv
 
 **Before any code**
 - Read the row (a ticket: the issue and the spec sections it names; a plan row: its table line, its files line, every ⚑ that names it), the rulings it cites, `CLAUDE.md` and `.claude/agents/builder.md`. Read the spec sections the row touches, not whole specs.
+- **The look.** The row has a screen: read `docs/design/look.md`, one page, as it is on `origin/main` (`git show origin/main:docs/design/look.md`). What it wins over, and what you then list: `.claude/agents/builder.md`, The look.
 - **Mockups first** (`CLAUDE.md`, How we work): the row names its mockup's file and the date Francis approved it, or says "none: data and logic only". Open the mockup and look at it. A visible piece with neither: build its data, rules and tests, stop before the screen, and say so.
 - **A ticket that moves callers:** first recount the callers with `grep` on your base, and list the counts in `pr-text.md`. A count that differs from the spec is a departure, not a stop (retro 3 of the undo module).
 - If the row waits on a row not yet on its base, or on a ⚑ not yet ruled, stop and report.

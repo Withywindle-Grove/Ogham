@@ -89,12 +89,33 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "only the caller calls a vote, one at a time; their ballot is Yay from the start, a ballot changes until the end, and the last one ends the vote",
+    says: "a player who is not the party's caller calls a vote for their own character's group (#2495), with Yay theirs from the start; the caller has a ballot like anyone; it is the one who called who takes the call back",
+    mirrors: { rule: 'public.call_scene_vote in supabase/migrations/20270102000560_votes_2495_any_player_calls.sql', test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m8v-1660-votes.test.ts' },
+    async run(ctx) {
+      const t = await atTheTable(ctx);
+      const byAsh = { campaignId: t.campaign.id, caller: refOf(t.ash) };
+      const vote = await ctx.as('playerB', callSceneVote, byAsh);
+      expect((await votes(ctx, 'playerB', t))[0], `Player B's own (${ctx.side})`).toMatchObject({ id: vote.id, myChoice: 'yay', calledBy: ctx.who('playerB').userId, group: 1 });
+      expect(await mine(ctx, 'playerA', t), `the caller, not voted yet (${ctx.side})`).toEqual([null]);
+      await expect(call(ctx, t), `one at a time, the caller's too (${ctx.side})`).rejects.toThrow('A vote is open already.');
+      const called = await newestLine(ctx, { campaignId: t.campaign.id, table: 'scene_votes', id: vote.id }, 'sceneVote.call');
+      for (const who of ['playerA', 'gm'] as const) await expect(ctx.undo(who, { campaignId: t.campaign.id, eventId: called }), `${who} (${ctx.side})`).rejects.toThrow();
+      await ctx.undo('playerB', { campaignId: t.campaign.id, eventId: called });
+      expect(await votes(ctx, 'playerA', t)).toEqual([]);
+
+      // In a split party the vote is the group's of the one who calls.
+      await ctx.as('playerB', chooseGroup, { character: { id: t.ash.id, campaignId: t.campaign.id, ownerUserId: t.ash.ownerId }, group: null });
+      const alone = await ctx.as('playerB', callSceneVote, byAsh);
+      expect([alone.group, alone.result], `Ash's own group, with nobody else to ask (${ctx.side})`).toEqual([2, 'yays']);
+      expect(await votes(ctx, 'playerA', t)).toEqual([]);
+    },
+  },
+  {
+    says: "a vote is called by a player as their own character, never the GM, one at a time; their ballot is Yay from the start, a ballot changes until the end, and the last one ends the vote",
     mirrors: mirrors('public.call_scene_vote and public.cast_scene_ballot'),
     async run(ctx) {
       const t = await atTheTable(ctx);
       await ctx.refused('playerB', callSceneVote, { campaignId: t.campaign.id, caller: refOf(t.wren) });
-      await ctx.refused('playerB', callSceneVote, { campaignId: t.campaign.id, caller: refOf(t.ash) });
       await ctx.refused('gm', callSceneVote, { campaignId: t.campaign.id, caller: refOf(t.wren) });
       const vote = await call(ctx, t);
       expect(vote.result).toBeNull();

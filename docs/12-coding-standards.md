@@ -62,6 +62,7 @@ Ruled 2026-11-27 (lp-9, `design/rulings/process-loop-2026-11-27.md`). The source
 | cs-38 | **A screen touched for any reason moves its loads onto the shared keyed read** (architecture pass 2, candidate 7: one module that runs a keyed load, drops a stale answer and reports waiting, here, nothing or could not read; its function is named when it is built) | One rule replaces a refactor of every screen at once: 146 hand-written effects with a live flag in 74 files; a screen moves when next touched, not in a sweep |
 | cs-54 | **A direction, a rank or a "first" taken from a list's position has its order set in code or in the query,** never the order a read gives back. Set it (a sort, or an `order` by the field that carries the meaning); a comment that names the order is not enough | A read with no order returns rows in any order. In PR 972, `waysAt` (`src/modules/expedition/bigMap.ts`) took up or down from a level's index in a list that `loadBigMapLevels` read with no order. Two reviews missed it; the Pack Creator found it (#1417; retro of the dungeon maps loop, finding 5) |
 | cs-40 | **A toast's Undo touched for any reason, or a new one, uses the shared Undo** (architecture pass 5, ap5-13): `undoLatest` (`src/core/undo.ts`) with the row the command's result names (`target`), and the shared tap Undo (`src/core/tapUndo.ts`) where the tap was shown at once. A new hand-made `runCommand(…undoChange…)` or `*EventId` look-up is a finding | 12 hand-made Undos in 10 screens (11 Dec 2026) each knew event types, tables and the queue's wait; a toast that undid another row's change (5bb65bb) was this kind. A rule moves them as they are touched, with no sweep across files other loops hold |
+| cs-55 | **A first read that fails shows its error and tries again.** It never draws the empty state: "none" on the screen means that the read answered and there is nothing | Three failed reads were drawn as an empty answer (B8 and B9 of the new Scene, then #2116), so a person read "nothing here" for "not known" (#2235) |
 
 ## React
 
@@ -82,6 +83,7 @@ Ruled 2026-11-27 (lp-9, `design/rulings/process-loop-2026-11-27.md`). The source
 | cs-29 | **A test never passes because a policy was loosened.** Change the test or the code, and say which in the pull request | The policy is the thing under test |
 | cs-30 | **A policy names its roles (`to`), filters on an indexed column, and wraps a call such as `auth.uid()` in `(select …)`** where the result does not depend on the row | Supabase's guidance: the call then runs once for the statement, not once for each row |
 | cs-31 | **A migration is forward only and built on the newest version of the function it replaces** (`docs/testing.md`; the lineage check) | The project's own rule; said here so the reviewer cites one id |
+| cs-56 | **A function in a policy or in a shared read is timed before and after the change,** on a pack of thousands of entries. The status text holds both numbers | It runs once for each row, and a small test pack hides that: #1999, the Travel list (7 times slower, 49 s at worst) and #2208 (27 s, with a limit of 8 s) (#2235) |
 
 ## Tests
 
