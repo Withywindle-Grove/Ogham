@@ -98,6 +98,7 @@ for (const scheme of ['light', 'dark'] as const) {
           if (line) await expect(rollOf(book).locator('.roll-row')).toHaveText(line);
           else await expect(rollOf(book)).toHaveCount(0);
           await waitForSettled(page, 'the open book');
+          await page.screenshot({ path: `test-results/layout-screens/player-ability-roll-book-${line ? 'low' : 'target'}-${size.name}-${scheme}.png` });
           expect(await layoutProblems(page)).toEqual([]);
           if (size.name === 'phone') await book.getByRole('button', { name: 'Back to Abilities' }).click();
         }

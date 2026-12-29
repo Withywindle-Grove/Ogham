@@ -14,16 +14,18 @@ export function CheckFigure({ shown, chance, size = 20, short = false }: { shown
   const target = targetFigure(shown, chance?.sides);
   const sides = chance?.sides;
   const glyph = sides !== undefined && sides !== 100 && isDieSize(sides) ? <DieGlyph die={sides} size={size} /> : null;
-  if (!target || short) {
+  const said = target ? { role: 'img', 'aria-label': target.said } : {};
+  // With no glyph (a d100's target) the short form would name no die.
+  if (!target || (short && glyph)) {
     return (
-      <span className="check-figure">
+      <span className="check-figure" {...said}>
         {glyph}
         <b>{shown}</b>
       </span>
     );
   }
   return (
-    <span className="check-figure">
+    <span className="check-figure" {...said}>
       <b>{shown}</b> on {glyph}
       {target.die}
     </span>

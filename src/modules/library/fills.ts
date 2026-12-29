@@ -518,7 +518,7 @@ type Targets = Readonly<Record<string, readonly TargetAtTimes[]>>;
 export const targetNotes = (targets: Targets, said: Targets = {}): Record<string, string> =>
   Object.fromEntries(
     Object.entries(targets)
-      .map(([id, list]) => [`skills.${id}`, list.slice(said[id]?.length ?? 0).map((t) => `${t.value} when ${t.when}`).join('; ')] as const)
+      .map(([id, list]) => [`skills.${id}`, list.slice(Object.hasOwn(said, id) ? said[id]!.length : 0).map((t) => `${t.value} when ${t.when}`).join('; ')] as const)
       .filter(([, words]) => words !== ''),
   );
 

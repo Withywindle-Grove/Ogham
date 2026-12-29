@@ -39,9 +39,11 @@ const FONT_WAIT_MS = 1000;
 function fontsOf(box: HTMLElement): Promise<unknown> | null {
   const { fonts } = document;
   if (!fonts) return null;
-  const missing = [...new Set([...box.querySelectorAll('*')].map((el) => getComputedStyle(el).font))].filter((font) => !fonts.check(font));
+  // With the words themselves: letters such as "ő" come from a file of their own. (A font too odd to name is left out.)
+  const words = box.textContent;
+  const missing = [...new Set([...box.querySelectorAll('*')].map((el) => getComputedStyle(el).font))].filter((font) => font !== '' && !fonts.check(font, words));
   if (missing.length === 0) return null;
-  return Promise.race([Promise.allSettled(missing.map((font) => fonts.load(font))), new Promise((done) => setTimeout(done, FONT_WAIT_MS))]);
+  return Promise.race([Promise.allSettled(missing.map((font) => fonts.load(font, words))), new Promise((done) => setTimeout(done, FONT_WAIT_MS))]);
 }
 
 export function PinnedCheck({ name, check }: { name: string; check: Check }) {
