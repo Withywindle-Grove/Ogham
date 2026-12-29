@@ -15,10 +15,12 @@ import { loadPlaceChain, type ChainEntry, type PlaceRule } from '../modules/expe
 import type { PackPlace } from '../modules/expedition/placeTree.ts';
 import { loadReadAhead, type ReadAhead } from '../modules/expedition/readAhead.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
+import type { BookLinks } from '../ui/bookLinks.ts';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { useRulesEpoch } from './campaignSetting.ts';
 import { CreatureSheet, type EntrySheetAt } from './EntrySheet.tsx';
 import { entryWordsOf, type EntryWords } from './entryWords.ts';
+import { useBookLinks } from './bookLinkTaps.ts';
 import type { useHoards } from './HoardSheet.tsx';
 import type { useMeetAtPlace } from './MeetAtPlace.tsx';
 import { personIdOf, type usePersonThings } from './PersonSheet.tsx';
@@ -237,9 +239,11 @@ export interface BookTaps {
   /** A tap on a box of the card's words. */
   tapBox: (tap: BookTap<BookEntry>, button: Element) => void;
   /** A creature's or a person's sheet, from the card's pack first. Its Fight closes it, unless it says why not. */
-  openEntry: (kind: 'statBlock' | 'npc', id: string, button: Element, box?: RowFoes) => void;
+  openEntry: (kind: 'statBlock' | 'npc', id: string, button: Element, box?: RowFoes, home?: string | null) => void;
   /** A table's rows (97-G34): one the card's words name, or one of the party's own place (Tables). */
-  openRows: (tableId: string, from: 'card' | 'party', button: Element | null) => void;
+  openRows: (tableId: string, from: 'card' | 'party', button: Element | null, home?: string | null) => void;
+  /** What a link in the card's words opens (#2355), and which it can. */
+  links: BookLinks;
   /** A creature's sheet is open: it holds the accent. */
   creatureOpen: boolean;
   /** What the taps opened; drawn once on the page. */
@@ -258,6 +262,7 @@ export function useBookTaps({
   chain,
   read,
   packs,
+  linked,
   cardData,
   hoards,
   person,
@@ -279,6 +284,8 @@ export function useBookTaps({
   read: AtHandRead | null;
   /** The pack of the card's own words, and of the party's place. */
   packs: { card: string | null; party: string | null };
+  /** The packs' places, the card's own (`shown`), and what a linked one opens: its page read ahead. */
+  linked: { places: readonly PackPlace[] | null; shown: PackPlace | null; onPlace: (place: PackPlace) => void };
   /** The card's own entry. */
   cardData: Record<string, unknown> | null;
   hoards: Pick<ReturnType<typeof useHoards>, 'itemNamed' | 'hoardNamed'>;
@@ -313,10 +320,10 @@ export function useBookTaps({
   };
   const meetFoes = (named: RowFoes, button: Element | null) => meetWho(foesToMeet(named), button);
 
-  const openEntry: BookTaps['openEntry'] = (kind, id, button, box) => {
+  const openEntry: BookTaps['openEntry'] = (kind, id, button, box, home = packs.card) => {
     if (!read) return explain(STILL_READING, '', button);
-    const words = entryWordsOf(read, packs.card, kind, id);
-    const who = entryToMeet(read, packs.card, cardData ?? {}, kind, id, box);
+    const words = entryWordsOf(read, home, kind, id);
+    const who = entryToMeet(read, home, cardData ?? {}, kind, id, box);
     if (!words) return explain(NOT_IN_PACKS, '', button);
     if (kind === 'statBlock') return setCreature({ words, who });
     const piece = standing.ahead ? null : (pieces.find((p) => personIdOf(p) === id) ?? null);
@@ -329,16 +336,16 @@ export function useBookTaps({
   };
 
   /** An item's own words, from the card's pack first; the pop-up from the box where no attached pack has it. */
-  const readBookEntry = (id: string, button: Element) => {
+  const readBookEntry = (id: string, button: Element, home = packs.card) => {
     if (!read) return explain(STILL_READING, '', button);
-    const detail = bookReader(read, packs.card).lineOf(`item/${id}`)?.detail;
+    const detail = bookReader(read, home).lineOf(`item/${id}`)?.detail;
     if (detail) setBookEntry(detail);
     else explain(NOT_IN_PACKS, '', button);
   };
 
-  const openRows: BookTaps['openRows'] = (tableId, from, button) => {
+  const openRows: BookTaps['openRows'] = (tableId, from, button, home = packs[from]) => {
     if (!read) return explain(STILL_READING, '', button);
-    const opened = openedTable(read, packs[from], tableId);
+    const opened = openedTable(read, home, tableId);
     if (opened) setOpenTable({ ...opened, ahead: from === 'card' && standing.ahead });
     else explain(NOT_IN_PACKS, '', button);
   };
@@ -350,6 +357,13 @@ export function useBookTaps({
     if (place?.pack) setHitting({ placeId: place.id, entryId: chain[0]?.entryId ?? place.pack.entryId, rule });
   };
 
+  /** Treasure still here is given or destroyed from its own sheet (#1674); any other item is read, one read ahead too. */
+  const openItem = (id: string, button: Element, home = packs.card) => {
+    const open = refusedAt(standing, 'hoard') ? null : hoards.itemNamed(id);
+    return open ? open() : readBookEntry(id, button, home);
+  };
+  const links = useBookLinks({ read, card: packs.card, ...linked }, { openEntry, openItem, openTable: (id, at, home) => openRows(id, 'card', at, home) });
+
   const tapBox: BookTaps['tapBox'] = (tap, button) => {
     switch (tap.kind) {
       case 'fight':
@@ -357,11 +371,8 @@ export function useBookTaps({
         return;
       case 'npc':
         return openEntry('npc', tap.id, button);
-      case 'item': {
-        // Treasure still here is given or destroyed from its own sheet (#1674); any other item is read, one read ahead too.
-        const open = refusedAt(standing, 'hoard') ? null : hoards.itemNamed(tap.entry?.packEntryId ?? tap.id);
-        return open ? open() : readBookEntry(tap.id, button);
-      }
+      case 'item':
+        return openItem(tap.entry?.packEntryId ?? tap.id, button);
       case 'rule':
         return openHits(tap.rule, button);
       case 'hoard': {
@@ -382,5 +393,5 @@ export function useBookTaps({
       )}
     </>
   );
-  return { tapBox, openEntry, openRows, creatureOpen: creature !== null, sheets };
+  return { tapBox, openEntry, openRows, links, creatureOpen: creature !== null, sheets };
 }

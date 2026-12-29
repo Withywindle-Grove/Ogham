@@ -123,6 +123,14 @@ function joined(runs: readonly TextRun[]): TextRun[] {
 /** The text cut into plain runs and links, in order, its styles left out; text with no links is one plain run. */
 export const linkParts = (value: string): LinkPart[] => joined(textRuns(value).map((run) => ({ ...run, style: '' }))).map(({ text, link }) => ({ text, link }));
 
+/** The text with each link as its label and the book's style marks kept: for a reader that opens no link but prints the styles (#2366). */
+export const styledWords = (value: string): string =>
+  value.includes('[[')
+    ? joined(textRuns(value).map((run) => ({ ...run, link: null })))
+        .map(({ text, style }) => (style && text ? `[[${STYLE_KIND}:${style}|${text}]]` : text))
+        .join('')
+    : value;
+
 /** The text with every mark replaced by its words: what any reader sees where a link isn't a tap. */
 export const plainLinks = (value: string): string => (value.includes('[[') ? markNodes(value).map(nodeWords).join('') : value);
 

@@ -95,7 +95,7 @@ function EntryBox({ words }: { words: EntryWords }) {
         {lead && (
           <>
             {' – '}
-            <em className="book-rows__descriptor">{lead}</em>
+            {lead}
           </>
         )}
       </p>

@@ -378,6 +378,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     chain: reads.chain,
     read: cardLines?.read ?? null,
     packs: { card: linksPack, party: linesPackId },
+    linked: { places: packPlaces, shown, onPlace: readAhead },
     cardData: cardEntry?.data ?? null,
     hoards,
     person,
@@ -561,6 +562,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       onTap={taps.tapBox}
       onCreature={(id, button, box) => taps.openEntry('statBlock', id, button, box)}
       onTable={(id, button) => taps.openRows(id, 'card', button)}
+      links={taps.links}
       traps={{ group, placeId: reading ? null : (visited?.place?.id ?? null), party: callerNow.people, held: trapRefused, onDone: onChanged }}
     />
   );

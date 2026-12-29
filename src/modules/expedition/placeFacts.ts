@@ -7,7 +7,7 @@
 // fact's and a watch lead's words also keep them as written (`marked`), for the Link in text (pw-5).
 // A section's `text` is rule text (pf-18b, docs/design/rulings/dec-place-sections-blocks-2026-11-18.md): a plain
 // string, or `{ blocks }` read by the one reader (readRuleText) and turned into the blocks RuleText draws (blocksOfRead).
-import { linksIn, plainLinks } from '../library/linkMarks.ts';
+import { linksIn, plainLinks, styledWords } from '../library/linkMarks.ts';
 import { readRuleText, ruleTextLinks, ruleTextWords, type RuleText, type RuleBlock as TextBlock } from '../library/ruleText.ts';
 import { blocksOfRead, ruleBlocks, type RuleBlock } from './placeRules.ts';
 
@@ -86,7 +86,7 @@ export function readPlaceFacts(data: Record<string, unknown>): PlaceFacts {
     const heading = plainLinks(text(s.heading));
     // Plain words (or no text): as before pf-18b.
     if (typeof s.text === 'string' || s.text === undefined || s.text === null) {
-      const body = plainLinks(text(s.text));
+      const body = styledWords(text(s.text));
       return heading || body ? [{ heading, text: body, blocks: null, at }] : [];
     }
     // Blocks, or a text the reader can't use: the one reader, strictly (pf-18a); empty is judged on the blocks drawn,
