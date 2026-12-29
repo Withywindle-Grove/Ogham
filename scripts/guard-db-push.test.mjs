@@ -2,7 +2,7 @@
 // only in manual mode (Claude Code's `default` permission mode, where Francis approves each command), typed on its own as
 // `npm run db:push:main` with its files, after a full backup of main in the last 30 minutes (Francis, 4 Dec 2026; #1617).
 import { describe, expect, it } from 'vitest';
-import { CLOUD, decide, freshBackup, MESSAGE, NO_BACKUP, NOT_ALONE, wrongMode } from './guard-db-push.mjs';
+import { CLOUD, decide, freshBackup, HIDDEN, MESSAGE, NO_BACKUP, NOT_ALONE, wrongMode } from './guard-db-push.mjs';
 
 const NOW = new Date('2026-12-04T01:30:00Z');
 /** The two files `npm run db:backup` writes for one backup, named by its UTC start time. */
@@ -75,6 +75,120 @@ describe('the database commands of a cloud thread', () => {
     'git commit -m "say when npm run db:backup runs"',
   ])('lets %s through', (command) => {
     expect(inCloud(command)).toBeNull();
+  });
+
+  // Purpose: a command whose program comes from a file, or from anywhere else its words do not show, is blocked (#2444).
+  it.each([
+    '$(cat /tmp/tool) -c "select 1"',
+    '"$(cat /tmp/tool)" -c "select 1"',
+    '$(< /tmp/tool) -c "select 1"',
+    '`cat /tmp/tool` -c "select 1"',
+    'TOOL=$(cat /tmp/tool); $TOOL -c "select 1"',
+    'TOOL=$(cat /tmp/tool)\n"${TOOL}" -c "select 1"',
+    'TOOL=(npx $(cat /tmp/tool)); "${TOOL[@]}" link',
+    'read -r TOOL < /tmp/tool && $TOOL -c "select 1"',
+    'while read -r line; do $line; done < /tmp/commands',
+    '$TOOL -c "select 1"',
+    '/usr/bin/$TOOL -c "select 1"',
+    'cd Ogham && timeout 60 $(cat /tmp/tool) link',
+    'scripts/check-slot.sh $(cat /tmp/tool) link',
+    'bash scripts/check-slot.sh "$TOOL" link',
+    'npx $(cat /tmp/tool) link',
+    'npm run $(cat /tmp/script)',
+    'npm run "$SCRIPT" -- --yes',
+    'npm exec -- $(cat /tmp/tool) link',
+    'if [[ -n $A && $B == c ]]; then $TOOL link; fi',
+    'echo "$($TOOL link)"',
+    'f() { $TOOL link; }',
+    'bash -c "$(cat /tmp/commands)"',
+    "bash -c '$(cat /tmp/tool) link'",
+    'eval "$(cat /tmp/commands)"',
+    'cat /tmp/commands | bash',
+    'cat /tmp/commands | (bash)',
+    'bash < /tmp/commands',
+    'bash -s < /tmp/commands',
+    'bash <(cat /tmp/commands)',
+    'source <(cat /tmp/commands)',
+    "bash <<'EOF'\n$(cat /tmp/tool) link\nEOF",
+    'cat /tmp/tools | xargs -I{} {} link',
+  ])('blocks %s, whose program it cannot read', (command) => {
+    expect(inCloud(command)).toBe(HIDDEN);
+  });
+
+  // Purpose: the message names the two database commands a cloud thread may use.
+  it('says which database commands are allowed', () => {
+    expect(HIDDEN).toContain('npm run db:local');
+    expect(HIDDEN).toContain('npm run test:db');
+  });
+
+  // Purpose: a variable the command itself sets is read, so a database command behind one is seen as what it is (#2444).
+  it.each([
+    'TOOL=psql; $TOOL -c "select 1"',
+    'BIN=/usr/bin; TOOL="$BIN/psql"; "$TOOL" -c "select 1"',
+    'CMD="npx supabase link"; $CMD',
+    'S=db:push:test; npm run $S -- --yes',
+    'for s in lint db:backup; do npm run $s; done',
+    'F=scripts/db-backup.mjs; node $F',
+  ])('blocks %s, a database command behind a variable', (command) => {
+    expect(inCloud(command)).toBe(CLOUD);
+  });
+
+  // Purpose: the two allowed database commands pass in every usual form, a variable among their arguments included.
+  it.each([
+    'npm run db:local -- start --slot 1',
+    'npm run db:local -- stop --slot "$SLOT"',
+    'for s in 1 2; do npm run db:local -- status --slot $s; done',
+    'cd /home/user/Ogham && npm run db:local -- reset --slot 1 2>&1 | tail -5',
+    'npm run test:db',
+    'npm run test:db -- $(git diff --name-only origin/main -- supabase/tests)',
+    'F=supabase/tests/bog.test.ts; npm run test:db -- "$F" > "$LOG" 2>&1',
+    'scripts/check-slot.sh npm run test:db',
+  ])('still lets %s through', (command) => {
+    expect(inCloud(command)).toBeNull();
+  });
+
+  // Purpose: ordinary work with variables, command output and files keeps going: the program is in the words (#2444).
+  it.each([
+    'B=$(git rev-parse HEAD); echo "$B"',
+    'for f in a.md b.md; do wc -l "$f"; done',
+    'for s in lint typecheck; do npm run $s; done',
+    'N=node; $N scripts/check-names.mjs notes',
+    '"$HOME/.claude/ogham-guard.sh" context-warn.mjs',
+    '$(npm root)/.bin/vitest run scripts',
+    'npm --prefix "$DIR" run lint',
+    'npm test -- run "$FILE"',
+    'timeout $LIMIT npm test',
+    'command -v "$TOOL"',
+    'A=1 && [[ -n $A && $B == c ]] && echo yes',
+    'if (( $N > 1 )); then echo $(( $N + 1 )); fi',
+    'case "$X" in "$A") echo a ;; $B) echo b ;; esac',
+    'LIST=($A $B); echo "${LIST[@]}"',
+    'npm test > "$LOG" 2>&1',
+    'npm test &> $LOG',
+    'echo done >&$FD',
+    'scripts/run.sh "$SHA" start',
+    'bash scripts/run.sh "$SHA" start < /dev/null',
+    'cat list.txt | xargs grep -l "$WORD"',
+    "awk '{print $1}' notes.txt | sort | uniq",
+    'cat a.json | node -e "console.log($X)"',
+    "cat > notes.md <<'EOF'\n$TOOL is a variable; don't run it\n`npm test` | bash\nEOF\nnpm test",
+    'git commit -m "$(cat <<\'EOF\'\nThe guard (it\'s strict\n$TOOL link\nEOF\n)"',
+    "bash <<'EOF'\nnpm test\nEOF",
+    'echo hi # $TOOL link',
+  ])('lets %s through, whose program it can read', (command) => {
+    expect(inCloud(command)).toBeNull();
+  });
+
+  // Purpose: a command that runs itself again and again gets an answer, and the answer is no (#2444).
+  it('blocks a command nested without end, in good time', () => {
+    const started = Date.now();
+    expect(inCloud('X=\'eval $X ; $X\'; eval "$X"')).toBe(HIDDEN);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  // Purpose: the rule is the cloud thread's; on Francis's PC the guard stays as it was (#2444).
+  it('does not judge a hidden program outside a cloud thread', () => {
+    expect(run('$(cat /tmp/tool) link', 'auto')).toBeNull();
   });
 });
 
