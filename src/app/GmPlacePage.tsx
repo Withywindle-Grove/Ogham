@@ -314,7 +314,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const spotRead = spotLines?.key === spotKey ? spotLines.lines : null;
   const lines = couldNotRead(spotRead) ? null : spotRead;
 
-  // The party's own place, whatever the card reads: in a Dungeon the Light tile takes the weather's place (SB6), and the
+  // The party's own place, whatever the card reads: in a Dungeon there is no Weather tile (SB6), and the
   // turn's parts stand on the page.
   const exploring = mode === null ? (way ?? null) : wayOfExploring({ chain: reads.partyChain, known: way, method: mode });
   const inTheDark = exploring === 'dungeon';
@@ -682,7 +682,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       db={db}
       user={user}
       campaignId={campaign.id}
-      group={group}
       callerNow={callerNow}
       notesOn={reading || coming ? null : place}
       onNoNotes={(tile) => {
@@ -692,7 +691,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       }}
       dungeon={inTheDark}
       weather={strip?.weather ?? null}
-      byDay={strip?.byDay ?? false}
       onWeather={() => sceneMover()?.weather()}
       checkDue={checkDue}
       onEncounter={(tile) => (coming ? stillSaving(tile) : between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : openEncounter())}

@@ -31,18 +31,37 @@ function textWidth(word: Element): number {
   return text.getBoundingClientRect().width;
 }
 
+/** The width of its widest part that no line may break: a line breaks between words only. */
+function widestPart(word: Element): number {
+  const text = word.firstChild;
+  if (!(text instanceof Text)) return 0;
+  const part = document.createRange();
+  return Math.max(
+    0,
+    ...[...text.data.matchAll(/\S+/g)].map((m) => {
+      part.setStart(text, m.index);
+      part.setEnd(text, m.index + m[0].length);
+      return part.getBoundingClientRect().width;
+    }),
+  );
+}
+
 function fitRow(row: HTMLElement) {
   // Not laid out (a hidden tab): nothing to measure.
   if (row.clientWidth === 0) return;
   row.removeAttribute('data-smallest');
   row.setAttribute('data-measuring', '');
-  const words = [...row.querySelectorAll('.raised-tile__word')].map((w) => ({ room: w.clientWidth, needs: textWidth(w) }));
+  const words = [...row.querySelectorAll('.raised-tile__word')].map((w) => ({ room: w.clientWidth, needs: textWidth(w), part: widestPart(w) }));
   const smallest = smallestOf(row);
   row.removeAttribute('data-measuring');
   const fit = rowFit(words, smallest);
   row.style.setProperty('--tile-fit', String(fit));
-  // At the smallest size the words take the tile's whole width, so a long word is whole where it can be.
-  row.toggleAttribute('data-smallest', fit === smallest);
+  if (fit > smallest) return;
+  // At the smallest size the tiles' side padding is halved, so that a line that only just fits stays whole, still clear of
+  // the tile's edges (#2357). A single word wider than that takes the tile's whole width before it may break.
+  row.setAttribute('data-smallest', '');
+  const tooWide = [...row.querySelectorAll('.raised-tile__word')].some((w, i) => words[i]!.part * smallest > w.clientWidth - 1);
+  if (tooWide) row.setAttribute('data-smallest', 'whole');
 }
 
 /**

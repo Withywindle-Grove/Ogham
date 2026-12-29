@@ -99,8 +99,8 @@ export async function loadPartyLights(db: Db, campaignId: string): Promise<Party
 }
 
 /**
- * The same two reads, with every light row as stored besides the lit ones named (the GM's Light tile lists those put
- * out or burnt out too, GP5 #1389). Null if they couldn't be loaded.
+ * The same two reads, with every light row as stored besides the lit ones named (the
+ * GM's marching order reads them). Null if they couldn't be loaded.
  */
 export async function loadPartyLightRows(db: Db, campaignId: string): Promise<{ party: PartyLight[]; rows: CharacterLight[] } | null> {
   const [lights, actors] = await Promise.all([loadLights(db, campaignId), db.from('actors').select('id, name').eq('campaign_id', campaignId)]);

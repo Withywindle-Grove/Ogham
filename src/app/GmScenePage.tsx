@@ -2,8 +2,8 @@
 // 97-H1, 97-H2 and 97-H10 by Claude): the place's card at the left; at the right the top row of tiles, the map, the
 // marching order and the bottom row. On a phone one column. Each tile opens what exists today, until its own ticket:
 //   The GM's notices, above the card (97-G39; gmNotices.tsx).
-//   GmTopTiles: Caller (Elect caller, Notes; #1677), Weather, Light, Encounter (the check due, else a
-//   check now).
+//   GmTopTiles: Caller (Elect caller, Notes; #1677), Weather outside a Dungeon, Encounter (the
+//   check due, else a check now). The light is the marching order's (#2357).
 //   GmBottomTiles: Rules (Region, Adventure; #1742), Next turn, Move on (#2357).
 // Under the card stand today's parts that no tile opens yet. `GmPlacePage` fills the page; `PartyGroups` where the
 // party is at no place.
@@ -23,12 +23,10 @@ import { PlaceNotesSheet } from './GmNotes.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
 import { GmNoticeTiles, useGmNoticeShows } from './gmNotices.tsx';
 import { useHeaderFoldSlots } from './headerFold.tsx';
-import { LightTile } from './LightTile.tsx';
 import type { PartyMemberShown } from './PartyFigures.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import { CampaignRuleReader } from './RuleReader.tsx';
 import { factName } from './SceneBand.tsx';
-import { useSceneLight } from './sceneLight.tsx';
 import { useSceneMover } from './sceneMove.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
 import { usePhone } from './useWide.ts';
@@ -85,17 +83,14 @@ export interface GmTopTilesProps {
   db: Db;
   user: CurrentUser;
   campaignId: string;
-  group: number;
   callerNow: CallerNow;
   /** The place on the page, for its Notes; null where there is none to write on (`onNoNotes` says why on the tile). */
   notesOn: Place | null;
   onNoNotes: (tile: Element) => void;
-  /** The group explores a Dungeon: Light takes the weather's place (SB6). */
+  /** The group explores a Dungeon: no weather there (SB6). */
   dungeon: boolean;
   /** Null in a campaign with no weather rules; with rules and no weather to say, `NO_WEATHER`. */
   weather: Fact | null;
-  /** Day on an expedition: outside a Dungeon Light stands only while one is lit (#2357). */
-  byDay?: boolean;
   onWeather: () => void;
   /** A check is due for this group: the tile glows, unless the encounter's own card does. */
   checkDue: boolean;
@@ -103,15 +98,14 @@ export interface GmTopTilesProps {
 }
 
 /**
- * Caller, Weather, Light, Encounter; which of the two in the middle stand: #2357. Caller shows its two small tiles under the row (97-G5): Elect caller, whose pick
+ * Caller, Weather (outside a Dungeon, with weather rules; #2357), Encounter. Caller shows its two small tiles under the row (97-G5): Elect caller, whose pick
  * changes the caller at once (its Undo is in the log, #1342), and Notes. While the weather's roll is due its tile glows
  * and asks for it (97-G9).
  */
-export function GmTopTiles({ db, user, campaignId, group, callerNow, notesOn, onNoNotes, dungeon, weather, byDay = false, onWeather, checkDue, onEncounter }: GmTopTilesProps) {
+export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes, dungeon, weather, onWeather, checkDue, onEncounter }: GmTopTilesProps) {
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState<'elect' | 'notes' | null>(null);
   const refusal = usePartRefusal();
-  const lights = useSceneLight()?.groups.find((g) => g.group === group)?.lights;
   // Read, never claimed: `EncounterStage` is the one that holds the panels.
   const waiting = useWaitingPopUps();
   const encounterStands = !!waiting && encountersWaiting(waiting.all).length > 0;
@@ -119,10 +113,7 @@ export function GmTopTiles({ db, user, campaignId, group, callerNow, notesOn, on
   const noticeShows = useGmNoticeShows();
   const { people, caller, onChanged } = callerNow;
   const name = people.find((p) => p.id === caller)?.name ?? 'No caller';
-  // In a Dungeon never the weather, whether or not the light is read yet (97-U1).
   const sky = dungeon ? null : weather;
-  // Outside, a lit light keeps its tile, beside the weather too (Francis, 28 Dec 2026).
-  const light = !!lights && (dungeon || lights.length > 0 || (!sky && !byDay));
   const rollDue = sky?.state === 'due';
   const tap = (which: 'elect' | 'notes') => {
     setOpen(false);
@@ -139,14 +130,13 @@ export function GmTopTiles({ db, user, campaignId, group, callerNow, notesOn, on
 
   return (
     <div className="scene-page__tiles" onClickCapture={refusal.heard}>
-      <RaisedTiles columns={light && sky ? 4 : light || sky ? 3 : 2} label="The party now">
+      <RaisedTiles columns={sky ? 3 : 2} label="The party now">
         <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} word={name} name={`Caller: ${name}`} open={open} onClick={() => setOpen((on) => !on)} />
         {rollDue ? (
           <RaisedTile look={noticeShows ? 'quiet' : 'glowing'} icon={<DieGlyph die={6} size={TILE_ICON} />} word="Roll for weather" onClick={onWeather} />
         ) : sky ? (
           <RaisedTile icon={sky.icon ? <WeatherSymbol name={sky.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={sky.value} name={factName(sky)} onClick={onWeather} />
         ) : null}
-        {light && <LightTile group={group} />}
         <RaisedTile look={checkDue && !encounterStands && !noticeShows ? 'glowing' : 'quiet'} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onEncounter(event.currentTarget)} />
       </RaisedTiles>
       {open && (
