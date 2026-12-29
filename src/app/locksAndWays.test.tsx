@@ -137,7 +137,7 @@ const openTheWay = async (user: ReturnType<typeof userEvent.setup>) => user.clic
 
 async function throughTheDoor(t: Table, user: ReturnType<typeof userEvent.setup>) {
   await user.click(within(await travelList()).getByRole('button', { name: travelRow('7. The Strongroom') }));
-  const step = await screen.findByRole('dialog', { name: 'Travel: Walk to 7. The Strongroom' });
+  const step = await screen.findByRole('dialog', { name: 'Move on: Walk to 7. The Strongroom' });
   await user.click(within(step).getByRole('button', { name: 'Yes' }));
   await waitFor(() => expect(hereNow(t)).toBe(placeOf(t, 'strongroom')));
 }
@@ -149,10 +149,10 @@ describe('A locked way (EB8, elb-6 A)', () => {
     const user = userEvent.setup();
     expect(await wordsOf('7. The Strongroom')).toBe(LOCKED);
     await user.click(await travelLine('7. The Strongroom'));
-    const step = within(await screen.findByRole('dialog', { name: 'Travel: Walk to 7. The Strongroom' }));
-    // The step says where the way goes, and not "Travel" again over it (#1745).
+    const step = within(await screen.findByRole('dialog', { name: 'Move on: Walk to 7. The Strongroom' }));
+    // The step says where the way goes, and not "Move on" again over it (#1745).
     expect(step.getByRole('heading', { name: 'Walk to 7. The Strongroom' }).closest('.dialog__first-row')!.textContent).toBe('Walk to 7. The Strongroom');
-    expect(step.queryByText('Travel')).toBeNull();
+    expect(step.queryByText('Move on')).toBeNull();
     const block = within(step.getByRole('group', { name: 'Locked: the strongroom door' }));
     expect(block.getByText(/^Opens with the/).textContent).toBe('Opens with the Iron key. Wren carries it.');
     expect(block.getByText('Iron key').tagName).toBe('STRONG');
@@ -169,14 +169,14 @@ describe('A locked way (EB8, elb-6 A)', () => {
     render(<Page t={t} />);
     const user = userEvent.setup();
     await user.click(await travelLine('7. The Strongroom'));
-    const step = within(await screen.findByRole('dialog', { name: 'Travel: Walk to 7. The Strongroom' }));
+    const step = within(await screen.findByRole('dialog', { name: 'Move on: Walk to 7. The Strongroom' }));
     expect(step.getByText(/^Opens with the/).textContent).toBe('Opens with the Iron key. No one in the party carries it.');
     expect(step.getByText('Do they get through?')).toBeTruthy();
     await user.click(step.getByRole('button', { name: 'Back' }));
     // The cellar's lock names no key and the way no obstacle: "Locked", its note, and the question.
     expect(await wordsOf('8. The Cellar')).toBe('– walk, 10 minutes, locked');
     await user.click(await travelLine('8. The Cellar'));
-    const cellar = within(await screen.findByRole('dialog', { name: 'Travel: Walk to 8. The Cellar' }));
+    const cellar = within(await screen.findByRole('dialog', { name: 'Move on: Walk to 8. The Cellar' }));
     const block = within(cellar.getByRole('group', { name: 'Locked' }));
     expect(block.queryByText(/Opens with/)).toBeNull();
     expect(block.getByText('Opens from the far side only.')).toBeTruthy();
@@ -200,7 +200,7 @@ describe('A locked way (EB8, elb-6 A)', () => {
     // Open now, the way moves in one tap (sl-9): no step, no question.
     await user.click(await travelLine('6. The Counting Room'));
     await waitFor(() => expect(hereNow(t)).toBe('place-counting'));
-    expect(screen.queryByRole('dialog', { name: 'Travel: Walk to 6. The Counting Room' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Move on: Walk to 6. The Counting Room' })).toBeNull();
     expect(screen.queryByText('Do they get through?')).toBeNull();
   }, 30000);
 
@@ -220,7 +220,7 @@ describe('A locked way (EB8, elb-6 A)', () => {
     };
     await answer('No');
     expect([onNoTime.mock.calls.length, opened()]).toEqual([0, []]);
-    expect(screen.queryByRole('dialog', { name: /^Travel/ })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^Move on/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Open Move on' }));
     await answer('Yes');
     await waitFor(() => expect(onNoTime).toHaveBeenCalledTimes(1));

@@ -138,7 +138,7 @@ import { ACTIVE_NIGHT, afterFlip, OUT_DAY, runsNow, switchesLine, SWITCHES_OFF, 
 import { useStatusBook } from './Statuses.tsx';
 import { gmSceneReads, useGmClock, useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { clockMovedOf, type GmCard, type GmPlace } from '../modules/expedition/sceneForGm.ts';
-import { advanceBy, advanceSeconds, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
+import { advanceBy, advanceSeconds, checkNow, encounterCheckOf, hasWeatherRules, hourTrackNow, needsSeason, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
 import { AdvanceTimeSheet, type AdvanceUnit } from '../ui/AdvanceTimeSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
@@ -147,7 +147,7 @@ import { useHeaderFoldSlots } from './headerFold.tsx';
 import { shortTurn } from './headerFoldRules.ts';
 import { usePhone } from './useWide.ts';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, dateWords, DEPART_LABEL, departModeOf, lightFact, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, partOfDayFact, restEveryWords, restFact, restSheetLines, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, unlitWhy, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, dateWords, DEPART_LABEL, departModeOf, lightFact, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, NO_WEATHER, noneCheckFact, partOfDayFact, playersTopFacts, restEveryWords, restFact, restSheetLines, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, unlitWhy, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, FactsRow, NextTurnButton, SessionButton } from './SceneBand.tsx';
 import { SceneHeaderParts } from './SceneBarWords.tsx';
@@ -887,7 +887,7 @@ export function SceneTime({
   }, [setting]);
   // The reader of a link's book entry over this person's setting (pw-5), for the Light pop-up's rule (pp-15): the
   // setting already read here, so no second load.
-  const settingLinks = useMemo(() => (setting ? linkDetailsOf({ packs: setting.packs, entries: setting.all }) : null), [setting]);
+  const settingLinks = useMemo(() => (setting ? linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries }) : null), [setting]);
   // The place's check, named by p2p-18 (B9): its own name, else its table's, else "Encounter check"; never its id.
   const placeCheck: PlaceCheck | null = useMemo(
     () => (placeCheckRead ? placeCheckOf(placeCheckRead.chain, placeCheckRead.switches, (id) => tables.get(id)?.name ?? null) : null),
@@ -1030,6 +1030,8 @@ export function SceneTime({
   const units = campaignUnits(settings, rulesSets);
   const exploration = readExploration(rulesSets);
   const choices = setting ? settledChoices(setting) : {};
+  // Only a campaign with weather rules has a Weather tile (#2357).
+  const weatherRules = hasWeatherRules(rulesSets, choices);
   const { clock, session, expedition, seasonNotNow: seasonDeclined, played = false, campaignMode = 'downtime', lastMode = null } = scene;
   // Between expeditions (dt-2, M5b step 6a): in Adventure ("in town": End expedition leaves the party there, and End
   // downtime comes back to it), or in Downtime (Start downtime).
@@ -1913,13 +1915,14 @@ export function SceneTime({
   // The scene reading at now (CS3): the lit lights with their steps left, the minute of day, the campaign's day.
   const sceneNow = sceneReading({ at: now, lights: lights ?? [], units, perStep, startedAt: expedition?.startedAt ?? null, daySeconds: mode?.pace === 'day' ? perStep : null });
   const litNow = sceneNow.lights.map((r) => r.light);
+  // Each group's own way: a split party can stand in a dungeon and in the woods at once. With none read, the first
+  // group's is the page's.
+  const wayOf = (g: { number: number }) => method && way && wayOfGroup(sliceTime?.exploring, g.number, method, g === groupsInPlay[0] ? way : wayOfMethod(method));
   const darkGroups = expedition
-    ? groupsInPlay.filter((g, i) =>
+    ? groupsInPlay.filter((g) =>
         groupInDark({
           underWay: true,
-          // Each group's own way: a split party can stand in a dungeon and in the woods at once. With none read, the
-          // first group's is the page's.
-          way: method && way && wayOfGroup(sliceTime?.exploring, g.number, method, i === 0 ? way : wayOfMethod(method)),
+          way: wayOf(g),
           group: g.ids,
           litBy: litNow.map((l) => l.id),
         }),
@@ -1946,10 +1949,12 @@ export function SceneTime({
    * clock; the night stop (a camp made, or the move held for the night check) always counts as night.
    */
   function checkEngine(base: Running | null, at = now): Running | null {
+    return base ? { ...base, now: at, situation: { ...base.situation, night: nightAt(at) } } : null;
+  }
+  function nightAt(at: number): boolean {
     const nightStop = nightAsked !== null || (openCamps ?? []).length > 0;
     const sun = daylightOn(daylightOf(rulesSets), { date, season: date?.season ?? null });
-    const minute = minuteOfDay(at, units);
-    return base ? { ...base, now: at, situation: { ...base.situation, night: isNight(sun, minute, nightStop, (perStep ?? 0) >= (units.day ?? Infinity)) } } : null;
+    return isNight(sun, minuteOfDay(at, units), nightStop, (perStep ?? 0) >= (units.day ?? Infinity));
   }
 
   // Move on (5b-0, pt-f2): the sheet beside the strip runs its moves through this strip's advance. OfferMover offers
@@ -3108,7 +3113,8 @@ export function SceneTime({
       <SceneLightOffer light={lightOffer} />
       <GmSceneNowOffer
         now={{
-          weather: sessionNow === 'none' ? null : bandWeather(),
+          weather: (sessionNow === 'none' ? null : bandWeather()) ?? (weatherRules ? NO_WEATHER : null),
+          byDay: !!expedition && !!mode && !isPartOfDay(mode.step.unit) && !nightAt(now),
           step: mode && !stepsByPart ? advanceLabel(mode, units) : null,
           checks: checksDue,
           session: sessionNow === 'running' ? null : sessionNow === 'none' ? 'start' : 'resume',
@@ -3140,7 +3146,8 @@ export function SceneTime({
   // take them (its groups can't be read) the row stands here.
   const pageFacts = !gm && tableView
     ? {
-        facts: bandFacts,
+        // A town's facts stay as they come.
+        facts: sessionNow === 'none' || !expedition || !mode || isPartOfDay(mode.step.unit) ? bandFacts : playersTopFacts(bandFacts, { dungeon: factGroups.some((g) => wayOf(g) === 'dungeon'), weatherRules }),
         onOpen: openFact,
         claim: setFactsInPage,
         slotAccent,

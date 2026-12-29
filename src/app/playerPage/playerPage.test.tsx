@@ -183,6 +183,9 @@ describe('the Player tab (#1833)', () => {
     const list = await screen.findByRole('dialog', { name: 'Notifications' });
     await user.click(within(list).getByRole('button', { name: /Mother Tallow/ }));
     expect((await screen.findByRole('dialog')).textContent).toContain('the manifest of the cog');
+    // Its details closed, it is gone from the count (#2372).
+    await user.keyboard('{Escape}');
+    expect(await screen.findByRole('button', { name: 'Notices', hidden: true })).toBeTruthy();
   });
 
   // Purpose: with nothing new the banner still answers, with today's words.

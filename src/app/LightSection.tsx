@@ -44,7 +44,7 @@ import type { FactLine, LightRuleLine } from '../modules/expedition/sceneTop.ts'
 import { LinkedNote } from './LinkedNote.tsx';
 import type { LinkDetails } from './placeLinesAtHand.ts';
 import { FactSheet } from './SceneBand.tsx';
-import { ListRow, RowList, StackedButton, WarningSign } from '../ui/parts.tsx';
+import { ListRow, RowList, Spark, StackedButton, WarningSign } from '../ui/parts.tsx';
 import type { EmberKind } from '../ui/Embers.tsx';
 import { LightRing } from '../ui/StatusRing.tsx';
 import { Icon, StatusIcon } from '../ui/icons.tsx';
@@ -465,7 +465,7 @@ export function tapOwnLight(own: CharacterLightView): void {
  * `onOpenItem`; 91-R5), lighting another in the ring's. The ring glows while lit. A tap on it opens its pop-up
  * (`LightRingSheet`; 91-R1 to 91-R4, 91-R6), the one `LightRingHost` draws where the light is read (lsc-b1); with no
  * `ring` on the view (the gallery), the tile draws it itself. A light a cast lit (MG6; page 68) opens its spell's entry
- * from its name. `oneTap` (the Player page, 99-P1): the ring acts at once, as the Scene's Light does (`tapOwnLight`).
+ * from its name, with the spell symbol (`Spark`) before it (#2371). `oneTap` (the Player page, 99-P1): the ring acts at once, as the Scene's Light does (`tapOwnLight`).
  */
 export function LightInAtHand({
   view,
@@ -557,7 +557,15 @@ export function LightInAtHand({
       <div className="light-block__row">
         <LightRing label={label} onTap={!view.ring ? () => setOwnOpen(true) : oneTap ? () => tapOwnLight(view) : () => view.ring!.show()} acts={oneTap && lit} lit={lit} fraction={fraction} endless={endless} figure={time.figure} word={time.word} />
         <div className="light-block__body">
-          {name}
+          {fromSpell ? (
+            // The spell symbol before the name (#2371): a picture, so the name's button keeps its spoken name.
+            <div className="light-block__spell">
+              <Spark />
+              {name}
+            </div>
+          ) : (
+            name
+          )}
           {said && <span className="visually-hidden">{said}</span>}
           {warning && (
             <p className="light-block__words light-block__words--low">

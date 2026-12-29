@@ -2412,9 +2412,9 @@ export function TableSheet({
         )}
         {take ? (
           // Plain until a row is marked, and always a tap: with none marked it says so (cs-15).
-          // #1133 R3-13 (Francis, 2026-12-19): icon left of each word.
+          // #1133 R3-13 (Francis, 2026-12-19): icon left of each word; the tick, as the marked row has (his pick, #2377).
           <button type="button" className={take.marked ? 'button-primary' : 'button-secondary'} onClick={take.onTake}>
-            <Icon name="grab" size={20} />
+            <Icon name="check-mark" size={20} />
             Take it
           </button>
         ) : (

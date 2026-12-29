@@ -1,4 +1,4 @@
-// The GM's Travel (#1681; docs/specs/scene-build.md, SB10, SB16; page 97, frame 97-G26): the ways on from here, a row
+// The GM's ways on, which Move on opens (#1681, #2357; docs/specs/scene-build.md, SB10, SB16; page 97, frame 97-G26): the ways on from here, a row
 // each. Callbacks and props only: the rows are travelRows.ts's, the moves src/app/MoveOn.tsx's.
 import { useState, type ReactNode } from 'react';
 import type { TravelRow } from '../modules/expedition/travelRows.ts';
@@ -54,7 +54,7 @@ export function TravelRowLine({ icon, name, words, asked = null, tone, action, o
 const DOOR = <Icon name="exit-door" size={24} />;
 
 /**
- * The GM's Travel: no title is drawn, and the ✕ stands at the right of the first row. A row for each way on: footprints,
+ * The GM's ways on: no title is drawn, and the ✕ stands at the right of the first row. A row for each way on: footprints,
  * or a door where a lock is shut; the place, then the time and what is in the way. A tap moves the party at once
  * (`onMove`; the move's toast carries Undo). Only a way whose obstacle the GM decides opens a step first ("Do they get
  * through?"). A way that waits for the GM is no tap and has Open the way. With no ways on, Somewhere else
@@ -95,7 +95,7 @@ export function TravelSheet({
     return (
       // A key per step: the list and each step are separate pop-ups to the Dialog, so its focus and Tab trap start again.
       <SheetScope.Provider key={`${step.id}:${step.key}`} value>
-        <Dialog label={move.title} over="Travel" firstRow={<h2 className="dialog__title">{move.title}</h2>} onClose={onClose} preview={preview}>
+        <Dialog label={move.title} over="Move on" firstRow={<h2 className="dialog__title">{move.title}</h2>} onClose={onClose} preview={preview}>
           <WayBody move={move} onAnswer={(yes) => onAnswer(step.id, step.key, yes)} onBack={() => setStep(null)} />
         </Dialog>
       </SheetScope.Provider>
@@ -125,7 +125,7 @@ export function TravelSheet({
   return (
     // From the foot on a phone, as tall as its rows (scene-build, the sheets' rule).
     <SheetScope.Provider key="list" value>
-      <Dialog label="Travel" firstRow={first} onClose={onClose} preview={preview} wide>
+      <Dialog label="Move on" firstRow={first} onClose={onClose} preview={preview} wide>
         {rest.length > 0 && <div className="travel-sheet__rows">{rest}</div>}
       </Dialog>
     </SheetScope.Provider>

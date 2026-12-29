@@ -18,7 +18,7 @@ import type { WeatherNow } from '../modules/expedition/procedure.ts';
 import { readTable, type ReadTable } from '../modules/expedition/tables.ts';
 import type { WeatherRoll } from '../modules/expedition/weatherPlay.ts';
 import type { WeatherView } from './WeatherCard.tsx';
-import { rollLine } from './GmWeatherSheet.tsx';
+import { GmWeatherSheet, rollLine } from './GmWeatherSheet.tsx';
 import { rolledWords, WeatherSheet } from './WeatherSheet.tsx';
 
 afterEach(cleanup);
@@ -89,6 +89,18 @@ describe('the Weather sheet (S10)', () => {
     // Who rolls is behind the ⓘ beside the roll (#1133 C-49), not on the face.
     expect(s.queryByText('The players roll it; you can enter it instead.')).toBeNull();
     expect(s.getByRole('button', { name: 'The players roll it; you can enter it instead.' })).toBeTruthy();
+  });
+
+  // Purpose (#2357): the GM's sheet tells no weather to roll from weather that could not be read, and from one still loading.
+  it('tells the GM no weather, a failed read and a loading one apart', () => {
+    const words = (kind: 'none' | 'error' | 'loading') => {
+      cleanup();
+      render(<GmWeatherSheet db={untouched} user={gm} view={{ kind }} onChanged={() => {}} onClose={() => {}} />);
+      return screen.getByRole('dialog', { name: 'Weather' }).querySelector('.weather__quiet, .form-error[role="alert"]')!.textContent;
+    };
+    expect(words('none')).toBe('No weather to roll now.');
+    expect(words('error')).toBe("Couldn't load today's weather. Check your connection.");
+    expect(words('loading')).toBe("Loading today's weather…");
   });
 
   // Purpose: a weather table whose rows have no effect has no Effect column, so no row of "None"; and a setting that

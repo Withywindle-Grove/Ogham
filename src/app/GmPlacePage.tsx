@@ -692,6 +692,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       }}
       dungeon={inTheDark}
       weather={strip?.weather ?? null}
+      byDay={strip?.byDay ?? false}
       onWeather={() => sceneMover()?.weather()}
       checkDue={checkDue}
       onEncounter={(tile) => (coming ? stillSaving(tile) : between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : openEncounter())}
@@ -707,8 +708,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       accent={moveOnAccent}
       step={between ? null : (strip?.step ?? null)}
       onStep={(tile) => nextTurn({ currentTarget: tile })}
-      travel={place ? 'Travel' : 'Set place'}
-      onTravel={travelOn}
+      noPlace={!place}
+      onMoveOn={travelOn}
     />
   );
 

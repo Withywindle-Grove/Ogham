@@ -266,7 +266,7 @@ async function drive({ devices, quiet }, home, world) {
   await gm.getByRole('button', { name: 'Start session' }).click();
   await openDepart(gm);
   await departStart(gm, PLACE);
-  const nextTurn = await openStep(gm); // Move on's own tap is not counted
+  const nextTurn = await openStep(gm);
   await quiet('the expedition starting');
 
   // Next turn, timed (spd-2): on the GM's Scene from his tap, and on each players' Scene, which shows the turn.

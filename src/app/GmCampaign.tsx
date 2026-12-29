@@ -142,12 +142,15 @@ export function GmCampaign({
   db,
   user,
   campaign,
+  startInviting = false,
   onBack,
   onRetiredChange,
 }: {
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
+  /** Just made: opens on Players with "Invite a player" open, not on the Scene (#2374). */
+  startInviting?: boolean;
   onBack: () => void;
   /** After retiring or bringing back the campaign: when it was retired, or null. */
   onRetiredChange?: (retiredAt: string | null) => void;
@@ -176,7 +179,7 @@ export function GmCampaign({
       current = false;
     };
   }, [db, user.id, campaign.id, logVersion, flagsVersion]);
-  const [inviting, setInviting] = useState(false);
+  const [inviting, setInviting] = useState(startInviting);
   // Setting rules' "Change rules for this campaign" opens the Optional rules group (ruled 2026-10-26).
   const [rulesFocus, setRulesFocus] = useState(0);
   // The ⋯'s Companies: the Players tab, scrolled to its Companies section.
@@ -186,10 +189,11 @@ export function GmCampaign({
   }, [toCompanies]);
   const [reviewed, setReviewed] = useState<string | null>(null);
   // The GM's sections, the same on every device (ruled 2026-10-23): Scene · Players · Rules. The campaign opens on
-  // Scene, the GM console (ruled 2026-10-29); Players is one tap away. Players' devices are unchanged.
+  // Scene, the GM console (ruled 2026-10-29); Players is one tap away. Players' devices are unchanged. One just made
+  // opens on Players, where its players are invited (#2374).
   // After a reload into a new version, the section the GM was on (placeOnReload.ts).
   const [section, setSection] = useState<'scene' | 'players' | 'rules'>(
-    () => tabToRestore<'scene' | 'players' | 'rules'>(campaign.id, ['scene', 'players', 'rules']) ?? 'scene',
+    () => tabToRestore<'scene' | 'players' | 'rules'>(campaign.id, ['scene', 'players', 'rules']) ?? (startInviting ? 'players' : 'scene'),
   );
   useEffect(() => tabRestored(campaign.id), [campaign.id]);
   useEffect(() => noteTab(campaign.id, section), [campaign.id, section]);
