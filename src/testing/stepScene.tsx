@@ -113,8 +113,8 @@ export async function cardLines(user: UserEvent): Promise<string[]> {
   return titles;
 }
 
-/** Opens Travel's list, behind the page's Move on tile. */
+/** Opens the list of ways, by the page's Move on tile. */
 export async function openMoveOn() {
   await travelOn();
-  return within(await screen.findByRole('dialog', { name: 'Travel' }));
+  return within(await screen.findByRole('dialog', { name: 'Move on' }));
 }

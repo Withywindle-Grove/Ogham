@@ -32,7 +32,7 @@ export function LinkInText({ text, canOpen, onOpen }: { text: string; canOpen: (
  * run's "Encounter" in its counter (es-3; page 78, 78-1), named "Encounter: read the encounter rules" (`label`) and
  * saying it opens a pop-up (`popup`).
  */
-export function TextLink({ children, onOpen, label, popup = false, className }: { children: ReactNode; onOpen: () => void; label?: string; popup?: boolean; className?: string }) {
+export function TextLink({ children, onOpen, label, popup = false, className }: { children: ReactNode; /** `at`: the link itself. */ onOpen: (at: Element) => void; label?: string; popup?: boolean; className?: string }) {
   // A span, not a button: a button is never truly inline (Chromium lays it out as an inline block), so its tap area
   // would push the lines apart. Focusable, and Enter opens it, as a link does.
   return (
@@ -42,11 +42,11 @@ export function TextLink({ children, onOpen, label, popup = false, className }: 
       className={className ? `link-in-text ${className}` : 'link-in-text'}
       {...(label ? { 'aria-label': label } : {})}
       {...(popup ? { 'aria-haspopup': 'dialog' as const } : {})}
-      onClick={onOpen}
+      onClick={(event) => onOpen(event.currentTarget)}
       onKeyDown={(event) => {
         if (event.key !== 'Enter') return;
         event.preventDefault();
-        onOpen();
+        onOpen(event.currentTarget);
       }}
     >
       {children}

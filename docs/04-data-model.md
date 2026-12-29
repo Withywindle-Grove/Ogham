@@ -58,7 +58,7 @@ All IDs are UUIDs. Every row has `createdAt`, `createdBy`, `updatedAt` (library 
   - `companies`: true (default) | false: companies, charters, company titles and votes, and the Treasury on or off; off hides, never deletes (ruled 2026-10-24)
   - `time`: roundSeconds (default 6), turnMinutes (default 10), dayHours (default 24); roundsPerTurn and turnsPerDay are computed and stored; a turn must be a whole number of rounds; advanced option to enter ratios directly; label overrides
   - `levelUpWhen` (M7-2): `downtime` | `anyTime`; empty follows the pack's `levelUp.when` (default `downtime`).
-  - `treasureXp` (M7b-1, "Treasure gives XP"): empty follows the pack's `xp.treasure`; true or false overrides it.
+  - `treasureXp` (M7b-1, "Treasure gives XP"): read only where the pack gives a figure (`xp.treasure.perGp` above 0): false turns it off, true or empty follows the pack. With no figure, or 0, treasure gives no XP whatever it says (#2428).
   - `hpRequired`: true when a sheet layout in use marks its `hp` field required (set by "Use this sheet layout", which never makes an `hp` campaign field: HP is the character's own); creation then asks for HP (ruled 2026-10-24, 2026-10-25)
   - `hideProcedureNotes`: hide the exploration procedure's note lines under the time strip (default off; ruled 2026-10-25)
   - `caller`: the caller (mc-76), a character's id, or null for none (the lead, 2026-11-14: a settings key, no migration). Written by the GM through `campaign.update`, logged ("made Wren the caller"); every member reads it, as the other settings. Shown on the caller's banner at the head of the marching order (S12)

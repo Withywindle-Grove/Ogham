@@ -2,7 +2,8 @@
 // P1-like character with `?new=player&p1=details`:
 //   &reference=1    the setting's four chapters: rules, classes, races; a supplement with a rule and two classes of its
 //                   own; a class and a rule that options switch off; in the middle of the first chapter a rule the GM
-//                   keeps; and a second supplement, with marks, that the campaign does not use;
+//                   keeps; and a second supplement, with marks, that the campaign does not use; and, for the links to
+//                   a rule (#2373), an ability that names "Deep dark", a rule with no mark, so in no chapter;
 //   &reference=long the same with long names, a word that cannot break, a level table with many columns, and 0 and 999.
 // Every name and word is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
@@ -63,6 +64,15 @@ const MAKING = [
   { p: 'If your scores add up to less than 50, the GM may let you roll all six again.' },
 ];
 
+/** The rule an ability names (#2373): a heading, a list, a table and a link to another rule. */
+const DEEP_DARK = [
+  { p: 'Where no lamp has burned for a day, the dark is deep. Eyes that see at night see nothing here.' },
+  { h: 'A light in it' },
+  { list: ['A lamp shows half as far.', 'A candle shows only the hand that holds it.'] },
+  { table: { title: 'What a light shows', columns: ['Light', 'In the dark', 'In deep dark'], rows: [['Candle', '10 paces', '0'], ['Lamp', '30 paces', '15 paces'], ['Beacon', '999 paces', '500 paces']] } },
+  { p: 'In a hard year it lasts longer: see [[rule:winter-nights|Winter nights]].' },
+];
+
 /** Gives the P1-like character's campaign its marked rules, and a supplement's. */
 export function addReference(world: FakeWorld, { gm, campaign, flag }: { gm: string; campaign: string; flag: ReferenceFlag }): void {
   const long = flag === 'long';
@@ -111,6 +121,12 @@ export function addReference(world: FakeWorld, { gm, campaign, flag }: { gm: str
   plain('hit-points', 'Hit points', 'At 0 you go under. The marsh does not give back what it has taken.', 5);
   plain('trades', 'Trades', 'Before the marsh called, you worked. Roll or choose.', 7);
   rule(fen, 'gaining', 'Gaining a level', [{ p: 'When your experience is enough, sleep one night under a roof. You wake a level higher.' }], 'Rising in level, p. 31', mark('rising', 1));
+  rule(fen, 'deep-dark', 'Deep dark', DEEP_DARK, 'The dark, p. 40', {});
+  rule(fen, 'winter-nights', 'Winter nights', [{ p: 'A lamp burns for half its time.' }], 'The dark, p. 41', { option: 'hard-winters=on' });
+  for (const entry of tables.library_entries.filter((e) => e.pack_id === fen && e.pack_entry_id === 'lantern-warden')) {
+    const data = entry.data as { abilities: { name: string; note: string }[] };
+    entry.data = { ...data, abilities: data.abilities.map((a) => (a.name === 'Steady flame' ? { ...a, note: `${a.note} See [[rule:deep-dark|Deep dark]].` } : a)) };
+  }
   add(fen, 'option', 'hard-winters', 'Hard winters', { part: 'winter-rules', notes: 'Each winter in the marsh costs one point of Grit, or a friend.', source: 'Rising in level, p. 33', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] });
 
   // The supplement: its rule and its two classes stand in the setting's chapters.

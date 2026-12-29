@@ -314,7 +314,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const spotRead = spotLines?.key === spotKey ? spotLines.lines : null;
   const lines = couldNotRead(spotRead) ? null : spotRead;
 
-  // The party's own place, whatever the card reads: in a Dungeon the Light tile takes the weather's place (SB6), and the
+  // The party's own place, whatever the card reads: in a Dungeon there is no Weather tile (SB6), and the
   // turn's parts stand on the page.
   const exploring = mode === null ? (way ?? null) : wayOfExploring({ chain: reads.partyChain, known: way, method: mode });
   const inTheDark = exploring === 'dungeon';
@@ -378,6 +378,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     chain: reads.chain,
     read: cardLines?.read ?? null,
     packs: { card: linksPack, party: linesPackId },
+    linked: { places: packPlaces, shown, onPlace: readAhead },
     cardData: cardEntry?.data ?? null,
     hoards,
     person,
@@ -561,6 +562,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       onTap={taps.tapBox}
       onCreature={(id, button, box) => taps.openEntry('statBlock', id, button, box)}
       onTable={(id, button) => taps.openRows(id, 'card', button)}
+      links={taps.links}
       traps={{ group, placeId: reading ? null : (visited?.place?.id ?? null), party: callerNow.people, held: trapRefused, onDone: onChanged }}
     />
   );
@@ -680,7 +682,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       db={db}
       user={user}
       campaignId={campaign.id}
-      group={group}
       callerNow={callerNow}
       notesOn={reading || coming ? null : place}
       onNoNotes={(tile) => {
@@ -705,8 +706,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       accent={moveOnAccent}
       step={between ? null : (strip?.step ?? null)}
       onStep={(tile) => nextTurn({ currentTarget: tile })}
-      travel={place ? 'Travel' : 'Set place'}
-      onTravel={travelOn}
+      noPlace={!place}
+      onMoveOn={travelOn}
     />
   );
 

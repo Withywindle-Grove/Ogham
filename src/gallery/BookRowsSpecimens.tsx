@@ -31,7 +31,7 @@ function Place({ of, eyes }: { of: keyof typeof BOOK_PLACES; eyes: BookRowEyes |
   const all = entries.map((entry) => ({ ...entry, packId: PACK, packEntryId: entry.id }));
   return (
     <section className="place-page__card">
-      <BookRows card={bookCardOf(bookRowsOf(place, all), bookPicturesOf(place))} tableEntry={tableEntriesOf(all, PACK)} eyes={eyes} pictures={PICTURES} onTap={nothing} onCreature={nothing} />
+      <BookRows card={bookCardOf(bookRowsOf(place, all), bookPicturesOf(place))} tableEntry={tableEntriesOf(all, PACK)} eyes={eyes} pictures={PICTURES} onTap={nothing} onCreature={nothing} links={{ canOpen: ({ kind, id }) => all.some((e) => e.kind === kind && e.id === id), onOpen: nothing }} />
     </section>
   );
 }

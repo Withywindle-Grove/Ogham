@@ -1,8 +1,8 @@
-// The GM's Travel (#1681; docs/specs/scene-build.md, SB10 and SB16; page 97, frames 97-G26 and 97-H4), in a real browser
+// The ways on, which the GM's Move on opens (#1681; docs/specs/scene-build.md, SB10 and SB16; page 97, frames 97-G26 and 97-H4), in a real browser
 // on the layout page (`?moveOn=frame`, `gm`, `asked`, `none`, `none-way-out`, `way-out`; src/gallery/TravelSpecimens.tsx) and over the
 // GM's Scene (`?as=gm&placePage=spot&ways=1`). What it checks, in plain words:
 //   1. No title is drawn: the ✕ stands at the right of the first row, level with it, and covers none of it. The pop-up is
-//      still named "Travel" for a screen reader.
+//      still named "Move on" for a screen reader (#2357).
 //   2. Every row is a 44 px target as wide as the list (the first is shorter by the ✕), at least 8 px from the next, its
 //      name in small capitals and its quiet words after it; a long name with 999 turns wraps inside its row.
 //   3. A locked way shows the door; a way not open yet is no tap, and has Open the way, a 44 px target.
@@ -31,10 +31,10 @@ const box = async (l: Locator) => {
   return b;
 };
 
-/** The layout page's Travel at a state, at rest: a sheet slides up on a phone. */
+/** The layout page's ways on at a state, at rest: a sheet slides up on a phone. */
 async function openTravel(page: Page, state: string) {
   await page.goto(`/layout.html?moveOn=${state}`);
-  const sheet = page.getByRole('dialog', { name: 'Travel', exact: true });
+  const sheet = page.getByRole('dialog', { name: 'Move on', exact: true });
   await sheet.waitFor();
   await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   await page.evaluate(() => document.fonts.ready);
@@ -49,7 +49,7 @@ async function shoot(page: Page, name: string) {
 
 for (const size of SIZES) {
   for (const scheme of SCHEMES) {
-    test.describe(`the GM’s Travel (${size.name}, ${scheme})`, () => {
+    test.describe(`the GM’s ways on (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
       const frame = size.name === '375' ? '97-H4-travel-375' : `97-G26-travel-${size.name}`;
 
@@ -57,7 +57,7 @@ for (const size of SIZES) {
       test('the frame: three rows, no title, the ✕ beside the first', async ({ page }) => {
         const sheet = await openTravel(page, 'frame');
         await expect(sheet.locator('.travel-row__name')).toHaveText(['2. The fish market', '3. Ferry steps', 'The fen road']);
-        await expect(sheet.getByText('Travel', { exact: true })).toHaveCount(0);
+        await expect(sheet.getByText('Move on', { exact: true })).toHaveCount(0);
         const [first, close] = await Promise.all([box(sheet.locator('.travel-row').first()), box(sheet.getByRole('button', { name: 'Close' }))]);
         expect(close.x).toBeGreaterThanOrEqual(first.x + first.width);
         expect(Math.abs(close.y + close.height / 2 - (first.y + first.height / 2))).toBeLessThanOrEqual(first.height / 2);
@@ -84,6 +84,8 @@ for (const size of SIZES) {
         const [outer, inner] = await Promise.all([box(stair), box(stair.locator('.travel-row__text'))]);
         expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 1);
         expect(inner.y + inner.height).toBeLessThanOrEqual(outer.y + outer.height + 1);
+        // A way out of the Area names the Area it leads to (#2362).
+        await expect(stair).toContainText('to the Customs Quarter');
         await expect(sheet.locator('.travel-row').filter({ hasText: '7. The strongroom' })).toContainText('no time given, through the strongroom door, locked');
         // Not open yet: the row itself is no button.
         const gate = sheet.locator('.travel-row').filter({ hasText: '6. The reed gate' });
@@ -125,7 +127,7 @@ for (const size of SIZES) {
         await shoot(page, `${frame}-way-out-${scheme}`);
       });
 
-      // The two tiles and the sheet in the app (97-G25, 97-G26): Travel opens over the GM's Scene.
+      // The tiles and the sheet in the app (#2357, 97-G26): one tap on Move on opens it over the GM's Scene.
       test('over the GM’s Scene', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&ways=1');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -133,7 +135,7 @@ for (const size of SIZES) {
         await expect(await stepTile(page)).toBeVisible();
         await shoot(page, `97-G25-move-on-${size.name}-${scheme}`);
         await travelOn(page);
-        const sheet = page.getByRole('dialog', { name: 'Travel', exact: true });
+        const sheet = page.getByRole('dialog', { name: 'Move on', exact: true });
         await expect(sheet.getByRole('button', { name: /^2\. The wreck/ }).first()).toBeVisible();
         await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
         await shoot(page, `${frame}-scene-${scheme}`);
@@ -145,7 +147,7 @@ for (const size of SIZES) {
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
         await travelOn(page);
-        const sheet = page.getByRole('dialog', { name: 'Travel', exact: true });
+        const sheet = page.getByRole('dialog', { name: 'Move on', exact: true });
         const elsewhere = sheet.getByRole('button', { name: 'Somewhere else – no time passes' });
         await expect(elsewhere).toBeVisible();
         await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
@@ -161,7 +163,7 @@ for (const size of SIZES) {
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
         await travelOn(page);
-        const sheet = page.getByRole('dialog', { name: 'Travel', exact: true });
+        const sheet = page.getByRole('dialog', { name: 'Move on', exact: true });
         await expect(sheet.getByRole('button', { name: /^2\. The wreck/ }).first()).toBeVisible();
         await expect(page.locator('.toast')).toContainText("Couldn't check which way the players asked for.");
         await expect(sheet.locator('.travel-row--glowing')).toHaveCount(0);

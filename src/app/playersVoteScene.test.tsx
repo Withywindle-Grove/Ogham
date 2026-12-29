@@ -8,7 +8,7 @@
 //   3. another player reads who asks, is told under "!", votes by one tap and changes it, on this device and in the
 //      database;
 //   4. secret (hard rule 5): no count, and no other player's name or ballot, is on the page or in what is sent to it;
-//   5. the last ballot ends it: the result is a notice, put away like the others, and its row opens nothing;
+//   5. the last ballot ends it: the result is a notice, put away like the others, from its tile or its row in the menu;
 //   6. at 0:00 the buttons stay and say that the vote has ended;
 //   7. in the GM's view of a player nothing says whether they voted, and a tap says whose it is; the GM's own Scene has none;
 //   8. the GM's pause and go on show here, and the runes share out the length that the GM set (#1666).
@@ -307,8 +307,8 @@ describe('another player answers (3, 4; 97-P24)', () => {
 
 describe('the result (5; 97-P8)', () => {
   // Purpose: the last ballot, this device's own, ends the vote at once; its result is one line with ✕, which puts it
-  // away under Notices, where its row opens nothing.
-  it('takes the tile’s place, is put away, and stands in the menu', async () => {
+  // away for good (#2372).
+  it('takes the tile’s place, and is put away for good', async () => {
     await tessCalls();
     await votes(ana, 'nay');
     const user = await openScene();
@@ -321,10 +321,23 @@ describe('the result (5; 97-P8)', () => {
     await user.click(result.getByRole('button', { name: 'Put away: Proposition fails! Do better.' }));
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Proposition fails! Do better.' })).toBeNull());
     expect(world.tables.player_marks).toMatchObject([{ player_user_id: sam, kind: 'vote', about: world.tables.scene_votes[0]!.id }]);
-    await user.click(await screen.findByRole('button', { name: 'Notices, 1 waiting' }));
+    await openTab(user, 'Player');
+    expect(await screen.findByRole('button', { name: 'Notices' })).toBeTruthy();
+  });
+
+  // Purpose (#2372): in the Player tab's menu the result is all in its row, so the row's tap puts it away.
+  it('is put away by its row in the menu', async () => {
+    await tessCalls();
+    await votes(ana, 'nay');
+    const user = await openScene();
+    await user.click((await tile(THEIRS)).getByRole('button', { name: 'Nay' }));
+    await screen.findByRole('group', { name: 'Proposition fails! Do better.' });
+    await openTab(user, 'Player');
+    await user.click(await screen.findByRole('button', { name: 'Notices, 1 new' }));
     const menu = within(await screen.findByRole('dialog', { name: 'Notifications' }));
-    expect(menu.getByText('Proposition fails! Do better.')).toBeTruthy();
-    expect(menu.queryByRole('button', { name: /Proposition/ })).toBeNull();
+    await user.click(menu.getByRole('button', { name: 'Put away: Proposition fails! Do better.' }));
+    expect(await menu.findByText('Nothing new.')).toBeTruthy();
+    await waitFor(() => expect(world.tables.player_marks).toMatchObject([{ player_user_id: sam, kind: 'vote', undone: false }]));
   });
 
   // Purpose: ended by another player's ballot, the result comes here live.

@@ -42,7 +42,6 @@ function Top() {
       db={createFakeDb().db}
       user={{ id: 'gm', roles: {} } as CurrentUser}
       campaignId="camp"
-      group={1}
       callerNow={noCaller}
       notesOn={null}
       onNoNotes={vi.fn()}

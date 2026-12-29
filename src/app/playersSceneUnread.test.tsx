@@ -120,7 +120,8 @@ describe('the marks that could not be read (1, 2)', () => {
     world.failTable('player_marks', null);
     await clockMoves();
     await waitFor(() => expect(words()).toEqual(['The open one.']));
-    expect(await screen.findByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
+    // The one put away is counted nowhere (#2372).
+    expect(screen.getByRole('button', { name: 'Notices' })).toBeTruthy();
   });
 
   // Purpose 2: a tile put away on another device while a read failed leaves on the next change, not only on the next

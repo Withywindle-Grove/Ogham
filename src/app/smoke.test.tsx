@@ -355,7 +355,7 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
     await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
     await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
-    // The form is open from the start (#2374).
+    // The invite form is open from the start (#2374).
     await user.click(await screen.findByRole('button', { name: 'Make invite link' }));
     const code = (await screen.findByText(/\/join\/[A-Z2-9]{8}$/)).textContent!.slice(-8);
     const stored = () => world.tables.invites.find((invite) => invite.code === code)!.status;
@@ -1126,14 +1126,14 @@ describe('invites', () => {
     await user.click(screen.getByRole('checkbox', { name: "Pick Fen walker's kit" }));
     const rolls = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
     expect(rolls.getByText('Roll 1 of 2')).toBeTruthy();
-    await user.click(rolls.getByRole('radio', { name: /^4 to 6 Quilted coat/ }));
+    await user.click(rolls.getByRole('radio', { name: /^4–6 Quilted coat/ }));
     await user.click(rolls.getByRole('button', { name: 'Next' }));
     expect(rolls.getByText('Roll 2 of 2')).toBeTruthy();
-    await user.click(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }));
-    await user.click(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }));
+    await user.click(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }));
+    await user.click(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }));
     // Rolled twice: ✓✓ on the row, no count in words (R3-8, retest 4 T3; phone test 2026-11-09).
-    expect(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }).textContent).toBe('1 to 4 Hooked staff✓✓');
-    expect(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }).getAttribute('aria-checked')).toBe('true');
+    expect(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }).textContent).toBe('1–4 Hooked staff✓✓');
+    expect(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }).getAttribute('aria-checked')).toBe('true');
     const reed = world.tables.actors.find((a) => a.name === 'Reed')!;
     expect(world.tables.inventory_lines.filter((l) => l.actor_id === reed.id)).toEqual([]);
     // Done on the last step takes the kit.
@@ -1153,7 +1153,7 @@ describe('invites', () => {
     const kitEntry = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
     await user.click(kitEntry.getByRole('button', { name: 'Change Armour' }));
     const again = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
-    await user.click(again.getByRole('radio', { name: /^1 to 3 nothing/ }));
+    await user.click(again.getByRole('radio', { name: /^1–3 nothing/ }));
     await user.click(again.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.actor_id === reed.id).map((l) => l.name)).toEqual(['Reed lamp', 'Hooked staff', 'Hooked staff']));
   });

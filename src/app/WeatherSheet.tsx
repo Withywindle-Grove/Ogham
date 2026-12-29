@@ -61,7 +61,7 @@ function PlayersWeatherSheet({ db, user, view, live, onChanged, onClose, preview
     if (view.kind === 'error') {
       return {
         first: (
-          <p className="weather__quiet" role="alert">
+          <p className="form-error" role="alert">
             Couldn't load today's weather. Check your connection.
           </p>
         ),

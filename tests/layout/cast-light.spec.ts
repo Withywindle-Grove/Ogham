@@ -10,6 +10,7 @@
 //      toast now (sitting C of notices-for-the-gm, 19 Dec: 92-T over the frame's toast); the "!" is on, and its Urgent
 //      pop-up holds "Your <spell> ended" with Light another.
 //   3. The 44-letter glimmer wraps beside the ring, inside the block.
+//   4. The spell symbol stands before the name, lit and ended, on the name's first line however long it is (#2371).
 // Each frame is saved to layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -59,6 +60,20 @@ async function nameBesideRing(block: Locator, ring: Locator, name: string) {
   expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(blockBox.x + blockBox.width + 0.5);
 }
 
+/** The spell symbol, 20 px, stands before the name, its middle on the name's first line of words. */
+async function symbolBeforeName(block: Locator, name: string) {
+  const symbol = await boxOf(block.locator('.spark svg'));
+  const line = await block.getByRole('button', { name, exact: true }).evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents([...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!);
+    const { left, top, bottom } = range.getClientRects()[0]!;
+    return { left, top, bottom };
+  });
+  expect(symbol.width).toBe(20);
+  expect(symbol.x + symbol.width, 'the symbol is before the name').toBeLessThanOrEqual(line.left);
+  expect(Math.abs(symbol.y + symbol.height / 2 - (line.top + line.bottom) / 2), 'in the middle of its first line').toBeLessThanOrEqual(2);
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(scheme, () => {
     for (const size of SIZES) {
@@ -80,6 +95,7 @@ for (const scheme of ['light', 'dark'] as const) {
             expect(Math.round(ringBox.width)).toBe(76);
             expect(Math.round(ringBox.height)).toBe(76);
             await nameBesideRing(block, ring, name);
+            await symbolBeforeName(block, name);
             await expect(block.locator('.light-ring__figure')).toHaveText('6');
             await expect(block.getByRole('switch')).toHaveCount(0);
             await fits(page, size.width);
@@ -117,6 +133,7 @@ for (const scheme of ['light', 'dark'] as const) {
             await expect(block.getByText('Ended', { exact: true })).toBeVisible();
             await expect(block.getByText(/Burnt out/)).toHaveCount(0);
             await nameBesideRing(block, ring, name);
+            await symbolBeforeName(block, name);
             await expect(block.getByRole('button', { name: 'Light another' })).toHaveCount(0);
             await fits(page, size.width);
             if (flag !== 'light') await screenshot(page, `${frame}-${size.name}-${scheme}`);
