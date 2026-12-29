@@ -265,4 +265,5 @@ begin
   return done;
 end;
 $$;
-revoke execute on function private.plain_link_text(text) from public, anon, authenticated;
+-- No revoke here: a signed-in GM's tell runs it (granted in 20261226021541_fix_2157_link_marks_on_lines.sql), and the
+-- replace keeps that grant.
