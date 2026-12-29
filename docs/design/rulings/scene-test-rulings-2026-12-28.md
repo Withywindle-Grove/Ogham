@@ -125,7 +125,7 @@ The other rulings of that day have their own files: moving by the map (`move-by-
 **Notes to earlier rulings**
 
 - **tsr-26, the wind and the weather on water:** the ruling stands, but it is not in this loop. It waits for the design of water exploration (#2450; Francis, 01:21: "we haven't fully designed water exploration mode yet so this is a bit advanced of our build"). Until then a wind step works as today. The wind then gets its own tile.
-- **tsr-29, the morning asks only what the book leaves open** (#2462; Francis, 01:50: "agree"). The GM is asked Ends or Stays only for an effect whose text leaves open whether it lasts through the night, and the row shows the book's words. An end that the book fixes gets no row: "until dawn" ends, "one full day of rest" stays.
+- **tsr-29, the morning asks only what the book leaves open** (#2462; Francis, 01:50: "agree"). The GM is asked Ends or Stays only for an effect whose text leaves open whether it lasts through the night, and the row shows the book's words. An end that the book fixes gets no row: "until dawn" ends, a rest of a whole day stays.
 - **tsr-29, "until dawn"** (#2462; Francis, 02:48, "Yes"): it ends at dawn, not only at Morning, also for someone who did not sleep.
 - **tsr-29, a good sleeper** (#2462; Francis, 02:48, "Yes"): each effect "until rest" ends by itself, without a question. An effect that the pack marks as "stays", such as one that needs a full day of rest, stays for a good sleeper too (Claude).
 

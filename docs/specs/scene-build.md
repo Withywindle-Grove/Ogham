@@ -35,7 +35,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | SB3 | The place card | The book's words, rows with eyes, boxes and tables. Each heading folds its section. | 97-G1, 97-H2; the folding sections: 102-G1, 102-G2, 102-H1; a trap's row: SB24 |
 | SB4 | What a box opens | Creature, person and item sheets, magic item rows, a shown picture, "Who slipped?", a table's rows. | 97-G29 to 97-G34 |
 | SB5 | Finding a place | Breadcrumb, Areas, Locations, reading ahead, the map pop-up. | 97-G35 to 97-G38, 97-H8; the map tile with its labels: 102-G1; in a dungeon SB20 |
-| SB6 | Caller, Weather, Light | Three tiles and their sheets. | 97-G5 to 97-G10, 97-H5, 97-H7 |
+| SB6 | Caller, Weather, Light | Three tiles and their sheets (the GM's Light tile goes: tsr-54, #2357). | 97-G5 to 97-G10, 97-H5, 97-H7 |
 | SB7 | Encounter | The sheet, the run, the panel, Resolve. | 97-G11 to 97-G21, 97-G45, 97-H3, 97-H6; the panel with its results: 97-G81, 97-G82, 97-H36, 97-H37; after it: 97-G83 |
 | SB8 | Rules, Region | The Rules tile opens a placeholder, Region (Knowledge and Rules, with two switches) and Adventure. | 97-G67, 97-G68, 97-G69; the switches: 97-G24 |
 | SB9 | Give and treasure | The one Give sheet, Treasure here, part of a stack, Destroy. | 97-G27, 97-G28, 97-G30 |

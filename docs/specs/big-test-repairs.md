@@ -88,7 +88,7 @@ Players meet smaller faults. A button casts a spell that they only wanted to rea
 40. As the GM, I want to be asked for the weather at a session's start only when the day has none, so that I roll once a day.
 41. As the GM, I want to mark a place outdoors or indoors, so that the right tile shows.
 42. As the GM, I want to pick a special season, so that its own table is rolled.
-43. As the GM, I want both the wind and the weather on water, so that both of the book's rules count.
+43. As the GM, I want both the wind and the weather on water, so that both of the book's rules count. (Not in this loop: #2450 waits for the design of water exploration.)
 44. As the GM, I want to set the waking hour, so that a sleep at noon ends in the evening.
 45. As the GM, I want to be asked which effects end for a bad sleeper, so that the book decides and not the app.
 46. As the GM, I want tiredness to last until a good night where the book says so.
@@ -284,7 +284,7 @@ Pictures: private notes, `scratch/loop-last-screens/sheets/2432-special-season-*
 
 - **The waking hour** (tsr-28): the choice "Until morning" is named "Sleep", and the GM sets the hour there, at "Rest until". The notice says the hour that was set ("Party rests until 21:00"). 8 hours are filled in, and the hour of study when a caster is there. A night may end before dawn. **Read by:** the time strip and the players' Rest sheet, which shows the length and cannot set it. Lights and timed effects follow the clock.
 - **A condition from a bad night** (tsr-29) ends at that character's next good night, where the pack's condition says that it lasts until a good night's rest. Any other ends as the pack says (Claude, from tsr-1). The builder names the field that says so; where the pack is silent, the condition stays after any night, the app asks nothing, and the GM takes it off by hand, as any other status (the coordinator's choice; Francis can change it). Bad nights add up where the pack marks the condition so. One that the GM put on by hand is not taken off.
-- **For a bad sleeper** the GM is asked if an effect "until rest" ends or stays, but only where the book leaves it open whether it lasts through the night (#2462; tsr-29 and its notes). The row shows the book's words. Nothing is picked before. An end that the book fixes gets no row: "until dawn" ends, "one full day of rest" stays. One Undo takes the night back.
+- **For a bad sleeper** the GM is asked if an effect "until rest" ends or stays, but only where the book leaves it open whether it lasts through the night (#2462; tsr-29 and its notes). The row shows the book's words. Nothing is picked before. An end that the book fixes gets no row: "until dawn" ends, a rest of a whole day stays. One Undo takes the night back.
 - **"Until dawn" ends at dawn,** not only at Morning, also for someone who did not sleep (#2462).
 - **For a good sleeper** each effect "until rest" ends without a question (#2462). One that the pack marks as "stays" stays for a good sleeper too (Claude).
 - **The chance that a spell fails:** the pack says the chance, its words, and what gives it (a bad night, a watch). Only then can the GM mark who stood watch. That character's cast shows the words until the next good night. The table rolls; the app rolls nothing and takes no spell. A watch still does not break the night.
