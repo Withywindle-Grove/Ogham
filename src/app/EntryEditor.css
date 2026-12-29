@@ -71,18 +71,6 @@
 }
 
 /* Yes / No as two buttons; neither chosen means "—" (ruled 2026-10-24). */
-.entry-editor__yes-no {
-  display: flex;
-  gap: var(--gap);
-}
-
-.entry-editor__yes-no [aria-pressed='true'] {
-  border-color: var(--selected-edge);
-  box-shadow: inset 0 0 0 calc(var(--line-selected) - var(--line-control)) var(--selected-edge);
-  background: var(--selected);
-  color: var(--ink);
-}
-
 /* A field's label with its ⓘ just after it (#1133 c, R4-26, R4-27): the hint opens from the ⓘ, and the ⓘ's 44 px
    reach is kept out of the label's height. */
 .entry-editor__label-row {

@@ -3,9 +3,14 @@
 .prepared-spells {
   display: grid;
   align-items: start;
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
+}
+
+/* One card under 900 px: the columns lie flat in it. */
+@media (max-width: 899.98px) {
+  .prepared-spells__column {
+    background: none;
+    box-shadow: none;
+  }
 }
 
 .prepared-spells__column {
@@ -133,12 +138,6 @@
     gap: var(--space-3);
     background: none;
     box-shadow: none;
-  }
-
-  .prepared-spells__column {
-    border-radius: var(--radius-card);
-    background: var(--tile-fill);
-    box-shadow: var(--shadow-tile);
   }
 
   .prepared-spells__column > .prepared-spell:last-child {

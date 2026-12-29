@@ -1,10 +1,10 @@
-// The Drop sheet's stacked foot (Give has page 97's sheet since #1672, giveSheet1672.spec.ts) (#1535; page 96, frames 96-1B and 96-P1 of
-// docs/design/mockups/december/96-give-foot-sitting-a.html, approved 2026-12-21; docs/06 §1), on the layout page's
-// player with `give=crowd` (src/testing/layoutHarness.tsx). In a
+// The Drop sheet's foot (Give has page 97's sheet since #1672, giveSheet1672.spec.ts) (#1535; page 96, frames 96-1B and
+// 96-P1, whose list of two became a row of halves with std-6; page 105, frame 105-2; #2321; docs/06, Components, Detail
+// sheet), on the layout page's player with `give=crowd` (src/testing/layoutHarness.tsx). In a
 // real browser on a tablet held sideways (1180 × 820), a smaller tablet (1024 × 768) and a phone (375 × 812), light
 // and dark. Test pictures under test-results/layout-screens/give-foot-*.png, to be set beside the frames. Purposes, in
 // plain words:
-//   96-1B, 96-P1. One foot at the sheet's end: Not now above the main button, both the foot's full width and one height
+//   One foot at the sheet's end: Not now, then the main button at the right, equal halves of the foot and one height
 //        (56 px or more), 8 px apart; no button at the top; in view, inside the sheet and the screen (the fault of game
 //        feedback 5 and 14: the main button scrolled away).
 //   Drop on a stack (Pack tab): the main button "Drop 18".
@@ -62,17 +62,18 @@ async function footOf(sheet: Locator) {
   });
 }
 
-/** The 96-1B and 96-P1 rules: Not now above the accent, both full width and one height, 8 px apart, all in view. */
-function expectStacked(m: Awaited<ReturnType<typeof footOf>>, accent: string) {
-  expect(m.className).toContain('action-bar--stacked');
+/** The foot's rules (std-6, prt-6): Not now left of the accent, equal halves at one height, 8 px apart, all in view. */
+function expectHalves(m: Awaited<ReturnType<typeof footOf>>, accent: string) {
+  expect(m.className).toContain('dialog__actions');
   expect(m.words).toEqual(['Not now', accent]);
   expect(m.tops).toBe(0);
   const [notNow, main] = m.buttons;
-  expect(notNow!.bottom).toBeLessThanOrEqual(main!.top);
-  expect(Math.round(main!.top - notNow!.bottom)).toBe(8);
+  expect(Math.abs(notNow!.top - main!.top)).toBeLessThan(0.5);
+  expect(Math.round(main!.left - notNow!.right)).toBe(8);
+  expect(Math.abs(notNow!.left - m.foot.left)).toBeLessThan(1);
+  expect(Math.abs(main!.right - m.foot.right)).toBeLessThan(1);
+  expect(Math.abs(notNow!.width - main!.width)).toBeLessThan(1);
   for (const b of [notNow!, main!]) {
-    expect(Math.abs(b.left - m.foot.left)).toBeLessThan(1);
-    expect(Math.abs(b.right - m.foot.right)).toBeLessThan(1);
     expect(b.height).toBeGreaterThanOrEqual(56);
     // In view: inside the sheet and inside the screen.
     expect(b.top).toBeGreaterThanOrEqual(m.card.top);
@@ -84,9 +85,9 @@ function expectStacked(m: Awaited<ReturnType<typeof footOf>>, accent: string) {
 
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
-    // Purpose: Drop on a stack (the same part, asking how many, from the Pack tab) takes the same foot, its main button
-    // "Drop 18".
-    test(`Drop: the same stacked foot (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
+    // Purpose: Drop on a stack (asking how many, from the Pack tab) takes the shared foot, its main button "Drop 18" at
+    // the right.
+    test(`Drop: Not now, then Drop 18 at the right (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto('/layout.html?as=player&give=crowd');
@@ -98,7 +99,7 @@ for (const size of SIZES) {
       await expect(sheet).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await settled(page);
-      expectStacked(await footOf(sheet), 'Drop 18');
+      expectHalves(await footOf(sheet), 'Drop 18');
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await shot(page, `drop-${size.frame}`, size.width, scheme);

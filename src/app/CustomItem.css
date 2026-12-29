@@ -40,9 +40,6 @@
 /* The panel: one row for each figure, a hair rule between. */
 .custom-item__panel {
   padding-inline: var(--space-2);
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
 }
 
 .custom-item__row {
@@ -73,22 +70,17 @@
   font-weight: var(--weight-book-text);
 }
 
-/* Every box and stepper has one width, so their edges line up. */
-.custom-item__row > :is(.custom-item__box, .typed-stepper) {
-  flex: none;
-  inline-size: 164px;
-}
-
+/* A box is as wide as a typed stepper (Stepper.css), so their edges line up. */
 .custom-item__box {
+  flex: none;
+  inline-size: calc(var(--tap-hp) * 2 + 92px);
   font-weight: var(--weight-book-name);
   text-align: end;
 }
 
-/* 100-P23 draws Small with round ends. */
 .custom-item__small {
   flex: none;
   padding-inline: var(--space-2);
-  border-radius: var(--radius-pill);
 }
 
 .custom-item__chips {
@@ -99,16 +91,13 @@
   min-inline-size: 0;
 }
 
-/* 100-P33: round ends, as Small; one that is on is filled with ink. A long name wraps inside its chip. */
+/* 100-P33: one that is on is filled with ink. A long name wraps inside its chip. */
 .custom-item__mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   max-inline-size: 100%;
-  padding-block: var(--space-1);
-  /* Half of one line's height: round at one line, and the curve keeps off the words at three. */
-  border-radius: calc(var(--tap) / 2);
   overflow-wrap: anywhere;
   text-align: start;
 }
@@ -125,17 +114,18 @@
   font-weight: var(--weight-book-name);
 }
 
-.custom-item__foot {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-block-start: var(--space-1);
-}
-
-.custom-item__foot > .stacked-button {
-  white-space: normal;
-}
-
 @media (max-width: 699px) {
+  /* The weight's row holds a chip too: at the larger text its − and + go under the name. */
+  .custom-item__row {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .custom-item__box,
+  .custom-item__row > .typed-stepper {
+    inline-size: calc(var(--tap-hp) * 2 + 88px);
+  }
+
   /* 100-Q33: the name on a line of its own, the chips under it from the left. */
   .custom-item__row--chips {
     flex-direction: column;
@@ -148,12 +138,6 @@
 }
 
 @media (min-width: 700px) {
-  /* What stands under the name ends where its box ends: the ✕ has a column of its own. */
-  .custom-item,
-  .custom-item__foot {
-    padding-inline-end: calc(var(--tap) + var(--space-3));
-  }
-
   .custom-item__types {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -177,14 +161,5 @@
 
   .custom-item__label {
     font-size: var(--text-20);
-  }
-
-  .custom-item__row > :is(.custom-item__box, .typed-stepper) {
-    inline-size: 180px;
-  }
-
-  .custom-item__foot {
-    grid-template-columns: auto auto;
-    justify-content: space-between;
   }
 }

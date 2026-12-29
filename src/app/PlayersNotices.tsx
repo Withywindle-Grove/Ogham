@@ -286,7 +286,7 @@ export function NotificationsPopUps({ view, at, setAt, levelOpen, others, onOthe
     } else setAt(notice);
   };
   return (
-    <Dialog label="Notifications" menu noClose plainTitle onClose={close}>
+    <Dialog label="Notifications" menu noClose onClose={close}>
       <div ref={list} tabIndex={-1}>
         {count === 0 && others === 0 ? (
           <p className="notifications__none">Nothing new.</p>

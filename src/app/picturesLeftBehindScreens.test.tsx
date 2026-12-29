@@ -312,7 +312,7 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
     expect(within(panel).getByText('Not in the .zip: images/cellar.png')).toBeTruthy();
     const undo = within(panel).getByRole('button', { name: 'Undo' });
     expect(undo.className).toContain('button-secondary--small');
-    expect(undo.parentElement!.className).toContain('sheet-foot--split');
+    expect(undo.parentElement!.className).toBe('dialog__actions');
     // On a phone the sheet asks for a toast above its top edge (67-19 A), as every sheet's foot does (FX3-3).
     expect(undo.parentElement!.getAttribute('data-toast-above')).toBe('');
     expect(undo.compareDocumentPosition(within(panel).getByRole('button', { name: 'Add it' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

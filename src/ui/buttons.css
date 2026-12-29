@@ -1,6 +1,6 @@
 /*
  * Buttons, in one place (docs/06 "Buttons", ruled 2026-10-25; component inventory: Button, primary / secondary /
- * quiet). A soft shadow and the 1.5 px control border; pressed drops 1 px and loses the shadow; busy shows a wait
+ * quiet). Round ends on every one (std-1; page 105, 105-1): no other stylesheet gives an ordinary button its corners. A soft shadow and the 1.5 px control border; pressed drops 1 px and loses the shadow; busy shows a wait
  * cursor (a button is never greyed out as "disabled": a blocked action explains why in a pop-up).
  * Settled, see 09 2026-10-25 (conventions: never disabled, never greyed): don't add a disabled state.
  */
@@ -12,13 +12,15 @@
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--tap-step);
-  padding: 0 var(--space-5);
-  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-pill);
   box-shadow: var(--shadow-button);
   font-family: var(--font-heading);
   font-weight: var(--weight-heading);
   font-size: var(--text-20);
   line-height: var(--line-heading);
+  /* A long name wraps inside its button. Not `anywhere`: that would let a row squeeze a button to one letter. */
+  overflow-wrap: break-word;
   cursor: pointer;
   transition:
     background-color var(--press-flash),
@@ -34,12 +36,11 @@
 }
 
 /* An ordinary button: its own fill (Linen in light, Vellum in dark; la-1, la-2) and the control border, so it reads as something to press and never as a
-   field (a Garamond label at the labels step, 20). Narrower sides than the primary, so three short choices fit one
-   row on a 375 px phone. */
+   field (a label at the labels step, 20). Narrower sides than the primary (16 px, 105-1). */
 .button-secondary {
   align-self: flex-start;
   min-width: var(--tap);
-  padding: 0 var(--space-3);
+  padding-inline: var(--space-4);
   font-size: var(--text-20);
   border: var(--line-control) solid var(--control);
   background: var(--button-fill);
@@ -67,13 +68,9 @@
   background: var(--button-press);
 }
 
-/* The button-like controls take the button's fill and its pressed fill too (la-3; page 79, 79-3): the stepper's − and
-   + and the damage pad's steps (parts.css), the HP box's − and + (HpBox.css), the GM row's ⋯ (GmCampaign.css), a
+/* The button-like controls take the button's fill and its pressed fill too (la-3; page 79, 79-3): the GM row's ⋯ (GmCampaign.css), a
    table's pin (EncounterTables.css). Each sets --button-fill in its own rule; the press is here, in one place.
    Rows, chips, fold rows and the bare ✕ keep their own look. */
-.stepper__step:active,
-.damage-pad__step:active,
-.hp-box__step:active,
 .gm__last-door .more-menu__button:active,
 .table-item__pin:active {
   background: var(--button-press);

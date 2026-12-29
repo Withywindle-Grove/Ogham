@@ -48,7 +48,7 @@ export function CoinBoxes({
           const bad = refusal?.key === coin.key;
           const box = `${id}-${coin.key}`;
           return (
-            <div key={coin.key} className="coin-box">
+            <div key={coin.key} className="tile-surface coin-box">
               {/* The icon floats in the count's own lines: a long name runs under it, and a long figure goes below it. */}
               <p className="coin-box__count">
                 <span className={`coin-box__icon${coin.metal ? ` ${TINT[coin.metal]}` : ''}`} aria-hidden="true">

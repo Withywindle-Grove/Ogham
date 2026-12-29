@@ -482,9 +482,9 @@ describe('where a player-only pop-up opens (pg32-7c)', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Tap' }));
   });
 
-  // Purpose (audit fix 4): the pop-up's title is drawn as M3f draws it, in ink and sentence case at the Sheet's title
-  // size, not the book's red heading in capitals, even on the Player tab (inside the book's pop-up scope).
-  it('titles the pop-up in ink, not the book’s red heading, even inside the book’s pop-up scope', async () => {
+  // Purpose (std-5, #2321): the pop-up has the one title every pop-up has, with no look of its own, on the Player tab too
+  // (inside the book's pop-up scope). It replaces M3f's title in ink (audit fix 4).
+  it('titles the pop-up with the one title, inside the book’s pop-up scope too', async () => {
     const user = userEvent.setup();
     render(
       <ToastHost>
@@ -498,8 +498,7 @@ describe('where a player-only pop-up opens (pg32-7c)', () => {
     await user.click(screen.getByRole('button', { name: 'Tap' }));
     const pop = await screen.findByRole('dialog', { name: 'Only Sam can take back this change' });
     const title = within(pop).getByRole('heading', { name: 'Only Sam can take back this change' });
-    expect(title.className).not.toContain('book-heading');
-    expect(title.className).toContain('dialog__title--plain');
+    expect(title.className).toBe('dialog__title');
   });
 
   it('opens none on the GM’s own character, nor outside the view: the button acts', async () => {

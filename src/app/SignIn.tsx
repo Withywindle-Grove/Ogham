@@ -3,6 +3,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { CODE_LENGTH, RESEND_SECONDS, codeFromAddress, isCompleteCode, normalizeCode, normalizeEmail, sendCode, verifyCode } from '../core/auth.ts';
 import type { Db } from '../core/supabase.ts';
 import { pendingInvite } from './pendingInvite.ts';
+import '../ui/ErrorLine.css';
 import './SignIn.css';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';

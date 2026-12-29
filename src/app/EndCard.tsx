@@ -7,7 +7,7 @@
 //     underlined word, ic-2) at its right, kept on the card until Done (ap-11: the one exception to "Undo lives in the
 //     toast"; the toast carries it too). It undoes the end only, never a heal.
 //   "Took 3 hours." (or "No time passed.").
-//   "In a safe place?" as the two-sided switch (ds-1d), neither side lit until the first tap (T11b), which it never
+//   "In a safe place?" as a row of choices, neither side lit until the first tap (T11b), which it never
 //     returns to; after Yes (in town, until Not yet) "Staying a while?" with Start downtime and Not yet (`children`).
 //   before the rest, Full rest as a stacked button (the night's sleep), the card's accent; after it, the rest's lines
 //     (`RestLines`, shared with Start downtime's panel): the rest's line naming who was left out, the setting's healing

@@ -206,10 +206,9 @@
   gap: var(--gap);
 }
 
-/* The row's ⋯ drawn as its doors are (M3a, M3b): a small plain button, 44 px square. */
+/* The row's ⋯ drawn as its doors are (M3a, M3b): a small plain button, a 44 px circle. */
 .gm__last-door .more-menu__button {
   border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
   background: var(--button-fill);
   box-shadow: var(--shadow-button);
   color: var(--ink);

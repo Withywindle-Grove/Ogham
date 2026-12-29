@@ -87,7 +87,6 @@ import { useKeyboardCover } from '../ui/keyboardCover.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { Icon } from '../ui/icons.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { useGmSettings } from './gmSettings.tsx';
@@ -840,25 +839,24 @@ function StatusSheet({
           </>
         )}
         {viewer === 'gm' && may && onSetTime && <TimeLeftStepper status={status} book={book} onSetTime={onSetTime} />}
-        <div className="dialog__actions status-sheet__actions">
-          {/* #1133 C-24 (Francis, 2026-12-19): plus, minus and the cross at the left of the words. With levels, the three
-              are one button group (la-4; #1133 rule 3), one height and one width, as the list too (`evenRows`); alone, End
-              it now (or Remove) keeps its own width at the foot's right (ft-1). */}
-          {may && levels && (
-            <ButtonGroup evenRows>
-              <button type="button" className="button-secondary" onClick={() => onStep(1)}>
-                <Icon name="plus" size={20} />
-                Step up
-              </button>
-              <button type="button" className="button-secondary" onClick={() => onStep(-1)}>
-                <Icon name="minus" size={20} />
-                {at <= 0 ? 'Step down (ends it)' : 'Step down'}
-              </button>
-              {remove}
-            </ButtonGroup>
-          )}
-          {may && !levels && remove}
-        </div>
+        {may && (
+          <div className="dialog__actions">
+            {/* #1133 C-24 (Francis, 2026-12-19): plus, minus and the cross at the left of the words. */}
+            {levels && (
+              <>
+                <button type="button" className="button-secondary" onClick={() => onStep(1)}>
+                  <Icon name="plus" size={20} />
+                  Step up
+                </button>
+                <button type="button" className="button-secondary" onClick={() => onStep(-1)}>
+                  <Icon name="minus" size={20} />
+                  {at <= 0 ? 'Step down (ends it)' : 'Step down'}
+                </button>
+              </>
+            )}
+            {remove}
+          </div>
+        )}
       </div>
     </Dialog>
   );
@@ -1036,17 +1034,14 @@ export function LengthAsk({
       )}
       <div className="dialog__actions">
         {/* #1133 C-25 (Francis, 2026-12-19): the back arrow and the plus at the left of the words. */}
-        {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`evenRows`). */}
-        <ButtonGroup evenRows>
-          <button type="button" className="button-secondary" onClick={onBack}>
-            <Icon name="back" size={20} />
-            Back
-          </button>
-          <button type="button" className="button-primary" onClick={add}>
-            <Icon name="plus" size={20} />
-            {busy ? 'Saving…' : `Add ${condition.name}`}
-          </button>
-        </ButtonGroup>
+        <button type="button" className="button-secondary" onClick={onBack}>
+          <Icon name="back" size={20} />
+          Back
+        </button>
+        <button type="button" className="button-primary" onClick={add}>
+          <Icon name="plus" size={20} />
+          {busy ? 'Saving…' : `Add ${condition.name}`}
+        </button>
       </div>
     </div>
   );
@@ -1221,17 +1216,10 @@ export function AddStatusSheet({
     );
   };
 
-  /** The arrow at the head's left, and the words beside it (none where the tap already said them). */
-  const back = (to: string, onBack: () => void, title: ReactNode) => (
-    <>
-      <button type="button" className="dialog__back" aria-label={`Back to ${to}`} onClick={onBack}>
-        <Icon name="back" size={20} />
-      </button>
-      {title}
-    </>
-  );
+  /** The step before this one, by its name: the head's Back goes to it. */
+  let back: { to: string; go: () => void } | null = null;
   const toList = () => go({ kind: 'list' });
-  const title = (words: string) => <h2 className="add-status__title">{words}</h2>;
+  const title = (words: string) => <h2 className="dialog__title">{words}</h2>;
 
   const family = view.kind === 'family' ? rows.flatMap((r) => (r.kind === 'family' && r.name === view.name ? [r] : []))[0] : undefined;
 
@@ -1256,7 +1244,8 @@ export function AddStatusSheet({
     // what they have running under it; a tap goes on to the length, as a condition's row does.
     const asked = view.condition;
     const from = view.from;
-    head = back(from === 'list' ? 'the list' : from, () => go(from === 'list' ? { kind: 'list' } : { kind: 'family', name: from }), title('Whose?'));
+    back = { to: from === 'list' ? 'the list' : from, go: () => go(from === 'list' ? { kind: 'list' } : { kind: 'family', name: from }) };
+    head = title('Whose?');
     body = (
       <div className="add-status">
         {/* #1133 C-69 (Francis, 2026-12-19): the fact stays; the cap's rule behind an ⓘ beside it. */}
@@ -1288,9 +1277,8 @@ export function AddStatusSheet({
     );
   } else if (view.kind === 'custom') {
     const name = customName.trim();
-    head = back(
-      'the list',
-      toList,
+    back = { to: 'the list', go: toList };
+    head = (
       <input
         className="field__input add-status__field"
         aria-label="Name"
@@ -1302,7 +1290,7 @@ export function AddStatusSheet({
           setCustomName(e.target.value);
           setProblem(null);
         }}
-      />,
+      />
     );
     body = (
       <form className="add-status" id="add-status-custom" onSubmit={addCustom} noValidate>
@@ -1310,14 +1298,17 @@ export function AddStatusSheet({
         {howLong}
         <Switch label="Stacks" on={stacks} onChange={setStacks} />
         {errorLine}
-        <button type="submit" className="button-primary add-status__save">
-          {busy ? 'Saving…' : name ? `Add ${name}` : 'Add'}
-        </button>
+        <div className="dialog__actions">
+          <button type="submit" className="button-primary">
+            {busy ? 'Saving…' : name ? `Add ${name}` : 'Add'}
+          </button>
+        </div>
       </form>
     );
   } else if (view.kind === 'family' && family) {
     // The tapped row said which family, so its name is heard, not drawn (Francis, 22 Dec: no header that repeats the tap).
-    head = back('the list', toList, <h2 className="visually-hidden">{family.name}</h2>);
+    back = { to: 'the list', go: toList };
+    head = <h2 className="visually-hidden">{family.name}</h2>;
     body = (
       <div className="add-status">
         <ul className="add-status__list" aria-label={`Kinds of ${family.name}`}>
@@ -1329,7 +1320,7 @@ export function AddStatusSheet({
     );
   } else {
     head = (
-      <>
+      <div className="dialog__line">
         <input
           className="field__input add-status__field"
           type="search" {...searchDone}
@@ -1354,7 +1345,7 @@ export function AddStatusSheet({
           <Icon name="quill-ink" size={20} />
           Custom
         </button>
-      </>
+      </div>
     );
     body = (
       <div className="add-status">
@@ -1402,7 +1393,7 @@ export function AddStatusSheet({
   return (
     // A sheet from the foot on a phone, wherever it opens (97-H32); the wide card from 700 px.
     <SheetScope.Provider value>
-      <Dialog label={view.kind === 'custom' ? `A custom status for ${who}` : `Add ${noun} to ${who}`} onClose={onClose} wide headRow={head}>
+      <Dialog label={view.kind === 'custom' ? `A custom status for ${who}` : `Add ${noun} to ${who}`} onClose={onClose} wide firstRow={head} onBack={back?.go} backTo={back?.to}>
         {body}
       </Dialog>
     </SheetScope.Provider>

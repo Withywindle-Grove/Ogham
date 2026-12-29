@@ -10,6 +10,7 @@ import type { PackEntry, PackKind } from '../modules/library/packFile.ts';
 import { needsPicked } from '../modules/library/ruleGroups.ts';
 import { CreationStep, PickTick } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
 import { RulesBrowser } from './RulesBrowser.tsx';
 import { PicturesNotInRow } from './ImportedPictures.tsx';
@@ -159,7 +160,7 @@ export function SetupPacksStep({
       busy={busy}
     >
       {library === null && <p role="status">Opening your library…</p>}
-      {library === 'error' && <p className="form-error">Couldn't load your library. You can still go on, and add setting rules later.</p>}
+      {library === 'error' && <ErrorLine>Couldn't load your library. You can still go on, and add setting rules later.</ErrorLine>}
       {Array.isArray(library) && library.length === 0 && <p className="auth__meta">{SETUP_WORDS.emptyLibrary}</p>}
       {packs.length > 0 && <KindChips kinds={present} total={packs.length} selected={showing} onSelect={setShown} />}
       {groups.map((group) => (

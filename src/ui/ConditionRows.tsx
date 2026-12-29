@@ -9,7 +9,7 @@ import './ConditionRows.css';
 
 export function ConditionRows({ label, list = false, children }: { label: string; list?: boolean; children: ReactNode }) {
   return (
-    <ul className={list ? 'condition-rows condition-rows--list' : 'condition-rows'} aria-label={label}>
+    <ul className={list ? 'tile-surface condition-rows condition-rows--list' : 'tile-surface condition-rows'} aria-label={label}>
       {children}
     </ul>
   );

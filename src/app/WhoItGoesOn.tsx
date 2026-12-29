@@ -108,7 +108,6 @@ function WhoItGoesOnSheet({ db, request, onClose }: { db: Db; request: WhoReques
         <BookTypeScope.Provider value>
           <Dialog
             label={name}
-            bookHeading
             titleIcon={
               <span className="thing-popup__icon thing-popup__icon--spell">
                 <Icon name="crystal-shine" size={32} />
@@ -144,7 +143,7 @@ function WhoItGoesOnSheet({ db, request, onClose }: { db: Db; request: WhoReques
                       line={(p) => party.has.get(p.id) ?? null}
                     />
                   )}
-                  <div className="dialog__actions who-goes-on__foot">
+                  <div className="dialog__actions">
                     <StackedButton icon="magic-palm" label="Cast" variant="primary" busy={casting} aria-label={`Cast ${name}`} onClick={() => void cast(party.people)} />
                   </div>
                 </>

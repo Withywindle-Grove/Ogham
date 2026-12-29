@@ -48,10 +48,3 @@
 .switched-off__words {
   margin: 0;
 }
-
-/* The pop-up's one plain button: at its own width on a tablet, the sheet's whole width on a phone (56-4). */
-@media (max-width: 699px) {
-  .dialog__actions > .switched-off__turn-on {
-    inline-size: 100%;
-  }
-}

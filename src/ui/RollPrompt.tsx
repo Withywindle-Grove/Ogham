@@ -4,7 +4,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { readRoll } from '../core/rolls.ts';
 import { Icon } from './icons.tsx';
-import { ButtonGroup } from './ButtonGroup.tsx';
 import './RollPrompt.css';
 
 export function RollPrompt({
@@ -61,21 +60,19 @@ export function RollPrompt({
           {problem}
         </p>
       )}
-      <div className="roll-prompt__actions">
-        {/* #1133 C-23 (Francis, 2026-12-19): the tick and the cross at the left of the words. With Cancel beside it, the
-            pair is one button group (la-4; #1133 rule 3), one height as the list too; a lone Save keeps its own width. */}
-        {onCancel ? (
-          <ButtonGroup evenRows>
-            {save}
-            <button type="button" className="button-secondary button-secondary--small" onClick={onCancel}>
-              <Icon name="cancel" size={20} />
-              Cancel
-            </button>
-          </ButtonGroup>
-        ) : (
-          save
-        )}
-      </div>
+      {/* #1133 C-23 (Francis, 2026-12-19): the cross and the tick at the left of the words. With a Cancel it is a pop-up's
+          foot; alone, Save stands in a page's or a sheet's own words at its own width. */}
+      {onCancel ? (
+        <div className="dialog__actions">
+          <button type="button" className="button-secondary" onClick={onCancel}>
+            <Icon name="cancel" size={20} />
+            Cancel
+          </button>
+          {save}
+        </div>
+      ) : (
+        <div className="roll-prompt__actions">{save}</div>
+      )}
     </form>
   );
 }

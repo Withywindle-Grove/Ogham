@@ -122,7 +122,7 @@ function OpenSheet() {
 export function CreationLongTablesSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <>
-      <Specimen name="Long table (Table sheet, long variant): the strip of What you rolled with Show over the range bar, one line each; every row with no folds; two columns on a tablet, one on a phone; the picked row marked">
+      <Specimen name="Long table (Table sheet, long variant): the strip of What you rolled with Show, then the range bar, in one row where they fit; every row with no folds; two columns on a tablet, one on a phone; the picked row marked">
         <OneTableSheet table={TWOS} title="Trinket" picked={SHORT[1]} onPick={none} onClose={none} preview />
       </Specimen>
       <Specimen name="Long table, filtered: 37 shown, the one row it falls in (37–38), Show every row under it">

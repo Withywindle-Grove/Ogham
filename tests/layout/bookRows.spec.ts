@@ -119,7 +119,7 @@ test.describe('the pick table on a phone', () => {
     // The last row comes into view above the foot, never under it.
     await sheet.evaluate((el) => el.scrollBy(0, 10_000));
     const last = (await sheet.getByRole('checkbox', { name: /^20 / }).boundingBox())!;
-    const foot = (await sheet.locator('.table-sheet__pick-foot').boundingBox())!;
+    const foot = (await sheet.locator('.dialog__actions').boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(foot.y + 1);
     // What is marked keeps to two lines; Take these sits at the right, inside the sheet.
     expect(await lineCount(sheet.locator('.table-sheet__pick-line'))).toBeLessThanOrEqual(2);

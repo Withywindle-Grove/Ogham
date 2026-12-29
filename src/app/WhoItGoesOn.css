@@ -16,9 +16,3 @@
   font-size: var(--text-weather-line);
   overflow-wrap: anywhere;
 }
-
-.who-goes-on__foot > .stacked-button {
-  flex: 1;
-  min-block-size: var(--tap-hp);
-  font-size: var(--text-20);
-}

@@ -118,14 +118,14 @@ describe('the GM’s Move on (#1681, #2357; frame 97-G26; the step, frame 13)', 
   });
 
   // Purpose (sf-15; elb-6, 81-4 L): with an obstacle the GM decides, the tap still opens its step, and nothing moves
-  // until the answer; Back stands at the foot's left, alone; Yes and No stay above.
-  it('a way the GM decides: its step first, Back alone at the foot’s left (PU1 A)', async () => {
+  // until the answer; Back is alone in the foot (std-6, #2321); No and Yes stay above.
+  it('a way the GM decides: its step first, Back alone in the foot (PU1 A)', async () => {
     const onMove = vi.fn();
     render(sheet({ onMove }));
     await userEvent.click(screen.getByRole('button', { name: CAVE }));
     expect(onMove).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
-    expect([...dialog.querySelectorAll('.move-sheet__split button')].map((b) => b.textContent)).toEqual(['Back']);
+    expect([...dialog.querySelectorAll('.dialog__actions button')].map((b) => b.textContent)).toEqual(['Back']);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('dialog', { name: 'Move on' })).toBeTruthy();
   });
@@ -259,7 +259,8 @@ describe('the focus from one ask to the next (the re-review of #755)', () => {
     await userEvent.click(within(screen.getByRole('dialog', { name: /Wren proposes/ })).getByRole('button', { name: 'Not now' }));
     rerender(sheet('p-ash', 'Ash'));
     const ash = screen.getByRole('dialog', { name: /Ash proposes/ });
-    expect(document.activeElement).toBe(within(ash).getByRole('button', { name: 'Yes' }));
+    // No is the first control since #2321 (plain first, main last).
+    expect(document.activeElement).toBe(within(ash).getByRole('button', { name: 'No' }));
     for (let i = 0; i < 4; i += 1) {
       await userEvent.tab();
       expect(ash.contains(document.activeElement)).toBe(true);

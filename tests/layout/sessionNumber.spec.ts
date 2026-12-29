@@ -2,7 +2,7 @@
 // 2026-12-07), in a real browser on the layout page's invented quay in downtime (`?town=downtime`), its running session
 // numbered by `sessionNo` after sessions 1 to 3. What it checks, in plain words:
 //   1. 72-G2: "Session 4" in the GM's header is a button read aloud "Session 4. Change the number", 44 px tall, with no
-//      underline (97-G2 draws plain words, #1670); it opens "Session number" with 4 in the field, Set the one accent, and the next session's line; a number
+//      underline (97-G2 draws plain words, #1670); it opens "Session number" with 4 in the field between a − and a + that step it (Francis, 2026-12-28), Set the one accent, and the next session's line; a number
 //      used before adds that both stay; the pop-up stays inside the screen.
 //   2. A 0 entry: Set stays a button and its tap says why in a pop-up that fits the screen.
 //   3. 72-G3: Set changes the header to "Session 2", with no toast (the header shows it, 92-T; #1342).
@@ -81,6 +81,10 @@ for (const size of SIZES) {
         await expect(page.locator('.button-primary:visible')).toHaveCount(1);
         await expect(sheet.locator('.button-primary')).toHaveText('Set');
         const field = sheet.getByRole('textbox', { name: 'Session number' });
+        await sheet.getByRole('button', { name: 'Raise Session number' }).click();
+        await expect(field).toHaveValue('5');
+        await sheet.getByRole('button', { name: 'Lower Session number' }).click();
+        await expect(field).toHaveValue('4');
         await field.fill('2');
         await expect(sheet.getByText('The next session will be 3. Session 2 is in the log already: both stay, each with its date.')).toBeVisible();
         await insideScreen(page, 'Session number');

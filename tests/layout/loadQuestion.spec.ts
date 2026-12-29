@@ -1,7 +1,8 @@
 // "Change how load counts?" (#2100), in a real browser on the layout page (`?la1133cA=load`): The Reed Almanac counts
 // load in slots, The Drowned Marches in coins. Purpose: adding the almanac asks first, and the pop-up fits, with nothing
 // scrolling sideways, no tap target under 44 px and no serious axe problem, at 1180 px and 375 px, light and dark.
-// The red button stands at the right where the two are side by side, and on top where they are stacked (Francis).
+// The red button is the last: at the right where the two are side by side, under the other where they are a list (prt-6;
+// page 105, 105-2P, approved 2026-12-27, which replaces his order of 24 Dec).
 // Saves `test-results/layout-screens/load-question-<width>-<theme>.png` for Francis's look.
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -117,7 +118,8 @@ for (const size of SIZES) {
       if (size.width > 700) {
         expect(change.x).toBeGreaterThan(keep.x);
         expect(change.y).toBe(keep.y);
-      } else expect(change.y).toBeLessThan(keep.y);
+        // On a phone the foot is a list, the main button last (prt-6, #2321).
+      } else expect(change.y).toBeGreaterThan(keep.y);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/load-question-${size.width}-${theme}.png` });

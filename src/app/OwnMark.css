@@ -29,9 +29,6 @@
 
 .own-mark__panel {
   padding-inline: var(--space-3);
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
 }
 
 .own-mark__row {
@@ -51,45 +48,18 @@
   min-inline-size: min-content;
 }
 
-.own-mark__row > .typed-stepper {
-  flex: none;
-  inline-size: 164px;
-}
-
-.own-mark__foot > .stacked-button {
-  min-block-size: calc(var(--tap) + var(--space-3));
-  padding-inline: var(--space-5);
-  font-size: var(--text-16);
-}
-
 @media (min-width: 700px) {
-  /* What stands under the name ends where its box ends: the ✕ has a column of its own. */
   .own-mark {
     inline-size: 572px;
     max-inline-size: 100%;
-    padding-inline-end: calc(var(--tap) + var(--space-3));
-  }
-
-  .own-mark__foot {
-    padding-inline-end: calc(var(--tap) + var(--space-3));
   }
 
   .own-mark__row > label {
     font-size: var(--text-20);
   }
 
-  .own-mark__row > .typed-stepper {
-    inline-size: 180px;
-  }
-
   .quality-list {
     inline-size: 620px;
     max-inline-size: 100%;
-  }
-}
-
-@media (max-width: 699px) {
-  .own-mark__foot > .stacked-button {
-    inline-size: 100%;
   }
 }

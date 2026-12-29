@@ -31,6 +31,7 @@ import { bookView } from '../modules/library/settingInPlay.ts';
 import { useLogUserId } from './campaignLog.tsx';
 import { withThe, withTheStart } from '../core/nameWords.ts';
 import { Icon } from '../ui/icons.tsx';
+import { PillStep } from '../ui/Stepper.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 export type BrowsedEntry = PackEntry & { packId?: string };
@@ -425,16 +426,13 @@ function EntryDetail({
       {formulas && (
         <div className="rules-browser__level" role="group" aria-label="Work out at level">
           <span className="label">At level</span>
-          <button type="button" className="button-secondary rules-browser__step" aria-label="Lower level" onClick={() => (level <= 1 ? blocked.explain("Can't go lower", 'Level 1 is the lowest.') : onLevel(level - 1))}>
-            {/* #1133 C, R3-34: the minus and plus icons, no text (as #1133 B, I3, on the HP box). */}
-            <Icon name="minus" size={20} />
-          </button>
-          <span className="rules-browser__level-value" aria-live="polite">
-            {level}
+          <span className="stepper">
+            <PillStep sign="minus" label="Lower level" onClick={() => (level <= 1 ? blocked.explain("Can't go lower", 'Level 1 is the lowest.') : onLevel(level - 1))} />
+            <span className="stepper__value" aria-live="polite">
+              {level}
+            </span>
+            <PillStep sign="plus" label="Higher level" onClick={() => (level >= 99 ? blocked.explain("Can't go higher", 'Level 99 is the highest the app works out.') : onLevel(level + 1))} />
           </span>
-          <button type="button" className="button-secondary rules-browser__step" aria-label="Higher level" onClick={() => (level >= 99 ? blocked.explain("Can't go higher", 'Level 99 is the highest the app works out.') : onLevel(level + 1))}>
-            <Icon name="plus" size={20} />
-          </button>
         </div>
       )}
       {blocked.sheet}

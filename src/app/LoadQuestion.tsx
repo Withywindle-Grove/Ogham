@@ -8,10 +8,8 @@ import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPac
 import type { Choices } from '../modules/library/options.ts';
 import type { PackEntry, PackKind } from '../modules/library/packFile.ts';
 import { ruleSourcesOf } from '../modules/library/settingInPlay.ts';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import './LoadQuestion.css';
 import { broughtLoadMethod, choicesKeepingLoad, loadStackOf, loadSwitchesOf } from './loadMethod.ts';
 
 /** Setting rules being added to the campaign. imported: just put in the library. */
@@ -84,17 +82,14 @@ export function LoadQuestionDialog({
       </p>
       <p className="reading">If you change it, every character's load is read again. {adding.name} is added either way.</p>
       <div className="dialog__actions">
-        {/* Side by side, the red button stands at the right (Francis, 2026-12-24); one under another, it is on top. */}
-        <ButtonGroup className="load-question__answers">
-          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onKeep}>
-            <Icon name="cancel" size={20} />
-            Keep {from.name}
-          </button>
-          <button type="button" className="button-primary" aria-busy={busy} onClick={onChange}>
-            <Icon name="check-mark" size={20} />
-            Change to {to.name}
-          </button>
-        </ButtonGroup>
+        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onKeep}>
+          <Icon name="cancel" size={20} />
+          Keep {from.name}
+        </button>
+        <button type="button" className="button-primary" aria-busy={busy} onClick={onChange}>
+          <Icon name="check-mark" size={20} />
+          Change to {to.name}
+        </button>
       </div>
     </Dialog>
   );

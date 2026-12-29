@@ -127,10 +127,11 @@ for (const size of SIZES) {
         await shoot(page, `${size.name === 'phone' ? '97-H15-start-marked' : `97-G53-start-marked-${size.name}`}-${scheme}`);
       });
 
-      // Purpose 3: a long name wraps inside its box, and the chevron stays in it.
+      // Purpose 3: a long name wraps inside its box, and the chevron stays in it; the box is a raised tile (std-16, #2325).
       test('a long place name', async ({ page }) => {
         const sheet = await open(page, 'The Drowned Harbour', '10. The Customs Shed of the Old Lantern Wardens, Long Since Flooded');
         const where = sheet.getByRole('button', { name: /^Where: / });
+        expect(await where.evaluate((el) => { const s = getComputedStyle(el); return [s.borderTopWidth, s.boxShadow === 'none']; })).toEqual(['0px', false]);
         const [outer, name, chevron] = await Promise.all([box(where), box(sheet.locator('.start-expedition__name')), box(where.locator('svg').last())]);
         expect(name.x + name.width).toBeLessThanOrEqual(chevron.x + 1);
         expect(chevron.x + chevron.width).toBeLessThanOrEqual(outer.x + outer.width);

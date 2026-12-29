@@ -55,7 +55,7 @@ async function measure(page: Page, name: string) {
     return {
       card: box(card),
       targets,
-      answers: [...card.querySelectorAll('.button-row--answers > button')].map(box),
+      answers: [...card.querySelectorAll('.button-row > button')].map(box),
       boxes: [...card.querySelectorAll('.encounter-run__box')].map(box),
       accents: [...card.querySelectorAll('.button-primary')].map((b) => b.textContent),
       sourceLast: card.querySelector('.encounter-run')!.lastElementChild!.classList.contains('book-source'),

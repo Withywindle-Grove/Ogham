@@ -5,8 +5,9 @@
 // place page is checked by encounterStage.spec.ts.
 // The phone's "!" stands in its top row (#1336, 92-P5), so the panel's checks and the logs run at all three sizes.
 // What it checks, in plain words:
-//   * before a run: the table line and Change above Start encounter (the accent, the crossed swords at the left of its
-//     word) and Done (plain), equal widths, side by side (on a phone one under the other); a tap opens the first sheet;
+//   * before a run: the table line and Change above Done (plain), then Start encounter (the accent, the crossed swords at
+//     the left of its word; the last one, std-6, #2321), equal widths, side by side (on a phone one under the other); a tap
+//     opens the first sheet;
 //   * after a run (es-2; page 78, 78-4): the results one a line, the step's plain name in a column at the left and the
 //     result bold in ink at the right, the unit in full ("40 feet"); the table line under them, then Reroll (plain) and
 //     Resolve encounter (the accent); with steps skipped (78-5 D), only Surprise and Initiative; with a 45-letter name
@@ -104,9 +105,9 @@ for (const size of [
         expect(row[0]!.top).toBeGreaterThanOrEqual(picked.bottom);
       };
 
-      // Purpose (97-G13): the table line and Change stand above Start encounter (the accent, the crossed swords at the left
-      // of its word) and Done (plain); a tap on Start encounter opens the first sheet.
-      test('before: Start encounter the accent and Done plain in the Urgent pop-up', async ({ page }) => {
+      // Purpose (97-G13; std-6, #2321): the table line and Change stand above Done (plain), then Start encounter (the accent,
+      // the crossed swords at the left of its word); a tap on Start encounter opens the first sheet.
+      test('before: Done plain, then Start encounter the accent, in the Urgent pop-up', async ({ page }) => {
         await openScene(page, 'before');
         await openUrgent(page);
         const start = panel(page).getByRole('button', { name: 'Start encounter' });
@@ -114,7 +115,7 @@ for (const size of [
         await expect(start).toHaveClass(/button-primary/);
         await expect(start.locator('svg')).toBeVisible();
         await expect(panel(page).getByRole('button', { name: 'Done' })).not.toHaveClass(/button-primary/);
-        await footStands(page, ['Start encounter', 'Done']);
+        await footStands(page, ['Done', 'Start encounter']);
         // Purpose (sitting C, C1; 65-1): the creature's box shows its stat line under its name, inside the panel.
         const statLine = panel(page).locator('.creature-box .stat-line');
         await expect(statLine).toBeVisible();

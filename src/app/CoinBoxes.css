@@ -1,42 +1,31 @@
 /* The coin boxes and their pop-up (#1880; page 100, 100-P14, P15, Q14, Q15). Tokens only. */
 
 /* Page 100's space inside a pop-up (100-P14, 100-Q14), the same as the Scene's. */
-.dialog:has(> .dialog__head > .dialog__lead > .coin-form) {
+.dialog:has(> .coin-form) {
   --dialog-pad: var(--space-4);
   --dialog-pad-side: var(--space-4);
   --dialog-pad-foot: var(--space-5);
 }
 
 @media (min-width: 700px) {
-  .dialog:has(> .dialog__head > .dialog__lead > .coin-form) {
+  .dialog:has(> .coin-form) {
     --dialog-pad-side: var(--space-5);
   }
 }
 
 /* The pop-up is as wide as its coins need: three across, or four. */
 @media (min-width: 700px) {
-  .dialog--centred:has(> .dialog__head > .dialog__lead > .coin-form) {
+  .dialog--centred:has(> .coin-form) {
     inline-size: min(var(--popup-width-purse), 100%);
     max-inline-size: 100%;
   }
 
-  .dialog--centred:has(> .dialog__head > .dialog__lead > .coin-form--four) {
+  .dialog--centred:has(> .coin-form--four) {
     inline-size: min(var(--popup-width-purse-four), 100%);
   }
 }
 
 /* A phone gives the boxes the whole width, the ✕ on a line of its own over them (100-Q14). */
-@media (max-width: 699px) {
-  .dialog__head:has(> .dialog__lead > .coin-form) {
-    flex-direction: column-reverse;
-    align-items: stretch;
-    margin-inline-end: 0;
-  }
-
-  .dialog__head:has(> .dialog__lead > .coin-form) > .close-button {
-    align-self: flex-end;
-  }
-}
 
 .coin-form {
   display: grid;
@@ -83,9 +72,6 @@
   gap: var(--space-2);
   min-inline-size: 0;
   padding: var(--space-3);
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
 }
 
 .coin-box__icon {
