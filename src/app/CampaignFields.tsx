@@ -1,8 +1,9 @@
 import { useId, useState, type ReactNode } from 'react';
-import type { FieldDefinition, FieldInputs } from '../modules/characters/fields.ts';
+import { readFieldInput, type FieldDefinition, type FieldInputs } from '../modules/characters/fields.ts';
 import { traitRowName, type TraitList } from '../modules/characters/traitLists.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { ButtonRow, InfoButton } from '../ui/parts.tsx';
+import { ButtonRow, InfoButton, Switch, TypedStepper } from '../ui/parts.tsx';
+import { useRefusal } from '../ui/refusal.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { SmallName } from '../ui/SmallName.tsx';
 
@@ -107,20 +108,16 @@ function FieldInput({
 }) {
   const id = `campaign-field-${field.key}`;
   const [open, setOpen] = useState(false);
+  const name = tile ? <SmallName>{field.label}</SmallName> : field.label;
   if (field.type === 'checkbox') {
-    return (
-      <label className={tile ? 'check who-tile who-tile--check tile-surface' : 'check'}>
-        <input type="checkbox" checked={value === true} onChange={(event) => onChange(event.target.checked)} />
-        <span>{field.label}</span>
-      </label>
-    );
+    const toggle = <Switch label={tile ? name : <span className="label">{name}</span>} on={value === true} onChange={onChange} />;
+    return tile ? <div className="who-tile tile-surface">{toggle}</div> : toggle;
   }
   const text = typeof value === 'string' ? value : '';
   // A list fed by a trait list: its entries (the value is the entry's id); without the list, typed like text.
   const choices = list ? list.entries.map((e) => ({ value: e.id, label: traitRowName(list, e) })) : field.choices.map((c) => ({ value: c, label: c }));
   const asList = field.type === 'list' && (!field.from || !!list);
   const asRow = asList && fitsOneRow(choices.map((c) => c.label));
-  const name = tile ? <SmallName>{field.label}</SmallName> : field.label;
   const label = (
     <span className="campaign-fields__label">
       {asRow ? (
@@ -153,22 +150,47 @@ function FieldInput({
         </select>
       ) : field.type === 'longtext' ? (
         <textarea id={id} className="field__input field__textarea" rows={3} value={text} onChange={(event) => onChange(event.target.value)} />
+      ) : field.type === 'number' ? (
+        <NumberInput id={id} field={field} text={text} describedBy={help?.hint ? `${id}-hint` : undefined} onChange={onChange} />
       ) : (
-        <input
-          id={id}
-          className={field.type === 'number' ? 'field__input field__input--short' : 'field__input'}
-          type="text"
-          autoComplete="off"
-          value={text}
-          onChange={(event) => onChange(event.target.value)}
-        />
+        <input id={id} className="field__input" type="text" autoComplete="off" value={text} onChange={(event) => onChange(event.target.value)} />
       )}
-      {help?.hint && <p className="auth__meta">{help.hint}</p>}
+      {help?.hint && (
+        <p className="auth__meta" id={`${id}-hint`}>
+          {help.hint}
+        </p>
+      )}
       {open && help?.about && (
         <Dialog label={field.label} onClose={() => setOpen(false)}>
           <p className="reading">{help.about}</p>
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** Four digits or more: a sum or a year, not a thing to count one by one. */
+const isLong = (text: string) => /\d{4}/.test(text);
+
+/**
+ * A number field: between − and + (std-20), typed too. A plain box where one tap makes no sense: a number the rules work
+ * out (`fill`), and one that is long when the page opens (it stays as it opened while a person types; #2483).
+ */
+function NumberInput({ id, field, text, describedBy, onChange }: { id: string; field: FieldDefinition; text: string; describedBy: string | undefined; onChange: (value: string) => void }) {
+  const [openedLong] = useState(() => isLong(text));
+  const { tip, refuse } = useRefusal();
+  if (field.fill || openedLong)
+    return <input id={id} className="field__input field__input--short" type="text" autoComplete="off" aria-describedby={describedBy} value={text} onChange={(event) => onChange(event.target.value)} />;
+  const step = (by: 1 | -1) => {
+    const read = readFieldInput(field, text);
+    if ('error' in read) return refuse(read.error);
+    // An empty field counts as 0.
+    onChange(String(Number(read.value ?? 0) + by));
+  };
+  return (
+    <>
+      <TypedStepper id={id} label={field.label} value={text} describedBy={describedBy} onChange={onChange} onStep={step} />
+      {tip}
+    </>
   );
 }

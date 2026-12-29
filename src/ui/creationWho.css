@@ -49,9 +49,9 @@
   align-self: flex-start;
 }
 
-.who-tile--check {
-  flex-direction: row;
-  align-items: center;
+/* A toggle takes the whole height of its tile, so its name and track stand in the middle beside a taller tile. */
+.who-tile > .switch {
+  flex: 1;
 }
 
 /* 88 px, four lines at the reading size; the corner still pulls it longer. */
