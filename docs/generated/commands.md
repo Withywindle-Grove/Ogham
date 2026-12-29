@@ -193,6 +193,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.addPicture` | verbose | GM: the GM can upload a place's picture | Player A: a player can't upload a place's picture |
 | `place.addPiece` | verbose | GM: the GM can add a piece to a place | Player A: a player can't add a piece to a place |
 | `place.backAt` | verbose | GM: the GM can bring back what was shown on the last visit | Player B: a player can't bring back a visit's shows |
+| `place.drawGrid` | none | GM: the GM can keep a grid with no map file | Player A: a player can't keep a grid with no map file<br>Outsider: an outsider can't keep a grid with no map file |
 | `place.edit` | verbose | GM: the GM can write the place's description and notes | Player A: a player can't write a place's description |
 | `place.editPiece` | verbose | GM: the GM can edit a piece's kind and text | Player A: a player can't edit a piece |
 | `place.fromPack` | simple | GM: the GM can make a place from an attached pack's location | Player A: a player can't make a place from a pack |

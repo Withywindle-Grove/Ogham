@@ -215,7 +215,10 @@ export async function loadLog(
     .from('events')
     .select(EVENT_COLUMNS)
     .eq('campaign_id', campaignId)
-    .in('level', options.verbose ? ['simple', 'verbose'] : ['simple']);
+    .in('level', options.verbose ? ['simple', 'verbose'] : ['simple'])
+    // A grid the app drew itself (place.drawGrid) is an event with no line: nothing in the game changed. A map file's
+    // grid is named place.addGrid.
+    .neq('type', 'level_grids.insert');
   if (options.olderThan !== undefined) query = query.lt('seq', options.olderThan);
   const { data, error } = await query.order('seq', { ascending: false }).limit(PAGE + 1);
   if (error) return null;

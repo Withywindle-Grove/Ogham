@@ -167,6 +167,9 @@ beforeAll(async () => {
   // The party at the mill, its marker on the mill's grid, and the GM's plan for it (#1790).
   const visit = one<{ id: string }>(await gm.from('group_places').insert({ campaign_id: c, expedition_id: ids.expedition, group_number: 1, place_id: ids.place }).select('id').single()).id;
   const grid = one<{ id: string }>(await admin.from('level_grids').insert({ campaign_id: c, place_id: ids.place, asset_id: mapAsset, width: 9, height: 7, feet: 5, pixels: 70, walls: [], doors: [] }).select('id').single()).id;
+  // A level with no map file, its grid made from the pack's squares (#1862).
+  const loft = one<{ id: string }>(await admin.from('places').insert({ campaign_id: c, name: 'The mill loft' }).select('id').single()).id;
+  must(await admin.from('level_grids').insert({ campaign_id: c, place_id: loft, asset_id: null, width: 6, height: 4, feet: 5, pixels: 70, walls: [], doors: [] }).select('id'));
   const marker = { campaign_id: c, group_number: 1, grid_id: grid, kind: 'place', path: [[1, 1]], at_col: 1, at_row: 1, feet: 0, clock_seconds: 3600, explored: [[1, 1]] };
   must(await admin.from('grid_moves').insert(marker).select('id'));
   const drawn = await gm.rpc('set_group_plan', { campaign: c, party_group: 1, grid, path: [[2, 1], [3, 2]] });
@@ -310,10 +313,15 @@ describe('the sandbox copy (#771)', () => {
     expect(must(await world.admin.from('calls_seen').select('player_user_id').eq('campaign_id', copy))).toEqual([{ player_user_id: world.outsider.id }]);
   });
 
+  // Purpose: a level's grid with no map file (#1862) comes along, and still names no picture in the copy.
+  it('carries a level with no map file over', async () => {
+    expect(must(await world.admin.from('level_grids').select('asset_id, width, height').eq('campaign_id', copy).is('asset_id', null))).toEqual([{ asset_id: null, width: 6, height: 4 }]);
+  });
+
   // Purpose: the GM's plan for the party comes along (#1790) and still stands in the copy, on the copy's own grid; the
   // sandbox player reads none of it.
   it("carries the party's plan on the map over, for the GM alone", async () => {
-    const grid = one<{ id: string }>(await world.admin.from('level_grids').select('id').eq('campaign_id', copy).single()).id;
+    const grid = one<{ id: string }>(await world.admin.from('level_grids').select('id').eq('campaign_id', copy).not('asset_id', 'is', null).single()).id;
     const read = (db: typeof world.gm.db) => db.rpc('group_plans_now', { campaign: copy });
     expect(must(await read(world.gm.db))).toEqual([{ group_number: 1, grid_id: grid, path: [[2, 1], [3, 2]], way: null }]);
     expect(must(await read(world.outsider.db))).toEqual([]);
