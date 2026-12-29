@@ -322,6 +322,17 @@ describe('the pinned spells At hand (Player sitting piece 2; pss-5, psb-5, psb-6
     ]);
   });
 
+  // Purpose (#2520): a pinned power's block carries its limit in the book's words, with a count or without; none where the
+  // pack writes none.
+  it("powers of a class with no slots: the limit in the book's words", () => {
+    const cantrips = { group: { level: 1, ready: 'always' as const, size: 2, usesPerDay: null }, book: ['hush', 'marsh-light'], limits: new Map([['hush', null], ['marsh-light', { times: 2, per: 'day' }]]), limitWords: new Map([['hush', 'Once per traveller'], ['marsh-light', '']]) };
+    const play = { prepared: [], spellsCast: {} };
+    expect(pinnedSpellBlocks([pin('hush'), pin('marsh-light')], play, book(), cantrips)).toEqual([
+      { spell: 'hush', ready: true, level: 1, times: 1, left: 1, castLevel: 1, atWill: true, limitWords: 'Once per traveller' },
+      { spell: 'marsh-light', ready: true, level: 1, times: 2, left: 2, castLevel: 1, usesPerDay: 2 },
+    ]);
+  });
+
   // Purpose: a pinned spell in the book but not ready today keeps its block, not ready (psb-5); one that has left the
   // book is ignored, and a trait pin is not a spell block.
   it('in the book, not ready: kept; gone from the book: ignored; traits: not here', () => {

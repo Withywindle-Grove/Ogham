@@ -12,11 +12,13 @@
 //   5. A class with its own kind of magic that a pack gives an activity has Arcana before Spellcasting.
 //   6. A level 1 character whose class rolls its first power at creation has the tab, with that power and a Use that
 //      works (#2332).
+//   7. A limit in the book's words stands whole in its row, beside a count or alone, and "at will" only where the pack
+//      gives none (#2520).
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks (contrast with them) find nothing.
 // Each run saves its picture (`layout-screens/1998-<frame>-<width>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -29,7 +31,7 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 type Scheme = (typeof SCHEMES)[number];
 
-async function openMagic(page: Page, scheme: Scheme, powers: 'frame' | 'messy' | 'lamp' | 'rolled', larger = false) {
+async function openMagic(page: Page, scheme: Scheme, powers: 'frame' | 'messy' | 'lamp' | 'rolled' | 'limits', larger = false) {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=player&magic=1&magicTab=1&embers=none&powers=${powers}`);
@@ -157,6 +159,17 @@ for (const { width, height } of SIZES) {
         await pageStands(page, ['Arcana', 'Spellcasting'], ['Read the mud']);
         await sound(page);
         await save(page, 'lamp-arcana', scheme);
+      });
+
+      test(`7. limits in the book's words (${width}, ${scheme})`, async ({ page }) => {
+        await openMagic(page, scheme, 'limits');
+        await pageStands(page, ['Spellcasting'], ['Read the mud', 'Still as a heron', 'Reed breath']);
+        const lines = page.locator('.prepared-spell__line');
+        await expect(lines).toHaveText([/, Twice between one dawn and the next, /, /, Once per track, /, /, at will, /, /, Once a day for each person; .* beside running water, /]);
+        // The long words are read whole: the line wraps and nothing of it is cut.
+        for (const line of await allOf(lines, { atLeast: 4 })) expect(await line.evaluate((el) => [el.scrollWidth <= el.clientWidth + 1, el.scrollHeight <= el.clientHeight + 1, getComputedStyle(el).textOverflow]), await line.innerText()).toEqual([true, true, 'clip']);
+        await sound(page);
+        await save(page, 'limits', scheme);
       });
     });
   }

@@ -26,6 +26,8 @@ export type PinnedSpellBlock =
       unread?: true;
       /** The casting Cast spends is memorised the reversed way (MP-2): the cast passes it on. */
       castReversed?: true;
+      /** A power's limit in the book's words (#2520), where the pack writes them. */
+      limitWords?: string;
       usesPerDay?: number; atWill?: true; // a glimmer's uses a day, passed on with its cast (MG3, SB-5); none: atWill, no count (M6)
     };
 
@@ -47,6 +49,6 @@ export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay
     const castRow = rows.find((r) => r.offersCast && !heldBack(r, withheld));
     const kept = castRow ? undefined : rows.find((r) => heldBack(r, withheld) === 'withheld')?.level;
     const unread = !castRow && rows.some((r) => r.offersCast && heldBack(r, withheld) === 'unread');
-    return { spell: key, ready: true, level: first.level, times, left, castLevel: castRow?.level ?? null, ...(kept !== undefined ? { withheld: kept } : {}), ...(unread ? { unread } : {}), ...(castRow?.reversed ? { castReversed: true as const } : {}), ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}), ...(levels.some((l) => l.group === 'always' && l.rows.some((r) => r.spell === key && r.usesPerDay === undefined)) ? { atWill: true as const } : {}) };
+    return { spell: key, ready: true, level: first.level, times, left, castLevel: castRow?.level ?? null, ...(kept !== undefined ? { withheld: kept } : {}), ...(unread ? { unread } : {}), ...(castRow?.reversed ? { castReversed: true as const } : {}), ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}), ...(levels.some((l) => l.group === 'always' && l.rows.some((r) => r.spell === key && r.usesPerDay === undefined)) ? { atWill: true as const } : {}), ...(first.power?.words ? { limitWords: first.power.words } : {}) };
   });
 }

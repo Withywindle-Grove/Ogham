@@ -65,6 +65,17 @@ describe('the powers a character holds', () => {
     expect(powersOf(from(1), ['call-the-eels'])).toBeNull();
   });
 
+  // Purpose (#2520): a power with its limit in words alone is held from the start with no limit of its own, so the class's
+  // uses a day count for it; its words come beside, read for the class where the pack writes them by class.
+  it('its limit in the book’s words, beside the count', () => {
+    const all = [...ALL.filter((e) => !['read-the-mud', 'tide-call'].includes(e.packEntryId)), entry('spell', 'read-the-mud', 'Read the mud', { usage: { text: 'Once per track.' } }), entry('spell', 'tide-call', 'Tide call', { usage: { 'marsh-keeper': { times: 1, per: 'week', text: 'Once at each new moon' }, other: { text: 'Never' } } })];
+    const held = powersOf(from(2, { all }), ['read-the-mud', 'tide-call', 'call-the-eels'])!;
+    expect([...held.limitWords!]).toEqual([['read-the-mud', 'Once per track'], ['tide-call', 'Once at each new moon'], ['call-the-eels', '']]);
+    expect([...held.limits!.values()]).toEqual([null, { times: 1, per: 'week' }, { times: 2, per: 'day' }]);
+    const daily = powersOf(from(2, { all, klass: klass({ known: { ...known, usesPerDay: 3 } }) }), ['read-the-mud'])!;
+    expect([daily.limits!.get('read-the-mud'), daily.limitWords!.get('read-the-mud')]).toEqual([{ times: 3, per: 'day' }, 'Once per track']);
+  });
+
   // Purpose (#2332): a power rolled at creation is held at level 1 with its limit, and a rest gives back its use. Before
   // the roll is there, the character has the group with nothing in it, so the tab says "Nothing ready".
   it('the one rolled at creation, at level 1', () => {

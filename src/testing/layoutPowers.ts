@@ -2,10 +2,12 @@
 // and 104-Q17), with &powers=… beside &magic=1&embers=none&magicTab=1: `frame`, the powers that the frames draw; `messy`,
 // long names, a word that cannot break, a power usable 999 times and one with 0 left of 7; `lamp`, the frame's powers for
 // a class with its own kind of magic that a pack gives one downtime activity, so it has Arcana; `rolled`, a level 1
-// character with the one power rolled at creation, before the class's first pick at level 2 (#2332). Every word is invented.
+// character with the one power rolled at creation, before the class's first pick at level 2 (#2332); `limits`, powers
+// whose limit the pack gives in the book's words, beside a count and alone, one of them long, and one with no limit (#2520).
+// Every word is invented.
 import type { FakeWorld } from './fakeDb.ts';
 
-type Drawn = { name: string; icon?: string; duration?: string; range?: string; times: number; spent: number; per?: string; notes?: string; source?: string };
+type Drawn = { name: string; icon?: string; duration?: string; range?: string; times: number; spent: number; per?: string; text?: string; notes?: string; source?: string };
 
 const FRAME: Drawn[] = [
   { name: 'Call the eels', icon: 'eel', duration: '1 turn', range: '60 paces', times: 1, spent: 0 },
@@ -21,15 +23,21 @@ const MESSY: Drawn[] = [
   { name: 'Still as the grey heron that waits at the drowned abbey’s last standing gate', icon: 'heron', duration: '6 turns, and 1 turn more for each level of the keeper', range: 'everyone who stands within sight of the lantern', times: 12, spent: 5 },
   { name: 'Reedreedreedreedreedreedreedreedreedreedreed', duration: '0 turns', range: '999 paces', times: 0, spent: 0 },
 ];
+const LIMITS: Drawn[] = [
+  { name: 'Call the eels', icon: 'eel', duration: '1 turn', range: '60 paces', times: 2, spent: 1, text: 'Twice between one dawn and the next' },
+  { name: 'Read the mud', icon: 'footprint', range: 'tracks up to a day old', times: 0, spent: 0, text: 'Once per track' },
+  { name: 'Still as a heron', icon: 'heron', duration: 'Until you move or speak', times: 0, spent: 0 },
+  { name: 'Reed breath', icon: 'lungs', duration: '1 hour', range: 'yourself', times: 0, spent: 0, text: 'Once a day for each person; one who has drowned before may be given the breath again after a night beside running water' },
+];
 
 const idOf = (name: string) => `pw-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`;
 
 export function addPowers(world: FakeWorld, flag: string, wren: Record<string, unknown>) {
   const rolled = flag === 'rolled';
-  const drawn = flag === 'messy' ? MESSY : rolled ? FRAME.slice(0, 1) : FRAME;
+  const drawn = flag === 'messy' ? MESSY : flag === 'limits' ? LIMITS : rolled ? FRAME.slice(0, 1) : FRAME;
   const push = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
-  for (const { name, icon, duration, range, times, per = 'day', notes = 'The marsh answers.', source } of drawn) push('spell', idOf(name), name, { notes, icon, duration, range, source, ...(times > 0 ? { usage: { times, per } } : {}) });
+  for (const { name, icon, duration, range, times, per = 'day', text, notes = 'The marsh answers.', source } of drawn) push('spell', idOf(name), name, { notes, icon, duration, range, source, ...(times > 0 ? { usage: { times, per, text } } : text ? { usage: { text } } : {}) });
   push('spellList', 'moss-knacks', 'Moss knacks', { levels: [{ level: 1, spells: drawn.map((d) => idOf(d.name)) }], levelNames: { '1': { one: 'moss knack', many: 'moss knacks' } } });
   const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: unknown; progression: Record<string, unknown>[] };
   warden.spellcasting = { listId: 'moss-knacks', known: { listLevel: 1, memorise: 'all', byLevel: [{ level: rolled ? 2 : 1, count: drawn.length }] }, ...(rolled ? { firstSpells: { rollTable: 'first-knack' } } : {}), ...(flag === 'lamp' ? { castingType: 'lamp' } : {}) };

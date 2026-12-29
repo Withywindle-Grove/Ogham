@@ -43,8 +43,8 @@ export interface MagicTabRow {
    * one; the cast passes it on to the database (SB-5). Absent everywhere else.
    */
   usesPerDay?: number;
-  /** A power of a class with no slots (#1998), and when its uses come back, in the pack's word; null with no limit. */
-  power?: { per: string | null };
+  /** A power of a class with no slots (#1998): when its uses come back (null with no count), and its limit in the book's words (#2520). */
+  power?: { per: string | null; words?: string };
   /** Memorised its reversed way (MP-2): a row of its own beside the normal way's, cast that way. Absent for the normal way. */
   reversed?: true;
 }
@@ -68,6 +68,8 @@ export interface TabCantrips {
   book: readonly string[];
   /** Set for the powers of a class with no slots (`powersOf`, #1998): each one's own limit, in the group's place. */
   limits?: ReadonlyMap<string, PowerLimit | null>;
+  /** With `limits`: each one's limit in the book's words (#2520); '' where the pack writes none. */
+  limitWords?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -100,7 +102,7 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
   const spellLevels = [...levels].sort(([a], [b]) => a - b).map(([level, rows]) => ({ level, slots: slots[level - 1] ?? 0, rows }));
   if (!cantrips) return spellLevels;
   // The cantrip group first, before the spell levels (mg-2).
-  const { group, book, limits } = cantrips;
+  const { group, book, limits, limitWords } = cantrips;
   if (group.ready === 'prepared') {
     const chosen = spellLevels.find((l) => l.level === group.level);
     // Nothing chosen: no empty group, as a spell level with nothing ready is not shown (MG2).
@@ -113,7 +115,8 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
   const rows = [...new Set(book)].map((spell): MagicTabRow => {
     const limit = limits?.get(spell) ?? null;
     const uses = limits ? (limit?.times ?? null) : group.usesPerDay;
-    const power = limits ? { power: { per: limit?.per ?? null } } : {};
+    const words = limitWords?.get(spell);
+    const power = limits ? { power: { per: limit?.per ?? null, ...(words ? { words } : {}) } } : {};
     if (uses === null) return { spell, level: group.level, inPack: inPack(spell), times: 1, cast: 0, left: 1, dots: [], offersCast: true, spent: false, ...power };
     const cast = Math.min(uses, play.spellsCast[castKey(group.level, spell)] ?? 0);
     const left = uses - cast;

@@ -211,7 +211,7 @@ export function MagicTab({
   const listed = (row: MagicTabViewRow): PreparedSpell => {
     const choice = choiceOf(row);
     if (row.power) {
-      const uses = row.power.per === null ? 'at will' : lowerStart(usesWords({ count: row.times, per: row.power.per }));
+      const uses = row.power.words ?? (row.power.per === null ? 'at will' : lowerStart(usesWords({ count: row.times, per: row.power.per })));
       return { key: keyOf(row), name: choice.name, line: [facts.powerLine(row.level), uses, facts.lineOf(choice)].filter(Boolean).join(', '), embers: row.embers, blocked: row.blocked !== null, power: powerIconOf(choice.entry?.data ?? {}) };
     }
     // The way memorised (MP-3, story 10), or the other way of a spell whose way is chosen at the cast (104-A2).

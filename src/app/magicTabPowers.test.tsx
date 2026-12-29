@@ -48,10 +48,14 @@ interface Table {
   activities?: Record<string, unknown>[];
   cast?: Record<string, number>;
   as?: 'player' | 'gm';
+  /** A power's `usage` in place of its own, by its id. */
+  usage?: Record<string, unknown>;
+  /** The powers pinned to the Player tab. */
+  pins?: string[];
 }
 
 /** Sedge, a level 2 Marsh keeper, in the campaign as its player or its GM opens it. */
-async function sedge({ casting = POWERS, slots = [], turns = false, activities = [], cast = {}, as = 'player' }: Table = {}) {
+async function sedge({ casting = POWERS, slots = [], turns = false, activities = [], cast = {}, as = 'player', usage = {}, pins = [] }: Table = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -74,6 +78,7 @@ async function sedge({ casting = POWERS, slots = [], turns = false, activities =
   entry('spell', 'still-as-a-heron', 'Still as a heron', { usage: { times: 1, per: 'rest' }, conditionId: 'heron-still', targets: { text: 'a friend', mayIncludeCaster: true }, notes: 'Nobody sees you.' });
   entry('spell', 'reed-breath', 'Reed breath', { usage: { times: 1, per: 'week' }, notes: 'You breathe through a reed.' });
   entry('spell', 'tide-call', 'Tide call', { usage: { per: 'day', byLevel: [{ level: 3, times: 1 }] }, notes: 'The tide comes early.' });
+  for (const [id, own] of Object.entries(usage)) (world.tables.library_entries.find((e) => e.id === `entry-${id}`)!.data as Record<string, unknown>).usage = own;
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
   const actor = world.addCharacter(campaign, 'Sedge', { ownerId: me });
   Object.assign(world.tables.actors.find((a) => a.id === actor)!, {
@@ -84,7 +89,7 @@ async function sedge({ casting = POWERS, slots = [], turns = false, activities =
     classes: [{ classRef: 'marsh-keeper', level: 2, xp: 0 }],
     spell_book: casting ? ['call-the-eels', 'read-the-mud', 'still-as-a-heron', 'reed-breath', 'tide-call'] : [],
   });
-  world.tables.character_play.push({ actor_id: actor, campaign_id: campaign, prepared: [], chosen: null, spells_cast: cast, uses_spent: {}, ac_override: null, form_id: null, version: 1, rested_once: false });
+  world.tables.character_play.push({ actor_id: actor, campaign_id: campaign, prepared: [], chosen: null, spells_cast: cast, uses_spent: {}, ac_override: null, form_id: null, version: 1, rested_once: false, pins: pins.map((key) => ({ kind: 'spell', key })) });
   world.addMember(campaign, me, 'player', actor);
   world.signInAs(as === 'gm' ? gm : me);
   const user = userEvent.setup();
@@ -137,6 +142,39 @@ describe('the tab of a class with powers and no slots (104-A8, Q17)', () => {
     const sheet = within(await screen.findByRole('dialog', { name: /^Read the mud/ }));
     expect(sheet.getByText('You know who walked here.')).toBeTruthy();
     expect(sheet.queryByRole('button', { name: /^Use/ })).toBeNull();
+  });
+
+  // Purpose (#2520): a limit in the book's words stands in its row as the book says it, in the place of "at will", with no
+  // embers and no Use when the pack gives no count; beside a count it stands in the count's words, and the count works. A
+  // power for which the pack writes no limit still says "at will".
+  it("a limit in the book's words", async () => {
+    const user = await magicTab({ usage: { 'read-the-mud': { text: 'Once per track.' }, 'call-the-eels': { times: 2, per: 'day', text: 'Twice between dawn and dusk' }, 'reed-breath': undefined } });
+    expect(rowNames()).toEqual([
+      'Call the eels, 2 of 2 left today, Moss knack, Twice between dawn and dusk, 1 turn, 60 paces',
+      'Read the mud, Moss knack, Once per track, At once',
+      'Still as a heron, 1 of 1 left today, Moss knack, once a rest',
+      'Reed breath, Moss knack, at will',
+    ]);
+    expect(list().queryByRole('button', { name: 'Use Read the mud' })).toBeNull();
+    expect(embers()).toEqual([3, 0]);
+    await user.click(use('Call the eels'));
+    await waitFor(() => expect(castsStored()).toEqual({ '1:call-the-eels': 1 }));
+  });
+
+  // Purpose (#2520): where the class gives a count, a power with words alone keeps that count, with its embers and Use.
+  it("a limit in the book's words, and the class's count", async () => {
+    await magicTab({ casting: { ...POWERS, known: { ...POWERS.known, usesPerDay: 3 } }, usage: { 'read-the-mud': { text: 'Once per track.' } } });
+    expect(rowNames()[1]).toBe('Read the mud, 3 of 3 left today, Moss knack, Once per track, At once');
+    expect(use('Read the mud')).toBeTruthy();
+  });
+
+  // Purpose (#2520): the pinned power on the Player tab says the same limit, and "At will" only where the pack writes none.
+  it("the pinned power says its limit in the book's words", async () => {
+    await sedge({ usage: { 'read-the-mud': { text: 'Once per track.' }, 'reed-breath': undefined }, pins: ['read-the-mud', 'reed-breath'] });
+    const row = async (name: string) => (await screen.findByRole('button', { name: `Cast ${name}` })).closest('li, .hand-row')!.textContent;
+    expect(await row('Read the mud')).toContain('Once per track');
+    expect(await row('Read the mud')).not.toContain('At will');
+    expect(await row('Reed breath')).toContain('At will');
   });
 
   // Purpose: Use spends one use at once, with no question and no toast; with none left the row is grey and Use says why,

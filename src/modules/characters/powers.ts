@@ -8,7 +8,7 @@ import { castKey } from './magicState.ts';
 import { cantripGroupOf, classSpellList, forClass, hasFirstSpells, type CantripGroup, type SpellEntry } from './firstSpells.ts';
 import type { TabCantrips, UsesPower } from './magicView.ts';
 import type { CharacterPlay } from './playState.ts';
-import { powerLimitOf, powerStarted, type PowerLimit } from '../library/magicTabFields.ts';
+import { limitWordsOf, powerLimitOf, powerStarted, type PowerLimit } from '../library/magicTabFields.ts';
 import { isPowersClass, knownListId } from '../library/minorCaster.ts';
 import { entriesInPlay } from '../library/optionGate.ts';
 import { entryByRef } from '../library/stack.ts';
@@ -42,11 +42,12 @@ export interface PowersFrom {
 /** The class's keys, for a field that differs by class or list. */
 const keysOf = (klass: Klass, classRef: string | null) => [classRef ?? '', knownListId(klass?.spellcasting)].filter(Boolean);
 
+/** A power's own `usage`, as the class reads it. */
+const usageOf = ({ klass, classRef, all }: PowersFrom, spell: string): unknown => forClass(entryByRef(all, 'spell', spell)?.data.usage, keysOf(klass, classRef));
+
 /** A power's limit at the level; null: none. */
-function limitOf({ klass, classRef, level, all }: PowersFrom, spell: string): PowerLimit | null {
-  const usage = forClass(entryByRef(all, 'spell', spell)?.data.usage, keysOf(klass, classRef));
-  return powerLimitOf({ usage }, isRecord(klass?.spellcasting) ? klass.spellcasting.known : null, level);
-}
+const limitOf = (from: PowersFrom, spell: string): PowerLimit | null =>
+  powerLimitOf({ usage: usageOf(from, spell) }, isRecord(from.klass?.spellcasting) ? from.klass.spellcasting.known : null, from.level);
 
 /** The powers of the book's picks at the class's list level, in the book's order, but one whose first use is at a later level. */
 export function powersOf(from: PowersFrom, book: readonly string[]): TabCantrips | null {
@@ -55,9 +56,8 @@ export function powersOf(from: PowersFrom, book: readonly string[]): TabCantrips
   if (!group) return null;
   const list = classSpellList(classRef ?? '', knownListId(klass?.spellcasting), all.filter((e) => e.kind === 'spellList'), entriesInPlay(all.filter((e) => e.kind === 'spell')));
   const listed = new Set(list.get(group.level) ?? []);
-  const started = (id: string) => powerStarted(forClass(entryByRef(all, 'spell', id)?.data.usage, keysOf(klass, classRef)), level);
-  const held = book.filter((id) => listed.has(entryByRef(all, 'spell', id)?.packEntryId ?? id) && started(id));
-  return { group, book: held, limits: new Map(held.map((id) => [id, limitOf(from, id)])) };
+  const held = book.filter((id) => listed.has(entryByRef(all, 'spell', id)?.packEntryId ?? id) && powerStarted(usageOf(from, id), level));
+  return { group, book: held, limits: new Map(held.map((id) => [id, limitOf(from, id)])), limitWords: new Map(held.map((id) => [id, limitWordsOf(usageOf(from, id))])) };
 }
 
 /** The powers used today that have a limit, by their casts: what a rest gives back, each as its pack says. */
