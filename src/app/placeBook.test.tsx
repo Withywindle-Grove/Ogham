@@ -92,7 +92,7 @@ async function atShed(data: Record<string, unknown> & { id: string; name: string
   const entry = (kind: string, id: string, name: string, more: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...more } });
   entry('location', data.id, data.name, data);
   entry('table', DRIFT.id, DRIFT.name, DRIFT);
-  entry('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A grey shape under the duckweed.' });
+  entry('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A grey shape under the duckweed.', fields: { armour: '6', 'hit dice': '2' } });
   entry('npc', 'mother-sedge', 'Mother Sedge', { role: 'the weir keeper', holds: [{ itemId: 'iron-key', note: 'On a cord' }] });
   entry('item', 'iron-key', 'Iron key', { description: 'Cold, and too large for the door.' });
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
@@ -472,6 +472,17 @@ describe('a box’s tap', () => {
     await user.click(stats);
     expect(within(await screen.findByRole('dialog')).getByText(/A grey shape under the duckweed/)).toBeTruthy();
     expect(world.tables.waiting_encounters).toHaveLength(0);
+  });
+
+  // Purpose (#2486; Francis, 2026-12-29): the stat line has the encounter card's look: the labels its stat block names, its
+  // name and its die are marked, and every word stands as the pack prints it.
+  it('a stat line marks its name, the labels its stat block names and its die, and keeps its words', async () => {
+    page(await atShed());
+    const stats = await screen.findByRole('button', { name: STAT_LINE });
+    expect(stats.textContent).toBe(STAT_LINE);
+    expect([...stats.querySelectorAll('.stat-block__label')].map((l) => l.textContent)).toEqual(['armour', 'hit dice']);
+    expect([...stats.querySelectorAll('.book-rows__entry')].map((l) => l.textContent)).toEqual(['Bog lurker (2):']);
+    expect(stats.querySelectorAll('.stat-block__die .die-glyph')).toHaveLength(1);
   });
 
   // Purpose: a danger box's tap makes the encounter with the creatures it names, at this place.
