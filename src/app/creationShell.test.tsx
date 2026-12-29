@@ -382,6 +382,8 @@ describe('Race and Class (cr-5, cr-7, cr-10)', () => {
     expect(screen.queryByRole('checkbox', { name: 'Pick Reed Witch' })).toBeNull();
     const witch = screen.getByRole('button', { name: /^Reed Witch/ }).closest('.pick-row') as HTMLElement;
     expect(witch.querySelector('.warning-line')?.textContent).toBe('Not open to stone kin');
+    // The line after the warning starts with its own words, not with a comma (#2396).
+    expect(witch.querySelector('.pick-row__fit')!.textContent).toMatch(/^Not open to stone kin[^,\s]/);
     expect(witch.textContent).not.toContain("Needs the GM's special approval");
     await user.click(screen.getByRole('button', { name: /^Reed Witch/ }));
     expect(await screen.findByText(/^Stone kin’s list of classes leaves out Reed Witch/)).toBeTruthy();

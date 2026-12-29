@@ -902,7 +902,8 @@ export function GuidedCreation({
     // Pick; its text opens the entry, which says why at its top and has no Pick either.
     const row = (c: ResolvedEntry) => {
       const fit = fitOf(c);
-      const parts = fit.blocked ? fit.parts.map((p, n) => (n === 0 ? { ...p, warn: true } : p)) : fit.parts;
+      // Closed: why stands first, as a warning on its own line, so the line after it starts without its comma.
+      const parts = fit.blocked ? fit.parts.flatMap((p, n) => (n === 0 ? [{ ...p, warn: true }] : n === 1 && p.text === ', ' ? [] : [p])) : fit.parts;
       const picked = klass?.packEntryId === c.packEntryId;
       return (
         <PickRow
