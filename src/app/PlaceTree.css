@@ -21,4 +21,5 @@
 .place-tree__more {
   inline-size: 100%;
   margin-block-start: var(--space-2);
+  text-wrap: balance;
 }

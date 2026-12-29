@@ -1853,7 +1853,7 @@ if (townFlag === 'town' || townFlag === 'downtime') {
   // End expedition away from a town (#2496; the drawing `near-and-tree`), only with ?places=end|end-long|end-hex: the
   // party is ten minutes into an expedition at a dungeon. `end`: an Area of three settlements and the dungeon, a Region
   // beside it, and two places visited before. `end-long`: more rows, one with a long name. `end-hex`: the dungeon is in
-  // a hex, no settlement near, and nothing visited before. Names are invented.
+  // a hex of a Region of 59, no settlement near, and nothing visited before. Names are invented.
   if (placesFlag?.startsWith('end')) {
     const hexes = placesFlag === 'end-hex';
     const long = placesFlag === 'end-long';
@@ -1876,6 +1876,7 @@ if (townFlag === 'town' || townFlag === 'downtime') {
     const wild = [
       { id: 'e01-fen', name: 'Saltmere Fen', type: 'region', parentId: null, hexGrid: { size: 6, orientation: 'flat', coords: 'offset-even-columns', keyFormat: 'CCRR' } },
       ...[['0412', 'Reedwater'], ['0413', 'The Black Mere'], ['0312', 'Gallows Rise'], ['0610', 'The Far Holm']].map(([hex, name]) => ({ id: `e-${hex}`, name, type: 'location', parentId: 'e01-fen', key: hex, hex })),
+      ...Array.from({ length: 55 }, (_, n) => ({ id: `e-far-${n}`, name: `Fen Reach ${n + 1}`, type: 'location', parentId: 'e01-fen', key: String(2001 + n), hex: String(2001 + n) })),
       { id: 'e09-chapel', name: 'The Drowned Chapel', type: 'location', parentId: 'e-0412', exploration: 'dungeon' },
     ];
     world.tables.packs.push({ id: 'pack-end', owner_user_id: gm, campaign_id: null, name: 'The Sallow Fen', version: '1', kind: 'setting', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-12-29T12:00:00Z' });

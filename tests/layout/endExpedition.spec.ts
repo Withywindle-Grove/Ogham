@@ -116,13 +116,25 @@ for (const size of SIZES) {
         await shoot(page, `near-tree-world-${frame}`);
       });
 
-      // Purpose 2 (near-hex): the hex outside the dungeon, then those beside it; The Far Holm is not beside it.
+      // Purpose 2 and 4 (near-hex, near-tree-hexes): the hex outside the dungeon, then those beside it; The Far Holm is
+      // not beside it. The Region's level holds its hexes, forty at first.
       test('picks the hex round a dungeon with no settlement near', async ({ page }) => {
         const sheet = await open(page, 'end-hex');
         await expect(sheet.getByRole('region', { name: 'Near here' }).getByRole('button')).toHaveText(['Reedwater Hex 0412, Saltmere Fen', 'Gallows Rise Hex 0312, Saltmere Fen', 'The Black Mere Hex 0413, Saltmere Fen']);
         await expect(endButton(page)).toHaveText('End at Reedwater');
         await expect(sheet.getByRole('region', { name: 'Recently visited' })).toHaveCount(0);
         await shoot(page, `near-hex-${frame}`);
+
+        // near-tree-hexes: the Region's hexes by map number, forty of its 59, and "Show 19 more" brings the rest.
+        await sheet.getByRole('navigation').getByRole('button', { name: 'Saltmere Fen' }).click();
+        const fen = sheet.getByRole('region', { name: 'Saltmere Fen' });
+        await expect(fen.getByRole('button').first()).toHaveText('0312 Gallows Rise');
+        await expect(fen.locator('.place-row')).toHaveCount(40);
+        const more = fen.getByRole('button', { name: 'Show 19 more hexes, by map number' });
+        await more.scrollIntoViewIfNeeded();
+        await shoot(page, `near-tree-hexes-${frame}`);
+        await more.click();
+        await expect(fen.locator('.place-row')).toHaveCount(59);
       });
 
       // Purpose 4 (near-tree-long): the path, Transit time and the buttons stay while the list scrolls; a long name is
