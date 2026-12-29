@@ -180,6 +180,11 @@ type CastInput = {
    * which spends the spell's own casting.
    */
   reversed?: boolean;
+  /**
+   * The reversed way chosen at the cast (`reverseAt: "cast"`; #2386): the spell's own casting is spent, and the cast's
+   * Log line keeps the way, so the Log names the reversed way. Only a cast passes it.
+   */
+  reversedAtCast?: boolean;
   /** The spell's name, for a refusal's words. */
   name?: string;
   /**
@@ -230,6 +235,7 @@ const castArgs = (input: CastInput, change: 1 | -1) => ({
   spell_level: input.level,
   change,
   ...(input.reversed ? { reversed: true } : {}),
+  ...(change === 1 && input.reversedAtCast ? { reversed_at_cast: true } : {}),
   ...(input.usesPerDay != null ? { uses_per_day: input.usesPerDay } : {}),
   ...(change === 1 && input.light
     ? {
