@@ -233,8 +233,9 @@ describe('2b. rules that asked who owns or sent a thing', () => {
   });
 
   // Purpose: a company's member invites, answers one who asks and takes an invitation back; one who is out does none of
-  // it, also when a character in the company is in their name. The same calls go through for the player who stays.
-  it('lets only a member of the campaign invite, answer or take back for a company', async () => {
+  // it, also when a character in the company is in their name, and learns from the refusal nothing of what is there. The
+  // same calls go through for the player who stays.
+  it('lets only a member of the campaign invite, answer or take back for a company, and tells one who is out nothing', async () => {
     const t = await campaign();
     const loner = (name: string) => add('actors', { campaign_id: t.id, kind: 'pc', name, owner_type: 'gm', approval: 'approved' });
     const [heron, crake, teal, rail] = [await loner('Heron'), await loner('Crake'), await loner('Teal'), await loner('Rail')];
@@ -253,10 +254,31 @@ describe('2b. rules that asked who owns or sent a thing', () => {
     // The GM lets the waiting character in and puts it in the company: it is in the person's name still.
     must(await world.admin.from('actors').update({ approval: 'approved', company_id: t.company }).eq('id', t.reed).select('id'));
     expect((await actors(t)).find((a) => a.id === t.reed)).toMatchObject({ owner_user_id: world.playerA.id, company_id: t.company });
-    const refused = { code: '42501' };
-    expect((await cancel(world.playerA, sent)).error).toMatchObject(refused);
-    expect((await invite(world.playerA, crake)).error).toMatchObject(refused);
-    expect((await answer(world.playerA, askedToo)).error).toMatchObject(refused);
+    // Refused, each by one answer for a thing that is there (open or closed), and for one that is not.
+    const nothing = crypto.randomUUID();
+    const said = async (call: PromiseLike<{ error: { code?: string; message: string } | null }>) => {
+      const { error } = await call;
+      return error && [error.code, error.message];
+    };
+    const over = ['P0001', "That isn't waiting any more."];
+    for (const invitation of [sent, askedToo, gone, asked, nothing]) {
+      expect(await said(cancel(world.playerA, invitation))).toEqual(over);
+      expect(await said(answer(world.playerA, invitation))).toEqual(over);
+    }
+    const notHere = ['P0001', "That company or character isn't here."];
+    const ask = (company: string, actor: string, asks: boolean) => world.playerA.db.rpc('ask_or_invite', { company, actor, ask: asks });
+    // In no company, in one already, their own, and none.
+    for (const actor of [crake, t.ash, t.reed, nothing]) {
+      for (const company of [t.company, nothing]) for (const asks of [true, false]) expect(await said(ask(company, actor, asks))).toEqual(notHere);
+    }
+    const found = (actor: string) => said(world.playerA.db.rpc('found_company', { actor, company_name: 'The Late Lanterns' }));
+    const noCompany = await found(nothing);
+    expect(noCompany).not.toBeNull();
+    for (const actor of [crake, t.ash, t.reed]) expect(await found(actor)).toEqual(noCompany);
+    // With companies switched off the answers are the same: the person does not learn the switch.
+    must(await world.admin.from('campaigns').update({ settings: { companies: false } }).eq('id', t.id).select('id'));
+    expect([await said(cancel(world.playerA, sent)), await said(answer(world.playerA, sent)), await said(ask(t.company, crake, true)), await found(t.reed)]).toEqual([over, over, notHere, noCompany]);
+    must(await world.admin.from('campaigns').update({ settings: {} }).eq('id', t.id).select('id'));
     const open = must(await world.admin.from('company_invitations').select('id').eq('campaign_id', t.id).eq('status', 'open')) as Row[];
     expect(open.map((i) => i.id).sort()).toEqual([sent, askedToo].sort());
 

@@ -21,8 +21,8 @@
 -- Locks, always in this order: the person's characters (by id), the campaign's switch requests (as
 -- public.switch_character), their membership, the invite links. A give of a character to the person at the same moment
 -- reads their membership and does not wait for it: it may leave them owner of a character while they are out. They read
--- and do nothing with it, and the GM can give it on.
--- no-canary: every value of a removed_players row is one that the members' list or a fellow member's profile already sent to the same readers
+-- nothing of it and do nothing with it, and the GM can give it on.
+-- no-canary: every value of a removed_players row is one that the members' list or a fellow member's profile already sent to the same readers, but closes_links: it says only whether the open links closed then, and names no link and no code
 
 -- 1. The removed players ---------------------------------------------------------------------------------------------------
 
@@ -322,17 +322,18 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- builds on: public.cancel_invitation from 20261025130000_m4b_companies.sql
--- As there, plus the membership of whoever sent it.
+-- As there, plus the membership of whoever sent it: asked first, so that one who is out gets one answer for an open
+-- invitation, a closed one and none.
 create or replace function public.cancel_invitation(invitation uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   inv public.company_invitations;
 begin
   select * into inv from public.company_invitations i where i.id = invitation;
-  if inv.id is null or inv.status <> 'open' then
+  if inv.id is null or not private.is_member(inv.campaign_id) or inv.status <> 'open' then
     raise exception 'That isn''t waiting any more.';
   end if;
-  if not (private.is_gm(inv.campaign_id) or (inv.created_by = (select auth.uid()) and private.is_member(inv.campaign_id))) then
+  if not (private.is_gm(inv.campaign_id) or inv.created_by = (select auth.uid())) then
     raise exception 'Only whoever sent it can take it back.' using errcode = '42501';
   end if;
   update public.company_invitations set status = 'cancelled' where id = invitation;
@@ -340,14 +341,14 @@ end;
 $$;
 
 -- builds on: public.answer_invitation from 20261025130000_m4b_companies.sql
--- As there, plus the membership of the company's member who answers.
+-- As there, plus the membership of whoever answers, asked first as above.
 create or replace function public.answer_invitation(invitation uuid, accept boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   inv public.company_invitations;
 begin
   select * into inv from public.company_invitations i where i.id = invitation;
-  if inv.id is null or inv.status <> 'open' then
+  if inv.id is null or not private.is_member(inv.campaign_id) or inv.status <> 'open' then
     raise exception 'That isn''t waiting any more.';
   end if;
   if not private.companies_on(inv.campaign_id) then
@@ -356,7 +357,7 @@ begin
   if not (
     private.is_gm(inv.campaign_id)
     or (inv.kind in ('invite', 'cofounder') and private.may_act_for(inv.actor_id))
-    or (inv.kind = 'ask' and private.is_member(inv.campaign_id) and exists (
+    or (inv.kind = 'ask' and exists (
       select 1 from public.actors m where m.company_id = inv.company_id and m.owner_type = 'user' and m.owner_user_id = (select auth.uid()) and m.status <> 'archived'
     ))
   ) then
@@ -373,7 +374,7 @@ end;
 $$;
 
 -- builds on: public.ask_or_invite from 20261028090000_m4b_review_fixes.sql
--- As there, plus the membership of the company's member who invites.
+-- As there, plus the membership of whoever asks or invites, asked first: one answer for what is there and what is not.
 create or replace function public.ask_or_invite(company uuid, actor uuid, ask boolean) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -383,7 +384,7 @@ declare
 begin
   select * into co from public.companies c where c.id = company;
   select * into target from public.actors a where a.id = actor;
-  if co.id is null or target.id is null or co.campaign_id <> target.campaign_id then
+  if co.id is null or target.id is null or co.campaign_id <> target.campaign_id or not private.is_member(co.campaign_id) then
     raise exception 'That company or character isn''t here.';
   end if;
   if not private.companies_on(co.campaign_id) then
@@ -397,9 +398,9 @@ begin
       raise exception 'You can''t ask for that character.' using errcode = '42501';
     end if;
   else
-    if not (private.is_gm(co.campaign_id) or (private.is_member(co.campaign_id) and exists (
+    if not (private.is_gm(co.campaign_id) or exists (
       select 1 from public.actors m where m.company_id = company and m.owner_type = 'user' and m.owner_user_id = (select auth.uid()) and m.status <> 'archived'
-    ))) then
+    )) then
       raise exception 'Only the company''s members invite.' using errcode = '42501';
     end if;
     if not (target.kind = 'pc' and target.approval = 'approved' and target.status <> 'archived') then

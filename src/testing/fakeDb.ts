@@ -1640,7 +1640,7 @@ export function createFakeDb(): FakeWorld {
   const companiesOnIn = (campaignId: unknown) => (tables.campaigns.find((c) => c.id === campaignId)?.settings as { companies?: unknown } | undefined)?.companies !== false;
   const mayActFor = (actor: Row | undefined) =>
     !!actor && actor.status !== 'archived' && (isGmOf(actor.campaign_id) || (actor.owner_user_id === me() && actor.approval === 'approved' && isMemberOf(actor.campaign_id)));
-  const memberOf = (companyId: unknown) => tables.actors.some((a) => a.company_id === companyId && a.owner_user_id === me() && a.status !== 'archived' && isMemberOf(a.campaign_id));
+  const memberOf = (companyId: unknown) => tables.actors.some((a) => a.company_id === companyId && a.owner_user_id === me() && a.status !== 'archived');
   const refused = (message: string): Result => ({ data: null, error: { message, code: '42501' } });
   const joinCompany = (actor: Row, companyId: string) => {
     actor.company_id = companyId;
@@ -1683,7 +1683,7 @@ export function createFakeDb(): FakeWorld {
     ask_or_invite: ({ company, actor, ask }) => {
       const co = tables.companies.find((c) => c.id === company);
       const target = tables.actors.find((a) => a.id === actor);
-      if (!co || !target || co.campaign_id !== target.campaign_id) return { data: null, error: { message: "That company or character isn't here." } };
+      if (!co || !target || co.campaign_id !== target.campaign_id || !isMemberOf(co.campaign_id)) return { data: null, error: { message: "That company or character isn't here." } };
       if (!companiesOnIn(co.campaign_id)) return { data: null, error: { message: 'Companies are switched off in this campaign.' } };
       if (target.company_id) return { data: null, error: { message: 'That character is already in a company.' } };
       if (ask ? !mayActFor(target) : !(isGmOf(co.campaign_id) || memberOf(co.id))) return refused('Not yours to do.');
@@ -1691,7 +1691,7 @@ export function createFakeDb(): FakeWorld {
     },
     answer_invitation: ({ invitation, accept }) => {
       const inv = tables.company_invitations.find((i) => i.id === invitation);
-      if (!inv || inv.status !== 'open') return { data: null, error: { message: "That isn't waiting any more." } };
+      if (!inv || !isMemberOf(inv.campaign_id) || inv.status !== 'open') return { data: null, error: { message: "That isn't waiting any more." } };
       const target = tables.actors.find((a) => a.id === inv.actor_id);
       const mine = isGmOf(inv.campaign_id) || (inv.kind === 'ask' ? memberOf(inv.company_id) : mayActFor(target));
       if (!mine) return refused("That isn't yours to answer.");
@@ -1708,8 +1708,8 @@ export function createFakeDb(): FakeWorld {
     },
     cancel_invitation: ({ invitation }) => {
       const inv = tables.company_invitations.find((i) => i.id === invitation);
-      if (!inv || inv.status !== 'open') return { data: null, error: { message: "That isn't waiting any more." } };
-      if (!(isGmOf(inv.campaign_id) || (inv.created_by === me() && isMemberOf(inv.campaign_id)))) return refused('Only whoever sent it can take it back.');
+      if (!inv || !isMemberOf(inv.campaign_id) || inv.status !== 'open') return { data: null, error: { message: "That isn't waiting any more." } };
+      if (!(isGmOf(inv.campaign_id) || inv.created_by === me())) return refused('Only whoever sent it can take it back.');
       inv.status = 'cancelled';
       return { data: null, error: null };
     },
