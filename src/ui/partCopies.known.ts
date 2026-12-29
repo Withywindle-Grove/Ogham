@@ -34,7 +34,6 @@ export const KNOWN_COPIES: ListedCopy[] = [
   { file: '/src/app/GmPlacePage.css', kind: 'line', selector: '.place-page__rows > li + li' },
   { file: '/src/app/GmReference.css', kind: 'line', selector: '.gm-reference__group-name' },
   { file: '/src/app/GmTownParts.css', kind: 'line', selector: '.gm-town__todo-row' },
-  { file: '/src/app/HiddenHere.css', kind: 'line', selector: '.hidden-here__row' },
   { file: '/src/app/LevelNotice.css', kind: 'line', selector: '.level-need' },
   { file: '/src/app/LevelUpPreview.css', kind: 'line', selector: '.level-up__heading' },
   { file: '/src/app/LibraryScreen.css', kind: 'line', selector: '.library__changed-list li' },

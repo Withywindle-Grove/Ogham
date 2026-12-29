@@ -165,7 +165,11 @@ async function drawTheFrames(world: FakeWorld, gm: string, campaign: string, sta
       world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name, removed: false, data: { id, name, ...data } });
     entry('item', 'gull-key', 'Brass key', { category: 'gear' }); // words: names
     entry('route', 'gt-store-door', 'gt-store-door', { type: 'door', from: 'gt-1', to: 'gt-2', door: { x: 15.5, y: 8 }, locked: { keyItemId: 'gull-key' } });
-    entry('route', 'gt-old-way', 'gt-old-way', { type: 'secret', hidden: true, from: 'gt-4', to: 'gt-5' });
+    // &wayLine=1 (#2437): the pack names the line of the stair's text that describes the second way.
+    const line = new URLSearchParams(window.location.search).has('wayLine');
+    entry('route', 'gt-old-way', 'gt-old-way', { type: 'secret', hidden: true, from: 'gt-4', to: 'gt-5', ...(line ? { rows: { from: 'damp' } } : {}) });
+    const stair = world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-4')!;
+    if (line) stair.data = { ...(stair.data as Record<string, unknown>), gm: { text: { blocks: [{ id: 'damp', p: 'Damp climbs the wall behind the third step, and the mortar there is new.' }] } } };
     entry('gmReferencePanel', 'gull-doors', 'Doors', { title: 'Doors', rulesFor: 'adventuring', entries: [{ heading: 'A stuck door', text: 'One of the party puts a shoulder to it, and the rest stand back.' }] });
   }
   // The party stands in the corridor, came in by the gate hall, and carries a light.

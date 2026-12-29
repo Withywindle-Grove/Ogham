@@ -6,7 +6,10 @@ import type { BookRow, BookRowPicture } from './bookRows.ts';
 import type { TableEntry } from './placeRules.ts';
 import { readTable, wholeTable } from './tables.ts';
 
-/** One part of the card: a row, and the lists that stand under it. */
+/** Whether a row has the book's small arrow (#2415), and so stands under the row before it; read-aloud words have none. */
+const isSmall = ({ block, aloud }: BookRow<unknown>): boolean => (block.kind === 'lead' || block.kind === 'p') && block.sub === true && !aloud;
+
+/** One part of the card: a row, and the lists and the small-arrow rows that stand under it. */
 export interface BookCardPart<E> {
   /** The row's place in the book's text: a key for the screen. */
   at: number;
@@ -54,7 +57,7 @@ function rankOf(row: BookRow<unknown>): number {
 
 /**
  * The card of a place's rows. A heading starts a part of the text of its own, so nothing leaves its heading; within one,
- * the rows stand in SB3's order, those of a kind in the book's. A list stands with what comes before it. The `pictures`
+ * the rows stand in SB3's order, those of a kind in the book's. A list and a small-arrow row stand with what comes before them. The `pictures`
  * of a part of the text stand above its words (sfm-1).
  */
 export function bookCardOf<E>(rows: readonly BookRow<E>[], pictures: readonly BookRowPicture[] = []): BookCard<E> {
@@ -67,8 +70,10 @@ export function bookCardOf<E>(rows: readonly BookRow<E>[], pictures: readonly Bo
     if (row.block.kind === 'h') return void headed.push({ heading: { at, row, under: [] }, section: [] });
     const section = headed[headed.length - 1]?.section ?? top;
     const last = section[section.length - 1];
-    if (row.block.kind === 'list' && last) {
-      if (last.part.row.block.kind === 'lead' || last.part.row.block.kind === 'p') last.part.under.push({ at, row });
+    const small = isSmall(row);
+    if ((row.block.kind === 'list' || small) && last) {
+      const over = last.part.row;
+      if ((over.block.kind === 'lead' || over.block.kind === 'p') && !(small && isSmall(over))) last.part.under.push({ at, row });
       else section.push({ rank: last.rank, part: { at, row, under: [] } });
       return;
     }

@@ -4,25 +4,47 @@
 import type { Giving } from '../modules/expedition/treasureHere.ts';
 import { Icon } from './icons.tsx';
 
+/**
+ * The same after a thing that a sentence names (#2385), inside its link: a tap on the hand is the link's own, not the
+ * row's behind it. The last word and the sign never part.
+ */
+export function NamedWithSign({ children, giving }: { children: string; giving: Exclude<Giving, 'none'> }) {
+  const lastWord = children.search(/\S+\s*$/);
+  return (
+    <>
+      {children.slice(0, lastWord)}
+      <span className="book-rows__signed">
+        {children.slice(lastWord)}
+        <span className="book-rows__sign" aria-hidden="true">
+          <Sign giving={giving} />
+        </span>
+      </span>
+    </>
+  );
+}
+
 export function GiveSign({ giving }: { giving: Giving }) {
   if (giving === 'none') return null;
   // A space first: the sign goes to the next line where the last word fills its own.
+  return (
+    <span aria-hidden="true">
+      {' '}
+      <Sign giving={giving} />
+    </span>
+  );
+}
+
+function Sign({ giving }: { giving: Exclude<Giving, 'none'> }) {
   if (giving === 'given')
     return (
-      <span aria-hidden="true">
-        {' '}
-        <span className="book-rows__given">
-          <Icon name="tick" size={16} /> Given
-        </span>
+      <span className="book-rows__given">
+        <Icon name="tick" size={16} /> Given
       </span>
     );
   // Not read yet: the hand's room is kept, so no word moves when it comes.
   return (
-    <span aria-hidden="true">
-      {' '}
-      <span className={giving === 'unread' ? 'book-rows__hand book-rows__hand--unread' : 'book-rows__hand'}>
-        <Icon name="open-palm" size={24} />
-      </span>
+    <span className={giving === 'unread' ? 'book-rows__hand book-rows__hand--unread' : 'book-rows__hand'}>
+      <Icon name="open-palm" size={24} />
     </span>
   );
 }

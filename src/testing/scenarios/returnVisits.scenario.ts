@@ -1,5 +1,5 @@
 // A group comes back to a place (#2019; gp-5). The new Scene has an eye for three of the old pieces: the place's picture,
-// the look of a hazard (Hidden here, which only takes it back since #2346) and a town's places. Only those come back shown, and only those reach a player as
+// the look of a hazard (which "Players still see" only takes back, #2364) and a town's places. Only those come back shown, and only those reach a player as
 // shown at the place where the group is; what a group was shown on an earlier visit stays in What we know. The rows of
 // the book's text have eyes of their own (bookRowShows.scenario.ts). The world: heron.ts. Every name is invented.
 import { expect } from 'vitest';

@@ -10,6 +10,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { EyeToggle, SourceLine } from '../ui/parts.tsx';
 import { NO_STAT_LINE } from './BookDetail.tsx';
+import type { SheetHeld } from './bookStanding.ts';
 import type { EntryWords } from './entryWords.ts';
 import { PictureFailed } from './PlaceCard.tsx';
 import { StatBlock } from './StatBlock.tsx';
@@ -20,19 +21,12 @@ import './EntrySheet.css';
 type Explain = (title: string, why: string, button?: Element | null) => void;
 
 /** Where the sheet stands: whose campaign, the group on the page, and what says why nothing here can be done. */
-export interface EntrySheetAt {
+export interface EntrySheetAt extends SheetHeld {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   group: number;
   explain: Explain;
-  /** Reading ahead: the buttons say that the party isn't here. Null: they work. */
-  held: ((button: Element | null) => void) | null;
-  /**
-   * The closed eye's own: as `held`, and between expeditions, when nothing new is shown to players (town-rest, story 50).
-   * A picture they still see has its eye open, and its tap hides it.
-   */
-  eyeHeld: ((button: Element | null) => void) | null;
 }
 
 export const EYE_UNREAD = 'Couldn’t read whether the picture is shown.';

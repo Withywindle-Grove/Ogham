@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // The GM's place page in a dungeon (DT6 of docs/specs/dungeon-turn.md; #952; frame 82-1, approved 2026-12-10), on the
 // stand-in database. Invented places, creatures and words only (hard rule 2). In plain words:
-//   * the card holds, in 82-1's order, Hidden here, then the book's words (#1671), the read-aloud words before any other
-//     and the page at the foot; Start encounter after them; Region is behind the Rules tile (#1742; 97-G67);
+//   * the card holds, in 82-1's order, the book's words (#1671), the read-aloud words before any other and the page at the
+//     foot, with no Hidden here (#2364); Start encounter after them; Region is behind the Rules tile (#1742; 97-G67);
 //   * the turn tile stands under the card (#1669), with no encounter check tile beside it (pp93-1, gpp-2);
 //   * a room's one creature is named on its button, "Start encounter: Bog lurker ×3";
 //   * no Player Actions (pts-1, #1693) and no Waiting for you (notices-for-the-gm, #1334); Next turn under Move on runs
@@ -82,9 +82,6 @@ const DUNGEON: DungeonTurnParts = {
   turnAt: 600 * 13,
   perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' },
   members: [{ id: 'wenna', name: 'Wenna', speed: 120 }],
-  actions: [],
-  stepAt: () => 'turn 12',
-  nameOf: () => null,
 };
 
 function page(t: Awaited<ReturnType<typeof table>>, opts: { dungeon?: DungeonTurnParts; around?: (children: ReactNode) => ReactNode } = {}) {
@@ -128,7 +125,7 @@ describe('the GM’s place page in a dungeon', () => {
   // Purpose (82-1; DT6, stories 48, 49, 52; pp93-1, gpp-2, stories 18, 26; #1669; #1671): the card's parts in the frame's
   // order, the room's read-aloud words before any other of its words, wherever the pack puts them, the page at the
   // foot; under the card the turn tile with its distance kept and no encounter check tile (the check is in Rules).
-  it('draws Hidden here, the read-aloud words, the book’s other words, then under the card the turn with no encounter check tile', async () => {
+  it('draws the read-aloud words, the book’s other words, then under the card the turn with no encounter check tile', async () => {
     const FLOODS = 'The gate hall floods at the spring tide.';
     const t = await table({ playerView: { text: 'Players’ words.' }, gm: { text: { blocks: [{ p: FLOODS }, { p: ROOM_WORDS, aloud: true }] } } });
     page(t);
@@ -137,12 +134,11 @@ describe('the GM’s place page in a dungeon', () => {
     expect(within(area()).queryByText('Every 2 turns')).toBeNull();
     // The turn's feet left (#957): nothing moved yet this turn, so all 120 of them.
     expect(await within(area()).findByText('120 of 120 ft left')).toBeTruthy();
-    const hidden = within(card()).getByRole('button', { name: 'Hidden here' });
     const aloud = await within(card()).findByText(ROOM_WORDS);
     expect(aloud.closest('blockquote')).not.toBeNull();
     const source = within(card()).getByText(/p\. 14/);
     expect(card().contains(turn)).toBe(false);
-    const order = [hidden, aloud, within(card()).getByText(FLOODS), source, turn];
+    const order = [aloud, within(card()).getByText(FLOODS), source, turn];
     for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Nothing the app wrote round them, and nothing of the players' side.
     for (const gone of ['From the book', 'Read aloud.', 'Players’ words.']) expect(within(card()).queryByText(gone)).toBeNull();
@@ -218,7 +214,6 @@ describe('the GM’s place page in a dungeon', () => {
     expect(await within(card()).findByText(NO_BOOK_TEXT)).toBeTruthy();
     expect(within(area()).queryByText('Dungeon, turn 14')).toBeNull();
     expect(within(card()).queryByText('From the book')).toBeNull();
-    expect(within(card()).queryByRole('button', { name: 'Hidden here' })).toBeNull();
     expect(document.body.textContent).not.toContain('Waiting for you');
     expect(within(area()).queryByText('Player Actions')).toBeNull();
   });

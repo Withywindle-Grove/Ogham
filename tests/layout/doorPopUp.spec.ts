@@ -16,6 +16,7 @@
 //   8. 97-P31: the players' map draws a single and a double door, open and shut, by the same marks, and never the secret
 //      one; no door there takes a tap.
 //   9. A Reveal that still leaves the door hidden from players says which other way holds it, in words that all show.
+//  10. Where the pack names the line of the book that describes that way, the words name the line and its place.
 // Named pictures go to test-results/layout-screens, to be set beside the frames.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -192,6 +193,17 @@ for (const size of SIZES) {
         await settled(still);
         await pictured(page, `97-G63-door-still-hidden-${size.name}-${scheme}`);
       });
+
+      // Purpose 10 (#2437): the same door, where the pack names the line of the book that describes the other way: the
+      // words say which line's eye to tap, and all of them can be read.
+      test('a Reveal that leaves the door hidden names the line to tap', async ({ page }) => {
+        const sheet = await openGmMap(page, 'doors&wayLine=1');
+        await sheet.getByRole('button', { name: /^The door between Gate hall and Cistern, secret$/ }).press('Enter');
+        await popUp(page, 'secret').getByRole('button', { name: 'Reveal' }).click();
+        const still = page.getByRole('dialog', { name: 'Players still can’t see this door' });
+        await expect(still.getByText(/tap the eye of its line in the book: “Damp climbs the wall.*” at 4\. Stair\./)).toBeVisible();
+        await settled(still);
+        await pictured(page, `door-still-hidden-line-${size.name}-${scheme}`);      });
 
       // Purpose 6: messy data.
       test('a long key name and three carriers wrap inside the pop-up', async ({ page }) => {

@@ -27,7 +27,7 @@ import { sectionWords } from './sectionWords.ts';
 export interface AtHandRead {
   packs: readonly { packId: string; formatVersion?: number; shortName?: string; refId?: string | null; statBlockLayout?: StatBlockLayout | null; sourceTitles?: SourceTitles }[];
   /** From the setting in play (a rules set switched off is marked `optionOff`), else as `withRulesSetsInForce` leaves them. */
-  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown>; optionOff?: string; offLabel?: string; face?: true }[];
+  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown>; /** Its library entry, which a send names. */ entryId?: string; optionOff?: string; offLabel?: string; face?: true }[];
   /** Every pack's own copy, where `entries` holds only the stack's winners: a ref that names its pack is found here. */
   ownEntries?: AtHandRead['entries'];
   /** What a link to a rule is found in and drawn from (`rulePanelsInPlay`), one an option switches off marked: asked for at the first such link. Without it, `ownEntries` or `entries`. */
