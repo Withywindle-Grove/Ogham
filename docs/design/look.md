@@ -24,6 +24,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Button | Round ends. Icon left of the words. Side by side: one height, equal widths, 8 px apart |
 | Foot of a pop-up | The buttons fill the row, 56 px high. The main one is at the right |
 | Main color | One main-color button on a screen. Alone on a Scene card, it stands at the right ◻ (std-36). A card or pop-up with one clear end button has it there ◻; Move on is then quiet (std-26). Two such cards at once: not ruled, ask. A choice between two answers, a list of requests and Urgent stay plain |
+| Rules tile, character creation only | A book's rule or note, on the steps whose approved drawing has it: a pale blue tile ◻, its name in ink, the ⓘ after the last word, no button. A tap opens the whole text. Never a thing to pick (std-40) |
 | Row of choices | One joined pill. Picked = `--selected` wash, `--selected-edge` line, bold. Never black. On/off = the toggle |
 | A number that a person sets | − and + in one pill; the word beside it is bold (std-20; hit points keep small capitals). A box for a dice result has none, because it also takes "3/7" (std-19); Roll for weather is the exception. Nor has a long number, four digits or more: a plain box to type in ◻ (std-38) |
 | A roll to type | The die's icon and the dice in words ("2d6"). On Roll for weather the number starts at the average, with − and + ◻. The word "Average" stands nowhere ◻, except "The average, not rolled" on the review of character creation (std-25) |
@@ -36,7 +37,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Must be done first | The card has the red edge and the glow ◻ (std-28). It locks nothing |
 | Cannot be used now | The inactive look, only where Francis approved it (std-31). A tap says why. Never `disabled` |
 
-## Color ◻ (std-24, std-27, std-29; icons only; headings and titles are red, other words stay black, tiles stay white)
+## Color ◻ (std-24, std-27, std-29; icons only; headings and titles are red, other words stay black, tiles stay white but for std-40)
 Plum people · rose a fight · amber time · coral the land · blue things to read · green goods and trades, and a caster's spell books · a coin its metal · weather its own weather. The marching order's arrow goes from plum to coral. **The three-dots menu** takes the same colors, not red (std-37): amber Rest, Camp, Advance time, Timers · plum Grant XP, Split party, Hooks and rumours · coral End expedition, Exploration · End session muted. Memorise, the caster's glow and the embers keep their own colors. Use the shared part; set no color of your own.
 
 ## The GM's Scene, right column

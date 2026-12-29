@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: the standard look (no loop yet; it goes with the architecture review)
-absorbed-into: `docs/06-screens-and-design.md`, The standard look (2026-12-27; std-18 to std-39 on 2026-12-29). Built: the shared parts (PR #2319). Each later ruling names its ticket below
+absorbed-into: `docs/06-screens-and-design.md`, The standard look (2026-12-27; std-18 to std-40 on 2026-12-29). Built: the shared parts (PR #2319). Each later ruling names its ticket below
 supersedes: ft-1 (a foot button at its own width); R3-6 for buttons and chips (square corners); 96-1B (Not now stacked above the main button, on a tablet); the 2026-10-25 rule "tablet keeps the primary action top right"; 97-G68 for the look of a joined row (the open tab filled in the accent); 97-G27 for the grey fill and the glow of a person row; the "Figures" conformance row (the slashed zero); by the later rulings: the ink of std-4 and of the book sub-heading (cef-10, page 70) (std-23), the line "Average" of final drafts A3 and A5 (std-25), and the ⓘ on its own line at the right (#1330; std-21)
 ---
 
@@ -60,6 +60,7 @@ Times are UTC. "Built with" names the ticket; until it is on `main` the ruling i
 | std-37 | The icons of the three-dots menu take std-24's colors, not red. Amber: Rest, Camp, Advance time, Timers. Plum: Grant XP, Split party, Hooks and rumours. Coral: End expedition, Exploration. End session is muted | 29 Dec, 14:01, on the picture of the menu, today beside new: "approved" | #2455 |
 | std-38 | An exception to std-19 and std-20: a long number is a plain box to type in, without − and +. (Claude) long is four digits or more when the page opens | 29 Dec, 14:29: "for longform numbers, yes you can use just the box as you outline above" | #2483 |
 | std-39 | A player's page does not show the book's optional rules: the GM decides on them. An exception to "the book's words come whole". Francis wrote it on the first step of character creation. (Claude) that it holds for every page where a player makes a choice, and that a rule which the GM has switched on for the campaign does show. Not ruled: the setting rules that a player can browse | 29 Dec, 14:34: "optional rules should not be shown here. that's for the gm to decide, not the player." | #2402 |
+| std-40 | On a step of character creation, a book's rule or note is a pale blue tile: its name in ink, the ⓘ after the last word, no button in it. A tap opens the book's whole text. It never stands for something to pick. An exception to "tiles stay white". Approved on two steps, Who they are and First spells; the first step and Adjust scores wait for Francis's answer. (Claude) blue, because it already means things to read (std-24), and the book's box color cannot be told from a picked tile in dark; the color is `--info` mixed into `--tile-fill`, 14% in light (about #dee4e6), 24% in dark (about #434a4d), as a token of its own. A boxed rule at a place keeps the book's box color (twn-7) | 29 Dec, 15:08: "make revealing alignment and role-playing alignment a different color than the three alignments to denote that they contain notes"; 15:14: "Pale blue approved" | its ticket is not filed yet; after #2402 |
 
 The palette's source is `docs/design/notes/style-direction-brief.md` (23 October 2026, a draft). The rest of that brief stays on hold.
 
