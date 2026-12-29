@@ -50,7 +50,7 @@
 //   &presets=lost  River Rules' presets on a rules set Fen Rules wins (#842); &titled=1 River Rules' book named by its
 //               title (#842); tests/layout/ruleSourcesPictures.spec.ts
 //   &lights=several    two reed lamps beside Wren's rushlights (the Light tile's "Light which?")
-//   &lights=party|out|ten  the GM's Light tile's lights (GP5 #1389; frames 93-21 to 93-22b): see the block that builds them
+//   &lights=party|out|ten  the party's lights on the GM's Scene (#2357): see the block that builds them
 //   &finds=1    new until Got it (K20b): the GM has just sent a Bronze ring to Wren (his send, K16b); `two` two pearls
 //               onto her six as well (his Add item, which joins the stack); `many` six things (the card's "and N
 //               more"); `hundred` a hundred things (the Pack's count past 99, "99+", K19b); `long` one long name;
@@ -274,9 +274,10 @@ if (new URLSearchParams(window.location.search).get('refresh') === '1') {
     world.tables.library_entries.push({ id: `entry-${spot.id}`, pack_id: 'pack-river', kind: 'location', pack_entry_id: spot.id, name: spot.name, data });
     const placeId = `place-river-${spot.id}`;
     world.tables.places.push({ id: placeId, campaign_id: campaign, name: spot.name, players_name: '', description: '', pack_id: 'pack-river', pack_entry_id: spot.id, undone: false, version: 1, updated_at: '2026-11-20T10:00:00Z' });
-    // As composePackPlace makes them: the GM's notes in the first note column, the description then the exit.
+    // As composePackPlace makes them: the GM's notes in the first note column, the description then the exit. A GM's edit
+    // moves the notes' version, as the database's trigger does; at version 1 they are an import's (#2423).
     const edited = spot.id === 'sunken-mill' ? '\nOwes the party a favour since the flood.' : '';
-    world.tables.place_notes.push({ id: placeId, campaign_id: campaign, traps: `${spot.notes}${edited}`.trim(), puzzles: '', encounters: '', treasure: '', doors: '', undone: false, version: 1 });
+    world.tables.place_notes.push({ id: placeId, campaign_id: campaign, traps: `${spot.notes}${edited}`.trim(), puzzles: '', encounters: '', treasure: '', doors: '', undone: false, version: edited ? 2 : 1 });
     [
       ['description', spot.text],
       ['exit', spot.exit],
@@ -3700,7 +3701,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     world.tables.inventory_lines.push({ id: 'line-names-rush', campaign_id: campaign, actor_id: ids[0], location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     await world.db.rpc('light_light' as never, { actor: ids[0], line: 'line-names-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
-  // The GM's Light tile (GP5 #1389; frames 93-21 to 93-22b, 93-P8; tests/layout/gp5Light.spec.ts), each light's row
+  // The party's lights on the GM's Scene, in the marching order (#2357; tests/layout/gp5Light.spec.ts), each light's row
   // written as the database keeps it, at the clock now (a turn is 10 minutes):
   //   &lights=party (with &party=six, 93-21p): Wren's rushlight as &party=six lights it, Tam's reed lamp 22 turns left
   //               of 30, Ash's rushlight on its last turn (of 5), Orrin's rushlight burnt out (invented lights and lengths);

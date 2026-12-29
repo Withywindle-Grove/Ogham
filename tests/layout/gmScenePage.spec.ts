@@ -5,7 +5,7 @@
 //   * wide, the card at the left and at the right, one under another, the top row, the map, the marching order and the
 //     bottom row; upright, the map the top row's fourth tile, then the card, the marching order, the bottom row; on a
 //     phone the two rows of tiles, the marching order, the card, the map;
-//   * the tiles' words are whole, never cut; in a dungeon Light takes the weather's place;
+//   * the tiles' words are whole, never cut; in a dungeon Caller and Encounter alone fill the row (#2357);
 //   * one tile glows at a time: Encounter when a check is due, none while the encounter's own card stands;
 //   * Rules, the step and Move on are one row of one size (#2357): Rules opens its small tiles (97-G67, #1742), Move on
 //     the ways on at once;
@@ -109,10 +109,11 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
       });
 
-      // Purpose (SB6; 97-G2): in a dungeon Light takes the weather's place, and the turn's own parts stand under the card.
+      // Purpose (SB6; 97-G2; #2357): in a dungeon the top row is Caller and Encounter, and the turn's own parts stand under
+      // the card.
       test('a dungeon at turn 148', async ({ page }) => {
         await openScene(page, DUNGEON);
-        await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Light', 'Encounter']);
+        await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Encounter']);
         await expect(page.locator('.scene-bar__session')).toHaveText('Session 12, turn 148');
         const card = (await page.locator('.place-page__card').boundingBox())!;
         const turn = (await page.getByRole('group', { name: 'The turn' }).boundingBox())!;

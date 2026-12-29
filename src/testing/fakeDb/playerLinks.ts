@@ -83,7 +83,46 @@ export function playerLinkText(text: string, open: readonly string[]): string {
   return plainText(done).replaceAll('\u0001', '[[').replaceAll('\u0002', ']]');
 }
 
-/** private.player_link_marks: the same through a value, each string and each key. */
+/** One of the letters' own marks (#2365), whole: b, i and u, each once, in that order, round words with no bracket, bar or other mark. */
+const KEPT_MARK = /^\[\[mark:(b?i?u?)\|([^\][|]+)\]\]$/;
+
+/** private.marked_text: a text as a player reads it, its bold, italic and underline marks kept and each link its label (#2367). */
+// mirrors: private.marked_text from 20270102000320_text_2367_marks_for_players.sql
+export function markedText(text: string): string {
+  if (!text.includes('[[mark:')) return playerLinkText(text, []);
+  // eslint-disable-next-line no-control-regex
+  let done = text.replace(/[\u0003-\u0005]/g, '');
+  // The innermost first; a kept mark is set aside while the rest is read.
+  for (let piece = innermost(done); piece !== undefined; piece = innermost(done)) {
+    // Of a mark in a mark the outer's look stays; a mark in a link is the link's words.
+    // eslint-disable-next-line no-control-regex
+    const plain = piece.replace(/\u0003[biu]*\u0005|[\u0003-\u0005]/g, '');
+    const [, letters, words] = KEPT_MARK.exec(plain) ?? [];
+    let said = playerLinkText(plain, []);
+    if (letters && words?.trim()) said = `\u0003${letters}\u0005${words}\u0004`;
+    else if (piece.startsWith('[[mark:')) said = /^[^|]*\|([\s\S]*)\]\]$/.exec(plain)?.[1] ?? '';
+    done = done.replaceAll(piece, () => said);
+  }
+  done = done.replace(/\[\[mark:[A-Za-z]*\|/g, '');
+  while (/\[\[[A-Za-z]+:/.test(done)) done = playerLinkText(done, []);
+  // eslint-disable-next-line no-control-regex
+  return done.replace(/\u0003(b?i?u?)\u0005([^\u0003-\u0005]*)\u0004/g, '[[mark:$1|$2]]').replace(/[\u0003-\u0005]/g, '');
+}
+const innermost = (text: string): string | undefined => /\[\[[A-Za-z]+:(?:(?!\[\[|\]\])[\s\S])*\]\]/.exec(text)?.[0];
+
+/** What stays plain words in a rule's JSON, whatever a pack wrote: names, titles, leads, ids, a table's column heads. */
+const PLAIN_KEYS = ['id', 'name', 'title', 'heading', 'lead', 'group', 'source', 'columns', 'die', 'tableRef', 'statBlockId'];
+
+/** private.plain_link_marks: a rule's JSON as a player reads it, each text through markedText. */
+// mirrors: private.plain_link_marks from 20270102000320_text_2367_marks_for_players.sql
+export function markedDeep(value: unknown): unknown {
+  if (typeof value === 'string') return markedText(value);
+  if (Array.isArray(value)) return value.map(markedDeep);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, PLAIN_KEYS.includes(k) ? playerLinkMarks(v, []) : markedDeep(v)]));
+}
+
+/** private.player_link_marks: playerLinkText through a value, each string and each key. */
 export function playerLinkMarks(value: unknown, open: readonly string[]): unknown {
   if (!holdsMark(value)) return value;
   if (typeof value === 'string') return playerLinkText(value, open);

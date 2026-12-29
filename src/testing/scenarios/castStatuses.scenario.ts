@@ -8,14 +8,16 @@ import { addStatus, removeStatus } from '../../modules/expedition/statusPlay.ts'
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
-import { describeEntry, groupEntries, loadLog, loadLogNames } from '../../core/events.ts';
+import { retireCampaign } from '../../core/campaignCommands.ts';
+import { RETIRED } from '../../core/commands.ts';
+import { describeEntry, groupEntries, loadLog, loadLogNames, type LogNames } from '../../core/events.ts';
 import { CAST_AGAIN_CASES } from '../castAgainCases.ts';
 import { CAST_SECRETS, castPack, conditionFor, spellFor } from './castPack.ts';
 import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { CharacterHandle, Row } from './sceneBuilder.ts';
 
 const mirrors = {
-  rule: 'public.cast_spell, private.cast_statuses, private.power_of and private.status_rules (supabase/migrations/20261228000020_mgt3_1002_cast_statuses.sql), and private.entry_forms (20261230000110_mgt_2182_closed_patches_and_tables.sql)',
+  rule: 'public.cast_spell (newest: supabase/migrations/20270102000130_magic_2386_log_cast_way.sql), private.cast_statuses, private.power_of and private.status_rules (supabase/migrations/20261228000020_mgt3_1002_cast_statuses.sql), and private.entry_forms (20261230000110_mgt_2182_closed_patches_and_tables.sql)',
   test: 'supabase/tests/mgt3-1002-cast-statuses.test.ts',
 };
 
@@ -66,9 +68,9 @@ const castLine = (ctx: ScenarioContext, wren: CharacterHandle) => newestLine(ctx
 const undoCast = async (ctx: ScenarioContext, wren: CharacterHandle, who: Who = 'playerA') => ctx.undo(who, { campaignId: wren.campaignId, eventId: await castLine(ctx, wren) });
 
 /** The simple log as a person reads it, newest first. */
-const lines = (ctx: ScenarioContext, who: Who, campaignId: string) =>
+const lines = (ctx: ScenarioContext, who: Who, campaignId: string, more: Partial<LogNames> = {}) =>
   ctx.read(who, async (db, user) => {
-    const [log, logNames] = [await loadLog(db, campaignId), await loadLogNames(db, campaignId, user.id)];
+    const [log, logNames] = [await loadLog(db, campaignId), { ...(await loadLogNames(db, campaignId, user.id)), ...more }];
     return groupEntries(log?.events ?? []).map((entry) => describeEntry(entry, logNames, createAppRegistry()));
   });
 
@@ -320,6 +322,40 @@ export const scenarios: Scenario[] = [
       await expect(ctx.as('playerA', uncastSpell, { character: refOf(wren), spell: 'fen-ward', level: 1 }), ctx.side).rejects.toThrow('put a status on someone. Take the cast back in the Log.');
       await undoCast(ctx, wren, 'gm');
       expect([await names(ctx, ash), await spent(ctx, wren)], ctx.side).toEqual([[], {}]);
+    },
+  },
+  {
+    says: "a cast the reversed way, chosen at the cast, keeps the way on its own line alone; the log names it by the reversed name the reader has, and its Undo gives the casting back",
+    mirrors,
+    async run(ctx) {
+      const { campaignId, wren, ash } = await party(ctx);
+      const input = { character: refOf(wren), spell: 'unmake-fear', level: 1 };
+      await ctx.as('playerA', castSpell, input);
+      await ctx.as('playerA', castSpell, { ...input, reversedAtCast: true, effect: on([ash.id], 'frighted') });
+      const reasons = async (table: string) => (await ctx.stored('events', { campaign_id: campaignId, type: 'character.castSpell', target_table: table })).sort((a, b) => Number(a.seq) - Number(b.seq)).map((e) => e.reason);
+      expect([await reasons('character_play'), await reasons('character_statuses')], ctx.side).toEqual([[null, 'way:reversed'], [null]]);
+      expect(await spent(ctx, wren), ctx.side).toEqual({ '1:unmake-fear': 2 });
+      const spells = { spells: new Map([['unmake-fear', 'Unmake fear']]), reversedSpells: new Map([['unmake-fear', 'Make fear']]) };
+      for (const who of ['playerB', 'gm'] as const) {
+        const casts = (await lines(ctx, who, campaignId, spells)).filter((l) => l.includes(' cast ')).map((l) => l.replace(/^.* cast /, ''));
+        expect(casts, `${who} (${ctx.side})`).toEqual(['Make fear for Wren of the Lantern Wardens, on Ash Fenwick.', 'Unmake fear for Wren of the Lantern Wardens.']);
+        const unnamed = (await lines(ctx, who, campaignId)).filter((l) => l.includes(' cast '));
+        expect(unnamed.every((l) => l.includes(' cast a level 1 spell for ')), `${who}, no names (${ctx.side})`).toBe(true);
+      }
+      await undoCast(ctx, wren);
+      expect([await spent(ctx, wren), await names(ctx, ash)], ctx.side).toEqual([{ '1:unmake-fear': 1 }, []]);
+    },
+  },
+  {
+    says: 'a cast in a retired campaign is refused by the database too, and spends no casting and puts nothing on anyone',
+    mirrors,
+    async run(ctx) {
+      const { campaignId, wren, ash } = await party(ctx);
+      await ctx.as('gm', retireCampaign, { campaignId });
+      // Called directly: runCommand would refuse on the device, before the database is asked.
+      const said = await ctx.read('playerA', async (db) => await db.rpc('cast_spell', { actor: wren.id, spell: 'fen-ward', spell_level: 1, change: 1, targets: [ash.id], condition_id: 'reed-warded' }));
+      expect(said.error?.message, ctx.side).toBe(RETIRED);
+      expect([await spent(ctx, wren), await names(ctx, ash)], ctx.side).toEqual([{}, []]);
     },
   },
   {

@@ -618,7 +618,8 @@ export function PartyGroups({
       group={n}
       split={split}
       ownGroup={ownGroup}
-      dark={!gm && expedition ? (dark?.(n) ?? false) : false}
+      dark={!expedition ? false : gm ? (strip?.dark.includes(n) ?? false) : (dark?.(n) ?? false)}
+      lightsWait={gm && (strip?.lightsWait.includes(n) ?? false)}
       player={player}
       menuPlace={gm ? null : menuPlace}
       callerApart={callerApart}
@@ -715,7 +716,7 @@ export function PartyGroups({
       <BookFaces>
         <ExploringOffer now={{ placeId: null, way: null, expeditionId: null, settlement: null, groupLabel: split ? groupName(n) : null }} />
         <GmScenePage
-          top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} byDay={strip?.byDay ?? false} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
+          top={<GmTopTiles db={db} user={user} campaignId={campaign.id} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
           bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} party={callerPeople} onRegion={notNow} accent={false} step={null} onStep={notNow} onMoveOn={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
           marching={marchingOf(n, { callerApart: true })}
           card={

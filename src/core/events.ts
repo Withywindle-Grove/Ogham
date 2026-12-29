@@ -95,6 +95,8 @@ export interface LogNames {
   undoneExpeditionChanges?: Set<string>;
   /** Spells' names by their pack id (dec-8 piece A), when the reader's screen has them; a cast's line names the spell. */
   spells?: Map<string, string>;
+  /** The same spells' reversed names, for those whose pack writes one (#2386): a cast the reversed way is named by it. */
+  reversedSpells?: Map<string, string>;
   /** Sheet changes by id (plan m5b-sheet-revised B): whose, what and to what, for the answer's line. */
   sheetChanges?: Map<string, { actorId: string; label: string; to: number }>;
   /** Purses the reader may read, by id (December step 6b): whose (a character, or the stash when actorId is null). */
@@ -993,9 +995,9 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     case 'campaign.clearSigil':
       return by('removed the campaign sigil');
     case 'invite.create':
-      return by('made an invite');
+      return by('made an invite link');
     case 'invite.revoke':
-      return by('revoked an invite');
+      return by('deactivated an invite link');
     case 'invite.redeem':
       return by('joined the campaign');
     // Companies run by the players (ruled 2026-10-24): founding, asking, inviting and answering.
