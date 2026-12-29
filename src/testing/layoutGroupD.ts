@@ -3,6 +3,8 @@
 //   &townAsks=gm      Wren asks the GM to stay at the Eel and Lantern and for a night of carousing in town, both waiting
 //                     (the stay and town activity cards, R3-48, R4-51); with ?as=gm&placePage=spot&session=running.
 //   &townAsks=offer   the GM has offered Wren 4 herons for a dented lantern, waiting for her answer (R3-49); ?as=player.
+//   &townAsks=sell, escape or secret   one request alone, waiting for the GM: a sale, an escape roll, a secret activity
+//                     whose entry is gone; ?as=gm (#2461).
 //   &townChecks=1     the expedition's mode gains "Street trouble", only while out and about by day, so the GM's town
 //                     (?gmTown=between: no expedition under way) has its checks and the ⓘ beside Encounters (R4-48).
 //   &partyless=1      Wren is in no party, and the Reed Lanterns have invited her: the player's Party page draws
@@ -18,6 +20,13 @@ export interface GroupDIds {
   sam: string;
   wren: string;
 }
+
+/** One request alone, waiting for the GM (#2461): Wren sells a lantern, has rolled to escape, asks for a secret activity. */
+const ONE_ASK: Record<string, Record<string, unknown>> = {
+  sell: { kind: 'sell', text: 'A dented lantern', answer_kind: 'offer', prompt: { item: 'A dented lantern', lineId: 'line-dented-lantern', qty: 1, of: 1, buyer: 'The Tinker’s Stall' } },
+  escape: { kind: 'escapeRoll', text: '', prompt: { roll: { check: 'Luck' }, modifiers: [], depth: 2, levelsDown: 1 }, entry: { roll: 14, on: [] } },
+  secret: { kind: 'secretActivity', text: 'Listen at the well', prompt: {} },
+};
 
 /** True when the page asks for any of this file's scenes. */
 export function wantsGroupD(query: URLSearchParams): boolean {
@@ -41,6 +50,13 @@ export function addGroupDScenes(world: FakeWorld, { campaign, gm, sam, wren }: G
       ask('group-d-offer', 'sell', 'A dented lantern', { item: 'A dented lantern', lineId: 'line-dented-lantern', qty: 1, of: 1, buyer: 'The Tinker’s Stall' }, { kind: 'offer', price: '4 herons', note: '' });
     }
   }
+  const one = asks === null ? undefined : ONE_ASK[asks];
+  if (one)
+    world.tables.requests.push({
+      id: `group-d-${asks}`, campaign_id: campaign, expedition_id: null, group_number: null, requester_id: sam, actor_id: wren, direction: 'playerAsks',
+      cost_text: '', entry: null, status: 'waiting', answer_kind: 'yesNo', answer: null, answered_at: null, reply: null, undone: false, version: 1,
+      created_by: sam, created_at: '2026-11-14T11:00:00Z', ...one,
+    });
   if (query.get('townChecks') === '1') {
     const streetTrouble = { id: 'street-trouble', name: 'Street trouble', every: { value: 1, unit: 'day' }, chance: { die: 'd6', on: [1] }, onlyWhen: 'outDay' };
     world.tables.library_entries.push({

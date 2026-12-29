@@ -126,6 +126,15 @@ const STATES: State[] = [
       expect(answer[2]).toBeGreaterThanOrEqual(56);
     },
   },
+  // The three cards with a field of their own: a sale, an escape roll, a secret activity.
+  ...(['sell', 'escape', 'secret'] as const).map((ask) => ({
+    name: `ask-${ask}`,
+    main: /^Approve$/,
+    open: async (page: Page) => {
+      await players(page, `&townAsks=${ask}`, /The Drowned Marches/);
+      await expect(page.getByLabel(ask === 'sell' ? 'Your offer, in words' : 'A note for them').first()).toBeVisible();
+    },
+  })),
   {
     // A request to train: Not yet and Allow, both plain.
     name: 'training',

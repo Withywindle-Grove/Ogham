@@ -272,8 +272,14 @@ li:first-child > .companies__form {
   background: none;
 }
 
+.gm-players .waiting-card__tile .pack__actions > .button-secondary:only-child,
 .gm-players .waiting-card__tile .pack__actions > .button-group > * {
   min-block-size: var(--tap-hp);
+}
+
+/* One alone (Offer, Send) fills the row too. */
+.gm-players .waiting-card__tile .pack__actions > .button-secondary:only-child {
+  flex: 1;
 }
 
 .gm-players .waiting-card__tile .field__input {
