@@ -228,6 +228,15 @@
   gap: var(--space-1);
 }
 
+/* A Yes/No field: its name and ⓘ at the left, the toggle at the right (#2403). */
+.campaign-fields__toggle {
+  min-block-size: var(--tap);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
 /* A card that opens its character from a tap anywhere on it (M4b re-test). */
 .character-card[data-opens] {
   cursor: pointer;

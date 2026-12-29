@@ -1,0 +1,222 @@
+/* The Freeform page (#2403; 106-6a): raised tiles of lines to write on and boxes for numbers. Tokens only. */
+.freeform-page {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.freeform-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.freeform-row__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.freeform-tile {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+/* The backstory's words start under the names of the other tiles. */
+.freeform-page .who-tile {
+  padding-inline: var(--space-4);
+}
+
+/* A name breaks between its words, never inside one: the control gives way, or goes under it. */
+.freeform-tile .small-name {
+  overflow-wrap: break-word;
+}
+
+/* A line to write on: the name, then the words, over a line the width of the tile. */
+.freeform-line {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-block-size: var(--tap-hp);
+  box-sizing: border-box;
+  padding-block: var(--space-1);
+  border-block-end: var(--line-hair) solid var(--control);
+}
+
+/* A long name stands over its line; so does the name of a text of several lines. */
+.freeform-line.freeform-line--long,
+.freeform-line:has(> .field__textarea),
+.freeform-line:has(> .switch),
+.freeform-line:has(> .campaign-fields__toggle) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A phone with Larger text: every name stands over its line, so the words have the whole width. */
+@media (max-width: 699px) {
+  :root[data-text-size='larger'] .freeform-line {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block-start: var(--space-3);
+  }
+}
+
+.freeform-line.freeform-line--long {
+  padding-block-start: var(--space-3);
+}
+
+/* A text of several lines has a box, so no line under it. */
+.freeform-line:has(> .field__textarea) {
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-end: 0;
+}
+
+.freeform-line :is(label, span):has(> .small-name) {
+  display: grid;
+}
+
+.freeform-line .field__input:not(.field__textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  box-sizing: border-box;
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  text-overflow: ellipsis;
+}
+
+.freeform-line .button-row {
+  inline-size: 100%;
+  margin: 0;
+}
+
+/* `PickList`: the app's own chevron on a list, at the line's end; the browser's goes. */
+.freeform-line__pick {
+  display: grid;
+  align-items: center;
+}
+
+.freeform-line__pick > * {
+  grid-area: 1 / 1;
+}
+
+.freeform-line .freeform-line__pick > .field__input:not(.field__textarea) {
+  appearance: none;
+  padding-inline-end: var(--space-5);
+}
+
+.freeform-line__pick > .icon {
+  justify-self: end;
+  pointer-events: none;
+}
+
+/* A phone: a number in a row of its own, its name at the left, as on Scores (three pills do not fit side by side). */
+.freeform-figures {
+  display: grid;
+  gap: var(--space-2) var(--space-3);
+}
+
+.freeform-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  min-inline-size: 0;
+}
+
+.freeform-figure > :is(label, .small-name, .campaign-fields__label) {
+  flex: 1 1 0;
+  min-inline-size: min-content;
+}
+
+.freeform-figure--long > :is(label, .campaign-fields__label) {
+  flex-basis: 100%;
+}
+
+/* Under a name that leaves it no room, the control still stands at the right, under the others. */
+.freeform-figure > :last-child {
+  margin-inline-start: auto;
+}
+
+.freeform-figure > .field__input {
+  box-sizing: border-box;
+  inline-size: 88px;
+  padding-inline: var(--space-1);
+  text-align: center;
+}
+
+.freeform-tile--portrait {
+  justify-items: center;
+  align-content: center;
+}
+
+.freeform-tile--portrait .portrait-picker__chosen {
+  flex-direction: column;
+}
+
+.freeform-tile--portrait .portrait-picker__actions {
+  display: grid;
+}
+
+@media (min-width: 700px) {
+  .freeform-row:has(> .tile-surface:nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .freeform-row:has(> .freeform-tile.freeform-tile--portrait) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .freeform-tile--portrait {
+    min-inline-size: 260px;
+  }
+
+  .freeform-row__hint {
+    grid-column: 1 / -1;
+  }
+
+  .freeform-line {
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, 4fr);
+  }
+
+  /* The name under its box, the boxes side by side. */
+  .freeform-figures {
+    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+    gap: var(--space-3) var(--space-2);
+  }
+
+  /* Boxes with no − and + are narrower. */
+  .freeform-figures:not(:has(button)) {
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  }
+
+  /* Six (the scores) stand six in a row where they fit, else three and three; never five and one. */
+  .freeform-figures:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .freeform-figure {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .freeform-figure > :last-child {
+    margin-inline-start: 0;
+  }
+
+  .freeform-figure > :is(label, .small-name, .campaign-fields__label) {
+    order: 1;
+  }
+}
+
+@media (min-width: 1100px) {
+  .freeform-figures:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

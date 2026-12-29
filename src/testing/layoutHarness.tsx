@@ -2153,6 +2153,9 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   const leanings = Number(new URLSearchParams(window.location.search).get('leanings'));
   const leaning = world.tables.field_definitions.find((f) => f.id === 'field-full-alignment');
   if (leanings && leaning) leaning.choices = ['Lantern', 'Reed', 'Mire', 'Causeway-keeper', 'Eel'].slice(0, leanings);
+  // With &literate=yesno (#2403): the campaign asks Literacy as a Yes/No, the one own field creation explains behind an ⓘ.
+  const literacy = world.tables.field_definitions.find((f) => f.id === 'field-full-literacy');
+  if (literacy && new URLSearchParams(window.location.search).get('literate') === 'yesno') Object.assign(literacy, { type: 'checkbox', fill: null });
   // With &secondWind=1 (#2399): the setting lets a low roll of the hit points be rolled again.
   const fullPack = world.tables.campaign_packs.find((l) => l.id === 'campaign-pack-full');
   if (new URLSearchParams(window.location.search).get('secondWind') === '1' && fullPack) fullPack.option_choices = { ...(fullPack.option_choices as Record<string, string>), 'fen-second-wind': 'on' };
@@ -2199,18 +2202,10 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     const list = entryOf('traitList', 'fen-backgrounds-stone-kin');
     more(list, { entries: (list.data as { entries: Record<string, unknown>[] }).entries.map((e) => (e.id === 'causeway-mason' ? { ...e, money: 15 } : e)) });
   }
-  // With &ownFields=1 (#2399): the campaign asks more of its own on Who they are, one of each kind, two under "Body".
-  if (new URLSearchParams(window.location.search).get('ownFields') === '1')
-    for (const [at, [key, label, type, group, choices]] of (
-      [
-        ['oath', 'The oath sworn on the causeway at the first lantern of the long fen winter', 'text', 'Who they are', []],
-        ['lamp', 'Carries a lamp', 'checkbox', 'Who they are', []],
-        ['kin', 'Kin still living', 'number', 'Who they are', []],
-        ['hand', 'Hand', 'list', 'Body', ['Left', 'Right']],
-        ['marks', 'Marks and scars', 'longtext', 'Body', []],
-      ] as const
-    ).entries())
-      world.tables.field_definitions.push({ id: `field-full-${key}`, campaign_id: census, applies_to: 'pc', key, label, type, choices: [...choices], field_group: group, sort_order: 90 + at, show_on_card: false, hidden: false, fill: null, required: false, from_list: null, created_at: '2026-11-24T12:00:00Z' });
+  // With &ownFields=1|long (#2399, #2483; layoutOwnFields.ts): the campaign asks more of its own on Who they are.
+  const ownFlag = new URLSearchParams(window.location.search).get('ownFields');
+  const ownFields = ownFlag ? await import('./layoutOwnFields.ts') : null;
+  if (ownFields?.isOwnFieldsFlag(ownFlag)) ownFields.addOwnFields(world, { campaign: census, flag: ownFlag });
 }
 
 // #1133 group c's pictures (review of PR 1439; tests/layout/campaignScreens1133cScenes.spec.ts), a block of its own:
@@ -2734,6 +2729,13 @@ if (p1Page && p1Head) {
   // &points=1|messy (#1844; layoutPlayerPage.ts): skill points on the class, for Edit.
   const pointsFlag = new URLSearchParams(window.location.search).get('points');
   if (pointsFlag === '1' || pointsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addPoints(world, { character: p1Id, flag: pointsFlag });
+  // &ownFields=1|long (#2483; layoutOwnFields.ts): the campaign's own fields, some written, for Edit and the full sheet.
+  const ownFlag = new URLSearchParams(window.location.search).get('ownFields');
+  const ownFields = ownFlag ? await import('./layoutOwnFields.ts') : null;
+  if (ownFields?.isOwnFieldsFlag(ownFlag)) {
+    ownFields.addOwnFields(world, { campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), flag: ownFlag });
+    ownFields.fillOwnFields(world, p1Id);
+  }
   // &parts=1|messy (#1845; layoutPlayerPage.ts): something in every part of Edit.
   const partsFlag = new URLSearchParams(window.location.search).get('parts');
   if (partsFlag === '1' || partsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addParts(world, { character: p1Id, fenPack, flag: partsFlag });

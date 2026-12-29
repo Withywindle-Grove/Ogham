@@ -18,25 +18,38 @@ export function WhoTile({ label, children }: { label: string; children: ReactNod
 /** The highest level the stepper goes to. */
 const TOP_LEVEL = 20;
 
-/** The starting level: words when the campaign sets it, else the stepper of a proposal (B21); what the GM does with it under it. */
-export function StartingLevel({ level, onLevel, levels }: { level: number; onLevel: (value: number) => void; levels?: { max: number | null; hint: string } }) {
+/** The campaign's limit on a new character's level, and what the hint says. */
+export interface Levels {
+  max: number | null;
+  hint: string;
+}
+
+/** What the GM does with the level, for the line under it. */
+export const levelHint = (levels: Levels | undefined): string => levels?.hint ?? "Your GM approves it. Ask them if you're not sure.";
+
+/** The starting level: words when the campaign sets it, else the stepper of a proposal (B21). */
+export function LevelStepper({ level, onLevel, levels }: { level: number; onLevel: (value: number) => void; levels: Levels | undefined }) {
   const setLevel = levels?.max ?? null;
+  if (setLevel !== null) return <p className="character-level">You start at level {setLevel}.</p>;
+  return (
+    <LimitStepper
+      label="starting level"
+      value={level}
+      min={1}
+      max={TOP_LEVEL}
+      onChange={onLevel}
+      atLeast={{ title: 'Level 1 is the lowest.' }}
+      atMost={{ title: `Level ${TOP_LEVEL} is the highest.` }}
+    />
+  );
+}
+
+/** The starting level with its line under it. */
+export function StartingLevel({ level, onLevel, levels }: { level: number; onLevel: (value: number) => void; levels?: Levels }) {
   return (
     <>
-      {setLevel !== null ? (
-        <p className="character-level">You start at level {setLevel}.</p>
-      ) : (
-        <LimitStepper
-          label="starting level"
-          value={level}
-          min={1}
-          max={TOP_LEVEL}
-          onChange={onLevel}
-          atLeast={{ title: 'Level 1 is the lowest.' }}
-          atMost={{ title: `Level ${TOP_LEVEL} is the highest.` }}
-        />
-      )}
-      <p className="auth__meta">{levels?.hint ?? "Your GM approves it. Ask them if you're not sure."}</p>
+      <LevelStepper level={level} onLevel={onLevel} levels={levels} />
+      <p className="auth__meta">{levelHint(levels)}</p>
     </>
   );
 }
