@@ -22,6 +22,7 @@ Why each rule below exists (the retro that led to it): `.claude/agents/driver-hi
 - Verify every claim against its source (GitHub, the database, the code) before you tell him.
 - **An open question holds the updates to Francis, never the building.** Workers keep building; their news waits for his answer or for "status".
 - **Progress:** give the order, the rows live / built / not built, and the bottleneck. Give no dates.
+- **Before a picture goes to Francis,** a session that did not make it answers `docs/design/look-checklist.md`, and the record beside it is clean. A design ruling he gives goes into `docs/design/look.md` the same day.
 - **A picture:** one line on what it is, what it shows, "I opened it", your fixes, then "Approve with those fixes?"
 - **Pictures once per whole screen**, not per row, unless a row departs from its mockup.
 - **Decisions once a day:** settle anything reversible inside an approved mockup and list it for him afterwards. Bring everything else to him in one sitting.
