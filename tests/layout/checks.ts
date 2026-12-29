@@ -116,6 +116,22 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       }
     }
 
+    // A − + pill stands whole (#2477): −, the number and + wholly inside it, within a pixel, and a typed number inside
+    // its box. The pill cuts off what is wider than it (`overflow: hidden`), so a + that is cut makes nothing scroll.
+    for (const pill of document.querySelectorAll('.stepper')) {
+      if (!visible(pill)) continue;
+      const room = pill.getBoundingClientRect();
+      for (const part of pill.children) {
+        const at = part.getBoundingClientRect();
+        const over = Math.max(room.left - at.left, at.right - room.right);
+        const name = part.getAttribute('aria-label') ?? part.textContent?.trim() ?? '';
+        if (over > 1) problems.push(`− + pill cut off (${Math.round(over)}px past its edge): ${part.tagName.toLowerCase()} "${name}"`);
+        if (part instanceof HTMLInputElement && part.value !== '' && part.scrollWidth > part.clientWidth + 1) {
+          problems.push(`number cut off in its pill (${part.scrollWidth}px in ${part.clientWidth}px): "${part.value}" in "${name}"`);
+        }
+      }
+    }
+
     // Text sizes: body at least 16px; nothing under 14px (the type scale's floor, ruled 2026-10-25), but the one named
     // exception, let through by its selector: a Save tile's and the Armour class tile's at-times line, down to 12 px
     // and never under (pp-24; 06, Type; `--text-save-line`).
