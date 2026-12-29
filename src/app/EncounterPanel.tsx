@@ -12,6 +12,7 @@ import type { TreasureStack } from '../modules/expedition/treasureHere.ts';
 import type { EncounterResult } from '../modules/expedition/encounterResults.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { WordsWithDice } from '../ui/StatWords.tsx';
 import type { BookDetail } from './BookDetail.tsx';
 import { CreatureBox } from './CreatureBox.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
@@ -105,10 +106,10 @@ export function EncounterPanel({
           </div>
         )}
       </div>
-      {more && <p className="encounter-panel__words">{more}</p>}
+      {more && <p className="encounter-panel__words"><WordsWithDice text={more} /></p>}
       {notes.map((note) => (
         <p key={note} className="encounter-panel__note">
-          {note}
+          <WordsWithDice text={note} />
         </p>
       ))}
       {creatures.length > 0 && (
