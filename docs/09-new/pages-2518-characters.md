@@ -1,0 +1,1 @@
+- 2026-12-29 — [ui] The Party page's row buttons read "Invite" and "Ask to join" with no name (Francis, the card "Which words go on the Party page's two buttons?", "B: Invite, Ask to join"; #2518) — the row shows the name; each button's accessible name still holds it.

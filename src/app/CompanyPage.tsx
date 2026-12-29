@@ -136,10 +136,12 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                           type="button"
                           className="button-secondary party-page__act"
                           aria-busy={busy}
+                          // The row shows the name; the label keeps one row's button apart from the next for a screen reader.
+                          aria-label={`Invite ${c.name}`}
                           onClick={() => void act(() => runCommand(registry, db, user, inviteToCompany, { campaignId: campaign.id, companyId: mine.id, characterId: c.id, member: true }))}
                         >
                           <Icon name="players" size={20} />
-                          Invite {c.name}
+                          Invite
                         </button>
                       )}
                     </div>
@@ -243,10 +245,11 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                           type="button"
                           className="button-secondary party-page__act"
                           aria-busy={busy}
+                          aria-label={`Ask to join ${co.name}`}
                           onClick={() => void act(() => runCommand(registry, db, user, askToJoin, { campaignId: campaign.id, companyId: co.id, character: ref }))}
                         >
                           <Icon name="players" size={20} />
-                          Ask to join {co.name}
+                          Ask to join
                         </button>
                       )}
                     </div>
