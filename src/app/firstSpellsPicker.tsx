@@ -244,15 +244,16 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
     />
   );
 
-  // A rolled table's row (dec-10 E; pictures 20-E1, 20-E2): the result, its line, and the reason it can't be taken;
-  // every row stays a tap (a closed one's tap says why, through tapProblem).
+  // A rolled table's row (dec-10 E; pictures 20-E1, 20-E2): the result, and the reason it can't be taken; every row stays
+  // a tap (a closed one's tap says why, through tapProblem). Names only (Francis, 2026-12-29, #2402): the pack's short
+  // line of a spell is not shown, its ⓘ opens the book's words; a row that gives several spells names them.
   const tableRow = (tableId: string, r: RollRow): BookTapRow => {
     const mine = picks.rolled[tableId] === r.key;
     return {
       key: r.key,
       range: r.range,
       name: r.result || r.spells.map((s) => s.name).join(', '),
-      line: rowAlreadyYours(plan, picks, r) && !mine ? 'Already yours: roll again' : r.spells.length === 1 ? r.spells[0]!.blurb : r.spells.length > 1 ? r.spells.map((s) => s.name).join(', ') : undefined,
+      line: rowAlreadyYours(plan, picks, r) && !mine ? 'Already yours: roll again' : r.spells.length > 1 ? r.spells.map((s) => s.name).join(', ') : undefined,
       warn: r.spells.length === 0 ? "Not among your setting's spells" : undefined,
       picked: mine,
       onPick: () => tap('roll', r.key),
@@ -266,7 +267,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
     const spell = r.spells[0]!;
     return {
       ...tableRow(r.tableId, r),
-      line: knownAlreadyYours(plan, picks, spell.id) ? 'Already yours: roll again' : spell.blurb,
+      line: knownAlreadyYours(plan, picks, spell.id) ? 'Already yours: roll again' : undefined,
       picked: isPicked('cantrips', spell.id),
       onPick: () => tap('cantrips', spell.id),
       onOpen: () => setOpened({ group: 'cantrips', key: spell.id }),

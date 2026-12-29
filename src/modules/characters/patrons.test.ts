@@ -185,6 +185,11 @@ describe("a patron the GM must approve (approval: 'gm')", () => {
     expect(patronFirstLine('Acolyte', 'patron')).toBe('Choose a patron first: an acolyte needs one before your GM can approve.');
   });
 
+  // Purpose (#2402): where a new character joins the party at once, nobody approves, so the line does not say so.
+  it('names no approval where the character joins at once', () => {
+    expect(patronFirstLine('Acolyte', 'patron', true)).toBe('Choose a patron first: an acolyte needs one.');
+  });
+
   it('the creation record keeps the patron by id and name, and reads it back', () => {
     const record = withPatron({ method: 'm' }, readPatron(WARDEN));
     expect(record).toEqual({ method: 'm', patron: { id: 'ex-patron-lantern-warden', name: 'The Lantern Warden' } });

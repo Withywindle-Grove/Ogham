@@ -91,11 +91,11 @@ import { useLogVersion } from './campaignLog.tsx';
 import { playersSceneFromBefore, usePlayersScene } from './useCampaignStore.ts';
 import { CastingStatus, equipCheckWith } from './EquipWarning.tsx';
 import { StatusMarks, useStatusBook } from './Statuses.tsx';
-import { Breakdown, ChoiceCard, StackedButton } from '../ui/parts.tsx';
+import { Breakdown, ChoiceCard, GuidedInstruction, StackedButton } from '../ui/parts.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { forgetKept, keptWhen, keptWords, readKept, type KeptPicks } from './keptCreation.ts';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
-import { ApprovalFold, AverageStepper, BookType, CreationLeave, CreationLoading, CreationStep, useBackWord, useCreationLeave, useLeaveWord, DerivedFields, DetailRow, EntryPanel, PickGroup, PickRow, StartOverCallout, TableFold, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
+import { ApprovalFold, AverageStepper, BookType, CreationBar, CreationLeave, CreationLoading, CreationStep, useBackWord, useCreationLeave, useLeaveWord, DerivedFields, DetailRow, EntryPanel, PickGroup, PickRow, StartOverCallout, TableFold, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
 import { alignmentEntry, fieldEntries, languageEntries, type EntryContext } from '../modules/characters/listEntries.ts';
 import { languageList } from '../modules/characters/creationGuide.ts';
 import { useFoldOpen } from './packOpen.ts';
@@ -1179,7 +1179,7 @@ function CreateCharacterSteps({
     });
     // A patron left on Decide later must not reach approval unfinished (the lead's ruling, 2026-11-11): Send to the GM
     // stays tappable, says why, and opens the Patron step (pt-10). So must a closed one kept from before (nit 1 of #665).
-    checks.push({ step: 'patron', problem: patronProblemIn(setting?.all ?? [], c.classRef, creation, alignmentNames, setting?.rulesSets ?? []) });
+    checks.push({ step: 'patron', problem: patronProblemIn(setting?.all ?? [], c.classRef, creation, alignmentNames, setting?.rulesSets ?? [], atOnce) });
     // Only the fields with a value (ct-5): no "—".
     const derived = derivedRows(fieldDefs, guidedFills, derivedNotes).filter((r) => r.value !== '');
     // Each one opens its breakdown (bq-2).
@@ -1783,63 +1783,49 @@ function CreateCharacterSteps({
 
   if (path === null) return <CreationLoading line="Loading your setting's rules…" />;
 
-  // Coming back after Leave (cw-13; final drafts F, mockup creation/final/08): Continue where you left off as a sheet,
-  // naming what was kept, where and when; Continue carries the accent. ✕ leaves the picks kept and shows the start.
-  if (path === 'start' && keptPicks && !continueKept && !keptAside) {
-    const when = keptWhen(keptPicks.savedAt);
-    return (
-      <section className="auth" aria-labelledby="new-character-kept">
-        <p className="auth__meta">New character in {campaign.name}</p>
-        <h1 id="new-character-kept" className="auth__title">
-          A new character
-        </h1>
-        <Dialog label="Continue where you left off?" onClose={() => setKeptAside(true)}>
-          <p className="reading">{`You left a character on this device${when ? ` ${when}` : ''}: ${keptWords(keptPicks) || 'your first steps'}.`}</p>
-          {/* The quiet line keeps its first sentence (dec-10 B, cs-6). */}
-          <p className="auth__meta">Kept on this device only.</p>
-          <div className="dialog__actions">
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => {
-                forgetKept(user.id, campaign.id);
-                setKeptPicks(null);
-              }}
-            >
-              Start again
-            </button>
-            <button
-              type="button"
-              className="button-primary"
-              onClick={() => {
-                setContinueKept(true);
-                setPath('guided');
-              }}
-            >
-              Continue
-            </button>
-          </div>
-        </Dialog>
-      </section>
-    );
-  }
-
+  // The first page (106-6b, #2402): Guided or Freeform. Coming back after Leave (cw-13; final drafts F, mockup
+  // creation/final/08), Continue where you left off is a sheet over it, naming what was kept, where and when; Continue
+  // carries the accent. ✕ leaves the picks kept.
   if (path === 'start') {
+    const when = keptPicks ? keptWhen(keptPicks.savedAt) : '';
     return (
-      <section className="auth" aria-labelledby="new-character-way">
-        <p className="auth__meta">New character in {campaign.name}</p>
-        <h1 id="new-character-way" className="auth__title">
-          How do you want to make them?
-        </h1>
-        <p className="guided-instruction">Choose how to make this character: step by step, or freeform.</p>
+      <section className="creation-step" aria-labelledby="new-character-way">
+        {/* Back on the first page leaves (N9: no Later button). */}
+        <CreationBar title="New character" titleId="new-character-way" onBack={onDone} />
+        <GuidedInstruction>How do you want to make them?</GuidedInstruction>
         <div className="guided__choices">
           <ChoiceCard title="Guided" summary="Step by step, from your setting." onChoose={() => setPath('guided')} />
           <ChoiceCard title="Freeform" summary="Type in what you rolled." onChoose={() => setPath('form')} />
         </div>
-        {/* Back on the first step leaves (N9: no Later button). */}
-        <button type="button" className="button-quiet" onClick={onDone}>
-          Back
-        </button>
+        {keptPicks && !continueKept && !keptAside && (
+          <Dialog label="Continue where you left off?" onClose={() => setKeptAside(true)}>
+            <p className="reading">{`You left a character on this device${when ? ` ${when}` : ''}: ${keptWords(keptPicks) || 'your first steps'}.`}</p>
+            {/* The quiet line keeps its first sentence (dec-10 B, cs-6). */}
+            <p className="auth__meta">Kept on this device only.</p>
+            <div className="dialog__actions">
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => {
+                  forgetKept(user.id, campaign.id);
+                  setKeptPicks(null);
+                }}
+              >
+                Start again
+              </button>
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => {
+                  setContinueKept(true);
+                  setPath('guided');
+                }}
+              >
+                Continue
+              </button>
+            </div>
+          </Dialog>
+        )}
       </section>
     );
   }
@@ -3170,7 +3156,7 @@ function CharacterReview({
     if (!name.trim()) return (setEditing('who'), toast({ text: 'Give your character a name.' }));
     if (hpNow === null) return (setEditing('hp'), toast({ text: HP_ERROR }));
     // No patron yet (the lead's ruling, 2026-11-11), or a closed one kept from before: never sent so.
-    const patronHeld = patronProblemIn(setting?.all ?? [], character.classRef, creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []), setting?.rulesSets ?? []);
+    const patronHeld = patronProblemIn(setting?.all ?? [], character.classRef, creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []), setting?.rulesSets ?? [], atOnce);
     if (patronHeld) return refuse(patronHeld, button);
     const fields = readFieldInputs(fieldDefs, inputs);
     if (!fields.ok) return (setEditing('details'), toast({ text: fields.message }));

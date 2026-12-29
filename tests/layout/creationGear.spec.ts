@@ -131,7 +131,27 @@ for (const { width, height, scheme } of VIEWS) {
     await expect(things).toHaveCount(3);
     // Three where each has room for its words beside Open; a tablet held upright has two in a row.
     expect(await inFirstRow(things)).toBe(width === 1180 ? 3 : wide ? 2 : 1);
-    if (width === 1180) await nextTo(things.nth(1), things.nth(2), true);
+    if (width === 1180) {
+      await nextTo(things.nth(1), things.nth(2), true);
+      // Their names start at one height: the shop's has no line under it, and one made long takes two lines (#2402).
+      const nameTops = () =>
+        things.evaluateAll((els) =>
+          els.map((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!);
+            return Math.round(range.getClientRects()[0]!.top);
+          }),
+        );
+      expect(new Set(await nameTops()).size).toBe(1);
+      const name = things.first().locator('.detail-row__label');
+      const was = await name.evaluate((el) => {
+        const words = el.firstChild!.textContent;
+        el.firstChild!.textContent = 'Odds and ends from the lower causeway stalls: pick up to 2';
+        return words;
+      });
+      expect(new Set(await nameTops()).size).toBe(1);
+      await name.evaluate((el, words) => (el.firstChild!.textContent = words), was);
+    }
     await checked(page, `106-4a-gear-${width}-${scheme}`);
 
     await openShop(page, /^Weapons/);
@@ -214,7 +234,12 @@ for (const { width, height, scheme } of VIEWS.filter((v) => v.width !== 820)) {
       const button = sheet.getByRole('button', { name: `Pick ${name}, ${price}`, exact: true });
       await expect(button).toHaveText(price);
       await expect(button.locator('svg')).toHaveCount(1);
-      expect((await box(button)).height).toBeGreaterThanOrEqual(44);
+      // The pop-up's one button fills its row, 56 px high (std-6, #2402).
+      const [at, card] = [await box(button), await box(sheet)];
+      expect(at.height).toBeCloseTo(56, 0);
+      const sides = await sheet.evaluate((el) => [parseFloat(getComputedStyle(el).paddingLeft), parseFloat(getComputedStyle(el).paddingRight)]);
+      expect(at.x - card.x).toBeCloseTo(sides[0]!, 0);
+      expect(card.x + card.width - at.x - at.width).toBeCloseTo(sides[1]!, 0);
       expect((await sheet.innerText()).split(price)).toHaveLength(2);
       await expect(sheet.getByText('Cost', { exact: true })).toHaveCount(0);
       return { sheet, button };
@@ -234,6 +259,24 @@ for (const { width, height, scheme } of VIEWS.filter((v) => v.width !== 820)) {
     await page.keyboard.press('Escape');
 
     await openShop(page, /^Adventuring gear/);
+    // While the list scrolls, the search and the coin stay at the top on the page's own ground: the list starts 12 px
+    // under the coin's line, and nothing of it is drawn beside them or under them (#2402).
+    await page.evaluate(() => window.scrollTo(0, 260));
+    const pinned = page.locator('.add-item__search');
+    const [bar, coins] = [await box(pinned), await box(page.locator('.gear-tally__money'))];
+    expect(bar.y).toBeCloseTo(0, 0);
+    expect(bar.y + bar.height - coins.y - coins.height).toBeGreaterThanOrEqual(11.5);
+    const over = await pinned.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const down = Array.from({ length: Math.floor(r.height / 4) }, (_, i) => r.top + 2 + i * 4);
+      return {
+        ground: getComputedStyle(el).backgroundColor === getComputedStyle(document.body).backgroundColor,
+        seen: down.every((y) => [r.left + 1, r.left + r.width / 2, r.right - 1].every((x) => el.contains(document.elementFromPoint(x, y)))),
+      };
+    });
+    expect(over).toEqual({ ground: true, seen: true });
+    await checked(page, `2402-shop-scrolled-${width}-${scheme}`, false);
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.getByRole('button', { name: 'Storm lantern', exact: true }).click();
     const lantern = await priced('Storm lantern', '8 gp');
     await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });

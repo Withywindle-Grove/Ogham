@@ -212,6 +212,16 @@
   background: transparent;
 }
 
+/* A row of a roll table that is its name alone (#2402): the name's line in the middle of the row's 44 px. */
+.book-tap-table .option-row--compact:not(:has(.option-row__name ~ *)) {
+  padding-block: calc((var(--tap) - var(--text-16) * var(--line-body)) / 2);
+}
+
+/* Its ✓, larger than the name, makes the row no taller when it is picked. */
+.book-tap-table .option-row--compact:not(:has(.option-row__name ~ *)) > .row-check {
+  margin-block: calc((var(--text-16) - var(--text-20)) * var(--line-body) / 2);
+}
+
 .book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row + .option-row, .pick-row + .pick-row) {
   margin-block-start: 0;
 }

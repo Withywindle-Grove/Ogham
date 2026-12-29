@@ -12,9 +12,10 @@ import { test } from '../fails.ts';
 //     share one row and one width, "Send to the GM" at the foot's right edge;
 //   * the review's foot has no Back (the bar's arrow goes back).
 // The first test keeps the specimen's one-line hint; the second sets a two-line one.
-// The third, the sent-back review's foot (clo-2, frame 22-G5), on the harness's Moss (two parts ticked) at 375 px and
-// the iPad: under a rule, "2 parts marked", then Back and "Send to the GM" in one row at the right, each at its own
-// width, Send last, one height for the pair; one Send on the screen, no Start over; Back goes to Your characters.
+// The third, the sent-back review's foot (clo-2; the pair as every creation step's since #2402, in place of 22-G5's own
+// widths), on the harness's Moss (two parts ticked) at 375 px, the iPad and 1180 px: under a rule, "2 parts marked", then
+// Back and "Send to the GM" at one width and one height, 8 px apart, Send last at the right; on a phone they are halves
+// of the row; one Send on the screen, no Start over; Back goes to Your characters.
 // The same screen's cards (22-G5): each keeps a "Change" at least 44 px tall, and no card holds a control inside a
 // control (the card is not a button); the GM's note shows its author line.
 
@@ -112,14 +113,20 @@ test("the review's foot with a two-line hint: no band, one height, the quiet pai
   }
 });
 
-test("the sent-back review: the count, then Back and Send to the GM at the right at one height, no Start over; each card's Change 44 px, nothing nested; Back goes to Your characters (375 px and the iPad)", async ({ page }) => {
+test("the sent-back review: the count, then Back and Send to the GM at one width and one height, no Start over; each card's Change 44 px, nothing nested; Back goes to Your characters (375 px, the iPad and 1180 px)", async ({ page }) => {
+  test.slow();
   for (const size of [
-    { name: 'phone', width: 375, height: 812 },
-    { name: 'iPad', width: 820, height: 1180 },
+    { name: 'phone', width: 375, height: 812, scheme: 'light' },
+    { name: 'phone', width: 375, height: 812, scheme: 'dark' },
+    { name: 'iPad', width: 820, height: 1180, scheme: 'light' },
+    { name: 'tablet', width: 1180, height: 820, scheme: 'light' },
+    { name: 'tablet', width: 1180, height: 820, scheme: 'dark' },
   ]) {
-    const at = `${size.name}, ${size.width} px`;
+    const at = `${size.name}, ${size.width} px, ${size.scheme}`;
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto('/layout.html?as=player');
+    await page.evaluate((theme) => localStorage.setItem('grimoire.theme', theme), size.scheme);
+    await page.reload();
     await page.getByRole('button', { name: /The Drowned Marches/ }).click();
     await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('button', { name: 'Your characters', exact: true }).click();
@@ -127,13 +134,13 @@ test("the sent-back review: the count, then Back and Send to the GM at the right
     await expect(page.getByRole('complementary', { name: 'Note from your GM' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const m = await page.evaluate(() => {
-      const foot = document.querySelector('.review__foot') as HTMLElement;
+      const foot = document.querySelector('.review .creation-step__foot') as HTMLElement;
       const box = (el: Element) => {
         const r = el.getBoundingClientRect();
         return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
       };
       const buttons = [...foot.querySelectorAll('button')].map((b) => ({ ...box(b), text: (b.textContent ?? '').trim(), accent: b.classList.contains('button-primary') }));
-      return { foot: box(foot), state: foot.querySelector('.review__foot-state')?.textContent ?? null, buttons, rule: getComputedStyle(foot).borderTopStyle };
+      return { foot: box(foot), state: foot.querySelector('.creation-step__hint')?.textContent ?? null, buttons, rule: getComputedStyle(foot).borderTopStyle };
     });
     expect(m.state, at).toBe('2 parts marked');
     expect(m.rule, `a rule above the foot (${at})`).toBe('solid');
@@ -141,12 +148,14 @@ test("the sent-back review: the count, then Back and Send to the GM at the right
     const [back, send] = m.buttons;
     expect(send!.accent, at).toBe(true);
     expect(back!.accent, at).toBe(false);
-    expect(Math.abs((back!.top + back!.bottom) / 2 - (send!.top + send!.bottom) / 2), `Back and Send in one row (${at})`).toBeLessThan(2);
-    expect(send!.left - back!.right, `Back, then Send, apart (${at})`).toBeGreaterThanOrEqual(8 - 0.5);
+    expect(back!.top, `Back and Send in one row (${at})`).toBeCloseTo(send!.top, 0);
+    expect(send!.left - back!.right, `Back, then Send, 8 px apart (${at})`).toBeCloseTo(8, 0);
     expect(Math.abs(m.foot.right - send!.right), `Send at the right (${at})`).toBeLessThanOrEqual(1);
-    expect(back!.left - m.foot.left, `the pair at the right, not stretched (${at})`).toBeGreaterThan(40);
-    for (const b of [back!, send!]) expect(b.height, `44 px targets (${at})`).toBeGreaterThanOrEqual(44);
-    expect(Math.abs(back!.height - send!.height), `Back and Send one height (${at})`).toBeLessThan(1);
+    expect(Math.abs(back!.width - send!.width), `Back and Send one width (${at})`).toBeLessThanOrEqual(1);
+    if (size.width < 700) expect(back!.left, `halves of the row (${at})`).toBeCloseTo(m.foot.left, 0);
+    else expect(back!.left - m.foot.left, `the pair at the right, not stretched (${at})`).toBeGreaterThan(40);
+    for (const b of [back!, send!]) expect(b.height, `56 px high (${at})`).toBeCloseTo(56, 0);
+    await page.screenshot({ path: `test-results/layout-screens/2402-sent-back-${size.width}-${size.scheme}.png`, fullPage: true });
     const cards = await page.evaluate(() =>
       [...document.querySelectorAll('.review__section')].map((card) => ({
         title: card.querySelector('.review__title')?.textContent ?? '',
@@ -165,7 +174,7 @@ test("the sent-back review: the count, then Back and Send to the GM at the right
     await expect(page.getByRole('complementary', { name: 'Note from your GM' }), `the author line (${at})`).toContainText('Priya, your GM, today');
     await expect(page.getByRole('button', { name: 'Send to the GM' }), `one Send (${at})`).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Start over' }), at).toHaveCount(0);
-    await page.locator('.review__foot').getByRole('button', { name: 'Back' }).click();
+    await page.locator('.review .creation-step__foot').getByRole('button', { name: 'Back' }).click();
     await expect(page.getByRole('button', { name: 'Open Moss of the Reed Ferry' }), `Back goes to Your characters (${at})`).toBeVisible();
   }
 });

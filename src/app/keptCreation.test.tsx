@@ -103,6 +103,9 @@ describe('picks kept on the device after Leave (cw-13)', () => {
     // The quiet line keeps "Kept on this device only." and nothing more (dec-10 B, cs-6).
     expect(sheet.getByText('Kept on this device only.')).toBeTruthy();
     expect(sheet.queryByText(/Nothing has been sent/)).toBeNull();
+    // It opens over the first page (#2402), whose words do not repeat the campaign.
+    expect(heading()).toBe('New character');
+    expect(screen.queryByText(/New character in/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Start again' }).className).not.toContain('button-primary');
     expect(screen.getByRole('button', { name: 'Continue' }).className).toContain('button-primary');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
