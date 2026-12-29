@@ -131,8 +131,9 @@ export function characterLabel(character: Pick<PlayerCharacter, 'name' | 'approv
 export type GmCharacter = Omit<PlayerCharacter, 'ownerType' | 'ownerUserId'> & { ownerType: 'gm'; ownerUserId: null };
 
 /**
- * The GM's own characters still in the campaign, oldest first (plan dec-give-a-character-to-a-player, the lead's
- * ruling of 2026-11-14): listed on the Players page after the players' rows, each with "Give to a player…".
+ * The GM's own characters, oldest first (plan dec-give-a-character-to-a-player, the lead's ruling of 2026-11-14): listed
+ * on the Players page after the players' rows, each with "Give to a player…"; the archived ones under Archived
+ * characters, where a removed player's come too (#2453).
  */
 export async function loadGmCharacters(db: Db, campaignId: string): Promise<GmCharacter[] | null> {
   const { data, error } = await db
@@ -144,7 +145,6 @@ export async function loadGmCharacters(db: Db, campaignId: string): Promise<GmCh
   if (error) return null;
   const alignments = await loadAlignments(db, data.map((a) => a.id));
   return [...data]
-    .filter((actor) => actor.status !== 'archived')
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map((actor) => ({
       id: actor.id,
@@ -154,7 +154,7 @@ export async function loadGmCharacters(db: Db, campaignId: string): Promise<GmCh
       name: actor.name,
       approval: actor.approval as Approval,
       active: false,
-      archived: false,
+      archived: actor.status === 'archived',
       level: actor.level,
       hpMax: actor.hp_max,
       backstory: actor.backstory,
@@ -187,7 +187,7 @@ export async function loadPreparedIds(db: Db, campaignId: string): Promise<Reado
 export function whoseIs(characterId: string, players: readonly Player[], gmCharacters: readonly GmCharacter[]): { player: string | null } | 'gone' {
   const owner = players.find((p) => p.characters.some((c) => c.id === characterId && !c.archived));
   if (owner) return { player: owner.name };
-  return gmCharacters.some((c) => c.id === characterId) ? { player: null } : 'gone';
+  return gmCharacters.some((c) => c.id === characterId && !c.archived) ? { player: null } : 'gone';
 }
 
 /** "Wren (active) · Old Tobin (waiting for approval)", or "No character yet". Archived characters aren't listed. */

@@ -1187,7 +1187,7 @@ if (new URLSearchParams(window.location.search).get('links') === '1') {
   if (play && Array.isArray(play.prepared)) (play.prepared as unknown[]).push({ spell: 'mire-grip', level: 1 });
   fen('item', 'fen-candle', 'Fen candle', { category: 'gear', weightCoin: 1, description: 'A stub of rush and tallow that burns green.' });
   fen('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A thing of reeds and mud.' });
-  const lanternNotes = 'Burns a [[item:fen-candle|fen candle]] a night; a [[statBlock:bog-lurker|bog lurker]] shuns its light.';
+  const lanternNotes = 'Burns [[mark:bu|a [[item:fen-candle|fen candle]] a night]]; a [[statBlock:bog-lurker|bog lurker]] shuns its light.';
   line('line-reed-lantern', wren, 'Reed lantern', { weight_coin: 10, item_data: { notes: lanternNotes }, source_pack_id: 'pack-fen' });
 }
 // Take from the stash (K12, PK4b), only with ?stash=1: a stack of 999 with a long name (the "Take" sheet), and a heavy
@@ -1879,7 +1879,8 @@ if (new URLSearchParams(window.location.search).get('date') === '1') {
     },
   });
   world.tables.campaign_packs.push({ id: 'link-mere', campaign_id: mere, pack_id: 'pack-mere', option_choices: {}, overrides: {}, priority: 1 });
-  Object.assign(world.tables.campaigns.find((c) => c.id === mere)!, { mode: 'adventure' });
+  // With &first=1 it is a campaign just made, so its Scene asks where and when (#2381).
+  if (new URLSearchParams(window.location.search).get('first') !== '1') Object.assign(world.tables.campaigns.find((c) => c.id === mere)!, { mode: 'adventure' });
 }
 
 // A full character on the invented fixture pack (sheet plan order 4, Design 2026-11-05), only with ?full=1: Tamsin, a
@@ -4367,6 +4368,9 @@ if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') wo
 const unreadFlag = new URLSearchParams(window.location.search).get('unread');
 if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag);
 
+// &removes=1 (#2453; layoutRemovePlayer.ts).
+if (new URLSearchParams(window.location.search).get('removes') === '1') (await import('./layoutRemovePlayer.ts')).addRemovals(world, { gm, people: { Sam: sam, Jo: jo } });
+
 // &stillShown=1|many (#2083; layoutStillShown.ts).
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');
 if (stillShownFlag) (await import('./layoutStillShown.ts')).addStillShown(world, { campaign, flag: stillShownFlag });
@@ -5188,6 +5192,12 @@ const knowledge = new URLSearchParams(window.location.search).get('knowledge');
 const placeCard = new URLSearchParams(window.location.search).get('placeCard');
 const viewPopUps = new URLSearchParams(window.location.search).get('viewPopUps');
 const encounterRun = new URLSearchParams(window.location.search).get('encounterRun');
+// &setOut=1, and any &training, &tables or &linkMarks scene: every campaign has been on an expedition before, so the GM's
+// Scene is the page between expeditions, not a new campaign's first card (#2381).
+if (['setOut', 'training', 'tables', 'linkMarks'].some((flag) => new URLSearchParams(window.location.search).get(flag))) {
+  const { addPastExpedition } = await import('./pastExpedition.ts');
+  for (const { id } of world.tables.campaigns) if (!world.tables.expeditions.some((e) => e.campaign_id === id)) addPastExpedition(world, String(id));
+}
 const popupsFit = new URLSearchParams(window.location.search).get('popupsFit');
 const door = new URLSearchParams(window.location.search).get('door');
 const turnTile = new URLSearchParams(window.location.search).get('turnTile');
@@ -5326,6 +5336,28 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <La1133cScene scene={la1133c} db={harnessDb(world.db)} gm={gm} campaignId={campaign} />
+    </StrictMode>,
+  );
+} else if (mapParts === 'levelFileRefuses') {
+  // The tile's own "Feet in one square" (#2429) on a level of 1 ft that this database does not hold: the least size, a
+  // size that is none, and a save that is refused. As the GM's Scene page holds it: the book's faces, the Scene's pop-ups.
+  const [{ LevelSquareFeet }, { LevelFileTile }, { BookFaces }, { ScenePopUpScope }, { ToastHost: Toasts, BookToasts: InBook }] = await Promise.all([import('../app/PlaceMap.tsx'), import('../ui/MapParts.tsx'), import('../ui/BookFaces.tsx'), import('../ui/Dialog.tsx'), import('../ui/ToastHost.tsx')]);
+  await import('../gallery/Gallery.css');
+  const grid = { id: 'no-such-grid', feet: 1 };
+  createRoot(root).render(
+    <StrictMode>
+      <Toasts>
+        <InBook>
+          <main className="gallery__map-page">
+            <h1>Ground floor</h1>
+            <ScenePopUpScope.Provider value>
+              <BookFaces>
+                <LevelFileTile file="gull-ground.uvtt" sending={false} feet={<LevelSquareFeet db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } }} campaignId={campaign} grid={grid} onChanged={() => undefined} />} onAdd={() => undefined} />
+              </BookFaces>
+            </ScenePopUpScope.Provider>
+          </main>
+        </InBook>
+      </Toasts>
     </StrictMode>,
   );
 } else if (mapParts) {

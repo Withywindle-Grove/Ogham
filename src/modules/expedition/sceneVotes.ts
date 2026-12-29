@@ -33,9 +33,6 @@ export const SCENE_VOTE_RESULT: Record<SceneVoteResult, string> = {
   tie: 'Tie. All smoke, no fire.',
 };
 
-/** What another player's tap on Vote says. */
-export const ONLY_THE_CALLER = 'Only the caller can call a vote.';
-
 interface VoteRow {
   id: string;
   campaign_id: string;
@@ -51,7 +48,10 @@ const endedLine: LogSentence = ({ main }) => {
   return words ? `The vote ended. ${words}` : null;
 };
 
-/** Call a vote of the caller's group: the caller's player alone, whose own ballot is Yay from the start. */
+/**
+ * Call a vote (#2495): any player, for the group of `caller`, their own character in play; it need not be the party's
+ * caller. The ballot of the player who calls is Yay from the start.
+ */
 export const callSceneVote = defineCommand({
   name: 'sceneVote.call',
   describe: (_entry, { by }) => by('called a vote'),
@@ -62,7 +62,7 @@ export const callSceneVote = defineCommand({
     isPlayerOf(user, { campaignId }) && caller !== null && caller.campaignId === campaignId && caller.ownerType === 'user' && caller.ownerUserId === user.id && caller.approval === 'approved' && !caller.archived,
   wrote: (_input, vote: SceneVote) => ({ table: 'scene_votes', id: vote.id }),
   run: async (db, _user, input): Promise<CommandResult<SceneVote>> => {
-    const { data, error } = await db.rpc('call_scene_vote', { campaign: input.campaignId });
+    const { data, error } = await db.rpc('call_scene_vote', { campaign: input.campaignId, actor: input.caller?.id });
     return error ? fromError(error) : ok(toVote(data));
   },
 });

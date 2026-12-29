@@ -83,6 +83,7 @@ export function MarchingOrder({
   menuPlace = null,
   callerApart = false,
   openTab,
+  onInvite,
 }: {
   db: Db;
   user: CurrentUser;
@@ -119,6 +120,8 @@ export function MarchingOrder({
   callerApart?: boolean;
   /** What a tap on a marcher's circle opens in place of the overview: their Player tab, or null where this viewer has none to open. */
   openTab?: (marcher: Marcher) => (() => void) | null;
+  /** The GM's: "Invite a player" under an empty order (#2381). */
+  onInvite?: () => void;
 }) {
   const blocked = useBlockedSheet();
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
@@ -384,7 +387,14 @@ export function MarchingOrder({
       {blocked.sheet}
       {refusal.sheet}
       {rows.length === 0 ? (
-        <p className="marching__note">{split ? `No one in ${groupName(group)} now.` : 'No characters yet. Approved characters join the marching order here.'}</p>
+        <>
+          <p className="marching__note">{split ? `No one in ${groupName(group)} now.` : 'No characters yet. Approved characters join the marching order here.'}</p>
+          {gm && !split && onInvite && (
+            <button type="button" className="button-quiet marching__invite" onClick={onInvite}>
+              Invite a player ›
+            </button>
+          )}
+        </>
       ) : (
         <>
           {/* A split party: whose order it is, or in a player's own group who is elsewhere (PL6). */}

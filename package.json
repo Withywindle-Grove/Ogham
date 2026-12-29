@@ -33,6 +33,8 @@
     "layout:affected": "node scripts/layout-affected.mjs",
     "layout:undrawn": "node scripts/layout-undrawn.mjs",
     "tooling:behind": "node scripts/tooling-behind.mjs",
+    "look:check": "node scripts/look-check.mjs",
+    "look:behind": "node scripts/look-behind.mjs",
     "tip:green": "node scripts/tip-green.mjs",
     "review:covers": "node scripts/review-covers.mjs",
     "review:delta": "node scripts/review-delta.mjs",

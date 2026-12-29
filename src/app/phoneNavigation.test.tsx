@@ -267,10 +267,12 @@ describe("the GM's phone", () => {
   // Purpose (#1336, frames 92-P5 and 92-P5r; 97-H1, #1670): on the Scene the GM's phone top row is ≡, Notices, the time,
   // the day, ⋯ and the "!", in that order, with no campaign name, no ✉ and no Reference in it; Reference is the first
   // row of the drawer's As the GM and opens the reference; Notices counts what waits (Hollis, sent for approval) and
-  // opens the Notices pop-up as on a tablet.
+  // opens the Notices pop-up as on a tablet. The campaign stands in town, its clock not moved: on a new
+  // campaign's first Scene the day is words only (#2381).
   it('carries Notices, the time, ⋯ and the "!" in the header\'s order, and Reference moves into the drawer', async () => {
     windowOf(375);
     const t = table();
+    Object.assign(world.tables.campaigns.find((c) => c.id === t.campaign)!, { mode: 'adventure' });
     const user = await openAs(t.gm);
     const row = document.querySelector('.top-row') as HTMLElement;
     await within(row).findByRole('button', { name: 'Notices, 1 waiting' });

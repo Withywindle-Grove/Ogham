@@ -170,6 +170,54 @@ describe('votes and secret ballots, in the database', () => {
     }
   });
 
+  // Purpose (#2495): a page opened before any player could call sends no character: it still calls for the caller alone.
+  it('a call with no character is the caller’s, as before', async () => {
+    expect((await world.playerB.db.rpc('call_scene_vote', { campaign: c })).error).toMatchObject({ code: '42501', message: 'Only the caller can call a vote.' });
+    const called = await world.playerA.db.rpc('call_scene_vote', { campaign: c });
+    expect(called.error).toBeNull();
+    expect(called.data).toMatchObject({ called_by: world.playerA.id, state: 'open' });
+  });
+
+  // Purpose (#2495): the character must be the player's own and in this campaign's play; no answer says which it was.
+  it('refuses a call as a character that is not the player’s own', async () => {
+    for (const actor of [world.wrenId, crypto.randomUUID()]) {
+      expect((await world.playerB.db.rpc('call_scene_vote', { campaign: c, actor })).error).toMatchObject({ code: '42501', message: "You don't have permission to do that." });
+    }
+    expect(await stored('scene_votes')).toEqual([]);
+  });
+
+  // Purpose (#2495): a player's own character that is not in play calls nothing: one that waits for approval, one that is dead.
+  it('refuses a call as an own character that is not in play', async () => {
+    for (const not of [{ approval: 'pending' }, { status: 'dead' }]) {
+      const actor = must(await world.admin.from('actors').insert({ campaign_id: c, kind: 'pc', name: 'Reed the Eel-Catcher', owner_type: 'user', owner_user_id: world.playerB.id, approval: 'approved', status: 'active', ...not }).select('id').single()).id as string;
+      try {
+        expect((await world.playerB.db.rpc('call_scene_vote', { campaign: c, actor })).error, JSON.stringify(not)).toMatchObject({ code: '42501', message: "You don't have permission to do that." });
+      } finally {
+        must(await world.admin.from('actors').delete().eq('id', actor).select('id'));
+      }
+    }
+    expect(await stored('scene_votes')).toEqual([]);
+  });
+
+  // Purpose (#2495; hard rule 5): Player B has a ballot in group 2's open vote too. Player A, who may not read that vote,
+  // calls one for group 1 and is told nothing of the other; Player B, who reads it, is refused a second.
+  it('another group’s open vote refuses nobody who has no ballot in it, and tells them nothing', async () => {
+    const other = must(await world.admin.from('scene_votes').insert({ campaign_id: c, group_number: 2, called_by: world.outsider.id, ends_at: new Date(Date.now() + 60_000).toISOString() }).select('id').single()).id as string;
+    must(await world.admin.from('scene_ballots').insert({ vote_id: other, campaign_id: c, player_user_id: world.playerB.id, choice: null }).select('id'));
+    const ash = { id: world.ashId, campaignId: c, ownerType: 'user', ownerUserId: world.playerB.id, approval: 'approved', archived: false } as const;
+    expect(await run(world.playerB, callSceneVote, { campaignId: c, caller: ash })).toMatchObject({ ok: false, message: 'A vote is open already.' });
+    const vote = await call();
+    expect((await loadSceneVotes(asDb(world.playerA), c))?.map((v) => v.id)).toEqual([vote.id]);
+    expect((await loadSceneVotes(asDb(world.playerB), c))?.map((v) => v.id).sort()).toEqual([vote.id, other].sort());
+  });
+
+  // Purpose (#2495): one vote at a time for a group, also for a player who joined it after the call and has no ballot.
+  it('refuses a second vote of the group to a player with no ballot in the first', async () => {
+    const first = must(await world.admin.from('scene_votes').insert({ campaign_id: c, group_number: 1, called_by: world.outsider.id, ends_at: new Date(Date.now() + 60_000).toISOString() }).select('id').single()).id as string;
+    must(await world.admin.from('scene_ballots').insert({ vote_id: first, campaign_id: c, player_user_id: world.outsider.id, choice: null }).select('id'));
+    expect(await run(world.playerA, callSceneVote, asked())).toMatchObject({ ok: false, message: 'A vote is open already.' });
+  });
+
   it('takes nothing in a retired campaign, and still reads the vote', async () => {
     const id = await runOut();
     must(await world.admin.from('campaigns').update({ retired_at: new Date().toISOString() }).eq('id', c).select('id'));

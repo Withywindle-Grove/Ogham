@@ -86,8 +86,8 @@ function kept(block: RuleBlock, plain: (words: string) => string): Row {
   const mark = (words: string) => markedText(words).trim();
   switch (block.kind) {
     case 'p':
+      return { p: mark(block.text) };
     case 'h':
-      return { [block.kind]: mark(block.text) };
     case 'source':
     case 'statLine':
       return { [block.kind]: say(block.text) };
@@ -98,7 +98,7 @@ function kept(block: RuleBlock, plain: (words: string) => string): Row {
     case 'list':
       return { list: block.items.map(mark), ...(block.numbered ? { numbered: true } : {}) };
     case 'table':
-      return { table: { title: plain(block.title), columns: block.columns.map(plain), rows: block.rows.map((r) => r.map(markedText)), ...(block.die ? { die: block.die } : {}) } };
+      return { table: { title: plain(block.title), columns: block.columns.map(plain), rows: block.rows.map((r) => r.map(markedText)), ...(block.die ? { die: plain(block.die) } : {}) } };
     case 'box':
       return { ...(block.title ? { title: say(block.title) } : {}), box: block.blocks.map((b) => kept(b, plain)) };
   }

@@ -95,8 +95,9 @@ test.describe('a style and the taps', () => {
     const rows = await openGmCard(page);
     const danger = rows.locator('.book-rows__box').filter({ hasText: 'Danger.' });
     const crabs = danger.getByRole('link', { name: 'tide crabs' });
-    await crabs.scrollIntoViewIfNeeded();
     const under = async (one: Locator) => {
+      // To the middle of the screen: the phone's tabs lie over its foot, where a word can stand and still count as in view.
+      await one.evaluate((word) => word.scrollIntoView({ block: 'center' }));
       const at = (await one.boundingBox())!;
       return page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.className ?? '', [at.x + at.width / 2, at.y + at.height / 2]);
     };
