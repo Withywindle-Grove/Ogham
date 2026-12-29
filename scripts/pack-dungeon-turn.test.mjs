@@ -3,6 +3,7 @@
 // formula, and a weather tag's icon outside the fixed set. Every pack, action, place and number here is invented.
 import { describe, expect, it } from 'vitest';
 import { dungeonTurnNotes } from './pack-dungeon-turn.mjs';
+import { formatNotes } from './pack-format.mjs';
 
 const actions = (list) => ({ rulesSets: [{ id: 'fen', exploration: { playerActions: list } }] });
 const places = (hazards) => ({ locations: [{ id: 'gate', name: 'Gate hall', hazards }] });
@@ -82,9 +83,27 @@ describe("a weather tag's icon (DT2)", () => {
       }],
     };
     expect(dungeonTurnNotes(pack)).toEqual([
-      'rulesSets: "fen" weather, tag "murk": icon "lantern" isn\'t one of clear, cloudy, rain, storm, snow, fog, wind; the tile shows the cloud.',
-      'rulesSets: "fen", mode "roam" weather, tag "gale": icon "gust" isn\'t one of clear, cloudy, rain, storm, snow, fog, wind; the tile shows the cloud.',
+      'rulesSets: "fen" weather, tag "murk": icon "lantern" isn\'t one of clear, cloudy, rain, storm, snow, fog, wind, cold, heat; the tile shows the cloud.',
+      'rulesSets: "fen", mode "roam" weather, tag "gale": icon "gust" isn\'t one of clear, cloudy, rain, storm, snow, fog, wind, cold, heat; the tile shows the cloud.',
     ]);
+  });
+});
+
+describe("a weather row's icon (#2459)", () => {
+  // Purpose: a row of a weather table earns no note for one of the nine words or none; another word is named, on a table
+  // the pack's rules name and on one with the use world.weather; any other table's rows are not this check's.
+  it('names an icon outside the fixed set on the rows of a weather table alone', () => {
+    const rows = [{ roll: 1, result: 'Baking', icon: 'heat' }, { roll: 2, result: 'Dull' }, { roll: 3, result: 'Gloom', icon: 'lantern' }];
+    const pack = {
+      rulesSets: [{ id: 'fen', weather: { tables: { any: 'fen-sky' } } }],
+      tables: [
+        { id: 'fen-sky', name: 'Fen sky', die: 'd3', rows },
+        { id: 'moor-sky', name: 'Moor sky', die: 'd3', uses: ['world.weather'], rows: [{ roll: 1, result: 'Still', icon: 7 }] },
+        { id: 'finds', name: 'Finds', die: 'd3', rows },
+      ],
+    };
+    const shows = "isn't one of clear, cloudy, rain, storm, snow, fog, wind, cold, heat; it reads as none, so a tag's icon or the cloud shows.";
+    expect(formatNotes(pack).filter((note) => note.includes('icon'))).toEqual([`tables: "fen-sky", row 3: icon "lantern" ${shows}`, `tables: "moor-sky", row 1: icon 7 ${shows}`]);
   });
 });
 

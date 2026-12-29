@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { timeUnits } from './clock.ts';
 import { readExploration, readWeather } from './modes.ts';
 import { weatherNow, type Expedition } from './procedure.ts';
-import { budgetNameOf, mayEnterWeather,weatherIconOf, weatherRolledByOf, weatherTagLines } from './weatherPlay.ts';
+import { WEATHER_ICON_CASES, WEATHER_ICON_TAGS } from '../../testing/weatherIconCases.ts';
+import { budgetNameOf, mayEnterWeather, toWeatherRoll, weatherIconOf, weatherRolledByOf, weatherTagLines } from './weatherPlay.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
 const DAY = 86400;
@@ -83,25 +84,29 @@ describe('each tag in plain words (A11)', () => {
   });
 });
 
-describe("the weather state's icon (DT2: an optional `icon` on a weather tag, from a fixed set)", () => {
-  const known = readWeather({
-    tables: {},
-    tags: { drizzle: { name: 'Drizzle', icon: 'rain' }, gale: { name: 'Gale', icon: 'wind' }, murk: { name: 'Murk', icon: 'lantern' }, damp: { name: 'Damp' } },
-  })!.tags;
+describe("the weather's icon (std-29, #2459; DT2: from a fixed set, on the row and on a tag)", () => {
+  const known = readWeather({ tables: {}, tags: WEATHER_ICON_TAGS })!.tags;
 
-  // Purpose: a tag's icon is read only from the fixed set (clear, cloudy, rain, storm, snow, fog, wind); another word
-  // or none reads as none, so the tile falls back to the built cloud.
+  // Purpose: a tag's icon is read only from the fixed set (WEATHER_ICONS); another word or none reads as none, so the
+  // tile falls back to the cloud.
   it('reads an icon from the fixed set, and none for another word or none', () => {
     expect(known.drizzle!.icon).toBe('rain');
+    expect(known.rime!.icon).toBe('cold');
     expect(known.murk!.icon).toBeNull();
     expect(known.damp!.icon).toBeNull();
   });
 
-  // Purpose: today's weather shows the icon of the first of its tags that carries one; none of them: null (the cloud).
-  it("today's icon is the first of its tags with one", () => {
-    expect(weatherIconOf(['damp', 'gale', 'drizzle'], known)).toBe('wind');
-    expect(weatherIconOf(['damp', 'murk', 'unknown-tag'], known)).toBeNull();
-    expect(weatherIconOf([], known)).toBeNull();
+  // Purpose: the row's own icon wins; without it the first of the tags that carries one; none: null (the cloud). A word
+  // the app does not know, should a roll ever hold one, reads as none.
+  it.each(WEATHER_ICON_CASES)('$what', ({ row, kept, shows }) => {
+    const roll = toWeatherRoll({ id: 'w', result: row.result, tags: row.tags ?? [], icon: row.icon });
+    expect([roll.icon, weatherIconOf(roll, known)]).toEqual([kept, shows]);
+  });
+
+  // Purpose: a roll from a database with no such column yet, or from before it, shows as before: its tag's icon.
+  it('a roll with no icon field shows its tag’s icon', () => {
+    const roll = toWeatherRoll({ id: 'w', result: 'Wet gusts', tags: ['gale'] });
+    expect([roll.icon, weatherIconOf(roll, known)]).toEqual([null, 'wind']);
   });
 });
 

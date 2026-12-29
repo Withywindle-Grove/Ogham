@@ -69,7 +69,7 @@ export function SessionButton({ resume, accent, onTap }: { resume: boolean; acce
 }
 
 /** Each fact's line icon; the Encounter check's is the set's crossed swords (`ENCOUNTER_MARK`). */
-const FACT_ICON: Record<Exclude<Fact['id'], 'check'>, string> = { weather: 'weather', light: 'light', rest: 'rest', part: 'time' };
+const FACT_ICON: Record<Exclude<Fact['id'], 'check' | 'weather'>, string> = { light: 'light', rest: 'rest', part: 'time' };
 
 /** A fact's whole words, as its tile's accessible name: the tile may cut its value and small line (tv-1), this never does. */
 export function factName(fact: Fact): string {
@@ -122,7 +122,7 @@ export function FactTile({ fact, onOpen, shift = 0, waiting = false }: { fact: F
       onClick={onOpen}
     >
       <span className="scene-fact__icon">
-        {fact.id === 'check' ? <Icon name={ENCOUNTER_MARK} size={24} /> : fact.icon ? <WeatherSymbol name={fact.icon} size={24} /> : <StepIcon name={FACT_ICON[fact.id]} size={24} />}
+        {fact.id === 'check' ? <Icon name={ENCOUNTER_MARK} size={24} /> : fact.id === 'weather' ? <WeatherSymbol name={fact.icon} size={24} /> : <StepIcon name={FACT_ICON[fact.id]} size={24} />}
       </span>
       <span className="scene-fact__label label">{fact.label}</span>
       <span className="scene-fact__value">

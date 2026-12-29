@@ -129,7 +129,7 @@ export interface Fact {
   die: string | null;
   /** What the tap does, said after the fact in its accessible name ("Advance time"); absent where it opens the fact's own rule. */
   tap?: string;
-  /** The weather's state as an icon (DT2: a weather tag's `icon`, weatherIconOf); absent: the built cloud. */
+  /** The weather's state as an icon (weatherIconOf: the rolled row's own, else a tag's); absent: the cloud. */
   icon?: WeatherIcon;
 }
 
@@ -143,7 +143,7 @@ const sentence = (words: string) => (/[.!?]$/.test(words) ? words : `${words}.`)
 export function weatherFact(view: { kind: 'due' | 'in' | 'none'; result?: string | null; line?: string | null; table?: string | null; icon?: WeatherIcon | null }): Fact | null {
   if (view.kind === 'none') return null;
   if (view.kind === 'due') return fact({ id: 'weather', label: 'Weather', value: 'To roll', sub: view.table ? sentence(view.table) : null, state: 'due' });
-  // Today's icon only once the weather is in (DT2): before it, the built cloud.
+  // Today's icon only once the weather is in (DT2): before it, the cloud.
   return fact({ id: 'weather', label: 'Weather', value: view.result?.trim() || 'Rolled', sub: view.line ? sentence(view.line) : null, ...(view.icon ? { icon: view.icon } : {}) });
 }
 

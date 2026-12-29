@@ -7996,6 +7996,7 @@ export type Database = {
           entered_at: string
           entered_by: string | null
           expedition_id: string
+          icon: string | null
           id: string
           period: number
           result: string
@@ -8014,6 +8015,7 @@ export type Database = {
           entered_at?: string
           entered_by?: string | null
           expedition_id: string
+          icon?: string | null
           id?: string
           period: number
           result: string
@@ -8032,6 +8034,7 @@ export type Database = {
           entered_at?: string
           entered_by?: string | null
           expedition_id?: string
+          icon?: string | null
           id?: string
           period?: number
           result?: string
@@ -10210,6 +10213,7 @@ export type Database = {
           entered_at: string
           entered_by: string | null
           expedition_id: string
+          icon: string | null
           id: string
           period: number
           result: string
@@ -10659,6 +10663,7 @@ export type Database = {
           entered_at: string
           entered_by: string | null
           expedition_id: string
+          icon: string | null
           id: string
           period: number
           result: string

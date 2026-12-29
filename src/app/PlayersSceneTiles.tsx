@@ -154,7 +154,7 @@ export function PlayersTopTiles({
           wide={count === 1}
           onClick={() => setOpen((on) => !on)}
         />
-        {weather && <RaisedTile icon={weather.icon ? <WeatherSymbol name={weather.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={weather.value} name={factName(weather)} onClick={() => view?.onOpen('weather')} />}
+        {weather && <RaisedTile icon={<WeatherSymbol name={weather.icon} size={TILE_ICON} />} word={weather.value} name={factName(weather)} onClick={() => view?.onOpen('weather')} />}
         {light && <RaisedTile icon={<LightRing dark={light.state === 'dark'} />} word="Light" name={ownLight ? `${factName(light)}. ${lit ? `Put out your ${lit.name.trim() || 'light'}` : 'Light which?'}` : factName(light)} className="scene-fact--light" onClick={onLight} />}
       </RaisedTiles>
       {open && gm && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setOpen(false)} onChoose={(id) => void choose(id)} />}

@@ -205,8 +205,11 @@ export interface Camp {
  * (`note`; a provisional `effect` is read as an alias), the change to today's travel budget, and the GM's movement
  * warning. Players read all of it; the app shows players the name, the text and the number.
  */
-/** The weather icons a tag may name (DT2, dungeon-turn spec: Francis, comment on 82-13 C); none: the built cloud. */
-export const WEATHER_ICONS = ['clear', 'cloudy', 'rain', 'storm', 'snow', 'fog', 'wind'] as const;
+/**
+ * The weather icons a row of a weather table or a tag may name (DT2; std-29, #2459). `private.weather_reading` holds the
+ * same words: a new one needs a migration.
+ */
+export const WEATHER_ICONS = ['clear', 'cloudy', 'rain', 'storm', 'snow', 'fog', 'wind', 'cold', 'heat'] as const;
 export type WeatherIcon = (typeof WEATHER_ICONS)[number];
 
 export interface WeatherTag {
@@ -536,7 +539,8 @@ function readActivity(data: Record<string, unknown>): Activity | null {
   };
 }
 
-const weatherIconWord = (value: unknown): WeatherIcon | null =>
+/** A pack's or a roll's word for a weather icon; any other word reads as none. */
+export const weatherIconWord = (value: unknown): WeatherIcon | null =>
   typeof value === 'string' && (WEATHER_ICONS as readonly string[]).includes(value) ? (value as WeatherIcon) : null;
 
 export function readWeather(value: unknown): Weather | null {
