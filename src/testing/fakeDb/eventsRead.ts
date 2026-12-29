@@ -10,7 +10,7 @@
 // mirrors: private.downtime_since from 20261225030000_fix_1589_downtime_undo_checks.sql
 // mirrors: private.opened_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
 // mirrors: private.revealed_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
-// mirrors: private.is_join_event from 20261121120000_q2_stacks_join.sql
+// mirrors: private.is_join_event from 20270102000480_town_2259_buy.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
 // mirrors: private.gm_only_event from 20270102000020_speed_2311_log_access_check.sql
 // A note follows the line it is on when it is read (#1585): that policy and "notes: read what you may see", newest in the

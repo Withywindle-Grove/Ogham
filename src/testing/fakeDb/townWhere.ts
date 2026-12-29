@@ -4,6 +4,7 @@
 // mirrors: private.went_without from 20270102000180_town_2245_who_is_where.sql
 // mirrors: private.stays_behind from 20270102000180_town_2245_who_is_where.sql
 // mirrors: private.characters_in_towns from 20270102000180_town_2245_who_is_where.sql
+// mirrors: private.town_where from 20270102000480_town_2259_buy.sql
 // mirrors: private.town_key_now from 20270102000180_town_2245_who_is_where.sql
 // mirrors: private.town_with_open from 20270102000180_town_2245_who_is_where.sql
 // mirrors: private.town_names_to from 20270102000180_town_2245_who_is_where.sql
@@ -61,6 +62,8 @@ export interface WhereParts<Tag> {
   readerAs(campaign: unknown, asPlayer: unknown): string;
   groupOf(actor: unknown): number;
   townOfGroup(campaign: unknown, group: number): Row | undefined;
+  /** The place of private.town_visit. */
+  placeOfGroup(campaign: unknown, group: number): Row | undefined;
   namesOf(town: Row): Row[];
   /** private.location_now, and private.place_chain_whole. */
   entryNow(pack: unknown, entryId: unknown): Row | undefined;
@@ -137,6 +140,16 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
     if (((town.town ?? {}) as Row)[key]) return true;
     if (key.startsWith('place:')) return !!town.pack_id && parts.chain(town.pack_id, key.slice('place:'.length)).slice(1).some((up) => up === parts.entryNow(town.pack_id, town.pack_entry_id));
     return key.startsWith('key:') && parts.namesOf(withOpen(town, [key])).some((n) => n.entry_key === key);
+  };
+
+  /** private.town_where: the town a character is in, and the key of the place there; null for none. */
+  const whereOf = (campaign: unknown, id: unknown): { town: Row; spot: string | null } | null => {
+    const settled = inTowns(campaign).find((c) => c.actor.id === id);
+    if (settled) return { town: settled.town, spot: settled.spot === null ? null : keyNow(settled.town, settled.spot) };
+    if (!inPlay(campaign).some((a) => a.id === id) || staysBehind(tables, id)) return null;
+    const town = parts.townOfGroup(campaign, parts.groupOf(id));
+    const at = town && parts.placeOfGroup(campaign, parts.groupOf(id));
+    return town ? { town, spot: at && at !== town && at.pack_id === town.pack_id ? keyNow(town, `place:${String(at.pack_entry_id)}`) : null } : null;
   };
 
   /** public.town_whereabouts as a player reads it. */
@@ -287,5 +300,5 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
       return { data: made, error: null };
     },
   };
-  return { rpcs, placesKnown, townParts };
+  return { rpcs, placesKnown, townParts, whereOf, namesTo };
 }

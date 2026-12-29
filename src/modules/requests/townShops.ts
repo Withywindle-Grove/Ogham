@@ -180,12 +180,12 @@ export function readOpenShop(sent: unknown): OpenShop | null {
 }
 
 /**
- * A shop that is open to a group in its town, as its players read it. `key`: its row in the town's names (TownName.key).
- * `shop` null: there is nothing to read, and the answer never says why. The whole null: it couldn't be read. `asPlayer`:
- * the GM's view as a player.
+ * A shop that is open to the character `who` in the town they are in, as their player reads it. `key`: its row in the
+ * town's names (TownName.key). `shop` null: there is nothing to read, and the answer never says why. The whole null: it couldn't be read. `asPlayer`:
+ * the GM's view as that character's player.
  */
-export async function loadOpenShop(db: Db, { campaignId, group, key }: { campaignId: string; group: number; key: string }, asPlayer?: string): Promise<{ shop: OpenShop | null } | null> {
-  const { data, error } = await db.rpc('town_shop_for_players', { campaign: campaignId, group_no: group, entry_key: key, ...(asPlayer ? { as_player: asPlayer } : {}) });
+export async function loadOpenShop(db: Db, { campaignId, who, key }: { campaignId: string; who: string; key: string }, asPlayer?: string): Promise<{ shop: OpenShop | null } | null> {
+  const { data, error } = await db.rpc('town_shop_for_players', { campaign: campaignId, who, entry_key: key, ...(asPlayer ? { as_player: asPlayer } : {}) });
   return error ? null : { shop: readOpenShop(data) };
 }
 

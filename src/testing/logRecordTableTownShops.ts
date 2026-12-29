@@ -12,4 +12,11 @@ export const LOG_RECORD: LogRecordRow[] = [
   row('shop.showMake', 'You showed players a make at a shop.', true),
   row('shop.setBuying', 'You stopped a shop buying used items.', false),
   row('shop.addItem', 'You added Bent hook to a shop.', { name: 'Bent hook' }),
+  // #2259: a purchase, its sum and its count from the line's own record.
+  {
+    label: 'shop.buy', names: gmReads, sentence: 'You bought Tarred twine ×2 for Wren (4 heron).',
+    events: [
+      event('shop.buy', 'inventory_lines', 'line-twine', null, { name: 'Tarred twine', qty: 2, actor_id: 'actor-wren' }, { reason: JSON.stringify({ bought: { who: 'actor-wren', count: 2, name: 'Tarred twine', sum: { heron: 4 } } }) }),
+    ],
+  },
 ];

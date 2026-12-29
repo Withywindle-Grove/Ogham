@@ -1,5 +1,6 @@
 // What the GM sets in a town's shop, with the row each command answers (#2257; answeredRows.ts). Every name is invented
 // (hard rule 2).
+import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
 import { addShopItem, commonShop, setShopBuying, setShopPrice, setShopStock, showShopMake, merchantShop, type TownShopRef } from '../../modules/requests/townShops.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
 
@@ -16,6 +17,15 @@ function town(w: RowWorld, shop = merchantShop('marl')): TownShopRef {
   t.places.push({ id: 'place-market', campaign_id: w.campaignId, name: 'Moth Market', pack_id: 'pack-forge', pack_entry_id: 'market', safety: 'safe', settlement: null, town: {}, undone: false, version: 1 });
   return { campaignId: w.campaignId, townId: 'place-market', shop };
 }
+/** The party stands in that town, and its general shop sells a rope (#2259). */
+function inTown(w: RowWorld): Purchase {
+  const { campaignId, townId } = town(w);
+  const t = w.fake.tables;
+  t.expeditions.push({ id: 'trip-market', campaign_id: campaignId, mode: 'dungeon', started_at: 0, ended_at: null, undone: false, version: 1 });
+  t.group_places.push({ id: 'visit-market', campaign_id: campaignId, expedition_id: 'trip-market', group_number: 1, place_id: townId, arrived_at: 0, undone: false, version: 1 });
+  t.library_entries.find((e) => e.id === 'entry-rope')!.data = { id: 'rope', name: 'rope', category: 'gear', value: { heron: 0 }, availability: { chance: 'always' } };
+  return { buyer: { id: w.wrenId, campaignId, ownerUserId: w.player.id }, key: commonShop('general'), trade: 'goods', make: '', ref: 'rope', count: 2, price: { heron: 0 } };
+}
 const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
 
 export const TOWN_SHOP_ROW_CASES: RowCase[] = [
@@ -24,4 +34,5 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('the GM opens the eye of a make', showShopMake, 'gm', (w) => ({ ...town(w), trade: 'blades', make: 'plain', shown: true }), { table: 'town_shop_marks' }),
   rowCase('the GM sets the share a shop pays', setShopBuying, 'gm', (w) => ({ ...town(w), set: { share: 40 } }), { table: 'town_shop_marks' }),
   rowCase('the GM adds an item to a shop', addShopItem, 'gm', (w) => ({ ...town(w), trade: 'blades', make: 'plain', add: { itemId: 'rope' } }), { table: 'town_shop_marks' }),
+  rowCase('a player buys a thing in the general shop', buyInShop, 'player', inTown, { table: 'inventory_lines' }),
 ];

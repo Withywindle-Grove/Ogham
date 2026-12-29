@@ -8862,7 +8862,7 @@ export type Database = {
           as_player?: string
           campaign: string
           entry_key: string
-          group_no: number
+          who: string
         }
         Returns: Json
       }
@@ -10021,6 +10021,21 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      buy_in_town_shop: {
+        Args: {
+          actor: string
+          campaign: string
+          container?: string
+          entry_key: string
+          equipped?: boolean
+          how_many: number
+          make: string
+          ref: string
+          seen_price: Json
+          trade: string
+        }
+        Returns: string
       }
       call_rest: {
         Args: { actor: string }
