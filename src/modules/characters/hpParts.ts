@@ -28,7 +28,7 @@ export const sameSource = (a: BonusHpSource, b: BonusHpSource): boolean => a.nam
 
 /**
  * The parts once `total` is left of them. THE ONE PLACE that says whose points damage takes first: the newest source's,
- * then the older ones' (no rule says; Claude's reading, #2380). The database lowers only the total, so this is worked
+ * then the older ones' (ruled by Francis, 2026-12-28; no book says it; #2380). The database lowers only the total, so this is worked
  * out each time they are read. A total above the parts' sum gives what is over to the newest.
  */
 export function partsLeft(parts: readonly BonusHpPart[], total: number): BonusHpPart[] {

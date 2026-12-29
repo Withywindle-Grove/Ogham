@@ -241,6 +241,21 @@ for (const size of SIZES) {
       await page.screenshot({ path: `test-results/layout-screens/66-B2-ask-own-again-${size.name}-${scheme}.png` });
     });
 
+    // Purpose (#2380): a Set that is refused keeps the pop-up open with the reason in the error band, and the band under
+    // the bar goes; a + at the most refused says why in a toast and takes its point back.
+    test(`107-2: a refused Set says why in the pop-up (${size.name}, ${scheme})`, async ({ page }) => {
+      await openHead(page, 'bonushp&taps=refuse', size.width, size.height, scheme);
+      await box(page).getByRole('button', { name: 'Hit points 11 of 16. Type a value' }).click();
+      const pop = page.getByRole('dialog', { name: 'Hit points' });
+      await pop.getByRole('button', { name: 'More temporary hit points' }).click();
+      await pop.getByRole('button', { name: 'Set' }).click();
+      await expect(pop.getByRole('alert')).toBeVisible();
+      await expect(box(page).locator('.hp-band')).toHaveCount(0);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/107-2-refused-${size.name}-${scheme}.png` });
+    });
+
     test(`107-2: 999 temporary with the 48-letter name stay inside the pop-up (${size.name}, ${scheme})`, async ({ page }) => {
       await openHead(page, 'bonushp999', size.width, size.height, scheme);
       await box(page).getByRole('button', { name: 'Hit points 999 of 999, and 999 temporary. Type a value' }).click();
