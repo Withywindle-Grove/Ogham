@@ -48,7 +48,7 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       // Purpose (TW2): a place not entered has an eye on its description and each part, all hidden, each 44 px, 8 px
-      // apart at least, at the line's end in one column; each line's dotted rule runs straight at the column's width
+      // apart at least, at the line's end in one column; each line's thin solid rule runs straight at the column's width
       // (TW2; review 5 of PR 1450, finding 1); a tap shows the part with its toast and the eye opens.
       test('a place not entered: all hidden; a tap shows one', async ({ page }) => {
         await openTown(page);
@@ -69,7 +69,7 @@ for (const size of [
         expect(rules).toHaveLength(4);
         for (const rule of rules) {
           expect(rule.own).toBe('none');
-          expect(rule.style).toBe('dotted');
+          expect(rule.style).toBe('solid');
           expect(rule.radius).toBe('0px');
           expect(Math.abs(rule.left - words.x)).toBeLessThan(1);
           expect(Math.abs(rule.right - words.x - words.width)).toBeLessThan(1);

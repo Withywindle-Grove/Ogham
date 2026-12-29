@@ -150,7 +150,7 @@ for (const size of SIZES) {
           await page.addInitScript((chosen) => localStorage.setItem('grimoire.textSize', chosen), text);
           const pop = await openResolve(page, 'foesXp=messy');
           const table = pop.getByRole('table', { name: 'XP' });
-          await expect(table.locator('[role=columnheader]')).toHaveText(['Foe', 'Defeated', 'XP']);
+          await expect(table.locator('[role=columnheader]')).toHaveText(['Foe', /^Defeated/, 'XP']); // The ⓘ stands after the word (#2456).
           await expect(table.locator('[role=row]')).toHaveCount(5);
           await pop.getByRole('textbox', { name: 'Defeated Bog lurker' }).fill('0');
           await pop.getByRole('textbox', { name: 'Additional XP' }).fill('999');

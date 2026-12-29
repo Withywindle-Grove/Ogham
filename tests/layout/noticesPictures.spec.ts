@@ -75,7 +75,8 @@ for (const size of SIZES) {
         const probe = document.createElement('span');
         probe.style.fontFamily = 'var(--font-heading)';
         probe.style.fontSize = 'var(--text-label)';
-        document.body.append(probe);
+        // In the pop-up, not the page's body: the pop-up has the typefaces of the page it opens from (#2455).
+        el.parentElement!.append(probe);
         const want = getComputedStyle(probe);
         const out = { family: getComputedStyle(el).fontFamily === want.fontFamily, size: getComputedStyle(el).fontSize === want.fontSize };
         probe.remove();
