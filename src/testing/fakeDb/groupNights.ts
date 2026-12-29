@@ -10,8 +10,10 @@
 // mirrors: public.break_night from 20261226021555_m13_1804_group_nights.sql
 // mirrors: public.put_night_away from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.night_spells_ok from 20261226021555_m13_1804_group_nights.sql
-// mirrors: private.night_result_ok from 20261226021555_m13_1804_group_nights.sql
-// mirrors: public.end_night from 20261226021555_m13_1804_group_nights.sql
+// mirrors: private.night_result_ok from 20270102000370_scene_2426_spell_risk.sql
+// mirrors: public.end_night from 20270102000370_scene_2426_spell_risk.sql
+// mirrors: private.set_spell_risk from 20270102000370_scene_2426_spell_risk.sql
+// mirrors: private.night_marks from 20270102000280_scene_2425_until_good_rest.sql
 // mirrors: private.is_night_result from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.undo_check_night from 20261226021555_m13_1804_group_nights.sql
 import { splitHpChange } from '../../modules/characters/hp.ts';
@@ -25,13 +27,16 @@ export interface GroupNightTables {
   campaign_clocks: Row[];
   camps: Row[];
   character_play: Row[];
+  character_statuses: Row[];
+  status_hidden_parts: Row[];
   expeditions: Row[];
   party_groups: Row[];
   party_group_members: Row[];
   group_nights: Row[];
+  spell_risks: Row[];
 }
 
-type Changed = 'group_nights' | 'character_play' | 'actors';
+type Changed = 'group_nights' | 'character_play' | 'actors' | 'character_statuses' | 'spell_risks';
 
 /** What the stand-in gives the functions below: who asks, the built functions a morning calls, and the log. */
 export interface GroupNightParts<Tag> {
@@ -55,6 +60,8 @@ export interface GroupNightParts<Tag> {
   startDays(campaign: unknown, days: unknown, tag: Tag): Result | null;
   rest(campaign: unknown, at: number, rest: Row, tag: Tag): void;
   addStatus(args: Row, tag: Tag): Result;
+  /** private.condition_whole_in. */
+  condition(campaign: unknown, id: string): Row | null;
   /** Runs it whole: a refusal puts every row back as it was, as the database's transaction does. */
   allOrNothing(run: () => Result): Result;
 }
@@ -78,7 +85,7 @@ const conditionOk = (c: unknown): boolean =>
   maybe(c.levels, Array.isArray) && maybe(c.note, (v) => text(v, 0, 2000));
 
 const resultOk = (part: unknown): part is Row => {
-  if (!isRow(part) || !only(part, ['actor', 'well', 'spells', 'uses', 'heal', 'conditions'])) return false;
+  if (!isRow(part) || !only(part, ['actor', 'well', 'spells', 'uses', 'heal', 'conditions', 'stays', 'bonusStays', 'spellRisk'])) return false;
   // The stand-in's ids are no uuids, so only that there is one.
   if (!text(part.actor, 1, 200) || typeof part.well !== 'boolean') return false;
   if ('spells' in part) {
@@ -86,7 +93,9 @@ const resultOk = (part: unknown): part is Row => {
     if (!isRow(spells) || !only(spells, ['ready', 'chosen']) || !spellsOk(spells.ready) || ('chosen' in spells && !spellsOk(spells.chosen))) return false;
   }
   const list = (key: string, most: number, is: (v: unknown) => boolean) => !(key in part) || (Array.isArray(part[key]) && part[key].length >= 1 && part[key].length <= most && part[key].every(is));
-  return list('uses', 200, (u) => text(u, 1, 200)) && (!('heal' in part) || (part.well && whole(part.heal, 1, 9999))) && list('conditions', 5, conditionOk);
+  return list('uses', 200, (u) => text(u, 1, 200)) && (!('heal' in part) || (part.well && whole(part.heal, 1, 9999))) && list('conditions', 5, conditionOk) &&
+    (!('stays' in part) || (!part.well && list('stays', 200, (id) => text(id, 1, 200)))) && (!('bonusStays' in part) || (!part.well && part.bonusStays === true)) &&
+    (!('spellRisk' in part) || part.spellRisk === 'watch' || (!part.well && part.spellRisk === 'badRest'));
 };
 
 /** Whether the clock is before a night's start, or was put back before it since (that change not undone). */
@@ -159,6 +168,14 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
     return copy(night);
   };
 
+  /** private.night_marks: how many marks of a status the nights put on and have not taken off, an Undo counted back. */
+  const nightMarks = (status: unknown): number =>
+    Math.max(0, tables.events.filter((e) => e.target_table === 'character_statuses' && e.target_id === status && isNightResult(tables.events, e)).reduce((sum, e) => {
+      if (!e.before) return sum + 1;
+      const [was, now] = [e.before as Row, (e.after ?? {}) as Row];
+      return sum + ['stacks', 'level'].reduce((more, key) => more + (key in now && was[key] !== null && key in was ? Number(now[key]) - Number(was[key]) : 0), 0);
+    }, 0));
+
   /** What one character got; the first refusal, or null. */
   const give = (campaign: unknown, part: Row, tag: Tag): Result | null => {
     const actor = tables.actors.find((a) => a.id === part.actor)!;
@@ -181,6 +198,17 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
       if (hp !== actor.hp_current) parts.change('actors', actor, { hp_current: hp }, tag);
     }
     const putOn = new Set<unknown>();
+    if (part.well === true) {
+      for (const st of tables.character_statuses.filter((s) => s.actor_id === actor.id && s.campaign_id === campaign && s.ended_at === null && !s.undone)) {
+        const condition = st.condition_id ?? tables.status_hidden_parts.find((h) => h.id === st.id)?.condition_id;
+        const marks = nightMarks(st.id);
+        if (marks === 0 || typeof condition !== 'string' || parts.condition(campaign, condition)?.untilGoodRest !== true) continue;
+        const held = st.stacking ? Number(st.stacks) : st.levels ? Number(st.level ?? 0) + 1 : 1;
+        const left = held - marks;
+        parts.change('character_statuses', st, left <= 0 ? { ended_at: Number(clockOf(campaign)?.seconds ?? 0), end_reason: 'rested' } : st.stacking ? { stacks: left } : { level: left - 1 }, tag);
+        putOn.add(st.id);
+      }
+    }
     for (const c of (part.conditions ?? []) as Row[]) {
       const named = typeof c.conditionId === 'string' && c.conditionId.trim() !== '';
       const done = parts.addStatus(
@@ -191,6 +219,13 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
       const id = (done.data as Row[])[0]?.id;
       if (putOn.has(id)) return plain(UNREAD);
       putOn.add(id);
+    }
+    // private.set_spell_risk: the empty row has no line; a good night with no watch takes the risk away.
+    if ('spellRisk' in part || part.well === true) {
+      const reason = part.spellRisk ?? null;
+      let risk = tables.spell_risks.find((r) => r.actor_id === actor.id);
+      if (!risk && reason) tables.spell_risks.push((risk = { id: parts.newId(), campaign_id: campaign, actor_id: actor.id, reason: null, expedition_id: null }));
+      if (risk && (risk.reason || reason)) parts.change('spell_risks', risk, { reason, expedition_id: reason ? tripOf(campaign)?.id : null }, tag);
     }
     return null;
   };
@@ -252,7 +287,9 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
         const left = Number(night.ends_at) - Number(clock!.seconds);
         const moved = left > 0 ? parts.advance({ campaign, by_seconds: left, seen_version, days }, tag) : parts.startDays(campaign, days, tag);
         if (moved?.error) return moved;
-        parts.rest(campaign, Number(clock!.seconds), { actors: members, nextDue: due }, tag);
+        const stays = (sent as Row[]).flatMap((part) => (part.stays ?? []) as unknown[]);
+        const bonusStays = (sent as Row[]).filter((part) => 'bonusStays' in part).map((part) => part.actor);
+        parts.rest(campaign, Number(clock!.seconds), { actors: members, nextDue: due, stays, bonusStays }, tag);
         for (const part of sent as Row[]) {
           const refused = give(campaign, part, parts.named(tag, 'night.slept'));
           if (refused) return refused;
@@ -263,3 +300,6 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
     },
   };
 }
+
+/** Like the access rule of spell_risks (#2426): while its expedition is under way. Whose row it is, `bookRowReadable` says. */
+export const riskStands = (tables: Pick<GroupNightTables, 'expeditions'>, row: Row): boolean => tables.expeditions.some((x) => x.id === row.expedition_id && x.ended_at === null && !x.undone);

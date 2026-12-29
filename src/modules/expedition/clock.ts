@@ -105,6 +105,9 @@ export const lastDawn = (seconds: number, units: TimeUnits): number => {
   return dawn + Math.floor((seconds - dawn) / units.day!) * units.day!;
 };
 
+/** The first dawn after a moment. The database's: private.next_dawn. */
+export const nextDawn = (seconds: number, units: TimeUnits): number => lastDawn(seconds, units) + units.day!;
+
 /** The part of the day the clock is in. */
 export function partOfDay(seconds: number, units: TimeUnits): PartOfDay {
   const day = units.day!;

@@ -710,6 +710,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       accent={moveOnAccent}
       step={between ? null : (strip?.step ?? null)}
       onStep={(tile) => nextTurn({ currentTarget: tile })}
+      held={night ? NIGHT_WORDS.open : undefined}
       noPlace={!place}
       onMoveOn={travelOn}
     />
@@ -819,6 +820,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           party={callerNow.people}
           keyOf={keyOf}
           {...(strip?.step ? { nextLabel: strip.step } : {})}
+          nextHeld={night ? NIGHT_WORDS.open : undefined}
           onNextTurn={(button) => nextTurn({ currentTarget: button })}
           onClose={() => setBigOpen(false)}
           onChanged={changed}

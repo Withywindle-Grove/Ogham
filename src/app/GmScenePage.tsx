@@ -165,6 +165,8 @@ export interface GmBottomTilesProps {
   /** The step's words ("Next turn"); null where there is none to take, and Move on is wide. */
   step: string | null;
   onStep: (tile: Element) => void;
+  /** Why neither the step nor the way on can run now (the group's night, #2424): both look inactive, and a tap says it. */
+  held?: string | undefined;
   /** The party is at no place yet: beside the step, Move on is "Set place". */
   noPlace?: boolean;
   /** The ways on from here. */
@@ -176,7 +178,7 @@ export interface GmBottomTilesProps {
  * on is wide. While no session runs it is Resume (97-G40; Start before the first one). Rules shows its small tiles under
  * the row (97-G67), Region and Adventure; a second tap hides them, and so does Move on.
  */
-export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, step, onStep, noPlace = false, onMoveOn }: GmBottomTilesProps) {
+export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, step, onStep, held, noPlace = false, onMoveOn }: GmBottomTilesProps) {
   const [open, setOpen] = useState(false);
   const [reading, setReading] = useState(false);
   const session = useGmScenePage()?.now?.session ?? null;
@@ -190,12 +192,13 @@ export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, s
           <RaisedTile look="accent" wide icon={small('campfire')} word={session === 'resume' ? 'Resume' : 'Start'} name={session === 'resume' ? 'Resume session' : 'Start session'} onClick={() => mover()?.beginSession()} />
         ) : (
           <>
-            {step !== null && <RaisedTile icon={small('hourglass')} word={step} onClick={(event) => onStep(event.currentTarget)} />}
+            {step !== null && <RaisedTile icon={small('hourglass')} word={step} unavailable={held ?? false} onClick={(event) => onStep(event.currentTarget)} />}
             <RaisedTile
               look={accent ? 'accent' : 'quiet'}
               wide={step === null}
               icon={<StepIcon name="travel" size={TILE_ICON} />}
               word={step !== null && noPlace ? 'Set place' : 'Move on'}
+              unavailable={held ?? false}
               onClick={() => {
                 setOpen(false);
                 onMoveOn();

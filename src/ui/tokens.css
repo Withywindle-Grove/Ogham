@@ -44,6 +44,7 @@
   --track-edge: var(--tint);
   --track-chosen: var(--popup);
   --track-chosen-text: var(--accent);
+  --sky-amber: #a5640f; /* the mark of time (std-24): the moon of a night's notice (#2462) */
   --book-label: #b5482c; /* a stat block's labels and an entry's name (cr-c2, cef-2): brick in light, a rose brick in dark (cef-11) */
   --book-subhead: var(--ink); /* the book format's sub-headings (finding 1 of page 70): ink in light, muted in dark */
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
@@ -423,6 +424,7 @@
     --track-edge: var(--rule);
     --track-chosen: var(--rule);
     --track-chosen-text: var(--accent-4);
+    --sky-amber: #f2a65a;
     --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
     --book-subhead: var(--muted);
     --book-band: #36312a;
@@ -557,6 +559,7 @@
   --track-edge: var(--rule);
   --track-chosen: var(--rule);
   --track-chosen-text: var(--accent-4);
+  --sky-amber: #f2a65a;
   --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
   --book-subhead: var(--muted);
   --book-band: #36312a;

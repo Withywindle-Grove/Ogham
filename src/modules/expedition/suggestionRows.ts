@@ -114,7 +114,7 @@ function placeInSentence(ways: readonly WayOn[], way: SuggestedWay, group: numbe
 
 type Said = Pick<SceneSuggestion, 'group' | 'rest' | 'wait' | 'way'>;
 
-const REST = { due: 'rest', morning: 'rest until morning' } as const;
+const REST = { due: 'rest', morning: 'sleep' } as const;
 const WAIT = { turn: 'wait a turn', hour: 'wait an hour', dusk: 'wait until dusk', dawn: 'wait until dawn' } as const;
 
 /** What it says: "rest", "wait until dusk", or `go` with where; with only a line on the map, or a way not listed, `on`. */

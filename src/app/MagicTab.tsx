@@ -47,6 +47,7 @@ export { SpellSheet };
 export { castToastText, useCast } from './useCast.tsx';
 import { registry } from './services.ts';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
+import { useCastRisk } from './SpellRisk.tsx';
 import { spellFacts } from './spellFacts.ts';
 
 const lowerStart = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
@@ -178,6 +179,7 @@ export function MagicTab({
     onChanged();
   }
 
+  const risk = useCastRisk(db, setting, character.id);
   const blocked = useBlockedSheet();
   const castSpellNow = useCast({ db, user, character, play, onChanged, facts, lightUnits, explain: blocked.explain });
   // Use of a power asks nobody and puts on no status: the spec does not rule it (#1998).
@@ -294,7 +296,7 @@ export function MagicTab({
             facts={facts}
             choice={choiceOf(shown)}
             spell={shown.spell}
-            cast={{ kind, castings: shown.embers ? { left: shown.left, times: shown.times } : null, onCast: (reversed) => (shown.blocked ? sayWhy(shown, true) : cast(shown, reversed)) }}
+            cast={{ kind, castings: shown.embers ? { left: shown.left, times: shown.times } : null, onCast: (reversed) => (shown.blocked ? sayWhy(shown, true) : cast(shown, reversed)), risk }}
             memorisedReversed={!!shown.reversed}
             onClose={() => setOpen(null)}
             onChanged={onChanged}
