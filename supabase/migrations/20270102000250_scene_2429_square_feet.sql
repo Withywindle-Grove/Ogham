@@ -8,6 +8,7 @@
 -- A change moves no group and takes back no square, reveal or plan. The feet of the moves already made stay as logged.
 -- Players read the size as before, in public.level_for_players, and nothing new.
 -- builds on: private.level_grid_rules from 20261211180000_dm_c_955_dungeon_maps.sql
+-- no-canary: set_grid_feet answers the GM alone with their own grid, and refuses everyone else before it reads anything out.
 -- Adds one function and one row, and replaces one function (same signature, settings and rights). Changes no stored
 -- grid; drops, renames and deletes nothing.
 
