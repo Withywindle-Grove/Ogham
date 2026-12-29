@@ -10232,6 +10232,19 @@ export type Database = {
         }
         Returns: string
       }
+      buy_service_thing: {
+        Args: {
+          actor: string
+          campaign: string
+          container?: string
+          entry_key: string
+          equipped?: boolean
+          how_many: number
+          ref: string
+          seen_price: Json
+        }
+        Returns: string
+      }
       change_coins_in_town: {
         Args: {
           actor: string
@@ -12058,6 +12071,17 @@ export type Database = {
           to_name: string
           turns: number
         }[]
+      }
+      pay_town_service: {
+        Args: {
+          actor: string
+          campaign: string
+          entry_key: string
+          how_many: number
+          ref: string
+          seen_price: Json
+        }
+        Returns: string
       }
       peek_invite: {
         Args: { invite_code: string }
@@ -14150,6 +14174,19 @@ export type Database = {
         Returns: {
           piece_id: string
         }[]
+      }
+      town_services_for_gm: {
+        Args: { campaign: string; entry_key: string; town: string }
+        Returns: Json
+      }
+      town_services_for_players: {
+        Args: {
+          as_player?: string
+          campaign: string
+          entry_key: string
+          who: string
+        }
+        Returns: Json
       }
       town_whereabouts: {
         Args: { as_player?: string; campaign: string }

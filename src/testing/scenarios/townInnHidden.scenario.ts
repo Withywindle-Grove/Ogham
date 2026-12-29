@@ -4,9 +4,9 @@
 import { expect } from 'vitest';
 import { showBookRow } from '../../modules/expedition/bookRowShows.ts';
 import { buyerOf } from './buying.ts';
-import { allOf, ask, atTheInn, CELLAR_ROOM, eat, gmInn, innFor, innLines, REST, SPECIAL_WORDS, taken, TOAD, TOAD_WORDS, undoAt } from './inns.ts';
+import { allOf, ask, atTheInn, CELLAR_ROOM, eat, gmInn, innFor, innLines, NO_ITEM_DISH, NO_ITEM_ROOM, NO_ITEM_WORDS, REST, SPECIAL_WORDS, taken, TOAD, TOAD_WORDS, undoAt } from './inns.ts';
 import { go } from './inTown.ts';
-import { leaksIn, type Scenario } from './scenario.ts';
+import { leaksIn, newParts, type Scenario } from './scenario.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2269 (…_town_2269_rooms.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2269-rooms.test.ts' });
 
@@ -19,7 +19,7 @@ export const scenarios: Scenario[] = [
       await go(ctx, 'playerB', m, [m.h.ash], REST);
       const before = await allOf(ctx, 'playerB', m);
       const same = async (when: string) => {
-        for (const [at, text] of (await allOf(ctx, 'playerB', m)).entries()) expect(text.split(/(?=[{[])/).filter((part) => !before[at]!.includes(part)), `read ${at}, ${when} (${ctx.side})`).toEqual([]);
+        for (const [at, text] of (await allOf(ctx, 'playerB', m)).entries()) expect(newParts(before[at]!, text),`read ${at}, ${when} (${ctx.side})`).toEqual([]);
       };
       const attic = await ask(ctx, m, 'The attic');
       const byDay = await taken(ctx, 'playerA', attic);
@@ -57,17 +57,19 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: 'a special room or dish is on the list once its eye is open, and until then no word, count or answer says that one is missing; a dish whose name is kept is not on the list, by its face either',
+    says: 'a special room or dish that names an item is on the list once its eye is open, and until then no word, count or answer says that one is missing; one that names no item has no eye (#2264); a dish whose name is kept is not on the list, by its face either',
     mirrors: mirrors('private.inn_row_open'),
     async run(ctx) {
       const m = await atTheInn(ctx);
       for (const who of ['playerA', 'playerB'] as const) expect(leaksIn((await allOf(ctx, who, m)).join(''), [...SPECIAL_WORDS, 'far fens', 'odd-broth', 'Grey broth']), `${who} (${ctx.side})`).toEqual([]);
       const inn = await m.h.place('heron-rest', {});
-      await ctx.as('gm', showBookRow, { campaignId: m.h.campaign.id, placeId: inn.id, group: 1, rowId: CELLAR_ROOM });
+      const open = (rowId: string) => ctx.as('gm', showBookRow, { campaignId: m.h.campaign.id, placeId: inn.id, group: 1, rowId });
+      await open(CELLAR_ROOM);
+      for (const none of [NO_ITEM_ROOM, NO_ITEM_DISH]) await expect(open(none), `${none} (${ctx.side})`).rejects.toThrow("That row isn't in the book's text any more.");
       expect((await innFor(ctx, m))!.rooms.map((r) => r.name), ctx.side).toEqual(['The attic', 'The loft', 'Eel cellar', 'Reed bed']);
       expect(JSON.stringify(await innFor(ctx, m)), ctx.side).not.toContain('special');
       await taken(ctx, 'playerA', await ask(ctx, m, 'Eel cellar'));
-      expect(leaksIn((await allOf(ctx, 'playerA', m)).join(''), ['Black pie', 'black-pie', 'far fens', 'Grey broth']), ctx.side).toEqual([]);
+      expect(leaksIn((await allOf(ctx, 'playerA', m)).join(''), ['Black pie', 'black-pie', ...NO_ITEM_WORDS, 'far fens', 'Grey broth']), ctx.side).toEqual([]);
     },
   },
 ];

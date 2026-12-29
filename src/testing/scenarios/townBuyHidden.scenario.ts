@@ -5,7 +5,7 @@ import { loadInventory } from '../../modules/inventory/inventory.ts';
 import { addShopItem, loadOpenShop } from '../../modules/requests/townShops.ts';
 import { bought, buy, buying, coinsOf, LENS_WORDS, packOf, purchase, rowAt, sentences, STALL, undoBuy, type Buying } from './buying.ts';
 import { everything } from './heron.ts';
-import { leaksIn, logRead, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { leaksIn, logRead, newParts, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { everyRead, SMITHY } from './stiltMarket.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000480_town_2259_buy.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2259-buy.test.ts' });
@@ -39,7 +39,7 @@ export const scenarios: Scenario[] = [
       const before = await allOf(ctx, 'playerB', m);
       // Read by read, each as the changes of its text: a whole read is too long to compare by eye.
       const same = async (when: string) => {
-        for (const [at, text] of (await allOf(ctx, 'playerB', m)).entries()) expect(text.split(/(?=[{[])/).filter((part) => !before[at]!.includes(part)), `read ${at}, ${when} (${ctx.side})`).toEqual([]);
+        for (const [at, text] of (await allOf(ctx, 'playerB', m)).entries()) expect(newParts(before[at]!, text),`read ${at}, ${when} (${ctx.side})`).toEqual([]);
       };
       const twine = await purchase(ctx, m, 'Tarred twine', 2);
       const line = await bought(ctx, 'playerA', twine);

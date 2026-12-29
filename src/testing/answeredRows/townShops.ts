@@ -2,6 +2,7 @@
 // (hard rule 2).
 import { changeCoins, setChangeFee, type CoinsToChange } from '../../modules/requests/moneyChanger.ts';
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../../modules/requests/townInn.ts';
+import { payForService, type ServicePayment } from '../../modules/requests/townServices.ts';
 import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
 import { addShopItem, commonShop, setShopBuying, setShopPrice, setShopStock, showShopMake, merchantShop, type TownShopRef } from '../../modules/requests/townShops.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
@@ -65,6 +66,12 @@ function sharedBunk(w: RowWorld, shared: boolean) {
   if (shared) t.town_room_shares.push({ id: 'share-bunk', campaign_id: campaignId, room_id: 'room-bunk', actor_id: sharer.id, began_seconds: 0, ...open });
   return { payer, sharer, roomId: 'room-bunk' };
 }
+/** The setting has a common service too, which Wren pays for from that inn (#2264). */
+function atTeller(w: RowWorld): ServicePayment {
+  const { buyer } = atInn(w, 'stew');
+  Object.assign(w.fake.tables.library_entries.find((e) => e.id === 'entry-rules')!.data as object, { settlement: { services: [{ id: 'teller', name: 'Bone teller', kind: 'identify', price: { heron: 1 } }] } });
+  return { buyer, key: 'service:teller', ref: 'service:teller', price: { heron: 1 }, count: 1 };
+}
 const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
 
 export const TOWN_SHOP_ROW_CASES: RowCase[] = [
@@ -90,4 +97,5 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
     const { sharer, roomId } = sharedBunk(w, true);
     return { sharer, roomId };
   }, { table: 'town_room_shares' }),
+  rowCase('a player pays for a service in a town', payForService, 'player', atTeller, { table: 'purses' }),
 ];

@@ -257,6 +257,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `sceneVote.call` | simple | Player A: the caller can call a vote | Player B: a player who isn't the caller can't call a vote<br>GM: the GM can't call a vote<br>Outsider: an outsider can't call a vote |
 | `sceneVote.cast` | none | Player B: a player can give their ballot | GM: the GM can't vote<br>Outsider: an outsider can't vote |
 | `sceneVote.end` | simple | Player B: a player's device can end a vote whose time is over<br>GM: the GM's device can end a vote whose time is over | Outsider: an outsider can't end a vote |
+| `service.pay` | simple | Player A: a player can pay for a service for their own character<br>GM: the GM can pay for a service for a player's character | Player A: a player can't pay for a service for another player's character<br>Outsider: an outsider can't pay for a service for a character |
 | `session.end` | simple | GM: the GM can end the session | Player A: a player can't end the session |
 | `session.setNumber` | simple | GM: the GM can set the session number | Player A: a player can't set the session number |
 | `session.start` | simple | GM: the GM can start a session | Player A: a player can't start a session |

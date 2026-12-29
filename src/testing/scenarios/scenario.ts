@@ -121,6 +121,21 @@ export const leaksIn = (read: string, secrets: readonly string[]) =>
 export const readText = (read: unknown): string =>
   JSON.stringify(read, (_key, value: unknown) => (value instanceof Map ? [...value.entries()] : value instanceof Set ? [...value] : value));
 
+/**
+ * A read (as text) cut at every bracket, each part without the brackets and commas around it: a list that a table answers
+ * with no order may come in another one, and then the same rows end with other marks.
+ */
+export const partsOf = (read: string): string[] =>
+  read
+    .split(/(?=[{[])|(?<=[\]}])/)
+    .map((part) => part.replace(/^[\]},\s]+|[\]},\s]+$/g, ''))
+    .filter(Boolean);
+/** The parts of `after` that `before` did not have: `[]` when a person learns nothing new. */
+export const newParts = (before: string, after: string): string[] => {
+  const had = new Set(partsOf(before));
+  return partsOf(after).filter((part) => !had.has(part));
+};
+
 /** The person's log (every level) and the log's names, as their device reads them. */
 export async function logRead(ctx: ScenarioContext, who: Who, campaignId: string): Promise<{ events: LogEvent[]; all: string }> {
   const read = await ctx.read(who, async (db, user) => ({ log: await loadLog(db, campaignId, { verbose: true }), names: await loadLogNames(db, campaignId, user.id) }));

@@ -6,7 +6,7 @@ import { buyerOf, sentences } from './buying.ts';
 import { allOf, ask, atTheInn, gmInn, innFor, type Inns, leaveIt, REST, shareWith, taken, TOAD, TOAD_WORDS, undoAt, undoShare } from './inns.ts';
 import { go } from './inTown.ts';
 import type { CharacterHandle } from './sceneBuilder.ts';
-import { leaksIn, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { leaksIn, newParts, partsOf, type Scenario,type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2270 (…_town_2270_share_room.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2270-share.test.ts' });
 const room = (id: string, name: string, sleeps: number) => ({ id, name, price: { heron: 1 }, innList: 'lodging', sleeps });
@@ -26,16 +26,10 @@ async function party(ctx: ScenarioContext): Promise<Party> {
 }
 /** A room by the day for one of these characters, by their player. */
 const roomFor = async (ctx: ScenarioContext, m: Party, who: Who, character: CharacterHandle, name: string) => taken(ctx, who, { ...(await ask(ctx, m, name)), buyer: buyerOf(character) });
-/** A read cut at every bracket, without the brackets and commas that end a part: some lists of a read have no order. */
-const parts = (read: string) =>
-  read
-    .split(/(?=[{[])|(?<=[\]}])/)
-    .map((part) => part.replace(/^[\]},\s]+|[\]},\s]+$/g, ''))
-    .filter(Boolean);
 /** What a person reads, in parts, so two worlds can be compared: a character's id is their name; every other id, time and
  *  count of a line is taken out; and the parts are sorted, as rows made at one time have no order of their own. */
 const masked = async (ctx: ScenarioContext, who: Who, m: Party): Promise<string[]> =>
-  parts([m.h.wren, m.h.ash, m.cy, m.moss].reduce((all, c) => all.replaceAll(c.id, `the id of ${c.name}`), (await allOf(ctx, who, m, [m.cy, m.moss])).join('\n'))
+  partsOf([m.h.wren, m.h.ash, m.cy, m.moss].reduce((all, c) => all.replaceAll(c.id, `the id of ${c.name}`), (await allOf(ctx, who, m, [m.cy, m.moss])).join('\n'))
     .replace(/(?:\b[a-z]+(?:-[a-z]+)*-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[a-z]+(?:-[a-z]+)*-\d+\b/g, '#')
     .replace(/\d{4}-\d\d-\d\d[T ][\d:.]+(?:Z|[+-]\d\d(?::?\d\d)?)?/g, '@')
     .replace(/"(seq|version|tick)":\d+/g, '"$1":0')
@@ -50,14 +44,12 @@ export const scenarios: Scenario[] = [
       const m = await party(ctx);
       const long = await roomFor(ctx, m, 'playerA', m.h.wren, 'The long room');
       const mark = await shareWith(ctx, 'playerA', m.h.wren, long, [m.h.ash]);
-      const before = (await allOf(ctx, 'playerB', m, [m.cy, m.moss])).map(parts);
-      const same = async (when: string) => {
-        for (const [at, read] of (await allOf(ctx, 'playerB', m, [m.cy, m.moss])).entries()) expect(parts(read).filter((part) => !before[at]!.includes(part)), `read ${at}, ${when} (${ctx.side})`).toEqual([]);
-      };
-      // The other two are Player A's and the GM's business: Moss's, shared with a character of the GM's, and that one's own.
+      // The other room is Player A's and the GM's business: Moss's, shared with a character of the GM's.
       const rook = await ctx.build.character(m.h.campaign, { owner: 'gm', name: 'Rook' });
-      const joined = (await allOf(ctx, 'playerB', m, [m.cy, m.moss])).map(parts);
-      for (const [at, read] of joined.entries()) before[at]!.push(...read);
+      const before = await allOf(ctx, 'playerB', m, [m.cy, m.moss]);
+      const same = async (when: string) => {
+        for (const [at, read] of (await allOf(ctx, 'playerB', m, [m.cy, m.moss])).entries()) expect(newParts(before[at]!, read), `read ${at}, ${when} (${ctx.side})`).toEqual([]);
+      };
       const pair = await roomFor(ctx, m, 'playerA', m.moss, 'The pair');
       await same('a room of another');
       const share = await shareWith(ctx, 'playerA', m.moss, pair, [rook]);

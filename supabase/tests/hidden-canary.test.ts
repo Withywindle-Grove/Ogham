@@ -158,7 +158,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { keepSceneSecrets, LURKER, mayReadScene, SCENE_SECRETS, sceneSecretsIn, suggestPaths, type SceneRun, type SceneTools } from './hiddenCanaryScene.ts';
-import { KEPT_CHANGER, keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets } from './hiddenCanaryLater.ts';
+import { KEPT_CHANGER, keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets, LOFT_KEY } from './hiddenCanaryLater.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { STORE_DOOR } from '../../src/testing/scenarios/gullTower.ts';
@@ -879,6 +879,9 @@ const ASKED_AGAIN: Record<string, () => Record<string, unknown>[]> = {
   // The money changer of that town, and the one that the pack keeps for the GM (#2266).
   money_changer_for_players: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
   money_changer_for_gm: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
+  // The merchants' lines where Wren is, and where Ash alone is (#2264).
+  town_services_for_players: () => ['place:cn-stall', LOFT_KEY].map((entry_key) => ({ entry_key })),
+  town_services_for_gm: () => ['place:cn-stall', LOFT_KEY].map((entry_key) => ({ entry_key })),
 };
 
 /**

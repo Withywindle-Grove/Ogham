@@ -974,7 +974,9 @@ beforeAll(async () => {
       const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
       const services = [{ id: 'bunk', name: 'A bunk', price: { heron: 0 }, innList: 'lodging', sleeps: 2 }, { id: 'stew', name: 'Eel stew', price: { heron: 0 } }];
       must(await world.admin.from('library_entries').insert([
-        entry('rulesSet', 'rules', { currency: [{ key: 'heron', valueInBase: 1 }] }), entry('location', 'market', {}), entry('location', 'rest', { parentId: 'market', offers: 'lodging' }), entry('shop', 'host', { locationId: 'rest', services }),
+        // And a common service of the setting, for #2264.
+        entry('rulesSet', 'rules', { currency: [{ key: 'heron', valueInBase: 1 }], settlement: { services: [{ id: 'teller', name: 'Bone teller', kind: 'identify', price: { heron: 0 } }] } }),
+        entry('location', 'market', {}), entry('location', 'rest', { parentId: 'market', offers: 'lodging' }), entry('shop', 'host', { locationId: 'rest', services }),
       ]).select('id'));
       const town = { 'place:rest': { name: 'rest', kind: 'other', shown: true, open: true } };
       const market = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', pack_id: packId, pack_entry_id: 'market', safety: 'safe', town }).select('id').single()).id as string;
@@ -982,7 +984,8 @@ beforeAll(async () => {
       must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: market }).select('id'));
       must(await world.admin.from('expeditions').update({ ended_at: 0 }).eq('id', trip).select('id'));
       for (const who of [wren, ash]) must(await world.admin.from('character_settlements').insert({ campaign_id: campaignId, actor_id: who.id, place_id: market, expedition_id: trip, spot: 'place:rest', arrived_seconds: 0 }).select('id'));
-      return { buyer: { wren, ash }[buyer], key: 'place:rest', ref: `service:host:${row}`, price: { heron: 0 } };
+      const at = row === 'teller' ? { key: 'service:teller', ref: 'service:teller' } : { key: 'place:rest', ref: `service:host:${row}` };
+      return { buyer: { wren, ash }[buyer], ...at, price: { heron: 0 } };
     },
     async freshSharedRoom(who, shared) {
       // #2270: that bunk, taken by one of the two; the other shares it, or could.

@@ -47,4 +47,9 @@ export const LOG_RECORD: LogRecordRow[] = [
     label: 'lodging.leaveRoom', names: gmReads, sentence: "You ended Moss's stay in Wren's room.",
     events: [event('lodging.leaveRoom', 'town_room_shares', 'share-1', { ended_by: null }, { ended_by: 'left' }, { reason: JSON.stringify({ shared: { payer: 'actor-wren', who: 'actor-moss' } }) })],
   },
+  // #2264: a service in a town, from the payment's own record.
+  {
+    label: 'service.pay', names: gmReads, sentence: 'You paid for A letter written ×2 for Wren (4 heron).',
+    events: [event('service.pay', 'purses', 'purse-1', { coins: { heron: 4 } }, { coins: {} }, { reason: JSON.stringify({ paid: { who: 'actor-wren', name: 'A letter written', count: 2, sum: { heron: 4 } } }) })],
+  },
 ];
