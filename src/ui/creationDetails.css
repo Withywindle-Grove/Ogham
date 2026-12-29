@@ -103,6 +103,15 @@
   margin: 0;
 }
 
+/* A box to type in: its name stands as high as the other tiles' names, and its dice line leaves no gap under it. */
+.physical-row > .field > label {
+  display: flex;
+}
+
+.physical-row > .field > .auth__meta {
+  margin: 0;
+}
+
 .physical-row__caption {
   color: var(--muted);
   font-size: var(--text-14);

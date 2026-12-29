@@ -233,3 +233,8 @@
 .shop-count .section-heading {
   margin: 0;
 }
+
+/* The kits' buttons have one width, a price of three figures or "Pick". */
+.gear-kits .pick-row__pick {
+  min-inline-size: calc(3 * var(--tap));
+}

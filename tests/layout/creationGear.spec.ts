@@ -204,7 +204,7 @@ for (const { width, height, scheme } of VIEWS.filter((v) => v.width !== 820)) {
   });
 
   // Purpose: four kits stand in two columns on a tablet, a free one keeps "Pick", a price of three figures and a long
-  // name hold; what is given is Yours already in its fold, with no shop.
+  // name hold, and the four buttons have one width; what is given is Yours already in its fold, with no shop.
   test(`four kits, and Yours already, at ${width} (${scheme})`, async ({ page }) => {
     test.slow();
     await page.setViewportSize({ width, height });
@@ -215,6 +215,9 @@ for (const { width, height, scheme } of VIEWS.filter((v) => v.width !== 820)) {
     expect(await inFirstRow(kits)).toBe(wide ? 2 : 1);
     await expect(page.getByRole('checkbox', { name: "Pick Gleaner's bundle", exact: true })).toHaveText('Pick');
     await expect(page.getByRole('checkbox', { name: /^Pick Kit of the Night Ferry.*, 999 gp$/ })).toHaveText('999 gp');
+    const buttons = await kits.getByRole('checkbox').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().width)));
+    expect(buttons).toHaveLength(4);
+    expect(new Set(buttons).size).toBe(1);
     await page.getByText('Given to every character').click();
     await expect(page.getByRole('group', { name: 'Yours already' }).locator('.pick-row--given')).toHaveCount(2);
     await expect(page.getByRole('button', { name: 'Open The shop' })).toHaveCount(0);
@@ -285,6 +288,11 @@ for (const { width, height, scheme } of VIEWS.filter((v) => v.width !== 820 && v
     await tap(page, 'Back to Gear');
     await toDetails(page);
     await expect(page.getByLabel('Age', { exact: true })).toHaveValue('');
+    // The typed age's tile has 12 px over its name. Alone in its row (a phone) it has 12 px under its dice line too.
+    const typed = page.locator('.physical-row', { has: page.getByLabel('Age', { exact: true }) });
+    const [tile, name, dice] = [await box(typed), await box(typed.locator('label')), await box(typed.locator('p'))];
+    expect(name.y - tile.y).toBeLessThanOrEqual(14);
+    if (width === 375) expect(tile.y + tile.height - (dice.y + dice.height)).toBeLessThanOrEqual(14);
     await checked(page, `106-nd-age-in-words-${width}-${scheme}`);
   });
 }
