@@ -4,11 +4,7 @@
 // speed and charge, finding 1: a tip red only from these sections' pictures blocked every merge).
 
 /** Section id to its reason. */
-export const WAITING = {
-  'choice-row': 'new in #2322; #2326 draws the pictures of all the shared parts once',
-  'minus-plus': 'new in #2323; #2326 draws the pictures of all the shared parts once',
-  'text-parts': 'new in #2324; #2326 draws the pictures of all the shared parts once',
-};
+export const WAITING = {};
 
 /** The four views each gallery section is drawn in. */
 export const VIEWS = ['phone-light', 'phone-dark', 'tablet-light', 'tablet-dark'];
