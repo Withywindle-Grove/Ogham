@@ -1,6 +1,7 @@
 // Adjust scores and Who they are with the book's own words (#2500; std-40; the pictures Francis approved on 2026-12-29), in
 // a real browser on the creation world (?as=new&creation=full&bookwords=1). What it checks, in plain words:
-//   * Adjust scores: the book's rule is one rules tile across the page, 68 px high, 12 px over the scores;
+//   * Adjust scores: the book's rule is one rules tile across the page, 68 px high, 16 px over the scores; a point has
+//     the book's small arrow;
 //   * Who they are: the chapter's heading is the book's red, its opening line in ink; three alignments stand three across
 //     on a tablet, one under the other on a phone, 12 px apart, a name and Pick on each and no icon; under them a rules
 //     tile for each other rule, two across, one on a phone;
@@ -96,13 +97,33 @@ for (const view of VIEWS) {
     await expect(page.locator('.rules-tile svg')).toHaveCount(0);
     await expect(page.getByText('Your prime is')).toHaveCount(0);
     await expect(page.getByText('Grit stays as rolled in these rules, so it isn’t shown here')).toBeVisible();
+    // The line stands midway: 16 px from the rule's tile, and 16 from the scores.
+    const line = await box(page.getByText('Grit stays as rolled in these rules, so it isn’t shown here'));
+    expect(line.y - rule.y - rule.height).toBeCloseTo(16, 0);
+    expect(scores.y - line.y - line.height).toBeCloseTo(16, 0);
     await checked(page, `2500-adjust-${at}`);
 
     await rulesTiles(page).first().click();
     const open = page.getByRole('dialog', { name: 'Trade One Score for Another' });
     await expect(open.getByRole('listitem')).toHaveCount(3);
+    // The points have the book's small red arrow, not a round bullet.
+    const arrow = await open.getByRole('listitem').first().evaluate((el) => {
+      const before = getComputedStyle(el, '::before');
+      return { list: getComputedStyle(el).listStyleType, ink: before.backgroundColor, shape: before.clipPath, width: before.width };
+    });
+    expect(arrow).toEqual({ list: 'none', ink: await token(page, '--book-label'), shape: 'polygon(0px 0px, 100% 50%, 0px 100%)', width: '8px' });
     await expect(open.getByRole('button')).toHaveCount(1);
     await checked(page, `2500-adjust-rule-open-${at}`);
+  });
+
+  // Purpose: a class with no rule of its own has no line, and the scores stand 16 px under the rule's tile, as drawn.
+  test(`Adjust scores of a class with no kept score of its own at ${at}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await toAdjust(page, view, '&bookwords=1', 'Fen Cantor');
+    await expect(page.getByText('as rolled in these rules')).toHaveCount(0);
+    const [rule, scores] = [await box(rulesTiles(page).first()), await box(page.locator('.score-tiles').first())];
+    expect(scores.y - rule.y - rule.height).toBeCloseTo(16, 0);
+    await checked(page, `2500-adjust-no-line-${at}`);
   });
 
   // Purpose: the alignments as approved, one picked; the name opens the words, and Pick stands at the pop-up's foot.

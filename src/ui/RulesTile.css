@@ -8,9 +8,9 @@
   list-style: none;
 }
 
-/* Over the score tiles (#2500). */
+/* Over the score tiles, or the line on kept scores: 16 px with the step's own gap (#2500). */
 .creation-step__content > .rules-tiles:first-child {
-  margin-block-end: var(--space-4);
+  margin-block-end: var(--space-2);
 }
 
 /* As far from the tiles to pick over it as they are from each other. */

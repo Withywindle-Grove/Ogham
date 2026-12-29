@@ -8,3 +8,9 @@
   color: inherit;
   font-weight: var(--weight-bold);
 }
+
+/* The points are the book's small arrows (RuleText.css draws them). */
+.step-words ul.book-list {
+  padding-inline-start: var(--space-5);
+  list-style: none;
+}
