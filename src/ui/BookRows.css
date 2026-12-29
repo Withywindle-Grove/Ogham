@@ -331,12 +331,22 @@ ul.book-rows__list > li::before {
   text-transform: uppercase;
 }
 
+.book-rows__descriptor {
+  font-style: italic;
+}
+
+/* The book's stat line, with no box of its own (#2486; Francis, 2026-12-29): its labels and dice tell it (StatWords.css). */
 .book-rows__stat {
-  padding: var(--space-3) var(--space-4);
-  border: var(--line-hair) solid color-mix(in srgb, var(--muted) 30%, transparent);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
   color: var(--ink);
+}
+
+/* The size of a creature's name on the encounter card (97-G13). */
+.book-rows__stat-name {
+  font-size: var(--text-16);
 }
 
 .book-rows__stat--tap {

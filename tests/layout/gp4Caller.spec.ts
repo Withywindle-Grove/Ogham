@@ -54,11 +54,12 @@ for (const size of SIZES) {
         await expect(marching.getByText(/^\d+$/)).toHaveCount(0);
         await expect(marching.locator('.caller')).toHaveCount(0);
         await expect(page.getByText(/^\d+ here$/)).toHaveCount(0);
-        // The Caller tile at the row's left, a third of its width.
+        // The Caller tile at the row's left, half its width: a Dungeon's row is Caller and Encounter (#2357).
         const [c, r] = [await box(caller), await box(row)];
         expect((await box(marching)).y).toBeGreaterThanOrEqual(r.y + r.height - 0.5);
         expect(Math.abs(c.x - r.x)).toBeLessThan(1.5);
-        expect(c.width).toBeLessThan(r.width / 3 + 1);
+        expect(c.width).toBeLessThan(r.width / 2 + 1);
+        expect(c.width).toBeGreaterThan(r.width / 3 + 1);
         if (size.width >= 600) {
           await page.screenshot({ path: `test-results/layout-screens/93-23-march-cols-${size.name}-${scheme}.png`, fullPage: true });
         } else {

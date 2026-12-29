@@ -287,16 +287,36 @@ describe('your campaigns', () => {
 });
 
 describe("the GM's Campaign screen", () => {
+  // Purpose (#2374, Francis 2026-12-28): a campaign just made opens on Players with the invite form open; the same
+  // campaign opened later from Your campaigns opens on the Scene.
+  it('a campaign just made opens on the invite form; opened again, it opens on the Scene', async () => {
+    world.signInAs(world.addPerson('priya@lantern.example', 'Priya'));
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
+    await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
+    await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
+    expect(await screen.findByRole('heading', { name: 'Players and characters' })).toBeTruthy();
+    expect(screen.getByLabelText("Who's it for? (optional)")).toBeTruthy();
+    expect(screen.queryByText(/Approved characters join the marching order here/)).toBeNull();
+
+    await openMenuItem(user, 'Your campaigns');
+    await user.click(await screen.findByRole('button', { name: /The Lantern Road/ }));
+    expect(await screen.findByText(/Approved characters join the marching order here/)).toBeTruthy();
+    expect(screen.queryByLabelText("Who's it for? (optional)")).toBeNull();
+    // Nor does the form wait, open, on Players.
+    await gmPlayers(user);
+    expect(await screen.findByRole('button', { name: 'Invite a player' })).toBeTruthy();
+  });
+
   it('a GM invites a player right after creating the campaign, copies the link, and can deactivate it', async () => {
     world.signInAs(world.addPerson('priya@lantern.example', 'Priya'));
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
     await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
     await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
-    await gmPlayers(user);
 
-    // Leaving the Players tab closes an open invite form (M4b re-test, 2026-10-26).
-    await user.click(await screen.findByRole('button', { name: 'Invite a player' }));
+    // The form is open from the start (#2374). Leaving the Players tab closes it (M4b re-test, 2026-10-26).
+    expect(await screen.findByText("We don't email invites yet. Copy or share the link.")).toBeTruthy();
     await openTab(user, 'Rules');
     await openTab(user, /^Players/);
     expect(screen.queryByText("We don't email invites yet. Copy or share the link.")).toBeNull();
@@ -335,9 +355,8 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
     await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
     await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
-    await gmPlayers(user);
-    await user.click(await screen.findByRole('button', { name: 'Invite a player' }));
-    await user.click(screen.getByRole('button', { name: 'Make invite link' }));
+    // The invite form is open from the start (#2374).
+    await user.click(await screen.findByRole('button', { name: 'Make invite link' }));
     const code = (await screen.findByText(/\/join\/[A-Z2-9]{8}$/)).textContent!.slice(-8);
     const stored = () => world.tables.invites.find((invite) => invite.code === code)!.status;
 
@@ -1105,14 +1124,14 @@ describe('invites', () => {
     await user.click(screen.getByRole('checkbox', { name: "Pick Fen walker's kit" }));
     const rolls = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
     expect(rolls.getByText('Roll 1 of 2')).toBeTruthy();
-    await user.click(rolls.getByRole('radio', { name: /^4 to 6 Quilted coat/ }));
+    await user.click(rolls.getByRole('radio', { name: /^4–6 Quilted coat/ }));
     await user.click(rolls.getByRole('button', { name: 'Next' }));
     expect(rolls.getByText('Roll 2 of 2')).toBeTruthy();
-    await user.click(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }));
-    await user.click(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }));
+    await user.click(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }));
+    await user.click(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }));
     // Rolled twice: ✓✓ on the row, no count in words (R3-8, retest 4 T3; phone test 2026-11-09).
-    expect(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }).textContent).toBe('1 to 4 Hooked staff✓✓');
-    expect(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }).getAttribute('aria-checked')).toBe('true');
+    expect(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }).textContent).toBe('1–4 Hooked staff✓✓');
+    expect(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }).getAttribute('aria-checked')).toBe('true');
     const reed = world.tables.actors.find((a) => a.name === 'Reed')!;
     expect(world.tables.inventory_lines.filter((l) => l.actor_id === reed.id)).toEqual([]);
     // Done on the last step takes the kit.
@@ -1132,7 +1151,7 @@ describe('invites', () => {
     const kitEntry = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
     await user.click(kitEntry.getByRole('button', { name: 'Change Armour' }));
     const again = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
-    await user.click(again.getByRole('radio', { name: /^1 to 3 nothing/ }));
+    await user.click(again.getByRole('radio', { name: /^1–3 nothing/ }));
     await user.click(again.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.actor_id === reed.id).map((l) => l.name)).toEqual(['Reed lamp', 'Hooked staff', 'Hooked staff']));
   });

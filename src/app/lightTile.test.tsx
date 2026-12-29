@@ -1,26 +1,22 @@
 // @vitest-environment jsdom
-// The GM's Light tile (GP5 #1389; pp93-1, gpp-12; frames 93-21 to 93-21pb; a raised tile since #1669, 97-G2), seam 1: the
-// tile and its pop-up as the Scene page draws them, from what the time strip offers. Invented names only. What it checks, in plain words:
-//   * lit, the tile's spoken name counts the lights and its pop-up "Lights in the party" lists each light with its
-//     carrier and its turns left, "Last turn" with the warning sign on its last;
-//   * with no light it reads "No light in the party", lists the lights put out or burnt out, and says what it means;
-//   * a split party: the tile reads the page's group only;
-//   * the waiting tag while the move's read is out (gpp-12), and the light types' rule under the rows;
-//   * no offer (no expedition, a players' screen): no tile;
-//   * the GM's Scene offers it: the strip's own read of the party's lights reaches the tile, and after Next turn the
-//     waiting tag stands on it until the read lands.
+// The light on the GM's Scene without a Light tile (#2357; Francis, 29 Dec 2026: the marching order shows the light). The
+// strip (SceneTime) says which groups are in darkness and whose lights wait for a move's read; the marching order says
+// both. Invented names only. What it checks, in plain words:
+//   * no Light tile stands, lit or dark;
+//   * a lit light is on its carrier's circle, with its turns left; in darkness every circle's label says "no light";
+//   * after Next turn the "waiting" tag stands on the marching order until the move's read lands, and only while a light is lit.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { encodeEventTag } from '../core/eventTags.ts';
-import type { LightGroup } from '../modules/expedition/sceneTop.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { RaisedTiles } from '../ui/RaisedTile.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { LightTile } from './LightTile.tsx';
-import { SceneLightOffer, SceneLightProvider, type SceneLight } from './sceneLight.tsx';
+import { GmNoticesProvider } from './gmNotices.tsx';
+import { GmScenePageProvider } from './gmScenePageNow.tsx';
+import { PartyGroups } from './PartyGroups.tsx';
+import { SceneMoveProvider } from './sceneMove.tsx';
 import { SceneTime } from './SceneTime.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -28,123 +24,19 @@ vi.mock('./services.ts', async () => {
   return { db: null, missingSettings: [], registry: createAppRegistry() };
 });
 
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-});
-
-const LIT: LightGroup = {
-  group: 1,
-  name: 'Group 1',
-  dark: false,
-  lights: [
-    { name: 'Wren’s reed lamp', light: 'Reed lamp', carrier: 'Wren of the Lantern Wardens', stepsLeft: 22, fraction: 22 / 30, typeId: 'reed-lamp' },
-    { name: 'Moss’s rushlight', light: 'Rushlight', carrier: 'Moss', stepsLeft: 1, fraction: 1 / 5, typeId: 'rushlight' },
-  ],
-  unlit: [{ light: 'Rushlight', carrier: 'Ash', why: 'burnt' }],
-};
-const DARK: LightGroup = {
-  group: 2,
-  name: 'Group 2',
-  dark: true,
-  lights: [],
-  unlit: [
-    { light: 'Reed lamp', carrier: 'Bram', why: 'out' },
-    { light: 'Rushlight', carrier: 'Fen', why: 'burnt' },
-  ],
-};
-
-function offered(light: Partial<SceneLight> | null, group = 1) {
-  const offer: SceneLight | null = light && { groups: [LIT, DARK], stepWord: 'turn', waiting: false, rules: [], links: null, ...light };
-  render(
-    <SceneLightProvider>
-      <SceneLightOffer light={offer} />
-      <RaisedTiles label="The party now">
-        <LightTile group={group} />
-      </RaisedTiles>
-    </SceneLightProvider>,
-  );
-  return userEvent.setup();
-}
-
-describe("the GM's Light tile on the place page (GP5 #1389; seam 1)", () => {
-  // Purpose (93-21, 93-21p; stories 33, 34, 36, 37, 41; 97-G2): lit, the tile's word is "Light", its spoken name counts the
-  // lit lights, and a tap opens "Lights in the party": each light, its carrier and turns left, "Last turn" with the warning sign on its last.
-  it('lit: says the count, and lists each light with its carrier and time', async () => {
-    const user = offered({});
-    const tile = screen.getByRole('button', { name: 'Light: the party has 2 lit lights. Show them' });
-    expect(tile.textContent).toBe('Light');
-    expect(tile.closest('.light-tile')?.className).toContain('light-tile--lit');
-    await user.click(tile);
-    const popUp = within(await screen.findByRole('dialog', { name: 'Lights in the party' }));
-    const rows = popUp.getAllByRole('listitem').map((r) => r.textContent);
-    expect(rows).toEqual(['Reed lampWren of the Lantern Wardens, 22 turns left', 'RushlightMoss,  Last turn', 'RushlightAsh, burnt out']);
-    // The last turn in the warning colour, after the warning sign (06 rule 12: never a plain ▲).
-    const last = popUp.getByText('Last turn');
-    expect(last.className).toBe('light-tile__last');
-    expect(last.querySelector('svg.warning-sign')).not.toBeNull();
-    expect(popUp.queryByText('No light.')).toBeNull();
-  });
-
-  // Purpose (93-21b, 93-21pb; stories 35, 38, 39; gpp-12): with no light the tile is dark, says so, and its pop-up
-  // "No light in the party" lists the lights put out or burnt out, then what the dark means (the old Light pop-up's words).
-  it('no light: says so, lists why, and what the dark means', async () => {
-    const user = offered({}, 2);
-    const tile = screen.getByRole('button', { name: 'Light: no light in the party. Show why' });
-    expect(tile.closest('.light-tile')?.className).toContain('light-tile--dark');
-    await user.click(tile);
-    const popUp = within(await screen.findByRole('dialog', { name: 'No light in the party' }));
-    expect(popUp.getAllByRole('listitem').map((r) => r.textContent)).toEqual(['Reed lampBram, out', 'RushlightFen, burnt out']);
-    expect(popUp.getByText(/Nobody in the group has a light lit/)).toBeTruthy();
-  });
-
-  // Purpose (gpp-18): in daylight with nothing lit (not dark by the Scene's rule) the tile takes the quiet look, not the
-  // dark one, still says no light, and its pop-up lists the lights out with no darkness words.
-  it('daylight, nothing lit: the quiet look, no darkness words', async () => {
-    const user = offered({ groups: [{ ...DARK, group: 3, name: 'Group 3', dark: false }] }, 3);
-    const tile = screen.getByRole('button', { name: 'Light: no light in the party. Show why' });
-    expect(tile.closest('.light-tile')?.className).toContain('light-tile--quiet');
-    expect(tile.closest('.light-tile')?.className).not.toContain('light-tile--dark');
-    await user.click(tile);
-    const popUp = within(await screen.findByRole('dialog', { name: 'No light in the party' }));
-    expect(popUp.getAllByRole('listitem').map((r) => r.textContent)).toEqual(['Reed lampBram, out', 'RushlightFen, burnt out']);
-    expect(popUp.queryByText('No light.')).toBeNull();
-  });
-
-  // Purpose (story 40): a split party, the tile shows only the page's group; the other group's light never lights it.
-  it('a split party: each page reads its own group', async () => {
-    offered({ groups: [DARK, LIT] }, 2);
-    expect(screen.getByRole('button', { name: 'Light: no light in the party. Show why' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /lit light/ })).toBeNull();
-  });
-
-  // Purpose (gpp-12): the waiting tag stands on the tile while the move's read is out; the light types' rule follows the rows.
-  it('the waiting tag, and the rule under the rows', async () => {
-    const user = offered({ waiting: true, rules: [{ label: 'The rule.', text: 'A reed lamp drinks one jar of fen oil.', home: null }] });
-    expect(document.querySelector('.light-tile .sync-tag--waiting')?.textContent).toBe('waiting');
-    await user.click(screen.getByRole('button', { name: /^Light: / }));
-    const popUp = within(await screen.findByRole('dialog', { name: 'Lights in the party' }));
-    expect(popUp.getByText('The rule.')).toBeTruthy();
-    expect(popUp.getByText(/A reed lamp drinks one jar of fen oil\./)).toBeTruthy();
-  });
-
-  // Purpose: no light offered (no expedition, a town's mode, a players' screen): no tile, and the grid takes no room.
-  it('nothing offered: no tile', () => {
-    offered(null);
-    expect(screen.queryByRole('button', { name: /^Light/ })).toBeNull();
-    expect(screen.getByRole('group', { name: 'The party now' }).childElementCount).toBe(0);
-  });
-});
-
-describe("the GM's Scene offers its light to the tile (GP5 #1389; gpp-12)", () => {
+describe("the light on the GM's Scene (#2357)", () => {
   let world: FakeWorld;
   beforeEach(() => {
     world = createFakeDb();
     forgetCampaignSetting();
   });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
-  /** A GM, two characters in a turn mode (a dark mode), a session and an expedition; Wren's reed lamp lit, Ash's rushlight burnt out. */
-  async function table() {
+  /** The GM's Scene of two characters in a turn mode (a dark mode), a session and an expedition; `lit`: Wren's reed lamp burns, Ash's rushlight burnt out. */
+  async function scene(lit: boolean) {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -166,35 +58,30 @@ describe("the GM's Scene offers its light to the tile (GP5 #1389; gpp-12)", () =
     if (session.error) throw new Error(session.error.message);
     const started = await world.db.rpc('start_expedition', { campaign, mode_id: 'creep' }).setHeader('x-grimoire-command', encodeEventTag({ type: 'expedition.start', level: 'simple', requestId: crypto.randomUUID() }));
     if (started.error) throw new Error(started.error.message);
-    world.tables.character_lights.push({ id: 'light-wren', campaign_id: campaign, actor_id: wren, name: 'Reed lamp', type_id: 'reed-lamp', lit_at: 0, burn_seconds: 30 * 3000, full_seconds: 30 * 3000, warn_seconds: 600, version: 1 });
+    if (lit) world.tables.character_lights.push({ id: 'light-wren', campaign_id: campaign, actor_id: wren, name: 'Reed lamp', type_id: 'reed-lamp', lit_at: 0, burn_seconds: 30 * 3000, full_seconds: 30 * 3000, warn_seconds: 600, version: 1 });
     world.tables.character_lights.push({ id: 'light-ash', campaign_id: campaign, actor_id: ash, name: 'Rushlight', type_id: 'rushlight', lit_at: null, burn_seconds: null, out_at: 0, version: 1 });
-    return { campaign, user: { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser };
-  }
-
-  // Purpose: the strip's own read of the party's lights reaches the tile: lit by Wren's reed lamp, Ash's burnt-out rushlight
-  // listed after it; after Next turn the waiting tag stands on the tile until the move's read lands.
-  it('lit from the Scene, with the waiting tag after Next turn', async () => {
-    const t = await table();
+    const user = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;
+    const open = { id: campaign, name: 'The Ash Barrows', role: 'gm' as const, line: null };
     render(
       <ToastHost>
-        <SceneLightProvider>
-          <SceneTime db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
-          <RaisedTiles>
-            <LightTile group={1} />
-          </RaisedTiles>
-        </SceneLightProvider>
+        <GmNoticesProvider>
+          <SceneMoveProvider>
+            <GmScenePageProvider>
+              <PartyGroups db={world.db} user={user} campaign={open} lead={<SceneTime db={world.db} user={user} campaign={open} />} />
+            </GmScenePageProvider>
+          </SceneMoveProvider>
+        </GmNoticesProvider>
       </ToastHost>,
     );
-    const user = userEvent.setup();
-    await screen.findByRole('heading', { name: /^Creeping, turn 1/ });
-    const tile = await screen.findByRole('button', { name: 'Light: the party has 1 lit light. Show them' });
-    await act(async () => new Promise((done) => setTimeout(done, 500)));
-    expect(document.querySelector('.light-tile .sync-tag--waiting')).toBeNull();
-    await user.click(tile);
-    const popUp = within(await screen.findByRole('dialog', { name: 'Lights in the party' }));
-    expect(popUp.getAllByRole('listitem').map((r) => r.textContent)).toEqual([expect.stringMatching(/^Reed lampWren, \d+ turns left$/), 'RushlightAsh, burnt out']);
-    await user.click(popUp.getByRole('button', { name: 'Close' }));
-    // Hold the move's answer: the tag waits on it (DC4).
+    await screen.findByRole('group', { name: 'The party now' });
+    return userEvent.setup();
+  }
+
+  const marching = () => within(document.querySelector<HTMLElement>('section.marching')!);
+  const waitingTag = () => document.querySelector('section.marching .sync-tag--waiting');
+  const lightTile = () => screen.queryByRole('button', { name: /^Light/ });
+  /** Next turn with the database's answer held back, a second and more later; the return lets the answer through. */
+  async function nextTurnHeld(user: ReturnType<typeof userEvent.setup>) {
     const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<unknown>;
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -204,11 +91,35 @@ describe("the GM's Scene offers its light to the tile (GP5 #1389; gpp-12)", () =
       const then = call.then.bind(call);
       return Object.assign(call, { then: (done?: (v: unknown) => unknown, fail?: (e: unknown) => unknown) => held.then(() => then(done, fail)) });
     }) as never);
-    await user.click(within(screen.getByRole('region', { name: 'Time' })).getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: /^Creeping, turn 2/ });
-    await act(async () => new Promise((done) => setTimeout(done, 1200)));
-    expect(document.querySelector('.light-tile .sync-tag--waiting')?.textContent).toBe('waiting');
+    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    await waitFor(() => expect(world.db.rpc).toHaveBeenCalledWith('advance_clock', expect.anything()));
+    await act(async () => new Promise((done) => setTimeout(done, 1300)));
+    return release;
+  }
+
+  // Purpose (#2357): with a lamp lit no Light tile stands; its carrier's circle says the lamp and its time left, and the
+  // others are not said to be without light. After Next turn the waiting tag stands on the marching order until the read lands.
+  it('lit: on the carrier’s circle, with the waiting tag after Next turn', async () => {
+    const user = await scene(true);
+    expect(await marching().findByRole('button', { name: /^Wren, Reed lamp lit, \d+ \w+ left/ })).toBeTruthy();
+    expect(marching().getByRole('button', { name: /^Ash/ }).getAttribute('aria-label')).not.toContain('no light');
+    expect(lightTile()).toBeNull();
+    expect(waitingTag()).toBeNull();
+    const release = await nextTurnHeld(user);
+    expect(waitingTag()?.textContent).toBe('waiting');
     release();
-    await waitFor(() => expect(document.querySelector('.light-tile .sync-tag--waiting')).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(waitingTag()).toBeNull(), { timeout: 3000 });
+  });
+
+  // Purpose (#2357): in darkness no Light tile stands and each circle's label says "no light", for the GM as for a player;
+  // with nothing lit no light waits, so Next turn brings no tag.
+  it('dark: every circle says no light, and nothing waits', async () => {
+    const user = await scene(false);
+    expect(await marching().findByRole('button', { name: /^Wren, no light/ })).toBeTruthy();
+    expect(marching().getByRole('button', { name: /^Ash, no light/ })).toBeTruthy();
+    expect(lightTile()).toBeNull();
+    const release = await nextTurnHeld(user);
+    expect(waitingTag()).toBeNull();
+    release();
   });
 });

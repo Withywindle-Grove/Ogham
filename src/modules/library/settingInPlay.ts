@@ -167,6 +167,13 @@ export function withRulesSetsInForce<T extends CampaignEntry>(packs: CampaignPac
 }
 
 /**
+ * Every pack's own rules sets, reference panels and tables as the campaign plays them, one an option switches off marked
+ * and kept: what a link to a rule is looked up and drawn from (#2373). Asked, as above, of the few kinds that decide it.
+ */
+export const rulePanelsInPlay = (packs: CampaignPack[], entries: readonly CampaignEntry[]): ResolvedEntry[] =>
+  settingInPlay(packs, entries.filter((e) => !e.removed && (e.kind === 'gmReferencePanel' || e.kind === 'table' || SAYS_IF_IN_FORCE.has(e.kind))), null).ownEntries;
+
+/**
  * The setting in play: a campaign's setting rules from its packs and entries (the calendars already added) and its
  * settings, all held in memory (the app's loadCampaignSetting hands them in), so every screen, test and the options
  * audit against the real packs read a stack the same way. With the setting, the settled choices, the attached packs

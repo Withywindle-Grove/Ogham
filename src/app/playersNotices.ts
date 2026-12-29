@@ -1,11 +1,11 @@
 // The players' notices on the new Scene (scene-build SB14, "Notifications"; #1689; page 97, 97-P1, 97-P23, 97-Q4,
 // approved 2026-12-21): what can wait for the player, a hook, a rumour, a level, a vote's result. Each is a tile
-// above the place's card until it is put away, for this player on all their devices (`notice.putAway`, M7, #1658); then a row of the
-// Notifications menu, which counts it. The hook is usePlayersNotices.tsx;
-// PlayersNotices.tsx draws them.
+// above the place's card, and a row of the Notifications menu on the Player and Pack tabs, until its
+// details there are closed or it is put away, for this player on all their devices (`notice.putAway`, M7, #1658); then it is gone (#2372). The hook is
+// usePlayersNotices.tsx; PlayersNotices.tsx draws them.
 //
-// A hook or a rumour given "Got it" before the marks came (`calls_seen`) counts as put away too. A hook the player
-// archived, or the GM ended, has left both: it is in the Quest sheet's fold (#1691; playersQuest.ts).
+// A hook or a rumour given "Got it" before the marks came (`calls_seen`) counts as put away too. A hook or a rumour put
+// away stays in the Quest sheet; one the player archived, or the GM ended, is in its fold (#1691; playersQuest.ts).
 import { createContext, type ReactNode } from 'react';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import { noticeKey, type NoticeRef, type PlayerMarks, type SendPlace } from '../modules/expedition/playerMarks.ts';
@@ -42,11 +42,14 @@ export interface VoteTold {
 }
 
 export interface PlayersNoticesView {
-  /** The tiles, in the order drawn: what a trap did, the newest first, a vote's result, then the newest hook or rumour first, the level last. */
+  /** What still waits, in the order drawn: what a trap did, the newest first, a vote's result, then the newest hook or rumour first, the level last. */
   open: readonly PlayersNotice[];
-  /** Put away: the menu's rows, in the same order. */
-  closed: readonly PlayersNotice[];
+  /** The player's marks were read at least once; until then `open` is empty, and says nothing of what was put away. */
+  marksRead: boolean;
+  /** Puts it away, with a toast and its Undo; in the GM's view of a player it says whose it is to put away. */
   putAway: (notice: PlayersNotice) => void;
+  /** Its details, opened from the menu, were closed: puts it away as above; in the GM's view of a player it does nothing. */
+  read: (notice: PlayersNotice) => void;
   /** The Quest tile's sheet (#1691). */
   quest: QuestView;
   /** The pop-up of a blocked tap (the GM's view of a player's Scene); drawn once by the screen. */
@@ -87,7 +90,7 @@ export const archiveKey = (sendId: string): string => `archived|${sendId}`;
 export const isArchived = (sendId: string, marks: PlayerMarks | null, tapped: ReadonlyMap<string, boolean>): boolean => tapped.get(archiveKey(sendId)) ?? marks?.archived.has(sendId) ?? false;
 
 /**
- * The player's notices, open and put away, each list the traps' alerts, the vote's result, the newest hook or rumour, the level last. `marks`:
+ * The player's notices that still wait: the traps' alerts, the vote's result, the newest hook or rumour, the level last. `marks`:
  * read, always: without them an old notice can't be told from an open one, so nothing is drawn (usePlayersNotices.tsx).
  * `tapped`: this device's own taps not yet read back, by notice, over the marks.
  */
@@ -116,7 +119,7 @@ export function noticesOf({
   level: LevelTile | null;
   units: TimeUnits;
   tapped: ReadonlyMap<string, boolean>;
-}): { open: PlayersNotice[]; closed: PlayersNotice[] } {
+}): PlayersNotice[] {
   const told = theirs(calls, playerId)
     .filter((s) => !isArchived(s.id, marks, tapped) && !sent?.ended.has(s.id))
     .sort(newestFirst)
@@ -140,7 +143,7 @@ export function noticesOf({
     const key = noticeKey(ref);
     return tapped.get(key) ?? (marks.putAway.has(key) || (ref.kind !== 'level' && calls?.seen.has(ref.about)) || false);
   };
-  return { open: all.filter((n) => !isAway(n)), closed: all.filter(isAway) };
+  return all.filter((n) => !isAway(n));
 }
 
 /** The sends that are this player's: the GM reads every one, so in his view another player's are left out here. */

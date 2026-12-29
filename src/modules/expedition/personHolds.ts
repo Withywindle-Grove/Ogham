@@ -217,7 +217,7 @@ export const worthWords = (worth: Readonly<Record<string, number>> | null | unde
 
 /** A lump's worth on its row, for what she still has of it (`leftWorth`); null when it names no coin or isn't known. */
 export function heldWorthWords(thing: HeldThing, denominations: readonly Denomination[]): string | null {
-  return worthWords(leftWorth({ worth: thing.worth ?? null, valuedAs: thing.valuedAs ?? 'lot', qty: thing.qty, pieces: thing.pieces }, thing.remaining ?? heldPieces(thing)), denominations);
+  return worthWords(leftWorth({ worth: thing.worth ?? null, valuedAs: thing.valuedAs ?? 'lot', qty: thing.qty, pieces: thing.pieces }, thing.remaining ?? heldPieces(thing), denominations), denominations);
 }
 
 /** Coin or a lump as a row of her sheet: a thing by its words, no library entry; coin is one thing. */

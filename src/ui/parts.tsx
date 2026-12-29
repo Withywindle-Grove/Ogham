@@ -333,8 +333,9 @@ export function TickConfirm({
 
 /**
  * **Spark** (MG-4 #1034; pt-25; page 85, frames 85-A1 and 85-F1b, approved 2026-12-10): the blue crystal before a magic
- * item's name, on its row and its sheet, where `markerOf` says its viewer knows it is magic. Hidden from a screen
- * reader: the row's line says "Magic" in words.
+ * item's name, on its row and its sheet, where `markerOf` says its viewer knows it is magic; and before the name of a
+ * light that a spell lit, in the Player tab's light tile (#2371). Hidden from a screen reader: the row's line says
+ * "Magic" in words, and the light has its spell's name.
  */
 export function Spark() {
   return (

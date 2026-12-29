@@ -382,6 +382,55 @@ describe('First spells: the roll, with the table readable (cr-13; mockup creatio
   });
 });
 
+// #2379 (Francis, 2026-12-28): a class's roll and its power of a later level, on the same powers, beside a kindred's roll.
+describe('First spells: a later level’s power on the class’s own table', () => {
+  const entry = (e: Record<string, unknown>) => ({ packEntryId: String(e.id), name: String(e.name), data: e });
+  const caller = entry({ id: 'marsh-caller', name: 'Marsh caller', spellcasting: { listId: 'witch-list', known: { listLevel: 1, byLevel: [{ level: 2, count: 1 }] }, firstSpells: { rollTable: 'first-whispers' } } });
+  const folk = entry({ id: 'reed-folk', name: 'Reed folk', firstSpells: { rollTable: 'first-whispers' } });
+  const plan = firstSpellsPlan(caller, 2, { spells: pack.spells!.map(entry), lists: pack.spellLists!.map(entry), tables: pack.tables!.map(entry), choices: {} }, folk)!;
+
+  function Step({ onSave }: { onSave: (book: string[]) => Promise<boolean> }) {
+    const [picks, setPicks] = useState<FirstSpellsPicks>(NO_PICKS);
+    return (
+      <ToastHost>
+        <FirstSpellsStep plan={plan} picks={picks} onPicks={setPicks} title="Magic" counter={{ at: 7, of: 9 }} why="Why" help={null} level={2} onBack={() => undefined} onSave={onSave} />
+      </ToastHost>
+    );
+  }
+
+  // Purpose: the three choices are three tables in one style, each heading says whose it is and the later one its level;
+  // no Pick row and no search; a repeat is refused; Next goes on once each is tapped.
+  it('draws each choice as the table, refuses a repeat, and goes on with all three', async () => {
+    const saved: string[][] = [];
+    const user = userEvent.setup();
+    render(
+      <Step
+        onSave={async (book) => {
+          saved.push(book);
+          return true;
+        }}
+      />,
+    );
+    expect(document.querySelectorAll('.book-tap-table')).toHaveLength(3);
+    expect(screen.queryByRole('checkbox', { name: /^Pick / })).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    const rolled = (name: RegExp) => group(name).getByRole('radio', { name: /^3 Damp wick/ });
+    const later = group(/^From your class, reed witch spells: 1 more by level 2/);
+    await user.click(rolled(/^From your class$/));
+    await user.click(later.getByRole('radio', { name: /^3 Damp wick/ }));
+    expect(await tipSays('Already yours: roll again.')).toBeTruthy();
+    await closeTip(user);
+    // The latest tap wins, as on the first roll.
+    await user.click(later.getByRole('radio', { name: /^4 Glimmer/ }));
+    await user.click(later.getByRole('radio', { name: /^2 Mire grip/ }));
+    expect(hint()).toBe('Roll d4 at the table, then tap what it shows');
+    await user.click(group(/^From your kindred$/).getByRole('radio', { name: /^1 Reed whisper/ }));
+    expect(hint()).toBe('All picked: 3 yours');
+    await next(user);
+    expect(saved).toEqual([['damp-wick', 'reed-whisper', 'mire-grip']]);
+  });
+});
+
 // of-2's safety net (si-1): the cantrips' level has no spells in the campaign's packs.
 describe('First spells: an empty list level (of-2)', () => {
   const entry = (e: Record<string, unknown>) => ({ packEntryId: String(e.id), name: String(e.name), data: e });
