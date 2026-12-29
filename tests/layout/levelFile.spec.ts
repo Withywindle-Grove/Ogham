@@ -9,7 +9,22 @@
 // Each drawn state is saved to test-results/layout-screens/ for the pull request's pictures beside 82-7.
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
+import type { Locator } from '@playwright/test';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+
+/** Whether ⓘ stands right after the words (std-21): its drawn sign starts within 24 px of where their text ends, on their line. */
+async function gapAfter(words: Locator, info: Locator) {
+  const ends = (at: Locator) =>
+    at.evaluate((el) => {
+      const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const box = range.getBoundingClientRect();
+      return { left: box.left, right: box.right, middle: box.top + box.height / 2 };
+    });
+  const [said, sign] = [await ends(words), await ends(info)];
+  return { beside: sign.left >= said.right && sign.left - said.right <= 24, onLine: Math.abs(sign.middle - said.middle) <= 4 };
+}
 
 for (const size of [
   { name: 'phone', width: 375, height: 812 },
@@ -20,7 +35,7 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       // Purpose (82-7, redrawn 17 Dec): the tile offers "Add the map file" across the tile as a 44 px target, with ⓘ a
-      // 44 px target at the right; a long file name behind ⓘ wraps inside its pop-up, and nothing scrolls sideways.
+      // 44 px target right after the title's words (std-21); a long file name behind ⓘ wraps inside its pop-up, and nothing scrolls sideways.
       test('the tile: ⓘ and Add the map file across it', async ({ page }) => {
         await page.goto('/layout.html?mapParts=levelFile');
         await expect(page.getByText('This level’s map file')).toBeVisible();
@@ -31,6 +46,7 @@ for (const size of [
         expect(addBox.width).toBeGreaterThan(tileBox.width * 0.8);
         const info = page.getByRole('button', { name: 'About this level’s map file' });
         expect((await info.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(await gapAfter(page.getByText('This level’s map file', { exact: true }), info)).toEqual({ beside: true, onLine: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.locator('.level-file').screenshot({ path: `test-results/layout-screens/level-file-tile-${size.width}-${scheme}.png` });
@@ -58,7 +74,7 @@ for (const size of [
       });
 
       // Purpose (#2429, approved 28 Dec 2026): with no size from the pack the pop-up asks "Feet in one square" in an empty
-      // box; ⓘ stands on the ✕'s row; the words stand beside the pill on a tablet and over it on a phone, and what stops
+      // box; ⓘ stands right after the title's words (std-21), clear of the ✕; the words stand beside the pill on a tablet and over it on a phone, and what stops
       // "Use this map" is said in a pop-up. The same row stands on the tile of a level that keeps its map, with its size.
       test('the feet in one square, asked for and on the tile', async ({ page }) => {
         await page.goto('/layout.html?mapParts=levelFileNoSize');
@@ -67,8 +83,9 @@ for (const size of [
         await expect(box).toHaveValue('');
         const boxOf = async (at: ReturnType<typeof dialog.getByRole>) => (await at.boundingBox())!;
         const [info, close] = [await boxOf(dialog.getByRole('button', { name: 'About what happens next' })), await boxOf(dialog.getByRole('button', { name: 'Close' }))];
-        expect(Math.abs(info.y + info.height / 2 - (close.y + close.height / 2))).toBeLessThanOrEqual(2);
-        expect(info.x + info.width).toBeLessThanOrEqual(close.x);
+        expect(await gapAfter(dialog.getByText('What the file holds', { exact: true }), dialog.getByRole('button', { name: 'About what happens next' }))).toEqual({ beside: true, onLine: true });
+        expect(info.x + info.width <= close.x || info.y >= close.y + close.height).toBe(true);
+        expect(Math.min(info.width, info.height)).toBeGreaterThanOrEqual(44);
         const [words, pill] = [await boxOf(dialog.locator('.square-feet__words')), await boxOf(dialog.locator('.typed-stepper'))];
         if (size.name === 'phone') expect(words.y + words.height).toBeLessThanOrEqual(pill.y);
         else expect(words.x + words.width).toBeLessThan(pill.x);

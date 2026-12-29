@@ -503,8 +503,8 @@ export function MapWanted({
 
 /**
  * A level's map file (dungeon-maps DM1, P-10; frame 82-7, approved 2026-12-10, redrawn 17 Dec): where the level's map
- * stands while the pack names a VTT file the level hasn't kept a grid from. A tile: "This level's map file", ⓘ at the
- * right with the pack's file named behind it, and "Add the map file" across the tile, the easel at its left; while the
+ * stands while the pack names a VTT file the level hasn't kept a grid from. A tile: "This level's map file", ⓘ right after
+ * the words (std-21) with the pack's file named behind it, and "Add the map file" across the tile, the easel at its left; while the
  * file is read and sent, one line in the button's place (finding 7 of the PR 972 review). `feet`: the row "Feet in one
  * square" (`SquareFeet`), on a level that keeps a map whose pack gives no size (#2429).
  */
@@ -548,7 +548,7 @@ export function SquareFeet({ value, onChange, onStep, onLeave }: { value: string
 
 /**
  * What a picked map file holds (frame 82-7, redrawn 17 Dec), before it is kept: over the title, the file's name. A file
- * with a grid: "What the file holds", ⓘ beside the ✕ with the note behind it, its lines, `SquareFeet` with an empty box
+ * with a grid: "What the file holds", ⓘ right after the title's words (std-21) with the note behind it, its lines, `SquareFeet` with an empty box
  * where the pack gives no size (`asksFeet`, #2429: "Use this map" without a number says why), then the foot:
  * "Pick another file" (refresh) and "Use this map" (the accent, a tick), with ✕. A picture with no grid: "This file has
  * no grid", its line behind an ⓘ (#1133 C-58), then "Pick another file" and "Use it as a picture" (the easel), no ✕ (as 82-7 draws it; Escape
@@ -605,7 +605,7 @@ export function LevelFileFound({
     blocked.explain(title, why, button);
   };
   return (
-    <Dialog label="What the file holds" over={fileName} onClose={onClose} headAction={<InfoButton label="what happens next" onOpen={() => setInfo(true)} />}>
+    <Dialog label="What the file holds" over={fileName} onClose={onClose} titleMark={<InfoButton label="what happens next" onOpen={() => setInfo(true)} />}>
       <ul className="level-file__found">
         {found.lines.map((line) => (
           <li key={line}>{line}</li>
