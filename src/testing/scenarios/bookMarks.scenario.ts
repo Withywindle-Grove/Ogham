@@ -10,7 +10,7 @@ import { atTheLoft, everything, type Loft } from './magicLoft.ts';
 import type { Row } from './sceneBuilder.ts';
 import { leaksIn, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000110_text_2367_marks_for_players.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/text-2367-marks-for-players.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000320_text_2367_marks_for_players.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/text-2367-marks-for-players.test.ts' });
 
 const SECRET = 'marsh-hag-in-disguise';
 const FACE = 'A bent stick';

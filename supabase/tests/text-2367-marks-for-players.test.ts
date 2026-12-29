@@ -1,5 +1,5 @@
 // What a player's device gets keeps the book's marks and no link (#2367; hard rule 5): the functions of
-// 20270102000110_text_2367_marks_for_players.sql, asked directly with the case table the stand-in shares
+// 20270102000320_text_2367_marks_for_players.sql, asked directly with the case table the stand-in shares
 // (src/testing/textMarkCases.ts). What a player reads through the app is bookMarks.scenario.ts
 // (src/testing/scenarios, run on this database by scenarios.test.ts). A local stack or the TEST project; it writes nothing.
 //   Purpose:
