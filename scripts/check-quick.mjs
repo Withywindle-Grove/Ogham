@@ -13,7 +13,8 @@
 // line, so a builder reading the tail sees it (retro of loop 7b, change 1). After the type check, the migration stamp
 // order (scripts/migration-stamp-order.mjs; retro of the magic loop, change 4) and the migration writes to realtime
 // tables (scripts/migration-realtime-writes.mjs; retro of the player-pack loop, finding 1) and one-argument btrim in
-// new migrations (scripts/migration-btrim.mjs; retro of the keep pack gaps loop, finding 1a); a new table, column or
+// new migrations (scripts/migration-btrim.mjs; retro of the keep pack gaps loop, finding 1a) and private.place_chain in
+// them (scripts/migration-place-chain.mjs, #2235); a new table, column or
 // function with no change to the hidden-values canary (scripts/migration-canary.mjs, #2230); the frame marks on changed
 // mockup pages (scripts/frame-marks.mjs; retro of the look of the app loop, finding 2); the frame ids that the lines
 // a change adds to a spec name, each marked on its page (scripts/frame-ids.mjs; retro of Magic 9a, finding 1b); each frame
@@ -25,7 +26,7 @@
 // origin/main a ticket branch carried every other ticket's files too, and took 15 minutes (retro of the player-pack
 // loop, finding 6). The paths go to each command in parts short enough for Windows' command line
 // (OGHAM_QUICK_ARG_CHARS characters, default 6000, the fixed arguments counted in).
-// With --merge (.githooks/pre-commit, for a merge on a ticket branch of the GitHub check trial), lint and the unit tests
+// With --merge (.githooks/pre-commit, for a merge on a ticket branch in the cloud), lint and the unit tests
 // get only the files the merge being made brings, against its first parent, HEAD: the full check on GitHub lints and
 // tests every file on that commit before the join. The frame, seam, twin and database-test steps keep the base above,
 // since no GitHub run on a ticket branch has them.
@@ -42,6 +43,7 @@ import { run as frameMarks } from './frame-marks.mjs';
 import { quickRun as layoutFrames, specsFor } from './layout-frames.mjs';
 import { run as btrimCalls } from './migration-btrim.mjs';
 import { run as canaryRows } from './migration-canary.mjs';
+import { run as placeChainCalls } from './migration-place-chain.mjs';
 import { run as realtimeWrites } from './migration-realtime-writes.mjs';
 import { run as stampOrder } from './migration-stamp-order.mjs';
 import { run as twinCheck } from './twin-check.mjs';
@@ -275,6 +277,8 @@ async function main({ merge = false } = {}) {
   if (realtimeWrites() !== 0) fail('the migration writes to realtime tables');
   console.log('\ncheck:quick: one-argument btrim in new migrations (scripts/migration-btrim.mjs)');
   if (btrimCalls() !== 0) fail('one-argument btrim in a new migration');
+  console.log('\ncheck:quick: private.place_chain in new migrations (scripts/migration-place-chain.mjs)');
+  if (placeChainCalls() !== 0) fail('private.place_chain in a new migration');
   console.log('\ncheck:quick: new tables, columns and functions have a hidden-values row (scripts/migration-canary.mjs)');
   if (canaryRows(paths, { base }) !== 0) fail('a new migration with no hidden-values row');
   console.log('\ncheck:quick: frame marks on changed mockup pages (scripts/frame-marks.mjs)');

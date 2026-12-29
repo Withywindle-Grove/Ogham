@@ -1,16 +1,15 @@
-// The full check on GitHub in place of the one before each commit: a trial on named loops (Francis, 23 Dec 2026, "Try
-// it on the Player tab", #1899, and "Yes, for the Scene too", #1918; the Magic tab, his decision card, 25 Dec 2026;
-// retro of Scene advance, finding 4; docs/testing.md, The GitHub check trial). On a ticket branch of a loop named in TRIAL_LOOPS, in a cloud session, the pre-commit hook
-// runs the quick check. The full check is then a run of .github/workflows/check.yml, started by hand on the pushed
-// commit. The hook calls:
-//   node scripts/github-check.mjs quick   exit 0 when this commit gets the quick check: the trial is on, this is a
-//                                         cloud session, and the branch is a numbered ticket branch of a loop in
-//                                         it; else 1, and the full check runs
-//   node scripts/github-check.mjs known   exit 0 when this is a merge into a loop's branch or one of its ticket
-//                                         branches, in a cloud session, whose tree is the merged commit's own, and that
+// The full check on GitHub in place of the one before each commit, for every ticket branch in the cloud (Francis,
+// 26 Dec 2026, "All eight", #2233; a trial on named loops from 23 Dec 2026, #1899; docs/testing.md, A ticket's check on
+// GitHub). On a ticket branch (TICKET_BRANCH, below) in a cloud session the pre-commit hook runs the quick check. The full check is then
+// a run of .github/workflows/check.yml, started by hand on the pushed commit. The hook calls:
+//   node scripts/github-check.mjs quick   exit 0 when this commit gets the quick check: the switch is on, this is a
+//                                         cloud session, and the branch is a ticket branch; else 1, and the full check
+//                                         runs. In the cloud it then says which name a ticket branch must have
+//   node scripts/github-check.mjs known   exit 0 when this is a merge into an integration branch or a ticket
+//                                         branch, in a cloud session, whose tree is the merged commit's own, and that
 //                                         exact commit has a green GitHub check; else 1, and the full check runs
 // scripts/check-slot.sh calls:
-//   node scripts/github-check.mjs trial   exit 0 on a loop's branch or one of its ticket branches, on any machine: a
+//   node scripts/github-check.mjs covers  exit 0 on an integration branch or a ticket branch, on any machine: a
 //                                         merge there needs --no-ff, since a fast-forward runs no hook and would land
 //                                         a cloud ticket's commits, which had the quick check only
 // A builder and the driver call:
@@ -29,28 +28,18 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { mergedTip } from './checked-tree.mjs';
 
-/** The Scene's ticket branches: `scene-<number>` or `scene-<number>-<words>`. scripts/github-repeats.mjs uses it too. */
-export const SCENE_TICKET = /^scene-\d+(-|$)/;
+/** The one switch for the checks on GitHub, the five repeats too (scripts/github-repeats.mjs): false turns them off. */
+export const ON_GITHUB = true;
 
-/** The Magic tab's, in the same way: `magic-tab-<number>` or `magic-tab-<number>-<words>`. */
-export const MAGIC_TICKET = /^magic-tab-\d+(-|$)/;
+/**
+ * A ticket branch: lower-case words, the ticket's number (three digits or more), then words or nothing, joined by
+ * hyphens: `town-2241-pack-fields`, `scene-repairs-2355`. The word after the number starts with a letter, so a date
+ * (`retro-2026-12-27`) is no ticket.
+ */
+export const TICKET_BRANCH = /^[a-z][a-z\d]*(-[a-z\d]+)*?-\d{3,}(-[a-z][a-z\d]*(-[a-z\d]+)*)?$/;
 
-/** The Player tab's, in the same way: `player-tab-<number>` or `player-tab-<number>-<words>`. */
-export const PLAYER_TICKET = /^player-tab-\d+(-|$)/;
-
-/** The town's (#2238), in the same way: `town-<number>` or `town-<number>-<words>`; never `town-settlement`. */
-export const TOWN_TICKET = /^town-\d+(-|$)/;
-
-/** The trial's one switch: each loop's integration branch, with the names of its ticket branches. {} is off. */
-export const TRIAL_LOOPS = {
-  'player-tab': PLAYER_TICKET,
-  'scene-build': SCENE_TICKET,
-  // The Scene's speed (#2298), under Francis's standing yes to these checks on GitHub (25 Dec 2026, 16:16 UTC).
-  'scene-speed': SCENE_TICKET,
-  'magic-tab': MAGIC_TICKET,
-  // The town's build (#2238), this loop only: its line comes out when the loop is on main.
-  town: TOWN_TICKET,
-};
+/** Names that are neither: `main`; a fault's branch (`fix-…`), whose test guards need the full check; a name with a slash. */
+const OUTSIDE = /^(?:main|HEAD|fix-.*|.*\/.*)$/;
 
 const REPO = 'Withywindle-Grove/Ogham';
 
@@ -66,16 +55,27 @@ export const DATABASE_LEFT_OUT = 'database (left out)';
 /** True in a cloud session; false on Francis's PC. */
 export const inCloud = (env = process.env, platform = process.platform) => env.CLAUDE_CODE_REMOTE === 'true' && platform !== 'win32';
 
-/** What the trial says of a branch: 'ticket', 'loop' (an integration branch), or null when it does not apply. */
-export function trialRole(branch, { loops = TRIAL_LOOPS, env = process.env, platform = process.platform } = {}) {
-  return inCloud(env, platform) ? branchRole(branch, loops) : null;
+/**
+ * What a branch's name says, on any machine: 'ticket'; 'loop', an integration branch, which is any other plain name; or
+ * null for a branch outside (OUTSIDE), for none, and for every branch while the switch is off.
+ */
+export function branchRole(branch, on = ON_GITHUB) {
+  if (!on || !branch || OUTSIDE.test(branch)) return null;
+  return TICKET_BRANCH.test(branch) ? 'ticket' : 'loop';
 }
 
-/** The same from the branch's name alone, on any machine. */
-export function branchRole(branch, loops = TRIAL_LOOPS) {
-  if (!branch) return null;
-  if (Object.hasOwn(loops, branch)) return 'loop';
-  return Object.values(loops).some((tickets) => tickets.test(branch)) ? 'ticket' : null;
+/** The same in a cloud session; null on Francis's PC. */
+export const cloudRole = (branch, { on = ON_GITHUB, env = process.env, platform = process.platform } = {}) =>
+  inCloud(env, platform) ? branchRole(branch, on) : null;
+
+/** What to say when a commit in the cloud gets the full check for its branch's name, or null. A fault's branch gets it by rule. */
+export function nameNote(branch, { on = ON_GITHUB, env = process.env, platform = process.platform } = {}) {
+  if (!on || !inCloud(env, platform) || !branch || branch === 'main' || branch.startsWith('fix-') || branchRole(branch, on) === 'ticket') return null;
+  return (
+    `github-check: "${branch}" is not the name of a ticket branch, so this commit gets the full check here (about 25 minutes). ` +
+    'For the quick check, with the full one on GitHub, name a ticket\'s branch <loop>-<ticket number>-<words>, in lower case: ' +
+    'git branch -m <new name>, before its first push. An integration branch keeps its name (docs/testing.md, A ticket\'s check on GitHub).'
+  );
 }
 
 /** The newest run by hand on exactly `sha`, or undefined. */
@@ -171,7 +171,15 @@ export const git = (...args) => {
   }
 };
 export const branchNow = () => git('symbolic-ref', '-q', '--short', 'HEAD');
-const role = () => trialRole(branchNow());
+const role = () => cloudRole(branchNow());
+
+function quick(merged) {
+  if (role() === 'ticket') return 0;
+  // An integration branch takes merges: only a commit of one's own there may be a ticket's under a wrong name.
+  const note = merged ? null : nameNote(branchNow());
+  if (note) console.log(note);
+  return 1;
+}
 
 function known() {
   if (role() === null) return 1;
@@ -195,9 +203,9 @@ function verdict(ref = 'HEAD') {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [step, arg] = process.argv.slice(2);
-  const steps = { quick: () => (role() === 'ticket' ? 0 : 1), known, trial: () => (branchRole(branchNow()) === null ? 1 : 0), verdict: () => verdict(arg) };
+  const steps = { quick: () => quick(arg), known, covers: () => (branchRole(branchNow()) === null ? 1 : 0), verdict: () => verdict(arg) };
   if (!steps[step]) {
-    console.error('Usage: node scripts/github-check.mjs quick | known | trial | verdict [<commit>]');
+    console.error('Usage: node scripts/github-check.mjs quick [<merged commit>] | known | covers | verdict [<commit>]');
     process.exit(3);
   }
   process.exit(steps[step]());

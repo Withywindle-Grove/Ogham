@@ -156,14 +156,14 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
     into=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
     merging_main=()
     if [ -z "$saw_fix" ] && plain_main_merge "$@"; then merging_main=(--merging-main); fi
-    # A fast-forward runs no hook. In the GitHub check trial (#1899) a ticket's commits had the quick check only; on the
-    # Scene (#1913), the Magic, Player and Pack tabs and the shared parts a ticket's merges may still owe their repeat runs.
+    # A fast-forward runs no hook. In the cloud a ticket's commits had the quick check only, and its merges may still owe
+    # their repeat runs (scripts/github-check.mjs, scripts/github-repeats.mjs).
     no_ff=
     for a in "$@"; do case $a in --no-ff) no_ff=1 ;; --ff*) no_ff= ;; esac; done
-    if [ -z "$no_ff" ] && { node "$(dirname "$0")/github-check.mjs" trial || node "$(dirname "$0")/github-repeats.mjs" covers; }; then
+    if [ -z "$no_ff" ] && node "$(dirname "$0")/github-check.mjs" covers; then
       mkdir -p "$OUTD"
       out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log
-      echo "check-slot: a merge into $into needs --no-ff: a fast-forward runs no check (docs/testing.md, The GitHub check trial and The five runs on GitHub)." >"$out"
+      echo "check-slot: a merge into $into needs --no-ff: a fast-forward runs no check (docs/testing.md, A ticket's check on GitHub and The five runs on GitHub)." >"$out"
       cat "$out"
       now=$(date -u +%T)
       printf '%s\n%s\n' "$now end args rc=1 secs=0 $PWD" "$now out args $out" >>"$LOG"
@@ -238,6 +238,16 @@ run() { # $1 = the slot; runs the rest, keeps its output, logs it, exits with it
     [ -n "$lost" ] || lost="No Checked-tree trailer for this commit. A merge of it will run the full check."
     echo "check-slot: $lost"
     echo "$now note ${s##*/} $lost $PWD" >>"$LOG"
+  fi
+  # A cloud commit whose branch name is no ticket branch's says so before its long run (scripts/github-check.mjs, #2233):
+  # say it again last, where a builder reads it.
+  if [ "$1" = "git" ] && [ "$2" = "commit" ]; then
+    local named
+    named=$(grep -m1 '^github-check: ".*" is not the name of a ticket branch' "$out" 2>/dev/null)
+    if [ -n "$named" ]; then
+      echo "check-slot: $named"
+      echo "$now note ${s##*/} $named $PWD" >>"$LOG"
+    fi
   fi
   exit $rc
 }

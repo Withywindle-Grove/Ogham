@@ -1,12 +1,12 @@
-// Tests for the GitHub check trial's rules (scripts/github-check.mjs; #1899). The commit hook's side of it, through real
-// git, is in scripts/checked-tree.test.mjs.
+// Tests for the rules of a ticket's check on GitHub (scripts/github-check.mjs; #1899, #2233). The commit hook's side of
+// it, through real git, is in scripts/checked-tree.test.mjs.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { branchRole, FULL_CHECK_JOBS, judgeJobs, newestRun, trialRole, TRIAL_LOOPS, verdictOn } from './github-check.mjs';
+import { branchRole, cloudRole, FULL_CHECK_JOBS, judgeJobs, nameNote, newestRun, verdictOn } from './github-check.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
-const cloud = { loops: { 'bog-loop': /^bog-loop-\d+(-|$)/ }, env: { CLAUDE_CODE_REMOTE: 'true' }, platform: 'linux' };
+const cloud = { on: true, env:{ CLAUDE_CODE_REMOTE: 'true' }, platform: 'linux' };
 const passed = (name) => ({ name, status: 'completed', conclusion: 'success' });
 const allPassed = () => FULL_CHECK_JOBS.map(passed);
 const byHand = (more = {}) => ({ id: 1, head_sha: SHA, event: 'workflow_dispatch', status: 'completed', html_url: 'https://example.invalid/run/1', ...more });
@@ -14,42 +14,51 @@ const byHand = (more = {}) => ({ id: 1, head_sha: SHA, event: 'workflow_dispatch
 const github = (runs, jobs) => (path) =>
   path.startsWith('actions/workflows/') ? { workflow_runs: runs } : { jobs: jobs[/^actions\/runs\/(\d+)\/jobs/.exec(path)[1]] };
 
-describe('where the trial applies', () => {
-  // Purpose: the loop's ticket branches are named by their ticket number; no other branch gets the quick check.
-  it('takes the loop and its numbered ticket branches, and no other branch', () => {
-    expect(trialRole('bog-loop', cloud)).toBe('loop');
-    expect(trialRole('bog-loop-1833-page', cloud)).toBe('ticket');
-    expect(trialRole('bog-loop-1833', cloud)).toBe('ticket');
-    for (const branch of ['main', 'bog-loop-fixes', 'bog-loop-1833b', 'bog-loops-1833', 'fix-bog-loop-1833', 'claude/bog-loop-1833', 'scene-build', '', null])
-      expect(trialRole(branch, cloud), String(branch)).toBeNull();
-  });
+describe('where the checks on GitHub apply', () => {
+  // Purpose: a ticket branch of any loop is known by its ticket number, a loop that no list ever named too (#2233).
+  it.each(['bog-loop-1833', 'bog-loop-1833-page', 'town-2241-pack-fields', 'scene-repairs-2355', 'text-marks-2367-bold-2', 'review-2407-fixes-a'])(
+    'takes %s for a ticket branch',
+    (branch) => expect(branchRole(branch, true)).toBe('ticket'),
+  );
+
+  // Purpose: a plain name with no ticket number is an integration branch, so a commit there gets the full check. A date,
+  // a short number and a number with a letter on it are no ticket number.
+  it.each(['town', 'bog-loop', 'bog-loop-fixes', 'retro-2026-12-27', 'bog-loop-1833b', 'encounter-loop-3', 'Bog-loop-1833', '1833-page', 'bog-loop-1833-'])(
+    'takes %s for an integration branch',
+    (branch) => expect(branchRole(branch, true)).toBe('loop'),
+  );
+
+  // Purpose: main, a fault's branch (its test guards need the full check) and a name with a slash are outside, with a
+  // ticket number too; so is no branch at all.
+  it.each(['main', 'HEAD', 'fix-2241-town', 'fix-bog-loop-1833', 'claude/bog-loop-1833', 'dependabot/npm/x-1833', '', null])('leaves %s outside', (branch) =>
+    expect(branchRole(branch, true)).toBeNull(),
+  );
 
   // Purpose: a session on the PC keeps the full check before each commit, whatever its settings say.
   it('applies in a cloud session only', () => {
-    for (const value of [undefined, '', 'false', '1']) expect(trialRole('bog-loop-1833', { ...cloud, env: { CLAUDE_CODE_REMOTE: value } })).toBeNull();
-    expect(trialRole('bog-loop-1833', { ...cloud, platform: 'win32' })).toBeNull();
+    expect(cloudRole('bog-loop-1833', cloud)).toBe('ticket');
+    for (const value of [undefined, '', 'false', '1']) expect(cloudRole('bog-loop-1833', { ...cloud, env: { CLAUDE_CODE_REMOTE: value } })).toBeNull();
+    expect(cloudRole('bog-loop-1833', { ...cloud, platform: 'win32' })).toBeNull();
   });
 
-  // Purpose: a switch that names no loop ends the trial everywhere.
+  // Purpose: the one switch turns the checks on GitHub off for every branch.
   it('applies nowhere when the switch is off', () => {
-    for (const branch of ['bog-loop', 'bog-loop-1833', 'null', 'null-1833']) {
-      expect(trialRole(branch, { ...cloud, loops: {} })).toBeNull();
-      expect(branchRole(branch, {})).toBeNull();
+    for (const branch of ['bog-loop', 'bog-loop-1833']) {
+      expect(cloudRole(branch, { ...cloud, on: false })).toBeNull();
+      expect(branchRole(branch, false)).toBeNull();
     }
   });
 
-  // Purpose: the trial covers five loops at most, the Player tab, the Scene, its speed, the Magic tab and the town, each
-  // with its numbered ticket branches and no other loop's (scene-advance, scene-pack) nor the old branch
-  // town-settlement. Another loop needs an edit here.
-  it('names the Player tab, the Scene, its speed, the Magic tab and the town at most', () => {
-    const tickets = { 'player-tab': 'player-tab-1833-page', 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', town: 'town-2241-pack-fields' };
-    for (const loop of Object.keys(TRIAL_LOOPS)) {
-      expect(Object.keys(tickets)).toContain(loop);
-      expect(branchRole(loop)).toBe('loop');
-      expect(branchRole(tickets[loop])).toBe('ticket');
+  // Purpose: a builder in the cloud whose branch has a wrong name learns why its commit takes 25 minutes, and the name
+  // to give it. No word where the full check is the rule: a ticket branch, a fault's, main, the PC, or the switch off.
+  it('says which name a ticket branch must have', () => {
+    for (const branch of ['bog-loop-1833b', 'bog-loop', 'claude/bog-loop-1833']) {
+      expect(nameNote(branch, cloud), branch).toContain(`"${branch}" is not the name of a ticket branch`);
+      expect(nameNote(branch, cloud)).toContain('<loop>-<ticket number>-<words>');
+      expect(nameNote(branch, { ...cloud, env: {} })).toBeNull();
+      expect(nameNote(branch, { ...cloud, on: false })).toBeNull();
     }
-    for (const branch of ['main', 'player-tab-page', 'scene-build-1742', 'scene-advance-12', 'scene-pack-205-rows', 'scene-1742b', 'fix-scene-1742', 'magic-tab-page', 'magic-tab-1002b', 'fix-magic-tab-1002', 'town-settlement', 'town-2241b', 'fix-town-2241'])
-      expect(branchRole(branch), branch).toBeNull();
+    for (const branch of ['bog-loop-1833-page', 'fix-1833-page', 'main', null]) expect(nameNote(branch, cloud), String(branch)).toBeNull();
   });
 });
 

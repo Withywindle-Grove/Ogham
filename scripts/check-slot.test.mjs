@@ -8,8 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { TRIAL_LOOPS } from './github-check.mjs';
-import { REPEATS_LOOPS } from './github-repeats.mjs';
+import { ON_GITHUB } from './github-check.mjs';
 
 const slot = fileURLToPath(new URL('./check-slot.sh', import.meta.url));
 const hasFlock = spawnSync('flock', ['--version']).status === 0;
@@ -115,21 +114,25 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(existsSync(join(passing.repo, 'check-ran'))).toBe(true);
   });
 
-  // Purpose: in the GitHub check trial (#1899) a ticket's commits had the quick check only, and on the Scene (#1913) and
-  // the Magic, Player and Pack tabs, the shared parts and the town a ticket's merges may owe their repeat runs. A
-  // fast-forward runs no hook, so the slot refuses a merge there without --no-ff, on any machine (this one is not a
-  // cloud session). Elsewhere a fast-forward goes through, as before.
-  it.each([
-    ['the GitHub check trial', 'player-tab', 'player-tab-7-lamp'],
-    ['the Scene', 'scene-build', 'scene-7-lamp'],
-    ['the Magic tab', 'magic-tab', 'magic-tab-7-lamp'],
-    ['the Pack tab', 'pack-tab', 'pack-tab-7-lamp'],
-    ['the shared parts', 'shared-parts', 'shared-parts-7-lamp'],
-    ['the town', 'town', 'town-7-lamp'],
-  ].filter(([, loop]) => Object.hasOwn(TRIAL_LOOPS, loop) || Object.hasOwn(REPEATS_LOOPS, loop)))('refuses a merge without --no-ff in %s, and not elsewhere', { timeout: 60_000 }, (_, ...branches) => {
+  // Purpose: the hook says that a branch's name is no ticket branch's before a long check, where no builder reads it; the
+  // slot says it again at the end, and on a `note` line (#2233).
+  it('repeats the word about the branch name after the check', () => {
+    const { run, log } = withMergeHook('#!/bin/sh\necho \'github-check: "mist" is not the name of a ticket branch, so …\'\necho "check: passed"\n');
+    const said = 'github-check: "mist" is not the name of a ticket branch';
+    const result = run('git', 'commit', '--allow-empty', '-qm', 'a');
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim().split('\n').at(-1)).toContain(`check-slot: ${said}`);
+    expect(log()).toContain(` ${said}`);
+  });
+
+  // Purpose: in the cloud a ticket's commits had the quick check only (#1899, #2233), and its merges may owe their repeat
+  // runs (#1913). A fast-forward runs no hook, so the slot refuses a merge without --no-ff into any loop's integration
+  // branch or ticket branch, on any machine (this one is not a cloud session). Into a branch with a slash in its name a
+  // fast-forward goes through.
+  it.skipIf(!ON_GITHUB)("refuses a merge without --no-ff on any loop's branches, and not elsewhere", { timeout: 60_000 }, () => {
     const { git, run, log } = withMergeHook('#!/bin/sh\n', { CLAUDE_CODE_REMOTE: '' });
     const start = git('rev-parse', 'HEAD');
-    for (const branch of branches) {
+    for (const branch of ['mist-loop', 'mist-loop-107-lamp']) {
       git('checkout', '-q', '-b', branch, 'main');
       for (const flags of [[], ['--no-ff', '--ff-o']]) {
         const refused = run('git', 'merge', ...flags, 'side');
@@ -141,7 +144,7 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
       expect(git('rev-parse', 'HEAD^1')).toBe(start);
     }
     expect(log()).toMatch(/ end args rc=1 secs=0 /);
-    git('checkout', '-q', '-b', 'mist-loop', 'main');
+    git('checkout', '-q', '-b', 'claude/mist', 'main');
     expect(run('git', 'merge', 'side').status).toBe(0);
     expect(git('rev-parse', 'HEAD')).toBe(git('rev-parse', 'side'));
   });

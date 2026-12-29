@@ -11,18 +11,14 @@ import { withoutGitVariables } from './git-test-env.mjs';
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 
-/** Two settings of the GitHub check trial's switch, as code. */
-const BOG_LOOP = "{ 'bog-loop': /^bog-loop-\\d+(-|$)/ }";
-const SCENE_LOOP = "{ 'scene-build': SCENE_TICKET }";
-
 let root;
 afterEach(() => root && rmSync(root, { recursive: true, force: true }));
 
 /**
  * A repository on branch `int` with the real hooks, checked-tree and github-check scripts, and stand-ins for the rest.
- * `loops` is the GitHub check trial's switch in it, as code; off unless a test turns it on.
+ * `onGitHub` is the switch of the checks on GitHub in it, whatever the real one says; off unless a test turns it on.
  */
-function repo({ loops = '{}' } = {}) {
+function repo({ onGitHub: switchedOn = false } = {}) {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'checked-tree-')));
   const dir = join(root, 'repo');
   const log = join(root, 'check.log');
@@ -59,19 +55,16 @@ console.log(JSON.stringify(run
 `,
   );
   chmodSync(join(root, 'bin', 'gh'), 0o755);
-  const switched = readFileSync(here('./github-check.mjs'), 'utf8').replace(/export const TRIAL_LOOPS = [^;]+;/, () => `export const TRIAL_LOOPS = ${loops};`);
+  const switched = readFileSync(here('./github-check.mjs'), 'utf8').replace(/export const ON_GITHUB = \w+;/, `export const ON_GITHUB = ${switchedOn};`);
   writeFileSync(join(dir, 'scripts', 'github-check.mjs'), switched);
   cpSync(here('../.githooks'), join(dir, '.githooks'), { recursive: true });
   for (const hook of ['pre-commit', 'pre-merge-commit', 'commit-msg']) chmodSync(join(dir, '.githooks', hook), 0o755);
-  for (const name of ['checked-tree.mjs', 'staged-only.mjs']) cpSync(here(`./${name}`), join(dir, 'scripts', name));
-  // The Scene's switch is on in it, whatever the real one says.
-  const repeatsOn = readFileSync(here('./github-repeats.mjs'), 'utf8').replace(/export const REPEATS_LOOPS = [^;]+;/, `export const REPEATS_LOOPS = ${SCENE_LOOP};`);
-  writeFileSync(join(dir, 'scripts', 'github-repeats.mjs'), repeatsOn);
+  for (const name of ['checked-tree.mjs', 'staged-only.mjs', 'github-repeats.mjs']) cpSync(here(`./${name}`), join(dir, 'scripts', name));
   // The repository's own .gitignore: what it leaves untracked decides whether a commit gets its trailer.
   cpSync(here('../.gitignore'), join(dir, '.gitignore'));
   for (const name of ['check-names.mjs', 'guard-fix-commit.mjs']) writeFileSync(join(dir, 'scripts', name), '');
-  // The three migration checks run on a skipped merge too: they note that they ran.
-  for (const name of ['migration-stamp-order.mjs', 'migration-realtime-writes.mjs', 'migration-btrim.mjs'])
+  // The four migration checks run on a skipped merge too: they note that they ran.
+  for (const name of ['migration-stamp-order.mjs', 'migration-realtime-writes.mjs', 'migration-btrim.mjs', 'migration-place-chain.mjs'])
     writeFileSync(join(dir, 'scripts', name), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, 'migrations\\n');\n");
   // The repeat's stand-in notes its arguments, so a test can tell the changed-tests run from the related run.
   writeFileSync(join(dir, 'scripts', 'test-repeat.mjs'), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, `repeat ${process.argv.slice(2).join(' ')}\\n`);\n");
@@ -126,6 +119,8 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
   // The repeat still runs on it, on the changed test files only (dungeon turn retro, finding 3).
   it('skips the full check on a merge whose tree is the checked tip of the merged branch', () => {
     const { git, run, write, checks, repeats, repeatArgs, migrationChecks, trailer } = repo();
+    // As in every clone: without origin/main nobody can tell which merges a branch brings, so its runs count as owed.
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
     git('checkout', '-qb', 'ticket');
     write('a.txt', 'a');
     git('add', 'a.txt');
@@ -136,7 +131,7 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect(checks()).toBe(1);
     expect(repeats()).toBe(1);
     expect(repeatArgs()).toBe('--staged');
-    expect(migrationChecks()).toBe(3);
+    expect(migrationChecks()).toBe(4);
     expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
   });
 
@@ -274,40 +269,49 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect(trailer('HEAD')).toBe('');
   });
 
-  // Purpose: with the trial's switch off, a branch that would be in it gets the full check, and GitHub is not asked.
-  it('runs the full check on every branch while the trial is off', () => {
+  // Purpose: with the switch off, a ticket branch gets the full check, and GitHub is not asked.
+  it('runs the full check on every branch while the checks on GitHub are off', () => {
     const { git, write, checks, count } = repo();
-    git('checkout', '-qb', 'bog-loop-7-lamp');
+    git('checkout', '-qb', 'bog-loop-107-lamp');
     write('a.txt', 'a');
     git('add', 'a.txt');
     git('commit', '-qm', 'a');
     expect([checks(), count('quick'), count('gh')]).toEqual([1, 0, 0]);
   });
 
-  // Purpose: with the trial on, only a numbered ticket branch in a cloud session gets the quick check, and no trailer.
-  it("runs the quick check on the trial's ticket branches in the cloud, and the full check elsewhere", () => {
-    const { git, run, write, checks, count, trailer } = repo({ loops: BOG_LOOP });
+  // Purpose: only a numbered ticket branch in a cloud session gets the quick check, and no trailer; an integration
+  // branch, a name whose number is no ticket's and a fault's branch get the full check. A commit (not a merge) under a
+  // name that is no ticket branch's says which name to give it.
+  it('runs the quick check on ticket branches in the cloud, and the full check elsewhere', () => {
+    const { git, run, write, checks, count, trailer } = repo({ onGitHub: true });
     const commitOn = (branch, name, extra = {}) => {
       git('checkout', '-q', '-B', branch);
       write(name, name);
       git('add', name);
       return run(extra, 'commit', '-qm', name);
     };
-    expect(commitOn('bog-loop-7-lamp', 'a.txt')).toMatch(/No Checked-tree trailer for this commit: it gets the quick check only/);
+    expect(commitOn('bog-loop-107-lamp', 'a.txt')).toMatch(/No Checked-tree trailer for this commit: it gets the quick check only/);
     expect([checks(), count('quick'), trailer('HEAD')]).toEqual([0, 1, '']);
-    commitOn('bog-loop-7-lamp', 'b.txt', { CLAUDE_CODE_REMOTE: '' });
+    commitOn('bog-loop-107-lamp', 'b.txt', { CLAUDE_CODE_REMOTE: '' });
     commitOn('bog-loop', 'c.txt');
-    commitOn('mist-loop-7', 'd.txt');
-    expect([checks(), count('quick')]).toEqual([3, 1]);
+    expect(commitOn('mist-loop-107b', 'd.txt')).toMatch(/"mist-loop-107b" is not the name of a ticket branch/);
+    expect(commitOn('fix-107-lamp', 'e.txt')).not.toMatch(/is not the name of a ticket branch/);
+    expect([checks(), count('quick')]).toEqual([4, 1]);
     expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
+    // A merge that makes a new tree gets the full check too, and no word about the name.
+    git('checkout', '-q', 'HEAD~1');
+    commitOn('mist-loop', 'f.txt');
+    const before = checks();
+    expect(run({}, 'merge', '--no-ff', '-m', 'merge', 'fix-107-lamp')).not.toMatch(/is not the name of a ticket branch/);
+    expect(checks() - before).toBe(1);
   });
 
   // Purpose: the quick check reads the folder, so on a ticket branch a commit is refused, before the quick check, while
   // the folder holds a change or a file that the commit does not; a note at the top is let through, and `git commit -a`
   // is read by the index it makes (#1927: two commits passed with a correction left on disk).
   it('refuses a quick-checked commit whose folder differs from what is staged', () => {
-    const { git, status, write, count } = repo({ loops: BOG_LOOP });
-    git('checkout', '-q', '-b', 'bog-loop-7-lamp');
+    const { git, status, write, count } = repo({ onGitHub: true });
+    git('checkout', '-q', '-b', 'bog-loop-107-lamp');
     const quick = () => count('quick');
     write('a.txt', 'staged\n');
     git('add', 'a.txt');
@@ -323,9 +327,9 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect([status('commit', '-qm', 'b'), quick()]).toEqual([0, 2]);
   });
 
-  // Purpose: on a trial ticket branch the quick check is told of a merge, with or without a conflict, and only of a merge.
+  // Purpose: on a ticket branch the quick check is told of a merge, with or without a conflict, and only of a merge.
   it('tells the quick check when the commit is a merge', () => {
-    const { git, run, status, write, checks, count } = repo({ loops: BOG_LOOP });
+    const { git, run, status, write, checks, count } = repo({ onGitHub: true });
     const commitOn = (branch, name, text) => {
       git('checkout', '-q', '-B', branch, 'int');
       write(name, text);
@@ -333,13 +337,13 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
       git('commit', '-qm', name);
     };
     const told = () => [count('quick args:'), count('quick args:--merge')];
-    commitOn('bog-loop-8-rope', 'b.txt', 'b');
-    commitOn('bog-loop-9-bell', 'a.txt', 'other');
-    commitOn('bog-loop-7-lamp', 'a.txt', 'a');
+    commitOn('bog-loop-108-rope', 'b.txt', 'b');
+    commitOn('bog-loop-109-bell', 'a.txt', 'other');
+    commitOn('bog-loop-107-lamp', 'a.txt', 'a');
     expect(told()).toEqual([3, 0]);
-    run({}, 'merge', '--no-ff', '-m', 'join', 'bog-loop-8-rope');
+    run({}, 'merge', '--no-ff', '-m', 'join', 'bog-loop-108-rope');
     expect(told()).toEqual([3, 1]);
-    expect(status('merge', '--no-ff', '-m', 'join', 'bog-loop-9-bell')).not.toBe(0);
+    expect(status('merge', '--no-ff', '-m', 'join', 'bog-loop-109-bell')).not.toBe(0);
     write('a.txt', 'both');
     git('add', 'a.txt');
     git('commit', '-qm', 'join');
@@ -348,11 +352,12 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
   });
 
   // Purpose: a merge into the loop's branch skips the full check only for a green GitHub check on that exact commit.
-  it("skips the full check on a merge of the trial's ticket only when GitHub's check of that commit is green", () => {
-    const { git, run, write, checks, count, repeatArgs, migrationChecks, trailer, onGitHub } = repo({ loops: BOG_LOOP });
+  it("skips the full check on a merge of a cloud ticket only when GitHub's check of that commit is green", () => {
+    const { git, run, write, checks, count, repeatArgs, migrationChecks, trailer, onGitHub } = repo({ onGitHub: true });
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
     git('checkout', '-qb', 'bog-loop');
     const start = git('rev-parse', 'HEAD');
-    git('checkout', '-qb', 'bog-loop-7-lamp');
+    git('checkout', '-qb', 'bog-loop-107-lamp');
     write('a.txt', 'a');
     git('add', 'a.txt');
     git('commit', '-qm', 'a');
@@ -361,7 +366,7 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
       git('checkout', '-q', 'bog-loop');
       git('reset', '-q', '--hard', start);
       const before = checks();
-      const out = run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp');
+      const out = run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-107-lamp');
       return { out, full: checks() - before };
     };
     expect(merge().full, 'GitHub gives no answer').toBe(1);
@@ -376,15 +381,15 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     const known = merge();
     expect(known.full).toBe(0);
     expect(known.out).toMatch(/Full check skipped/);
-    expect([migrationChecks(), repeatArgs(), count('quick')]).toEqual([3, '--staged', 1]);
+    expect([migrationChecks(), repeatArgs(), count('quick')]).toEqual([4, '--staged', 1]);
     expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
   });
 
   // Purpose: the hook's order on a ticket branch: docs only, then a known tree, then the quick check. A docs-only commit
   // runs the docs check alone; a merge of a green ticket is known, so it runs no quick check; a red one runs it.
-  it("asks for docs only, then a known tree, then the quick check, on the trial's ticket branches", () => {
-    const { git, run, write, checks, count, onGitHub } = repo({ loops: BOG_LOOP });
-    git('checkout', '-qb', 'bog-loop-7-lamp');
+  it('asks for docs only, then a known tree, then the quick check, on a ticket branch', () => {
+    const { git, run, write, checks, count, onGitHub } = repo({ onGitHub: true });
+    git('checkout', '-qb', 'bog-loop-107-lamp');
     write('notes.md', 'n');
     git('add', 'notes.md');
     run({ DOCS_ONLY: '1' }, 'commit', '-qm', 'notes');
@@ -393,41 +398,42 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     git('add', 'a.txt');
     git('commit', '-qm', 'a');
     const tip = git('rev-parse', 'HEAD');
-    for (const [result, branch, quick] of [['success', 'bog-loop-8-rope', 1], ['failure', 'bog-loop-9-bell', 2]]) {
+    for (const [result, branch, quick] of [['success', 'bog-loop-108-rope', 1], ['failure', 'bog-loop-109-bell', 2]]) {
       onGitHub([tip, result]);
       git('checkout', '-q', '-b', branch, 'int');
-      run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp');
+      run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-107-lamp');
       expect([count('quick'), checks()], result).toEqual([quick, 0]);
     }
     // The green merge again, now read as docs only: the docs check answers before the known tree does.
     onGitHub([tip, 'success']);
-    git('checkout', '-q', '-b', 'bog-loop-10-door', 'int');
-    expect(run({ DOCS_ONLY: '1' }, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp')).not.toMatch(/Full check skipped/);
+    git('checkout', '-q', '-b', 'bog-loop-110-door', 'int');
+    expect(run({ DOCS_ONLY: '1' }, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-107-lamp')).not.toMatch(/Full check skipped/);
     expect([count('docs'), count('quick'), checks()]).toEqual([2, 2, 0]);
   });
 
-  // Purpose: a green ticket does not vouch for a merge that makes a new tree, nor for a merge into a branch outside the trial.
-  it('runs the full check on a new tree, and on a merge outside the trial, whatever GitHub says', () => {
-    const { git, run, write, checks, count, onGitHub } = repo({ loops: BOG_LOOP });
-    git('checkout', '-qb', 'bog-loop-7-lamp');
+  // Purpose: a green ticket does not vouch for a merge that makes a new tree, nor for a merge into a branch that is
+  // neither an integration branch nor a ticket branch.
+  it("runs the full check on a new tree, and on a merge outside the loops' branches, whatever GitHub says", () => {
+    const { git, run, write, checks, count, onGitHub } = repo({ onGitHub: true });
+    git('checkout', '-qb', 'bog-loop-107-lamp');
     write('a.txt', 'a');
     git('add', 'a.txt');
     git('commit', '-qm', 'a');
     onGitHub([git('rev-parse', 'HEAD'), 'success']);
-    git('checkout', '-q', 'int');
-    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp');
+    git('checkout', '-q', '-b', 'claude/bog', 'int');
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-107-lamp');
     expect([checks(), count('gh')]).toEqual([1, 0]);
-    git('checkout', '-q', '-b', 'bog-loop', 'int~1');
+    git('checkout', '-q', '-b', 'bog-loop', 'int');
     write('b.txt', 'b');
     git('add', 'b.txt');
     git('commit', '-qm', 'b');
-    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp');
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-107-lamp');
     expect([checks(), count('gh')]).toEqual([3, 0]);
   });
 
-  /** scene-build moved on, with a ticket branch `scene-7-lamp` cut before that; both checked. */
-  function scene(options) {
-    const ctx = repo(options);
+  /** scene-build moved on, with a ticket branch `scene-107-lamp` cut before that. */
+  function scene() {
+    const ctx = repo({ onGitHub: true });
     const { git, write } = ctx;
     const commit = (name) => {
       write(name, name);
@@ -436,57 +442,56 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     };
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');
     git('checkout', '-qb', 'scene-build');
-    git('checkout', '-qb', 'scene-7-lamp');
+    git('checkout', '-qb', 'scene-107-lamp');
     commit('a.txt');
     git('checkout', '-q', 'scene-build');
     commit('b.txt');
     return { ...ctx, commit, start: git('rev-parse', 'HEAD') };
   }
 
-  // Purpose: on the Scene (#1913) a cloud ticket branch takes scene-build's tip in with the full check and no repeat, and
-  // says the five are owed; the merge into scene-build then goes without repeats only when that exact commit has its
-  // five green runs on GitHub. With no answer, no run, a red run, another commit's run or only a green full check, the
-  // related tests run 5 times here.
-  it("leaves a Scene ticket's repeats to GitHub, and asks for them at scene-build", () => {
+  // Purpose: a cloud ticket branch takes its integration branch's tip in with no repeat (#1913), and says the five are
+  // owed; the merge into the integration branch, its full check green on GitHub, then goes without repeats only when that
+  // exact commit has its five green runs there. With no run, a red run or another commit's run, the related tests run 5
+  // times here.
+  it("leaves a ticket's repeats to GitHub, and asks for them at the integration branch", () => {
     const { git, run, checks, repeats, repeatArgs, onGitHub, start } = scene();
-    git('checkout', '-q', 'scene-7-lamp');
+    git('checkout', '-q', 'scene-107-lamp');
     const taken = run({}, 'merge', '--no-ff', '-m', 'take the tip in', 'scene-build');
     expect(taken).toMatch(/five repeat runs of this merge are owed/);
-    expect([checks(), repeats()]).toEqual([3, 0]);
+    expect([checks(), repeats()]).toEqual([1, 0]);
     const tip = git('rev-parse', 'HEAD');
     const merge = () => {
       git('checkout', '-q', 'scene-build');
       git('reset', '-q', '--hard', start);
       const before = repeats();
-      const out = run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-7-lamp');
+      const out = run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-107-lamp');
       expect(out).toMatch(/Full check skipped/);
       return { out, args: repeats() > before ? repeatArgs() : 'none' };
     };
-    expect(merge().args, 'GitHub gives no answer').toBe('--related --staged');
+    const check = [tip, 'success'];
     for (const [why, ...runs] of [
       ['no run'],
       ['a red run', [tip, 'failure', 'repeats']],
       ['a cancelled run', [tip, 'cancelled', 'repeats']],
       ['a run on another commit', [start, 'success', 'repeats']],
-      ['a green full check only', [tip, 'success']],
     ]) {
-      onGitHub(...runs);
+      onGitHub(check, ...runs);
       expect(merge().args, why).toBe('--related --staged');
     }
-    onGitHub([tip, 'success', 'repeats']);
+    onGitHub(check, [tip, 'success', 'repeats']);
     const proved = merge();
     expect(proved.args).toBe('none');
     expect(proved.out).toMatch(/Repeat runs skipped/);
-    expect(checks()).toBe(3);
+    expect(checks()).toBe(1);
   });
 
-  // Purpose: with the Scene in the GitHub check trial too (#1918), a cloud ticket takes the tip in with the quick check
-  // alone. The merge into scene-build then needs two proofs on that exact commit, and each one that is missing runs here:
-  // the full check with no green GitHub check, the related tests with no green five. The five alone never stand for the
-  // full check, which also reads types, lint and the build. On the PC a cloud ticket's proof is not taken: both run.
-  it('asks for both proofs at scene-build while the Scene is in the trial', () => {
-    const { git, run, checks, count, repeats, repeatArgs, onGitHub, start } = scene({ loops: SCENE_LOOP });
-    git('checkout', '-q', 'scene-7-lamp');
+  // Purpose: a cloud ticket takes the tip in with the quick check alone (#1918). The merge into its integration branch
+  // then needs two proofs on that exact commit, and each one that is missing runs here: the full check with no green
+  // GitHub check, the related tests with no green five. The five alone never stand for the full check, which also reads
+  // types, lint and the build. On the PC a cloud ticket's proof is not taken: both run.
+  it('asks for both proofs at the integration branch', () => {
+    const { git, run, checks, count, repeats, repeatArgs, onGitHub, start } = scene();
+    git('checkout', '-q', 'scene-107-lamp');
     const [full, quick] = [checks(), count('quick')];
     run({}, 'merge', '--no-ff', '-m', 'take the tip in', 'scene-build');
     expect([checks() - full, count('quick') - quick, repeats()]).toEqual([0, 1, 0]);
@@ -505,7 +510,7 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
       git('checkout', '-q', 'scene-build');
       git('reset', '-q', '--hard', start);
       const before = [checks(), repeats()];
-      run(env,'merge', '--no-ff', '-m', 'merge ticket', 'scene-7-lamp');
+      run(env,'merge', '--no-ff', '-m', 'merge ticket', 'scene-107-lamp');
       expect([checks() - before[0], repeats() > before[1] ? repeatArgs() : 'none'], why).toEqual([ranFull, ranRepeats]);
     }
   });
@@ -514,19 +519,20 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
   // and the related tests run here.
   it('repeats the related tests on a new tree in scene-build, whatever GitHub says', () => {
     const { git, run, checks, repeatArgs, onGitHub } = scene();
-    onGitHub([git('rev-parse', 'scene-7-lamp'), 'success', 'repeats']);
-    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-7-lamp');
-    expect([checks(), repeatArgs()]).toEqual([3, '--related --staged']);
+    const tip = git('rev-parse', 'scene-107-lamp');
+    onGitHub([tip, 'success'], [tip, 'success', 'repeats']);
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-107-lamp');
+    expect([checks(), repeatArgs()]).toEqual([2, '--related --staged']);
   });
 
-  // Purpose: a ticket whose merges were repeated on the spot (on the PC, or a branch of another name in the cloud) owes
+  // Purpose: a ticket whose merges were repeated on the spot (on the PC, or a fault's branch in the cloud) owes
   // nothing, so it goes in as before, its changed test files alone repeated, and GitHub is not asked.
   it.each([
-    ['on the PC', 'scene-7-lamp', { CLAUDE_CODE_REMOTE: '' }],
+    ['on the PC', 'scene-107-lamp', { CLAUDE_CODE_REMOTE: '' }],
     ['on a fix branch', 'fix-lamp', {}],
   ])('asks nothing more of a ticket that repeated its merge %s', (_, branch, env) => {
     const { git, run, count, repeats, repeatArgs } = scene();
-    git('checkout', '-q', '-B', branch, 'scene-7-lamp');
+    git('checkout', '-q', '-B', branch, 'scene-107-lamp');
     run(env, 'merge', '--no-ff', '-m', 'take the tip in', 'scene-build');
     expect([repeats(), repeatArgs()]).toEqual([1, '--related --staged']);
     git('checkout', '-q', 'scene-build');
@@ -534,54 +540,72 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect([repeats(), repeatArgs(), count('gh')]).toEqual([2, '--staged', 0]);
   });
 
+  // Purpose: the runs a ticket owes are not lost where the checks on GitHub do not apply (a branch outside the loops, or
+  // the switch off), also when a later commit had the full check on the spot: its merge there repeats the related tests,
+  // and asks GitHub nothing.
+  it('repeats the related tests of a ticket that owes its runs, on a branch outside the loops too', () => {
+    const { git, run, write, count, repeatArgs } = scene();
+    git('checkout', '-q', 'scene-107-lamp');
+    run({}, 'merge', '--no-ff', '-m', 'take the tip in', 'scene-build');
+    write('d.txt', 'd');
+    git('add', 'd.txt');
+    run({ CLAUDE_CODE_REMOTE: '' }, 'commit', '-qm', 'd');
+    git('checkout', '-q', '-b', 'claude/join', 'scene-build');
+    expect(run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-107-lamp')).toMatch(/Full check skipped/);
+    expect([repeatArgs(), count('gh')]).toEqual(['--related --staged', 0]);
+  });
+
   // Purpose: one settled merge does not settle another: a ticket that took scene-build's tip in, and then main, still
   // owes the runs of the first merge.
   it('still asks for the runs of an earlier merge after a settled one', () => {
-    const { git, run, commit, repeats, repeatArgs } = scene();
-    git('checkout', '-q', 'scene-7-lamp');
+    const { git, run, commit, repeats, repeatArgs, onGitHub } = scene();
+    git('checkout', '-q', 'scene-107-lamp');
     run({}, 'merge', '--no-ff', '-m', 'take the tip in', 'scene-build');
     git('checkout', '-q', '-b', 'elsewhere', 'origin/main');
     commit('d.txt');
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-    git('checkout', '-q', 'scene-7-lamp');
+    git('checkout', '-q', 'scene-107-lamp');
     run({}, 'merge', '--no-ff', '-m', 'take main in', 'origin/main');
     expect(git('log', '-1', '--format=%(trailers:key=Repeats-settled,valueonly)')).toBe(git('rev-parse', 'HEAD^{tree}'));
     expect(repeats()).toBe(0);
+    onGitHub([git('rev-parse', 'HEAD'), 'success']);
     git('checkout', '-q', 'scene-build');
-    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-7-lamp');
+    expect(run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-107-lamp')).toMatch(/Full check skipped/);
     expect(repeatArgs()).toBe('--related --staged');
   });
 
   // Purpose: only the hooks can mark a merge as owing no repeats. A mark typed by hand, on the merge or as it is
   // amended, does not count, and neither does the commit it took in having reached main since.
   it('never takes a merge that owes its repeats for a settled one', () => {
-    const { git, run, repeatArgs } = scene();
+    const { git, run, repeatArgs, onGitHub } = scene();
     const settled = (ref) => git('log', '-1', '--format=%(trailers:key=Repeats-settled,valueonly)', ref);
-    git('checkout', '-q', 'scene-7-lamp');
+    git('checkout', '-q', 'scene-107-lamp');
     run({}, 'merge', '--no-ff', '-m', `take the tip in\n\nRepeats-settled: ${git('merge-tree', '--write-tree', 'HEAD', 'scene-build')}`, 'scene-build');
     expect(settled('HEAD')).toBe('');
     run({}, 'commit', '--amend', '-qm', `take the tip in\n\nRepeats-settled: ${git('rev-parse', 'HEAD^{tree}')}`);
     expect(settled('HEAD')).toBe('');
     git('update-ref', 'refs/remotes/origin/main', 'scene-build');
+    onGitHub([git('rev-parse', 'HEAD'), 'success']);
     git('checkout', '-q', 'scene-build');
-    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-7-lamp');
+    expect(run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-107-lamp')).toMatch(/Full check skipped/);
     expect(repeatArgs()).toBe('--related --staged');
     expect(settled('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
   });
 
   // Purpose: a ticket with no merge but one of main owes no repeats, so it goes in as before too.
   it('asks nothing more of a ticket that took only main in', () => {
-    const { git, run, commit, repeats, repeatArgs } = scene();
-    git('checkout', '-q', '-b', 'scene-8-rope', 'scene-build');
+    const { git, run, commit, repeats, repeatArgs, onGitHub } = scene();
+    git('checkout', '-q', '-b', 'scene-108-rope', 'scene-build');
     commit('c.txt');
     git('checkout', '-q', '-b', 'elsewhere', 'origin/main');
     commit('d.txt');
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-    git('checkout', '-q', 'scene-8-rope');
+    git('checkout', '-q', 'scene-108-rope');
     run({}, 'merge', '--no-ff', '-m', 'take main in', 'origin/main');
     expect(repeats()).toBe(0);
+    onGitHub([git('rev-parse', 'HEAD'), 'success']);
     git('checkout', '-q', 'scene-build');
-    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-8-rope');
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-108-rope');
     expect([repeats(), repeatArgs()]).toEqual([1, '--staged']);
   });
 

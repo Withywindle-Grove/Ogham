@@ -28,6 +28,7 @@ export const STATIC_PARTS = [
   { name: 'migration stamp order', command: 'node scripts/migration-stamp-order.mjs' },
   { name: 'migration realtime writes', command: 'node scripts/migration-realtime-writes.mjs' },
   { name: 'migration btrim', command: 'node scripts/migration-btrim.mjs' },
+  { name: 'migration place chain', command: 'node scripts/migration-place-chain.mjs' },
 ];
 
 const seconds = (since) => Math.round((Date.now() - since) / 1000);

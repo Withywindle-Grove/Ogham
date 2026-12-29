@@ -20,8 +20,8 @@
 //       by the night run (schedule, 07:00 UTC). A pull request's layout is unchanged (the ready label).
 // unchecked  layout only, on a run by hand with PICTURES=skip (#1419): the shards don't run and the job fails with a
 //       message, as wait does, so its check never counts as passed pictures.
-// left-out  database and layout, on a run by hand with CHECK_ONLY=true (#1899: the full check of a ticket branch in the
-//       GitHub check trial): neither runs. The database job then has another name, and layout fails with a message, so
+// left-out  database and layout, on a run by hand with CHECK_ONLY=true (#1899: the full check of a ticket branch in the cloud,
+//       docs/testing.md, A ticket's check on GitHub): neither runs. The database job then has another name, and layout fails with a message, so
 //       neither counts as passed.
 //
 // Inputs (environment): EVENT (github.event_name), ACTION (the pull request's action, e.g. labeled), LABELS (the

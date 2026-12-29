@@ -105,7 +105,8 @@ export function argumentCount(text, open) {
   return null;
 }
 
-const lineOf = (text, index) => text.slice(0, index).split('\n').length;
+/** The line of `text` that holds `index`, from 1. */
+export const lineOf = (text, index) => text.slice(0, index).split('\n').length;
 
 /** The one-argument btrim calls in a migration's text: their line numbers, in order. */
 export function oneArgumentCalls(text) {
@@ -121,21 +122,22 @@ export function oneArgumentCalls(text) {
 }
 
 /**
- * The problems of one new migration (`file`, its `text`), one plain line each. A marker with a reason allows one
- * flagged call on its own line, or on the first line of code after it when only comment or blank lines stand between
+ * The problems of one new migration (`file`, its `text`), one plain line each. `calls` gives the lines of the text's
+ * refused calls, `words` say what is wrong with one, and `marker` reads the comment `-- <markerName> <reason>`, the
+ * reason as its first group. Shared with scripts/migration-place-chain.mjs. A marker with a reason allows one flagged call on its own line, or on the first line of code after it when only comment or blank lines stand between
  * (review of PR 1277, nit 3: a marker left at the top pardoned any later call). A marker with no reason allows nothing
  * and is a problem itself. Line ends may be CRLF (nit 2).
  */
-export function fileProblems(file, text) {
+export function markedProblems(file, text, { calls, words, marker, markerName }) {
   const problems = [];
   const open = [];
   const lines = text.split(/\r?\n/);
   const codeOf = withoutComments(lines.join('\n')).split('\n');
   lines.forEach((line, index) => {
-    const match = MARKER.exec(line);
+    const match = marker.exec(line);
     if (!match) return;
     if (!match[1].trim()) {
-      problems.push({ line: index + 1, text: `${file}:${index + 1}: "-- btrim-ok:" needs a reason after it.` });
+      problems.push({ line: index + 1, text: `${file}:${index + 1}: "-- ${markerName}" needs a reason after it.` });
       return;
     }
     // The marker's reach: its own line, else the next line that holds code.
@@ -146,23 +148,29 @@ export function fileProblems(file, text) {
     }
     open.push(reach + 1);
   });
-  for (const line of oneArgumentCalls(lines.join('\n'))) {
+  for (const line of calls(lines.join('\n'))) {
     const index = open.indexOf(line);
     if (index >= 0) {
       open.splice(index, 1);
       continue;
     }
-    problems.push({
-      line,
-      text:
-        `${file}:${line}: btrim() with one argument trims spaces only, but the app's .trim() also trims tab, line ` +
-        `break, no-break space and the other Unicode blanks. Use private.stock_trim(x), which trims what the app ` +
-        `trims (it gives '' for null, where btrim gives null, and runs for signed-in users and the service role only), ` +
-        `or add "-- btrim-ok: <why spaces only is right>" at the end of its line or on the line above it.`,
-    });
+    problems.push({ line, text: `${file}:${line}: ${words}` });
   }
   return problems.sort((a, b) => a.line - b.line).map((problem) => problem.text);
 }
+
+/** The one-argument btrim calls of one new migration that no marker allows, one plain line each. */
+export const fileProblems = (file, text) =>
+  markedProblems(file, text, {
+    calls: oneArgumentCalls,
+    marker: MARKER,
+    markerName: 'btrim-ok:',
+    words:
+      `btrim() with one argument trims spaces only, but the app's .trim() also trims tab, line ` +
+      `break, no-break space and the other Unicode blanks. Use private.stock_trim(x), which trims what the app ` +
+      `trims (it gives '' for null, where btrim gives null, and runs for signed-in users and the service role only), ` +
+      `or add "-- btrim-ok: <why spaces only is right>" at the end of its line or on the line above it.`,
+  });
 
 /** Runs the check; returns the exit code. */
 export function run({ cwd = process.cwd(), log = console.log, error = console.error, exceptions } = {}) {
