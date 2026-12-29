@@ -23,6 +23,7 @@ import { BookRowsTable } from './BookRowsTable.tsx';
 import { LinkedWords, type NameTap } from './LinkedWords.tsx';
 import { TextLink } from './LinkInText.tsx';
 import { EyeToggle, Spark } from './parts.tsx';
+import { BookStatLine } from './StatWords.tsx';
 import './BookRows.css';
 
 /** The eyes of the rows, as one group is shown them; `tableRow` a table's row, in the pack's own count. */
@@ -344,7 +345,7 @@ function Box<E extends NamedEntry>({ row, mark, tableEntry, onCreature, nameTap 
     return nameTap ? nameTap(name) : name;
   };
   const inner = blocks.map((block, i) => {
-    if (block.kind === 'statLine') return <StatLine key={i} block={own !== null && block.statBlockId === own ? { ...block, statBlockId: null } : block} {...(onCreature && { onCreature: (id: string, button: Element) => onCreature(id, button, foes) })} />;
+    if (block.kind === 'statLine') return <BookStatLine key={i} block={own !== null && block.statBlockId === own ? { ...block, statBlockId: null } : block} names={(block.statBlockId !== null && row.statNames?.get(block.statBlockId)) || null} {...(onCreature && { onCreature: (id: string, button: Element) => onCreature(id, button, foes) })} />;
     if (block.kind === 'table' || block.kind === 'tableRef') {
       const table = bookCardTable(block, tableEntry);
       return table && <BookRowsTable key={i} table={table} />;
@@ -383,16 +384,5 @@ function Box<E extends NamedEntry>({ row, mark, tableEntry, onCreature, nameTap 
     <BookLinksContext.Provider value={boxed}>
       <div className="book-rows__inner">{words}</div>
     </BookLinksContext.Provider>
-  );
-}
-
-/** The book's stat line, as printed: a button that opens its creature, where the pack names one and a tap can open it. */
-function StatLine({ block, onCreature }: { block: Extract<RuleBlock, { kind: 'statLine' }>; onCreature?: (statBlockId: string, button: Element) => void }) {
-  const { statBlockId } = block;
-  if (statBlockId === null || !onCreature) return <p className="book-rows__p book-rows__stat">{plainLinks(block.text)}</p>;
-  return (
-    <button type="button" className="book-rows__stat book-rows__stat--tap" onClick={(event) => onCreature(statBlockId, event.currentTarget)}>
-      {plainLinks(block.text)}
-    </button>
   );
 }
