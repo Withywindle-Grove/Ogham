@@ -8431,7 +8431,7 @@ export type Database = {
         }
       }
       call_scene_vote: {
-        Args: { campaign: string }
+        Args: { actor?: string; campaign: string }
         Returns: {
           called_by: string | null
           campaign_id: string
