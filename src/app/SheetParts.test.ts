@@ -11,11 +11,12 @@ const now = new Date(2026, 10, 8, 15, 0, 0);
 const at = (day: number, hour = 9) => new Date(2026, 10, day, hour, 0, 0).toISOString();
 
 describe('whenWords', () => {
-  // Purpose: the same day reads "today", the day before "yesterday", older ones the day and month.
-  it('says today, yesterday, then the date', () => {
+  // Purpose: the same day reads "today", the day before "yesterday", older ones the date in the device's own order, as
+  // "joined …" on the GM's Players page (#2484).
+  it("says today, yesterday, then the date in the device's own order", () => {
     expect(whenWords(at(8), now)).toBe('today');
     expect(whenWords(at(7, 23), now)).toBe('yesterday');
-    expect(whenWords(at(2), now)).toBe('2 Nov');
+    expect(whenWords(at(2), now)).toBe(new Date(2026, 10, 2).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
   });
 
   // Purpose: a time that cannot be read gives no words, never "Invalid Date".

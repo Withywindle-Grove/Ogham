@@ -12,7 +12,7 @@ import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { WarningSign } from '../ui/parts.tsx';
 import { registry } from './services.ts';
 
-/** "today", "yesterday", else the day and month ("6 Nov"): when a note or a change was made. */
+/** "today", "yesterday", else the date in the device's own order, as the dates beside it ("Nov 6", #2484): when a note or a change was made. */
 export function whenWords(iso: string, now: Date = new Date()): string {
   const then = new Date(iso);
   if (Number.isNaN(then.getTime())) return '';
@@ -20,7 +20,7 @@ export function whenWords(iso: string, now: Date = new Date()): string {
   const ago = day(now) - day(then);
   if (ago <= 0) return 'today';
   if (ago === 1) return 'yesterday';
-  return then.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return then.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

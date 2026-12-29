@@ -84,6 +84,7 @@ import { ViewBand } from '../ui/ViewBand.tsx';
 import { loadCharacter, type MyCharacter } from '../core/myCharacters.ts';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import { characterFigures } from './fromSetting.ts';
+import { runesHeld } from './listLevelGroup.ts';
 import { hasSpells } from './MagicTab.tsx';
 import type { PlayerTab } from './navTabs.ts';
 import { PlayerScreen } from './PlayerScreen.tsx';
@@ -94,7 +95,7 @@ import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { Exploration } from './Exploration.tsx';
 import { GmScenePageProvider } from './gmScenePageNow.tsx';
-import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
+import { CardHost, SceneWaitingProvider, useWaitingPopUps, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
@@ -319,8 +320,12 @@ export function GmCampaign({
   };
 
   /** Whether a character has a Magic tab (tfg-2), as its Player screen decides it (`hasSpells`). */
-  const hasMagicTab = (character: PlayerCharacter | GmCharacter) =>
-    !!setting && (prepared.has(character.id) || hasSpells(characterFigures(setting, character, fieldsInPlay(fieldDefs, fieldsOffFor(setting, character))), null, character.level, settledChoices(setting)));
+  const hasMagicTab = (character: PlayerCharacter | GmCharacter) => {
+    if (!setting) return false;
+    if (prepared.has(character.id)) return true;
+    const figures = characterFigures(setting, character, fieldsInPlay(fieldDefs, fieldsOffFor(setting, character)));
+    return hasSpells(figures, null, character.level, settledChoices(setting), runesHeld(setting, figures, character));
+  };
 
   /** "Remove player" in the ⋯ of each of a player's rows (#2453); not in a retired campaign. */
   const removeItem = (player: Player | null) =>
@@ -877,7 +882,7 @@ export function GmCampaign({
             {/* What lit the Players tab leads it (plan m5b-sheet-revised PR 2, step 10): Waiting for you above, then
                 Waiting for approval, before the invites not used yet. */}
             {(waiting.length > 0 || waitingChanges.length > 0) && (
-              <>
+              <WhileCardsHere>
                 <SectionHeading level={3} id="gm-waiting-approval">
                   Waiting for approval
                 </SectionHeading>
@@ -890,7 +895,7 @@ export function GmCampaign({
                   <CardHost key={character.id} id={`character:${character.id}`} />
                 ))}
                 </div>
-              </>
+              </WhileCardsHere>
             )}
 
             {openInvites.length > 0 && (
@@ -1020,6 +1025,15 @@ function AppUpdateWaiting() {
       ]
     : [];
   return <>{useWaitingSource(APP_KEY, items, { inPlace: false })}</>;
+}
+
+/** Waiting for approval, heading and cards: hidden while the open Notices holds the cards, so no heading stands alone (#2484). */
+function WhileCardsHere({ children }: { children: ReactNode }) {
+  return (
+    <div className="gm-players__waiting" hidden={useWaitingPopUps()?.popup === 'notices'}>
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -1553,7 +1567,7 @@ function ApprovalRow({
             <Icon name="delete" size={20} />
             Delete
           </button>
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setAskingLevel(character.level)}>
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setAskingLevel(character.level < 20 ? character.level + 1 : character.level - 1)}>
             <Icon name="edit" size={20} />
             Ask for a different level
           </button>
