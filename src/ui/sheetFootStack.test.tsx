@@ -12,6 +12,8 @@
 //   * every Dialog measures its feet as it opens (the measure is wired to the card);
 //   * a button that comes into a foot without the card changing size is measured too;
 //   * a font that loads after the pop-up opened makes its feet measured again (Safari never fires `loadingdone`);
+//   * a card that gets wider has its feet measured again; one whose height alone changes does not (each measure lays the
+//     whole page out again: the gallery's Safari check ran out of time on it, run 52400717374);
 //   * a foot gives its buttons in the order written: the plain one, then the main one.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -182,6 +184,44 @@ describe("a Dialog's feet are measured (prt-6)", () => {
     } finally {
       cleanup();
       Reflect.deleteProperty(document, 'fonts');
+    }
+  });
+
+  it('measures again when the card gets wider, and not when only its height changes', async () => {
+    const resized: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(tell: () => void) {
+          resized.push(tell);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    let width = 100;
+    let measures = 0;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.tagName === 'BUTTON') measures += 1;
+      return rect(this.tagName === 'BUTTON' ? 80 : width);
+    });
+    try {
+      render(<Foot two />);
+      expect(look(screen.getByTestId('foot'))).toBe('list');
+      measures = 0;
+      // Each measure waits for the next frame.
+      const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+      resized.forEach((tell) => tell());
+      await nextFrame();
+      expect(measures, 'the same width: nothing measured').toBe(0);
+      width = 400;
+      resized.forEach((tell) => tell());
+      await nextFrame();
+      expect(look(screen.getByTestId('foot'))).toBe('20 px');
+    } finally {
+      cleanup();
+      vi.unstubAllGlobals();
     }
   });
 

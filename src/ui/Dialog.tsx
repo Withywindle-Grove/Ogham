@@ -196,8 +196,8 @@ export function stackFeet(card: HTMLElement): void {
 }
 
 /**
- * Keeps every foot in this card at the size its words fit (prt-6): on open, on a resize, when a
- * button comes or goes or its words change (a foot's buttons can change without the card changing size), and
+ * Keeps every foot in this card at the size its words fit (prt-6): on open, when the room changes, when
+ * a button comes or goes or its words change (a foot's buttons can change without the card changing size), and
  * after each load of a webfont (it changes the buttons' widths).
  */
 function useStackedFeet(card: RefObject<HTMLElement | null>) {
@@ -205,11 +205,25 @@ function useStackedFeet(card: RefObject<HTMLElement | null>) {
     const el = card.current;
     if (!el) return;
     let open = true;
+    // What the feet hang on beside their words: the card's width, the room round it (a card as narrow as its content
+    // does not widen with the screen) and the text size. Never the height: each measure lays the whole page out again.
+    const room = () => [el.clientWidth, el.parentElement?.clientWidth, document.documentElement.dataset.textSize].join('|');
+    let measured = '';
     const run = () => {
-      if (open) stackFeet(el);
+      if (!open) return;
+      stackFeet(el);
+      measured = room();
     };
     run();
-    const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(run) : null;
+    // In the next frame, as the row of choices does: a resize that is taken back at once measures nothing.
+    let frame = 0;
+    const resized = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (room() !== measured) run();
+      });
+    };
+    const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resized) : null;
     size?.observe(el);
     // Elements and words only, never attributes: the foot's classes are ours, so the measure can't set itself off.
     const content = typeof MutationObserver !== 'undefined' ? new MutationObserver(run) : null;
@@ -218,6 +232,7 @@ function useStackedFeet(card: RefObject<HTMLElement | null>) {
     return () => {
       open = false;
       fontsDone();
+      cancelAnimationFrame(frame);
       size?.disconnect();
       content?.disconnect();
     };

@@ -57,7 +57,9 @@ for (const size of WIDTHS) {
       test(`gallery (${size.name}, ${theme}) matches the approved pictures`, async ({ page }) => {
         test.skip(!CI, 'compared in CI only: the approved pictures are drawn on Linux');
         test.skip(INTO_HELD_STACK, 'not compared on a pull request into a held stack: the stack is compared on its way to main');
-        test.setTimeout(300_000); // one picture per section; the gallery outgrew 30 s on a tablet (#567), then 120 s in WebKit (night run 19 Dec)
+        // One picture per section; the gallery outgrew 30 s on a tablet (#567), then 120 s in WebKit (night run 19 Dec). 600 s
+        // since 2026-12-29: a changed section is shot twice, not once, and PR 2319 changes 48 of a view's 69.
+        test.setTimeout(600_000);
         await page.goto(`/gallery.html?theme=${theme}`);
         await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
