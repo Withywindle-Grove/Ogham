@@ -146,7 +146,19 @@ export function RemoveCharacter({
       </p>
       <div className="remove-panel__actions">
         <ButtonGroup>
-          {/* #1133 R3-41 (Francis, 2026-12-19): icon left of each word. */}
+          {/* #1133 R3-41 (Francis, 2026-12-19): icon left of each word. The main one is at the right. */}
+          <button
+            type="button"
+            className="button-secondary"
+            aria-busy={busy}
+            onClick={() => {
+              setOpen(false);
+              setError(null);
+            }}
+          >
+            <Icon name="cancel" size={20} />
+            Cancel
+          </button>
           <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void download()}>
             <Icon name="export" size={20} />
             Download a copy
@@ -159,18 +171,6 @@ export function RemoveCharacter({
           >
             <Icon name="delete" size={20} />
             {busy ? 'Working…' : CONFIRM_LABEL[kind]}
-          </button>
-          <button
-            type="button"
-            className="button-secondary button-secondary--small"
-            aria-busy={busy}
-            onClick={() => {
-              setOpen(false);
-              setError(null);
-            }}
-          >
-            <Icon name="cancel" size={20} />
-            Cancel
           </button>
         </ButtonGroup>
       </div>

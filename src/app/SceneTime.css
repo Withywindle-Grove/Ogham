@@ -93,19 +93,11 @@
   gap: var(--space-2);
 }
 
-/* The band's other sheets (S10: Weather, Set the date): their fields one
-   under another, T6's stacked button at the foot's right. */
+/* The Weather sheet (S10): its fields one under another, T6's stacked button at the foot's right. */
 .top-sheet {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  min-width: 0;
-}
-
-.top-sheet__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -381,29 +373,87 @@
   gap: var(--space-2);
 }
 
-/* Set the date (S10; page 16, T6): the month is one field that opens the sheet of months; the name, then the chevron
-   at its end. */
+/* Set the date (S10; the standard look since #2381): two pairs, the day and the month, the hour and the minute, each
+   small name over its control and each control as wide as its half. The first pair's names stand at the foot of the ✕'s
+   line, so every name is as near to its control. The month is a raised tile that opens the months. */
+.set-date {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-inline-size: 0;
+}
+
+.set-date__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.set-date__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-inline-size: 0;
+}
+
+.set-date__field > .typed-stepper {
+  inline-size: 100%;
+}
+
+.set-date__names {
+  align-items: end;
+  /* As wide as the controls under it: the ✕ and its gap stand over the second name's free end. */
+  margin-inline-end: calc(0px - var(--tap));
+  min-block-size: var(--tap);
+}
+
+.set-date__pair--first > .set-date__field > .small-name {
+  display: none;
+}
+
+/* Too narrow for two: one under the other, and the second name goes back over its control. */
+@media (max-width: 374px) {
+  .set-date__pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .set-date__names > .small-name + .small-name {
+    display: none;
+  }
+
+  .set-date__pair--first > .set-date__field + .set-date__field > .small-name {
+    display: block;
+  }
+}
+
 .set-date__month {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: var(--tap);
-  max-width: 100%;
+  inline-size: 100%;
+  /* As tall as the stepper beside it, its edge counted in. */
+  min-block-size: calc(var(--tap-step) + 2 * var(--line-hair));
+  padding: var(--space-2) var(--space-3);
   color: var(--ink);
   font: inherit;
   text-align: start;
   cursor: pointer;
 }
 
-.set-date__month-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.set-date__month:active {
+  background: var(--tint);
 }
 
-.set-date__months {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
+.set-date__month > svg {
+  flex: none;
+}
+
+.set-date__month-name {
+  min-inline-size: 0;
+  font-size: var(--text-20);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
 }

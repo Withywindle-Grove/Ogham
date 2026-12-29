@@ -13,6 +13,8 @@
 //   6. Everywhere: nothing scrolls sideways, every tap is 44 px and 8 px apart, and axe finds no serious problem, at
 //      1180 × 820, the PC (1440) and 375, light and dark.
 //   7. A magic item's sheet over Resolve has its rows with an eye each, 44 px, in the book's face (97-G31, #2090).
+//   8. Each − + pill of the XP rows stands whole, at 0, at 999 and beside a seven-digit sum, also with Larger text
+//      (#2477): on a phone the name stands over the pill and its XP; wider, the three keep one line.
 // It saves pictures in test-results/layout-screens for sitting C to set beside page 97's frames.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -42,6 +44,29 @@ async function openResolve(page: Page, query: string) {
   const pop = page.getByRole('dialog', { name: 'Resolve encounter' });
   await expect(pop.getByRole('table', { name: 'XP' })).toBeVisible();
   return pop;
+}
+
+// Purpose 8, between the sizes (#2477): the smallest phone, and a narrow Split View on a tablet (under 700 px the pop-up
+// is no wider than 440 px): every pill whole there too, under its name, beside a seven-digit sum and with Larger text.
+for (const width of [320, 600, 690]) {
+  for (const text of ['normal', 'larger'] as const) {
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`every pill of the XP rows stands whole in a ${width} px window (${text} text, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 820 });
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.addInitScript((chosen) => localStorage.setItem('grimoire.textSize', chosen), text);
+        const pop = await openResolve(page, 'foesXp=messy');
+        await expect(pop.locator('.stepper')).toHaveCount(3);
+        const [name, pill] = [await box(pop.getByText('Bog lurker', { exact: true })), await box(pop.locator('.stepper').first())];
+        expect(pill.y, 'the pill under the name').toBeGreaterThanOrEqual(name.y + name.height);
+        await page.screenshot({ path: `test-results/layout-screens/2477-resolve-xp-pills-${text}-${width}-${scheme}.png` });
+        expect(await pop.locator('.book-table__box').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        const problems = await layoutProblems(page);
+        // At 320 px with Larger text the Scene page behind is 3 px too wide, under the 375 px the app is held to.
+        expect(width === 320 && text === 'larger' ? problems.filter((p) => !p.startsWith('scrolls sideways')) : problems).toEqual([]);
+      });
+    }
+  }
 }
 
 for (const size of SIZES) {
@@ -117,6 +142,48 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
+
+      // Purpose 8 (#2477): on a phone each pill is whole, the foe's name over it and the XP beside it at the right edge; on
+      // a tablet and the PC the name, the pill and the XP keep one line. The table still reads Foe, Defeated, XP.
+      for (const text of ['normal', 'larger'] as const) {
+        test(`every pill of the XP rows stands whole, with 0, 999 and a large sum (${text} text)`, async ({ page }) => {
+          await page.addInitScript((chosen) => localStorage.setItem('grimoire.textSize', chosen), text);
+          const pop = await openResolve(page, 'foesXp=messy');
+          const table = pop.getByRole('table', { name: 'XP' });
+          await expect(table.locator('[role=columnheader]')).toHaveText(['Foe', 'Defeated', 'XP']);
+          await expect(table.locator('[role=row]')).toHaveCount(5);
+          await pop.getByRole('textbox', { name: 'Defeated Bog lurker' }).fill('0');
+          await pop.getByRole('textbox', { name: 'Additional XP' }).fill('999');
+          await expect(pop.getByRole('button', { name: 'Add 1,249,749 XP' })).toBeVisible();
+          const right = (await box(table)).x + (await box(table)).width;
+          for (const foe of ['Bog lurker', 'Bartholomew Reedwater-Finch of the Lower Fens', 'Additional XP']) {
+            const row = table.getByRole('row').filter({ hasText: foe });
+            const [name, xp] = [await box(row.locator('.resolve__name')), await box(row.locator('strong'))];
+            const [minus, plus] = [await box(row.getByRole('button', { name: /^Lower/ })), await box(row.getByRole('button', { name: /^Raise/ }))];
+            for (const end of [minus, plus]) expect(Math.min(end.width, end.height), `${foe}: a full tap`).toBeGreaterThanOrEqual(47.5);
+            expect(xp.x, `${foe}: the XP after the pill`).toBeGreaterThanOrEqual(plus.x + plus.width + 7.5);
+            expect(Math.abs(xp.y + xp.height / 2 - (plus.y + plus.height / 2)), `${foe}: the XP level with the pill`).toBeLessThanOrEqual(phone ? 2 : 24);
+            if (phone) {
+              expect(minus.y, `${foe}: the pill under the name`).toBeGreaterThanOrEqual(name.y + name.height);
+              expect(Math.abs(xp.x + xp.width - (right - 8)), `${foe}: the XP at the right edge`).toBeLessThanOrEqual(1.5);
+            } else expect(minus.x, `${foe}: the pill beside the name`).toBeGreaterThanOrEqual(name.x + name.width);
+          }
+          // One width for the three, so each + stands under the last one ("Defeated" is over their middle).
+          if (phone && text === 'normal') {
+            const pills = await Promise.all((await allOf(table.locator('.stepper'), { atLeast: 3 })).map(box));
+            for (const pill of pills) expect(Math.abs(pill.width - pills[0]!.width)).toBeLessThanOrEqual(1);
+          }
+          // A foe with no XP has no pill: its 0 stands beside its name.
+          const none = table.getByRole('row').filter({ hasText: 'Mother Sedge' });
+          const [sedge, zero] = [await box(none.getByRole('cell').first()), await box(none.locator('strong'))];
+          expect(zero.y).toBeGreaterThanOrEqual(sedge.y);
+          expect(zero.y + zero.height).toBeLessThanOrEqual(sedge.y + sedge.height + 1);
+          await page.screenshot({ path: shot(`2477-resolve-xp-pills-${text}`) });
+          expect(await pop.locator('.book-table__box').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+          expect(await layoutProblems(page)).toEqual([]);
+          expect(await accessibilityProblems(page)).toEqual([]);
+        });
+      }
 
       // Purpose 4 (97-G21).
       test('the Treasure tab: what is left, Skip and Send to party stash', async ({ page }) => {

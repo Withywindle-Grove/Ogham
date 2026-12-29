@@ -240,7 +240,7 @@ for (const size of SIZES) {
     });
 
     test('11: the Table library with no table', async ({ page }) => {
-      await page.goto('/layout.html?as=gm');
+      await page.goto('/layout.html?as=gm&setOut=1');
       await campaignRow(page).click();
       await page.getByRole('button', { name: 'Table library ›' }).click();
       const library = page.getByRole('dialog', { name: 'Table library' });

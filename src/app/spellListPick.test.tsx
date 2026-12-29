@@ -209,7 +209,7 @@ describe("the GM's approval card names the picked spell list (cl-18, a5-6)", () 
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, /^Players/);
-    await screen.findByText('New character waiting: Tam');
+    await screen.findByRole('group', { name: 'New character waiting: Tam' });
     return user;
   }
   /** The card's first section, "Who they are". */
