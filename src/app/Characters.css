@@ -24,6 +24,16 @@
   resize: vertical;
 }
 
+/* Variant "On a tile" (#2506, #2507; the log's note, a message): the words stand as far from the field's top line as
+   from its side: a line of them holds the rest above its letters. */
+.field__input.field__textarea--tile {
+  padding-block: calc(var(--pad) - 0.35 * var(--text-20));
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+  background: var(--page);
+  font-size: var(--text-20);
+}
+
 /* Back and Next side by side, as in the design (1 : 2). */
 .footer-buttons {
   display: grid;

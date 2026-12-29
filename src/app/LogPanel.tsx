@@ -1,6 +1,6 @@
 // The full-screen panel the log opens in (ruled 2026-10-24); Messages (M5b g4) and the GM reference (M5b g5) open in it
 // too. Its first row, on one line with the ✕, is the page's to fill (#2506).
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseButton } from '../ui/parts.tsx';
 import './LogPanel.css';
@@ -10,18 +10,25 @@ const DRAG = 80;
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-// The place in the open panel's first row that its page may fill; null while the panel is not yet drawn, undefined outside one.
-const FirstRow = createContext<HTMLElement | null | undefined>(undefined);
+// The open panel's first row, for its page: the place to fill (null while the panel is not yet drawn), and how the page
+// says that the row is its own, empty or not. Undefined outside a panel.
+const FirstRow = createContext<{ place: HTMLElement | null; take: (taken: boolean) => void } | undefined>(undefined);
 
 /**
  * What a page puts in the panel's first row, on one line with the ✕ (#2506): its buttons. The row stays while the page
- * scrolls, and the page takes the standard look (campaignLog.css). A page without it keeps the older row, the handle and
+ * scrolls, and the page takes the standard look (LogPanel.css), also with nothing in the row (Messages while it loads,
+ * #2507). A page without it keeps the older row, the handle and
  * the ✕ alone (GM Reference, until its own drawing). Outside a panel it stands where it is written.
  */
-export function PanelFirstRow({ children }: { children: ReactNode }) {
-  const place = useContext(FirstRow);
-  if (place === undefined) return <div className="log-panel__first">{children}</div>;
-  return place && createPortal(children, place);
+export function PanelFirstRow({ children }: { children?: ReactNode }) {
+  const row = useContext(FirstRow);
+  const take = row?.take;
+  useLayoutEffect(() => {
+    take?.(true);
+    return () => take?.(false);
+  }, [take]);
+  if (row === undefined) return <div className="log-panel__first">{children}</div>;
+  return row.place && createPortal(children, row.place);
 }
 
 /**
@@ -35,7 +42,9 @@ export function LogPanel({ onClose, children, label = 'Log' }: { onClose: () => 
   const start = useRef<number | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
-  const [firstRow, setFirstRow] = useState<HTMLDivElement | null>(null);
+  const [place, setPlace] = useState<HTMLDivElement | null>(null);
+  const [taken, setTaken] = useState(false);
+  const firstRow = useMemo(() => ({ place, take: setTaken }), [place]);
   // The latest onClose, so a re-render (an undo) doesn't run the opening effect again and move focus.
   const close = useRef(onClose);
   useEffect(() => {
@@ -103,7 +112,7 @@ export function LogPanel({ onClose, children, label = 'Log' }: { onClose: () => 
     <div className="log-panel__backdrop" onClick={onClose}>
       <div
         ref={panel}
-        className={dragging ? 'log-panel log-panel--dragging' : 'log-panel'}
+        className={`log-panel${taken ? ' log-panel--row' : ''}${dragging ? ' log-panel--dragging' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={label}
@@ -117,7 +126,7 @@ export function LogPanel({ onClose, children, label = 'Log' }: { onClose: () => 
       >
         <div ref={top} className="log-panel__top" data-testid="log-sheet-handle">
           <span className="log-panel__handle" aria-hidden="true" />
-          <div ref={setFirstRow} className="log-panel__first" />
+          <div ref={setPlace} className="log-panel__first" />
           <CloseButton className="log-panel__close" onClose={onClose} />
         </div>
         <div className="log-panel__body">

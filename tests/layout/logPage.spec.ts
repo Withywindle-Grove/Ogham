@@ -5,12 +5,14 @@
 //      the ✕ (on a phone Verbose stands under Write a note), and stays in view while a long list scrolls.
 //   3. The list is one raised tile with thin solid lines, none under the last row.
 //   4. The space above a tile's first words is that at its side (24 px, on a phone 16), measured to the tops of the
-//      letters; so is the space above the words in the note's field.
+//      letters; so is the space above the words in the note's field. On a tablet the first row has as much over it as
+//      under it.
 //   5. A note's Cancel and Save note are equal halves, 56 px high, the main one at the right.
 //   6. The GM Reference opens in the same panel with its older row: the handle and the ✕ alone.
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { inkSpace, olderFamilies, rowSpace } from './panelPage.ts';
 import { openBarItem, openTab } from './playerTabs.ts';
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Log' });
@@ -92,41 +94,8 @@ const STATES: State[] = [
   },
 ];
 
-/** From an element's border to the tops of its first capitals, and to its first word's left edge, in px. */
-const inkSpace = (box: Locator, words: string) =>
-  box.evaluate((el, inside) => {
-    const node = inside === 'textarea' ? el : el.querySelector(inside)!;
-    const style = getComputedStyle(node);
-    const pen = document.createElement('canvas').getContext('2d')!;
-    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const m = pen.measureText('H');
-    const line = parseFloat(style.lineHeight);
-    // The letters' tops in a line: half of the leading, then the font's room above its capitals.
-    const above = (line - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent;
-    const outer = el.getBoundingClientRect();
-    const own = node.getBoundingClientRect();
-    const px = (value: string) => parseFloat(value) || 0;
-    return {
-      top: own.top - outer.top + px(style.borderTopWidth) + px(style.paddingTop) + above,
-      side: own.left - outer.left + px(style.borderLeftWidth) + px(style.paddingLeft),
-    };
-  }, words);
-
-/** Every family a shown text of the panel is set in (the ✕ and the ⓘ are signs, not words). */
-const families = (page: Page) =>
-  dialog(page).evaluate((el) => {
-    const found = new Set<string>();
-    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    while (walk.nextNode()) {
-      const parent = walk.currentNode.parentElement!;
-      if (walk.currentNode.textContent?.trim() && !parent.closest('[aria-hidden="true"]')) found.add(getComputedStyle(parent).fontFamily.split(',')[0]!.replace(/["']/g, ''));
-    }
-    for (const field of el.querySelectorAll('textarea, input')) found.add(getComputedStyle(field).fontFamily.split(',')[0]!.replace(/["']/g, ''));
-    return [...found].filter((f) => f !== 'Bitter' && f !== 'Alegreya Sans SC');
-  });
-
 async function clean(page: Page) {
-  expect(await families(page)).toEqual([]);
+  expect(await olderFamilies(dialog(page))).toEqual([]);
   expect(await layoutProblems(page)).toEqual([]);
   expect(await accessibilityProblems(page)).toEqual([]);
 }
@@ -199,6 +168,8 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
     // Purpose 4.
     test('the space above the first words is the space at their side', async ({ page }) => {
       await log(page);
+      const row = await rowSpace(dialog(page));
+      if (!phone) expect(Math.abs(row.over - row.under)).toBeLessThanOrEqual(1);
       const list = await inkSpace(dialog(page).locator('.log__list'), '.log__line');
       expect(Math.abs(list.top - side)).toBeLessThanOrEqual(1);
       expect(Math.abs(list.side - side)).toBeLessThanOrEqual(1);

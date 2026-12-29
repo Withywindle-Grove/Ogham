@@ -1497,7 +1497,7 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // tf-9: New message's Attach and Send sit together, their bottoms level with the field's, inside the screen. Opened
+    // #2507: New message's Attach and Send sit together under the field, their bottoms level, inside the screen. Opened
     // from Players: the Scene's bar has no Messages (#1670).
     name: 'gm-message-compose',
     open: async (page) => {
@@ -1512,9 +1512,7 @@ const SCENES: Scene[] = [
       const width = page.viewportSize()!.width;
       expect(Math.abs(attach.y + attach.height - (send.y + send.height))).toBeLessThanOrEqual(1);
       expect(send.x + send.width).toBeLessThanOrEqual(width);
-      // Beside the field on a wide screen: level with its foot; under it on a phone.
-      if (send.y < field.y + field.height) expect(Math.abs(send.y + send.height - (field.y + field.height))).toBeLessThanOrEqual(1);
-      else expect(send.y).toBeGreaterThanOrEqual(field.y + field.height);
+      expect(send.y).toBeGreaterThanOrEqual(field.y + field.height);
     },
   },
   {

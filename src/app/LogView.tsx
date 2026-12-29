@@ -558,7 +558,7 @@ function NoteForm({
         </label>
         <textarea
           id={`${id}-text`}
-          className="field__input field__textarea"
+          className="field__input field__textarea field__textarea--tile"
           rows={3}
           maxLength={2000}
           value={text}

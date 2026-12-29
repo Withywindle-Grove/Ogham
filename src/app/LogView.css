@@ -36,6 +36,12 @@
   border-block-end: 0;
 }
 
+/* The same under the last words, when no button stands under them. */
+.log__entry:last-child > .log__line-button:last-child {
+  margin-block-end: calc(0px - 0.35 * var(--text-16));
+  padding-block-end: 0;
+}
+
 /* The whole line is the tap target that shows its actions. */
 .log__line-button {
   display: flex;
@@ -144,15 +150,6 @@
   text-transform: none;
 }
 
-/* The words stand as far from the field's top line as from its side: a line of them holds the rest above its letters. */
-.log__form .field__input.field__textarea {
-  padding-block: calc(var(--pad) - 0.35 * var(--text-20));
-  border-color: var(--control);
-  border-radius: var(--radius-card);
-  background: var(--page);
-  font-size: var(--text-20);
-}
-
 .log__empty,
 .log__explained {
   margin: 0;
@@ -227,9 +224,10 @@
   align-items: center;
   gap: var(--space-1);
   padding: 0 0 0 var(--space-4);
-  border: 1px solid var(--outline);
+  border: var(--line-control) solid var(--selected-edge);
   border-radius: var(--radius-pill);
-  background: var(--tint);
+  background: var(--selected);
+  font-weight: var(--weight-book-name);
 }
 
 .log__chip-clear {
@@ -248,6 +246,11 @@
 }
 
 @media (max-width: 699px) {
+  /* As much over Verbose, on its own line, as under it. */
+  .log-panel__first:has(> .switch) {
+    row-gap: var(--space-5);
+  }
+
   .log-panel__first > .switch {
     margin-inline-start: 0;
   }

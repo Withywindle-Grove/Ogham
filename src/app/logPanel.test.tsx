@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The full-screen panel and its first row (#2506). Purposes, in plain words:
 //   A page can put its buttons in the panel's first row, before the ✕; a page that puts none there keeps the older row.
+//   The row is the page's also while it has nothing to put there (Messages while it loads, #2507).
 //   In both, the ✕, Escape and a long drag from the top close the panel, and focus moves into it on opening.
 //   A finger that starts on a button in the row never drags the panel; one that starts on words in it does.
 //   Tab goes through the row's buttons and stays inside the panel.
@@ -67,6 +68,19 @@ describe('the first row', () => {
     cleanup();
     open(false);
     expect(document.querySelector('.log-panel__first')?.childElementCount).toBe(0);
+  });
+
+  it("is the page's also with nothing in it, until the page leaves", () => {
+    const page = (row: boolean) => (
+      <LogPanel label="Ledger" onClose={() => undefined}>
+        {row && <PanelFirstRow />}
+      </LogPanel>
+    );
+    const { rerender } = render(page(true));
+    const panel = screen.getByRole('dialog', { name: 'Ledger' });
+    expect(panel.classList.contains('log-panel--row')).toBe(true);
+    rerender(page(false));
+    expect(panel.classList.contains('log-panel--row')).toBe(false);
   });
 
   it('is dragged by its words, never by a button in it', () => {

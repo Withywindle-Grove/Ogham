@@ -4328,6 +4328,10 @@ if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag)
 const logFlag = new URLSearchParams(window.location.search).get('log');
 if (logFlag) (await import('./layoutLog.ts')).addLog(world, logFlag, { campaign, gm, wren });
 
+// &messages=thread|picture|many|failed|two (#2507; layoutMessages.ts).
+const messagesFlag = new URLSearchParams(window.location.search).get('messages');
+if (messagesFlag) (await import('./layoutMessages.ts')).addMessages(world, messagesFlag, { campaign, gm, sam, wren });
+
 // &stillShown=1|many (#2083; layoutStillShown.ts).
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');
 if (stillShownFlag) (await import('./layoutStillShown.ts')).addStillShown(world, { campaign, flag: stillShownFlag });

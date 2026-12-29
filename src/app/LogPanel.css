@@ -75,34 +75,35 @@
   align-self: center;
 }
 
-.log-panel:has(.log-panel__first:not(:empty)) {
+.log-panel--row {
   --font-body: var(--font-book-text);
   --font-heading: var(--font-book-text);
   --weight-heading: var(--weight-book-name);
   font-family: var(--font-book-text);
 }
 
-.log-panel__top:has(> .log-panel__first:not(:empty)) {
+.log-panel--row > .log-panel__top {
   align-items: flex-start;
   gap: var(--space-4);
-  padding-block: var(--space-5) var(--space-2);
+  /* As much over the row as under it, with the body's own space (20 px). */
+  padding-block: calc(var(--space-5) - var(--space-1)) var(--space-3);
 }
 
 /* The ✕ stands at the middle of the row's first line. */
-.log-panel__first:not(:empty) ~ .log-panel__close {
+.log-panel--row > .log-panel__top > .log-panel__close {
   min-block-size: var(--tap-step);
 }
 
-.log-panel__first:not(:empty) > * {
+.log-panel__first > * {
   min-block-size: var(--tap-step);
 }
 
-.log-panel__top:has(> .log-panel__first:not(:empty)) > .log-panel__handle {
+.log-panel--row > .log-panel__top > .log-panel__handle {
   top: var(--space-3);
 }
 
 /* Room for the shadow of the first tile. */
-.log-panel__top:has(> .log-panel__first:not(:empty)) + .log-panel__body {
+.log-panel--row > .log-panel__body {
   padding-block-start: var(--space-2);
 }
 
