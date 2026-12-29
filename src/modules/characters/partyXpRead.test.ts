@@ -100,13 +100,34 @@ describe('partyXpOf: the buckets of party XP', () => {
 });
 
 describe('treasure: whether it gives XP, and what a return to a settlement counts', () => {
-  // Purpose (07, 04 treasureXp): the campaign's Treasure gives XP overrides the pack; the pack's perGp above 0 gives it.
-  it('follows the pack’s perGp unless the campaign’s Treasure gives XP says otherwise', () => {
+  // Purpose (07, 04 treasureXp): the pack's perGp above 0 gives treasure XP, and the campaign's Treasure gives XP can
+  // turn it off.
+  it('follows the pack’s perGp unless the campaign turns it off', () => {
     expect(treasureGivesXp(xpRulesOf(fen), null)).toEqual({ gives: true, perGp: 1 });
+    expect(treasureGivesXp(xpRulesOf(fen), true)).toEqual({ gives: true, perGp: 1 });
     expect(treasureGivesXp(xpRulesOf(fen), false)).toEqual({ gives: false, perGp: 1 });
-    expect(treasureGivesXp(xpRulesOf([{}]), null)).toEqual({ gives: false, perGp: 0 });
-    expect(treasureGivesXp(xpRulesOf([{}]), true)).toEqual({ gives: true, perGp: 1 });
-    expect(treasureGivesXp(xpRulesOf([{ xp: { treasure: { perGp: 0 } } }]), null).gives).toBe(false);
+  });
+
+  // Purpose (#2428): with no figure in the pack, or 0, treasure gives no XP whatever the campaign's setting says, for
+  // each shape of `xp` that packs hold (#2293): with sources, with none, and no `xp` at all.
+  it.each([
+    ['an xp with sources', { xp: { sources: [{ id: 'exploration', name: 'Exploration' }] } }],
+    ['an xp with no sources', { xp: { rounding: 'down' } }],
+    ['no xp', {}],
+    ['a figure of 0', { xp: { treasure: { perGp: 0 } } }],
+  ])('gives none with no figure in the pack: %s', (_shape, rules) => {
+    const rulesSets = [{ currency: fen[0]!.currency, ...rules }];
+    for (const treasureXp of [true, false, null]) {
+      expect(treasureGivesXp(xpRulesOf(rulesSets), treasureXp)).toEqual({ gives: false, perGp: 0 });
+      expect(count([carried({})], { rulesSets, treasureXp })).toEqual({ count: [], notCounted: [] });
+    }
+  });
+
+  // Purpose (#2428): a figure of 1 goes on as before: 30 gold gives 30 XP, with the setting on or absent.
+  it('gives 30 XP for 30 gold with a figure of 1', () => {
+    for (const treasureXp of [true, null]) {
+      expect(count([carried({ id: 'cup', details: { value: { gp: 30 } } })], { treasureXp }).count).toEqual([{ lineId: 'cup', name: 'Silver chalice', xp: 30 }]);
+    }
   });
 
   const count = (lines: InventoryLine[], over: { rulesSets?: Record<string, unknown>[]; counted?: string[]; carriers?: string[]; choices?: Record<string, string>; treasureXp?: boolean | null } = {}) =>
