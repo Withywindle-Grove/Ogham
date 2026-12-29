@@ -38,6 +38,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
+import type { WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { couldNotRead, isSettlement, loadPackPlaces, loadPlaceLines, loadStatBlockName, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { chainInSettlement } from '../modules/expedition/areas.ts';
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
@@ -536,7 +537,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     blocked.explain(reads.chainComing ? 'Still reading the pack…' : cardEntry ? 'Couldn’t load this region.' : "This place isn't in an attached pack any more.", '', tile);
   };
   const trapRefused = refusedAt(standing, 'trap');
-  const bookOf = (data: Record<string, unknown>, packId: string) => (
+  const bookOf = ({ data, packEntryId }: Pick<WholePlaceEntry, 'data' | 'packEntryId'>, packId: string) => (
     <PlaceBook
       key={reading ? `ahead:${reading.packId}/${reading.entryId}` : `${placeKey}:${group}`}
       db={db}
@@ -544,6 +545,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       campaignId={campaign.id}
       data={data}
       packId={packId}
+      entryId={packEntryId}
       read={cardLines?.read ?? null}
       eyes={coming && !reading ? { coming: stillSaving, group } : eyeBlocked || !place ? { blocked: eyeBlocked ?? notHere, group } : { placeId: place.id, group }}
       explain={blocked.explain}
@@ -562,7 +564,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     (reads.entryComing ? (
       <SkeletonRows rows={3} label="Reading the place" />
     ) : readEntry ? (
-      bookOf(readEntry.data, place.pack.packId)
+      bookOf(readEntry, place.pack.packId)
     ) : (
       <PictureFailed words={BOOK_UNREAD} onRetry={retryPack} />
     ));
@@ -599,7 +601,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     ) : aheadNow.entry === null ? (
       <PictureFailed words={BOOK_UNREAD} onRetry={reads.retryAhead} />
     ) : (
-      bookOf(aheadNow.entry.data, reading.packId)
+      bookOf(aheadNow.entry, reading.packId)
     ));
 
   // Calls to adventure (B19; p2p-15, ⚑ 8): in a settlement always; at a place from a pack only where one of its calls

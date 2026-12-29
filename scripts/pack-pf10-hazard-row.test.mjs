@@ -49,11 +49,11 @@ const SHARED =
   'locations: "sl-loft": hazard 2 ("Cracked beam") and hazard 3 ("Wasp nest") share row "sl-beam"; each hazard has a row of its own, or showing one shows the other.';
 
 /** The note on the test pack's own hazard with no row, the loft's first. */
-const NOTE = { level: 'note', text: `locations: "sl-loft": hazard 1 ("${pack().locations.find((l) => l.id === 'sl-loft').hazards[0].name}") has no row: no eye shows it to the players, so the GM tells them of it.` };
+const NOTE = { level: 'note', text: `locations: "sl-loft": hazard 1 ("${pack().locations.find((l) => l.id === 'sl-loft').hazards[0].name}") has no row, so no line of the text is tied to it: right for one that is no trap; a trap takes the row that describes it.` };
 
 describe('the checker on the test pack (PF10)', () => {
-  // Purpose (#2364): a hazard with its row right is told nothing of. One with no row is a note, never an error: no eye of
-  // the app shows it now that Hidden here is gone, and the test pack as written still passes.
+  // Purpose (#2364): a hazard with its row right is told nothing of. One with no row is a note, never an error: it is right
+  // for a hazard that is no trap (#2437), and the test pack as written still passes.
   it('says nothing of a right row, and notes a hazard with none, with exit code 0', () => {
     const result = run(FIXTURE);
     expect(result.status).toBe(0);
@@ -66,7 +66,7 @@ describe('the checker on the test pack (PF10)', () => {
   // (no name, trigger or effect) is not noted.
   it('notes each hazard the app reads that has no row', () => {
     const file = { locations: [{ id: 'sl-yard', hazards: [{ trigger: 'Stepped on' }, { name: 'Loose slate', row: null }, { appearance: 'A dark patch.' }, { name: ' ' }] }] };
-    const noted = (hazard) => ({ level: 'note', text: `locations: "sl-yard": ${hazard} has no row: no eye shows it to the players, so the GM tells them of it.` });
+    const noted = (hazard) => ({ level: 'note', text: `locations: "sl-yard": ${hazard} has no row, so no line of the text is tied to it: right for one that is no trap; a trap takes the row that describes it.` });
     expect(hazardRowFindings(file)).toEqual([noted('hazard 1'), noted('hazard 2 ("Loose slate")')]);
   });
 
