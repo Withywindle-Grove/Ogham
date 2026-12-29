@@ -2,7 +2,6 @@
 // page 104, frames 104-E9 and 104-Q16). The pinned block's line, and the pop-up that it and Divinity's row open. The app
 // rolls nothing: the player rolls at the table. The turning's data is RC-2's reader (`turningOf`), read once here for the
 // tab and At hand.
-import type { ReactNode } from 'react';
 import './MagicTab.css';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
@@ -101,7 +100,6 @@ export function TurnSheet({
   play,
   turning,
   countInWords = false,
-  moves,
   onChanged,
   onClose,
 }: {
@@ -113,8 +111,6 @@ export function TurnSheet({
   turning: Turning;
   /** As a spell's (`SpellSheet`): the Player tab's pop-up. */
   countInWords?: boolean;
-  /** Its moves among the pinned abilities (the Player tab). */
-  moves?: ReactNode;
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -147,7 +143,6 @@ export function TurnSheet({
         roll={<TurnRoll turning={turning} />}
         act={{ icon: 'sun', label: 'Turn' }}
         countInWords={countInWords}
-        moves={moves}
         onUse={() => void turn()}
         onClose={onClose}
       />

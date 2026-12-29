@@ -52,7 +52,8 @@ function readLook(rootSelector) {
     const own = ownText(el);
     const face = style.fontFamily.split(',')[0].replace(/["']/g, '');
     if (/\p{L}{2}/u.test(own) && !/^(Bitter|Alegreya Sans SC)$/.test(face)) add(`typeface ${face}`, el);
-    if (/\bAverage\b/.test(own)) add('the word "Average"', el);
+    // In a long line the word may be the book's own.
+    if (/\bAverage\b/.test(own)) add('the word "Average"', el, own.length <= 60);
     if (['Top', 'Bottom', 'Left', 'Right'].some((side) => /double|dotted/.test(style[`border${side}Style`]) && parseFloat(style[`border${side}Width`]) > 0)) {
       add('dotted or double line', el);
     }

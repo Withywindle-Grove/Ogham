@@ -4,10 +4,10 @@
 //   Purpose:
 //   1. A caster's row shows View sheet, Pack, Magic, Scene and ⋯ in that order; a character without a Magic tab shows
 //      no Magic.
-//   2. ⋯ holds Edit, Give to a player and Remove, and the row has no other Edit; Edit opens the sheet's form, as the
-//      player's Edit does (⚑ 44), and Remove opens today's panel.
-//   3. An archived character keeps today's row; a waiting or sent-back one keeps today's row, and View sheet opens the
-//      full sheet (d5-22, ⚑ 43).
+//   2. ⋯ holds Edit, Give to a player, Remove character and Remove player (#2453), and the row has no other Edit; Edit
+//      opens the sheet's form, as the player's Edit does (⚑ 44), and Remove character opens today's panel.
+//   3. An archived character keeps today's row; a sent-back one keeps today's row with ⋯ at its end (#2453), and View
+//      sheet opens the full sheet (d5-22, ⚑ 43); a waiting one is no row.
 //   4. The GM's own character has the same row; its view's band reads "Your view of Ash", with no logged line.
 //   5. View sheet opens Wren's Player tab with the band "Sam's view of Wren" and its logged line; Pack, Magic and Scene
 //      open on their tabs with the same band; "‹ Players" returns to the Players list from every tab.
@@ -141,12 +141,12 @@ describe('the Players row (C15a; M3a, M3b)', () => {
     expect(screen.getByRole('button', { name: 'Invite a player' }).className).toContain('button-primary');
   });
 
-  it('⋯ holds Edit, Give to a player and Remove, and the row has no other Edit; Edit opens the form', async () => {
+  it('⋯ holds Edit, Give to a player, Remove character and Remove player, and the row has no other Edit; Edit opens the form', async () => {
     const user = await openPlayers();
     expect(within(rowOf('Wren')).queryByRole('button', { name: /Edit/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'More for Wren' }));
     const menu = document.querySelector('.more-menu__panel') as HTMLElement;
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Edit', 'Give to a player', 'Remove']);
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Edit', 'Give to a player', 'Remove character', 'Remove player']);
     await user.click(within(menu).getByRole('button', { name: 'Edit' }));
     // The same Edit screen the player's Edit opens (⚑ 44): the sheet's form, its way back to Players.
     await screen.findByRole('form', { name: 'Edit Wren' });
@@ -154,15 +154,15 @@ describe('the Players row (C15a; M3a, M3b)', () => {
     await screen.findByRole('button', { name: 'More for Wren' });
   });
 
-  it('Remove from ⋯ opens today’s panel; Cancel puts it away; Remove archives', async () => {
+  it('Remove character from ⋯ opens today’s panel; Cancel puts it away; Remove archives', async () => {
     const user = await openPlayers();
     await user.click(screen.getByRole('button', { name: 'More for Tam' }));
-    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: 'Remove character' }));
     const panel = await screen.findByRole('group', { name: 'Remove Tam' });
     await user.click(within(panel).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('group', { name: 'Remove Tam' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'More for Tam' }));
-    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: 'Remove character' }));
     await user.click(within(await screen.findByRole('group', { name: 'Remove Tam' })).getByRole('button', { name: 'Remove' }));
     await screen.findByText(/Tam was removed from The Reed Marches/);
     expect(actor(tam).status).toBe('archived');
@@ -171,7 +171,7 @@ describe('the Players row (C15a; M3a, M3b)', () => {
   it('a character removed from ⋯ and then restored comes back without its Remove panel open', async () => {
     const user = await openPlayers();
     await user.click(screen.getByRole('button', { name: 'More for Tam' }));
-    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: 'Remove character' }));
     await user.click(within(await screen.findByRole('group', { name: 'Remove Tam' })).getByRole('button', { name: 'Remove' }));
     const archived = (await screen.findByRole('heading', { name: 'Archived characters' })).nextElementSibling as HTMLElement;
     await user.click(within(archived).getByRole('button', { name: /Restore/ }));
@@ -180,7 +180,7 @@ describe('the Players row (C15a; M3a, M3b)', () => {
   });
 
   // A waiting character is not a row on Players: only in Waiting for approval (M3a; pg32-match, 2026-11-21).
-  it("an archived character keeps today's row; a sent-back one keeps today's, View sheet opening the full sheet; a waiting one is no row", async () => {
+  it("an archived character keeps today's row; a sent-back one keeps today's with ⋯, View sheet opening the full sheet; a waiting one is no row", async () => {
     Object.assign(actor(tam), { status: 'archived' });
     world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
     world.addCharacter(campaign, 'Moss', { ownerId: sam, approval: 'rejected' });
@@ -191,7 +191,7 @@ describe('the Players row (C15a; M3a, M3b)', () => {
     const approval = screen.getByRole('heading', { name: 'Waiting for approval' }).nextElementSibling as HTMLElement;
     expect(within(approval).getByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
     expect(within(rowOf('Moss')).getByText('Moss (sent back)')).toBeTruthy();
-    expect(buttonsOf(rowOf('Moss'))).toEqual(['View sheet', 'Delete']);
+    expect(buttonsOf(rowOf('Moss'))).toEqual(['View sheet', 'Delete', '⋯']);
     await user.click(screen.getByRole('button', { name: "View Moss’ sheet" }));
     // The full sheet's page, not the view: no band.
     await screen.findByRole('button', { name: 'Back to Players' });
@@ -438,10 +438,11 @@ describe('the pure parts', () => {
   it('whose a character is: a player’s, the GM’s own, or gone (archived or deleted)', () => {
     const character = (id: string, archived = false) => ({ id, archived }) as Player['characters'][number];
     const players = [{ userId: 'u-sam', name: 'Sam', joinedAt: '', characters: [character('wren'), character('fen', true)] }];
-    const own = [{ id: 'ash' }] as never[];
+    const own = [{ id: 'ash', archived: false }, { id: 'bryn', archived: true }] as never[];
     expect(whoseIs('wren', players, own)).toEqual({ player: 'Sam' });
     expect(whoseIs('ash', players, own)).toEqual({ player: null });
     expect(whoseIs('fen', players, own)).toBe('gone');
+    expect(whoseIs('bryn', players, own)).toBe('gone');
     expect(whoseIs('nobody', players, own)).toBe('gone');
   });
 });

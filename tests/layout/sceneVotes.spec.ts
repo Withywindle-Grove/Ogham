@@ -159,13 +159,24 @@ for (const size of [
         await clean(page);
       });
 
-      // Purpose (messy data): nobody is the caller yet, and the tap says who names one.
+      // Purpose (#2495): nobody is the caller yet, and a player's tap still calls a vote.
       test('with no caller', async ({ page }) => {
-        await openScene(page, '');
+        await openScene(page, '&vote=nobody');
         await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Caller/ }).click();
         await page.getByRole('group', { name: 'Caller' }).getByRole('button', { name: 'Vote' }).click();
-        await expect(page.getByText('Only the caller can call a vote.')).toBeVisible();
+        await expect(page.getByText('You called a vote')).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Explain your proposition to the party' })).toBeVisible();
         await shot(page, 'no-caller');
+        await clean(page);
+      });
+
+      // Purpose (#2495; hard rule 10): a player whose character waits for approval reads what they need.
+      test('with no character in play', async ({ page }) => {
+        await openScene(page, '&vote=waiting');
+        await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Caller/ }).click();
+        await page.getByRole('group', { name: 'Caller' }).getByRole('button', { name: 'Vote' }).click();
+        await expect(page.getByText('You can call a vote once you have a character in play.')).toBeVisible();
+        await shot(page, 'no-character');
         await clean(page);
       });
 
@@ -189,7 +200,7 @@ for (const size of [
         await page.getByRole('dialog', { name: 'Only Sam can vote here' }).getByRole('button', { name: 'Close' }).click();
         await page.getByRole('button', { name: /^Caller:/ }).click();
         await page.getByRole('group', { name: 'Caller' }).getByRole('button', { name: 'Vote' }).click();
-        await expect(page.getByRole('dialog', { name: 'Only the caller can call a vote' })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Only Sam can call a vote here' })).toBeVisible();
         await shot(page, 'gm-view-call');
         await clean(page);
       });
@@ -226,9 +237,9 @@ for (const size of [
         await expect(result).toHaveCount(0);
       });
 
-      // Purpose (97-P5, 97-Q6): Vote and Notes share the row under the open Caller tile, and another's tap says who can.
+      // Purpose (97-P5, 97-Q6): Vote and Notes share the row under the open Caller tile, and a player who is not the caller calls a vote (#2495).
       test('Vote beside Notes', async ({ page }) => {
-        await openScene(page, '&caller=other');
+        await openScene(page, '&vote=other');
         await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Caller/ }).click();
         const row = page.getByRole('group', { name: 'Caller' });
         const [vote, notes] = [await box(row.getByRole('button', { name: 'Vote' })), await box(row.getByRole('button', { name: 'Notes' }))];
@@ -237,8 +248,9 @@ for (const size of [
         await shot(page, 'caller-tiles');
         await clean(page);
         await row.getByRole('button', { name: 'Vote' }).click();
-        await expect(page.getByText('Only the caller can call a vote.')).toBeVisible();
-        await shot(page, 'only-the-caller');
+        await expect(page.getByText('You called a vote')).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Explain your proposition to the party' })).toBeVisible();
+        await shot(page, 'not-the-caller');
         await clean(page);
       });
 

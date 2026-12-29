@@ -2,7 +2,7 @@
 // database by src/testing/scenarios/sceneVotes.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.scene_voters from 20261226021545_m8v_1660_votes.sql
 // mirrors: private.finish_scene_vote from 20261226021545_m8v_1660_votes.sql
-// mirrors: public.call_scene_vote from 20261226021600_m9_1666_timers.sql
+// mirrors: public.call_scene_vote from 20270102000560_votes_2495_any_player_calls.sql
 // mirrors: public.cast_scene_ballot from 20261226021545_m8v_1660_votes.sql
 // mirrors: public.end_scene_vote from 20261226021600_m9_1666_timers.sql
 // mirrors: public.scene_votes_now from 20261226021600_m9_1666_timers.sql
@@ -62,7 +62,7 @@ export interface SceneVoteParts<Tag> {
   logEnd(vote: Row, tag?: Tag): void;
 }
 
-/** Undo of a call (private.scene_vote_rules): the caller's alone, while the vote is open. Null when it may go on. */
+/** Undo of a call (private.scene_vote_rules): of the one who called alone, while the vote is open. Null when it may go on. */
 export function sceneVoteUndoRefusal(vote: Row | undefined, me: unknown): { message: string; code?: string } | null {
   if (!vote || vote.called_by !== me) return { message: "You don't have permission to do that.", code: '42501' };
   if (vote.state === 'ended' || timeOver(vote)) return { message: 'That vote has ended.' };
@@ -83,15 +83,15 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
   const isGm = (campaign: unknown) => memberOf(tables, campaign, parts.me())?.base_role === 'gm';
   const mayRead = (vote: Row) => sceneVoteReadable(tables, 'scene_votes', vote, parts.me(), isGm(vote.campaign_id));
   return {
-    call_scene_vote: ({ campaign }, tag) => {
+    call_scene_vote: ({ campaign, actor }, tag) => {
       const settings = tables.campaigns.find((c) => c.id === campaign)?.settings as { caller?: unknown } | undefined;
-      const caller = tables.actors.find((a) => a.campaign_id === campaign && a.id === settings?.caller && plays(a) && a.owner_user_id === parts.me());
-      if (!caller || memberOf(tables, campaign, parts.me())?.base_role !== 'player') return denied('Only the caller can call a vote.');
+      const caller = tables.actors.find((a) => a.campaign_id === campaign && a.id === (actor ?? settings?.caller) && plays(a) && a.owner_user_id === parts.me());
+      if (!caller || memberOf(tables, campaign, parts.me())?.base_role !== 'player') return denied(actor == null ? 'Only the caller can call a vote.' : undefined);
       const made = tables.scene_votes.find((v) => v.id === parts.madeBefore(tag));
       if (made) return answer(made);
       const group = groupOf(tables, caller.id);
       const voters = votersOf(tables, campaign, group);
-      const open = tables.scene_votes.filter((v) => v.campaign_id === campaign && v.state === 'open' && !v.undone && ballotsOf(tables, v.id).some((b) => voters.includes(String(b.player_user_id))));
+      const open = tables.scene_votes.filter((v) => v.campaign_id === campaign && v.state === 'open' && !v.undone && (v.group_number === group || ballotsOf(tables, v.id).some((b) => b.player_user_id === parts.me())));
       if (open.some((v) => !timeOver(v))) return raised('A vote is open already.');
       for (const v of open) finish(v);
       const at = new Date().toISOString();

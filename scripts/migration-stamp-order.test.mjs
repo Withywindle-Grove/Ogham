@@ -118,9 +118,11 @@ describe('the problems it prints', () => {
     expect(lines[0]).toMatch(/20261111000000_mossy_tower_two\.sql/);
   });
 
-  it('names the three KG-2 migrations Francis let through on 2026-12-11', () => {
-    expect([...APPLIED_EXCEPTIONS.keys()]).toEqual(['20261211080000', '20261211090000', '20261211100000']);
-    for (const reason of APPLIED_EXCEPTIONS.values()) expect(reason).toMatch(/Francis, card 2026-12-11/);
+  it('names only the migrations Francis let through: the three of KG-2 on 2026-12-11, and the one of #2469 on 2026-12-29', () => {
+    expect([...APPLIED_EXCEPTIONS.keys()]).toEqual(['20261211080000', '20261211090000', '20261211100000', '20270102000450']);
+    const reasons = [...APPLIED_EXCEPTIONS.values()];
+    for (const reason of reasons.slice(0, 3)) expect(reason).toMatch(/Francis, card 2026-12-11/);
+    expect(reasons[3]).toMatch(/Francis, card 2026-12-29/);
   });
 
   it('a file removed from the working tree is not checked', () => {

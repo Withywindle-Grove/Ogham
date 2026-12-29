@@ -25,6 +25,7 @@ import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
 import { timerRpcs } from './fakeDb/timers.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
+import { playerRemoval } from './fakeDb/removePlayer.ts';
 import { characterSwitchReadable, characterSwitchRpcs, characterSwitchUndoRefusal, endSwitchOfCharacter, switchAtTripEnd, switchGivenBack, switchRefusedOnTrip, type ChangeSwitchRow } from './fakeDb/characterSwitches.ts';
 import { entryInPlay } from './fakeDb/entriesInPlay.ts';
 import { checkWords, lineWords, statusWords } from './fakeDb/lineWords.ts';
@@ -183,6 +184,7 @@ export interface FakeWorld {
     | 'scene_suggestions'
     | 'scene_suggestions_put_away'
     | 'character_switches'
+    | 'removed_players'
     | 'hook_send_givers'
     | 'trap_answer_rows'
     | 'hook_send_ends'
@@ -430,6 +432,7 @@ export function createFakeDb(): FakeWorld {
     scene_suggestions: [],
     scene_suggestions_put_away: [],
     character_switches: [],
+    removed_players: [],
     // Who gave each sent hook, kept with the send, and the sends the GM ended (#1728, …_hook_1728_giver_and_end.sql).
     hook_send_givers: [],
     hook_send_ends: [],
@@ -1021,6 +1024,8 @@ export function createFakeDb(): FakeWorld {
     if (partBack) return partBack;
     const deathBack = death.undo(picked, !!gm, { type: 'event.undo', level: tag?.level ?? 'simple', requestId: crypto.randomUUID() } as Tag);
     if (deathBack) return deathBack;
+    const playerBack = removal.undo(changes, tag);
+    if (playerBack) return playerBack;
     const rowOf = (e: Row) => tables[e.target_table as (typeof LOGGED)[number]].find((r) => (r.id ?? r.actor_id) === e.target_id);
     // A night (#1804): the Undo stands on what came after it.
     // mirrors: private.undo_as_gm from 20261226021555_m13_1804_group_nights.sql
@@ -1634,7 +1639,7 @@ export function createFakeDb(): FakeWorld {
   // Companies run by the players (ruled 2026-10-24), like the database's functions: who may, one company each.
   const companiesOnIn = (campaignId: unknown) => (tables.campaigns.find((c) => c.id === campaignId)?.settings as { companies?: unknown } | undefined)?.companies !== false;
   const mayActFor = (actor: Row | undefined) =>
-    !!actor && actor.status !== 'archived' && (isGmOf(actor.campaign_id) || (actor.owner_user_id === me() && actor.approval === 'approved'));
+    !!actor && actor.status !== 'archived' && (isGmOf(actor.campaign_id) || (actor.owner_user_id === me() && actor.approval === 'approved' && isMemberOf(actor.campaign_id)));
   const memberOf = (companyId: unknown) => tables.actors.some((a) => a.company_id === companyId && a.owner_user_id === me() && a.status !== 'archived');
   const refused = (message: string): Result => ({ data: null, error: { message, code: '42501' } });
   const joinCompany = (actor: Row, companyId: string) => {
@@ -1678,7 +1683,7 @@ export function createFakeDb(): FakeWorld {
     ask_or_invite: ({ company, actor, ask }) => {
       const co = tables.companies.find((c) => c.id === company);
       const target = tables.actors.find((a) => a.id === actor);
-      if (!co || !target || co.campaign_id !== target.campaign_id) return { data: null, error: { message: "That company or character isn't here." } };
+      if (!co || !target || co.campaign_id !== target.campaign_id || !isMemberOf(co.campaign_id)) return { data: null, error: { message: "That company or character isn't here." } };
       if (!companiesOnIn(co.campaign_id)) return { data: null, error: { message: 'Companies are switched off in this campaign.' } };
       if (target.company_id) return { data: null, error: { message: 'That character is already in a company.' } };
       if (ask ? !mayActFor(target) : !(isGmOf(co.campaign_id) || memberOf(co.id))) return refused('Not yours to do.');
@@ -1686,7 +1691,7 @@ export function createFakeDb(): FakeWorld {
     },
     answer_invitation: ({ invitation, accept }) => {
       const inv = tables.company_invitations.find((i) => i.id === invitation);
-      if (!inv || inv.status !== 'open') return { data: null, error: { message: "That isn't waiting any more." } };
+      if (!inv || !isMemberOf(inv.campaign_id) || inv.status !== 'open') return { data: null, error: { message: "That isn't waiting any more." } };
       const target = tables.actors.find((a) => a.id === inv.actor_id);
       const mine = isGmOf(inv.campaign_id) || (inv.kind === 'ask' ? memberOf(inv.company_id) : mayActFor(target));
       if (!mine) return refused("That isn't yours to answer.");
@@ -1703,7 +1708,7 @@ export function createFakeDb(): FakeWorld {
     },
     cancel_invitation: ({ invitation }) => {
       const inv = tables.company_invitations.find((i) => i.id === invitation);
-      if (!inv || inv.status !== 'open') return { data: null, error: { message: "That isn't waiting any more." } };
+      if (!inv || !isMemberOf(inv.campaign_id) || inv.status !== 'open') return { data: null, error: { message: "That isn't waiting any more." } };
       if (!(isGmOf(inv.campaign_id) || inv.created_by === me())) return refused('Only whoever sent it can take it back.');
       inv.status = 'cancelled';
       return { data: null, error: null };
@@ -3680,6 +3685,7 @@ export function createFakeDb(): FakeWorld {
     }),
     // Dies (#1828, KM2 #1870): src/testing/fakeDb/characterDies.ts.
     character_dies: (args, tag) => death.dies(args, tag),
+    remove_player: (args, tag) => removal.remove(args, tag),
     // A player's suggestions (M8 part 2 of the Scene build): sent, passed on and put away; and the read.
     ...sceneSuggestionRpcs<Tag>(tables, {
       me,
@@ -5071,7 +5077,7 @@ export function createFakeDb(): FakeWorld {
       const undone = (id: unknown) =>
         tables.events.some((r) => r.reverts_event_id === id && !tables.events.some((rr) => rr.reverts_event_id === r.id));
       const rows = sentBackWords
-        .filter((w) => w.campaign_id === args.campaign && (isGmOf(w.campaign_id) || (w.owner_user_id !== null && w.owner_user_id === me())) && !undone(w.event_id))
+        .filter((w) => w.campaign_id === args.campaign && (isGmOf(w.campaign_id) || (w.owner_user_id !== null && w.owner_user_id === me() && isMemberOf(w.campaign_id))) && !undone(w.event_id))
         .map((w) => ({ event_id: w.event_id, word: w.word }));
       return { data: rows, error: null };
     },
@@ -7914,6 +7920,19 @@ export function createFakeDb(): FakeWorld {
     retired: { data: null, error: { message: RETIRED } },
   });
 
+  // A player's removal (#2453): src/testing/fakeDb/removePlayer.ts.
+  const removal = playerRemoval<Tag>(tables, {
+    me,
+    isGm: isGmOf,
+    madeBefore: (tag) => madeBy('removed_players', tag)?.target_id,
+    newId: () => newId('removed-player'),
+    log,
+    endSwitch: (actor, tag) => endSwitchOfCharacter(tables, actor, changeSwitch(tag)),
+    switchBack: (was, row) => switchGivenBack(tables, was, row),
+    rowOf: (line) => tables[line.target_table as (typeof LOGGED)[number]].find((r) => (r.id ?? r.actor_id) === line.target_id),
+    retired: { data: null, error: { message: RETIRED } },
+  });
+
   // Conditions on things (KM1, #1869): src/testing/fakeDb/thingMarks.ts.
   const marks = thingMarks<Tag>(tables, {
     isGm: isGmOf,
@@ -8233,7 +8252,7 @@ export function createFakeDb(): FakeWorld {
         if (shownRows.error) throw shownRows.error;
         parts.magic_rows_shown = shownRows.data ?? [];
         parts.finds_seen = await read(db.from('finds_seen').select('actor_id, seen_at').eq('campaign_id', id));
-        parts.members = await read(db.from('members').select('user_id, base_role').eq('campaign_id', id));
+        parts.members = await read(db.from('members').select('user_id, base_role').eq('campaign_id', id).order('user_id'));
         parts.purses = await read(db.from('purses').select('id, actor_id').eq('campaign_id', id));
         // Perf P3c (…_perf_733_player_reader_parts.sql): the requests (the newest 200) and the marching orders.
         parts.requests = await read(
@@ -8530,6 +8549,7 @@ export function createFakeDb(): FakeWorld {
       }
       const parts: Row = {
         members: await read(db.from('members').select('user_id, base_role, profiles!members_user_id_fkey(display_name)').eq('campaign_id', id)),
+        removed_players: await read(db.from('removed_players').select('user_id, name').eq('campaign_id', id).eq('undone', false)),
         actors: await read(db.from('actors').select('id, name').eq('campaign_id', id)),
         companies: await read(db.from('companies').select('id, name').eq('campaign_id', id)),
         field_definitions: await read(db.from('field_definitions').select('id, label').eq('campaign_id', id)),
@@ -9338,7 +9358,7 @@ class Query implements PromiseLike<Result> {
   /** Like private.may_read_alignment: the owner, the GM (not another's draft), or any member when the setting says all. */
   private mayReadAlignment(row: Row): boolean {
     const actor = this.tables.actors.find((a) => a.id === row.actor_id);
-    if (row.owner_user_id !== null && row.owner_user_id === this.me()) return true;
+    if (row.owner_user_id !== null && row.owner_user_id === this.me() && this.isMember(row.campaign_id)) return true;
     if (this.isGm(row.campaign_id)) return !actor || actor.approval !== 'draft' || actor.owner_user_id === this.me();
     return this.isMember(row.campaign_id) && this.alignmentVisibleToAll(row.campaign_id) && actor?.approval === 'approved';
   }
@@ -9696,6 +9716,8 @@ class Query implements PromiseLike<Result> {
     if (this.table === 'campaign_timers') rows = rows.filter((row) => this.isMember(row.campaign_id));
     if (SCENE_VOTE_TABLES.includes(this.table)) rows = rows.filter((row) => sceneVoteReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
     if (SCENE_SUGGESTION_TABLES.includes(this.table)) rows = rows.filter((row) => sceneSuggestionReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
+    // Like the access rules (#2453): the members read who was removed; nobody writes it.
+    if (this.table === 'removed_players') rows = rows.filter((row) => !this.patch && !this.deleting && this.isMember(row.campaign_id));
     if (this.table === 'character_switches') rows = rows.filter((row) => !this.patch && !this.deleting && characterSwitchReadable(this.tables, row, this.me()));
     if (OWN_ROW_TABLES.includes(this.table) || this.table === 'picture_put_aways') rows = rows.filter((row) => ownRowReadable(this.table, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
     if (this.table === 'added_note_marks') rows = rows.filter((row) => this.isGm(row.campaign_id));
@@ -10057,7 +10079,7 @@ const LOGGED = [
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'added_note_marks', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines',
-  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'campaign_timers', 'scene_suggestions', 'scene_suggestions_put_away', 'character_switches', 'place_moves', 'purses',
+  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'campaign_timers', 'scene_suggestions', 'scene_suggestions_put_away', 'character_switches', 'removed_players', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
   'trainings', 'mentors',

@@ -241,36 +241,53 @@ it('follows the GM’s inventory setting when nothing else changes', async () =>
 describe('the player’s own order', () => {
   const pins = () => (play().pins as { key: string }[]).map((p) => p.key);
 
-  // Purpose: Move up and Move down keep to their kind, and step over a pin that does not show (its spell is gone).
+  /** An arrow key on a row's hidden slider: the way to move it without dragging. */
+  const press = async (user: Awaited<ReturnType<typeof open>>, name: string, key: 'ArrowUp' | 'ArrowDown') => {
+    act(() => screen.getByRole('slider', { name: `Move ${name}` }).focus());
+    await user.keyboard(`{${key}}`);
+  };
+
+  // Purpose: the arrow keys move a spell among the spells, and step over a pin that does not show (its spell is gone).
   it('moves a spell down among the spells, over a pin that does not show', async () => {
     const user = await open();
     expect(names().slice(0, 4)).toEqual(['Marsh light', 'The Lady of the Lanterns’ light on drowned stone', 'Hush', 'Reed whisper']);
-    await user.click(tap('Marsh light'));
-    const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).queryByRole('button', { name: /^Move Marsh light up/ })).toBeNull();
-    await user.click(within(sheet).getByRole('button', { name: /^Move Marsh light down/ }));
+    await press(user, 'Marsh light', 'ArrowDown');
     await waitFor(() => expect(pins()).toEqual(['gone-spell', 'lady-lanterns', 'marsh-light', 'hush', 'reed-whisper']));
     await waitFor(() => expect(names()[1]).toBe('Marsh light'));
   });
 
-  // Purpose: an ability moves up among the abilities; the last has no Move down, though items stand under it.
+  // Purpose: the arrow keys move an ability among the abilities; the last goes no further down, though items stand under it.
   it('moves an ability up among the abilities only', async () => {
     const user = await open({ left: 'ten' });
-    await user.click(tap('Heron thoughts'));
-    const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).queryByRole('button', { name: /^Move Heron thoughts down/ })).toBeNull();
-    await user.click(within(sheet).getByRole('button', { name: /^Move Heron thoughts up/ }));
+    // The last of its kind, with items under it: down changes nothing, at once (a move shows before it is saved).
+    const shown = names();
+    expect(shown.indexOf('Heron thoughts')).toBeLessThan(shown.length - 1);
+    await press(user, 'Heron thoughts', 'ArrowDown');
+    expect(names()).toEqual(shown);
+    await press(user, 'Heron thoughts', 'ArrowUp');
     await waitFor(() => expect(pins().slice(3)).toEqual(['Heron thoughts', 'Steady flame']));
     expect(names().slice(3, 5)).toEqual(['Heron thoughts', 'Steady flame']);
+  });
+
+  // Purpose: the pop-up of a pinned spell and of a pinned ability has no way to move it (#2528): its row in the list has.
+  it('has no moves in a pinned one’s pop-up', async () => {
+    const user = await open({ left: 'ten' });
+    for (const name of ['Hush', 'Heron thoughts']) {
+      await user.click(tap(name));
+      const sheet = within(await screen.findByRole('dialog', { name: new RegExp(name) }));
+      expect(sheet.getByRole('button', { name: 'Unpin' })).toBeTruthy();
+      expect(sheet.queryByText('Order')).toBeNull();
+      expect(sheet.queryByRole('button', { name: /^Move / })).toBeNull();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
   });
 
   // Purpose: a move that did not save goes back to where it was, and says so.
   it('puts a move back when it did not save', async () => {
     const user = await open({ left: 'ten' });
-    await user.click(tap('Hush'));
-    const sheet = await screen.findByRole('dialog');
     world.failTable('character_play', 'Failed to fetch');
-    await user.click(within(sheet).getByRole('button', { name: /^Move Hush up/ }));
+    await press(user, 'Hush', 'ArrowUp');
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(pins().slice(0, 2)).toEqual(['marsh-light', 'hush']);
     expect(names().slice(0, 2)).toEqual(['Marsh light', 'Hush']);

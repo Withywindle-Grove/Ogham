@@ -6091,6 +6091,86 @@ export type Database = {
           },
         ]
       }
+      removed_players: {
+        Row: {
+          active_actor_id: string | null
+          base_role: string
+          campaign_id: string
+          closes_links: boolean
+          id: string
+          joined_at: string
+          member_created_at: string
+          member_created_by: string | null
+          member_id: string
+          name: string
+          removed_at: string
+          removed_by: string | null
+          undone: boolean
+          user_id: string
+        }
+        Insert: {
+          active_actor_id?: string | null
+          base_role: string
+          campaign_id: string
+          closes_links: boolean
+          id?: string
+          joined_at: string
+          member_created_at: string
+          member_created_by?: string | null
+          member_id: string
+          name: string
+          removed_at?: string
+          removed_by?: string | null
+          undone?: boolean
+          user_id: string
+        }
+        Update: {
+          active_actor_id?: string | null
+          base_role?: string
+          campaign_id?: string
+          closes_links?: boolean
+          id?: string
+          joined_at?: string
+          member_created_at?: string
+          member_created_by?: string | null
+          member_id?: string
+          name?: string
+          removed_at?: string
+          removed_by?: string | null
+          undone?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "removed_players_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "removed_players_member_created_by_fkey"
+            columns: ["member_created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "removed_players_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "removed_players_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       requests: {
         Row: {
           actor_id: string | null
@@ -8351,7 +8431,7 @@ export type Database = {
         }
       }
       call_scene_vote: {
-        Args: { campaign: string }
+        Args: { actor?: string; campaign: string }
         Returns: {
           called_by: string | null
           campaign_id: string
@@ -11898,6 +11978,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      remove_player: {
+        Args: { campaign: string; close_links?: boolean; player: string }
+        Returns: string
       }
       remove_status: {
         Args: { seen_version?: number; status: string }
