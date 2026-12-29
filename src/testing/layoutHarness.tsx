@@ -4324,6 +4324,10 @@ if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') wo
 const unreadFlag = new URLSearchParams(window.location.search).get('unread');
 if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag);
 
+// &log=blank|one|unread|many (#2506; layoutLog.ts).
+const logFlag = new URLSearchParams(window.location.search).get('log');
+if (logFlag) (await import('./layoutLog.ts')).addLog(world, logFlag, { campaign, gm, wren });
+
 // &stillShown=1|many (#2083; layoutStillShown.ts).
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');
 if (stillShownFlag) (await import('./layoutStillShown.ts')).addStillShown(world, { campaign, flag: stillShownFlag });

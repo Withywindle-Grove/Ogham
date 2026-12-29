@@ -51,7 +51,7 @@ describe("the log's Undo of an added map", () => {
         <LogView db={world.db} user={gm} campaignId={campaign} onChanged={onChanged} />
       </ToastHost>,
     );
-    await user.click(await screen.findByRole('checkbox', { name: /Verbose/ }));
+    await user.click(await screen.findByRole('switch', { name: /Verbose/ }));
     await user.click(await screen.findByRole('button', { name: /added a map to/ }));
     await user.click(await screen.findByRole('button', { name: /^Undo: .*added a map to/ }));
   }

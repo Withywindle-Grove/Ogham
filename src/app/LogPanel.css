@@ -1,0 +1,113 @@
+/* The full-screen panel of the log, Messages and the GM reference (LogPanel.tsx). Tokens only. */
+
+.log-panel__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--scrim);
+}
+
+.log-panel {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+  outline: none;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  transition: transform 0.2s ease;
+}
+
+/* While a finger drags it, the log follows without lag. */
+.log-panel--dragging {
+  transition: none;
+}
+
+/* The top strip: the handle in the middle and Close at the end; the whole strip takes a drag down. */
+.log-panel__top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(--tap);
+  padding: 0 var(--gutter);
+  touch-action: none;
+  cursor: grab;
+}
+
+.log-panel__handle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 5px;
+  margin: -2px 0 0 -22px;
+  border-radius: 3px;
+  background: var(--rule);
+}
+
+.log-panel__body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--gutter) var(--gutter);
+}
+
+/* The first row a page fills (`PanelFirstRow`, #2506; docs/06, The standard look): its buttons on one line with the ✕,
+   under the handle. Outside the scrolled part, so it stays. The page then has the standard look's letters. */
+.log-panel__first {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  min-inline-size: 0;
+}
+
+.log-panel__first:empty {
+  display: none;
+}
+
+.log-panel__first > :is(.button-primary, .button-secondary) {
+  align-self: center;
+}
+
+.log-panel:has(.log-panel__first:not(:empty)) {
+  --font-body: var(--font-book-text);
+  --font-heading: var(--font-book-text);
+  --weight-heading: var(--weight-book-name);
+  font-family: var(--font-book-text);
+}
+
+.log-panel__top:has(> .log-panel__first:not(:empty)) {
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-block: var(--space-5) var(--space-2);
+}
+
+/* The ✕ stands at the middle of the row's first line. */
+.log-panel__first:not(:empty) ~ .log-panel__close {
+  min-block-size: var(--tap-step);
+}
+
+.log-panel__first:not(:empty) > * {
+  min-block-size: var(--tap-step);
+}
+
+.log-panel__top:has(> .log-panel__first:not(:empty)) > .log-panel__handle {
+  top: var(--space-3);
+}
+
+/* Room for the shadow of the first tile. */
+.log-panel__top:has(> .log-panel__first:not(:empty)) + .log-panel__body {
+  padding-block-start: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .log-panel {
+    transition: none;
+  }
+}

@@ -1,29 +1,15 @@
-/* The log: one line per action, newest first, dotted row rules. */
+/* The log: one line per action, newest first, in one raised tile with thin lines (std-15; #2506). Its letters come from
+   the panel's first row (campaignLog.css). Tokens only. */
 
 .log {
   display: flex;
   flex-direction: column;
-  gap: var(--pad);
-}
-
-.log__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gap) var(--pad);
-}
-
-.log__title {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-sheet-title);
+  gap: var(--space-4);
 }
 
 .log__list {
   margin: 0;
-  padding: 0;
+  padding: 0 var(--space-5) var(--space-5);
   list-style: none;
 }
 
@@ -32,7 +18,22 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-2) 0;
-  border-bottom: 1px dotted var(--row-rule);
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+/* The space above the first words is the space at the sides, measured to the tops of the letters: a line of Bitter
+   holds a third of its size above them. */
+.log__entry:first-child {
+  padding-block-start: calc(var(--space-5) - 0.35 * var(--text-weather-line));
+}
+
+.log__entry:first-child > .log__line-button {
+  padding-block-start: 0;
+}
+
+.log__entry:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
 }
 
 /* The whole line is the tap target that shows its actions. */
@@ -58,6 +59,8 @@
 .log__note-text {
   padding-left: var(--space-3);
   border-left: 3px solid var(--rule);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -81,7 +84,7 @@
 
 .log__annotations {
   margin: 0;
-  padding: 0 0 0 var(--space-4);
+  padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
@@ -96,6 +99,8 @@
   gap: var(--gap);
   padding-left: var(--space-3);
   border-left: 3px solid var(--rule);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
 
@@ -103,24 +108,68 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--gap);
-  padding-left: var(--space-4);
+  padding-block-end: var(--space-2);
+}
+
+.log__entry:last-child > .log__actions {
+  padding-block-end: 0;
+}
+
+/* The buttons are as wide as the longest, not as the tile; a list of them has the row. */
+.log__actions > .button-group:not(.button-group--list) {
+  inline-size: auto;
+  max-inline-size: 100%;
 }
 
 .log__form {
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
+  gap: var(--space-4);
   width: 100%;
 }
 
-.log__form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gap);
+.log__form.tile-surface {
+  box-sizing: border-box;
+  padding: calc(var(--space-5) - 0.35 * var(--text-weather-line)) var(--space-5) var(--space-5);
 }
 
-.log__write {
-  align-self: flex-start;
+.log__form .label {
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-variant: normal;
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-weather-line);
+  line-height: var(--line-body);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* The words stand as far from the field's top line as from its side: a line of them holds the rest above its letters. */
+.log__form .field__input.field__textarea {
+  padding-block: calc(var(--pad) - 0.35 * var(--text-20));
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+  background: var(--page);
+  font-size: var(--text-20);
+}
+
+.log__empty,
+.log__explained {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
+/* Its words are on the first row; at a phone's width they break before the toggle, which stays beside them. */
+.log-panel__first > .switch {
+  gap: var(--space-3);
+  margin-inline-start: auto;
+  font-size: var(--text-weather-line);
+}
+
+.log-panel__first > .switch > .switch__name {
+  flex: 0 1 auto;
 }
 
 .log__notice {
@@ -131,13 +180,15 @@
 
 .log__line {
   margin: 0;
+  font-size: var(--text-weather-line);
+  line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
 
 .log__meta {
-  margin: var(--space-1) 0 0;
+  margin: 0;
   color: var(--muted);
-  font-size: var(--text-meta);
+  font-size: var(--text-16);
 }
 
 /* A GM ruling: the seal and the word "Fiat", in the accent colour, and its reason. */
@@ -152,6 +203,8 @@
 
 .log__reason {
   color: var(--muted);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
 }
 
 
@@ -189,12 +242,30 @@
   cursor: pointer;
 }
 
-.pack__info {
-  min-width: var(--tap);
-  min-height: var(--tap);
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  cursor: pointer;
+/* The ⓘ stands right after About: its tap is wider than its sign. */
+.log__about > .info-button {
+  margin-inline-start: calc(0px - var(--space-2));
+}
+
+@media (max-width: 699px) {
+  .log-panel__first > .switch {
+    margin-inline-start: 0;
+  }
+
+  .log__list {
+    padding-inline: var(--space-4);
+    padding-block-end: var(--space-4);
+  }
+
+  .log__entry:first-child {
+    padding-block-start: calc(var(--space-4) - 0.35 * var(--text-weather-line));
+  }
+
+  .log__form.tile-surface {
+    padding: calc(var(--space-4) - 0.35 * var(--text-weather-line)) var(--space-4) var(--space-4);
+  }
+
+  .log-panel__first > .switch > .switch__name {
+    max-inline-size: 11em;
+  }
 }

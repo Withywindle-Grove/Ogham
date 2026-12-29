@@ -803,7 +803,7 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       // The phone's tab bar; on a tablet the drawer's Sections (mpd-2).
       await openTab(page, 'Log');
-      await page.getByLabel('Verbose: every change, like each HP tick').check();
+      await page.getByRole('switch', { name: 'Verbose: every change, like each HP tick' }).click();
       await expect(page.getByText("You set Wren of the Lantern Wardens’ HP to 11 (was 14).")).toBeVisible();
     },
   },

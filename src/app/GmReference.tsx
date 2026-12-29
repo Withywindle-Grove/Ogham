@@ -17,7 +17,8 @@ import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPac
 import { buildReference, searchReference, type RefEntry, type RefPack, type RefPanel } from '../modules/library/gmReference.ts';
 import { Icon } from '../ui/icons.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
-import { LogPanel, useLogUserId } from './campaignLog.tsx';
+import { useLogUserId } from './campaignLog.tsx';
+import { LogPanel } from './LogPanel.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { TableListItem, TableRows } from './EncounterTables.tsx';
 import { Lines } from './RulesBrowser.tsx';

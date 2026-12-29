@@ -39,7 +39,6 @@ export const KNOWN_COPIES: ListedCopy[] = [
   { file: '/src/app/LevelUpPreview.css', kind: 'line', selector: '.level-up__heading' },
   { file: '/src/app/LibraryScreen.css', kind: 'line', selector: '.library__changed-list li' },
   { file: '/src/app/LibraryScreen.css', kind: 'line', selector: '.import-card__top' },
-  { file: '/src/app/LogView.css', kind: 'line', selector: '.log__entry' },
   { file: '/src/app/Messages.css', kind: 'line', selector: '.messages__row' },
   { file: '/src/app/OptionalRules.css', kind: 'line', selector: '.optional-rules__rule' },
   { file: '/src/app/PackLoad.css', kind: 'line', selector: '.pack-load__groups > .creation-fold' },
