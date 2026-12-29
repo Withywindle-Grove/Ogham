@@ -9,9 +9,11 @@ import type { Db } from '../core/supabase.ts';
 import type { RestCharacter } from '../modules/characters/magicView.ts';
 import type { GroupNight, NightResult } from '../modules/expedition/groupNights.ts';
 import { loadMarchingOrders, type Marcher } from '../modules/expedition/marchingPlay.ts';
+import type { NightEffect } from '../modules/expedition/nightEffects.ts';
 import { nightLines, nightPeople, nightResults, type NightRule } from '../modules/expedition/nightRules.ts';
 import { ruleBlocks, type RuleBlock } from '../modules/expedition/placeRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { ButtonRow } from '../ui/ButtonRow.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { RuleBook } from '../ui/RuleBook.tsx';
@@ -64,14 +66,24 @@ export function NightAsk({ check, onEncounter, onQuiet }: { /** The place's chec
   );
 }
 
-/** Who slept well, what each answer does in this setting, and Morning (97-G96, 97-G97, 97-G99). With nobody to ask, Morning alone. */
+/** Whether an effect "until rest" of a bad sleeper ends with the night or stays. */
+export type EffectAnswer = 'ends' | 'stays';
+const ANSWERS = [{ value: 'ends', label: 'Ends' }, { value: 'stays', label: 'Stays' }] as const;
+
+/**
+ * Who slept well, what each answer does in this setting, whether each bad sleeper's effect "until rest" ends or stays
+ * (#2425), and Morning (97-G96, 97-G97, 97-G99). With nobody to ask, Morning alone.
+ */
 export function NightSlept({
   db,
   campaignId,
   sleepers,
   well,
   lines,
+  effects,
+  answers,
   focus = false,
+  onAnswer,
   onToggle,
   onMorning,
 }: {
@@ -80,8 +92,12 @@ export function NightSlept({
   sleepers: readonly Sleeper[];
   well: ReadonlySet<string>;
   lines: { well: string; badly: string };
+  /** The bad sleepers' effects "until rest", and the GM's answer to each; none is picked before. */
+  effects: readonly (NightEffect & { who: string })[];
+  answers: ReadonlyMap<string, EffectAnswer>;
   /** The GM's own tap brought it: the first circle takes the focus from the button that is gone. */
   focus?: boolean;
+  onAnswer: (id: string, answer: EffectAnswer) => void;
   onToggle: (id: string) => void;
   onMorning: () => void;
 }) {
@@ -107,6 +123,18 @@ export function NightSlept({
             <Line name="Slept well." words={lines.well} />
             <Line name="Slept badly." words={lines.badly} />
           </div>
+          {effects.length > 0 && (
+            <div className="night__effects">
+              {effects.map(({ id, who, name }) => (
+                <div key={id} className="night__effect">
+                  <p>
+                    <strong>{who}</strong>, {name}
+                  </p>
+                  <ButtonRow label={`${who}, ${name}`} options={ANSWERS} value={answers.get(id) ?? null} onChange={(answer) => onAnswer(id, answer)} />
+                </div>
+              ))}
+            </div>
+          )}
         </>
       )}
       <button type="button" className="button-primary night__morning" onClick={onMorning}>
@@ -144,12 +172,16 @@ export interface GmNightNow {
   rule: NightRule | null;
   /** The place's check, once for the night; null: none. */
   check: string | null;
+  /** The group's effects "until rest"; null: not read. */
+  effects: readonly NightEffect[] | null;
   onEncounter: () => void;
   onPutAway: () => void;
   /** The morning, with what each one gets. */
   onMorning: (results: NightResult[]) => void;
   /** The party could not be read: nothing happened. */
   onUnread: () => void;
+  /** Morning, with an effect of a bad sleeper unanswered: nothing happened. */
+  onUnanswered: () => void;
 }
 
 /**
@@ -157,7 +189,7 @@ export interface GmNightNow {
  * the morning, so a spell cast meanwhile counts. Nothing the GM taps here is kept before Morning: after a reload a
  * quiet night asks again.
  */
-export function GmNight({ db, campaignId, setting, now: { night, until, split, group, rule, check, onEncounter, onPutAway, onMorning, onUnread } }: { db: Db; campaignId: string; setting: CampaignSetting | null; now: GmNightNow }) {
+export function GmNight({ db, campaignId, setting, now: { night, until, split, group, rule, check, effects, onEncounter, onPutAway, onMorning, onUnread, onUnanswered } }: { db: Db; campaignId: string; setting: CampaignSetting | null; now: GmNightNow }) {
   const line = useLogVersion();
   // `order`: as the page's marching order stands, the front at the right (97-G97).
   const [read, setRead] = useState<{ people: readonly RestCharacter[]; order: readonly string[] } | null>(null);
@@ -166,6 +198,7 @@ export function GmNight({ db, campaignId, setting, now: { night, until, split, g
   const [quiet, setQuiet] = useState(false);
   // Everyone sleeps well through a quiet night until the GM taps one off; through a broken one nobody does (nrs-2).
   const [tapped, setTapped] = useState<{ broken: boolean; ids: ReadonlySet<string> }>({ broken: night.broken, ids: new Set() });
+  const [answers, setAnswers] = useState<ReadonlyMap<string, EffectAnswer>>(new Map());
   const ending = useRef(false);
   const members = group.map((m) => m.id).join(' ');
   useEffect(() => {
@@ -183,7 +216,7 @@ export function GmNight({ db, campaignId, setting, now: { night, until, split, g
     };
   }, [db, campaignId, setting, members, night.group, line, tries]);
 
-  const asked = read ? nightPeople(read.people, rule) : [];
+  const asked = read ? nightPeople(read.people, rule, effects ?? []) : [];
   const letters = circleInitials(group);
   const sleepers = (read?.order ?? []).flatMap((id): Sleeper[] => {
     const who = asked.includes(id) ? group.find((m) => m.id === id) : undefined;
@@ -197,9 +230,14 @@ export function GmNight({ db, campaignId, setting, now: { night, until, split, g
     setTapped({ broken: night.broken, ids });
   };
 
+  // In the circles' order. A quiet night starts with everyone well, so a row comes with the tap that turns one off.
+  const doubted = sleepers.filter((s) => !well.has(s.id)).flatMap((s) => (effects ?? []).filter((e) => e.characterId === s.id).map((e) => ({ ...e, who: s.name })));
+
   /** The morning, from what the party has now; `everyone` slept well without a question. */
   async function morning(everyone: boolean) {
     if (ending.current) return;
+    if (!everyone && !effects) return onUnread();
+    if (!everyone && doubted.some((e) => !answers.has(e.id))) return onUnanswered();
     ending.current = true;
     const people = await loadRestCharacters(db, setting, group.map((m) => m.id));
     ending.current = false;
@@ -207,7 +245,7 @@ export function GmNight({ db, campaignId, setting, now: { night, until, split, g
     const characters = people.map((p) => p.rest);
     // Through a quiet night whoever the GM did not tap off slept well, also one who joined since the circles were drawn.
     const slept = night.broken ? well : new Set(characters.map((c) => c.id).filter((id) => everyone || !changed.has(id)));
-    onMorning(nightResults(characters, slept, rule));
+    onMorning(nightResults(characters, slept, rule, effects ?? [], new Set([...answers].flatMap(([id, answer]) => (answer === 'stays' ? [id] : [])))));
   }
 
   const asks = !night.broken && !quiet;
@@ -219,7 +257,7 @@ export function GmNight({ db, campaignId, setting, now: { night, until, split, g
       onQuiet={() => (rule?.rolls && (!read || asked.length > 0) ? setQuiet(true) : void morning(true))}
     />
   ) : read ? (
-    <NightSlept db={db} campaignId={campaignId} sleepers={sleepers} well={well} lines={nightLines(read.people, rule)} focus={quiet} onToggle={toggle} onMorning={() => void morning(false)} />
+    <NightSlept db={db} campaignId={campaignId} sleepers={sleepers} well={well} lines={nightLines(read.people, rule)} effects={doubted} answers={answers} focus={quiet} onAnswer={(id, answer) => setAnswers((was) => new Map(was).set(id, answer))} onToggle={toggle} onMorning={() => void morning(false)} />
   ) : failed ? (
     <RefreshFailedRow words={NIGHT_WORDS.unread} onRetry={() => setTries((n) => n + 1)} />
   ) : (

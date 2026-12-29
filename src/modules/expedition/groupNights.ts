@@ -42,6 +42,10 @@ export interface NightResult {
   heal?: number;
   /** What it has now, with its words, put on after the rest: this rest does not end it. */
   conditions?: readonly NonNullable<RestApply['condition']>[];
+  /** A bad sleeper's statuses "until rest" that stay on, by id (#2425). Any other ends with the night. */
+  stays?: readonly string[];
+  /** A bad sleeper's bonus hit points "until rest" stay. */
+  bonusStays?: true;
 }
 
 /**
@@ -122,6 +126,10 @@ export const putNightAway = defineCommand({
   run: (db, _user, input) => nightOf(db.rpc('put_night_away', { campaign: input.campaignId, night: input.nightId })),
 });
 
+/** A good night took a bad night's marks off a status that the GM's own mark keeps on (#2425): no news to the table. */
+const stillOn = ({ before, after }: LogEntry['events'][number]): boolean =>
+  !!before && !!after && ['stacks', 'level'].some((key) => key in after && Number(after[key]) < Number(before[key]));
+
 /** What each character got, as this reader's own events of the entry hold it: "Wren: spells ready, 1 HP back, Weary". */
 const resultWords = (entry: LogEntry, { names }: LogWords): string[] => {
   const got = new Map<string, string[]>();
@@ -135,10 +143,11 @@ const resultWords = (entry: LogEntry, { names }: LogWords): string[] => {
       if (back.length > 0) add(nameOf(e.targetId), `${back.join(', ')} back`);
     } else if (e.targetTable === 'actors') {
       add(nameOf(e.targetId), `${Number(e.after?.hp_current ?? 0) - Number(e.before?.hp_current ?? 0)} HP back`);
-    } else if (e.targetTable === 'character_statuses') {
+    } else if (e.targetTable === 'character_statuses' && !stillOn(e)) {
       const known = typeof e.targetId === 'string' ? names.statuses?.get(e.targetId) : undefined;
       const made = e.before === null && e.after ? e.after : null;
-      add(made ? nameOf(made.actor_id) : (known?.who ?? 'someone'), (made ? statusRowName(made) : '') || known?.name || 'a status');
+      const name = (made ? statusRowName(made) : '') || known?.name || 'a status';
+      add(made ? nameOf(made.actor_id) : (known?.who ?? 'someone'), e.after?.ended_at != null ? `${name} ended` : name);
     }
   }
   // By name: the lines come in the order of the characters' ids, which says nothing to a reader.
@@ -168,13 +177,15 @@ export type EndNight = OneNight & Omit<StepExtras, 'camps'> & {
 
 /** What each character got, as public.end_night reads it: a key left out here is left out there. Pure. */
 export const nightResultsSent = (results: readonly NightResult[]): Json =>
-  results.map(({ characterId, well, spells, uses, heal, conditions }) => ({
+  results.map(({ characterId, well, spells, uses, heal, conditions, stays, bonusStays }) => ({
     actor: characterId,
     well,
     ...(spells ? { spells: { ready: spells.ready, ...(spells.chosen ? { chosen: spells.chosen } : {}) } } : {}),
     ...(uses?.length ? { uses } : {}),
     ...(heal ? { heal } : {}),
     ...(conditions?.length ? { conditions } : {}),
+    ...(stays?.length ? { stays } : {}),
+    ...(bonusStays ? { bonusStays } : {}),
   })) as unknown as Json;
 
 /** night.end: the morning (the header). Answers the clock, moved or not. */

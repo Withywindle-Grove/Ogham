@@ -62,6 +62,15 @@ describe('conditions from the setting rules', () => {
 });
 
 // pp-4: a condition whose option is off is offered nowhere, but one already on a character keeps its symbol, tone and words.
+describe('a condition that a good night ends (#2425)', () => {
+  // Purpose: only the pack's own `true` says it; anything else, or nothing, reads as a condition that stays.
+  it('is read from the pack, true alone', () => {
+    const read = (untilGoodRest?: unknown) => readCondition('weary', { name: 'Weary', ...(untilGoodRest === undefined ? {} : { untilGoodRest }) });
+    expect(read(true)).toMatchObject({ untilGoodRest: true });
+    for (const other of [undefined, false, 'yes', 1]) expect(read(other)).not.toHaveProperty('untilGoodRest');
+  });
+});
+
 describe('conditions switched off (pp-4)', () => {
   const entries = [
     { kind: 'condition', packEntryId: 'weary', data: { name: 'Weary' } },

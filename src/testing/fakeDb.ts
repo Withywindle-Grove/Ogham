@@ -3736,6 +3736,7 @@ export function createFakeDb(): FakeWorld {
       startDays: (campaign, days, tag) => startTravelDays(campaign, days, tag),
       rest: (campaign, at, rest, tag) => applyRests(campaign, at, rest, tag, true),
       addStatus: (args, tag) => statusRpcs.add_status!(args, tag),
+      condition: (campaign, id) => conditionWholeIn(campaign, id),
       allOrNothing,
     }),
     // Who a place's rule caught (M14 of the Scene build): one call of the built functions too.
@@ -4319,8 +4320,13 @@ export function createFakeDb(): FakeWorld {
   // countdown restarts for everyone in the flow. Logged rest.applied (Simple) in the move's request.
   // `night` (M13 of the Scene build): a night's end; everyone in it has rested, whatever they answered. One that names no
   // next rest leaves the countdown as it is, with a called rest and its answer (#2106).
-  // mirrors: private.apply_rest_flow from 20261226021634_scene_2106_night_keeps_rest_day.sql
+  // `stays` and `bonusStays`, in a night alone: what the GM said stays on for one who slept badly (#2425).
+  // mirrors: private.apply_rest_flow from 20270102000280_scene_2425_until_good_rest.sql
   const applyRests = (campaign: unknown, from: number, rest: unknown, tag: Tag, night = false) => {
+    const staysOn = (key: 'stays' | 'bonusStays', id: unknown) => {
+      const ids = (rest as Row)[key];
+      return night && Array.isArray(ids) && ids.includes(id);
+    };
     withRestRows();
     if (!rest || typeof rest !== 'object' || !Array.isArray((rest as Row).actors)) return;
     const wanted = ((rest as Row).actors as unknown[]).map(String);
@@ -4347,7 +4353,11 @@ export function createFakeDb(): FakeWorld {
         changeRow('character_rests', r, { rested_at: from, pushed_on_at: null, ...countdown }, restTag);
         endSuggestions(campaign, groupNumberOf(r.actor_id), 'rested', restTag);
         for (const st of tables.character_statuses) {
-          if (st.actor_id === r.actor_id && (st.source === 'rest' || st.until_rest === true) && st.ended_at === null && !st.undone) changeRow('character_statuses', st, { ended_at: from, end_reason: 'rested' }, restTag);
+          if (st.actor_id === r.actor_id && (st.source === 'rest' || st.until_rest === true) && st.ended_at === null && !st.undone && !staysOn('stays', st.id)) changeRow('character_statuses', st, { ended_at: from, end_reason: 'rested' }, restTag);
+        }
+        const actor = tables.actors.find((a) => a.id === r.actor_id);
+        if (actor?.bonus_hp_until_rest === true && !staysOn('bonusStays', actor.id)) {
+          changeRow('actors', actor, { bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false, bonus_hp_ends_at: null }, restTag);
         }
       } else {
         changeRow('character_rests', r, { pushed_on_at: r.pushed_on_at ?? from, pushing_at: null, period_from: from, called_at: null, called_by: null, next_due: nextDue }, restTag);

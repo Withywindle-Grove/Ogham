@@ -8,6 +8,7 @@
 //     over the button; each limit and each tap that a sleeping group holds says why;
 //   * the GM's tile: Encounter and Quiet night, one size, on one line; the place's check under them;
 //   * who slept well: a circle each, a tap of 44 px or more, and Morning across the tile;
+//   * each effect "until rest" of a bad sleeper (#2425): its words, and Ends and Stays with nothing picked;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
 // Each test saves its picture, to stand beside its frame.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -243,6 +244,45 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await tile.getByRole('button', { name: 'Morning' }).click();
         await expect(tile).toHaveCount(0);
         await checked(page, `1805-morning-${at}`);
+      });
+
+      // Purpose (#2425; drawing approved 2026-12-28): under the two lines stands a row for each effect "until rest" of
+      // each bad sleeper, with nothing picked: the words at the left and Ends and Stays at the right, on a phone under the
+      // words. A picked circle has the wash and the 2 px edge and no glow. Morning with a row unanswered says why.
+      test('the effects of those who slept badly', async ({ page }) => {
+        await open(page, 'gm', 'effects');
+        const sheet = await startNight(page);
+        await sheet.getByText('Sleep', { exact: true }).click();
+        await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
+        await page.getByRole('group', { name: 'Party rests until 05:00' }).getByRole('button', { name: 'Encounter' }).click();
+        await page.getByRole('dialog').last().getByRole('button', { name: /^Close/ }).click();
+        const tile = page.getByRole('group', { name: 'The night is broken' });
+        await tile.getByRole('button', { name: 'Moss' }).click();
+        const picked = tile.getByRole('button', { name: 'Moss', pressed: true });
+        await expect(picked).toHaveCSS('background-color', await colour(page, '--selected'));
+        await expect(picked).toHaveCSS('border-top-color', await colour(page, '--selected-edge'));
+        await expect(picked).toHaveCSS('box-shadow', /^\S.* 0px 0px 0px 1px inset$/);
+        await expect(tile.locator('.night__lines p').last()).toHaveText(/Weary, slow and sore, until a good night’s rest\.$/);
+        const rows = await allOf(tile.locator('.night__effect'), { atLeast: 3 });
+        expect(rows).toHaveLength(3);
+        const edge = await box(tile.locator('.night'));
+        for (const row of rows) {
+          const [words, choice] = [await box(row.locator('p')), await box(row.locator('.button-row'))];
+          if (width === 375) {
+            expect(choice.y).toBeGreaterThanOrEqual(words.y + words.height);
+            expect(Math.abs(choice.x - words.x)).toBeLessThanOrEqual(1);
+          } else {
+            expect(words.x + words.width).toBeLessThanOrEqual(choice.x);
+            expect(Math.abs(choice.x + choice.width - (edge.x + edge.width))).toBeLessThanOrEqual(1);
+          }
+          await expect(row.locator('[aria-pressed="true"]')).toHaveCount(0);
+        }
+        await tile.scrollIntoViewIfNeeded();
+        await checked(page, `2425-until-rest-${at}`);
+        await tile.getByRole('group', { name: 'Tamsin, Heron’s sight' }).getByRole('button', { name: 'Stays' }).click();
+        await tile.getByRole('button', { name: 'Morning' }).click();
+        await expect(page.getByText('Say for each effect if it ends or stays.')).toBeVisible();
+        await checked(page, `2425-unanswered-${at}`);
       });
 
       // Purpose (97-G99, 97-H48; nrs-12): where the setting's sleepers roll, a quiet night asks who failed, with every

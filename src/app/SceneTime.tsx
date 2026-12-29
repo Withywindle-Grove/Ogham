@@ -117,6 +117,7 @@ import { answerGroupRest, answerRest, callerIn, callRest, restAsksOf, restAwaits
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { answeringCaller } from './partyCircles.ts';
 import { breakNight, endNight, NIGHT_REFUSALS, putNightAway, startNight, type GroupNight, type NightResult } from '../modules/expedition/groupNights.ts';
+import { nightEffects } from '../modules/expedition/nightEffects.ts';
 import { nightCheckWords, nightEnd, untilWords } from '../modules/expedition/nightRules.ts';
 import type { RestLength } from '../modules/expedition/sceneSuggestions.ts';
 import { GmNight } from './GmNight.tsx';
@@ -3265,10 +3266,12 @@ export function SceneTime({
                 group: restFacts(nightGroup).group,
                 rule: nightRuleFor(restFacts(nightGroup)),
                 check: nightCheck(),
+                effects: statusBook && statusBook !== 'error' ? nightEffects(restFacts(nightGroup).group, liveStatuses, now) : null,
                 onEncounter: () => void encounterAtNight(nightHere),
                 onPutAway: () => void putTheNightAway(nightHere),
                 onMorning: (results) => void endTheNight(nightHere, results),
                 onUnread: () => refusal.failed(NIGHT_WORDS.unread),
+                onUnanswered: () => refusal.refuse(NIGHT_WORDS.unanswered),
               }}
             />
           )}

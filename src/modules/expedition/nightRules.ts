@@ -16,6 +16,7 @@ import type { Choices } from '../library/options.ts';
 import { clockWords, partOf } from './camp.ts';
 import { isPartOfDay, morningStarts, toSeconds, type TimeUnits } from './clock.ts';
 import type { NightResult } from './groupNights.ts';
+import type { NightEffect } from './nightEffects.ts';
 import { campOf, optionOn, type Chance, type Mode, type Step } from './modes.ts';
 import { facesWords } from './play.ts';
 import { stepSeconds } from './procedure.ts';
@@ -151,9 +152,12 @@ export function nightRuleOf({ mode, modes, choices, conditions, withheld }: { mo
   return null;
 }
 
-/** Who has a circle: everyone where the setting does something to a sleeper, else those with spells or a use "a rest". */
-export function nightPeople(characters: readonly RestCharacter[], rule: NightRule | null): string[] {
-  const own = new Set(restRows(characters).map((row) => row.characterId));
+/**
+ * Who has a circle: everyone where the setting does something to a sleeper, else those with spells, a use "a rest" or an
+ * effect "until rest" (#2425).
+ */
+export function nightPeople(characters: readonly RestCharacter[], rule: NightRule | null, effects: readonly NightEffect[] = []): string[] {
+  const own = new Set([...restRows(characters).map((row) => row.characterId), ...effects.map((e) => e.characterId)]);
   const everyone = rule !== null && (rule.heal !== null || rule.conditions.length > 0);
   return characters.filter((c) => everyone || own.has(c.id)).map((c) => c.id);
 }
@@ -161,10 +165,11 @@ export function nightPeople(characters: readonly RestCharacter[], rule: NightRul
 /**
  * What each one gets in the morning. Uses "a day" come back for everyone, uses "a rest" for who slept well; spells for
  * who slept well, and for who slept badly where the setting says so. Who has no circle slept well. Healing in dice is the
- * table's, so it is not sent.
+ * table's, so it is not sent. Whoever slept well is always sent: a bad night's condition ends for them (#2425). `effects`:
+ * the group's effects "until rest"; `stays`: the ids of those that stay on for a bad sleeper.
  */
-export function nightResults(characters: readonly RestCharacter[], sleptWell: ReadonlySet<string>, rule: NightRule | null): NightResult[] {
-  const asked = nightPeople(characters, rule);
+export function nightResults(characters: readonly RestCharacter[], sleptWell: ReadonlySet<string>, rule: NightRule | null, effects: readonly NightEffect[] = [], stays: ReadonlySet<string> = new Set()): NightResult[] {
+  const asked = nightPeople(characters, rule, effects);
   const well = Object.fromEntries(characters.map((c) => [c.id, sleptWell.has(c.id) || !asked.includes(c.id)]));
   const { spells: earned, refills } = restApply(characters, well, true);
   // A caster's spells alone come back after a bad night too; a power's uses "a rest" do not (#1998).
@@ -175,7 +180,9 @@ export function nightResults(characters: readonly RestCharacter[], sleptWell: Re
     const uses = refills[id];
     const heal = well[id] && typeof rule?.heal === 'number' ? rule.heal : undefined;
     const conditions = well[id] ? [] : (rule?.conditions ?? []);
-    if (!back && !uses && !heal && conditions.length === 0) return [];
+    const staying = well[id] ? [] : effects.filter((e) => e.characterId === id && stays.has(e.id));
+    const kept = staying.filter((e) => !e.bonus).map((e) => e.id);
+    if (!well[id] && !back && !uses && conditions.length === 0 && staying.length === 0) return [];
     return [
       {
         characterId: id,
@@ -184,6 +191,8 @@ export function nightResults(characters: readonly RestCharacter[], sleptWell: Re
         ...(uses ? { uses } : {}),
         ...(heal ? { heal } : {}),
         ...(conditions.length > 0 ? { conditions: conditions.map((c) => ({ name: c.name, conditionId: c.id, icon: c.icon, stacks: c.stacks, levels: c.levels, note: c.note })) } : {}),
+        ...(kept.length > 0 ? { stays: kept } : {}),
+        ...(staying.some((e) => e.bonus) ? { bonusStays: true } : {}),
       },
     ];
   });
@@ -194,6 +203,12 @@ const listed = (parts: readonly string[]) => (parts.length < 2 ? (parts[0] ?? ''
 
 /** Words that go on after a comma; an abbreviation at their head ("HP halved") keeps its capitals. */
 const goesOn = (words: string) => words.replace(/^[A-Z](?=[a-z ])/, (first) => first.toLowerCase());
+
+/** "Weary, slow and sore, until a good night’s rest": the end only where the pack says it (#2425). */
+const conditionWords = (c: Condition) => {
+  const does = goesOn(plainTrimmed(c.note));
+  return [c.name, c.untilGoodRest ? does.replace(/\.$/, '') : does, c.untilGoodRest ? 'until a good night’s rest' : ''].filter(Boolean).join(', ');
+};
 
 /** What a good and a bad night do to this group, in one line each (97-G97, 97-G99). */
 export function nightLines(characters: readonly RestCharacter[], rule: NightRule | null): { well: string; badly: string } {
@@ -207,7 +222,7 @@ export function nightLines(characters: readonly RestCharacter[], rule: NightRule
   const bad = [
     ...(again ? ['New spells.'] : []),
     ...(lost.length > 0 ? [sentence(listed(lost))] : []),
-    ...(rule?.conditions ?? []).map((c) => sentence([c.name, goesOn(plainTrimmed(c.note))].filter(Boolean).join(', '))),
+    ...(rule?.conditions ?? []).map((c) => sentence(conditionWords(c))),
   ];
   return { well: good.length > 0 ? sentence(listed(good)) : 'Nothing more.', badly: bad.length > 0 ? bad.join(' ') : 'Nothing comes back.' };
 }

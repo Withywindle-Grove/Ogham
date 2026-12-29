@@ -6,6 +6,8 @@
 //   &night=split   the same as `1` with Moss and Briar in Group 2 (#2424);
 //   &night=asked   Tamsin, another player's, asks Bram's player for a sleep;
 //   &night=line    with no caller, Tamsin's sleep is the GM's line;
+//   &night=effects the same as `1`; the setting's tiredness lasts until a good night, Tamsin has two effects "until
+//                  rest" and Briar one (#2425);
 //   &night=long    `rolls` with ten sleepers, one of a very long name, and three things a bad night does.
 // Invented words. The suggestion is sent through the app's own command, as its player.
 import type { FakeWorld } from './fakeDb.ts';
@@ -41,6 +43,15 @@ export async function addNight(world: FakeWorld, { campaign, caller, asks, asked
   const now = flag === 'noon' ? NOON : EVENING;
   world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = now;
   world.tables.expeditions.find((e) => e.campaign_id === campaign)!.started_at = now - 1200;
+  if (flag === 'effects') {
+    Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-causeway-weary')!.data as Row, { untilGoodRest: true });
+    const briar = String(world.tables.actors.find((a) => a.campaign_id === campaign && a.name === 'Briar')!.id);
+    for (const [at, [who, name]] of ([[asks, 'Heron’s sight'], [asks, 'Marsh luck'], [briar, 'Lamp blessing']] as const).entries())
+      world.tables.character_statuses.push({
+        id: `status-night-${at}`, campaign_id: campaign, actor_id: who, name, condition_id: null, icon: null, stacks: 1, stacking: false, levels: null, level: null, source: 'typed', note: null,
+        started_at: now, ends_at: null, total_seconds: null, unit: null, secret: false, until_rest: true, ended_at: null, end_reason: null, undone: false, version: 1, created_at: `2026-12-28T10:00:0${at}Z`,
+      });
+  }
   if (flag === 'split') {
     world.tables.party_groups.push({ id: 'group-causeway-2', campaign_id: campaign, number: 2 });
     for (const who of world.tables.actors.filter((a) => a.campaign_id === campaign && ['Moss', 'Briar'].includes(String(a.name))))

@@ -87,13 +87,26 @@
   color: inherit;
 }
 
-/* Slept well: the accent's ring, drawn inward so that nothing moves. */
+/* Slept well: the picked look (std-16), the wash and the 2 px edge, drawn inward so that nothing moves; no glow. */
 .night__circle[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--page);
-  box-shadow:
-    inset 0 0 0 var(--line-selected) var(--accent),
-    0 0 var(--glow-peak) color-mix(in srgb, var(--accent) 45%, transparent);
+  border-color: var(--selected-edge);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 calc(var(--line-selected) - var(--line-hair)) var(--selected-edge);
+}
+
+/* A bad sleeper's effects "until rest" (#2425): the words, then Ends and Stays at the right. */
+.night__effects {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.night__effect {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .night__morning {
@@ -125,6 +138,16 @@
 
   .night__circles {
     gap: var(--space-2);
+  }
+
+  /* The choice stands under the name. */
+  .night__effect {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .night__effect > .button-row {
+    inline-size: 204px;
   }
 
   .night__circle {

@@ -8,6 +8,8 @@
 //     the night back whole.
 //   - An encounter breaks the night: the page's Encounter opens; with it over the GM taps who slept well, and the
 //     setting's harm goes to the others alone.
+//   - The GM says which effects "until rest" of a bad sleeper end (#2425); a good night ends the setting's tiredness, only
+//     where the setting says so.
 //   - Where the setting's sleepers roll, a quiet night asks first, with every circle on.
 //   - Nobody to ask: one tap to the morning. The camp has its own night. A party that can't be read has no morning.
 //   - In a split party the other group plays on. With no rest rule the sheet has the night alone.
@@ -363,6 +365,73 @@ describe('a broken night (97-G96, 97-G97)', () => {
     await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
     expect([hp(t), weary(t)]).toEqual([[3, 2], [false, true]]);
     await waitFor(() => expect(screen.queryByRole('group', { name: 'The night is broken' })).toBeNull());
+  });
+
+  // Purpose (#2425): under who slept well stands each bad sleeper's effect "until rest", with nothing picked. Morning with
+  // one unanswered says why and changes nothing; then the one that stays is on and the one that ends is gone. A good
+  // sleeper is not asked, and theirs ends. The line says how long the setting's tiredness lasts, and the next good night
+  // ends it, though the setting's bad nights add up.
+  it('asks which effects of a bad sleeper end, and a good night ends the tiredness', async () => {
+    const t = await table();
+    Object.assign(world.tables.library_entries.find((e) => e.pack_entry_id === 'weary')!.data as object, { untilGoodRest: true });
+    const add = async (actor: string, name: string) => {
+      const { error } = await world.db.rpc('add_status' as never, { campaign: t.campaign, actors: [actor], status_name: name, stacking: false, until_rest: true, source: 'typed' } as never);
+      if (error) throw new Error((error as { message: string }).message);
+    };
+    await add(t.ash, 'Heron sight');
+    await add(t.ash, 'Marsh luck');
+    await add(t.wren, 'Reed song');
+    const on = () => world.tables.character_statuses.filter((s) => s.ended_at === null && !s.undone).map((s) => s.name).sort();
+    const user = scene(t);
+    const breakIt = async (until: string) => {
+      await startSleep(user);
+      await user.click((await tile(until)).getByRole('button', { name: 'Encounter' }));
+      return tile('The night is broken');
+    };
+    const broken = await breakIt(NIGHT);
+    expect(await broken.findByText('Weary, slow and sore, until a good night’s rest.')).toBeTruthy();
+    const rows = () => broken.queryAllByRole('group', { name: /^(Ash|Wren), / }).map((row) => row.getAttribute('aria-label'));
+    expect(rows().sort()).toEqual(['Ash, Heron sight', 'Ash, Marsh luck', 'Wren, Reed song']);
+    await user.click(broken.getByRole('button', { name: 'Wren' }));
+    expect(rows()).toEqual(['Ash, Heron sight', 'Ash, Marsh luck']);
+    const pick = (row: string, answer: string) => within(broken.getByRole('group', { name: row })).getByRole('button', { name: answer });
+    expect(broken.queryAllByRole('button', { pressed: true }).map((b) => b.getAttribute('aria-label'))).toEqual(['Wren']);
+    await user.click(pick('Ash, Heron sight', 'Stays'));
+    await user.click(broken.getByRole('button', { name: 'Morning' }));
+    expect(await screen.findByText('Say for each effect if it ends or stays.')).toBeTruthy();
+    expect([seconds(t), on()]).toEqual([0, ['Heron sight', 'Marsh luck', 'Reed song']]);
+    // The first tap closes the reason.
+    await user.click(screen.getByRole('heading', { name: /turn 1/ }));
+    await user.click(pick('Ash, Marsh luck', 'Ends'));
+    await user.click(broken.getByRole('button', { name: 'Morning' }));
+    await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
+    expect(on()).toEqual(['Heron sight', 'Weary']);
+
+    // The next night is broken too, and Ash sleeps well through it.
+    const next = await breakIt('Party rests until 16:00');
+    await user.click(await next.findByRole('button', { name: 'Ash' }));
+    expect(next.queryByRole('group', { name: /^(Ash|Wren), / })).toBeNull();
+    await user.click(next.getByRole('button', { name: 'Morning' }));
+    await waitFor(() => expect(seconds(t)).toBe(16 * HOUR));
+    // Wren slept badly this time.
+    expect(world.tables.character_statuses.filter((s) => s.ended_at === null && !s.undone).map((s) => [s.actor_id, s.name])).toEqual([[t.wren, 'Weary']]);
+  });
+
+  // Purpose (tsr-29): a setting that does not say when its tiredness ends is not ended by a good night, and nothing is asked.
+  it('leaves on the tiredness of a setting that does not say when it ends', async () => {
+    const t = await table();
+    const user = scene(t);
+    await startSleep(user);
+    await user.click((await tile(NIGHT)).getByRole('button', { name: 'Encounter' }));
+    const broken = await tile('The night is broken');
+    expect(await broken.findByText('Weary, slow and sore.')).toBeTruthy();
+    await user.click(broken.getByRole('button', { name: 'Morning' }));
+    await waitFor(() => expect(weary(t)).toEqual([true, true]));
+    await startSleep(user);
+    await user.click((await tile('Party rests until 16:00')).getByRole('button', { name: 'Quiet night' }));
+    await waitFor(() => expect(seconds(t)).toBe(16 * HOUR));
+    expect(weary(t)).toEqual([true, true]);
+    expect(screen.queryByText('Say for each effect if it ends or stays.')).toBeNull();
   });
 
   // Purpose (SB26, "one glow"): while the group has an encounter open the night's tile waits; once it is put away the

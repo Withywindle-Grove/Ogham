@@ -3,7 +3,7 @@
 // long one (scene-build SB2; #1670; 97-G39, approved 2026-12-21). A rest's two tiles and the GM's answers in a split party
 // (scene-build SB11; #1684; 97-P19, 97-P20, approved 2026-12-21; no frame draws the GM's answers). The GM's night (SB26;
 // #1805; 97-G95 to 97-G97, 97-G99, approved 2026-12-22). Invented words.
-import type { ReactElement, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { GmNoticeTile } from '../app/gmNotices.tsx';
 import { NightAsk, nightNotice, NightSlept, type Sleeper } from '../app/GmNight.tsx';
 import { GmRestAnswers } from '../app/GmRest.tsx';
@@ -49,6 +49,13 @@ const sleepersOf = (names: string[]): Sleeper[] => {
 const FEW = sleepersOf(['Wren', 'Ash', 'Briar', 'Moss']);
 const MANY = sleepersOf(['Fenna of the Long Causeway below the Old Lantern', 'Brannoch', 'Ivo', 'Tallow', 'Wren', 'Ash', 'Briar', 'Moss', 'Reed', 'Pike']); // words: names
 
+/** One not answered, one that stays, and one of a very long name. */
+const EFFECTS = [
+  { id: 'gallery-sight', characterId: 'Wren', who: 'Wren', name: 'Heron’s sight', bonus: false },
+  { id: 'gallery-lame', characterId: 'Wren', who: 'Wren', name: 'Marsh luck', bonus: false },
+  { id: 'gallery-long', characterId: 'Briar', who: 'Briar', name: 'The blessing of the Old Lantern over the Long Causeway at Saltwick Stair', bonus: false },
+];
+
 export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {
   const tile = (name: string, notice: PlayersNotice) => (
     <Specimen name={name}>
@@ -68,8 +75,8 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
       </BookFaces>
     </Specimen>
   );
-  const slept = (sleepers: Sleeper[], well: string[], lines: { well: string; badly: string }) => (
-    <NightSlept db={{} as Db} campaignId="gallery" sleepers={sleepers} well={new Set(well)} lines={lines} onToggle={nothing} onMorning={nothing} />
+  const slept = (sleepers: Sleeper[], well: string[], lines: { well: string; badly: string }, effects: ComponentProps<typeof NightSlept>['effects'] = []) => (
+    <NightSlept db={{} as Db} campaignId="gallery" sleepers={sleepers} well={new Set(well)} lines={lines} effects={effects} answers={new Map([['gallery-lame', 'stays']])} onAnswer={nothing} onToggle={nothing} onMorning={nothing} />
   );
   const night = (name: string, now: GroupNight, quiet: boolean, below: ReactElement) => {
     const { icon, words, side, below: drawn } = nightNotice({ night: now, until: '21:00', quiet, split: false, rule: NIGHT_RULE, below, onClose: nothing });
@@ -119,6 +126,7 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
       {night('The night is broken (97-G96)', { ...NIGHT, broken: true }, false, slept(FEW, ['Wren'], { well: 'New spells.', badly: 'No new spells.' }))}
       {night('A quiet night where the table rolls (97-G99)', NIGHT, true, slept(FEW, ['Wren', 'Ash', 'Briar', 'Moss'], { well: '1 HP back, and new spells.', badly: 'No new spells. Weary, slow and sore.' }))}
       {night('The night is broken, many sleepers', { ...NIGHT, broken: true }, false, slept(MANY, ['Ivo'], { well: '1d4 HP back, rolled at the table, new spells, and rest abilities back.', badly: 'No new spells, and no rest abilities back. Weary, slow and sore. Sore feet.' }))}
+      {night('The night is broken, effects until rest (#2425)', { ...NIGHT, broken: true }, false, slept(FEW, ['Ash', 'Moss'], { well: '1 HP back.', badly: 'Weary, slow and sore, until a good night’s rest.' }, EFFECTS))}
       {night('The night is broken, nobody to ask', { ...NIGHT, broken: true }, false, slept([], [], { well: '', badly: '' }))}
       <Specimen name="A rest due, the GM’s answers in a split party">
         <BookFaces>

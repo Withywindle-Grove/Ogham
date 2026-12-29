@@ -416,6 +416,17 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(additionNotes(pack)).toEqual(expect.arrayContaining([expect.stringMatching(/field "AC" still lists one value per size/)]));
   });
 
+  // Purpose (#2425): the app reads only true, so a word there would leave a bad night's condition on with nobody told.
+  it("checks that a condition's untilGoodRest is true or false", () => {
+    const notesFor = (untilGoodRest) => {
+      const pack = good();
+      pack.conditions[0].untilGoodRest = untilGoodRest;
+      return formatNotes(pack).filter((n) => n.includes('untilGoodRest'));
+    };
+    expect([notesFor(true), notesFor(false)]).toEqual([[], []]);
+    expect(notesFor('yes')).toEqual([expect.stringMatching(/"bog-sick": untilGoodRest is true or false/)]);
+  });
+
   it('checks locations and top-level panels in a rules pack', () => {
     const pack = good();
     pack.locations.push({ id: 'the-reed-inn', type: 'tavern', parentId: 'nowhere', encounterCheck: { tableId: 'lost' }, tables: ['lost'] });
