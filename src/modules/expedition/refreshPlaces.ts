@@ -88,7 +88,8 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
       if (!p.undone) of.pictures.push({ position: p.position, after: of.pieces.length });
       continue;
     }
-    if (p.undone && !takenOff.has(p.id)) continue;
+    // Taken off by an Update or its Undo, or the GM's own line: nothing of the book's that the GM removed.
+    if (p.undone && (!takenOff.has(p.id) || added.has(p.id))) continue;
     (p.undone ? of.removed : of.pieces).push({
       id: p.id,
       kind: asKind(p.kind),

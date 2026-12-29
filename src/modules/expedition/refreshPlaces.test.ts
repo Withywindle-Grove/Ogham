@@ -104,6 +104,16 @@ describe('loadMadePlaces: the places an Update reaches', () => {
     expect(refreshes[0]?.pieces.map((p) => [p.id, p.body])).toEqual([[null, 'A tall mill.'], [null, 'A plank bridge east.']]);
   });
 
+  // Purpose (#2423, second review): a line the GM added and then removed was never the book's, so it holds no book line back.
+  it('a piece the GM added and removed is not read as a book line the GM removed', async () => {
+    world.tables.place_pieces.push({ ...world.tables.place_pieces[0], id: 'own', kind: 'clue', body: 'Wren owes the ferryman money.', undone: true });
+    logged('place.addPiece', 'own');
+    logged('place.removePiece', 'own');
+    const place = (await loadMadePlaces(world.db, 'pack-fen', priya))?.places[0];
+    expect(place?.removed).toEqual([]);
+    expect(place?.pieces.map((p) => p.id)).toEqual(['place-mill-piece-0']);
+  });
+
   // Purpose (#2423, review): a piece the GM wrote and then showed is known as the GM's by the log, so the place is kept.
   it('a piece the GM added, shown since, keeps the place as edited', async () => {
     const [first] = world.tables.place_pieces;
