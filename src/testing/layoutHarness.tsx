@@ -2153,6 +2153,9 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   const leanings = Number(new URLSearchParams(window.location.search).get('leanings'));
   const leaning = world.tables.field_definitions.find((f) => f.id === 'field-full-alignment');
   if (leanings && leaning) leaning.choices = ['Lantern', 'Reed', 'Mire', 'Causeway-keeper', 'Eel'].slice(0, leanings);
+  // With &literate=yesno (#2403): the campaign asks Literacy as a Yes/No, the one own field creation explains behind an ⓘ.
+  const literacy = world.tables.field_definitions.find((f) => f.id === 'field-full-literacy');
+  if (literacy && new URLSearchParams(window.location.search).get('literate') === 'yesno') Object.assign(literacy, { type: 'checkbox', fill: null });
   // With &secondWind=1 (#2399): the setting lets a low roll of the hit points be rolled again.
   const fullPack = world.tables.campaign_packs.find((l) => l.id === 'campaign-pack-full');
   if (new URLSearchParams(window.location.search).get('secondWind') === '1' && fullPack) fullPack.option_choices = { ...(fullPack.option_choices as Record<string, string>), 'fen-second-wind': 'on' };

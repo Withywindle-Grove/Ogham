@@ -137,12 +137,12 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * Variant **boxed switch** (#1680; page 97, 97-G24): the row in a box of its own, the name bold, for switches side by side.
  */
 export function Switch(
-  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean; boxed?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
+  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean; boxed?: boolean; /** For a name outside it, a `<label htmlFor>`, whose tap turns it too. */ id?: string; /** The id of the hint read out with it. */ describedBy?: string } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
 ) {
   const { on, onChange } = props;
   const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}${props.boxed ? ' switch--boxed' : ''}`;
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={className} onClick={() => onChange(!on)}>
+    <button type="button" role="switch" id={props.id} aria-checked={on} aria-label={props.bare ? props.label : undefined} aria-describedby={props.describedBy} className={className} onClick={() => onChange(!on)}>
       {!props.bare && <span className="switch__name">{props.label}</span>}
       <span className="switch__track" aria-hidden="true">
         <span className="switch__thumb" data-mark={on ? 'tick' : 'cross'}>

@@ -1,7 +1,9 @@
 import { useId, useState, type ReactNode } from 'react';
 import { readFieldInput, type FieldDefinition, type FieldInputs } from '../modules/characters/fields.ts';
+import { isFigureBox } from '../modules/characters/freeform.ts';
 import { traitRowName, type TraitList } from '../modules/characters/traitLists.ts';
 import { Dialog } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { ButtonRow, InfoButton, Switch, TypedStepper } from '../ui/parts.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
@@ -16,6 +18,10 @@ export interface FieldHelp {
 // A choice becomes a button row only when every option fits one row at Standard text size (ruled 2026-10-25,
 // clarifying M4 gate 7): here, three or fewer short options; otherwise it stays a list.
 const fitsOneRow = (choices: readonly string[]) => choices.length <= 3 && choices.every((c) => c.length <= 10);
+
+const BOX = { plain: 'field', tile: 'who-tile tile-surface', line: 'freeform-line', figure: 'freeform-figure' } as const;
+/** On the Freeform page a longer name stands over its line, and on a phone over its number. */
+const LONG_NAME = 28;
 
 export function CampaignFields({
   fields,
@@ -50,7 +56,7 @@ export function CampaignFields({
     else groups.push({ name: field.group, fields: [field] });
   }
   const input = (field: FieldDefinition) => (
-    <FieldInput key={field.id} field={field} value={inputs[field.key]} help={help[field.key]} list={field.from ? (traitLists.find((l) => l.id === field.from) ?? null) : null} onChange={(v) => onField(field.key, v)} tile={!!tiles} />
+    <FieldInput key={field.id} field={field} value={inputs[field.key]} help={help[field.key]} list={listOf(field, traitLists)} onChange={(v) => onField(field.key, v)} look={tiles ? 'tile' : 'plain'} />
   );
   if (tiles) {
     const headed = (name: string) => name !== '' && name !== tiles.step;
@@ -89,13 +95,38 @@ function TileGroup({ name, heading, children }: { name: string; heading: boolean
   );
 }
 
+/** The trait list that feeds a field (`from`), when the setting has it. */
+const listOf = (field: FieldDefinition, lists: readonly TraitList[]) => (field.from ? (lists.find((l) => l.id === field.from) ?? null) : null);
+
+/** A field of the Freeform page (106-6a): a figure over its name, or a line to write on. */
+export function FreeformField({ field, inputs, traitLists, onField }: { field: FieldDefinition; inputs: FieldInputs; traitLists: readonly TraitList[]; onField: (key: string, value: string | boolean) => void }) {
+  return <FieldInput field={field} value={inputs[field.key]} list={listOf(field, traitLists)} onChange={(v) => onField(field.key, v)} look={isFigureBox({ ask: 'field', field }) ? 'figure' : 'line'} />;
+}
+
+/** A list to pick from, "Choose…" first; `chevron` draws the app's own in place of the browser's (a line of the Freeform page). */
+export function PickList({ id, value, onChange, chevron = true, children }: { id: string; value: string; onChange: (value: string) => void; chevron?: boolean; children: ReactNode }) {
+  const list = (
+    <select id={id} className="field__input" value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">Choose…</option>
+      {children}
+    </select>
+  );
+  if (!chevron) return list;
+  return (
+    <span className="freeform-line__pick">
+      {list}
+      <Icon name="chevron-down" size={20} />
+    </span>
+  );
+}
+
 function FieldInput({
   field,
   value,
   help,
   list,
   onChange,
-  tile = false,
+  look,
 }: {
   field: FieldDefinition;
   value: string | boolean | undefined;
@@ -103,58 +134,20 @@ function FieldInput({
   /** The trait list this field offers (M5b step 0b); null when it has none, or the setting lacks it (free text then). */
   list: TraitList | null;
   onChange: (value: string | boolean) => void;
-  /** In a raised tile, its label the shared small name (creation's Who they are). */
-  tile?: boolean;
+  /**
+   * Its box and its name: `tile`, a raised tile of its own with the shared small name (creation's Who they are); `line`
+   * and `figure`, inside a tile of the Freeform page (FreeformPage.css); `plain`, on an older page.
+   */
+  look: 'plain' | 'tile' | 'line' | 'figure';
 }) {
   const id = `campaign-field-${field.key}`;
   const [open, setOpen] = useState(false);
-  const name = tile ? <SmallName>{field.label}</SmallName> : field.label;
-  if (field.type === 'checkbox') {
-    const toggle = <Switch label={tile ? name : <span className="label">{name}</span>} on={value === true} onChange={onChange} />;
-    return tile ? <div className="who-tile tile-surface">{toggle}</div> : toggle;
-  }
-  const text = typeof value === 'string' ? value : '';
-  // A list fed by a trait list: its entries (the value is the entry's id); without the list, typed like text.
-  const choices = list ? list.entries.map((e) => ({ value: e.id, label: traitRowName(list, e) })) : field.choices.map((c) => ({ value: c, label: c }));
-  const asList = field.type === 'list' && (!field.from || !!list);
-  const asRow = asList && fitsOneRow(choices.map((c) => c.label));
-  const label = (
-    <span className="campaign-fields__label">
-      {asRow ? (
-        <span className={tile ? undefined : 'label'} id={`${id}-label`}>
-          {name}
-        </span>
-      ) : (
-        <label className={tile ? undefined : 'label'} htmlFor={id}>
-          {name}
-        </label>
-      )}
-      {help?.about && <InfoButton label={field.label} onOpen={() => setOpen(true)} />}
-    </span>
-  );
-  return (
-    <div className={tile ? 'who-tile tile-surface' : 'field'}>
-      {label}
-      {asRow ? (
-        <ButtonRow label={field.label} options={choices} value={text || null} onChange={onChange} />
-      ) : asList ? (
-        <select id={id} className="field__input" value={text} onChange={(event) => onChange(event.target.value)}>
-          <option value="">Choose…</option>
-          {/* A value the list doesn't have (typed before the list existed) stays as it is, shown as typed. */}
-          {text && !choices.some((c) => c.value === text) && <option value={text}>{text}</option>}
-          {choices.map((choice) => (
-            <option key={choice.value} value={choice.value}>
-              {choice.label}
-            </option>
-          ))}
-        </select>
-      ) : field.type === 'longtext' ? (
-        <textarea id={id} className="field__input field__textarea" rows={3} value={text} onChange={(event) => onChange(event.target.value)} />
-      ) : field.type === 'number' ? (
-        <NumberInput id={id} field={field} text={text} describedBy={help?.hint ? `${id}-hint` : undefined} onChange={onChange} />
-      ) : (
-        <input id={id} className="field__input" type="text" autoComplete="off" value={text} onChange={(event) => onChange(event.target.value)} />
-      )}
+  const inTile = look !== 'plain';
+  const name = inTile ? <SmallName>{field.label}</SmallName> : field.label;
+  const labelClass = inTile ? undefined : 'label';
+  const about = help?.about && <InfoButton label={field.label} onOpen={() => setOpen(true)} />;
+  const under = (
+    <>
       {help?.hint && (
         <p className="auth__meta" id={`${id}-hint`}>
           {help.hint}
@@ -165,6 +158,75 @@ function FieldInput({
           <p className="reading">{help.about}</p>
         </Dialog>
       )}
+    </>
+  );
+  const describedBy = help?.hint ? `${id}-hint` : undefined;
+  if (field.type === 'checkbox') {
+    const on = value === true;
+    // With an ⓘ the name stands outside the toggle, so the two are two buttons side by side; its tap still turns it.
+    const toggle = about ? (
+      <div className="campaign-fields__toggle">
+        <span className="campaign-fields__label">
+          <label className={labelClass} htmlFor={id}>
+            {name}
+          </label>
+          {about}
+        </span>
+        <Switch bare label={field.label} id={id} on={on} describedBy={describedBy} onChange={onChange} />
+      </div>
+    ) : (
+      <Switch label={inTile ? name : <span className="label">{name}</span>} on={on} describedBy={describedBy} onChange={onChange} />
+    );
+    if (look === 'plain' && !help) return toggle;
+    return (
+      <div className={BOX[look]}>
+        {toggle}
+        {under}
+      </div>
+    );
+  }
+  const text = typeof value === 'string' ? value : '';
+  // A list fed by a trait list: its entries (the value is the entry's id); without the list, typed like text.
+  const choices = list ? list.entries.map((e) => ({ value: e.id, label: traitRowName(list, e) })) : field.choices.map((c) => ({ value: c, label: c }));
+  const asList = field.type === 'list' && (!field.from || !!list);
+  const asRow = asList && fitsOneRow(choices.map((c) => c.label));
+  const label = (
+    <span className="campaign-fields__label">
+      {asRow ? (
+        <span className={labelClass} id={`${id}-label`}>
+          {name}
+        </span>
+      ) : (
+        <label className={labelClass} htmlFor={id}>
+          {name}
+        </label>
+      )}
+      {about}
+    </span>
+  );
+  return (
+    <div className={(look === 'line' || look === 'figure') && field.label.length > LONG_NAME ? `${BOX[look]} ${BOX[look]}--long` : BOX[look]}>
+      {label}
+      {asRow ? (
+        <ButtonRow label={field.label} options={choices} value={text || null} onChange={onChange} />
+      ) : asList ? (
+        <PickList id={id} value={text} onChange={onChange} chevron={look === 'line'}>
+          {/* A value the list doesn't have (typed before the list existed) stays as it is, shown as typed. */}
+          {text && !choices.some((c) => c.value === text) && <option value={text}>{text}</option>}
+          {choices.map((choice) => (
+            <option key={choice.value} value={choice.value}>
+              {choice.label}
+            </option>
+          ))}
+        </PickList>
+      ) : field.type === 'longtext' ? (
+        <textarea id={id} className="field__input field__textarea" rows={3} value={text} onChange={(event) => onChange(event.target.value)} />
+      ) : field.type === 'number' ? (
+        <NumberInput id={id} field={field} text={text} describedBy={describedBy} onChange={onChange} />
+      ) : (
+        <input id={id} className="field__input" type="text" autoComplete="off" value={text} onChange={(event) => onChange(event.target.value)} />
+      )}
+      {under}
     </div>
   );
 }

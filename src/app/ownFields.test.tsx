@@ -61,6 +61,23 @@ describe('a Yes/No field', () => {
     expect(saved()).toEqual({ ok: true, values: {} });
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
+
+  // Purpose: its explanation is an ⓘ right after the name and its hint stands under it, read with the toggle; the ⓘ
+  // opens the words and never turns the toggle, while a tap on the name does (#2403).
+  it('shows its ⓘ and its hint, and the ⓘ leaves the toggle alone', async () => {
+    const { user } = open([OATH], {}, { sworn: { hint: 'Only once in a life.', about: 'An oath sworn at the first lantern.' } });
+    const toggle = screen.getByRole('switch', { name: 'Oath sworn' });
+    expect(document.getElementById(toggle.getAttribute('aria-describedby')!)?.textContent).toBe('Only once in a life.');
+    const info = screen.getByText('Oath sworn').nextElementSibling as HTMLElement;
+    expect(info.tagName).toBe('BUTTON');
+    expect(toggle.contains(info)).toBe(false);
+    await user.click(info);
+    expect(await screen.findByText('An oath sworn at the first lantern.')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    await user.click(screen.getByText('Oath sworn'));
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+  });
 });
 
 describe('a number field', () => {

@@ -8,6 +8,7 @@ import { classAlignmentLimit, type AlignmentLimit } from '../library/classLimits
 import { patronsWordOf, type PatronWords } from '../library/magicTabFields.ts';
 import { entryByRef, ofKindByRef } from '../library/stack.ts';
 import type { SpecialApproval } from './creationSteps.ts';
+import { madeFreeform } from './freeform.ts';
 import { alignmentRequirement } from './whoTheyAre.ts';
 import { possessive } from '../../core/nameWords.ts';
 import { plainLinks } from '../library/linkMarks.ts';
@@ -199,6 +200,8 @@ export function patronsFor(entries: readonly PatronEntry[], classId: string, pac
  * closed needs none.
  */
 export function patronNeeded(entries: readonly PatronEntry[], classId: string | null, creation: unknown, fitTo?: PatronFitTo): boolean {
+  // Freeform checks no requirement (docs/05), and has no step to pick a patron on: it is never held back for one.
+  if (madeFreeform(creation)) return false;
   const offered = patronsFor(entries, classId ?? '', [], fitTo).filter((o) => o.fit !== 'closed');
   const saved = patronEntryOf(creation, entries)?.packEntryId ?? '';
   return offered.length > 0 && !offered.some((o) => o.patron.id === saved);

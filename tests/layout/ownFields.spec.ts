@@ -26,15 +26,15 @@ const tap = (page: Page, name: string | RegExp) => page.getByRole('button', { na
 const pick = (page: Page, name: string) => page.getByRole('checkbox', { name: `Pick ${name}`, exact: true }).click();
 const box = async (at: Locator) => (await at.boundingBox())!;
 
-async function toCensus(page: Page) {
-  await page.goto('/layout.html?as=new&creation=full&ownFields=long');
+async function toCensus(page: Page, extra = '') {
+  await page.goto(`/layout.html?as=new&creation=full&ownFields=long${extra}`);
   await page.getByRole('button', { name: /The Fen Census/ }).click();
   await tap(page, 'Create your character');
 }
 
 /** Guided creation on Who they are. */
-async function toWho(page: Page) {
-  await toCensus(page);
+async function toWho(page: Page, extra = '') {
+  await toCensus(page, extra);
   await page.getByRole('button', { name: /^Guided/ }).click();
   await pick(page, 'Kindred, then calling');
   await tap(page, 'Next');
@@ -102,6 +102,24 @@ for (const { width, height, scheme, larger } of VIEWS) {
       await tap(page, `Raise ${KIN}`);
       await expect(page.getByText(`${KIN} must be a whole number (it can be negative).`)).toBeVisible();
       await page.screenshot({ path: `test-results/layout-screens/own-fields-who-refused-${at}.png` });
+    });
+
+    // Purpose: a Yes/No with an explanation has its ⓘ right after the name, a target of its own that opens the words and
+    // leaves the toggle as it was (#2403).
+    test('a Yes/No with an ⓘ', async ({ page }) => {
+      await toWho(page, '&literate=yesno');
+      const toggle = page.getByRole('switch', { name: 'Literacy' });
+      const about = page.getByRole('button', { name: 'About Literacy' });
+      const [name, info, control] = [await box(page.getByText('Literacy', { exact: true })), await box(about), await box(toggle)];
+      expect(Math.min(info.width, info.height)).toBeGreaterThanOrEqual(44);
+      expect(control.height).toBeGreaterThanOrEqual(44);
+      expect(info.x - (name.x + name.width)).toBeLessThanOrEqual(12);
+      expect(control.x).toBeGreaterThanOrEqual(info.x + info.width);
+      await checked(page, `own-fields-about-${at}`, width);
+      await about.click();
+      await expect(page.getByRole('dialog', { name: 'Literacy' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(toggle).toHaveAttribute('aria-checked', 'false');
     });
 
     // Purpose: Freeform draws the same two controls, a name over each number and beside each toggle.

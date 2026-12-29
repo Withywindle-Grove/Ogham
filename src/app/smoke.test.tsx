@@ -2819,7 +2819,10 @@ describe('character fields', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
 
-    expect(await screen.findByText('Calling')).toBeTruthy();
+    // The group is a tile of its own; its heading goes, and a screen reader still hears it (#2403).
+    const calling = await screen.findByRole('group', { name: 'Calling' });
+    expect(within(calling).getByLabelText('Path')).toBeTruthy();
+    expect(within(calling).queryByText('Calling')).toBeNull();
     expect(screen.queryByLabelText('Old oath')).toBeNull();
     await user.type(screen.getByLabelText('Name'), 'Hollis');
     await user.selectOptions(await screen.findByLabelText('Path'), 'Reedblade');
@@ -2873,7 +2876,7 @@ describe('portraits', () => {
     return { gm, player, campaign };
   }
 
-  it('a player adds a portrait under the name; it is uploaded with the character and shows on their card', async () => {
+  it('a player adds a portrait beside the name; it is uploaded with the character and shows on their card', async () => {
     const { player } = joinedPlayer();
     world.signInAs(player);
     const user = openApp();
@@ -2881,7 +2884,7 @@ describe('portraits', () => {
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
 
     await user.type(await screen.findByLabelText('Name'), 'Hollis');
-    await user.upload(screen.getByLabelText('Add a portrait (optional)'), photo());
+    await user.upload(screen.getByLabelText('Add a portrait'), photo());
     expect(await screen.findByText('Change portrait')).toBeTruthy();
     expect(pictureIn(document.body)).toBe('blob:preview');
 
@@ -2903,7 +2906,7 @@ describe('portraits', () => {
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
-    await user.upload(await screen.findByLabelText('Add a portrait (optional)'), photo());
+    await user.upload(await screen.findByLabelText('Add a portrait'), photo());
     expect((await screen.findByRole('alert')).textContent).toBe("Problem: Couldn't read that picture. Try a JPEG or PNG.");
   });
 

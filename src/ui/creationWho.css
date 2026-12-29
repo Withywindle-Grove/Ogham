@@ -50,7 +50,7 @@
 }
 
 /* A toggle takes the whole height of its tile, so its name and track stand in the middle beside a taller tile. */
-.who-tile > .switch {
+.who-tile > :is(.switch, .campaign-fields__toggle) {
   flex: 1;
 }
 
