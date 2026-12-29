@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // The vote on the players' Scene (scene-build SB15; #1686; page 97, 97-P5, 97-P8, 97-P24, 97-P28, 97-P29), on the whole
 // player's screen against the stand-in database. Invented names only. What it checks, in plain words:
-//   1. the caller's player calls a vote from the Caller tile: their tile says what to do, Yay is theirs and the other two
-//      say why not; Undo, from the toast or from another device, takes the vote away;
-//   2. anyone else's tap on Vote says who can, and sends nothing; so does a second vote while one is open;
+//   1. a player calls a vote from the Caller tile: their tile says what to do, Yay is theirs and the other two say why
+//      not; Undo, from the toast or from another device, takes the vote away;
+//   2. any player may, the party's caller or not, with a caller or without, for the group of their page (#2495); a
+//      second vote while one is open is refused in words;
 //   3. another player reads who asks, is told under "!", votes by one tap and changes it, on this device and in the
 //      database;
 //   4. secret (hard rule 5): no count, and no other player's name or ballot, is on the page or in what is sent to it;
@@ -175,25 +176,36 @@ describe('the caller calls (1; 97-P5, 97-P28)', () => {
 });
 
 describe('who may call (2)', () => {
-  // Purpose (acceptance): another player's tap says who can, and nothing goes to the database.
-  it('another player’s tap says that only the caller can', async () => {
+  // Purpose (#2495): a player who is not the caller calls a vote by the same tap: it is theirs, with Yay given.
+  it('a player who is not the caller calls one', async () => {
     callerIs(moss);
     const user = await openScene();
-    const sent = vi.spyOn(world.db, 'rpc');
     await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
-    expect(await screen.findByText('Only the caller can call a vote.')).toBeTruthy();
-    expect(sent.mock.calls.map(([name]) => String(name))).not.toContain('call_scene_vote');
-    expect(world.tables.scene_votes).toEqual([]);
+    expect(pressed(await tile(MINE))).toEqual(['Yay']);
+    expect(world.tables.scene_votes).toMatchObject([{ called_by: sam, state: 'open' }]);
+    expect(ballotOf(tess)).toBeNull();
   });
 
-  it('with no caller it says that the GM chooses one', async () => {
+  // Purpose (#2495): the party needs no caller for a vote.
+  it('a player calls one while the party has no caller', async () => {
+    callerIs(null);
     const user = await openScene();
     await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
-    expect(await screen.findByText('Only the caller can call a vote.')).toBeTruthy();
-    expect(screen.getByText('The GM chooses a caller.')).toBeTruthy();
+    await tile(MINE);
+    expect(world.tables.scene_votes).toMatchObject([{ called_by: sam, state: 'open' }]);
   });
 
-  it('one vote at a time: the caller’s second tap says that one is open', async () => {
+  // Purpose (#2495): in a split party a player calls it for the group of their own character, not of the party's caller.
+  it('is for the player’s own group, not the caller’s', async () => {
+    callerIs(moss);
+    world.tables.party_group_members.push(...[brannoch, moss].map((actor_id, i) => ({ campaign_id: campaign, actor_id, group_number: i === 0 ? 2 : 1 })));
+    const user = await openScene();
+    await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
+    await waitFor(() => expect(world.tables.scene_votes).toMatchObject([{ called_by: sam, group_number: 2 }]));
+    expect(world.tables.scene_ballots.map((b) => b.player_user_id)).toEqual([sam]);
+  });
+
+  it('one vote at a time: a second tap says that one is open', async () => {
     callerIs(brannoch);
     const user = await openScene();
     await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
@@ -354,7 +366,7 @@ describe('the GM (7)', () => {
     expect(await screen.findByRole('dialog', { name: 'Only Sam can vote here' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
-    expect(await screen.findByRole('dialog', { name: 'Only the caller can call a vote' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Only Sam can call a vote here' })).toBeTruthy();
     expect(ballotOf(sam)).toBe('nay');
     expect(world.tables.scene_votes).toHaveLength(1);
   });

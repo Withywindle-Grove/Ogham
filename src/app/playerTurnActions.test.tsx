@@ -29,7 +29,7 @@ describe("the players' weather tile (82-13 C)", () => {
     world.addMember(campaign, sam, 'player');
     world.signInAs(sam);
     const user = { id: sam, roles: { [campaign]: 'player' } } as CurrentUser;
-    const top = (icon?: 'clear') => <PlayersTopTiles db={world.db as unknown as Db} user={user} campaignId={campaign} people={[]} caller={null} callerRow={null} gm={false} view={view(icon)} notesOf="own" onChanged={() => undefined} />;
+    const top = (icon?: 'clear') => <PlayersTopTiles db={world.db as unknown as Db} user={user} campaignId={campaign} people={[]} caller={null} own={null} gm={false} view={view(icon)} notesOf="own" onChanged={() => undefined} />;
     const iconOf = () => screen.getByRole('button', { name: 'Weather: Drizzle.' }).querySelector('.raised-tile__icon')!;
     const { unmount } = render(top('clear'));
     expect(iconOf().querySelector('circle')).not.toBeNull();

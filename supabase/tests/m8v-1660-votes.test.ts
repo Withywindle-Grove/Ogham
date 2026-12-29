@@ -170,6 +170,22 @@ describe('votes and secret ballots, in the database', () => {
     }
   });
 
+  // Purpose (#2495): a page opened before any player could call sends no character: it still calls for the caller alone.
+  it('a call with no character is the caller’s, as before', async () => {
+    expect((await world.playerB.db.rpc('call_scene_vote', { campaign: c })).error).toMatchObject({ code: '42501', message: 'Only the caller can call a vote.' });
+    const called = await world.playerA.db.rpc('call_scene_vote', { campaign: c });
+    expect(called.error).toBeNull();
+    expect(called.data).toMatchObject({ called_by: world.playerA.id, state: 'open' });
+  });
+
+  // Purpose (#2495): the character must be the player's own and in this campaign's play; no answer says which it was.
+  it('refuses a call as a character that is not the player’s own', async () => {
+    for (const actor of [world.wrenId, crypto.randomUUID()]) {
+      expect((await world.playerB.db.rpc('call_scene_vote', { campaign: c, actor })).error).toMatchObject({ code: '42501', message: "You don't have permission to do that." });
+    }
+    expect(await stored('scene_votes')).toEqual([]);
+  });
+
   it('takes nothing in a retired campaign, and still reads the vote', async () => {
     const id = await runOut();
     must(await world.admin.from('campaigns').update({ retired_at: new Date().toISOString() }).eq('id', c).select('id'));

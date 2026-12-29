@@ -2,7 +2,7 @@
 // database by src/testing/scenarios/sceneVotes.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.scene_voters from 20261226021545_m8v_1660_votes.sql
 // mirrors: private.finish_scene_vote from 20261226021545_m8v_1660_votes.sql
-// mirrors: public.call_scene_vote from 20261226021600_m9_1666_timers.sql
+// mirrors: public.call_scene_vote from 20270102000560_votes_2495_any_player_calls.sql
 // mirrors: public.cast_scene_ballot from 20261226021545_m8v_1660_votes.sql
 // mirrors: public.end_scene_vote from 20261226021600_m9_1666_timers.sql
 // mirrors: public.scene_votes_now from 20261226021600_m9_1666_timers.sql
@@ -83,10 +83,10 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
   const isGm = (campaign: unknown) => memberOf(tables, campaign, parts.me())?.base_role === 'gm';
   const mayRead = (vote: Row) => sceneVoteReadable(tables, 'scene_votes', vote, parts.me(), isGm(vote.campaign_id));
   return {
-    call_scene_vote: ({ campaign }, tag) => {
+    call_scene_vote: ({ campaign, actor }, tag) => {
       const settings = tables.campaigns.find((c) => c.id === campaign)?.settings as { caller?: unknown } | undefined;
-      const caller = tables.actors.find((a) => a.campaign_id === campaign && a.id === settings?.caller && plays(a) && a.owner_user_id === parts.me());
-      if (!caller || memberOf(tables, campaign, parts.me())?.base_role !== 'player') return denied('Only the caller can call a vote.');
+      const caller = tables.actors.find((a) => a.campaign_id === campaign && a.id === (actor ?? settings?.caller) && plays(a) && a.owner_user_id === parts.me());
+      if (!caller || memberOf(tables, campaign, parts.me())?.base_role !== 'player') return denied(actor == null ? 'Only the caller can call a vote.' : undefined);
       const made = tables.scene_votes.find((v) => v.id === parts.madeBefore(tag));
       if (made) return answer(made);
       const group = groupOf(tables, caller.id);

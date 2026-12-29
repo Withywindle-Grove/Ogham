@@ -633,7 +633,6 @@ export function PartyGroups({
   );
   // The caller is the campaign's setting (mc-76), one of the party's characters; their player alone asks.
   const callerId = callerOf(settings, callersOf(marchers));
-  const callerRow = marchers.find((m) => m.id === callerId);
   const callerPeopleRows = marchers.filter((m) => m.kind === 'pc' && !m.archived);
   const callerInitials = circleInitials(callerPeopleRows);
   const callerPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }));
@@ -831,7 +830,7 @@ export function PartyGroups({
             campaignId={campaign.id}
             people={callerPeople}
             caller={callerId}
-            callerRow={callerRow ?? null}
+            own={marchers.find((m) => m.kind === 'pc' && !m.archived && m.ownerUserId === user.id && groupOf(members, m.id) === n) ?? null}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
             ownLight={light}

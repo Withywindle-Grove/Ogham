@@ -46,7 +46,7 @@ export function playerOnlyWords(act: PlayerOnlyAct, player: string, character: s
       return { title: `Only ${player} can suggest this`, why: `${player} suggests a rest, a wait or a way on from their own screen.`, goTo: null };
     // The Scene's votes (#1686). A ballot is secret from the GM too, so the words never say whether one was given.
     case 'callVote':
-      return { title: 'Only the caller can call a vote', why: 'The caller’s player calls it on their own screen.', goTo: null };
+      return { title: `Only ${player} can call a vote here`, why: `${player} calls a vote on their own screen.`, goTo: null };
     case 'castBallot':
       return { title: `Only ${player} can vote here`, why: `${player} votes on their own screen. The ballot is secret, so it doesn’t show here.`, goTo: null };
     // The caller's answer to a rest (#1684).
