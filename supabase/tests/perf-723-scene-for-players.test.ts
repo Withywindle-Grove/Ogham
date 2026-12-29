@@ -254,6 +254,18 @@ describe("the players' Scene in one read (P1)", () => {
     for (let turn = 0; turn < 9; turn += 1) for (const [at, read] of readers.entries()) expect(await read(), `turn ${turn}, reader ${at}`).toEqual(first[at]);
   });
 
+  // Purpose (#2469): the members come in one order, by user id, wherever their rows lie in the table: each member's row
+  // is written again in turn (the database then puts it in a new place), and the players' answer keeps its order.
+  it('#2469:keeps the order of the members when a member’s row is written again', async () => {
+    const membersRead = async () => (await sceneOf(world.playerA)).parts.members as { user_id: string; base_role: string }[];
+    const inOrder = [...(await membersRead())].sort((a, b) => (a.user_id < b.user_id ? -1 : 1));
+    expect(inOrder.length).toBeGreaterThan(1);
+    for (const { user_id, base_role } of inOrder) {
+      must(await world.admin.from('members').update({ base_role }).eq('campaign_id', campaignId).eq('user_id', user_id).select().single());
+      expect(await membersRead(), `after the row of ${user_id}`).toEqual(inOrder);
+    }
+  });
+
   // Purpose: a player naming themselves reads as themselves (nobody is named).
   it('reads a player naming themselves as that player', async () => {
     const own = await sceneOf(world.playerA, world.playerA.id);
