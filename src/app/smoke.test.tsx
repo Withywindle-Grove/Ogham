@@ -642,7 +642,7 @@ describe('invites', () => {
     expect(await screen.findByRole('heading', { name: 'Who are they?' })).toBeTruthy();
   });
 
-  it('Back on "How do you want to make them?" leaves the player at "No character yet", with Create your character', async () => {
+  it('Back on creation\'s first page leaves the player at "No character yet", with Create your character', async () => {
     const { me, campaign } = fillWorld();
     world.addMember(campaign, me, 'player');
     world.signInAs(me);

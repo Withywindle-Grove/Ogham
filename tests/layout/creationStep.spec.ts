@@ -3,8 +3,8 @@
 //   * the eight steps with rows to pick stand in two columns on a tablet, one while an entry is open beside them, and one
 //     on a phone; a group's heading takes the whole width;
 //   * a row is a raised tile with no edge; picked, it has the wash, one even edge and no shadow; picking moves nothing;
-//   * Back is the arrow and the word, at least 44 px each way; "Step N" stands at the right end of the scores line and
-//     Help me choose at the right end of the step's own line on a tablet, both at the left on a phone;
+//   * Back is the arrow and the word, at least 44 px each way; no "Step N" is drawn (#2402);
+//     Help me choose at the right end of the step's own line on a tablet, at the left under it on a phone;
 //   * a group's name is the shared section heading, a field's name the shared small name, Other a raised tile;
 //   * with nothing picked the foot's line names the step's own word, plain until Next is tapped, then with the sign;
 //   * at each width, light and dark, and with long names and Larger text: no control under 44 px, no word cut.
@@ -128,7 +128,7 @@ for (const size of SIZES) {
     });
   }
 
-  // Purpose: the parts of 106-1 where they are drawn: the counter, Help me choose, a picked row, an entry beside the
+  // Purpose: the parts of 106-1 where they are drawn: no step number, Help me choose, a picked row, an entry beside the
   // list, and its shared parts' looks, each measured.
   test(`Class as drawn at ${size.width}`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
@@ -139,18 +139,19 @@ for (const size of SIZES) {
     await pick(page, 'Stone kin').click();
     await expect(h1(page)).toHaveText('Class');
     const step = await box(page.locator('.creation-step'));
-    const counter = await box(page.locator('.step-counter'));
+    // No "Step 4" is drawn (#2402): it is said to a screen reader only, and the scores line stands 16 px under the bar.
+    await expect(page.locator('.step-counter')).toHaveCount(0);
+    await expect(page.getByText(/^Step \d+$/)).toHaveClass('visually-hidden');
+    const bar = await box(page.locator('.creation-step__bar'));
     const strip = await box(page.locator('.scores-strip'));
     const why = await box(page.locator('.creation-step__why .guided-instruction'));
     const help = await box(page.getByRole('button', { name: 'Help me choose' }));
     expect(help.width).toBeLessThan(220);
+    expect(Math.abs(strip.y - (bar.y + bar.height) - 16)).toBeLessThan(1);
     if (size.columns === 2) {
-      expect(Math.abs(counter.x + counter.width - (step.x + step.width))).toBeLessThan(1);
-      expect(Math.abs(counter.y + counter.height / 2 - (strip.y + strip.height / 2))).toBeLessThan(2);
       expect(Math.abs(help.x + help.width - (step.x + step.width))).toBeLessThan(1);
       expect(Math.abs(help.y + help.height / 2 - (why.y + why.height / 2))).toBeLessThan(2);
     } else {
-      expect(counter.y + counter.height).toBeLessThanOrEqual(strip.y);
       expect(help.x).toBe(why.x);
       expect(help.y).toBeGreaterThanOrEqual(why.y + why.height);
     }

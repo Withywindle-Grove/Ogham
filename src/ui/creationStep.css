@@ -49,10 +49,29 @@
 }
 
 .creation-step__bar--app > .creation-step__icon {
+  grid-column: 3;
+  grid-row: 1;
   justify-self: end;
 }
 
-/* The counter and the scores line (106-1): one over the other on a phone, one line on a tablet, "Step 4" at its end. */
+/* A word of the title wider than that room (a long name with Larger text on a phone; `useTitleRow`): the title has a row
+   of its own under the two, and wraps between its words (#2402). */
+.creation-step__bar--title-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.creation-step__bar--title-row > .creation-step__title {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+/* Only while it measures: the title as wide as its longest word. */
+.creation-step__bar--measure > .creation-step__title {
+  inline-size: min-content;
+  overflow-wrap: normal;
+}
+
+/* "From the review" and the scores line (106-1): one over the other on a phone, one line on a tablet, the words at its end. */
 .creation-step__line {
   display: grid;
   gap: var(--space-4);
@@ -139,6 +158,11 @@ body:has(.creation-step__bar--app) .top-row {
 .creation-step__why {
   display: grid;
   gap: var(--space-2);
+}
+
+/* The review and Freeform have no line: no gap is left for one (#2402). */
+.creation-step__why:empty {
+  display: none;
 }
 
 /* On a tablet Help me choose stands at the right end of the step's own line (106-1); open, it takes the full width under

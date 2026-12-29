@@ -2,7 +2,7 @@
 // what it explains"), in a real browser. What it checks, in plain words:
 //   1. at level up, a class that rolls its powers rolls the next one on the class's own table
 //      (?as=player&levelUp=previewroll): the pop-up's title says the list and the level, a power the character has is
-//      refused, the foot names the one tapped, and the row on the sheet says Roll;
+//      refused, Done alone fills the foot, the rows are names only (#2402), and the row on the sheet says Roll;
 //   2. in each kind of roll table with something to read (level up, creation's powers, creation's languages) the ⓘ stands
 //      8 px after the last word of the row's name, on that word's line, 44 px, a tap of its own; the rest of the row, on
 //      both sides of the ⓘ, is the row's tap; the same with a long name that wraps.
@@ -29,6 +29,33 @@ async function checked(page: Page, shot: string) {
   expect(await layoutProblems(page)).toEqual([]);
   expect(await accessibilityProblems(page)).toEqual([]);
   await page.screenshot({ path: `test-results/layout-screens/${shot}.png` });
+}
+
+/** The foot holds Done and nothing else: the whole row, 56 px. */
+async function doneAlone(picker: Locator) {
+  const foot = await picker.locator('.dialog__actions').evaluate((el) => {
+    const inner = getComputedStyle(el);
+    const button = el.querySelector('button')!.getBoundingClientRect();
+    return { words: el.textContent, height: button.height, spare: el.clientWidth - parseFloat(inner.paddingLeft) - parseFloat(inner.paddingRight) - button.width };
+  });
+  expect(foot).toMatchObject({ words: 'Done', height: 56 });
+  expect(Math.abs(foot.spare)).toBeLessThanOrEqual(1);
+}
+
+/** Names only: a row's one line under its name says why it can't be taken; every other row's name is in its middle, 44 px or more. */
+async function namesOnly(table: Locator, lines: string[]) {
+  await expect(table.locator('.option-row__summary')).toHaveText(lines);
+  const off = await table.locator('.option-row').evaluateAll((rows) =>
+    rows
+      .filter((row) => !row.querySelector('.option-row__summary'))
+      .map((row) => {
+        const box = row.getBoundingClientRect();
+        const name = row.querySelector('.option-row__name')!.getBoundingClientRect();
+        return { name: row.textContent, off: Math.round((name.top + name.bottom) / 2 - (box.top + box.bottom) / 2), height: box.height };
+      }),
+  );
+  expect(off.length).toBeGreaterThan(3);
+  expect(off.filter((row) => Math.abs(row.off) > 1 || row.height < 44)).toEqual([]);
 }
 
 /** Where a row's ⓘ stands against its name's last word, and whose tap each side of it is. */
@@ -110,7 +137,8 @@ for (const size of SIZES)
       await checked(page, `106-7-level-row-${shot}`);
       await choice.click();
       const picker = page.getByRole('dialog', { name: 'Marsh rites: 1 more at level 4' });
-      await expect(picker.getByText('1 roll to go')).toBeVisible();
+      await doneAlone(picker);
+      await namesOnly(picker.locator('.book-tap-table'), ['Already yours: roll again']);
       await checked(page, `106-7-roll-first-${shot}`);
       await picker.getByRole('radio', { name: /^1 Still Water, Already yours/ }).click(ON_NUMBER);
       await expect(page.locator('body > .button-tip')).toContainText('Already yours: roll again.');
@@ -118,7 +146,8 @@ for (const size of SIZES)
       await page.keyboard.press('Escape');
       await expect(page.locator('body > .button-tip')).toHaveCount(0);
       await picker.getByRole('radio', { name: /^4 Fog Hand/ }).click(ON_NUMBER);
-      await expect(picker.locator('.level-up__foot-say')).toHaveText('Fog Hand');
+      await expect(picker.getByRole('radio', { name: /^4 Fog Hand/ })).toHaveAttribute('aria-checked', 'true');
+      await doneAlone(picker);
       await checked(page, `106-7-rolled-${shot}`);
       const back = await infosInPlace(picker.locator('.book-tap-table'));
       await picker.locator('.option-row--info').first().scrollIntoViewIfNeeded();
@@ -153,6 +182,7 @@ for (const size of SIZES)
       await expect(h1(page)).toHaveText('Magic');
       await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
       await page.getByRole('radio', { name: /^4 Fog Hand/ }).first().click(ON_NUMBER);
+      await namesOnly(page.locator('.book-tap-table').first(), []);
       for (const table of [0, 1]) {
         const back = await infosInPlace(page.locator('.book-tap-table').nth(table));
         await back();

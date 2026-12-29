@@ -805,6 +805,9 @@ export function shortLevelWords(group: PickPlan, what: 'spell' | 'power' | { lev
   return `Only ${many} at this level in your packs (your class gets ${group.wanted}): pick ${n === 1 ? 'it' : 'them'}.`;
 }
 
+/** The line over a roll table: "Roll d6, then tap the row."; with more than one to roll, "Roll d6 2 times, then tap each row." */
+export const rollLine = (die: string | undefined, count = 1): string => (count > 1 ? `Roll ${die || 'the dice'} ${count} times, then tap each row.` : `Roll ${die || 'the dice'}, then tap the row.`);
+
 /** The words the known group's short line counts in (lv-1): the list's own for powers, else the level's. */
 export const knownShortWhat = (plan: FirstSpellsPlan): 'power' | { level: number; name: LevelName | null } =>
   plan.knownByList && !plan.knownName ? 'power' : { level: plan.knownLevel, name: plan.knownName };
@@ -834,8 +837,8 @@ export function firstSpellsProblem(plan: FirstSpellsPlan, picks: FirstSpellsPick
   const spellsLeft = Math.max(0, plan.choose && !emptyLevel(plan.choose) ? plan.choose.count - picks.chosen.length : 0) + learnedLeft;
   const cantripsLeft = plan.cantrips && !emptyLevel(plan.cantrips) ? plan.cantrips.count - picks.cantrips.length : 0;
   if (left.length > 0 && spellsLeft <= 0 && cantripsLeft <= 0) return `Roll ${left[0]!.die || 'the dice'} at the table, then tap what it shows`;
-  // At level up a power is rolled: "1 roll to go" (106-7).
-  if (plan.rollAgain && cantripsLeft > 0) return `${spellsWord(cantripsLeft, 'roll')} to go`;
+  // At level up a power is rolled: Done tapped too early answers with the words of the line over the table (#2402).
+  if (plan.rollAgain && cantripsLeft > 0) return rollLine(plan.rollAgain.table.die, cantripsLeft);
   // Powers or runes named by their list (F45; sp-2, 2026-11-10): the foot counts down, "4 to go"; "4 from Kinetic
   // powers" beside spells. A named level counts in the list's word ("1 glimmer to go"), an unnamed one in the
   // fallback's ("2 level 0 spells to go"; lv-1).
@@ -851,8 +854,6 @@ export function firstSpellsProblem(plan: FirstSpellsPlan, picks: FirstSpellsPick
 export function firstSpellsHint(plan: FirstSpellsPlan, picks: FirstSpellsPicks): string {
   const problem = firstSpellsProblem(plan, picks);
   if (problem) return problem;
-  // At level up, the name of the power rolled (106-7).
-  if (plan.rollAgain) return picks.cantrips.map((id) => plan.cantrips?.options.find((o) => o.id === id)?.name ?? id).join(', ');
   const n = bookOf(plan, picks).length;
   // Glamours, runes and knacks aren't a book (cs-2).
   return plan.magic ? `All picked: ${n} yours` : `${n} ${n === 1 ? 'spell' : 'spells'} in your book`;
