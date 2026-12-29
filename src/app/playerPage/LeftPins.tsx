@@ -7,6 +7,7 @@ import type { Db } from '../../core/supabase.ts';
 import { itemPowerUsesWords } from '../../modules/characters/itemPowers.ts';
 import { placePins } from '../../modules/characters/pinPlaces.ts';
 import { noPlayRow, type LimitedAbility } from '../../modules/characters/playState.ts';
+import { countedUses } from '../../modules/characters/turning.ts';
 import { blocksOfRead, tablesOf } from '../../modules/expedition/placeRules.ts';
 import { ABILITY_ROLL_LINE, AbilityRollWords, RollFigure } from '../../ui/AbilityRoll.tsx';
 import { Embers } from '../../ui/Embers.tsx';
@@ -39,6 +40,7 @@ export function LeftPins({ db, user, spells, abilities }: Props) {
   const turning = turningFor(setting, figures, character.level);
   // The turning ability is its own act, with uses or not.
   const powers = traitsWithUses(figures, character.level, abilities.more).filter((a) => a.name !== turning?.name);
+  const turnUses = turning && countedUses(turning);
   const { left } = placePins(play.pins, {
     spell: (id) => blocks.some((b) => b.spell === id),
     abilities: [...powers, ...(turning ? [{ name: turning.name, ownAct: true as const }] : [])],
@@ -80,7 +82,7 @@ export function LeftPins({ db, user, spells, abilities }: Props) {
                 icon={turning.icon}
                 name={turning.name}
                 line={<TurnTargets turning={turning} />}
-                {...(turning.uses ? usesMarks({ uses: turning.uses.count, refill: turning.uses.per }, play.usesSpent[key] ?? 0) : {})}
+                {...(turnUses ? usesMarks({ uses: turnUses.count, refill: turnUses.per }, play.usesSpent[key] ?? 0) : {})}
                 act={{ icon: 'sun', word: 'Turn', name: `Turn ${turning.name}`, onAct: openTurn, opens: true }}
                 onOpen={openTurn}
               />
