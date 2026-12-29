@@ -975,7 +975,11 @@ beforeAll(async () => {
       const services = [{ id: 'bunk', name: 'A bunk', price: { heron: 0 }, innList: 'lodging', sleeps: 2 }, { id: 'stew', name: 'Eel stew', price: { heron: 0 } }];
       must(await world.admin.from('library_entries').insert([
         // And a common service of the setting, for #2264.
-        entry('rulesSet', 'rules', { currency: [{ key: 'heron', valueInBase: 1 }], settlement: { services: [{ id: 'teller', name: 'Bone teller', kind: 'identify', price: { heron: 0 } }] } }),
+        // And a way of living, for #2275.
+        entry('rulesSet', 'rules', {
+          currency: [{ key: 'heron', valueInBase: 1 }], settlement: { services: [{ id: 'teller', name: 'Bone teller', kind: 'identify', price: { heron: 0 } }] },
+          downtime: { lifestyles: [{ name: 'Modest', rate: { heron: 0 } }] },
+        }),
         entry('location', 'market', {}), entry('location', 'rest', { parentId: 'market', offers: 'lodging' }), entry('shop', 'host', { locationId: 'rest', services }),
       ]).select('id'));
       const town = { 'place:rest': { name: 'rest', kind: 'other', shown: true, open: true } };
@@ -1002,6 +1006,13 @@ beforeAll(async () => {
       // #2271: a night of that bunk, not paid at dawn.
       const { payer, roomId } = await this.freshSharedRoom(who, false);
       must(await world.admin.from('town_nights').insert({ campaign_id: payer.campaignId, room_id: roomId, actor_id: payer.id, at_seconds: 0, what: 'due', price: { heron: 0 } }).select('id'));
+      return { buyer: payer, price: { heron: 0 } };
+    },
+    async freshDueDay(who) {
+      // #2275: a day of living in that town, not paid at dawn.
+      const { payer, roomId } = await this.freshSharedRoom(who, false);
+      const { town_id } = must(await world.admin.from('town_rooms').select('town_id').eq('id', roomId).single());
+      must(await world.admin.from('lifestyle_days').insert({ campaign_id: payer.campaignId, actor_id: payer.id, town_id, way: 'modest', name: 'Modest', at_seconds: 0, what: 'due', price: { heron: 0 } }).select('id'));
       return { buyer: payer, price: { heron: 0 } };
     },
     async freshSceneVote(over) {

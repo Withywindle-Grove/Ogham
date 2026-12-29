@@ -68,6 +68,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `level_ups` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
 | `library_entries` | owner or campaigns using the pack read | owner adds | owner changes | owner deletes |
 | `library_entry_secrets` | owner or the campaign's GM read | — | the homebrew's GM changes | — |
+| `lifestyle_days` | the GM, and each player their own | — | an undo | — |
+| `lifestyle_picks` | the GM, and each player their own | — | an undo | — |
 | `locations` | members read | — | — | — |
 | `logged_commands` | everyone signed in reads | — | — | — |
 | `magic_items` | the GM reads | — | — | — |

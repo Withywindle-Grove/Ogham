@@ -5,9 +5,9 @@
 import { expect } from 'vitest';
 import { addCoin } from '../../modules/inventory/purse.ts';
 import { buyerOf, carrierOf, sentences } from './buying.ts';
-import { atNoon, clockTo, dawn, dusk, NOON, notices, paidDue, undoClock, undoPay } from './dawns.ts';
-import { allOf, ask, type Inns, shareWith, taken } from './inns.ts';
-import { leaksIn, partsOf, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { atNoon, clockTo, dawn, dusk, masked, NOON, notices, paidDue, undoClock, undoPay } from './dawns.ts';
+import { allOf, ask, shareWith, taken } from './inns.ts';
+import { leaksIn, type Scenario } from './scenario.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2271 (…_town_2271_dawn.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2271-dawn.test.ts' });
 /** A long price, so no running number of a log line on a new database is the same. */
@@ -15,16 +15,6 @@ const PRICE = { bit: 7474747 };
 const NOOK = { id: 'nook', name: 'The nook', price: PRICE, innList: 'lodging', sleeps: 2 };
 /** Words that only a night's own readers may have. */
 const NIGHT_WORDS = ['7474747', 'The nook', 'lodging.night', 'lodging.payNight', 'paidLate', '"due"', '"lost"', 'unpaid', 'advance'];
-
-/** What a person reads, in parts, so two worlds can be compared: every id, time and count of a line is taken out, and the
- *  parts are sorted, as rows made at one time have no order of their own. */
-const masked = async (ctx: ScenarioContext, who: Who, m: Inns): Promise<string[]> =>
-  partsOf([m.h.wren, m.h.ash].reduce((all, c) => all.replaceAll(c.id, `the id of ${c.name}`), (await allOf(ctx, who, m)).join('\n'))
-    .replace(/(?:\b[a-z]+(?:-[a-z]+)*-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[a-z]+(?:-[a-z]+)*-\d+\b/g, '#')
-    .replace(/\d{4}-\d\d-\d\d[T ][\d:.]+(?:Z|[+-]\d\d(?::?\d\d)?)?/g, '@')
-    .replace(/"(seq|tick)":\d+/g, '"$1":0')
-    // A hash of the read beside it, ids included; that read is compared itself.
-    .replace(/"mark":"[^"]*"/g, '"mark":"#"')).sort();
 
 export const scenarios: Scenario[] = [
   {

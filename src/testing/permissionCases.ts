@@ -58,6 +58,7 @@ import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
 import { changeCoins, setChangeFee, type CoinsToChange } from '../modules/requests/moneyChanger.ts';
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../modules/requests/townInn.ts';
+import { payDay, pickLifestyle } from '../modules/requests/townLifestyle.ts';
 import { payNight } from '../modules/requests/townNights.ts';
 import { setDawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
 import { payForService } from '../modules/requests/townServices.ts';
@@ -296,6 +297,8 @@ export interface CaseWorld {
   freshSharedRoom(payer: 'wren' | 'ash', shared: boolean): Promise<{ payer: InnAsk['buyer']; sharer: InnAsk['buyer']; roomId: string }>;
   /** That bunk again, with a night of it due (#2271), which costs nothing. */
   freshDueNight(payer: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'>>;
+  /** A character in a town whose setting has the way of living 'modest', with a day of it due (#2275). */
+  freshDueDay(who: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'>>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -2011,6 +2014,16 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't pay the night due for another player's character", 'playerA', payNight, (w) => w.freshDueNight('ash'), false),
   rule("an outsider can't pay the night due for a character", 'outsider', payNight, (w) => w.freshDueNight('wren'), false),
   rule("the GM can pay the night due for a player's character", 'gm', payNight, (w) => w.freshDueNight('ash'), true),
+  // How a character lives, and a day of it that is due (#2275): their player's, and the GM's.
+  ...([
+    ['a player can', 'playerA', 'wren', 'their own character', true],
+    ["a player can't", 'playerA', 'ash', "another player's character", false],
+    ["an outsider can't", 'outsider', 'wren', 'a character', false],
+    ['the GM can', 'gm', 'ash', "a player's character", true],
+  ] as const).flatMap(([may, who, of, whose, allowed]) => [
+    rule(`${may} pick a way of living for ${whose}`, who, pickLifestyle, async (w) => ({ buyer: (await w.freshDueDay(of)).buyer, ref: 'modest' }), allowed),
+    rule(`${may} pay the day of living due for ${whose}`, who, payDay, (w) => w.freshDueDay(of), allowed),
+  ]),
   ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).map(([who, may]) =>
     rule(`${may} set the hours of dawn and dusk`, who, setDawnAndDusk, async (w) => ({ campaignId: (await w.freshCaller()).caller.campaignId, hours: { dawn: 5 * 3600, dusk: 20 * 3600 } }), who === 'gm'),
   ),

@@ -17,6 +17,7 @@
 // And 110 to 113 (#2264): two hidden lines there, one with an item and one with none, and what Wren bought from a line and
 // Ash paid for.
 // And 115 (#2270): the room that Wren pays for and shares with Ash, who is not at that inn; a night of it is due (#2271).
+// And 118 to 120 (#2275): a way of living that the pack keeps for the GM, Wren's pick, and the day of it that is due.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -49,6 +50,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addCoin } from '../../src/modules/inventory/purse.ts';
 import { loadMoneyChanger } from '../../src/modules/requests/moneyChanger.ts';
+import { loadDaysDue, loadLifestyles } from '../../src/modules/requests/townLifestyle.ts';
 import { loadNightsDue } from '../../src/modules/requests/townNights.ts';
 import { buyAtInn, loadOpenInn, shareRoom, takeRoom } from '../../src/modules/requests/townInn.ts';
 import { loadOpenServices, payForService } from '../../src/modules/requests/townServices.ts';
@@ -151,6 +153,11 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   103: { what: 'what Wren ate there, paid with a coin (#2269)', told: ['A'], tells: 'table events, column reason', gm: 'table events, column reason' },
   // Ash shares it from a place that is no inn, so no read or line tells their player its name yet.
   115: { what: 'the room that Wren pays for and shares with Ash (#2270)', told: ['A'], tells: 'table town_rooms, column name', gm: 'table town_rooms, column name' },
+  // How Wren lives in a town (#2275). A way's own name is a rule that both players read, so the pick and the day have a
+  // name of their own here, as after an Update of the pack.
+  118: { what: 'a way of living that the pack keeps for the GM (#2275)', told: [], gm: 'table library_entry_secrets, column data' },
+  119: { what: "the name of the way that Wren's player picked (#2275)", told: ['A'], tells: 'table lifestyle_picks, column name', gm: 'table lifestyle_picks, column name' },
+  120: { what: 'the name of the day of living that is due (#2275)', told: ['A'], tells: 'table lifestyle_days, column name', gm: 'table lifestyle_days, column name' },
   // The merchants' lines at both (#2264).
   110: { what: 'a hidden line that names an item, its eye shut (#2264)', told: [], gm: 'function town_services_for_gm' },
   111: { what: 'a hidden line that names no item, which has no eye (#2264)', told: [], gm: 'function town_services_for_gm' },
@@ -400,11 +407,11 @@ function laterPack(updated: boolean) {
       ...(updated
         ? {
             rulesSets: [
-              { id: 'cn-rules', name: 'Market rules', betweenAdventures: { coinChanging: true }, settlement: { services: [{ id: 'cn-scales', name: 'The scales', kind: 'change' }] } },
+              { id: 'cn-rules', name: 'Market rules', betweenAdventures: { coinChanging: true }, settlement: { services: [{ id: 'cn-scales', name: 'The scales', kind: 'change' }] }, downtime: { lifestyles: [{ name: 'Reedward', rate: { heron: 1 } }] } },
               {
                 id: 'cn-rules-kept', name: 'More market rules', extends: 'cn-rules', gmOnly: ['settlement', 'downtime'],
                 settlement: { services: [{ id: `cn-${idMark(98)}`, name: `The ${mark(98)} scales`, kind: 'change' }] },
-                downtime: { storedPlaces: [{ name: `The ${mark(97)} vault`, kind: 'bank' }] },
+                downtime: { storedPlaces: [{ name: `The ${mark(97)} vault`, kind: 'bank' }], lifestyles: [{ name: `Way ${mark(118)}`, rate: { heron: 1 } }] },
               },
             ],
           }
@@ -541,11 +548,18 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   expect((await did(world.playerA, buyInShop, { buyer: wren, key: 'place:cn-stall', service: horns[0]!.ref, count: 1, price: { heron: 1 } })).bought, 'the horn is bought').toBe(true);
   expect((await did(world.playerB, payForService, { buyer: ash, key: LOFT_KEY, ref: serviceRowId('cn-cask', 'cn-tallow'), count: 1, price: { heron: 1 } })).bought, 'the service is paid').toBe(true);
   await sweepHere('the market, each on their own');
+  // Wren's player picks the one way of living that they read; the kept one is not there (#2275).
+  const ways = (await loadLifestyles(world.playerA.db as unknown as typeof db, { campaignId, who: wren.id }))?.living?.ways ?? [];
+  expect(ways.map((way) => way.name), 'the ways of living').toEqual(['Reedward']);
+  must(await world.admin.from('lifestyle_picks').insert({ campaign_id: campaignId, actor_id: wren.id, way: ways[0]!.ref, name: `Picked ${mark(119)}`, picked_seconds: 0 }).select('id').single());
   // A day on, the purse is empty: that room's night is due, its name in the notice and in a line of Wren's player's and the
   // GM's own (#2271). Then the clock is put back.
   const clock = (await loadScene(db, campaignId))!.clock!;
   await gm(advanceTimeBy, { campaignId, clock, seconds: 86_400 });
   expect((await loadNightsDue(world.playerA.db as unknown as typeof db, campaignId))?.map((night) => night.name), 'the night is due').toEqual([`Dorm ${mark(115)}`]);
+  const due = must(await world.admin.from('lifestyle_days').select('*').eq('campaign_id', campaignId).eq('what', 'due').single());
+  must(await world.admin.from('lifestyle_days').insert({ ...due, id: crypto.randomUUID(), name: `Day ${mark(120)}`, at_seconds: due.at_seconds + 1 }).select('id').single());
+  expect((await loadDaysDue(world.playerA.db as unknown as typeof db, campaignId))?.map((day) => day.name), 'the latest day is due').toEqual([`Day ${mark(120)}`]);
   await sweepHere('the market, after a dawn');
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'time.advanceBy', world.gm.id, { table: 'campaign_clocks', id: clock.id })), authorUserId: world.gm.id });
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.end', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });

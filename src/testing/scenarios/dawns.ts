@@ -4,9 +4,9 @@ import { loadScene, setTime, advanceTimeBy, type Clock } from '../../modules/exp
 import { loadNightsDue, payNight, type NightDue, type NightOutcome } from '../../modules/requests/townNights.ts';
 import type { Coins } from '../../modules/requests/townShops.ts';
 import { buyerOf, coinsOf, refusal } from './buying.ts';
-import { atTheInn, type Inns } from './inns.ts';
+import { allOf, atTheInn, type Inns } from './inns.ts';
 import type { CharacterHandle } from './sceneBuilder.ts';
-import { newestLine, type ScenarioContext, type Who } from './scenario.ts';
+import { newestLine, partsOf, type ScenarioContext, type Who } from './scenario.ts';
 
 export const HOUR = 3600;
 export const DAY = 24 * HOUR;
@@ -29,6 +29,15 @@ export async function atNoon(ctx: ScenarioContext, world: Parameters<typeof atTh
   await clockTo(ctx, m, NOON);
   return m;
 }
+/** What a person reads, in parts, so two worlds can be compared: every id, time and count of a line is taken out, and the
+ *  parts are sorted, as rows made at one time have no order of their own. */
+export const masked = async (ctx: ScenarioContext, who: Who, m: Inns): Promise<string[]> =>
+  partsOf([m.h.wren, m.h.ash].reduce((all, c) => all.replaceAll(c.id, `the id of ${c.name}`), (await allOf(ctx, who, m)).join('\n'))
+    .replace(/(?:\b[a-z]+(?:-[a-z]+)*-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[a-z]+(?:-[a-z]+)*-\d+\b/g, '#')
+    .replace(/\d{4}-\d\d-\d\d[T ][\d:.]+(?:Z|[+-]\d\d(?::?\d\d)?)?/g, '@')
+    .replace(/"(seq|tick)":\d+/g, '"$1":0')
+    // A hash of the read beside it, ids included; that read is compared itself.
+    .replace(/"mark":"[^"]*"/g, '"mark":"#"')).sort();
 /** Undo of the clock's newest change of that kind: null, or why not. */
 export const undoClock = async (ctx: ScenarioContext, m: Inns, type = 'time.advanceBy'): Promise<string | null> => {
   const campaignId = m.h.campaign.id;

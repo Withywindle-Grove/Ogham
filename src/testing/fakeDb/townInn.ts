@@ -4,13 +4,13 @@
 // mirrors: private.lodging_pay from 20270102000520_town_2269_rooms.sql
 // mirrors: private.town_inn from 20270102000520_town_2269_rooms.sql
 // mirrors: private.inn_row_open from 20270102000540_town_2264_services.sql
-// mirrors: public.town_inn_for_players from 20270102000550_town_2270_share_room.sql
+// mirrors: public.town_inn_for_players from 20270102000610_town_2275_lifestyle.sql
 // mirrors: public.town_inn_for_gm from 20270102000550_town_2270_share_room.sql
 // mirrors: private.pay_service from 20270102000520_town_2269_rooms.sql
 // mirrors: private.inn_guest from 20270102000520_town_2269_rooms.sql
 // mirrors: private.inn_row_for from 20270102000540_town_2264_services.sql
 // mirrors: private.line_may_open from 20270102000540_town_2264_services.sql
-// mirrors: public.take_town_room from 20270102000550_town_2270_share_room.sql
+// mirrors: public.take_town_room from 20270102000610_town_2275_lifestyle.sql
 // mirrors: public.buy_at_town_inn from 20270102000520_town_2269_rooms.sql
 import { readBetweenAdventures } from '../../modules/expedition/betweenAdventures.ts';
 import { serviceRowId } from '../../modules/expedition/bookRowShows.ts';
@@ -60,6 +60,8 @@ export interface InnParts<Tag> {
   /** private.pay_price, with its line of the log. */
   pay(campaign: unknown, actor: unknown, sum: Coins, name: string, tag: Tag, reason: string): { purse: unknown } | { refusal: Result };
   clock(campaign: unknown): number;
+  /** The character's way of living makes a room of this quality free (./townLifestyle.ts). */
+  freeFor(campaign: unknown, actor: unknown, quality: unknown): boolean;
   change(row: Row, patch: Row, tag: Tag, reason: string): void;
   logMade(row: Row, tag: Tag, reason: string): void;
   /** Writes a line of a share (./townShare.ts). */
@@ -206,19 +208,22 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
     const before = parts.madeBefore('town_rooms', tag);
     if (before) return { data: before, error: null };
     if (!payWays(campaign).includes(String(pay_way))) return no("A room isn't paid that way here.");
-    const ahead = pay_way === 'inAdvance' ? Number(nights) : 0;
-    if (pay_way === 'inAdvance' && !(Number.isInteger(nights) && ahead >= 1 && ahead <= 99)) return no('You can pay for 1 to 99 nights at a time.');
+    if (pay_way === 'inAdvance' && !(Number.isInteger(nights) && Number(nights) >= 1 && Number(nights) <= 99)) return no('You can pay for 1 to 99 nights at a time.');
     const picked = rowFor(campaign, guest, entry_key, 'rooms', room);
     if ('refusal' in picked) return picked.refusal;
     const { row, town } = picked;
-    const paid = payFor(guest, 'lodging.takeRoom', row, seen_price, ahead, { name: String(row.name).slice(0, 120), pay: pay_way }, tag);
+    // A free room is never paid ahead.
+    const free = parts.freeFor(campaign, actor, row.quality);
+    const kept = free && pay_way === 'inAdvance' ? 'byDay' : pay_way;
+    const ahead = kept === 'inAdvance' ? Number(nights) : 0;
+    const paid = payFor(guest, 'lodging.takeRoom', row, seen_price, ahead, { name: String(row.name).slice(0, 120), pay: kept, ...(free ? { free: true } : {}) }, tag);
     if ('refusal' in paid) return paid.refusal;
     const had = rooms().find((r) => r.actor_id === actor && isLive(r));
-    if (had && had.town_id === town.id && had.inn === entry_key && had.room === room && (had.pay === pay_way || had.pay === 'inAdvance')) return no(`${String(guest.name)} has that room already. You paid nothing.`);
+    if (had && had.town_id === town.id && had.inn === entry_key && had.room === room && (had.pay === kept || had.pay === 'inAdvance')) return no(`${String(guest.name)} has that room already. You paid nothing.`);
     if (had) parts.change(had, { ended_by: 'another', ended_seconds: parts.clock(campaign), updated_at: new Date().toISOString() }, tag, paid.reason);
     const now = new Date().toISOString();
     const made: Row = {
-      id: parts.newId(), campaign_id: campaign, actor_id: actor, town_id: town.id, inn: entry_key, room, name: String(row.name).slice(0, 200), price: row.price, pay: pay_way,
+      id: parts.newId(), campaign_id: campaign, actor_id: actor, town_id: town.id, inn: entry_key, room, name: String(row.name).slice(0, 200), price: row.price, pay: kept, quality: ['poor', 'common', 'fancy'].includes(String(row.quality)) ? row.quality : null,
       nights_ahead: ahead, nights_slept: 0, taken_seconds: parts.clock(campaign), ended_seconds: null, ended_by: null, undone: false, created_by: parts.me(), created_at: now, updated_at: now,
     };
     rooms().push(made);
@@ -256,10 +261,11 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
       const named = where && where.spot === entry_key ? parts.namesTo(where.town, reader).find((n) => n.entry_key === entry_key && n.listed) : undefined;
       const inn = named ? innAt(where!.town, String(entry_key)) : null;
       if (!inn) return { data: null, error: null };
-      const told = (rows: Row[]) => rows.filter(isOpen).map((r) => ({ ref: r.ref, item: r.face === null ? r.item : null, name: r.name, note: r.note, per: r.per, price: r.price, sleeps: r.sleeps }));
+      const told = (rows: Row[]) => rows.filter(isOpen).map((r): Row => ({ ref: r.ref, item: r.face === null ? r.item : null, name: r.name, note: r.note, per: r.per, price: r.price, sleeps: r.sleeps, quality: r.quality }));
+      const priced = (rows: Row[], beds: boolean) => told(rows).map(({ quality, ...r }) => (beds ? { ...r, free: parts.freeFor(campaign, who, quality) } : r));
       const mine = rooms().find((r) => r.actor_id === who && isLive(r));
       const here = !!mine && mine.town_id === where!.town.id && parts.keyNow(where!.town, String(mine.inn)) === entry_key;
-      return { data: structuredClone({ name: named!.name, rooms: told(inn.rooms), food: told(inn.food), pay: payWays(campaign), mine: mine ? { id: mine.id, here, ...taken(mine), sharers: shares.sharersOf(mine) } : null, shared: sharedBy(who, reader, where!.town, entry_key) }), error: null };
+      return { data: structuredClone({ name: named!.name, rooms: priced(inn.rooms, true), food: priced(inn.food, false), pay: payWays(campaign), mine: mine ? { id: mine.id, here, ...taken(mine), free: mine.pay !== 'inAdvance' && parts.freeFor(campaign, who, mine.quality), sharers: shares.sharersOf(mine) } : null, shared: sharedBy(who, reader, where!.town, entry_key) }), error: null };
     },
 
     town_inn_for_gm: ({ campaign, town, entry_key }) => {

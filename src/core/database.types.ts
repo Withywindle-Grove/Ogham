@@ -4081,6 +4081,157 @@ export type Database = {
           },
         ]
       }
+      lifestyle_days: {
+        Row: {
+          actor_id: string
+          at_seconds: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          price: Json | null
+          room_id: string | null
+          town_id: string
+          undone: boolean
+          updated_at: string
+          way: string
+          what: string
+        }
+        Insert: {
+          actor_id: string
+          at_seconds: number
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          price?: Json | null
+          room_id?: string | null
+          town_id: string
+          undone?: boolean
+          updated_at?: string
+          way: string
+          what: string
+        }
+        Update: {
+          actor_id?: string
+          at_seconds?: number
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          price?: Json | null
+          room_id?: string | null
+          town_id?: string
+          undone?: boolean
+          updated_at?: string
+          way?: string
+          what?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lifestyle_days_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lifestyle_days_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lifestyle_days_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lifestyle_days_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "town_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lifestyle_days_town_id_fkey"
+            columns: ["town_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lifestyle_picks: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          ended_seconds: number | null
+          id: string
+          name: string
+          picked_seconds: number
+          undone: boolean
+          updated_at: string
+          way: string
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          ended_seconds?: number | null
+          id?: string
+          name: string
+          picked_seconds: number
+          undone?: boolean
+          updated_at?: string
+          way: string
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          ended_seconds?: number | null
+          id?: string
+          name?: string
+          picked_seconds?: number
+          undone?: boolean
+          updated_at?: string
+          way?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lifestyle_picks_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lifestyle_picks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lifestyle_picks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       locations: {
         Row: {
           campaign_id: string
@@ -7406,6 +7557,7 @@ export type Database = {
           nights_slept: number
           pay: string
           price: Json
+          quality: string | null
           room: string
           taken_seconds: number
           town_id: string
@@ -7426,6 +7578,7 @@ export type Database = {
           nights_slept?: number
           pay: string
           price: Json
+          quality?: string | null
           room: string
           taken_seconds: number
           town_id: string
@@ -7446,6 +7599,7 @@ export type Database = {
           nights_slept?: number
           pay?: string
           price?: Json
+          quality?: string | null
           room?: string
           taken_seconds?: number
           town_id?: string
@@ -8694,6 +8848,22 @@ export type Database = {
         Args: { actor: string; campaign: string; room: string }
         Returns: string
       }
+      lifestyle_days_due: {
+        Args: { as_player?: string; campaign: string }
+        Returns: Json
+      }
+      lifestyles_for_gm: {
+        Args: { campaign: string }
+        Returns: Json
+      }
+      lifestyles_for_players: {
+        Args: { as_player?: string; campaign: string; who: string }
+        Returns: Json
+      }
+      pay_lifestyle_day: {
+        Args: { actor: string; campaign: string; seen_price: Json }
+        Returns: string
+      }
       pay_town_night: {
         Args: { actor: string; campaign: string; seen_price: Json }
         Returns: string
@@ -8727,6 +8897,10 @@ export type Database = {
           line: string
           seen_version?: number
         }
+        Returns: string
+      }
+      pick_lifestyle: {
+        Args: { actor: string; campaign: string; way: string }
         Returns: string
       }
       place_party: {
