@@ -4,7 +4,7 @@
 // tongues keep theirs. What it checks, in plain words:
 //   * a row without an ⓘ has its name in line with a row that has one, whose ⓘ stands right after its name (Francis,
 //     2026-12-29; #2396);
-//   * its name is not a button, and Pick picks;
+//   * its name is not a button, and Pick picks; with no line under it, the name is in the middle of Pick's height;
 //   * at 1180 × 820 and 375 px, light and dark: the layout and accessibility checks (44 px targets, no sideways
 //     scroll, axe) find nothing.
 // It saves pictures in test-results/layout-screens for sitting C to set beside 70-F4; not compared pixel by pixel.
@@ -79,6 +79,10 @@ for (const size of [
       const marked = await withInfo.locator('.pick-row__name').evaluate(words);
       expect(Math.abs(plain.left - marked.left)).toBeLessThanOrEqual(1);
       expect(Math.round(marked.gap!)).toBe(8);
+      // With no line under it, the name stands in the middle of Pick's height (#2396).
+      const middle = async (part: string) => bare.locator(part).evaluate((el) => (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2);
+      await expect(bare.locator('.pick-row__lines')).toHaveCount(0);
+      expect(Math.abs((await middle('.pick-row__name')) - (await middle('.pick-row__pick')))).toBeLessThanOrEqual(1);
       await bare.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/layout-screens/70-F4-no-info-${size.width}-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
