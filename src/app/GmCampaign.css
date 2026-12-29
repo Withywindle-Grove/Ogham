@@ -63,6 +63,12 @@
   background: var(--sheet);
 }
 
+/* The words' own left edge (#2381). */
+.gm__to-scene {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+
 .gm__share {
   display: flex;
   flex-direction: column;
