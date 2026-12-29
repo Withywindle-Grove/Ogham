@@ -17,6 +17,7 @@ import { firstWay } from '../modules/expedition/exploration.ts';
 import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
+import { neverSetOut } from '../modules/expedition/sceneTop.ts';
 import { isSettlement, loadMeeting, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { isComing } from '../modules/expedition/placeTaps.ts';
@@ -667,7 +668,7 @@ export function PartyGroups({
   const gmFootOf = () => (
     <>
       {/* None before the party has set out once: the first card stands alone (#2381). */}
-      {!adventure && (expedition || townMode) && <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} />}
+      {!adventure && !neverSetOut({ expedition, campaignMode: 'downtime', lastMode: townMode }) && <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} />}
       {groupActions}
     </>
   );

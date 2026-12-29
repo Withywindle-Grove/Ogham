@@ -132,7 +132,7 @@ export function SetDateSheet({
             <DatePair names={TIME} first={!asksDate}>
               {[
                 <TypedStepper key="hour" label="Hour" value={hour} onChange={setHour} onStep={(by) => setHour(twoDigits(roundTheClock(hour, by, 1, hoursInDay)))} />,
-                <TypedStepper key="minute" label="Minute" value={minute} onChange={setMinute} onStep={(by) => setMinute(twoDigits(roundTheClock(minute, by, 5, minutesInHour)))} />,
+                <TypedStepper key="minute" label="Minute" value={minute} onChange={setMinute} onStep={(by) => setMinute(twoDigits(roundTheClock(minute, by, minutesInHour > 5 ? 5 : 1, minutesInHour)))} />,
               ]}
             </DatePair>
           )}

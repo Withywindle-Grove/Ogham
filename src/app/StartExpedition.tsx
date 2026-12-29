@@ -4,7 +4,7 @@
 // approved 2026-12-27); it starts on what the place says (`startWayOf`), so Start needs no answer to it. The row is not
 // shown, and Start says so, until the campaign's rules, the packs' places, the GM's earlier choices and, where they decide,
 // the place's ways on are read (#1227): never a guess. "Who goes" comes with the settlement loop (SM2).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { EXPLORING_CHOICES, type ExploringChoice } from '../modules/expedition/exploringChoice.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
@@ -18,14 +18,15 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon, StepIcon } from '../ui/icons.tsx';
 import { ButtonRow, Note } from '../ui/parts.tsx';
-import { PlacePicker, type PickedPlace } from './PlacePicker.tsx';
+import type { StartPlace } from './firstPlace.ts';
+import { PlacePicker } from './PlacePicker.tsx';
 import './StartExpedition.css';
 
 export const START_EXPEDITION = 'Start expedition';
 
 /** What Start starts: "unnamed" is never picked here. */
 export interface StartPick {
-  place: Exclude<PickedPlace, { kind: 'unnamed' }>;
+  place: StartPlace;
   /** The place's words, as the toast and the heading say them. */
   words: string;
   mode: Mode;
@@ -42,6 +43,8 @@ export interface StartExpeditionProps {
   modes: readonly Mode[] | null;
   /** The campaign's places, newest first. */
   recent: readonly Place[];
+  /** The place picked already, on a new campaign's first Scene (#2381). */
+  first?: StartPick['place'] | null;
   /** Asks for the campaign's rules again: Start was tapped before they are read. */
   onReadRules: () => void;
   onStart: (pick: StartPick) => void;
@@ -50,7 +53,7 @@ export interface StartExpeditionProps {
 
 /**
  * What a picked place says about a start: its words, and the way of exploring and the mode it starts in. Start
- * expedition's sheet and a new campaign's first card (#2381) both read it here. `tapped`: the GM's own tap on a way.
+ * expedition's sheet and a new campaign's first Scene (#2381) both read it here. `tapped`: the GM's own tap on a way.
  */
 export function useStartWhere({ db, campaignId, modes, place, tapped, onReadRules }: Pick<StartExpeditionProps, 'db' | 'campaignId' | 'modes' | 'onReadRules'> & { place: StartPick['place'] | null; tapped: ExploringChoice | null }) {
   const [read, setRead] = useState<Read | null | 'failed'>(null);
@@ -113,18 +116,30 @@ export function useStartWhere({ db, campaignId, modes, place, tapped, onReadRule
   return { from, shown, way, marked: !!start?.marked, failed, again, pick };
 }
 
-/** The box that says where, and opens the picker. `hint`: the quiet words under it while nothing is picked; `pin`: a pin for its mark. */
-export function WhereBox({ shown, hint, pin = false, onOpen }: { shown: { name: string; area: string | null } | null; hint?: string; pin?: boolean; onOpen: () => void }) {
-  const under = shown ? shown.area : hint;
+/** A question's raised tile: its mark, the answer over a quiet line, and the chevron; a tap opens what changes it. */
+export function AskTile({ mark, said, name, under, onOpen }: { mark: ReactNode; said: string; name: string; under?: string | null; onOpen: () => void }) {
   return (
-    <button type="button" className="start-expedition__where tile-surface" aria-label={`Where: ${shown ? [shown.name, shown.area].filter(Boolean).join(', ') : 'Pick a Location'}`} onClick={onOpen}>
-      {pin ? <Icon name="pin" size={24} /> : <StepIcon name="travel" size={24} />}
+    <button type="button" className="start-expedition__where tile-surface" aria-label={said} onClick={onOpen}>
+      {mark}
       <span className="start-expedition__words">
-        <span className="start-expedition__name">{shown?.name ?? 'Pick a Location'}</span>
+        <span className="start-expedition__name">{name}</span>
         {under && <span className="start-expedition__area">{under}</span>}
       </span>
       <Icon name="chevron" size={20} />
     </button>
+  );
+}
+
+/** The box that says where, and opens the picker. `hint`: the quiet words under it while nothing is picked; `pin`: a pin for its mark. */
+export function WhereBox({ shown, hint, pin = false, onOpen }: { shown: { name: string; area: string | null } | null; hint?: string; pin?: boolean; onOpen: () => void }) {
+  return (
+    <AskTile
+      mark={pin ? <Icon name="pin" size={24} /> : <StepIcon name="travel" size={24} />}
+      said={`Where: ${shown ? [shown.name, shown.area].filter(Boolean).join(', ') : 'Pick a Location'}`}
+      name={shown?.name ?? 'Pick a Location'}
+      under={shown ? shown.area : hint}
+      onOpen={onOpen}
+    />
   );
 }
 
@@ -140,8 +155,8 @@ export function PlacesNotRead({ onAgain }: { onAgain: () => void }) {
   );
 }
 
-export function StartExpedition({ db, campaignId, modes, recent, onReadRules, onStart, onClose }: StartExpeditionProps) {
-  const [place, setPlace] = useState<StartPick['place'] | null>(null);
+export function StartExpedition({ db, campaignId, modes, recent, first = null, onReadRules, onStart, onClose }: StartExpeditionProps) {
+  const [place, setPlace] = useState<StartPick['place'] | null>(first);
   /** The GM's own tap on the row; a place picked after it starts the row again. */
   const [tapped, setTapped] = useState<ExploringChoice | null>(null);
   const [picking, setPicking] = useState(false);

@@ -6,6 +6,7 @@ import type { Db } from '../core/supabase.ts';
 import { keepPlaceEntriesOf } from '../modules/expedition/placeEntriesKept.ts';
 import { MoreMenu } from '../ui/MoreMenu.tsx';
 import { db, missingSettings } from './connection.ts';
+import { keepFirstPlacesOf } from './firstPlace.ts';
 import { ShellMenuItems, ShellMenuProvider } from './shellMenu.tsx';
 import { lazyScreen } from './lazyScreen.tsx';
 import { SignIn } from './SignIn.tsx';
@@ -109,6 +110,8 @@ export function Root({ db }: { db: Db }) {
         clearCampaignStores(db, id);
         // And the packs' place entries in memory, which hold the GM's words (#2299).
         keepPlaceEntriesOf(id);
+        // And the place picked for a new campaign's first Start, which players may not know of (#2381).
+        keepFirstPlacesOf(id);
         setUserId(id);
       }),
     [db],

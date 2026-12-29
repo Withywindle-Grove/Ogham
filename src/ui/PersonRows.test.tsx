@@ -4,6 +4,7 @@
 //   1. A row is a radio that says whether it is picked; a tap picks it.
 //   2. Every row stands on the shared tile surface, so its look has one home.
 //   3. The quiet second line is read after the name, with a space between; without one, nothing is drawn for it.
+//   4. A row with no mark is words alone.
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -43,5 +44,11 @@ describe('the row to pick', () => {
     draw();
     expect(screen.getByRole('radio', { name: 'Old Tam, ferryman Hireling' }).querySelector('.person-row__line')?.textContent).toBe('Hireling');
     expect(screen.getByRole('radio', { name: 'Wren of the Lantern Wardens' }).querySelector('.person-row__line')).toBeNull();
+  });
+
+  // Purpose 4 (#2381): a row for a thing with no face, such as a month, is words alone, with no empty circle.
+  it('draws no circle for a row with no mark', () => {
+    render(<PersonRow name="Frostwane" line="winter" checked={false} onPick={() => undefined} />);
+    expect(screen.getByRole('radio', { name: 'Frostwane winter' }).querySelector('.person-row__circle')).toBeNull();
   });
 });
