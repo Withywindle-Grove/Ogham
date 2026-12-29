@@ -428,6 +428,20 @@ describe('a special season (#2432)', () => {
     expect(mine.special).toMatchObject({ on: 'gloam', seasons: [{ id: 'gloam', start: 'At a new moon.', lasts: '1d6 days' }, { id: 'longmist', effects: 'Sound carries far.' }] });
   });
 
+  // Purpose (review of PR 2519): the season that is on is saved where every member's device reads it. So a pack that keeps
+  // its special seasons from players gives the GM none to put on, and the calendar's weather goes on for both.
+  it('a pack that keeps its special seasons from players offers the GM none, so no id of one is ever saved', async () => {
+    const { gm, sam, campaign } = await special();
+    const readable = world.tables.library_entries.find((e) => e.id === 'entry-fen-rules')!.data as Record<string, unknown>;
+    const hidden = world.tables.library_entry_secrets.find((e) => e.id === 'entry-fen-rules')!.data as Record<string, unknown>;
+    hidden.gmOnly = ['specialSeasons'];
+    delete readable.specialSeasons;
+    const mine = await weatherFor(gm, campaign, 'gm');
+    expect([mine.kind, mine.now.tableId, mine.special]).toEqual(['due', 'spring-sky', undefined]);
+    const theirs = await weatherFor(sam, campaign, 'player');
+    expect([theirs.kind, theirs.now.tableId]).toEqual(['due', 'spring-sky']);
+  });
+
   // Purpose: a pack updated to have the season no more leaves the calendar's; the GM's row says so. Where the pack keeps its
   // seasons from players, their device is not told another season's table.
   it('a season that the pack no longer has is the calendar’s again; one that a player cannot read asks for no roll', async () => {
