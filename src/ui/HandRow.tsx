@@ -43,7 +43,7 @@ export function HandRow({
   onOpen: () => void;
 }) {
   return (
-    <div className="hand-row">
+    <div className="tile-surface hand-row">
       <button type="button" className="hand-row__open" aria-haspopup="dialog" onClick={onOpen}>
         <span className={`hand-row__icon hand-row__icon--${tone}`}>
           <Icon name={icon} size={28} />

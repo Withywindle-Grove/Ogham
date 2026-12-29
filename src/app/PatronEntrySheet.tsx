@@ -117,7 +117,7 @@ export function PatronEntrySheet({
       {leaves.length > 0 ? (
         <OpenPages label={patron.name} mark={chip} leaves={leaves} twoPages={twoPages} onClose={onClose} />
       ) : (
-        <Dialog label={patron.name} bookHeading headAction={twoPages ? chip : undefined} onClose={onClose}>
+        <Dialog label={patron.name} headAction={twoPages ? chip : undefined} onClose={onClose}>
           {!twoPages && chip}
           {byname}
         </Dialog>

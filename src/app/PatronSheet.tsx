@@ -50,7 +50,6 @@ export function PatronStandingSheet({
     <>
       <Dialog
         label={standingWord(standing.favoured)}
-        bookHeading
         titleIcon={<PatronIcon favoured={standing.favoured} words={words} size="large" quiet />}
         headAction={gm && rule.rule ? <RuleBookButton label={`${words.disfavour} rule`} onOpen={() => setRuleOpen(true)} /> : undefined}
         onClose={close}
@@ -73,7 +72,7 @@ export function PatronStandingSheet({
         </div>
       </Dialog>
       {ruleOpen && rule.rule && (
-        <Dialog label={rule.rule.title || words.disfavour} bookHeading onClose={() => setRuleOpen(false)}>
+        <Dialog label={rule.rule.title || words.disfavour} onClose={() => setRuleOpen(false)}>
           <div className="patron-sheet">
             <RuleWords {...rule} rule={rule.rule} />
           </div>

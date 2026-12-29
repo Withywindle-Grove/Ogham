@@ -1,0 +1,9 @@
+/* The small name (SmallName.tsx; page 105, frame 105-5). Tokens only. */
+.small-name {
+  color: var(--ink);
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}

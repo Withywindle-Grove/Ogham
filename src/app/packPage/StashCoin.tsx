@@ -20,7 +20,6 @@ import { amountIn, namesOf, purseRows, readAmount } from '../PurseSheet.tsx';
 import { tookWords } from '../purseWords.ts';
 import { registry } from '../services.ts';
 import { AtOnce } from '../tapShown.tsx';
-import './StashCoin.css';
 
 export function StashCoin({
   db,
@@ -78,7 +77,7 @@ export function StashCoin({
   }
 
   return (
-    <Dialog label="Coin in the stash" untitled onClose={onClose}>
+    <Dialog label="Coin in the stash" firstRow={null} onClose={onClose}>
       <CoinForm coins={rows.length}>
         <CoinBoxes
           rows={rows}
@@ -90,7 +89,7 @@ export function StashCoin({
           }}
           refusal={refusal}
         />
-        <div className="stash-coin__take">
+        <div className="dialog__actions">
           <StackedButton variant="primary" icon="plus" label="Take" busy={busy} onClick={() => void take()} />
         </div>
       </CoinForm>

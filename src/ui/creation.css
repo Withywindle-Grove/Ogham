@@ -549,6 +549,11 @@ body:has(.creation-step__bar--app) .top-row {
     flex: none;
   }
 
+  /* The quiet pair stays on one row at 375 px (22-G1): 12 px at the sides, as WebKit's wider words need. */
+  .creation-step__foot--stacked .creation-step__quiet > .button-secondary {
+    padding-inline: var(--space-3);
+  }
+
   /* The lone accent keeps its own width at the right (ft-1, 22-G1), not the phone's full-width accent. */
   .creation-step__foot--stacked .creation-step__next {
     inline-size: auto;
@@ -983,46 +988,6 @@ body:has(.creation-step__bar--app) .top-row {
   gap: var(--space-2);
 }
 
-.score-tile__step {
-  flex: none;
-  min-inline-size: var(--tap);
-  min-block-size: var(--tap);
-  padding: 0 var(--space-1);
-}
-
-/* The number field: 64 px and never shrinking, so two digits never clip. */
-.score-tile__input {
-  flex: none;
-  inline-size: 64px;
-  min-block-size: var(--tap);
-  padding: 0;
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  color: var(--ink);
-  font-family: var(--font-heading);
-  font-size: var(--text-24);
-  text-align: center;
-}
-
-.score-tile__input::placeholder {
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
-.score-tile__number {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  min-inline-size: 0;
-}
-
-.score-tile__now {
-  font-size: var(--text-20);
-  font-weight: 700;
-}
-
 .score-tile__words {
   color: var(--muted);
   font-size: var(--text-14);
@@ -1279,7 +1244,6 @@ body:has(.creation-step__bar--app) .top-row {
   color: var(--muted);
   font-size: var(--text-14);
 }
-
 
 /* A group of pick rows (First spells, Languages, Weapon skills): a heading with its count, then the rows. */
 .pick-group {
@@ -1658,15 +1622,16 @@ body:has(.creation-step__bar--app) .top-row {
 }
 
 /* The long variant's strip (m5b-long-tables; mockup creation/final/13, B with C's field; #571 rounds 2 and 3): the
-   typed roll over the range bar, one line each, staying at the top of the scroll on the sheet's own colour so the rows
-   pass under it. In a sheet its padding is taken back (the sticky edge is inside it), so the strip sits at the sheet's
+   typed roll, then the range bar beside it in the same row (Francis, 2026-12-28), or on the next one where the two don't
+   fit (a phone, many ranges); it stays at the top of the scroll on the sheet's own colour so the rows pass under it. In a sheet its padding is taken back (the sticky edge is inside it), so the strip sits at the sheet's
    top edge and its own padding keeps the gap. */
 .table-sheet__bar {
   position: sticky;
   top: 0;
   z-index: 1;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--gap);
   padding-block: var(--space-2);
   background: var(--popup);
@@ -1691,16 +1656,12 @@ body:has(.creation-step__bar--app) .top-row {
 
 .table-sheet__bar > * {
   margin: 0;
+  min-inline-size: 0;
 }
 
-/* The range bar (round 3): one line at every width, scrolling sideways when its bands don't fit (a phone). */
-.table-sheet__bar .button-row {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-}
-
-.table-sheet__bar .button-row > button {
-  flex: none;
+/* The ranges take what the row has left: the rest of the typed roll's row, or a row of their own. */
+.table-sheet__bar > .button-row {
+  flex: 1 1 auto;
 }
 
 /* The typed roll (round 3): "What you rolled", a box two taps wide (88 px, from the tap token) and Show, one line. */
@@ -2376,32 +2337,8 @@ body:has(.creation-step__bar--app) .top-row {
   cursor: pointer;
 }
 
-/* The Table sheet's Pick table variant (cts-1; frames TS2 to TS4): its foot, what is marked and Take these at the right,
-   staying at the bottom of the sheet's scroll on the sheet's own colour so the rows pass under it (as the typed-roll
-   strip stays at its top). In a sheet its padding is taken back, so the foot sits on the sheet's bottom edge. */
-.table-sheet__pick-foot {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  padding-block: var(--space-3);
-  border-block-start: var(--line-hair) solid var(--rule);
-  background: var(--popup);
-}
-
-/* Drawn in place (the gallery's preview) it stays where it is: the page, not the sheet, scrolls there. */
-.dialog:not(.dialog--preview) .table-sheet__pick-foot {
-  position: sticky;
-  bottom: calc(0px - var(--dialog-pad-foot));
-  z-index: 1;
-  margin-block-end: calc(0px - var(--dialog-pad-foot));
-  padding-block-end: var(--dialog-pad-foot);
-}
-
 /* What is marked: two lines at most, then "…" (the words whole for a screen reader). */
 .table-sheet__pick-line {
-  flex: 1 1 0;
-  min-inline-size: 0;
   margin: 0;
   color: var(--muted);
   font-size: var(--text-14);
@@ -2410,11 +2347,6 @@ body:has(.creation-step__bar--app) .top-row {
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
-}
-
-.table-sheet__pick-foot > button {
-  flex: none;
-  width: auto;
 }
 
 /* A kit's price at the right of its blurb's first line (cs-22, picture creation/final 21-F1), in the ink and bold; the

@@ -28,7 +28,6 @@ import { arrivalAreasFound, arrivalOf, departAreaOf, departLocationGroups, depar
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { Note, SkeletonRows } from '../ui/parts.tsx';
 import { searchDone } from '../ui/searchDone.ts';
@@ -242,19 +241,16 @@ function OtherPlace({ initial, allowUnnamed, onPick, onBack }: { initial: string
         <span className="label">A place that isn't listed</span>
         <input id={field} className="field__input place-pick__field" aria-label="A place that isn't listed" value={other} maxLength={PLACE_NAME_MAX} autoComplete="off" onChange={(e) => setOther(e.target.value)} />
       </label>
-      <div className="place-pick__actions">
-        {/* #1133 C-20 (Francis, 2026-12-19): the pin and the back arrow at the left of the words. */}
-        {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`evenRows`). */}
-        <ButtonGroup evenRows>
-          <button type="button" className="button-primary" onClick={set}>
-            <Icon name="pin" size={20} />
-            {name ? 'Set place' : allowUnnamed ? 'Move on, unnamed' : 'Set place'}
-          </button>
-          <button type="button" className="button-secondary" onClick={onBack}>
-            <Icon name="back" size={20} />
-            Back to the list
-          </button>
-        </ButtonGroup>
+      <div className="dialog__actions">
+        {/* #1133 C-20 (Francis, 2026-12-19): the back arrow and the pin at the left of the words. */}
+        <button type="button" className="button-secondary" onClick={onBack}>
+          <Icon name="back" size={20} />
+          Back to the list
+        </button>
+        <button type="button" className="button-primary" onClick={set}>
+          <Icon name="pin" size={20} />
+          {name ? 'Set place' : allowUnnamed ? 'Move on, unnamed' : 'Set place'}
+        </button>
       </div>
       {blocked.sheet}
     </div>

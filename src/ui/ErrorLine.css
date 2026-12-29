@@ -1,0 +1,15 @@
+/* The error line's band (ErrorLine.tsx; page 105, frame 105-5). Tokens only. An older page writes `.form-error` by hand
+   until its redraw (prt-4), so files that only draw such a line load this too. */
+.form-error {
+  padding: var(--gap) var(--pad);
+  border-left: 4px solid var(--warning);
+  background: var(--surface);
+  color: var(--warning);
+}
+
+/* The part's own size and place: an older page's line keeps what its page gives it. */
+.error-line {
+  margin: 0;
+  font-size: var(--text-16);
+  overflow-wrap: anywhere;
+}

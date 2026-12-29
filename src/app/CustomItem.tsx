@@ -217,7 +217,7 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
       label="Custom item"
       wide
       onClose={onClose}
-      headRow={<input className="field__input custom-item__name" aria-label="Name" placeholder="Name" autoComplete="off" maxLength={120} value={values.name} onChange={(event) => set({ name: event.target.value })} />}
+      firstRow={<input className="field__input custom-item__name" aria-label="Name" placeholder="Name" autoComplete="off" maxLength={120} value={values.name} onChange={(event) => set({ name: event.target.value })} />}
     >
       <div className="custom-item">
         <div className="custom-item__types" role="group" aria-label="Type">
@@ -225,7 +225,7 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
             <RaisedTile key={t.id} icon={<Icon name={TYPE_ICON[t.id]} />} word={t.name} selected={values.type === t.id} onClick={() => set({ type: t.id })} />
           ))}
         </div>
-        <div className="custom-item__panel">
+        <div className="tile-surface custom-item__panel">
           {asks.includes('damage') && (
             <Row id={`${id}-damage`} name="Damage">
               <input id={`${id}-damage`} className="field__input custom-item__box" autoComplete="off" maxLength={40} value={values.damage} onChange={(event) => set({ damage: event.target.value })} />
@@ -233,12 +233,12 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
           )}
           {asks.includes('armourClass') && (
             <Row id={`${id}-ac`} name="Armour class">
-              <TypedStepper joined id={`${id}-ac`} label="Armour class" value={values.armourClass} onChange={(armourClass) => set({ armourClass })} onStep={(by) => set({ armourClass: bump(values.armourClass, by, 0, 99) })} />
+              <TypedStepper id={`${id}-ac`} label="Armour class" value={values.armourClass} onChange={(armourClass) => set({ armourClass })} onStep={(by) => set({ armourClass: bump(values.armourClass, by, 0, 99) })} />
             </Row>
           )}
           {asks.includes('holds') && (
             <Row id={`${id}-holds`} name="Holds" unit={slotUnit}>
-              <TypedStepper joined id={`${id}-holds`} label="Holds" value={values.holds} onChange={(holds) => set({ holds })} onStep={(by) => set({ holds: bump(values.holds, by, 0, 99999) })} />
+              <TypedStepper id={`${id}-holds`} label="Holds" value={values.holds} onChange={(holds) => set({ holds })} onStep={(by) => set({ holds: bump(values.holds, by, 0, 99999) })} />
             </Row>
           )}
           <ChipRow name="Modifiers" add="Add a modifier" onAdd={() => (full('modifiers', values.modifiers.length, CONDITIONS_MAX) ? undefined : setMarking('modifier'))}>
@@ -263,7 +263,6 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
               </Chip>
               {/* Small has no weight: the number stays, muted, for a change of mind. */}
               <TypedStepper
-                joined
                 average={values.small}
                 id={`${id}-weight`}
                 label="Weight"
@@ -274,7 +273,7 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
             </Row>
           )}
           <Row id={`${id}-qty`} name="How many">
-            <TypedStepper joined id={`${id}-qty`} label="How many" value={values.qty} onChange={(qty) => set({ qty })} onStep={(by) => set({ qty: bump(values.qty, by, 1, MAKE_MOST) })} />
+            <TypedStepper id={`${id}-qty`} label="How many" value={values.qty} onChange={(qty) => set({ qty })} onStep={(by) => set({ qty: bump(values.qty, by, 1, MAKE_MOST) })} />
           </Row>
           {valueCoin && (
             <Row id={`${id}-value`} name="Value" unit={`in ${valueCoinName(valueCoin)}`}>
@@ -323,7 +322,7 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
         )}
         {blocked.sheet}
       </SheetScope.Provider>
-      <div className="dialog__actions custom-item__foot">
+      <div className="dialog__actions">
         <StackedButton icon="scroll-unfurled" label="Copy a list item" aria-haspopup="dialog" onClick={() => setCopying(true)} />
         <StackedButton variant="primary" icon="plus" label={busy ? 'Adding…' : 'Add'} busy={busy} onClick={() => void add()} />
       </div>

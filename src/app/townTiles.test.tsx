@@ -134,6 +134,15 @@ describe('"In town" as three tiles (K2)', () => {
       await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
     }
   });
+
+  // Purpose (#2324): Sell says aloud that the pack could not be loaded.
+  it('Sell speaks a pack that could not be loaded', async () => {
+    town();
+    world.failTable('inventory_lines', 'no connection');
+    await userEvent.setup().click(tile('Sell'));
+    const pop = within(await screen.findByRole('dialog', { name: 'Sell…' }));
+    expect((await pop.findByRole('alert')).textContent).toBe("Couldn't load your pack. Check your connection and try again.");
+  });
 });
 
 describe("the tiles in the GM's view as the player (K2)", () => {

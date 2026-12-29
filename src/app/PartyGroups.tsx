@@ -1026,9 +1026,11 @@ function SplitDialog({
           );
         })}
       </ul>
-      <button type="button" className="button-secondary" onClick={onClose}>
-        Done
-      </button>
+      <div className="dialog__actions">
+        <button type="button" className="button-secondary" onClick={onClose}>
+          Done
+        </button>
+      </div>
     </Dialog>
   );
 }

@@ -11,7 +11,7 @@ import type { Figure, StatBlockShown } from '../modules/library/statBlockLayout.
 import { BookBlocks } from '../ui/BookBlocks.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ActionBar, SourceLine } from '../ui/parts.tsx';
+import { SourceLine } from '../ui/parts.tsx';
 import type { LinkDetails } from './placeLinesAtHand.ts';
 import { StatBlock, StatLine } from './StatBlock.tsx';
 import './BookDetail.css';
@@ -126,7 +126,7 @@ export function BookDetailPopUp({ detail, onClose, preview = false, onGive = nul
   return (
     <>
       <SheetScope.Provider value>
-        <Dialog label={titleWithCount(detail.name, detail.count)} onClose={onClose} preview={preview} bookHeading>
+        <Dialog label={titleWithCount(detail.name, detail.count)} onClose={onClose} preview={preview}>
           <div className="book-detail__body">
             {page ? (
               <>
@@ -154,12 +154,12 @@ export function BookDetailPopUp({ detail, onClose, preview = false, onGive = nul
             )}
           </div>
           {onGive && (
-            <ActionBar pair>
+            <div className="dialog__actions">
               <button type="button" className="button-primary" onClick={onGive}>
                 <Icon name="open-palm" size={24} />
                 Give
               </button>
-            </ActionBar>
+            </div>
           )}
         </Dialog>
       </SheetScope.Provider>

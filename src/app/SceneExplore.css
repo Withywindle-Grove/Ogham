@@ -113,7 +113,6 @@
 /* Which watch? chips (fl-2): a watch with long names wraps inside its chip rather than pushing the card sideways. */
 .scene-card__foot > .chip {
   max-inline-size: 100%;
-  border-radius: var(--radius);
   overflow-wrap: anywhere;
   text-align: start;
 }

@@ -93,19 +93,6 @@
   padding-block: var(--space-2);
 }
 
-.gm-patron__stepper > .stepper {
-  border-color: var(--control);
-  border-radius: var(--radius-card);
-}
-
-.gm-patron__stepper .stepper__step {
-  background: none;
-}
-
-.gm-patron__stepper .stepper__value {
-  color: var(--accent);
-}
-
 .gm-patron__field {
   display: flex;
   flex-direction: column;
@@ -146,17 +133,4 @@
 
 .gm-patron__reduced-level {
   font-weight: var(--weight-book-name);
-}
-
-.gm-patron__reduced > .gm-patron__reduced-foot.dialog__actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-block-start: var(--space-3);
-  padding-block-start: var(--space-3);
-  border-block-start: var(--line-hair) solid var(--rule);
-}
-
-.gm-patron__reduced-foot > .stacked-button {
-  min-block-size: var(--tap-hp);
-  font-size: var(--text-16);
 }

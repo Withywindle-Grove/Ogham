@@ -39,7 +39,7 @@ async function openTrap(page: Page, tap: string | RegExp, name: string | RegExp)
   // Its name in the text; a row with no name of its own is a button whole.
   await page.getByRole('link', { name: tap }).or(page.getByRole('button', { name: tap })).click();
   const popUp = page.getByRole('dialog', { name });
-  await expect(popUp.getByRole('radio', { checked: true })).toHaveText('Armed');
+  await expect(popUp.getByRole('button', { pressed: true })).toHaveText('Armed');
   await settled(popUp);
   return popUp;
 }
@@ -56,9 +56,9 @@ for (const size of SIZES) {
         const popUp = await openTrap(page, 'Open the trap: Loose planks', 'Room trap: Loose planks');
         await expect(popUp.getByText('Springs on 1–2 on d6')).toBeVisible();
         await expect(popUp.locator('svg[data-die="6"]')).toHaveCount(1);
-        await expect(popUp.getByRole('radio')).toHaveText(['Armed', 'Disarmed', 'Sprung']);
+        await expect(popUp.getByRole('group', { name: 'The trap' }).getByRole('button')).toHaveText(['Armed', 'Disarmed', 'Sprung']);
         await expect(popUp.locator('.button-primary')).toHaveCount(0);
-        for (const b of await allOf(popUp.locator('button, [role="radio"], [role="switch"]'), { atLeast: 5 })) expect((await box(b)).height).toBeGreaterThanOrEqual(44);
+        for (const b of await allOf(popUp.locator('button, [role="switch"]'), { atLeast: 5 })) expect((await box(b)).height).toBeGreaterThanOrEqual(44);
         await page.screenshot({ path: `test-results/layout-screens/trap-on-entering-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);

@@ -14,7 +14,7 @@ import { ConditionPlus, ConditionRow, ConditionRows } from '../ui/ConditionRows.
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { HowMany } from '../ui/LimitStepper.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
-import { ActionBar, StackedButton } from '../ui/parts.tsx';
+import { StackedButton } from '../ui/parts.tsx';
 import { useErrorToast } from '../ui/ToastHost.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { BookEntry } from './playerPage/BookEntry.tsx';
@@ -37,7 +37,7 @@ function useRule({ setting, links }: Pick<Shared, 'setting' | 'links'>) {
     // Cards of their own over a phone's sheet.
     <SheetScope.Provider value={false}>
       {rule && (
-        <Dialog label={rule.name} bookHeading onClose={() => setRule(null)}>
+        <Dialog label={rule.name} onClose={() => setRule(null)}>
           <BookEntry blocks={rule.blocks} source={rule.source} packId={rule.packId} setting={setting} links={links} onOpenLink={setLinked} />
         </Dialog>
       )}
@@ -138,14 +138,14 @@ export function AlterCondition({ line, rules, setting, links, busy, onMark, onEn
           <HowMany of={line.qty} value={howMany} onChange={setQty} none="To mark none, close this." />
           <p className="auth__meta">{howMany === line.qty ? `all ${countWords(line, howMany)}` : countWords(line, howMany)}</p>
         </div>
-        <ActionBar stacked>
+        <div className="dialog__actions">
           <button type="button" className="button-secondary" onClick={() => setStep(from)}>
             Not now
           </button>
           <button type="button" className="button-primary" aria-busy={busy} onClick={() => void mark(howMany, ask, called, from)}>
             Mark {howMany}
           </button>
-        </ActionBar>
+        </div>
       </Dialog>
     );
   }
@@ -156,13 +156,13 @@ export function AlterCondition({ line, rules, setting, links, busy, onMark, onEn
         label="Custom condition"
         wide
         onClose={first === 'list' ? () => setStep('list') : onClose}
-        headRow={<input className="field__input custom-condition__name" aria-label="Name" placeholder="Name" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />}
+        firstRow={<input className="field__input custom-condition__name" aria-label="Name" placeholder="Name" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />}
       >
         <div className="custom-condition">
           <textarea className="field__input field__textarea custom-condition__words" aria-label="What changed" placeholder="What changed" rows={1} value={words} onChange={(event) => setWords(event.target.value)} />
         </div>
         {blocked.sheet}
-        <div className="dialog__actions custom-condition__foot" data-toast-above="">
+        <div className="dialog__actions" data-toast-above="">
           <StackedButton variant="primary" icon="plus" label="Add" busy={busy} onClick={addCustom} />
         </div>
       </Dialog>
@@ -171,7 +171,7 @@ export function AlterCondition({ line, rules, setting, links, busy, onMark, onEn
 
   const offeredIds = new Set(rules.offered.map((r) => r.id));
   return (
-    <Dialog label="Alter condition" wide untitled onClose={onClose}>
+    <Dialog label="Alter condition" wide firstRow={null} onClose={onClose}>
       <div className="condition-list" data-toast-above="">
         <div className="condition-list__rows">
           <ConditionRows label="Conditions" list>

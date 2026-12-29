@@ -88,6 +88,12 @@ export function EncounterPanel({
     if (ended > 0 && lines > 0) foot.current?.scrollIntoView?.({ block: 'nearest' });
   }, [ended, lines]);
   const answered = loop !== null && loop.results !== null;
+  const start = !answered && loop && (
+    <button type="button" className="button-primary" aria-haspopup="dialog" onClick={loop.onStart}>
+      <Icon name={ENCOUNTER_MARK} size={24} />
+      Start encounter
+    </button>
+  );
   return (
     <section className="encounter-panel" aria-label={spoken}>
       <div className="encounter-panel__head">
@@ -132,12 +138,8 @@ export function EncounterPanel({
       {quiet}
       <div ref={foot} className="encounter-panel__foot">
         <ButtonGroup>
-          {!answered && loop && (
-            <button type="button" className="button-primary" aria-haspopup="dialog" onClick={loop.onStart}>
-              <Icon name={ENCOUNTER_MARK} size={24} />
-              Start encounter
-            </button>
-          )}
+          {/* In a pop-up the main button is the last one (std-6). */}
+          {!inPopUp && start}
           {!answered && (
             // Alone it is the accent on the place page; in the pop-up it never is (F-059's tiers).
             <button type="button" className={loop || inPopUp ? 'button-secondary' : 'button-primary'} onClick={onDone}>
@@ -145,6 +147,7 @@ export function EncounterPanel({
               Done
             </button>
           )}
+          {inPopUp && start}
           {answered && (
             <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={loop.onAgain}>
               <Icon name="anticlockwise-rotation" size={24} />

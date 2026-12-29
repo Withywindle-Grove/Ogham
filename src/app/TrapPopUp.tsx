@@ -16,8 +16,8 @@ import { disarmTrap, rearmTrap, trapStateOf, type TrapRef, type TrapState } from
 import { dieOf, DieGlyph } from '../ui/dice.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { sayFailed } from '../ui/onScreen.ts';
-import { EyeToggle, SkeletonRows } from '../ui/parts.tsx';
-import { StateRow, type StateOption } from '../ui/StateRow.tsx';
+import type { RowOption } from '../ui/ButtonRow.tsx';
+import { ButtonRow, EyeToggle, SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import type { PartyMemberShown } from './PartyFigures.tsx';
@@ -30,7 +30,7 @@ import { useGmScene } from './useCampaignStore.ts';
 import { WhoIsCaughtSheet } from './WhoIsCaughtSheet.tsx';
 import './TrapPopUp.css';
 
-const STATES: readonly StateOption<TrapState>[] = [
+const STATES: readonly RowOption<TrapState>[] = [
   { value: 'armed', label: 'Armed', tone: 'danger' },
   { value: 'disarmed', label: 'Disarmed', tone: 'safe' },
   { value: 'sprung', label: 'Sprung', tone: 'spent' },
@@ -71,7 +71,7 @@ export function TrapSheet({ trap, words, state, unread, eye, rules, onPick, onCl
     const dialog = card.current?.closest<HTMLElement>('[role="dialog"]');
     if (preview || !dialog || (begun.current && document.activeElement !== dialog)) return;
     begun.current = true;
-    (dialog.querySelector<HTMLElement>('[role="radio"][tabindex="0"]') ?? dialog).focus({ preventScroll: true });
+    (dialog.querySelector<HTMLElement>('.trap-sheet__foot [aria-pressed="true"]') ?? dialog).focus({ preventScroll: true });
   }, [preview, reading]);
   return (
     <SheetScope.Provider value>
@@ -111,7 +111,7 @@ export function TrapSheet({ trap, words, state, unread, eye, rules, onPick, onCl
                 </span>
               </p>
             )}
-            <div className="dialog__actions trap-sheet__foot">{state === null && unread ? unread : <StateRow label="The trap" options={STATES} value={state} onPick={onPick} />}</div>
+            <div className="dialog__actions trap-sheet__foot">{state === null && unread ? unread : <ButtonRow label="The trap" options={STATES} value={state} onChange={onPick} />}</div>
           </div>
         </Dialog>
       </BookFacesScope.Provider>

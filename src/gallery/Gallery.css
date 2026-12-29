@@ -263,9 +263,14 @@
   align-self: stretch;
 }
 
-/* The ⋯ menu shown open in place, not floating over the next specimen. */
+/* The ⋯ menu shown open in place, not floating over the next specimen; no wider than its stage. */
+.gallery__menu {
+  max-inline-size: 100%;
+}
+
 .gallery__menu .more-menu__panel {
   position: static;
+  max-inline-size: 100%;
   margin-top: var(--space-2);
 }
 
@@ -453,4 +458,100 @@
 .magic-looks__book {
   inline-size: 124px;
   block-size: auto;
+}
+
+/* The heading, the small name and the error line (105-5): two columns on a tablet, one on a phone. The tile's face is
+   the shared one (`.tile-surface`, #2308). */
+.gallery__text-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+  padding: var(--space-5);
+  background: var(--page);
+}
+
+/* The rows of choices (105-3): the frame's two columns and its 16 px between rows, on the page's ground. */
+.gallery__choice-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+  padding: var(--space-5);
+  background: var(--page);
+}
+
+.gallery__choice-rows > div:not([class]) {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Room for two words beside each other, not three. */
+.gallery__choice-rows--narrow {
+  grid-template-columns: calc(var(--tap) * 6);
+}
+
+/* As wide as the GM's list of statuses leaves its five units. */
+.gallery__choice-rows--units {
+  grid-template-columns: calc(var(--tap) * 12);
+}
+
+/* A name at the left, its − and + at the right (105-4). */
+.gallery__pill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: var(--tap-hp);
+}
+
+.gallery__pill-row > span:first-child {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.gallery__choice-rows > .gallery__pill-rows {
+  min-inline-size: 0;
+}
+
+.gallery__pill-row + .gallery__pill-row {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.gallery__text-switches {
+  display: grid;
+  margin-block-start: var(--space-4);
+}
+
+.gallery__text-switches > .switch + .switch {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.gallery__text-tile {
+  padding: var(--space-3);
+}
+
+.gallery__text-figure {
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
+}
+
+@media (max-width: 599px) {
+  .gallery__choice-rows {
+    padding: var(--space-4);
+  }
+
+  .gallery__choice-rows:not(.gallery__choice-rows--narrow) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gallery__choice-rows--narrow {
+    grid-template-columns: calc(var(--tap) * 5);
+  }
+
+  .gallery__text-parts {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
 }

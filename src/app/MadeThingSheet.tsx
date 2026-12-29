@@ -44,14 +44,14 @@ export function madeFactsWords(line: InventoryLine, rules: MakeRules | null): st
   return [facts.type, facts.weight, facts.value].filter(Boolean).join(', ');
 }
 
-/** The three buttons, one group (D2, D3): Edit, Send back, Approve; the accent on the sheet's Approve only. */
+/** The three buttons (D2, D3): Edit, Send back, Approve; the accent on the sheet's Approve only. */
 function MadeButtons({ busy, accent, onEdit, onSendBack, onApprove }: { busy: boolean; accent: boolean; onEdit?: () => void; onSendBack: () => void; onApprove: () => void }) {
   return (
-    <ButtonGroup>
+    <>
       {onEdit && <StackedButton icon="quill-ink" label="Edit" aria-haspopup={accent ? undefined : 'dialog'} onClick={onEdit} />}
       <StackedButton icon="anticlockwise-rotation" label="Send back" busy={busy} onClick={onSendBack} />
       <StackedButton icon="check-mark" label="Approve" variant={accent ? 'primary' : 'secondary'} busy={busy} onClick={onApprove} />
-    </ButtonGroup>
+    </>
   );
 }
 
@@ -74,7 +74,9 @@ export function MadeThingCard({ line, carrier, rules, busy, onOpen, onSendBack, 
           <ListRow title={`Made: ${line.name}${qtyWords(line)}`} sub={facts || undefined} onOpen={() => onOpen(false)} />
         </RowList>
         <div className="pack__actions" role="group" aria-label={`${line.name} for ${carrier.name}`}>
-          <MadeButtons busy={busy} accent={false} onEdit={() => onOpen(true)} onSendBack={onSendBack} onApprove={onApprove} />
+          <ButtonGroup>
+            <MadeButtons busy={busy} accent={false} onEdit={() => onOpen(true)} onSendBack={onSendBack} onApprove={onApprove} />
+          </ButtonGroup>
         </div>
       </li>
     </ul>
@@ -112,7 +114,7 @@ export function MadeThingSheet({ line, carrier, rules, madeAt, editing: startEdi
     onApprove(madeEdits(line, made, rules));
   };
   return (
-    <Dialog label={`${line.name}${qtyWords(line)}`} bookHeading wide={draft !== null} onClose={onClose} onBack={draft && !startEditing ? () => setDraft(null) : undefined} backTo={draft && !startEditing ? line.name : undefined} onEscape={draft && !startEditing ? () => setDraft(null) : undefined}>
+    <Dialog label={`${line.name}${qtyWords(line)}`} wide={draft !== null} onClose={onClose} onBack={draft && !startEditing ? () => setDraft(null) : undefined} backTo={draft && !startEditing ? line.name : undefined} onEscape={draft && !startEditing ? () => setDraft(null) : undefined}>
       {problem && (
         <p className="pack__problem" role="note">
           <WarningSign /> {problem}
@@ -169,7 +171,7 @@ export function MadeThingDoor({ db, userId, campaignId, line, ...sheet }: Omit<P
   }, [db, userId, campaignId, line.id]);
   if (read === null || read === 'failed') {
     return (
-      <Dialog label={`${line.name}${qtyWords(line)}`} bookHeading onClose={sheet.onClose}>
+      <Dialog label={`${line.name}${qtyWords(line)}`} onClose={sheet.onClose}>
         <div className="made-thing">
           {read === null ? (
             <SkeletonRows rows={3} label="Loading the made thing" />

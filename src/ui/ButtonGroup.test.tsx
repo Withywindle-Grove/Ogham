@@ -6,8 +6,8 @@
 //   2. A count or a note stands in the row but outside the group, after it.
 //   3. When a button's words don't fit its share of the row, the group becomes the list, in reading order.
 //   4. The list goes back to the row once the words change and fit.
-//   5. J2, the track (pt-38; page 85, 85-J): a named variant for a choice; a ✓ only where several can be chosen; the
-//      default group keeps la-4's look.
+//   5. The track (pt-38; page 85, 85-J) stays for the six types of Make an item alone, in rows of three (prt-9; #2322);
+//      a row of actions keeps la-4's look.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ButtonGroup } from './ButtonGroup.tsx';
@@ -79,7 +79,7 @@ describe('the button group', () => {
   });
 });
 
-describe('J2, the track', () => {
+describe('the track, for the types of Make an item alone (prt-9)', () => {
   const types = (onGear = vi.fn()) => (
     <>
       <button type="button" className="button-secondary button-secondary--small" aria-pressed="true">All</button>
@@ -88,34 +88,24 @@ describe('J2, the track', () => {
     </>
   );
 
-  it('keeps la-4’s look when no variant is named', () => {
+  it('is never on a row of actions', () => {
     const { container } = render(<ButtonGroup>{three()}</ButtonGroup>);
-    const group = container.querySelector('.button-group')!;
-    expect(group.classList.contains('button-group--track')).toBe(false);
-    expect(group.classList.contains('button-group--several')).toBe(false);
+    expect(container.querySelector('.button-group')!.className).toBe('button-group');
   });
 
-  it('draws the track for a choice of one, with no ✓ mark, the buttons keeping their names, states and taps', () => {
+  it('draws the track in rows of three, the buttons keeping their names, states and taps', () => {
     const onGear = vi.fn();
-    const { container } = render(<ButtonGroup variant="track">{types(onGear)}</ButtonGroup>);
+    const { container } = render(<ButtonGroup rowsOfThree>{types(onGear)}</ButtonGroup>);
     const group = container.querySelector('.button-group')!;
-    expect(group.classList.contains('button-group--track')).toBe(true);
-    expect(group.classList.contains('button-group--several')).toBe(false);
+    expect(group.className).toBe('button-group button-group--track button-group--threes');
     expect(names(group)).toEqual(['All', 'Gear', 'Weapons']);
     expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Gear' }));
     expect(onGear).toHaveBeenCalledTimes(1);
   });
 
-  it('marks a group where several can be chosen, so each chosen one takes its ✓', () => {
-    const { container } = render(<ButtonGroup variant="track" several>{types()}</ButtonGroup>);
-    const group = container.querySelector('.button-group')!;
-    expect(group.classList.contains('button-group--track')).toBe(true);
-    expect(group.classList.contains('button-group--several')).toBe(true);
-  });
-
   it('keeps the track on the group, not on the row, when a note stands beside it', () => {
-    const { container } = render(<ButtonGroup variant="track" note="3 found">{types()}</ButtonGroup>);
+    const { container } = render(<ButtonGroup rowsOfThree note="3 found">{types()}</ButtonGroup>);
     expect(container.querySelector('.button-group-line')!.classList.contains('button-group--track')).toBe(false);
     expect(container.querySelector('.button-group')!.classList.contains('button-group--track')).toBe(true);
   });

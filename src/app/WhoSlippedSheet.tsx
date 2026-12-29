@@ -154,7 +154,7 @@ export function WhoSlippedSheet({ db, user, campaignId, group, placeId, entryId,
   return (
     <SheetScope.Provider value>
       <BookFacesScope.Provider value>
-        <Dialog wide largeTitle label={title} onClose={onClose} headAction={<RuleBook name={rule.name} blocks={rule.blocks} />} {...(asking ? { onEscape: () => setAsking(false) } : {})}>
+        <Dialog wide label={title} onClose={onClose} headAction={<RuleBook name={rule.name} blocks={rule.blocks} />} {...(asking ? { onEscape: () => setAsking(false) } : {})}>
           {read === null ? (
             <SkeletonRows rows={3} label="Reading the party" />
           ) : read === 'failed' ? (
@@ -173,7 +173,7 @@ export function WhoSlippedSheet({ db, user, campaignId, group, placeId, entryId,
                 onPick={pick}
                 {...(effect.damage ? { beside: (p) => <DamageStepper name={p.name} value={picked.get(p.id) ?? 0} onChange={(value) => setPicked(new Map(picked).set(p.id, value))} /> } : {})}
               />
-              <div className="dialog__actions who-slipped__foot">
+              <div className="dialog__actions">
                 <button type="button" className="button-primary" onClick={tapButton}>
                   <HitIcon rule={rule} condition={condition} />
                   <span>{saving ? 'Saving…' : hitButtonWords(names, effect)}</span>
