@@ -91,6 +91,19 @@
   box-shadow: inset var(--line-selected) 0 0 var(--selected-edge);
 }
 
+/* Unavailable (#2466): the words muted, the icon grey; no fill and no edge, as every row. The tap still answers. */
+.more-menu__item--unavailable,
+.more-menu__item--unavailable:hover,
+.more-menu__item--unavailable:active {
+  background: none;
+  color: var(--muted);
+}
+
+.more-menu__item--unavailable .more-menu__symbol {
+  color: var(--muted);
+  opacity: 0.45;
+}
+
 /* A character's letter in a ring, in place of a symbol (the phone's drawer, slice E). */
 .more-menu__avatar {
   display: inline-flex;

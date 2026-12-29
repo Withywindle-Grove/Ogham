@@ -4,6 +4,7 @@
 //   &night=rolls   the same, and the setting's sleepers roll, so a quiet night asks who failed;
 //   &night=noon    the same as `1` at noon, and Tamsin has spells that take an hour to make ready (#2424);
 //   &night=split   the same as `1` with Moss and Briar in Group 2 (#2424);
+//   &night=apart   `split`, with the two groups at two places, so neither can join the other (#2466);
 //   &night=asked   Tamsin, another player's, asks Bram's player for a sleep;
 //   &night=line    with no caller, Tamsin's sleep is the GM's line;
 //   &night=effects the same as `1`; the setting's tiredness lasts until a good night, Tamsin has two effects "until
@@ -61,7 +62,12 @@ export async function addNight(world: FakeWorld, { campaign, caller, asks, asked
         started_at: now, ends_at: null, total_seconds: null, unit: null, secret: false, until_rest: true, ended_at: null, end_reason: null, undone: false, version: 1, created_at: `2026-12-28T10:00:0${at}Z`,
       });
   }
-  if (flag === 'split') {
+  if (flag === 'apart') {
+    const db = world.db as unknown as { rpc: (name: string, args: unknown) => unknown };
+    const rpc = db.rpc.bind(world.db);
+    db.rpc = (name, args) => (name === 'groups_meeting' ? Promise.resolve({ data: [1, 2].map((n) => ({ group_number: n, meets: n })), error: null }) : rpc(name, args));
+  }
+  if (flag === 'split' || flag === 'apart') {
     world.tables.party_groups.push({ id: 'group-causeway-2', campaign_id: campaign, number: 2 });
     for (const who of world.tables.actors.filter((a) => a.campaign_id === campaign && ['Moss', 'Briar'].includes(String(a.name))))
       world.tables.party_group_members.push({ id: who.id, actor_id: who.id, campaign_id: campaign, group_number: 2, version: 1 });

@@ -1159,17 +1159,17 @@ export function SceneTime({
     return night ? untilWords(night.endsAt, units) : null;
   };
   const sleepingAs = (g: { number: number }): Sleeping => ({ name: groupName(g.number), until: nightUntil(g.number) });
-  const heldByNight = (): boolean => {
-    if (nightHere) refusal.refuse(NIGHT_WORDS.open);
-    return nightHere !== undefined;
-  };
+  /** Why the night holds what would move this page's group; none while it is awake. One condition for the inactive look and the refusal (#2466). */
+  const nightHolds = nightHere ? NIGHT_WORDS.open : undefined;
+  const sleepers = expedition ? groupsInPlay.filter((g) => nights.has(g.number)) : [];
   /** The end of the expedition is every group's: a night open on another page holds it too, or that group gets no morning. */
-  const endHeldByNight = (): boolean => {
-    if (heldByNight()) return true;
-    const sleeping = groupsInPlay.filter((g) => nights.has(g.number));
-    if (expedition && sleeping.length > 0) refusal.refuse(NIGHT_WORDS.others(sleeping.map(sleepingAs)));
-    return !!expedition && sleeping.length > 0;
+  const nightHoldsEnd = nightHolds ?? (sleepers.length > 0 ? NIGHT_WORDS.others(sleepers.map(sleepingAs)) : undefined);
+  const refusedFor = (why: string | undefined): boolean => {
+    if (why !== undefined) refusal.refuse(why);
+    return why !== undefined;
   };
+  const heldByNight = () => refusedFor(nightHolds);
+  const endHeldByNight = () => refusedFor(nightHoldsEnd);
   /** A change still on its way holds what would act on what it brings; the tap says so. `saving`: any command, for a tap that sends one. */
   const heldBySave = (saving = false): boolean => {
     const held = bandHeld || (saving && (busy.current || showingAgain.current > 0));
@@ -2570,7 +2570,7 @@ export function SceneTime({
   // Last, the settlement's and downtime's own rows, until their loop: Start and End downtime, +1 week, To day, and a town
   // switch the page doesn't draw.
   const menuRows: GmSceneMenuRows = [
-    !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', onTap: () => !endHeldByNight() && !heldBySave(true) && void endWithToast() },
+    !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', unavailable: nightHoldsEnd, onTap: () => !endHeldByNight() && !heldBySave(true) && void endWithToast() },
     // Only while a session runs (p2p-4), and not over the end's own card.
     sessionNow === 'running' && (inTown || inDowntime) && !ended && { id: 'depart', icon: 'journey', words: DEPART_LABEL, onTap: () => !heldBySave() && setAsking('depart') },
     session
@@ -2578,15 +2578,15 @@ export function SceneTime({
         { id: 'session', icon: 'power-button', words: 'End session', onTap: () => !heldBySave(true) && void actOn(endSession, { campaignId: campaign.id, session }) }
       : { id: 'session', icon: 'campfire', words: sessionNow === 'none' ? 'Start session' : 'Resume session', onTap: () => !heldBySave(true) && void beginSession() },
     // Rest: on an expedition only; its sheet asks how long (SB26, #1805). It waits while the move's read is out (DC4).
-    !!expedition && { id: 'rest', icon: 'night-sleep', words: 'Rest', onTap: () => !heldByNight() && setRestLengths({ start: null }), waiting: restWaiting },
-    sessionNow === 'running' && !!campRule && { id: 'camp', icon: 'camping-tent', words: 'Camp', onTap: () => !heldBySave() && campTap() },
+    !!expedition && { id: 'rest', icon: 'night-sleep', words: 'Rest', unavailable: nightHolds, onTap: () => !heldByNight() && setRestLengths({ start: null }), waiting: restWaiting },
+    sessionNow === 'running' && !!campRule && { id: 'camp', icon: 'camping-tent', words: 'Camp', unavailable: nightHolds, onTap: () => !heldBySave() && campTap() },
     // The GM's exception (lu-28, LU6).
     { id: 'xp', icon: 'crown', words: 'Grant XP', onTap: () => setAsking('giveXp') },
     // Forward by an amount, or back by whole moves of the clock (#1682); the time diagram's tap opens the same.
     { id: 'advance', icon: 'hourglass', words: 'Advance time', onTap: () => setAsking('by') },
     // Timers (SB19; #1687).
     openTimers && { id: 'timers', icon: 'stopwatch', words: 'Timers', onTap: openTimers },
-    !!page?.split && { id: 'split', icon: 'marching', words: 'Split party', onTap: () => !heldByNight() && page.split?.() },
+    !!page?.split && { id: 'split', icon: 'marching', words: 'Split party', unavailable: nightHolds, onTap: () => !heldByNight() && page.split?.() },
     // Hooks and rumours (SB13).
     { id: 'hooks', icon: 'stabbed-note', words: 'Hooks and rumours', onTap: () => setAsking('hooks') },
     // The way of exploring (SB1), the last of the spec's rows: always there (scn-12; 97-G46, #1680).

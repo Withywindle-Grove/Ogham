@@ -8,7 +8,7 @@
 //   Join up merges two groups (one tap with two groups, a pick with more): the GM, or a player while the groups are in
 //   the same place (places per group come later, so for now any player).
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
@@ -244,6 +244,28 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
         pictures,
       }
     : null;
+}
+
+/** Change groups or Join up, side by side. `unavailable`: why the night holds it (#2466); the tap still runs, and says it. */
+function PairButton({ icon, words, unavailable, onClick }: { icon: 'split-arrows' | 'campfire'; words: string; unavailable: string | undefined; onClick: () => void }) {
+  const why = useId();
+  return (
+    <button
+      type="button"
+      className={`button-secondary button-secondary--small${unavailable ? ' button--unavailable' : ''}`}
+      aria-disabled={unavailable ? true : undefined}
+      aria-describedby={unavailable ? why : undefined}
+      onClick={onClick}
+    >
+      <Icon name={icon} size={20} />
+      {words}
+      {unavailable && (
+        <span id={why} hidden>
+          {unavailable}
+        </span>
+      )}
+    </button>
+  );
 }
 
 export function PartyGroups({
@@ -512,10 +534,10 @@ export function PartyGroups({
   const shownFocus = (open.find((g) => g.number === focus) ?? (gm ? undefined : open.find((g) => actor && g.ids.includes(actor.id))) ?? open[0]!).number;
 
   /** The group on the page sleeps (SB26, #1805): nobody joins or leaves it, and the tap says why. */
+  const nightHolds = strip?.nights.includes(shownFocus) ? NIGHT_WORDS.open : undefined;
   const heldByNight = (): boolean => {
-    const held = strip?.nights.includes(shownFocus) === true;
-    if (held) refusal.refuse(NIGHT_WORDS.open);
-    return held;
+    if (nightHolds !== undefined) refusal.refuse(nightHolds);
+    return nightHolds !== undefined;
   };
 
   /** A character to a group (null: a new one), at once; the groups show it, so no toast, Undo in the log (92-7; #1342). */
@@ -644,17 +666,11 @@ export function PartyGroups({
               beside it, the two are one button group, each with its icon (la-4, #1121 held for the level-up loop; #1330). */}
           {split && pairs.length > 0 ? (
             <ButtonGroup>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => !heldByNight() && setSplitting(true)}>
-                <Icon name="split-arrows" size={20} />
-                Change groups
-              </button>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => !heldByNight() && (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))}>
-                <Icon name="campfire" size={20} />
-                Join up
-              </button>
+              <PairButton icon="split-arrows" words="Change groups" unavailable={nightHolds} onClick={() => !heldByNight() && setSplitting(true)} />
+              <PairButton icon="campfire" words="Join up" unavailable={nightHolds} onClick={() => !heldByNight() && (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))} />
             </ButtonGroup>
           ) : (
-            <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} onClick={() => !heldByNight() && setSplitting(true)} />
+            <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} unavailable={nightHolds} onClick={() => !heldByNight() && setSplitting(true)} />
           )}
         </div>
       )}

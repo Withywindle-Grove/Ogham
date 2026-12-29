@@ -28,6 +28,9 @@ describe('no disabled buttons anywhere', () => {
     '/src/app/PlayersVoteTile.tsx', // 97-P28, 2026-12-21: the caller's Nay and Abstain (playersVoteScene.test.tsx).
     '/src/ui/RaisedTile.tsx', // 99-P32, 99-P33, 2026-12-22: a Player tab's tile with nothing behind it yet (playerPageRight.test.tsx); Francis, 2026-12-29: Next turn while the group sleeps (gmNight.test.tsx).
     '/src/ui/GmDungeonMap.tsx', // Francis, 2026-12-29 (#2424): Next turn on the big map while the group sleeps (dungeonMap.test.tsx).
+    '/src/app/PartyGroups.tsx', // Francis, 2026-12-29 (#2466): Change groups and Join up while the group sleeps (gmNight.test.tsx).
+    '/src/ui/parts.tsx', // The same (#2466): Change groups alone, a StackedButton (gmNight.test.tsx).
+    '/src/ui/MoreMenu.tsx', // The same (#2466): the ⋯ menu's End expedition, Rest, Camp and Split party (gmNight.test.tsx).
     '/src/ui/PlaceTiles.tsx', // 100-P6, 2026-12-22: a full container among a thing's places (packPopUp.test.tsx).
     '/src/app/CopySpell.tsx', // 104-D6, 2026-12-24: a spell's plus, and the full book, in Copy a spell (copySpellScreen.test.tsx).
     '/src/app/SpellLevelsSheet.tsx', // 104-C1, 2026-12-23: the plus of a full level in Memorise and Pray (memoriseSheet.test.tsx).
