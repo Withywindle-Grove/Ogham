@@ -173,11 +173,15 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "a drink that the book marks as special starts shut and has an eye of its own, for the GM alone: no read of a player holds the line, its mark or its open eye; a line with no mark has no eye",
+    says: "a drink that the book marks as special and that names an item starts shut and has an eye of its own, for the GM alone: no read of a player holds the line, its mark or its open eye; a line with no mark, or one that names no item (#2264), has no eye",
     mirrors: mirrors('private.special_line, public.show_place_row'),
     async run(ctx) {
-      const shops: Row[] = [{ id: 'leech-cellar', name: 'The healer’s shelf', locationId: 'leech-house', services: [{ name: 'Marsh gin', note: 'It glows.', price: { heron: 1 }, special: true }, { id: 'broth', name: 'Eel broth', price: { heron: 1 } }] }];
-      const m = await inTheMarket(ctx, { text: TEXT, more: { ...PEOPLE, shops } });
+      const special = { price: { heron: 1 }, special: true };
+      const shops: Row[] = [{
+        id: 'leech-cellar', name: 'The healer’s shelf', locationId: 'leech-house',
+        services: [{ name: 'Marsh gin', note: 'It glows.', itemId: 'gin-jar', ...special }, { id: 'broth', name: 'Eel broth', price: { heron: 1 } }, { id: 'whisper', name: 'Whispered cure', ...special }],
+      }];
+      const m = await inTheMarket(ctx, { text: TEXT, more: { ...PEOPLE, shops, items: [{ id: 'gin-jar', name: 'Jar of gin', category: 'gear' }] } });
       const house = await m.h.place('hut', { name: HEALER.name, pack_entry_id: 'leech-house', pack_parent_id: 'market', pack_key: NUMBERS.healer });
       await moveOn(ctx, m.h, house, 1);
       const GIN = ['Marsh gin', 'marsh gin', 'It glows', 'leech-cellar', 'special', 'service:'];
@@ -192,7 +196,7 @@ export const scenarios: Scenario[] = [
       expect((await ctx.read('gm', (db) => loadLiveShows(db, m.h.campaign.id)))!, `nor on the list of what the pack no longer has (${ctx.side})`).toEqual([]);
       await hides(ctx, m, gin, { place: house });
       expect(await eyes(), `shut again (${ctx.side})`).toEqual([]);
-      for (const line of [serviceRowId('leech-cellar', 'broth'), serviceRowId('leech-cellar', 'no-such'), serviceRowId('no-such', 'marsh gin')]) {
+      for (const line of [serviceRowId('leech-cellar', 'broth'), serviceRowId('leech-cellar', 'whisper'), serviceRowId('leech-cellar', 'no-such'), serviceRowId('no-such', 'marsh gin')]) {
         await expect(shows(ctx, m, line, { place: house }), `${line} (${ctx.side})`).rejects.toThrow("That row isn't in the book's text any more.");
       }
       await expect(shows(ctx, m, gin), `another place's line (${ctx.side})`).rejects.toThrow("That row isn't in the book's text any more.");

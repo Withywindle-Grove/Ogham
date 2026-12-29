@@ -56,6 +56,7 @@ import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
 import { boughtStays, buyRpc, isOwnTrade, isPayment, paid, paymentUndoRefusal } from './fakeDb/payment.ts';
 import { roomReadable, townInn } from './fakeDb/townInn.ts';
+import { townServices } from './fakeDb/townServices.ts';
 import { characterDeath, deadReceiver } from './fakeDb/characterDies.ts';
 import { marksOn, modifiersHidden, modifiersMoved, thingMarks, withModifiers, writesMarks } from './fakeDb/thingMarks.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
@@ -2872,6 +2873,21 @@ export function createFakeDb(): FakeWorld {
     logMade: (row, tag, reason) => log('town_rooms', null, structuredClone(row), tag ? { ...tag, whatFor: reason } : tag),
     allOrNothing,
   });
+  // Services, and a line that sells a thing (#2264): src/testing/fakeDb/townServices.ts.
+  const services = townServices<Tag>(tables, {
+    isGm: isGmOf,
+    me,
+    readerOf: ownCharacterReader,
+    whereOf: inTowns.whereOf,
+    namesTo: inTowns.namesTo,
+    servicesOf: names.servicesOf,
+    shops,
+    whole: (entry) => wholeEntry(entry),
+    inns,
+    landBought: buying.landBought,
+    madeBefore: (table, tag) => requestTargets(table, tag)[0],
+    allOrNothing,
+  });
   const groupRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     choose_party_group: (args, tag) => {
       withGroupRows();
@@ -3913,9 +3929,10 @@ export function createFakeDb(): FakeWorld {
     // A town's shops: src/testing/fakeDb/townShops.ts and payment.ts.
     ...shops.rpcs,
     ...changers.rpcs,
-    buy_in_town_shop: buying,
+    buy_in_town_shop: buying.buy,
     // An inn there (#2269): src/testing/fakeDb/townInn.ts.
     ...inns.rpcs,
+    ...services.rpcs,
     // Dies (#1828, KM2 #1870): src/testing/fakeDb/characterDies.ts.
     character_dies: (args, tag) => death.dies(args, tag),
     // A player's suggestions (M8 part 2 of the Scene build): sent, passed on and put away; and the read.

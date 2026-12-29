@@ -58,6 +58,7 @@ import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
 import { changeCoins, setChangeFee, type CoinsToChange } from '../modules/requests/moneyChanger.ts';
 import { buyAtInn, takeRoom, type InnAsk } from '../modules/requests/townInn.ts';
+import { payForService } from '../modules/requests/townServices.ts';
 import { buyInShop, type Purchase } from '../modules/requests/townShopBuy.ts';
 import { addShopItem, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShopRef } from '../modules/requests/townShops.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
@@ -287,8 +288,8 @@ export interface CaseWorld {
   freshShopPurchase(buyer: 'wren' | 'ash'): Promise<Purchase>;
   /** A town like it with a money changer (#2266), and ten bits of Wren's or Ash's to change into a heron. */
   freshCoinChange(of: 'wren' | 'ash'): Promise<{ town: TownShopRef; change: CoinsToChange }>;
-  /** A town like it after the expedition, where both stand in an inn (#2269), and a room or its stew, which cost nothing. */
-  freshAtInn(buyer: 'wren' | 'ash', row: 'bunk' | 'stew'): Promise<InnAsk>;
+  /** A town like it after the expedition, where both stand in an inn (#2269), and a room, its stew, or the town's teller (#2264), which cost nothing. */
+  freshAtInn(buyer: 'wren' | 'ash', row: 'bunk' | 'stew' | 'teller'): Promise<InnAsk>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -1976,6 +1977,11 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't buy a meal at an inn for another player's character", 'playerA', buyAtInn, async (w) => ({ ...(await w.freshAtInn('ash', 'stew')), count: 1 }), false),
   rule("an outsider can't buy a meal at an inn for a character", 'outsider', buyAtInn, async (w) => ({ ...(await w.freshAtInn('wren', 'stew')), count: 1 }), false),
   quiet(rule("the GM can buy a meal at an inn for a player's character", 'gm', buyAtInn, async (w) => ({ ...(await w.freshAtInn('ash', 'stew')), count: 1 }), true)),
+  // A service of the town (#2264): as a meal, and it costs nothing here either.
+  quiet(rule('a player can pay for a service for their own character', 'playerA', payForService, async (w) => ({ ...(await w.freshAtInn('wren', 'teller')), count: 1 }), true)),
+  rule("a player can't pay for a service for another player's character", 'playerA', payForService, async (w) => ({ ...(await w.freshAtInn('ash', 'teller')), count: 1 }), false),
+  rule("an outsider can't pay for a service for a character", 'outsider', payForService, async (w) => ({ ...(await w.freshAtInn('wren', 'teller')), count: 1 }), false),
+  quiet(rule("the GM can pay for a service for a player's character", 'gm', payForService, async (w) => ({ ...(await w.freshAtInn('ash', 'teller')), count: 1 }), true)),
   // A town's shop (#2257): its stock, its prices, a make's eye, what it buys and an item more are the GM's to set.
   ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => {
     const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };

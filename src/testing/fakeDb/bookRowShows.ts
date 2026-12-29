@@ -10,7 +10,8 @@
 // mirrors: public.show_place_row from 20270102000170_town_2244_eyes.sql
 // mirrors: public.scene_place_rows from 20270102000170_town_2244_eyes.sql
 // mirrors: private.place_in_town from 20270102000170_town_2244_eyes.sql
-// mirrors: private.special_line from 20270102000170_town_2244_eyes.sql
+// mirrors: private.special_line from 20270102000540_town_2264_services.sql
+import { stockItemOf } from '../../modules/library/packShops.ts';
 import { readRuleText, type RuleBlock } from '../../modules/library/ruleText.ts';
 import { attachedPacks, creatureTitle, misshapen, personForPlayers, playersAlias, wordsForPlayers } from './personNames.ts';
 
@@ -223,7 +224,7 @@ export function placeInTown(tables: BookRowTables, place: Row): boolean {
   );
 }
 
-/** private.special_line: the words of a special line of a merchant at this place (`service:<shop>:<line>`), or null. */
+/** private.special_line: the words of a special line of a merchant at this place that names an item (`service:<shop>:<line>`), or null. */
 export function specialLine(tables: BookRowTables, place: Row, asked: string, plain: (words: string) => string): Row | null {
   const [, shopId = '', ...rest] = asked.split(':');
   const shop = tables.library_entries.find((e) => e.pack_id === place.pack_id && e.kind === 'shop' && e.pack_entry_id === shopId);
@@ -231,7 +232,7 @@ export function specialLine(tables: BookRowTables, place: Row, asked: string, pl
   const whole = { ...(shop.data as Row), ...((tables.library_entry_secrets.find((s) => s.id === shop.id)?.data as Row | undefined) ?? {}) };
   const at = locationNow(tables, place.pack_id, String(whole.locationId ?? '').trim());
   if (!at || at !== locationNow(tables, place.pack_id, place.pack_entry_id)) return null;
-  const line = list(whole.services).find((l): l is Row => isObject(l) && l.special === true && isWords(l.name) && ((isWords(l.id) && l.id.trim()) || l.name.trim().toLowerCase()) === rest.join(':'));
+  const line = list(whole.services).find((l): l is Row => isObject(l) && l.special === true && isWords(l.name) && stockItemOf(l) !== null && ((isWords(l.id) && l.id.trim()) || l.name.trim().toLowerCase()) === rest.join(':'));
   return line ? { blocks: [{ p: [line.name, line.note].filter(isWords).map((words) => plain(words).trim()).join('. ') }] } : null;
 }
 

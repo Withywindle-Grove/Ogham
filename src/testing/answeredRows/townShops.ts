@@ -2,6 +2,7 @@
 // (hard rule 2).
 import { changeCoins, setChangeFee, type CoinsToChange } from '../../modules/requests/moneyChanger.ts';
 import { buyAtInn, takeRoom, type InnAsk } from '../../modules/requests/townInn.ts';
+import { payForService, type ServicePayment } from '../../modules/requests/townServices.ts';
 import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
 import { addShopItem, commonShop, setShopBuying, setShopPrice, setShopStock, showShopMake, merchantShop, type TownShopRef } from '../../modules/requests/townShops.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
@@ -54,6 +55,12 @@ function atInn(w: RowWorld, row: 'bunk' | 'stew'): InnAsk {
   t.purses.push({ id: 'purse-wren', campaign_id: campaignId, actor_id: w.wrenId, location_id: null, coins: { heron: 3 }, version: 1 });
   return { buyer: { id: w.wrenId, campaignId, ownerUserId: w.player.id }, key: 'place:rest', ref: `service:host:${row}`, price: { heron: 1 } };
 }
+/** The setting has a common service too, which Wren pays for from that inn (#2264). */
+function atTeller(w: RowWorld): ServicePayment {
+  const { buyer } = atInn(w, 'stew');
+  Object.assign(w.fake.tables.library_entries.find((e) => e.id === 'entry-rules')!.data as object, { settlement: { services: [{ id: 'teller', name: 'Bone teller', kind: 'identify', price: { heron: 1 } }] } });
+  return { buyer, key: 'service:teller', ref: 'service:teller', price: { heron: 1 }, count: 1 };
+}
 const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
 
 export const TOWN_SHOP_ROW_CASES: RowCase[] = [
@@ -71,4 +78,5 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('a player changes coins', changeCoins, 'player', coinsToChange, { table: 'purses' }),
   rowCase('a player takes a room at an inn', takeRoom, 'player', (w) => ({ ...atInn(w, 'bunk'), pay: 'byDay' as const }), { table: 'town_rooms' }),
   rowCase('a player buys a meal at an inn', buyAtInn, 'player', (w) => ({ ...atInn(w, 'stew'), count: 1 }), { table: 'purses' }),
+  rowCase('a player pays for a service in a town', payForService, 'player', atTeller, { table: 'purses' }),
 ];

@@ -5,7 +5,7 @@ import { expect } from 'vitest';
 import { addCoin, type Coins } from '../../modules/inventory/purse.ts';
 import { buyAtInn, takeRoom } from '../../modules/requests/townInn.ts';
 import { buyerOf, carrierOf, coinsOf, packOf } from './buying.ts';
-import { ask, ALL_WAYS, atTheInn, CELLAR_ROOM, eat, gmInn, innFor, innLines, refused, REST, roomsOf, take, taken, TAVERN, TOAD } from './inns.ts';
+import { ask, ALL_WAYS, atTheInn, CELLAR_ROOM, eat, gmInn, innFor, innLines, NO_ITEM_DISH, NO_ITEM_ROOM, refused, REST, roomsOf, take, taken, TAVERN, TOAD } from './inns.ts';
 import { go, leaveWithout } from './inTown.ts';
 import type { Scenario } from './scenario.ts';
 import { eye } from './stiltMarket.ts';
@@ -41,9 +41,9 @@ export const scenarios: Scenario[] = [
       // The GM reads as that player, and the whole.
       expect(await innFor(ctx, m, { who: 'gm', asPlayer: 'playerA' }), ctx.side).toEqual(inn);
       const whole = (await gmInn(ctx, m))!;
-      expect(whole.rooms.map((r) => [r.name, r.special, r.shown]), ctx.side).toEqual([['The attic', false, true], ['The loft', false, true], ['Eel cellar', true, false], ['Reed bed', false, true]]);
+      expect(whole.rooms.map((r) => [r.name, r.special, r.shown]), ctx.side).toEqual([['The attic', false, true], ['The loft', false, true], ['Eel cellar', true, false], ['Bat loft', true, false], ['Reed bed', false, true]]);
       expect(whole.food.map((r) => [r.name, r.face, r.thing, r.shown]), ctx.side).toEqual([
-        ['Eel stew', null, false, true], ['A hot bath', null, false, true], ['Well water', null, false, true], ['Black pie', null, false, false], ['A rope', null, true, true],
+        ['Eel stew', null, false, true], ['A hot bath', null, false, true], ['Well water', null, false, true], ['Black pie', null, false, false], ['Grave ale', null, false, false], ['A rope', null, true, true],
         ['Barley soup', null, false, true], ['Broth of far fens', 'Grey broth', false, true],
       ]);
       expect(await gmInn(ctx, m, REST, 'playerA'), ctx.side).toBeNull();
@@ -154,6 +154,10 @@ export const scenarios: Scenario[] = [
       await ctx.as('gm', addCoin, { to: carrierOf(ash), coins: { crown: 1 } });
       await taken(ctx, 'gm', { ...attic, buyer: buyerOf(ash), ref: CELLAR_ROOM, price: { heron: 1 } }, { pay: 'inAdvance', nights: 2 });
       expect([await coinsOf(ctx, ash), await roomsOf(ctx, ash)], ctx.side).toEqual([{ heron: 8 }, [['Eel cellar', 'inAdvance', 2, null]]]);
+      // Never one that names no item, the GM neither (#2264).
+      const asGm = { buyer: buyerOf(ash), price: { heron: 1 } };
+      expect(await take(ctx, 'gm', { ...attic, ...asGm, ref: NO_ITEM_ROOM }), ctx.side).toEqual(GONE);
+      expect(await eat(ctx, 'gm', { ...stew, ...asGm, ref: NO_ITEM_DISH }), ctx.side).toEqual(GONE);
       // The GM shuts the inn's eye: Wren's player still has its name from their own move, and pays on.
       await eye(ctx, m, REST, false);
       expect((await eat(ctx, 'playerA', stew)).bought, ctx.side).toBe(true);

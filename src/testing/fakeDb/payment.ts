@@ -6,7 +6,8 @@
 // mirrors: private.undo_payment from 20270102000510_town_2266_own_trades.sql
 // mirrors: private.undo_own_payment from 20270102000080_town_2258_pay_any_coins.sql
 // mirrors: private.undo_check_bought from 20270102000480_town_2259_buy.sql
-// mirrors: public.buy_in_town_shop from 20270102000480_town_2259_buy.sql
+// mirrors: public.buy_in_town_shop from 20270102000540_town_2264_services.sql
+// mirrors: private.land_bought from 20270102000540_town_2264_services.sql
 import type { TownShops } from './townShops.ts';
 import { isObject } from './inventory.ts';
 
@@ -19,9 +20,9 @@ const no = (message: string, code = 'P0001', details?: string): Result => ({ dat
 const CHANGED = "That's changed since. Undo the later change first.";
 
 /** private.payment_commands: the commands that pay. */
-export const PAYMENT_COMMANDS: readonly string[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy'];
+export const PAYMENT_COMMANDS: readonly string[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'service.pay'];
 /** Those marked `own_trade` (#2266): their lines, and those of their Undo, are the character's player's and the GM's. */
-const OWN_TRADES: readonly unknown[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy'];
+const OWN_TRADES: readonly unknown[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'service.pay'];
 export const isOwnTrade = (type: unknown): boolean => OWN_TRADES.includes(type);
 
 /** private.pay_price: the coins that a purse is left with, or the refusal. `worths`: private.campaign_coin_worths. */
@@ -134,7 +135,33 @@ export interface BuyParts<Tag> {
 }
 
 export function buyRpc<Tag>(tables: Tables, parts: BuyParts<Tag>) {
-  return (args: Row, tag: Tag): Result => parts.allOrNothing(() => buy(args, tag));
+  return { buy: (args: Row, tag: Tag): Result => parts.allOrNothing(() => buy(args, tag)), landBought };
+
+  /** private.land_bought: `count` of an item, or of the one that the GM wrote, comes into the pack. */
+  function landBought(campaign: unknown, actor: unknown, goods: { item?: unknown; written?: Row | null; conditionId?: unknown; count: number; container: unknown; equipped: unknown }, tag: Tag, reason: string): Result {
+    const { written = null, conditionId, count, container, equipped } = goods;
+    const worn = conditionId ? parts.conditionOn(campaign, String(conditionId)) : [];
+    const entry = written ? undefined : parts.itemOf(campaign, String(goods.item));
+    const data = (entry?.data ?? {}) as Row;
+    const units = count * (Number.isInteger(data.bundle) && Number(data.bundle) > 0 ? Number(data.bundle) : 1);
+    if (entry && worn.length === 0 && !equipped && !('modifiers' in parts.whole(entry))) {
+      const joined = parts.join({ campaign, actor, location: null, container, entry: entry.id, how_many: units, made_id: null }, tag);
+      if (joined) return { data: joined, error: null };
+    }
+    const own = (written ?? {}) as Row;
+    const figure = (value: unknown) => (Number.isInteger(value) && Number(value) >= 0 ? Number(value) : null);
+    const landed = parts.land(
+      {
+        campaign_id: campaign, actor_id: actor, library_entry_id: entry?.id ?? null, name: entry?.name ?? parts.plainText(String(own.name ?? '')), category: typeof own.category === 'string' ? own.category : '',
+        weight_coin: figure(own.weightCoin), slots: figure(own.slots), stack: Math.max(figure(own.stack) ?? 1, 1), item_data: isObject(own.details) ? own.details : {},
+        qty: units, container_line_id: container, equipped, how_got: 'found', conditions: worn,
+        charges_hidden: parts.chargesHidden(campaign, (entry ? data : own).category, entry ? data : own.details),
+      },
+      tag,
+      reason,
+    );
+    return 'refusal' in landed ? landed.refusal : { data: landed.id, error: null };
+  }
 
   function buy({ campaign, actor, entry_key, trade, make, ref, how_many, seen_price, container = null, equipped = false }: Row, tag: Tag): Result {
     const gm = parts.isGm(campaign);
@@ -177,26 +204,6 @@ export function buyRpc<Tag>(tables: Tables, parts: BuyParts<Tag>) {
     if ('refusal' in left) return left.refusal;
     if (Object.keys({ ...held, ...left.coins }).some((coin) => (held[coin] ?? 0) !== (left.coins[coin] ?? 0))) parts.writePurse(purse, left.coins, tag, reason);
 
-    const worn = goods.make !== '' && madeIn?.condition_id ? parts.conditionOn(campaign, String(madeIn.condition_id)) : [];
-    const entry = written ? undefined : parts.itemOf(campaign, String(goods.item));
-    const data = (entry?.data ?? {}) as Row;
-    const units = count * (Number.isInteger(data.bundle) && Number(data.bundle) > 0 ? Number(data.bundle) : 1);
-    if (entry && worn.length === 0 && !equipped && !('modifiers' in parts.whole(entry))) {
-      const joined = parts.join({ campaign, actor, location: null, container, entry: entry.id, how_many: units, made_id: null }, tag);
-      if (joined) return { data: joined, error: null };
-    }
-    const own = (written ?? {}) as Row;
-    const figure = (value: unknown) => (Number.isInteger(value) && Number(value) >= 0 ? Number(value) : null);
-    const landed = parts.land(
-      {
-        campaign_id: campaign, actor_id: actor, library_entry_id: entry?.id ?? null, name: entry?.name ?? parts.plainText(String(own.name ?? '')), category: typeof own.category === 'string' ? own.category : '',
-        weight_coin: figure(own.weightCoin), slots: figure(own.slots), stack: Math.max(figure(own.stack) ?? 1, 1), item_data: isObject(own.details) ? own.details : {},
-        qty: units, container_line_id: container, equipped, how_got: 'found', conditions: worn,
-        charges_hidden: parts.chargesHidden(campaign, (entry ? data : own).category, entry ? data : own.details),
-      },
-      tag,
-      reason,
-    );
-    return 'refusal' in landed ? landed.refusal : { data: landed.id, error: null };
+    return landBought(campaign, actor, { item: goods.item, written, conditionId: goods.make !== '' ? madeIn?.condition_id : null, count, container, equipped }, tag, reason);
   }
 }

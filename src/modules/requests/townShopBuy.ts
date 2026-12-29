@@ -21,14 +21,11 @@ export interface Buyer {
   ownerUserId: string | null;
 }
 
-export interface Purchase {
+/** What any purchase says: who buys, where, how many, the price of one as read, and where the thing lands. */
+interface PurchaseBase {
   buyer: Buyer;
-  /** The shop's key in the town's names (`TownName.key`). */
+  /** The key of the shop, or of the place, in the town's names (`TownName.key`). */
   key: string;
-  /** The row, as the buyer reads it (OpenShopTrade.id, OpenShopRow.make and ref). */
-  trade: string;
-  make: string;
-  ref: string;
   /** 1 to 99. */
   count: number;
   /** The price of one, as the buyer read it. A row with no price has Ask in place of Buy. */
@@ -36,6 +33,18 @@ export interface Purchase {
   /** Where it lands, as Add item puts it: in a container, or ready to use. */
   containerLineId?: string | null;
   equipped?: boolean;
+}
+
+/** A purchase from a shop's lists. */
+export interface Purchase extends PurchaseBase {
+  /** The row, as the buyer reads it (OpenShopTrade.id, OpenShopRow.make and ref). */
+  trade: string;
+  make: string;
+  ref: string;
+}
+/** A purchase of a line of a merchant's services that sells a thing (#2264): `service` is the line's ref (ServiceRow.ref). */
+export interface ServicePurchase extends PurchaseBase {
+  service: string;
 }
 
 export type PurchaseOutcome = { bought: true; lineId: string } | NotBought;
@@ -71,14 +80,25 @@ export const inBrackets = (sum: Coins, names: LogNames): string => {
   return said.length > 0 ? ` (${said.join(', ')})` : '';
 };
 
-/** What was bought, as the purchase wrote it on its lines (a price of 0 on a joined stack leaves none). */
-const kept = (events: readonly LogEvent[]): { who: unknown; count: number; name: string; sum: Coins } | null => {
+/** What a trade wrote of itself on its lines. */
+export interface Said {
+  who: unknown;
+  count: number;
+  name: string;
+  sum: Coins;
+}
+const saidIn = (events: readonly LogEvent[], keys: readonly string[]): Said | null => {
   for (const { reason } of events) {
-    const { bought } = sentIn(reason);
-    if (isRecord(bought) && typeof bought.name === 'string') return { who: bought.who, count: Number(bought.count), name: bought.name, sum: isRecord(bought.sum) ? (bought.sum as Coins) : {} };
+    const told = sentIn(reason);
+    for (const key of keys) {
+      const said = told[key];
+      if (isRecord(said) && typeof said.name === 'string') return { who: said.who, count: Number(said.count), name: said.name, sum: isRecord(said.sum) ? (said.sum as Coins) : {} };
+    }
   }
   return null;
 };
+/** What was paid for, as private.pay_service wrote it (a price of 0 leaves no line). */
+export const paidIn = (events: readonly LogEvent[]): Said | null => saidIn(events, ['paid']);
 /** The count that a purchase, or its Undo, moved on its line, and the line's item. */
 const moved = (events: readonly LogEvent[]) => {
   const line = events.find((e) => e.targetTable === 'inventory_lines');
@@ -87,7 +107,8 @@ const moved = (events: readonly LogEvent[]) => {
 
 /** "You bought Tarred twine ×2 for Wren (12 herons)." */
 export const buySentence: LogSentence = ({ events }, { by, names, named, item, counted }) => {
-  const said = kept(events);
+  // A shop's own purchase writes `bought`, a line of a merchant's services `paid`.
+  const said = saidIn(events, ['bought', 'paid']);
   const { line, row, count } = moved(events);
   const place = typeof line?.targetId === 'string' ? names.itemPlaces?.get(line.targetId) : undefined;
   const who = named(names.characters, said?.who ?? row.actor_id ?? place?.actor_id, 'a character');
@@ -109,14 +130,14 @@ export const buyInShop = defineCommand({
   // Its Undo gives the coins back and takes the thing out, in one step, while the thing is as it came.
   undo: ['making'],
   log: 'simple',
-  target: ({ buyer }: Purchase) => buyer,
+  target: ({ buyer }: Purchase | ServicePurchase) => buyer,
   allowed: (user: CurrentUser, buyer: Buyer) => isGm(user, buyer.campaignId) || (isMember(user, buyer.campaignId) && buyer.ownerUserId === user.id),
   wrote: (_input, done: PurchaseOutcome) => (done.bought ? { table: 'inventory_lines' as const, id: done.lineId } : null),
-  run: async (db, _user, { buyer, key, trade, make, ref, count, price, containerLineId, equipped }): Promise<CommandResult<PurchaseOutcome>> => {
-    const { data, error } = await db.rpc('buy_in_town_shop', {
-      campaign: buyer.campaignId, actor: buyer.id, entry_key: key, trade, make, ref, how_many: count, seen_price: price,
-      ...(containerLineId ? { container: containerLineId } : {}), ...(equipped ? { equipped } : {}),
-    });
+  run: async (db, _user, asked): Promise<CommandResult<PurchaseOutcome>> => {
+    const { buyer, key, count, price, containerLineId, equipped } = asked;
+    const all = { campaign: buyer.campaignId, actor: buyer.id, entry_key: key, how_many: count, seen_price: price, ...(containerLineId ? { container: containerLineId } : {}), ...(equipped ? { equipped } : {}) };
+    const { data, error } =
+      'service' in asked ? await db.rpc('buy_service_thing', { ...all, ref: asked.service }) : await db.rpc('buy_in_town_shop', { ...all, trade: asked.trade, make: asked.make, ref: asked.ref });
     if (!error) return ok({ bought: true, lineId: data });
     const why = notBought(error);
     return why ? ok(why) : fromError(error);

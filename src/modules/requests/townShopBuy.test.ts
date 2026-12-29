@@ -26,6 +26,19 @@ describe('the answer to a purchase', () => {
   it('is an error for anything else', async () => {
     expect((await answered({ code: 'P0001', message: "That isn't for sale here." })).ok).toBe(false);
   });
+  // Purpose: a purchase from a shop's lists and one of a merchant's service line (#2264) each ask their own function.
+  it('asks the function of the line that is bought', async () => {
+    const sent: unknown[] = [];
+    const db = { rpc: async (name: string, args: unknown) => (sent.push([name, args]), { data: 'line-1', error: null }) } as unknown as Db;
+    const { buyer, key, count, price } = asked;
+    await buyInShop.run(db, user, { ...asked, equipped: true });
+    await buyInShop.run(db, user, { buyer, key, count, price, service: 'service:scribe:ink', containerLineId: 'sack' });
+    const all = { campaign: 'c', actor: 'wren', entry_key: 'service:general', how_many: 2, seen_price: { heron: 2 } };
+    expect(sent).toEqual([
+      ['buy_in_town_shop', { ...all, trade: 'goods', make: '', ref: 'twine', equipped: true }],
+      ['buy_service_thing', { ...all, ref: 'service:scribe:ink', container: 'sack' }],
+    ]);
+  });
 });
 
 describe('the log of a purchase', () => {
@@ -44,6 +57,11 @@ describe('the log of a purchase', () => {
   it('says the thing, the count, the buyer and the sum', () => {
     expect(line('shop.buy', null, { name: 'Reed torch', qty: 12, actor_id: 'wren' }, { reason: reason({ heron: 2, bit: 4 }, 2) })).toBe('You bought Reed torches (6) ×2 for Wren (4 bit, 2 heron).');
     expect(line('shop.buy', { qty: 6 }, { qty: 12 }, { reason: reason({ heron: 0 }) })).toBe('You bought Reed torches (6) for Wren.');
+  });
+  // Purpose: a thing that a merchant's service line sold (#2264) says the line's own name, from the payment's record.
+  it('says a thing from a service line', () => {
+    const paid = JSON.stringify({ paid: { who: 'wren', count: 2, name: 'A pot of ink', sum: { heron: 2 } } });
+    expect(line('shop.buy', null, { name: 'Oak ink', qty: 2, actor_id: 'wren' }, { reason: paid })).toBe('You bought A pot of ink ×2 for Wren (2 heron).');
   });
   // Purpose: a line whose record can't be read still says what its row says.
   it('says what the row says without that record', () => {

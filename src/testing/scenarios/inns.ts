@@ -20,10 +20,12 @@ export const TAVERN = inn('mud-jug', 'The Mud Jug');
 export const TOAD = inn('toad-house', 'The Toad House');
 /** Words, ids and the price of the inn that nobody was told of. */
 export const TOAD_WORDS = ['Toad', 'toad-house', 'Croak', '737'];
-/** The special lines of the Heron Rest. */
+/** The special lines of the Heron Rest. The last two name no item, so nobody opens them or pays for them (#2264). */
 export const CELLAR_ROOM = serviceRowId('rest-host', 'eel-cellar');
-const SPECIALS = ['Eel cellar', 'eel-cellar', 'Black pie', 'black-pie'];
-export const SPECIAL_WORDS = SPECIALS;
+export const NO_ITEM_ROOM = serviceRowId('rest-host', 'bat-loft');
+export const NO_ITEM_DISH = serviceRowId('rest-host', 'grave-ale');
+export const NO_ITEM_WORDS = ['Bat loft', 'bat-loft', 'Grave ale', 'grave-ale'];
+export const SPECIAL_WORDS = ['Eel cellar', 'eel-cellar', 'Black pie', 'black-pie', ...NO_ITEM_WORDS];
 
 const place = (id: string, name: string, extra: Row): Row => ({ id, name, type: 'location', parentId: 'market', ...extra });
 const PLACES: Row[] = [
@@ -35,6 +37,7 @@ const PLACES: Row[] = [
 const ITEMS: Row[] = [
   { id: 'reed-bed', name: 'Reed bed', category: 'lodging', value: { heron: 1 }, per: 'night', establishment: 'common', innList: 'lodging', sleeps: 1 },
   { id: 'silk-bed', name: 'Silk bed', category: 'lodging', value: { crown: 9 }, establishment: 'fancy', innList: 'lodging' },
+  { id: 'dark-pie', name: 'Dark pie', category: 'food', value: { heron: 9 }, establishment: 'fancy', innList: 'food' },
   { id: 'soup', name: 'Barley soup', category: 'food', value: { bit: 4 }, establishment: 'common', innList: 'food' },
   { id: 'odd-broth', name: 'Broth of far fens', category: 'food', value: { heron: 7 }, establishment: 'common', innList: 'food', startsUnidentified: true, appearsAs: 'Grey broth' },
   { id: 'rope', name: 'Tarred rope', category: 'gear', value: { heron: 2 } },
@@ -47,11 +50,13 @@ const SHOPS: Row[] = [
     services: [
       { id: 'attic', name: 'The attic', price: { heron: 3 }, per: 'night', innList: 'lodging', sleeps: 2, note: 'Under the thatch.' },
       { id: 'loft', name: 'The loft', price: 'Ask Fenna', innList: 'lodging' },
-      { id: 'eel-cellar', name: 'Eel cellar', price: { heron: 1 }, innList: 'lodging', special: true },
+      { id: 'eel-cellar', name: 'Eel cellar', itemId: 'silk-bed', price: { heron: 1 }, innList: 'lodging', special: true },
+      { id: 'bat-loft', name: 'Bat loft', price: { heron: 1 }, innList: 'lodging', special: true },
       { id: 'stew', name: 'Eel stew', price: { heron: 2 } },
       { id: 'bath', name: 'A hot bath', price: { bit: 5 } },
       { id: 'water', name: 'Well water', price: { heron: 0 } },
-      { id: 'black-pie', name: 'Black pie', price: { heron: 1 }, special: true },
+      { id: 'black-pie', name: 'Black pie', itemId: 'dark-pie', price: { heron: 1 }, special: true },
+      { id: 'grave-ale', name: 'Grave ale', price: { heron: 1 }, special: true },
       { id: 'rope', name: 'A rope', itemId: 'rope' },
       { id: 'mend', name: 'Mend a net', price: { heron: 1 }, onItem: true },
     ],

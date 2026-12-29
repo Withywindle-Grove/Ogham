@@ -3,19 +3,20 @@
 // townInnHidden.scenario.ts and townInnUndo.scenario.ts (src/testing/scenarios/). The copies, checked by the function-lineage check:
 // mirrors: private.lodging_pay from 20270102000520_town_2269_rooms.sql
 // mirrors: private.town_inn from 20270102000520_town_2269_rooms.sql
-// mirrors: private.inn_row_open from 20270102000520_town_2269_rooms.sql
+// mirrors: private.inn_row_open from 20270102000540_town_2264_services.sql
 // mirrors: public.town_inn_for_players from 20270102000520_town_2269_rooms.sql
 // mirrors: public.town_inn_for_gm from 20270102000520_town_2269_rooms.sql
 // mirrors: private.pay_service from 20270102000520_town_2269_rooms.sql
 // mirrors: private.inn_guest from 20270102000520_town_2269_rooms.sql
-// mirrors: private.inn_row_for from 20270102000520_town_2269_rooms.sql
+// mirrors: private.inn_row_for from 20270102000540_town_2264_services.sql
+// mirrors: private.line_may_open from 20270102000540_town_2264_services.sql
 // mirrors: public.take_town_room from 20270102000520_town_2269_rooms.sql
 // mirrors: public.buy_at_town_inn from 20270102000520_town_2269_rooms.sql
 import { readBetweenAdventures } from '../../modules/expedition/betweenAdventures.ts';
 import { serviceRowId } from '../../modules/expedition/bookRowShows.ts';
 import { innRowOf, offersOf, qualityOf } from '../../modules/expedition/townFields.ts';
 import { plainTrimmed as text } from '../../modules/library/linkMarks.ts';
-import { readTownPrice, shopServices } from '../../modules/library/packShops.ts';
+import { readTownPrice, shopServices, type ShopService } from '../../modules/library/packShops.ts';
 import { isObject } from './inventory.ts';
 import { townPrice, type TownShops } from './townShops.ts';
 import { settlementReadable } from './townWhere.ts';
@@ -27,6 +28,9 @@ type Result = { data: unknown; error: { message: string; code?: string; details?
 
 const no = (message: string, code = 'P0001', details?: string): Result => ({ data: null, error: { message, code, ...(details ? { details } : {}) } });
 const isLive = (room: Row) => (room.ended_by ?? null) === null && room.undone !== true;
+
+/** private.line_may_open: any row but a hidden one that names no item of the campaign. */
+export const lineMayOpen = (row: Row): boolean => row.special === false || row.item !== null;
 
 /** The access rule: the GM, and each player their own characters. */
 export const roomReadable = settlementReadable;
@@ -68,46 +72,60 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
     return given.length > 0 ? given : ['byDay'];
   };
 
-  /** private.town_inn. */
-  const innAt = (town: Row, key: string): { rooms: Row[]; food: Row[] } | null => {
-    const campaign = town.campaign_id;
-    if (!town.pack_id || !key.startsWith('place:') || !tables.campaign_packs!.some((cp) => cp.campaign_id === campaign && cp.pack_id === town.pack_id)) return null;
+  /** A place of this town as the pack has it now, for a key of the town's names; undefined for any other. */
+  const placeAt = (town: Row, key: string): Row | undefined => {
+    if (!town.pack_id || !key.startsWith('place:') || !tables.campaign_packs!.some((cp) => cp.campaign_id === town.campaign_id && cp.pack_id === town.pack_id)) return undefined;
     const here = parts.entryNow(town.pack_id, key.slice('place:'.length));
     const at = parts.entryNow(town.pack_id, town.pack_entry_id);
-    if (!here || !at || !parts.chain(here.pack_id, here.pack_entry_id).slice(1).includes(at)) return null;
-    const whole = parts.whole(here);
-    if (!offersOf(whole).includes('lodging')) return null;
-    const quality = qualityOf(whole);
-    const worths = parts.shops.worthsOf(campaign);
-    const keys = new Set(worths.keys());
-    const beds = (value: unknown) => (Number.isInteger(value) && Number(value) > 0 ? Number(value) : null);
+    return here && at && parts.chain(here.pack_id, here.pack_entry_id).slice(1).includes(at) ? here : undefined;
+  };
+  /** The lines of the merchants at a place, each with its row and whether it is open; of two with one id, the first. */
+  const merchantLines = (campaign: unknown, here: Row): { line: ShopService; ref: string; shown: boolean }[] => {
+    const keys = new Set(parts.shops.worthsOf(campaign).keys());
     const eyeOpen = (ref: string) =>
       tables.place_row_shows!.some((s) => {
         const place = tables.places!.find((p) => p.id === s.place_id);
         return s.campaign_id === campaign && Number(s.group_number) === 0 && s.row_id === ref && s.shown === true && !s.undone && !s.replaced &&
           !!place && !place.undone && place.pack_id === here.pack_id && parts.entryNow(place.pack_id, place.pack_entry_id) === here;
       });
-
-    const lines = tables.library_entries!
+    return tables.library_entries!
       .filter((e) => e.pack_id === here.pack_id && e.kind === 'shop' && !e.removed && parts.entryNow(e.pack_id, text(parts.whole(e).locationId)) === here)
       .sort((a, b) => (String(a.pack_entry_id) < String(b.pack_entry_id) ? -1 : 1))
-      .flatMap((shop) => {
-        const all = shopServices(parts.whole(shop), keys);
-        return all.filter((line, i) => !line.onItem && all.findIndex((other) => other.id === line.id) === i).map((line) => {
-          const item = line.item ? parts.shops.itemIn(campaign, line.item.id) : undefined;
-          const listed = item ? innRowOf(item.whole) : null;
-          const ref = serviceRowId(String(shop.pack_entry_id), line.id);
-          return {
-            list: line.innList ?? listed?.list ?? 'food',
-            told: {
-              ref, item: item?.id ?? null, name: line.name, note: line.note, per: line.per || text(item?.whole.per),
-              price: townPrice(line.price ?? readTownPrice(item?.price, keys), null, 100, worths),
-              sleeps: line.sleeps ?? beds(item?.whole.sleeps), quality: listed?.quality ?? quality?.lodging ?? null,
-              special: line.special, shown: !line.special || eyeOpen(ref), face: item?.face ?? null, thing: !!item && !listed && line.innList === null,
-            },
-          };
-        });
-      });
+      .flatMap((shop) =>
+        shopServices(parts.whole(shop), keys)
+          .filter((line, i, all) => all.findIndex((other) => other.id === line.id) === i)
+          .map((line) => {
+            const ref = serviceRowId(String(shop.pack_entry_id), line.id);
+            return { line, ref, shown: !line.special || eyeOpen(ref) };
+          }),
+      );
+  };
+
+  /** private.town_inn. */
+  const innAt = (town: Row, key: string): { rooms: Row[]; food: Row[] } | null => {
+    const campaign = town.campaign_id;
+    const here = placeAt(town, key);
+    if (!here) return null;
+    const whole = parts.whole(here);
+    if (!offersOf(whole).includes('lodging')) return null;
+    const quality = qualityOf(whole);
+    const worths = parts.shops.worthsOf(campaign);
+    const keys = new Set(worths.keys());
+    const beds = (value: unknown) => (Number.isInteger(value) && Number(value) > 0 ? Number(value) : null);
+    const lines = merchantLines(campaign, here).flatMap(({ line, ref, shown }) => {
+      if (line.onItem) return [];
+      const item = line.item ? parts.shops.itemIn(campaign, line.item.id) : undefined;
+      const listed = item ? innRowOf(item.whole) : null;
+      return [{
+        list: line.innList ?? listed?.list ?? 'food',
+        told: {
+          ref, item: item?.id ?? null, name: line.name, note: line.note, per: line.per || text(item?.whole.per),
+          price: townPrice(line.price ?? readTownPrice(item?.price, keys), null, 100, worths),
+          sleeps: line.sleeps ?? beds(item?.whole.sleeps), quality: listed?.quality ?? quality?.lodging ?? null,
+          special: line.special, shown, face: item?.face ?? null, thing: !!item && !listed && line.innList === null,
+        },
+      }];
+    });
     const items = [...new Set(tables.library_entries!.filter((e) => e.kind === 'item' && !e.removed).map((e) => String(e.pack_entry_id)))]
       .flatMap((id) => parts.shops.itemIn(campaign, id) ?? [])
       .flatMap((item) => {
@@ -127,7 +145,7 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
   };
 
   /** private.inn_row_open. */
-  const isOpen = (row: Row) => row.shown === true && row.thing === false && (row.face === null || String(row.ref).startsWith('service:'));
+  const isOpen = (row: Row) => row.shown === true && row.thing === false && lineMayOpen(row) && (row.face === null || String(row.ref).startsWith('service:'));
   const taken = (room: Row): Row => ({ ref: room.room, name: room.name, pay: room.pay, price: room.price, nights_ahead: room.nights_ahead, nights_slept: room.nights_slept });
   const guestOf = (campaign: unknown, actor: unknown): Row | undefined =>
     parts.isMember(campaign)
@@ -143,7 +161,7 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
     const gm = parts.isGm(campaign);
     const where = parts.whereOf(campaign, guest.id);
     const open = where && (gm || parts.namesTo(where.town, parts.me()).some((n) => n.entry_key === key && n.listed));
-    const row = open ? innAt(where.town, String(key))?.[part].find((r) => r.ref === ref && r.thing === false && (gm || isOpen(r))) : undefined;
+    const row = open ? innAt(where.town, String(key))?.[part].find((r) => r.ref === ref && r.thing === false && lineMayOpen(r) && (gm || isOpen(r))) : undefined;
     if (!where || !row) return { refusal: no("That isn't here now. You paid nothing.", 'GR427') };
     return where.spot === key ? { town: where.town, row } : { refusal: no(`${String(guest.name)} isn't at that inn.`) };
   };
@@ -226,5 +244,5 @@ export function townInn<Tag>(tables: Tables, parts: InnParts<Tag>) {
     take_town_room: (args, tag) => parts.allOrNothing(() => take(args, tag)),
     buy_at_town_inn: (args, tag) => parts.allOrNothing(() => buy(args, tag)),
   };
-  return { rpcs };
+  return { rpcs, placeAt, merchantLines, innAt, guestOf, payFor };
 }
