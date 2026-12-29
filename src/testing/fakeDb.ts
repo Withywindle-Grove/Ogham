@@ -1639,8 +1639,8 @@ export function createFakeDb(): FakeWorld {
   // Companies run by the players (ruled 2026-10-24), like the database's functions: who may, one company each.
   const companiesOnIn = (campaignId: unknown) => (tables.campaigns.find((c) => c.id === campaignId)?.settings as { companies?: unknown } | undefined)?.companies !== false;
   const mayActFor = (actor: Row | undefined) =>
-    !!actor && actor.status !== 'archived' && (isGmOf(actor.campaign_id) || (actor.owner_user_id === me() && actor.approval === 'approved'));
-  const memberOf = (companyId: unknown) => tables.actors.some((a) => a.company_id === companyId && a.owner_user_id === me() && a.status !== 'archived');
+    !!actor && actor.status !== 'archived' && (isGmOf(actor.campaign_id) || (actor.owner_user_id === me() && actor.approval === 'approved' && isMemberOf(actor.campaign_id)));
+  const memberOf = (companyId: unknown) => tables.actors.some((a) => a.company_id === companyId && a.owner_user_id === me() && a.status !== 'archived' && isMemberOf(a.campaign_id));
   const refused = (message: string): Result => ({ data: null, error: { message, code: '42501' } });
   const joinCompany = (actor: Row, companyId: string) => {
     actor.company_id = companyId;
@@ -1709,7 +1709,7 @@ export function createFakeDb(): FakeWorld {
     cancel_invitation: ({ invitation }) => {
       const inv = tables.company_invitations.find((i) => i.id === invitation);
       if (!inv || inv.status !== 'open') return { data: null, error: { message: "That isn't waiting any more." } };
-      if (!(isGmOf(inv.campaign_id) || inv.created_by === me())) return refused('Only whoever sent it can take it back.');
+      if (!(isGmOf(inv.campaign_id) || (inv.created_by === me() && isMemberOf(inv.campaign_id)))) return refused('Only whoever sent it can take it back.');
       inv.status = 'cancelled';
       return { data: null, error: null };
     },
@@ -5080,7 +5080,7 @@ export function createFakeDb(): FakeWorld {
       const undone = (id: unknown) =>
         tables.events.some((r) => r.reverts_event_id === id && !tables.events.some((rr) => rr.reverts_event_id === r.id));
       const rows = sentBackWords
-        .filter((w) => w.campaign_id === args.campaign && (isGmOf(w.campaign_id) || (w.owner_user_id !== null && w.owner_user_id === me())) && !undone(w.event_id))
+        .filter((w) => w.campaign_id === args.campaign && (isGmOf(w.campaign_id) || (w.owner_user_id !== null && w.owner_user_id === me() && isMemberOf(w.campaign_id))) && !undone(w.event_id))
         .map((w) => ({ event_id: w.event_id, word: w.word }));
       return { data: rows, error: null };
     },
@@ -9352,7 +9352,7 @@ class Query implements PromiseLike<Result> {
   /** Like private.may_read_alignment: the owner, the GM (not another's draft), or any member when the setting says all. */
   private mayReadAlignment(row: Row): boolean {
     const actor = this.tables.actors.find((a) => a.id === row.actor_id);
-    if (row.owner_user_id !== null && row.owner_user_id === this.me()) return true;
+    if (row.owner_user_id !== null && row.owner_user_id === this.me() && this.isMember(row.campaign_id)) return true;
     if (this.isGm(row.campaign_id)) return !actor || actor.approval !== 'draft' || actor.owner_user_id === this.me();
     return this.isMember(row.campaign_id) && this.alignmentVisibleToAll(row.campaign_id) && actor?.approval === 'approved';
   }

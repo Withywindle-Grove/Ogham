@@ -1517,10 +1517,14 @@ describe('the hidden-values canary (#1496)', () => {
         const { data, error } = await person.db.from(table).select(columns.map((c) => `"${c}"`).join(',')).limit(1000);
         return [table, error ? [] : (data as unknown as Record<string, unknown>[])] as const;
       }), 8)).filter(([, rows]) => rows.length > 0));
-    /** What each read function answers, asked by both of the same things: Player A's character, Player A. */
-    const answers = async (person: Person) =>
+    /** What each read function answers, asked by both of the same things: one character (Wren, else the one named), Player A. */
+    const answers = async (person: Person, character = world.wrenId) =>
       new Map(await inTurn(reads.filter(sweepable).map((read) => async () => {
-        const args = Object.fromEntries(read.args.slice(0, read.required).map((a) => [a.name!, READ_ARGS[a.name!]!(world.playerA)]));
+        const asked = (name: string) => {
+          const value = READ_ARGS[name]!(world.playerA);
+          return value === world.wrenId ? character : value;
+        };
+        const args = Object.fromEntries(read.args.slice(0, read.required).map((a) => [a.name!, asked(a.name!)]));
         const said: string[] = [];
         for (const more of ASKED_AGAIN[read.name]?.() ?? ('grid' in args ? levels() : [{}])) {
           const { data, error } = await person.db.rpc(read.name, { ...args, ...more });
@@ -1529,6 +1533,14 @@ describe('the hidden-values canary (#1496)', () => {
         return [read.name, said.join('\n')] as const;
       }), 8));
 
+    // Two things in the player's own name, which a rule that asks only who owns a row would still give them: the GM's
+    // word on a thing sent back, and a character that waits, which the GM approves after the removal.
+    const put = async (table: string, row: Record<string, unknown>) => (must(await world.admin.from(table).insert({ campaign_id: campaign, ...row }).select('id').single()) as { id: string }).id;
+    const whistle = await put('inventory_lines', { actor_id: world.wrenId, name: 'Bone whistle', category: 'gear', stack: 1, qty: 1, how_got: 'found' });
+    const declined = await (taggedDb(asDb(world.gm), { type: 'inventory.decline', level: 'simple' }) as unknown as Person['db']).rpc('decline_item', { line: whistle, word: 'Too loud for the marsh.' });
+    expect(declined.error).toBeNull();
+    const waiting = await put('actors', { kind: 'pc', name: 'Teasel', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'pending' });
+
     // An outsider is the measure: what anyone signed in may read, and no more.
     const outside = { rows: await rowsRead(world.outsider), said: await answers(world.outsider) };
     const before = { rows: await rowsRead(world.playerA), said: await answers(world.playerA) };
@@ -1536,7 +1548,7 @@ describe('the hidden-values canary (#1496)', () => {
     // Before, the player reads: else the reads after it would prove nothing.
     expect([...before.rows.keys()].filter((table) => !outside.rows.has(table)).length).toBeGreaterThan(30);
     expect(more(before.said).length).toBeGreaterThan(20);
-    expect(more(before.said)).toEqual(expect.arrayContaining(PLAYERS_SCENE_READS));
+    expect(more(before.said)).toEqual(expect.arrayContaining([...PLAYERS_SCENE_READS, 'sent_back_words']));
 
     /** The campaign's files that the player can open, in every bucket (the rules of the files are not a table's). */
     const files = query<{ bucket_id: string; name: string }>(`select bucket_id, name from storage.objects where split_part(name, '/', 1) = '${campaign}'`);
@@ -1545,9 +1557,13 @@ describe('the hidden-values canary (#1496)', () => {
 
     const removed = await as(world.gm, removePlayer, { campaignId: campaign, userId: world.playerA.id, closeLinks: true }, crypto.randomUUID());
     expect(removed).toMatchObject({ ok: true });
+    must(await world.gm.db.from('actors').update({ approval: 'approved' }).eq('id', waiting).select('id').single());
+    expect(must(await world.admin.from('actors').select('owner_user_id, approval').eq('id', waiting).single())).toEqual({ owner_user_id: world.playerA.id, approval: 'approved' });
 
     const after = { rows: await rowsRead(world.playerA), said: await answers(world.playerA) };
     expect(more(after.said)).toEqual([]);
+    const [outsiders, theirs] = [await answers(world.outsider, waiting), await answers(world.playerA, waiting)];
+    expect([...theirs].filter(([name, text]) => text !== outsiders.get(name)).map(([name]) => name)).toEqual([]);
     expect(await opens()).toEqual([]);
     // The lists of the app itself, the person's own profile and their own tick (three numbers; Francis, 6 Dec 2026).
     const own: Record<string, (row: Record<string, unknown>) => boolean> = {
@@ -1569,6 +1585,11 @@ describe('the hidden-values canary (#1496)', () => {
       await world.playerA.db.from(table).update({ campaign_id: campaign }).eq('campaign_id', campaign);
       await world.playerA.db.from(table).delete().eq('campaign_id', campaign);
       await world.playerA.db.from(table).insert({ campaign_id: campaign });
+      // A whole row, as the ones there: with a new id, and on the character still in their name.
+      const [like] = query<{ row: Record<string, unknown> | string }>(`select to_jsonb(x) as row from public."${table}" x where campaign_id = '${campaign}' limit 1`);
+      if (!like) return;
+      const row = typeof like.row === 'string' ? (JSON.parse(like.row) as Record<string, unknown>) : like.row;
+      await world.playerA.db.from(table).insert({ ...row, ...('id' in row ? { id: crypto.randomUUID() } : {}), ...('actor_id' in row ? { actor_id: waiting } : {}) });
     }), 8);
     const calls = query<{ name: string; args: { name: string; type: string }[] | string }>(
       `select p.proname as name, (select coalesce(json_agg(json_build_object('name', p.proargnames[i], 'type', format_type(p.proargtypes[i - 1], null)) order by i), '[]'::json)
@@ -1577,12 +1598,15 @@ describe('the hidden-values canary (#1496)', () => {
          and p.proname not in ('create_campaign', 'import_pack', 'redeem_invite', 'peek_invite') order by 1`,
     ).map((c) => ({ name: c.name, args: (typeof c.args === 'string' ? JSON.parse(c.args) : c.args) as { name: string; type: string }[] }));
     expect(calls.length).toBeGreaterThan(150);
-    const filled = ({ name, type }: { name: string; type: string }): unknown => {
-      if (name in READ_ARGS) return READ_ARGS[name]!(world.playerA);
-      const one = type.startsWith('uuid') ? world.wrenId : /^(integer|bigint|smallint|numeric)/.test(type) ? 1 : type.startsWith('boolean') ? true : type.startsWith('json') ? {} : type.startsWith('text') ? 'describe' : null;
+    const filled = ({ name, type }: { name: string; type: string }, character: string): unknown => {
+      const known = name in READ_ARGS ? READ_ARGS[name]!(world.playerA) : undefined;
+      if (known !== undefined) return known === world.wrenId ? character : known;
+      const one = type.startsWith('uuid') ? character : /^(integer|bigint|smallint|numeric)/.test(type) ? 1 : type.startsWith('boolean') ? true : type.startsWith('json') ? {} : type.startsWith('text') ? 'describe' : null;
       return type.endsWith('[]') ? [one] : one;
     };
-    await inTurn(calls.map(({ name, args }) => async () => void (await (taggedDb(asDb(world.playerA), { type: name, level: 'simple' }) as unknown as Person['db']).rpc(name,Object.fromEntries(args.map((a) => [a.name, filled(a)]))))), 8);
+    for (const character of [world.wrenId, waiting]) {
+      await inTurn(calls.map(({ name, args }) => async () => void (await (taggedDb(asDb(world.playerA), { type: name, level: 'simple' }) as unknown as Person['db']).rpc(name, Object.fromEntries(args.map((a) => [a.name, filled(a, character)]))))), 8);
+    }
     const now = new Map(print().map(({ name, rows }) => [name, rows]));
     expect(stood.filter(({ name, rows }) => now.get(name) !== rows).map(({ name }) => name)).toEqual([]);
   }, 300_000);

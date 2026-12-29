@@ -6096,6 +6096,7 @@ export type Database = {
           active_actor_id: string | null
           base_role: string
           campaign_id: string
+          closes_links: boolean
           id: string
           joined_at: string
           member_created_at: string
@@ -6111,6 +6112,7 @@ export type Database = {
           active_actor_id?: string | null
           base_role: string
           campaign_id: string
+          closes_links: boolean
           id?: string
           joined_at: string
           member_created_at: string
@@ -6126,6 +6128,7 @@ export type Database = {
           active_actor_id?: string | null
           base_role?: string
           campaign_id?: string
+          closes_links?: boolean
           id?: string
           joined_at?: string
           member_created_at?: string

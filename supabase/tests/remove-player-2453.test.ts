@@ -4,12 +4,14 @@
 //   1. Only the GM removes, only a player of that campaign, never themselves, and not in a retired campaign.
 //   2. The removed person writes nothing: no company, coin, message, note, character, draft, answer or picture; also with
 //      an approved character still in their name, which is what the old rule asked. A player who stays keeps every right.
+//   2b. The rules that asked only who owns or sent a thing: the GM's words on a thing sent back, a company's invitations.
 //   3. Their characters stay where they were, as the GM's; a draft stays theirs and unread; their other campaigns stand.
 //   4. An open page: the person's device hears their own tick, and nothing that happens in the campaign after it.
 //   5. Two removals at the same moment, and one request sent twice, make one.
 //   6. Undo gives back exactly what the person had: the rows as they were, a waiting switch and who was in play too. Only
 //      the GM undoes, once.
-//   7. A link closed at the removal opens again by Undo; one the GM closed before it stays closed.
+//   7. A link closed at the removal opens again by Undo; one the GM closed before it stays closed, and so does each while
+//      a later removal that closed the links stands.
 //   8. The person's account deleted later takes the record with it.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { taggedDb } from '../../src/core/eventTags.ts';
@@ -215,6 +217,56 @@ describe('2. what the removed person can still do', () => {
   });
 });
 
+describe('2b. rules that asked who owns or sent a thing', () => {
+  // Purpose: the GM's words on a thing sent back are the player's to read while they play here, and not after.
+  it("shows them the GM's words on a thing sent back before the removal, and not after; Undo shows them again", async () => {
+    const t = await campaign();
+    const line = await add('inventory_lines', { campaign_id: t.id, actor_id: t.wren, name: 'Bone whistle', category: 'gear', stack: 1, qty: 1, how_got: 'found' });
+    expect((await taggedDb(world.gm.db as unknown as Db, { type: 'inventory.decline', level: 'simple' }).rpc('decline_item', { line, word: 'Too loud for the marsh.' })).error).toBeNull();
+    const words = async (who: Person) => (must(await who.db.rpc('sent_back_words', { campaign: t.id })) as { word: string }[]).map((w) => w.word);
+    expect(await words(world.playerA)).toEqual(['Too loud for the marsh.']);
+    const record = await removed(t);
+    expect(await words(world.playerA)).toEqual([]);
+    expect(await words(world.gm)).toEqual(['Too loud for the marsh.']);
+    expect((await undo(record)).error).toBeNull();
+    expect(await words(world.playerA)).toEqual(['Too loud for the marsh.']);
+  });
+
+  // Purpose: a company's member invites, answers one who asks and takes an invitation back; one who is out does none of
+  // it, also when a character in the company is in their name. The same calls go through for the player who stays.
+  it('lets only a member of the campaign invite, answer or take back for a company', async () => {
+    const t = await campaign();
+    const loner = (name: string) => add('actors', { campaign_id: t.id, kind: 'pc', name, owner_type: 'gm', approval: 'approved' });
+    const [heron, crake, teal, rail] = [await loner('Heron'), await loner('Crake'), await loner('Teal'), await loner('Rail')];
+    const invite = (who: Person, actor: string) => who.db.rpc('ask_or_invite', { company: t.company, actor, ask: false });
+    const asking = (actor: string) => add('company_invitations', { campaign_id: t.id, company_id: t.company, actor_id: actor, kind: 'ask' });
+    const answer = (who: Person, invitation: string) => who.db.rpc('answer_invitation', { invitation, accept: false });
+    const cancel = (who: Person, invitation: string) => who.db.rpc('cancel_invitation', { invitation });
+    const [asked, askedToo] = [await asking(teal), await asking(rail)];
+    // As a member, each goes through.
+    const gone = must(await invite(world.playerA, heron)) as string;
+    expect((await cancel(world.playerA, gone)).error).toBeNull();
+    expect((await answer(world.playerA, asked)).error).toBeNull();
+    const sent = must(await invite(world.playerA, heron)) as string;
+
+    await removed(t);
+    // The GM lets the waiting character in and puts it in the company: it is in the person's name still.
+    must(await world.admin.from('actors').update({ approval: 'approved', company_id: t.company }).eq('id', t.reed).select('id'));
+    expect((await actors(t)).find((a) => a.id === t.reed)).toMatchObject({ owner_user_id: world.playerA.id, company_id: t.company });
+    const refused = { code: '42501' };
+    expect((await cancel(world.playerA, sent)).error).toMatchObject(refused);
+    expect((await invite(world.playerA, crake)).error).toMatchObject(refused);
+    expect((await answer(world.playerA, askedToo)).error).toMatchObject(refused);
+    const open = must(await world.admin.from('company_invitations').select('id').eq('campaign_id', t.id).eq('status', 'open')) as Row[];
+    expect(open.map((i) => i.id).sort()).toEqual([sent, askedToo].sort());
+
+    const theirs = must(await invite(world.playerB, crake)) as string;
+    expect((await cancel(world.playerB, theirs)).error).toBeNull();
+    expect((await answer(world.playerB, askedToo)).error).toBeNull();
+    expect((await cancel(world.gm, sent)).error).toBeNull();
+  });
+});
+
 describe('3. what stays', () => {
   // Purpose: the party keeps the characters in their company, and the GM never sees the person's draft.
   it("is every character in its company, as the GM's; a draft and a waiting one stay the person's; other campaigns stand", async () => {
@@ -239,7 +291,11 @@ describe('3. what stays', () => {
     expect(await membership(t)).toMatchObject({ base_role: 'player', active_actor_id: null });
     expect((must(await world.playerA.db.from('actors').select('id').eq('campaign_id', t.id).eq('owner_user_id', world.playerA.id)) as Row[]).map((a) => a.id).sort()).toEqual([t.reed, t.fern].sort());
     // A second removal is one of its own, and the first can't be undone under it.
+    const first = (must(await world.admin.from('removed_players').select('id').eq('campaign_id', t.id).single()) as Row).id as string;
+    expect((await undo(first)).error?.message).toMatch(/has joined again since/);
     expect((await remove(t)).error).toBeNull();
+    expect((await undo(first)).error?.message).toMatch(/has joined again since/);
+    expect(await membership(t)).toBeNull();
   });
 });
 
@@ -299,8 +355,8 @@ describe('5. twice', () => {
     expect(second.data).toBe(first.data);
   });
 
-  // Purpose: a character made ready for the person in the same moment never ends up owned by one who is gone.
-  it('beside an approval of their waiting character leaves no approved character with a person who is out', async () => {
+  // Purpose: a character approved in the same moment goes to the GM, or stays in the name of one who is out and can do nothing with it.
+  it('beside an approval of their waiting character leaves the person nothing to read or do with it', async () => {
     const t = await campaign();
     await Promise.all([remove(t), world.gm.db.from('actors').update({ approval: 'approved' }).eq('id', t.reed)]);
     const reed = (await actors(t)).find((a) => a.id === t.reed)!;
@@ -362,6 +418,26 @@ describe('6. Undo', () => {
     expect(await membership(t)).toBeNull();
     expect((await actors(t)).find((a) => a.id === t.wren)).toMatchObject({ owner_type: 'gm' });
   });
+
+  // Purpose: nobody plays an archived character, so the person comes back with nobody in play, not with that one.
+  it('brings the person back with nobody in play when the one they played is archived since', async () => {
+    const t = await campaign();
+    const record = await removed(t);
+    must(await world.gm.db.from('actors').update({ status: 'archived' }).eq('id', t.wren).select('id'));
+    expect((await undo(record)).error).toBeNull();
+    expect(await membership(t)).toMatchObject({ base_role: 'player', active_actor_id: null });
+    expect((await actors(t)).find((a) => a.id === t.wren)).toMatchObject({ owner_user_id: world.playerA.id, status: 'archived' });
+  });
+
+  // Purpose: the person joins by an open link while the GM taps Undo: they are in once, and a refusal is in plain words.
+  it('at the moment the person joins again leaves one membership, and says so in words', async () => {
+    const t = await campaign();
+    const { code } = must(await world.gm.db.from('invites').insert({ campaign_id: t.id }).select('code').single()) as { code: string };
+    const record = await removed(t, false);
+    const [undone] = await Promise.all([undo(record), world.playerA.db.rpc('redeem_invite', { invite_code: code })]);
+    if (undone.error) expect(undone.error.message).toMatch(/has joined again since/);
+    expect(must(await world.admin.from('members').select('id').eq('campaign_id', t.id).eq('user_id', world.playerA.id))).toHaveLength(1);
+  });
 });
 
 describe('7. the invite links', () => {
@@ -381,6 +457,41 @@ describe('7. the invite links', () => {
     for (const { code } of [one, two, shut]) expect((await world.playerA.db.rpc('redeem_invite', { invite_code: code })).data).toBeNull();
     expect((await undo(record)).error).toBeNull();
     expect(await statuses(one, two, shut)).toEqual(['pending', 'pending', 'revoked']);
+  });
+
+  // Purpose: the second person removed may hold the same link, so the Undo of the first removal must not let them in by it.
+  it('stay closed at an Undo while a later removal that closed the links stands', async () => {
+    const t = await campaign();
+    const one = await link(t);
+    const [first, second] = [await removed(t), must(await remove(t, world.gm, world.playerB)) as string];
+    expect((await undo(first)).error).toBeNull();
+    expect(await membership(t)).toMatchObject({ active_actor_id: t.wren });
+    expect(await statuses(one)).toEqual(['revoked']);
+    expect((await world.playerB.db.rpc('redeem_invite', { invite_code: one.code })).data).toBeNull();
+    expect((await undo(second)).error).toBeNull();
+    expect(await membership(t, world.playerB)).toMatchObject({ base_role: 'player' });
+
+    // A later removal that left the links open, or that is undone, holds none of them closed.
+    const other = await campaign();
+    const two = await link(other);
+    const [a, b] = [await removed(other), must(await remove(other, world.gm, world.playerB, false)) as string];
+    expect(b).toBeTruthy();
+    expect((await undo(a)).error).toBeNull();
+    expect(await statuses(two)).toEqual(['pending']);
+    const third = await campaign();
+    const three = await link(third);
+    const [c, d] = [await removed(third), must(await remove(third, world.gm, world.playerB)) as string];
+    expect((await undo(d)).error).toBeNull();
+    expect((await undo(c)).error).toBeNull();
+    expect(await statuses(three)).toEqual(['pending']);
+  });
+
+  // Purpose: a device that sends no choice (null) closes the links, as the default does.
+  it('close when no choice is sent', async () => {
+    const t = await campaign();
+    const one = await link(t);
+    must(await world.gm.db.rpc('remove_player', { campaign: t.id, player: world.playerA.id, close_links: null as unknown as boolean }));
+    expect(await statuses(one)).toEqual(['revoked']);
   });
 
   // Purpose: a person who joins by the link in the moment they are removed is in by that join, or out: never in halves.

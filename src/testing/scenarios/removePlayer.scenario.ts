@@ -6,7 +6,7 @@ import { createInvite, redeemInvite, removePlayer, setActiveCharacter } from '..
 import { describeEntry, groupEntries, loadLogNames } from '../../core/events.ts';
 import { loadNoteAuthors } from '../../core/notes.ts';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
-import { reassignCharacter } from '../../modules/characters/commands.ts';
+import { archiveCharacter, reassignCharacter } from '../../modules/characters/commands.ts';
 import type { CampaignHandle,CharacterHandle } from './sceneBuilder.ts';
 import { logRead, newestLine, type Scenario, type ScenarioContext } from './scenario.ts';
 
@@ -111,6 +111,45 @@ export const scenarios: Scenario[] = [
       await expect(undoRemoval(ctx, t, record)).rejects.toThrow("That's changed since. Undo the later change first.");
       expect(await member(ctx, t), ctx.side).toBeNull();
       expect(await linkStatus(ctx, t), ctx.side).toBe('revoked');
+    },
+  },
+  {
+    says: 'a removal is not undone once the person joined and was removed again, and the later one is',
+    mirrors,
+    async run(ctx) {
+      const t = await table(ctx);
+      const first = await remove(ctx, t, false);
+      await ctx.as('playerA', redeemInvite, { code: t.link.code });
+      const second = await remove(ctx, t);
+      await expect(undoRemoval(ctx, t, first)).rejects.toThrow("has joined again since, so this can't be undone.");
+      expect(await member(ctx, t), ctx.side).toBeNull();
+      await undoRemoval(ctx, t, second);
+      expect(await member(ctx, t), ctx.side).toMatchObject({ base_role: 'player', active_actor_id: null });
+      expect(await owner(ctx, t.wren), ctx.side).toEqual(['gm', null, 'active']);
+    },
+  },
+  {
+    says: 'the link stays closed at an Undo while a later removal that closed the links stands',
+    mirrors,
+    async run(ctx) {
+      const t = await table(ctx);
+      const first = await remove(ctx, t);
+      await ctx.as('gm', removePlayer, { campaignId: t.campaign.id, userId: ctx.who('playerB').userId, closeLinks: true });
+      await undoRemoval(ctx, t, first);
+      expect(await member(ctx, t), ctx.side).toMatchObject({ active_actor_id: t.wren.id });
+      expect(await linkStatus(ctx, t), ctx.side).toBe('revoked');
+    },
+  },
+  {
+    says: 'an Undo brings the person back with nobody in play when the one they played is archived since',
+    mirrors,
+    async run(ctx) {
+      const t = await table(ctx);
+      const record = await remove(ctx, t);
+      await ctx.as('gm', archiveCharacter, { character: { id: t.wren.id, campaignId: t.campaign.id, ownerType: 'gm', ownerUserId: null, approval: 'approved', archived: false } });
+      await undoRemoval(ctx, t, record);
+      expect(await member(ctx, t), ctx.side).toMatchObject({ active_actor_id: null });
+      expect(await owner(ctx, t.wren), ctx.side).toEqual(['user', ctx.who('playerA').userId, 'archived']);
     },
   },
   {

@@ -2,6 +2,8 @@
 // src/testing/scenarios/removePlayer.scenario.ts.
 // mirrors: public.remove_player from 20270102000490_player_2453_remove_player.sql
 // mirrors: private.bring_player_back from 20270102000490_player_2453_remove_player.sql
+// mirrors: private.joined_since from 20270102000490_player_2453_remove_player.sql
+// mirrors: private.keep_link_closed from 20270102000490_player_2453_remove_player.sql
 
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
@@ -62,12 +64,13 @@ export function playerRemoval<Tag>(tables: RemovalTables, parts: RemovalParts<Ta
     const record: Row = {
       id: parts.newId(), campaign_id: campaign, user_id: player, name: tables.profiles.find((p) => p.id === player)?.display_name ?? '',
       member_id: member.id, base_role: member.base_role, joined_at: member.joined_at ?? null, active_actor_id: member.active_actor_id ?? null,
-      removed_by: parts.me(), removed_at: new Date().toISOString(), undone: false,
+      closes_links: args.close_links !== false, removed_by: parts.me(), removed_at: new Date().toISOString(), undone: false,
     };
     tables.removed_players.push(record);
     parts.log('removed_players', null, structuredClone(record), tag);
+    tables.members.splice(tables.members.indexOf(member), 1);
+    parts.log('members', structuredClone(member), null, tag);
     for (const actor of tables.actors.filter((a) => a.campaign_id === campaign && a.owner_type === 'user' && a.owner_user_id === player && a.approval === 'approved')) {
-      if (member.active_actor_id === actor.id) change('members', member, { active_actor_id: null }, tag);
       change('actors', actor, { owner_type: 'gm', owner_user_id: null }, tag);
       parts.endSwitch(actor, tag);
       for (const row of tables.character_alignments.filter((a) => a.actor_id === actor.id)) change('character_alignments', row, { owner_user_id: null }, tag);
@@ -75,10 +78,11 @@ export function playerRemoval<Tag>(tables: RemovalTables, parts: RemovalParts<Ta
     if (args.close_links !== false) {
       for (const link of tables.invites.filter((i) => i.campaign_id === campaign && i.status === 'pending' && Date.parse(String(i.expires_at)) > Date.now())) change('invites', link, { status: 'revoked' }, tag);
     }
-    tables.members.splice(tables.members.indexOf(member), 1);
-    parts.log('members', structuredClone(member), null, tag);
     return { data: record.id, error: null };
   }
+
+  /** The removals of the same campaign made after this one (the table holds them in order). */
+  const later = (record: Row) => tables.removed_players.slice(tables.removed_players.indexOf(record) + 1).filter((r) => r.campaign_id === record.campaign_id);
 
   /** The Undo of a removal, whole or not at all; null when these changes are no removal's. */
   function undo(changes: readonly Row[], tag: Tag): Result | null {
@@ -87,18 +91,20 @@ export function playerRemoval<Tag>(tables: RemovalTables, parts: RemovalParts<Ta
     if (!line || !record) return null;
     if (!parts.isGm(record.campaign_id)) return NOT_YOURS;
     if (record.undone) return refused('That was already undone.');
-    if (tables.members.some((m) => m.campaign_id === record.campaign_id && m.user_id === record.user_id)) return refused(`${String(record.name)} has joined again since, so this can't be undone.`);
+    const joinedSince = tables.members.some((m) => m.campaign_id === record.campaign_id && m.user_id === record.user_id) || later(record).some((r) => r.user_id === record.user_id);
+    if (joinedSince) return refused(`${String(record.name)} has joined again since, so this can't be undone.`);
     const back = changes.filter((e) => e.before && e.after && e.target_table !== 'members');
     if (back.some((e) => Object.entries(e.after as Row).some(([key, value]) => JSON.stringify(parts.rowOf(e)?.[key]) !== JSON.stringify(value)))) return CHANGED;
     if (retired(record.campaign_id)) return parts.retired;
     const member: Row = {
       id: record.member_id, campaign_id: record.campaign_id, user_id: record.user_id, base_role: record.base_role,
-      active_actor_id: tables.actors.some((a) => a.id === record.active_actor_id) ? record.active_actor_id : null, joined_at: record.joined_at,
+      active_actor_id: tables.actors.some((a) => a.id === record.active_actor_id && a.approval === 'approved' && a.status !== 'archived') ? record.active_actor_id : null, joined_at: record.joined_at,
     };
     tables.members.push(member);
     parts.log('members', null, structuredClone(member), tag, line);
     change('removed_players', record, { undone: true }, tag, line);
-    for (const e of [...back].sort((a, b) => Number(b.seq) - Number(a.seq))) change(e.target_table as Changed, parts.rowOf(e)!, e.before as Row, tag, e);
+    const linksStay = later(record).some((r) => r.closes_links && !r.undone);
+    for (const e of back.filter((b) => !(linksStay && b.target_table === 'invites')).sort((a, b) => Number(b.seq) - Number(a.seq))) change(e.target_table as Changed, parts.rowOf(e)!, e.before as Row, tag, e);
     return { data: null, error: null };
   }
   return { remove, undo };
