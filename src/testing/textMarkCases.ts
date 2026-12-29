@@ -8,6 +8,11 @@ export const BROKEN_CASES: { says: string; text: string; read: string }[] = [
   { says: 'drops an id after a blank where a broken link is taken out of brackets', text: `[[[x:]][npc: ${OLD_TOM}|a man]]`, read: ' man]]' },
   { says: 'drops an id after a blank in a link one bracket short', text: `[[npc: ${OLD_TOM}|a man] waits`, read: ' man] waits' },
   { says: 'drops an id after a broken link inside a broken link', text: `[[npc:[[x:]] ${OLD_TOM}|a man] waits`, read: ' man] waits' },
+  { says: 'drops an id after a pack and a blank in a link one bracket short', text: `[[npc:fen: ${OLD_TOM}|a man] waits`, read: ' man] waits' },
+  { says: 'drops an id after a pack and a blank where a broken link is taken out of brackets', text: `[[[x:]][npc:fen: ${OLD_TOM}|a man]]`, read: ' man]]' },
+  { says: 'drops an id after a pack and a blank in a link with no bar', text: `[[npc:fen: ${OLD_TOM} waits`, read: ' waits' },
+  { says: 'drops an id after a bracket that stands alone', text: `[[npc:]${OLD_TOM}|a man]]`, read: ' man]]' },
+  { says: 'drops the ids of two broken links, one straight after the other', text: `[[npc:${OLD_TOM}|[[npc: ${OLD_TOM}|a man] waits`, read: '] waits' },
   { says: 'cuts a text with 300 starts one inside the other', text: `Low ${'[[npc:'.repeat(300)}${OLD_TOM}|a man`, read: 'Low ' },
 ];
 

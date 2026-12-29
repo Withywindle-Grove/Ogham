@@ -14,13 +14,14 @@ import { trimBlanks } from './library.ts';
 type Row = Record<string, unknown>;
 
 /** Like private.plain_link_text: the app's plainLinks, then anything still starting
- *  a mark is dropped with the blanks and the word after it, the innermost first, until none is left, so no id is left. */
+ *  a mark is dropped with its target and the word after it, the last start first, until none is left, so no id is left. */
 // mirrors: private.plain_link_text from 20270102000580_text_2505_setting_keeps_marks.sql
 export function plainText(value: string): string {
   let done = plainLinks(value);
   for (let turns = 1; /\[\[[A-Za-z]+:/.test(done); turns += 1) {
     if (turns > 200) return done.replace(/\[\[[A-Za-z]+:[\s\S]*$/, '');
-    done = done.replace(/\[\[[A-Za-z]+:(?!\s*[^\]\s]*\[\[[A-Za-z]+:)\s*[^\]\s]*(\]\])?/g, '');
+    // eslint-disable-next-line no-control-regex
+    done = done.replace(/^([\s\S]*)\[\[[A-Za-z]+:(?:[^\][|\n\u0001\u0002\u0006\u0007]*\||[^\][|:\s\u0001\u0002\u0006\u0007]*:)?\s*(?:\](?!\])\s*)?[^\]\s\u0001\u0002\u0006\u0007]*(?:\]\])?/, '$1');
   }
   return done;
 }

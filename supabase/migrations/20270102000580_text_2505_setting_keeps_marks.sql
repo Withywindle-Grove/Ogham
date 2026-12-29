@@ -12,9 +12,9 @@
 --      unidentified item's face stay plain, as before.
 --   4. private.plain_link_text, for a text that a pack wrote wrong. Every read that strips links goes through it.
 --      Its last pass runs until no start of a mark is left. It ran once, and where it took a piece out, the words on each
---      side could meet as a whole link with its id ("[[[x:]][npc:id|a man]]"). It takes the blanks after the colon and the
---      word after them too: the id of "[[npc: id|a man]" stayed. A start inside another goes first, and a link's target
---      holds no `[`, as in the app. A style mark (`mark`) reads as its words, never as its letters. A well written link
+--      side could meet as a whole link with its id ("[[[x:]][npc:id|a man]]"). It takes the whole target of a broken
+--      link: the id of "[[npc: id|a man]" or "[[npc:pack: id|a man]" stayed. The last start goes first, and a link's
+--      target holds no `[`, as in the app. A style mark (`mark`) reads as its words, never as its letters. A well written link
 --      reads as before.
 -- The read's name, arguments, fields and rows are unchanged, and so is all that the GM reads. An entry with no style mark
 -- reads as before, but for (4). private.player_link_text, private.player_link_marks and private.marked_text do not change.
@@ -263,15 +263,16 @@ begin
     done := replace(done, '[[' || found[1] || ':' || found[2] || coalesce(found[3], '') || ']]', words);
     n := n + 1;
   end loop;
-  -- Anything still shaped like the start of a mark goes, with the blanks and the word after it, up to `]]`. The innermost
-  -- start first: one whose word holds another start waits its turn. Again until none is left: what stood round a piece can
-  -- meet and make another. Each turn makes the text shorter; a text with 200 starts one inside the other is cut there.
+  -- Anything still shaped like the start of a mark goes, with its target (to its `|`, or a pack's name and a word) and the
+  -- word after it, up to `]]`. The last start first, so no other start is ever inside the piece. Again until none is left:
+  -- what stood round a piece can meet and make another. After 200 the rest of the text goes. The signs 1, 2, 6 and 7 are a
+  -- link's that stays (private.player_link_text, private.player_marked_text): a piece ends there.
   while done ~ '\[\[[A-Za-z]+:' loop
     turns := turns + 1;
     if turns > 200 then
       return regexp_replace(done, '\[\[[A-Za-z]+:.*$', '');
     end if;
-    done := regexp_replace(done, '\[\[[A-Za-z]+:(?![[:space:]]*[^][:space:]]*\[\[[A-Za-z]+:)[[:space:]]*[^][:space:]]*(\]\])?', '', 'g');
+    done := regexp_replace(done, '^(.*)\[\[[A-Za-z]+:(?:[^][|\n\u0001\u0002\u0006\u0007]*\||[^][|:[:space:]\u0001\u0002\u0006\u0007]*:)?[[:space:]]*(?:\](?!\])[[:space:]]*)?[^][:space:]\u0001\u0002\u0006\u0007]*(?:\]\])?', '\1');
   end loop;
   return done;
 end;

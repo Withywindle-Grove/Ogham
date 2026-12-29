@@ -7,7 +7,8 @@
 //   2. A true name is masked with a mark round it, inside it and across it.
 //   3. A block of a place's book text, and a rule's JSON, keep marks in texts, items and cells; a name, a title, a heading, a lead
 //      and a table's heads are plain, so the roll's column is still found by its head.
-//   4. No one who signs in may call the functions.
+//   4. A link that a pack wrote wrong leaves no id in words that go through private.plain_link_text itself, nor in a heading.
+//   5. No one who signs in may call the functions.
 import { describe, expect, it } from 'vitest';
 import { BROKEN_CASES, MASK_CASES, MASK_FACE, OLD_TOM, TEXT_CASES } from '../../src/testing/textMarkCases.ts';
 import { runSql } from './sqlQuery.mjs';
