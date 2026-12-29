@@ -993,9 +993,9 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     case 'campaign.clearSigil':
       return by('removed the campaign sigil');
     case 'invite.create':
-      return by('made an invite');
+      return by('made an invite link');
     case 'invite.revoke':
-      return by('revoked an invite');
+      return by('deactivated an invite link');
     case 'invite.redeem':
       return by('joined the campaign');
     // Companies run by the players (ruled 2026-10-24): founding, asking, inviting and answering.
