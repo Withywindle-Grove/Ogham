@@ -188,10 +188,10 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(card.getByText('Shallow things, 1–3.')).toBeTruthy();
     expect(card.getByRole('button', { name: 'Change, Shallow things' })).toBeTruthy();
     for (const gone of ['Start', 'View', 'Dismiss']) expect(card.queryByRole('button', { name: gone })).toBeNull();
-    // The answers on one row, with their icons. The row names a creature, so Start encounter leads the row before a run;
-    // the panel's own tiers hold inside the Urgent pop-up too: Start encounter the accent, Done plain.
+    // The answers on one row, with their icons. The row names a creature, so Start encounter is there before a run, and
+    // in the Urgent pop-up it is the last one (std-6, #2321): Start encounter the accent, Done plain.
     const answers = [...document.querySelectorAll('.encounter-panel__foot button')];
-    expect(answers.map((b) => b.textContent)).toEqual(['Start encounter', 'Done']);
+    expect(answers.map((b) => b.textContent)).toEqual(['Done', 'Start encounter']);
     expect(card.getByRole('button', { name: 'Done' }).querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
     expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary');
     expect(card.getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
@@ -264,7 +264,7 @@ describe('Encounter waiting (M5b step 2)', () => {
       expect(world.tables.check_results[0]).toMatchObject({ revealed: false });
       await waitFor(() => expect(revealed()).toBe(true));
       expect(eye().getAttribute('data-eye')).toBe('open');
-      expect(answers()).toEqual(['Start encounter', 'Done']);
+      expect(answers()).toEqual(['Done', 'Start encounter']);
       expect(card().getByText('Players see: “Grey shapes in the reeds”')).toBeTruthy();
 
       await user.click(await toastUndo('Shown to the players.'));
@@ -286,7 +286,7 @@ describe('Encounter waiting (M5b step 2)', () => {
       await screen.findByText('Taken back from the players.');
       expect(world.tables.check_reveals[0]).toMatchObject({ taken_back: true });
       await waitFor(() => expect(revealed()).toBe(false));
-      expect(answers()).toEqual(['Start encounter', 'Done']);
+      expect(answers()).toEqual(['Done', 'Start encounter']);
 
       await user.click(await toastUndo('Taken back from the players.'));
       await waitFor(() => expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toHaveLength(1));

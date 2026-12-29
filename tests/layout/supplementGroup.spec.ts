@@ -4,7 +4,7 @@
 // Purposes:
 //   The supplement's name, what it holds and "Written for" fit without sideways scroll; its Optional rules kind and
 //   topics fold with 44 px lines; every target in the group (the folds, the Switches, the ⓘ, the pick-one's button) is
-//   44 px and at least 8 px from every other; rows sit one indent in from the kind, never more; axe finds no serious
+//   44 px and at least 8 px from every other (the parts of one row of choices excepted, #2322); rows sit one indent in from the kind, never more; axe finds no serious
 //   problem, in light and dark, at 1180 × 820 and 375 px. Each run saves a named picture of the group into
 //   layout-screens, for the built screen beside the approved one (56-1, 56-6).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -49,12 +49,13 @@ async function checkGroup(group: Locator, width: number) {
     const gap = (a: DOMRect, b: DOMRect) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom, 0);
     const targets = [...root.querySelectorAll('button, [role="switch"]')].filter((el) => !el.parentElement?.closest('button, [role="switch"]'));
     const boxes = targets
-      .map((el) => ({ name: el.getAttribute('aria-label') ?? el.textContent ?? '', box: el.getBoundingClientRect(), fold: el.classList.contains('campaign-rules__toggle') }))
+      .map((el) => ({ name: el.getAttribute('aria-label') ?? el.textContent ?? '', box: el.getBoundingClientRect(), fold: el.classList.contains('campaign-rules__toggle'), row: el.closest('.button-row') }))
       .filter((t) => t.box.width > 0);
     const small = boxes.filter((t) => t.box.height < 44 || t.box.width < 44).map((t) => `${t.name} ${Math.round(t.box.width)}×${Math.round(t.box.height)}`);
     // Two fold lines one under the other are full-width rows stacked as a list, its dotted rule between them, as the
-    // built topic groups are and as 56-1 draws the kind's line over its first topic's; any other pair keeps 8 px.
-    const close = boxes.flatMap((t, i) => boxes.slice(i + 1).filter((o) => !(t.fold && o.fold) && gap(t.box, o.box) < 8).map((o) => `${t.name} / ${o.name}`));
+    // built topic groups are and as 56-1 draws the kind's line over its first topic's; the parts of one
+    // row of choices share their edge (105-3). Any other pair keeps 8 px.
+    const close = boxes.flatMap((t, i) => boxes.slice(i + 1).filter((o) => !(t.fold && o.fold) && !(t.row && t.row === o.row) && gap(t.box, o.box) < 8).map((o) => `${t.name} / ${o.name}`));
     const kindLeft = root.querySelector('.supplement__kind > .campaign-rules__toggle')!.getBoundingClientRect().left;
     const indents = [...root.querySelectorAll('.rule-row')].map((row) => Math.round(row.getBoundingClientRect().left - kindLeft));
     const right = Math.max(...boxes.map((t) => t.box.right));

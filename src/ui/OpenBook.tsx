@@ -184,12 +184,17 @@ export function OpenBook({
   return (
     <SheetScope.Provider value>
       <BookTypeScope.Provider value>
-        <Dialog label={label} untitled onClose={onClose} preview={preview}>
-          <div className={twoPages ? 'open-book open-book--two' : 'open-book'}>
-            {(twoPages || !shown) && contents}
-            {page}
-          </div>
-        </Dialog>
+        <Dialog
+          label={label}
+          firstRow={
+            <div className={twoPages ? 'open-book open-book--two' : 'open-book'}>
+              {(twoPages || !shown) && contents}
+              {page}
+            </div>
+          }
+          onClose={onClose}
+          preview={preview}
+        />
       </BookTypeScope.Provider>
     </SheetScope.Provider>
   );
@@ -281,45 +286,49 @@ export function OpenPages({ label, mark, leaves, twoPages, onClose }: { label: s
   return (
     <SheetScope.Provider value>
       <BookTypeScope.Provider value>
-        <Dialog label={label} untitled onClose={onClose}>
-          {twoPages ? (
-            <div className="open-book open-book--two open-book--pages">
-              <div key={at.leaf} ref={pages} className="open-book__columns" role="group" aria-label="Pages" tabIndex={-1} onScroll={settle}>
-                {leaf &&
-                  words(
-                    leaf,
-                    at.leaf === 0 && (
-                      <div className="open-book__first">
-                        {name}
-                        {mark}
-                      </div>
-                    ),
-                  )}
-                <span ref={room} className="open-book__room" aria-hidden />
+        <Dialog
+          label={label}
+          firstRow={
+            twoPages ? (
+              <div className="open-book open-book--two open-book--pages">
+                <div key={at.leaf} ref={pages} className="open-book__columns" role="group" aria-label="Pages" tabIndex={-1} onScroll={settle}>
+                  {leaf &&
+                    words(
+                      leaf,
+                      at.leaf === 0 && (
+                        <div className="open-book__first">
+                          {name}
+                          {mark}
+                        </div>
+                      ),
+                    )}
+                  <span ref={room} className="open-book__room" aria-hidden />
+                </div>
+                {(at.leaf > 0 || opening > 0) && (
+                  <button type="button" className="open-book__turn open-book__turn--back" aria-label="Page before" onClick={() => turn(-1)}>
+                    <Icon name="chevron" size={24} />
+                  </button>
+                )}
+                {(at.leaf < leaves.length - 1 || opening < openings - 1) && (
+                  <button type="button" className="open-book__turn open-book__turn--next" aria-label="Next page" onClick={() => turn(1)}>
+                    <Icon name="chevron" size={24} />
+                  </button>
+                )}
               </div>
-              {(at.leaf > 0 || opening > 0) && (
-                <button type="button" className="open-book__turn open-book__turn--back" aria-label="Page before" onClick={() => turn(-1)}>
-                  <Icon name="chevron" size={24} />
-                </button>
-              )}
-              {(at.leaf < leaves.length - 1 || opening < openings - 1) && (
-                <button type="button" className="open-book__turn open-book__turn--next" aria-label="Next page" onClick={() => turn(1)}>
-                  <Icon name="chevron" size={24} />
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="open-book open-book--pages">
-              <div className="open-book__page" role="group" aria-label="Page" tabIndex={0}>
-                <div className="open-book__top">{name}</div>
-                {mark}
-                {leaves.map((one) => (
-                  <section key={one.id}>{words(one)}</section>
-                ))}
+            ) : (
+              <div className="open-book open-book--pages">
+                <div className="open-book__page" role="group" aria-label="Page" tabIndex={0}>
+                  <div className="open-book__top">{name}</div>
+                  {mark}
+                  {leaves.map((one) => (
+                    <section key={one.id}>{words(one)}</section>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-        </Dialog>
+            )
+          }
+          onClose={onClose}
+        />
       </BookTypeScope.Provider>
     </SheetScope.Provider>
   );

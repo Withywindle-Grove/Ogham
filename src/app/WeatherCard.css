@@ -130,10 +130,6 @@
   line-height: var(--line-body);
 }
 
-.dialog__head:has(+ .weather-sheet > .weather-sheet__now) {
-  margin-block-end: 0;
-}
-
 .dialog__head:has(+ .weather-sheet > .weather-sheet__now) > .close-button {
   margin-block-end: calc(0px - var(--space-4));
 }

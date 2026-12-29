@@ -207,7 +207,10 @@ describe('Activity buttons (M5b step 3)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Sing low, 1 point' }));
     const dialog = await screen.findByRole('dialog', { name: 'Sing low' });
-    expect(dialog.querySelector('.activity__actions')!.previousElementSibling!.textContent).toBe('Cost: 1 point');
+    const foot = dialog.querySelector('.dialog__actions')!;
+    expect(foot.previousElementSibling!.textContent).toBe('Cost: 1 point');
+    // The main button is the last one (std-6; #2321).
+    expect([...foot.children].map((b) => b.textContent)).toEqual(['Cancel', 'Ask the GM']);
     expect(dialog.textContent).not.toMatch(/in secret|cost applies/);
     expect(within(dialog).getByRole('button', { name: 'Ask the GM' })).toBeTruthy();
   });

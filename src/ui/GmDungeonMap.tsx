@@ -17,7 +17,6 @@ import type { LevelRoom } from '../modules/expedition/levelMap.ts';
 import type { Point } from '../modules/expedition/mapView.ts';
 import type { DrawnLine } from '../modules/expedition/planLine.ts';
 import { BIG_MAP_WORDS } from '../modules/expedition/bigMapWords.ts';
-import { ButtonGroup } from './ButtonGroup.tsx';
 import { Dialog } from './Dialog.tsx';
 import { lookOf, MapGround, middleOf, screenAt, useMapFrame, type MapGrid, type MapMarker } from './DungeonMapFrame.tsx';
 import { Icon } from './icons.tsx';
@@ -26,7 +25,7 @@ import { EdgedLine, LineOwner, MarkerDisc, TurnLine, TurnRings } from './MapLine
 import { beside, calloutSpot, discSize, numberSpot, ringSize, wordSize, type Mark } from './mapMarks.ts';
 import { DoorButtons, DoorRing, RING_REACH, useLift, type MapDoors } from './MapDoors.tsx';
 import { FAILED_NOTE, MapWait, MapZoom, type MapSource } from './MapParts.tsx';
-import { EyeToggle } from './parts.tsx';
+import { ButtonRow, EyeToggle } from './parts.tsx';
 import { PlaceRow, PlaceRows } from './PlaceRows.tsx';
 import { useMarkerDrag } from './useMarkerDrag.tsx';
 import './GmDungeonMap.css';
@@ -320,16 +319,15 @@ function StairPick({ stair, at, half, frame, frameRef, zoomRef }: { stair: Stair
   // A stair out of the frame has nothing to point from.
   if (at.x < 0 || at.y < 0 || at.x > frame.width || at.y > (sizes.tall || frame.height)) return null;
   const spot = calloutSpot({ stair: at, half, size: sizes, frame: { width: frame.width, height: sizes.tall || frame.height }, zoom: { width: sizes.zoomWidth, height: sizes.zoomHeight } });
+  const chosen = stair.ways.findIndex((way) => way.chosen);
   return (
-    <div ref={ref} className={`gm-map__ways gm-map__ways--${spot.side}`} role="group" aria-label="Ways from here" style={{ insetInlineStart: spot.x, insetBlockStart: spot.y, ['--ways-arrow' as string]: `${spot.arrow}px` }}>
-      <ButtonGroup variant="tabs">
-        {stair.ways.map((way, i) => (
-          <button key={`${i}:${way.level}`} type="button" className="button-secondary" aria-pressed={way.chosen} aria-label={`${way.direction === 'up' ? 'Up' : 'Down'} to ${way.level}`} onClick={(event) => way.onPick(event.currentTarget)}>
-            <Icon name={way.direction === 'up' ? 'chevron-up' : 'chevron-down'} size={20} />
-            {way.level}
-          </button>
-        ))}
-      </ButtonGroup>
+    <div ref={ref} className={`gm-map__ways gm-map__ways--${spot.side}`} style={{ insetInlineStart: spot.x, insetBlockStart: spot.y, ['--ways-arrow' as string]: `${spot.arrow}px` }}>
+      <ButtonRow
+        label="Ways from here"
+        options={stair.ways.map((way, i) => ({ value: String(i), label: way.level, said: `${way.direction === 'up' ? 'Up' : 'Down'} to ${way.level}`, icon: way.direction === 'up' ? 'chevron-up' : 'chevron-down' }))}
+        value={chosen < 0 ? null : String(chosen)}
+        onChange={(i, button) => stair.ways[Number(i)]!.onPick(button)}
+      />
     </div>
   );
 }

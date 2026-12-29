@@ -189,9 +189,8 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     for (const button of [change, takeOff]) expect(button.className).toContain('stacked-button');
     expect(change.textContent).toBe('Change');
     expect(takeOff.textContent).toBe('Take it off');
-    // Change and Take it off are one button group in the foot's own box (la-4; 79-4 G2; #1121), in that order.
-    const group = pop.querySelector('.dialog__actions > .button-group');
-    expect([...(group?.children ?? [])]).toEqual([change, takeOff]);
+    // Change and Take it off are the foot's two parts (std-6; #2321), in that order.
+    expect([...pop.querySelector('.dialog__actions')!.children]).toEqual([change, takeOff]);
     await user.click(takeOff);
     const undo = await toastUndo('Picture taken off.');
     await waitFor(() => expect(pictureOf()).toBeUndefined());

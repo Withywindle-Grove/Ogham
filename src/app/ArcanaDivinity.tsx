@@ -100,29 +100,33 @@ export function ArcanaDivinitySheet({
   return (
     <>
       <BookTypeScope.Provider value>
-        <Dialog label={word} untitled onClose={onClose}>
-          <div className={`magic-list magic-list--${kind}${shown ? ' magic-list--behind' : ''}`}>
-            {rows.length === 0 ? (
-              <p className="magic-list__none">Nothing in {word} yet.</p>
-            ) : (
-              <ul className="magic-list__rows">
-                {rows.map((row) => (
-                  <li key={row.key} className="magic-list__row">
-                    {row.pinned ? star(row.name, true) : stars && <span className="magic-list__no-star" />}
-                    <button type="button" className="magic-list__open" aria-haspopup="dialog" onClick={() => setOpen(row.key)}>
-                      <Icon name={row.icon} size={28} />
-                      <span className="magic-list__words">
-                        <span className="magic-list__name">{row.name}</span>
-                        {row.line && <span className="visually-hidden">, </span>}
-                        {row.line && <span className="magic-list__line">{plainLinks(row.line)}</span>}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </Dialog>
+        <Dialog
+          label={word}
+          firstRow={
+            <div className={`magic-list magic-list--${kind}${shown ? ' magic-list--behind' : ''}`}>
+              {rows.length === 0 ? (
+                <p className="magic-list__none">Nothing in {word} yet.</p>
+              ) : (
+                <ul className="magic-list__rows">
+                  {rows.map((row) => (
+                    <li key={row.key} className="magic-list__row">
+                      {row.pinned ? star(row.name, true) : stars && <span className="magic-list__no-star" />}
+                      <button type="button" className="magic-list__open" aria-haspopup="dialog" onClick={() => setOpen(row.key)}>
+                        <Icon name={row.icon} size={28} />
+                        <span className="magic-list__words">
+                          <span className="magic-list__name">{row.name}</span>
+                          {row.line && <span className="visually-hidden">, </span>}
+                          {row.line && <span className="magic-list__line">{plainLinks(row.line)}</span>}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          }
+          onClose={onClose}
+        />
       </BookTypeScope.Provider>
       {shown && <Fragment key={shown.key}>{shown.sheet(() => setOpen(null))}</Fragment>}
     </>

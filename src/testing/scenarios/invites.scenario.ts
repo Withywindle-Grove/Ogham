@@ -1,7 +1,7 @@
 // An invite code and its failed tries (#1608): who a code lets in, and the lock-out after ten codes that match nothing.
 // Made, looked up and joined with through the app's own commands and read, by an outsider to the campaign.
 import { expect } from 'vitest';
-import { createInvite, redeemInvite } from '../../core/campaignCommands.ts';
+import { createInvite, redeemInvite, revokeInvite } from '../../core/campaignCommands.ts';
 import { peekInvite } from '../../core/invites.ts';
 import type { Scenario, ScenarioContext } from './scenario.ts';
 
@@ -13,8 +13,8 @@ const mirrors = {
 /** A campaign and a fresh invite to it, made by its GM. */
 async function invited(ctx: ScenarioContext) {
   const campaign = await ctx.build.campaign();
-  const { code } = await ctx.as('gm', createInvite, { campaignId: campaign.id });
-  return { campaign, code };
+  const { id, code } = await ctx.as('gm', createInvite, { campaignId: campaign.id });
+  return { campaign, id, code };
 }
 
 const members = async (ctx: ScenarioContext, campaignId: string) =>
@@ -22,13 +22,18 @@ const members = async (ctx: ScenarioContext, campaignId: string) =>
 
 export const scenarios: Scenario[] = [
   {
-    says: 'an invite code shows its campaign to someone outside it and lets them join, once: used, it reads as not found to everyone',
-    mirrors,
+    says: 'an invite code shows its campaign to someone outside it and lets them join; it stays open for the next player until the GM closes it, then reads as not found to everyone',
+    mirrors: {
+      rule: 'public.redeem_invite (supabase/migrations/20270102000120_scene_2378_one_invite_link.sql)',
+      test: 'supabase/tests/invite-many-2378.test.ts',
+    },
     async run(ctx) {
-      const { campaign, code } = await invited(ctx);
+      const { campaign, id, code } = await invited(ctx);
       expect(await ctx.read('outsider', (db) => peekInvite(db, code)), ctx.side).toMatchObject({ campaignId: campaign.id, alreadyMember: false });
       expect(await ctx.as('outsider', redeemInvite, { code }), ctx.side).toBe(campaign.id);
       expect(await members(ctx, campaign.id), ctx.side).toBe(1);
+      expect(await ctx.read('outsider', (db) => peekInvite(db, code)), ctx.side).toMatchObject({ campaignId: campaign.id, alreadyMember: true });
+      await ctx.as('gm', revokeInvite, { campaignId: campaign.id, inviteId: id });
       expect(await ctx.read('outsider', (db) => peekInvite(db, code)), ctx.side).toBeNull();
       expect(await ctx.read('gm', (db) => peekInvite(db, code)), ctx.side).toBeNull();
     },
@@ -40,7 +45,7 @@ export const scenarios: Scenario[] = [
       const { campaign, code } = await invited(ctx);
       for (let i = 0; i < 10; i += 1) expect(await ctx.read('outsider', (db) => peekInvite(db, `NOPE000${i}`)), ctx.side).toBeNull();
       expect(await ctx.read('outsider', (db) => peekInvite(db, code)), ctx.side).toBeNull();
-      await expect(ctx.as('outsider', redeemInvite, { code })).rejects.toThrow("This invite code isn't valid or has expired. Ask your GM for a new one.");
+      await expect(ctx.as('outsider', redeemInvite, { code })).rejects.toThrow("This invite code isn't valid, was deactivated or has expired. Ask your GM for a new one.");
       expect(await members(ctx, campaign.id), ctx.side).toBe(0);
       expect(await ctx.read('playerA', (db) => peekInvite(db, code)), ctx.side).toMatchObject({ campaignId: campaign.id });
     },

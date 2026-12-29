@@ -160,9 +160,18 @@ export interface SceneRun {
   deck: string;
 }
 
-/** Each of the Scene's secrets that some text holds, with where in it. */
-export function sceneSecretsIn(text: string, run: SceneRun): { index: number; at: number }[] {
-  const found = [...text.matchAll(FIND)].map((m) => ({ index: m[1] ? Number(m[1]) : m[2] ? 23 : m[3] ? 24 : Number(m[4]), at: m.index }));
+/** A whole row id, 8-4-4-4-12. */
+const ROW_ID = /(?<![\da-f])[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?![\da-f])/gi;
+
+/**
+ * Each of the Scene's secrets that some text holds, with where in it. A number mark that lies inside a whole row id is
+ * chance (an id that ended in "d990004410" failed S1 on 27 Dec 2026), so it is no hit; anywhere else it is one.
+ */
+export function sceneSecretsIn(text: string, run: Pick<SceneRun, 'rows'>): { index: number; at: number }[] {
+  const marks = [...text.matchAll(FIND)];
+  const ids = marks.some((m) => m[4]) ? [...text.matchAll(ROW_ID)].map((id) => ({ from: id.index, to: id.index + id[0].length })) : [];
+  const byChance = (m: RegExpExecArray) => !!m[4] && ids.some(({ from, to }) => from <= m.index && m.index + m[0].length <= to);
+  const found = marks.filter((m) => !byChance(m)).map((m) => ({ index: m[1] ? Number(m[1]) : m[2] ? 23 : m[3] ? 24 : Number(m[4]), at: m.index }));
   for (const [id, index] of run.rows) if (text.includes(id)) found.push({ index, at: text.indexOf(id) });
   return found;
 }

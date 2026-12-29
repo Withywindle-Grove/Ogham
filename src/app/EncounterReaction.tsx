@@ -95,7 +95,7 @@ function ModifiersPopUp({ party, words, source, onClose }: { party: ReactionPart
   const plain = words.filter((b) => !(b.kind === 'p' && b.lead));
   return (
     <SheetScope.Provider value={false}>
-      <Dialog label="Reaction modifiers" bookHeading onClose={onClose}>
+      <Dialog label="Reaction modifiers" onClose={onClose}>
         <div className="reaction-modifiers book-faces">
           {plain.length > 0 && <RuleText blocks={plain} />}
           {party.tables.map((table) => (

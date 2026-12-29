@@ -2,7 +2,7 @@
 // own screen on the layout page (`?new=pack&p1=four&packPage=…`), in light and dark. In plain words:
 //   1. The search, the types and the foot stay while the list scrolls; on a tablet the types stand in one line of one
 //      width, on a phone four to a line, no word of theirs broken. An added row is − 1 + inside its row, and its words are whole.
-//   2. A search that finds nothing: the words, and the one accent at the right.
+//   2. A search that finds nothing: the words, and the one accent, as wide as the foot (#2321).
 //   3. More types than fit scroll in their own strip; long names and 999 keep inside the screen.
 //   4. The app's larger text: nothing is cut, nothing scrolls sideways but the strip.
 //   5. A pop-up opened from here (a thing to read, the base of a magic armour) is a card of its own, on a phone too.
@@ -103,7 +103,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await save(page, `pack-add-none-${at}`);
         await expect(sheet(page).locator('.button-primary')).toHaveCount(1);
         const [card, button] = [await boxOf(page, '.dialog'), (await make.boundingBox())!];
-        expect(button.x + button.width / 2).toBeGreaterThan((card.left + card.right) / 2);
+        expect(Math.abs(button.x + button.width / 2 - (card.left + card.right) / 2)).toBeLessThanOrEqual(1);
+        expect(button.width, 'as wide as the foot').toBeGreaterThan((card.right - card.left) * 0.85);
         await clean(page);
       });
 

@@ -36,11 +36,12 @@ afterEach(cleanup);
 
 describe('who gets it', () => {
   // Purpose: the party comes first, then hirelings, animal companions and Someone else, each as a row to choose; a
-  // hireling's, an animal's and someone else's circles are dashed.
+  // hireling's, an animal's and someone else's circles are dashed, and a quiet line under a hireling's name says so (105-6).
   it('lists the party, hirelings, animal companions and Someone else', () => {
     draw();
     expect(screen.getAllByRole('radio').map((r) => r.querySelector('.person-row__name')?.textContent)).toEqual(['Wren', 'Ash', 'Tam', 'Mutt', 'Someone else']);
     expect(screen.getAllByRole('radio').map((r) => r.querySelector('.person-row__circle--dashed') !== null)).toEqual([false, false, true, true, true]);
+    expect(screen.getAllByRole('radio').map((r) => r.querySelector('.person-row__line')?.textContent ?? '')).toEqual(['', '', 'Hireling', '', '']);
   });
 
   // Purpose (#1870): treasure is offered to nobody dead, neither a thing nor coin.

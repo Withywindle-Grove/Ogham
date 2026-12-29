@@ -56,7 +56,7 @@ function PackLoadTile({ load, rules, onOpen }: { load: Exclude<CarriedLoad, { mo
   const line = load.over ? `${said.line}. Cannot move!` : said.line;
   const bar = said.bar ?? (load.mode === 'slot' && !load.bands ? barBands(load, rules) : null);
   return (
-    <button type="button" className={load.over ? 'pack-load pack-load--over' : 'pack-load'} aria-haspopup="dialog" aria-label={`Load: ${[level, line].filter(Boolean).join(', ')}`} onClick={onOpen}>
+    <button type="button" className={load.over ? 'tile-surface pack-load pack-load--over' : 'tile-surface pack-load'} aria-haspopup="dialog" aria-label={`Load: ${[level, line].filter(Boolean).join(', ')}`} onClick={onOpen}>
       {/* A setting whose levels have no name: the figures stand in the name's place. */}
       <span className="pack-load__level">{level || line}</span>
       {level && <span className="pack-load__line">{line}</span>}

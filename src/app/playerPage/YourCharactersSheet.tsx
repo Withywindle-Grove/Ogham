@@ -55,7 +55,7 @@ export function YourCharactersSheet({
             {rows.map((character) => {
               const waits = !character.active && character.id === waitsFor;
               return (
-                <li key={character.id} className={`your-characters__row${character.active ? ' your-characters__row--now' : ''}${waits ? ' your-characters__row--waits' : ''}`}>
+                <li key={character.id} className={`tile-surface your-characters__row${character.active ? ' your-characters__row--now' : ''}${waits ? ' your-characters__row--waits' : ''}`}>
                   <Portrait db={db} campaignId={character.campaignId} assetId={character.portraitAssetId} name={character.name} />
                   <span className="your-characters__who">
                     <b className="your-characters__name">{character.name}</b>

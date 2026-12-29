@@ -8,7 +8,7 @@ import type { Db } from '../core/supabase.ts';
 import { loadPackPicture } from '../modules/expedition/placeMap.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ActionBar, EyeToggle, SourceLine } from '../ui/parts.tsx';
+import { EyeToggle, SourceLine } from '../ui/parts.tsx';
 import { NO_STAT_LINE } from './BookDetail.tsx';
 import type { EntryWords } from './entryWords.ts';
 import { PictureFailed } from './PlaceCard.tsx';
@@ -124,7 +124,7 @@ export function EntrySheet({ at, words, children, foot, onClose }: { at: EntrySh
         <EntryBox words={words} />
         {children}
       </div>
-      <ActionBar pair>{foot}</ActionBar>
+      <div className="dialog__actions">{foot}</div>
     </Dialog>
   );
 }

@@ -168,7 +168,7 @@ describe('2. who may call it, and with what', () => {
     const mine = await hero(world.playerA);
     const theirs = await hero(world.playerB);
     for (const person of [world.playerB, world.outsider]) expect((await cast(mine, 'fen-ward', ward(theirs), undefined, person)).error).toMatchObject({ code: '42501' });
-    const signature = 'public.cast_spell(uuid, text, integer, integer, integer, text, text, bigint, bigint, boolean, uuid[], text, bigint, text, boolean, jsonb, boolean, boolean, text)';
+    const signature = 'public.cast_spell(uuid, text, integer, integer, integer, text, text, bigint, bigint, boolean, uuid[], text, bigint, text, boolean, jsonb, boolean, boolean, text, boolean)';
     expect(sql(`select has_function_privilege('anon', '${signature}', 'execute') as may`)).toEqual([{ may: false }]);
     const draft = await hero(world.playerA, { 'fen-ward': 1 }, { approval: 'draft' });
     expect((await cast(draft, 'fen-ward', ward(theirs))).error).toMatchObject({ code: '42501' });

@@ -80,10 +80,8 @@ export function TimersSheet({ table, failed, onRetry, onStart, onVoteMinutes, on
 function Minutes({ of, value, onChange, why }: { of: string; value: number; onChange: (minutes: number) => void; why: string }) {
   const { min, max } = TIMER_MINUTES;
   return (
-    <div className="stepper-pill">
-      <SheetScope.Provider value={false}>
-        <LimitStepper label={`${of} minutes`} value={value} min={min} max={max} figure={`${value} min`} onChange={onChange} atLeast={{ title: '1 minute at least.', why }} atMost={{ title: '60 minutes at most.', why }} />
-      </SheetScope.Provider>
-    </div>
+    <SheetScope.Provider value={false}>
+      <LimitStepper label={`${of} minutes`} value={value} min={min} max={max} figure={`${value} min`} onChange={onChange} atLeast={{ title: '1 minute at least.', why }} atMost={{ title: '60 minutes at most.', why }} />
+    </SheetScope.Provider>
   );
 }

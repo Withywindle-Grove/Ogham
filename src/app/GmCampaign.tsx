@@ -24,9 +24,11 @@ import {
 } from '../core/gmCampaign.ts';
 import { inviteLink } from '../core/invites.ts';
 import type { Db } from '../core/supabase.ts';
+import { undoLatest } from '../core/undo.ts';
 import { restoreCharacter, reviewCharacter } from '../modules/characters/commands.ts';
 import { languageList, languageText } from '../modules/characters/creationGuide.ts';
 import { changeCreation } from './creationRecord.ts';
+import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { exceptionsOf, withoutException } from './creationReview.ts';
 import { creationShown, patronWordsIn } from './patronGarb.ts';
 import { patronFirstForGm, patronNeededIn, patronSaidFor } from '../modules/characters/patrons.ts';
@@ -177,6 +179,14 @@ export function GmCampaign({
     };
   }, [db, user.id, campaign.id, logVersion, flagsVersion]);
   const [inviting, setInviting] = useState(false);
+  // The link shown in the open invite panel: its own row waits until the panel goes (#2378).
+  const [shownInvite, setShownInvite] = useState<string | null>(null);
+  // The next panel starts with no link, so no row waits for it.
+  const closeInvite = () => {
+    setInviting(false);
+    setShownInvite(null);
+  };
+  const openInvites = Array.isArray(invites) ? invites.filter((invite) => !(inviting && invite.id === shownInvite)) : [];
   // Setting rules' "Change rules for this campaign" opens the Optional rules group (ruled 2026-10-26).
   const [rulesFocus, setRulesFocus] = useState(0);
   // The ⋯'s Companies: the Players tab, scrolled to its Companies section.
@@ -589,7 +599,7 @@ export function GmCampaign({
     // Leaving Players closes an open "Invite a player" (M4b re-test, 2026-10-26), and puts away where "Go to
     // Waiting for you" was taking it (the review of #36).
     if (next !== section) {
-      setInviting(false);
+      closeInvite();
       setWaitingAt(null);
     }
     setSection(next);
@@ -793,11 +803,15 @@ export function GmCampaign({
                 db={db}
                 user={user}
                 campaign={campaign}
-                onMade={reload}
-                onDone={() => {
-                  setInviting(false);
+                onMade={(inviteId) => {
+                  setShownInvite(inviteId);
                   reload();
                 }}
+                onDone={() => {
+                  closeInvite();
+                  reload();
+                }}
+                onChange={reload}
               />
             )}
 
@@ -829,8 +843,8 @@ export function GmCampaign({
               </div>
             )}
 
-            {Array.isArray(invites) && invites.length > 0 && (
-              <WaitingInvites db={db} user={user} campaign={campaign} invites={invites} onChange={reload} />
+            {openInvites.length > 0 && (
+              <OpenInvites db={db} user={user} campaign={campaign} invites={openInvites} onChange={reload} />
             )}
 
             {Array.isArray(players) && (
@@ -1167,23 +1181,46 @@ function RestoreButton({
   );
 }
 
+/** Deactivates an invite link (#2378): nobody joins with it any more; the toast's Undo opens the same link again. */
+function useDeactivateLink(db: Db, user: CurrentUser, campaignId: string, onChange: () => void) {
+  const show = useToast();
+  return async (inviteId: string) => {
+    const result = await runCommand(registry, db, user, revokeInvite, { campaignId, inviteId });
+    if (result.ok) {
+      const undo = async () => {
+        const why = whyNotUndone(await undoAnswered((on) => undoLatest(registry, db, user, campaignId, revokeInvite.name, on), answeredRow(result)));
+        if (why) show({ text: why, error: true });
+        onChange();
+      };
+      show({ text: 'Link deactivated.', onUndo: () => void undo() });
+    }
+    return result;
+  };
+}
+
 function NewInvite({
   db,
   user,
   campaign,
   onMade,
   onDone,
+  onChange,
 }: {
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
-  onMade: () => void;
+  /** The link is made and shown here: its row stays out of Open invites meanwhile. */
+  onMade: (inviteId: string) => void;
+  /** Cancelled, or the link shown here is deactivated. */
   onDone: () => void;
+  /** The invites changed after the panel went: the toast's Undo. */
+  onChange: () => void;
 }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const { tip, failed } = useRefusal();
-  const [code, setCode] = useState<string | null>(null);
+  const [invite, setInvite] = useState<{ id: string; code: string; expires_at: string } | null>(null);
+  const deactivateLink = useDeactivateLink(db, user, campaign.id, onChange);
 
   async function make(event: FormEvent) {
     event.preventDefault();
@@ -1193,24 +1230,38 @@ function NewInvite({
     const result = await runCommand(registry, db, user, createInvite, { campaignId: campaign.id, email: note });
     setBusy(false);
     if (result.ok) {
-      setCode(result.value.code);
-      onMade();
+      setInvite(result.value);
+      onMade(result.value.id);
     } else {
       failed(result.message, button);
     }
   }
 
-  if (code) {
+  async function deactivate(inviteId: string) {
+    if (busy) return;
+    const button = tappedButton();
+    setBusy(true);
+    const result = await deactivateLink(inviteId);
+    setBusy(false);
+    if (result.ok) onDone();
+    else failed(result.message, button);
+  }
+
+  if (invite) {
     return (
       <div className="gm__panel">
+        <p>Send this link to all your players. Each one makes a character, and you approve it.</p>
+        <ShareInvite campaign={campaign} code={invite.code} />
         <p>
-          Send this link to your player. It works once and expires in 14 days. When they join, they make a character and
-          you approve it.
+          The link is open until you tap <strong>Deactivate link</strong>, or until {shortDate(invite.expires_at)}. Players who joined
+          stay in.
         </p>
-        <ShareInvite campaign={campaign} code={code} />
-        <button type="button" className="button-secondary button-secondary--small" onClick={onDone}>
-          Done
-        </button>
+        <div className="gm__actions">
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void deactivate(invite.id)}>
+            Deactivate link
+          </button>
+        </div>
+        {tip}
       </div>
     );
   }
@@ -1285,7 +1336,7 @@ function ShareInvite({ campaign, code }: { campaign: OpenCampaign; code: string 
   );
 }
 
-function WaitingInvites({
+function OpenInvites({
   db,
   user,
   campaign,
@@ -1301,11 +1352,13 @@ function WaitingInvites({
   const [busyId, setBusyId] = useState<string | null>(null);
   const { tip, failed } = useRefusal();
   const [copied, setCopied] = useState<string | null>(null);
+  const deactivateLink = useDeactivateLink(db, user, campaign.id, onChange);
 
-  async function revoke(invite: WaitingInvite) {
+  async function deactivate(invite: WaitingInvite) {
+    if (busyId) return;
     const button = tappedButton();
     setBusyId(invite.id);
-    const result = await runCommand(registry, db, user, revokeInvite, { campaignId: campaign.id, inviteId: invite.id });
+    const result = await deactivateLink(invite.id);
     setBusyId(null);
     if (result.ok) onChange();
     else failed(result.message, button);
@@ -1318,14 +1371,14 @@ function WaitingInvites({
 
   return (
     <div className="gm__block">
-      <h3 className="label">Waiting invites</h3>
+      <h3 className="label">Open invites</h3>
       <ul className="gm__list">
         {invites.map((invite) => (
           <li key={invite.id} className="gm__row">
             <span className="gm__row-main">
               <span className="gm__row-name">{invite.note || 'No note'}</span>
               <span className="gm__meta">
-                <span className="gm__code">{invite.code}</span>, expires {shortDate(invite.expiresAt)}
+                <span className="gm__code">{invite.code}</span>, open until {shortDate(invite.expiresAt)}
               </span>
             </span>
             <span className="gm__actions">
@@ -1340,11 +1393,11 @@ function WaitingInvites({
               <button
                 type="button"
                 className="button-secondary"
-                aria-label={`Revoke ${invite.code}`}
+                aria-label={`Deactivate link for ${invite.code}`}
                 aria-busy={busyId === invite.id}
-                onClick={() => void revoke(invite)}
+                onClick={() => void deactivate(invite)}
               >
-                Revoke
+                Deactivate link
               </button>
             </span>
           </li>

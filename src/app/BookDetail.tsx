@@ -8,7 +8,7 @@ import { useState } from 'react';
 import type { Figure, StatBlockShown } from '../modules/library/statBlockLayout.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ActionBar, SourceLine } from '../ui/parts.tsx';
+import { SourceLine } from '../ui/parts.tsx';
 import { StatBlock, StatLine } from './StatBlock.tsx';
 import './BookDetail.css';
 import '../ui/creation.css';
@@ -107,7 +107,7 @@ export function BookDetailPopUp({ detail, onClose, preview = false, onGive = nul
   const character = uses !== undefined;
   return (
     <SheetScope.Provider value>
-      <Dialog label={titleWithCount(detail.name, detail.count)} onClose={onClose} preview={preview} bookHeading>
+      <Dialog label={titleWithCount(detail.name, detail.count)} onClose={onClose} preview={preview}>
         <div className="book-detail__body">
           {character && shown.descriptor && <p className="stat-block stat-block__descriptor">{shown.descriptor}</p>}
           <StatBlock shown={character ? { ...shown, descriptor: null } : shown} source={uses === undefined ? source : null} />
@@ -121,12 +121,12 @@ export function BookDetailPopUp({ detail, onClose, preview = false, onGive = nul
           {character && source && <SourceLine>{source}</SourceLine>}
         </div>
         {onGive && (
-          <ActionBar pair>
+          <div className="dialog__actions">
             <button type="button" className="button-primary" onClick={onGive}>
               <Icon name="open-palm" size={24} />
               Give
             </button>
-          </ActionBar>
+          </div>
         )}
       </Dialog>
     </SheetScope.Provider>

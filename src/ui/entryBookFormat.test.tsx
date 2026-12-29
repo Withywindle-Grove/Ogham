@@ -28,7 +28,7 @@ describe('an entry in the book format, inside creation (S3)', () => {
     // Purpose: the entry opens as the book prints it (cs-4): the name as its heading, the source as the last line,
     // "From your setting's rules: <book, page>." rather than a line under the name.
     render(<BookType>{entry()}</BookType>);
-    expect(within(sheet()).getByRole('heading', { name: 'Lantern Warden' }).className).toContain('book-heading');
+    expect(within(sheet()).getByRole('heading', { name: 'Lantern Warden' }).className).toBe('dialog__title');
     const last = sheet().querySelector('.book-source');
     expect(last?.textContent).toBe('From your setting’s rules: River Rules, p. 31.');
     expect(sheet().querySelector('.dialog__meta')).toBeNull();

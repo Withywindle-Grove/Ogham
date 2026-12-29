@@ -5,6 +5,8 @@
 //   Tapping a range on the bar scrolls the sheet so that range's first row sits just under the bar, and What you
 //   rolled and the bar both stay at the top of the sheet while it scrolls on (#571 round 2: the box is sticky too),
 //   under the sheet's head, which stays in view as every pop-up's does (FX2-7, #748).
+//   Two ranges share the whole bar in equal parts, so no empty dark end shows (#2326); on a tablet they stand in the
+//   same row as What you rolled, on a phone in the row under it (Francis, 2026-12-28).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -100,6 +102,39 @@ test('at Large text on a phone, the box and Show stay on one line', async ({ pag
 for (const size of SIZES) {
   test.describe(size.name, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
+
+    // Two ranges share the whole bar in equal parts, so no empty dark end shows after the last one (#2326).
+    test('a bar of two ranges is filled by them, in equal parts', async ({ page }) => {
+      await page.goto('/gallery.html?theme=light');
+      await page.evaluate(() => document.fonts.ready);
+      const bar = page.getByRole('group', { name: 'Go to rows' }).filter({ has: page.getByRole('button', { name: '51–100', exact: true }) }).first();
+      await bar.scrollIntoViewIfNeeded();
+      const parts = await bar.evaluate((el) => {
+        const row = el.getBoundingClientRect();
+        const cells = Array.from(el.children, (cell) => cell.getBoundingClientRect());
+        return { widths: cells.map((cell) => cell.width), endGap: row.right - cells.at(-1)!.right };
+      });
+      expect(parts.widths).toHaveLength(2);
+      expect(Math.abs(parts.widths[0]! - parts.widths[1]!)).toBeLessThan(1);
+      expect(parts.endGap).toBeLessThan(2);
+    });
+
+    // Where they fit, the ranges stand in the same row as What you rolled, after Show (Francis, 2026-12-28); on a phone
+    // they take the next row.
+    test(`two ranges stand ${size.name === 'tablet' ? 'in the same row as' : 'in the row under'} What you rolled`, async ({ page }) => {
+      await page.goto('/gallery.html?theme=light');
+      await page.evaluate(() => document.fonts.ready);
+      const bar = page.getByRole('group', { name: 'Go to rows' }).filter({ has: page.getByRole('button', { name: '51–100', exact: true }) }).first();
+      await bar.scrollIntoViewIfNeeded();
+      const ranges = (await bar.boundingBox())!;
+      const show = (await bar.locator('..').getByRole('button', { name: 'Show', exact: true }).boundingBox())!;
+      if (size.name === 'tablet') {
+        expect(Math.abs(ranges.y + ranges.height / 2 - (show.y + show.height / 2))).toBeLessThan(2);
+        expect(ranges.x).toBeGreaterThanOrEqual(show.x + show.width + 7);
+      } else {
+        expect(ranges.y).toBeGreaterThanOrEqual(show.y + show.height + 7);
+      }
+    });
 
     test(`a long table's rows: ${size.name === 'tablet' ? 'two columns' : 'one column'}`, async ({ page }) => {
       const sheet = await openSheet(page);

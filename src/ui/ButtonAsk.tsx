@@ -66,7 +66,7 @@ export function ButtonAsk({ title, question, answers, anchor, onPick, onClose }:
         </div>
         <div className="button-ask__answers">
           {answers.map((answer) => (
-            <button key={answer.id} type="button" className="button-ask__answer" onClick={() => onPick(answer.id)}>
+            <button key={answer.id} type="button" className="tile-surface button-ask__answer" onClick={() => onPick(answer.id)}>
               {answer.label}
             </button>
           ))}

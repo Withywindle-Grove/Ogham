@@ -157,14 +157,17 @@ describe("creation's tapped tables in the book's style (dec-10 D, #759's review;
     expect(css).toContain(".book-type :is(.table-sheet__rows, .table-sheet__long) :is(.option-row[aria-checked='true'], .pick-row--picked)");
     // The banding itself, a table's own rows and a cell's alike, is checked in a real browser: tests/layout/bookRows.spec.ts.
   });
-  it('the parts switch wraps to a second row rather than running past a phone’s sheet', async () => {
-    // Purpose: three or four parts, or long names at Large text, wrap (19-D2's caption), so nothing overflows 375 px.
-    const css = await readCss('src/ui/parts.css');
-    const at = css.indexOf('.button-row--switch {');
-    expect(at).toBeGreaterThan(-1);
-    const body = css.slice(at, css.indexOf('}', at));
-    expect(body).toContain('flex-wrap: wrap;');
-    expect(body).toContain('max-inline-size: 100%;');
+  it('the parts take a second row rather than running past a phone’s sheet', async () => {
+    // Purpose: three or four parts, or long names at Large text, take two rows (19-D2's caption), so nothing overflows
+    // 375 px. The shape is the row of choices' own (ButtonRow.test.tsx); here, that its two rows wrap inside the sheet.
+    const css = await readCss('src/ui/ButtonRow.css');
+    const ruleOf = (selector: string) => {
+      const at = css.indexOf(`${selector} {`);
+      expect(at).toBeGreaterThan(-1);
+      return css.slice(at, css.indexOf('}', at));
+    };
+    expect(ruleOf(".button-row[data-shape='two']")).toContain('flex-wrap: wrap;');
+    expect(ruleOf('.button-row')).toContain('max-inline-size: 100%;');
   });
 });
 
