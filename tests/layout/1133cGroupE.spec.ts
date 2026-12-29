@@ -180,10 +180,12 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
-    // Move the party (C-14): Move with the footprints, Cancel with its icon.
+    // Move the party (C-14): Move with the footprints, Cancel with its icon. Behind it, the "Lost" mark's ground is as
+    // tall as its words, not a line through them (#2452).
     name: 'move',
     open: async (page) => {
       await openFenTrek(page, 'gm', /The Long Fen Road/);
+      expect((await page.locator('.travel__lost').boundingBox())!.height).toBeGreaterThan(20);
       await page.getByRole('button', { name: 'Move', exact: true }).click();
       const pop = page.getByRole('dialog', { name: 'Move the party' });
       for (const name of ['Move', 'Cancel']) await expect(pop.getByRole('button', { name, exact: true }).locator('svg')).toHaveCount(1);

@@ -56,7 +56,7 @@
   background: var(--warning-1);
   color: var(--ink);
   font-size: var(--text-16);
-  line-height: var(--line-control);
+  line-height: var(--line-body);
 }
 
 .travel__pips {

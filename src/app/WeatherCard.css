@@ -29,6 +29,14 @@
   overflow-wrap: anywhere;
 }
 
+/* One roll, one look (#2452): the title and the field keep the book's face where the sheet round them does not (Urgent). */
+.weather-roll-title,
+.weather__form {
+  --font-heading: var(--font-book-text);
+  --font-body: var(--font-book-text);
+  font-family: var(--font-book-text);
+}
+
 /* The dice, their words, then "Roll for weather" (#2452): on the card, in Urgent, in Notices and in the Weather sheet. */
 .weather-roll-title {
   display: inline-flex;
