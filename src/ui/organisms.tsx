@@ -276,6 +276,9 @@ export function RulesForThisCampaign({
     opened.current = opening ? id : null;
     setOpen(opening ? (single ? [id] : [...open, id]) : open.filter((g) => g !== id));
   };
+  const fold = (g: RuleGroup, isOpen: boolean) => (
+    <GroupToggle name={g.name} count={g.summary ?? settingsLine(g.rules.length, changedIn(g.rules))} open={isOpen} onToggle={() => toggle(g.id)} />
+  );
   useLayoutEffect(() => {
     const id = opened.current;
     if (id === null || !open.includes(id)) return;
@@ -303,10 +306,14 @@ export function RulesForThisCampaign({
                 <RuleSourceGroup title={g.name} {...g.source} open={isOpen} onToggle={() => toggle(g.id)} />
               ) : (
                 <>
-                  <div className="rule-card__head">
-                    <GroupToggle name={g.name} count={g.summary ?? settingsLine(g.rules.length, changedIn(g.rules))} open={isOpen} onToggle={() => toggle(g.id)} />
-                    {g.info}
-                  </div>
+                  {g.info ? (
+                    <div className="rule-card__head rule-card__head--group">
+                      {fold(g, isOpen)}
+                      {g.info}
+                    </div>
+                  ) : (
+                    fold(g, isOpen)
+                  )}
                   {isOpen && g.body}
                   {isOpen && g.rules.map((r) => <Rule key={r.id} rule={r} onChange={onChange} />)}
                 </>

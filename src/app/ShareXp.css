@@ -102,6 +102,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  /* With the foot's own space: as much over the button as under it (#2456). */
+  padding-block-end: var(--space-2);
 }
 
 .share-xp__missing {

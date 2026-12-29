@@ -149,7 +149,16 @@ const PLACES: Place[] = [
       return pop;
     },
     // The field under the label keeps its own tap where the ⓘ's 44 px reach over it.
-    also: async (page) => expect(await topEdgeIsItsOwn(page, '.give-xp__to')).toBe(true),
+    also: async (page) => {
+      expect(await topEdgeIsItsOwn(page, '.give-xp__to')).toBe(true);
+      // As drawn: as much space over the button as under it (a phone's sheet has a little more under it).
+      const why = (await page.locator('#give-xp-why').boundingBox())!;
+      const give = (await page.getByRole('button', { name: 'Give XP to 3' }).boundingBox())!;
+      const card = (await page.getByRole('dialog', { name: 'Give XP or a level' }).boundingBox())!;
+      const over = give.y - (why.y + why.height);
+      expect(over, 'px over the button').toBeGreaterThanOrEqual(23);
+      expect(Math.abs(card.y + card.height - (give.y + give.height) - over), 'px under the button against over it').toBeLessThanOrEqual(5);
+    },
   },
   {
     name: 'watch',
@@ -303,7 +312,7 @@ async function infoAfterButton(button: Locator, info: Locator) {
   expect(a.width - words, 'the button is as wide as its words').toBeLessThanOrEqual(56);
 }
 
-/** The ⓘ after a fold's words: at most 24 px from the last letter to the ring, on its line, and its tap leaves the fold open. */
+/** The ⓘ after a fold's words: 4 to 10 px from the last letter to the ring, on its line, and its tap leaves the fold open. */
 async function infoAfterFold(page: Page, fold: Locator, info: Locator) {
   const right = await fold.evaluate((el) => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -316,8 +325,9 @@ async function infoAfterFold(page: Page, fold: Locator, info: Locator) {
     return end;
   });
   const box = (await info.boundingBox())!;
-  expect(box.x + 12 - right, 'px from the words to the ⓘ').toBeLessThanOrEqual(24);
-  expect(box.x).toBeGreaterThanOrEqual(right - 1);
+  // The ring begins 12.5 px inside the 44 px target.
+  expect(box.x + 12.5 - right, 'px from the words to the ⓘ').toBeLessThanOrEqual(10);
+  expect(box.x + 12.5 - right, 'px from the words to the ⓘ').toBeGreaterThanOrEqual(4);
   await info.click();
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('Escape');

@@ -68,3 +68,8 @@
   font: inherit;
   font-weight: 700;
 }
+
+/* 7 px from the last letter to the ring, as every ⓘ after its words. */
+.fields__hidden > .info-button {
+  margin-inline-start: calc(var(--space-3) / -2);
+}
