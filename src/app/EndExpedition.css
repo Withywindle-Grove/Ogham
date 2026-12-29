@@ -1,0 +1,28 @@
+/* End expedition away from a town (#2251; page 87, frame 87-D1). Tokens only. */
+.end-expedition {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: var(--space-4);
+  margin-block-end: var(--space-4);
+}
+
+/* On a tablet and a PC the card is as wide whatever is picked, as Start expedition's. */
+@media (min-width: 700px) {
+  .dialog:has(> .end-expedition) {
+    inline-size: min(var(--popup-width-max), 100%);
+  }
+}
+
+/* "Transit time" with its − and +; the stepper goes under the words where both don't fit. */
+.end-expedition__transit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.end-expedition__name {
+  font-size: var(--text-20);
+  font-weight: var(--weight-bold);
+}

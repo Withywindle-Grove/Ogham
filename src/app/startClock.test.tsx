@@ -28,6 +28,7 @@ import { setPlace } from '../modules/expedition/placePlay.ts';
 import { POINT_TO_POINT_ID } from '../modules/expedition/modes.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { endAtSettlement, openEndCard } from '../testing/endExpedition.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { openDepart, startExpedition, wayOfExploring } from '../testing/depart.ts';
 
@@ -129,6 +130,8 @@ describe('Where? (DG1)', () => {
     expect(placeEvent?.audience).toBe('gm');
 
     await menuItem(user, 'End expedition');
+    await endAtSettlement(user);
+    await openEndCard(user);
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Done' }));
     // Through the picker (pull request 2): the place is under Recently visited, and Where? names it (B7: no Clear,
@@ -155,6 +158,8 @@ describe('Where? (DG1)', () => {
     const place = world.tables.places.find((p) => p.name === 'Reed Hollow')!;
     expect(world.tables.exploration_choices).toMatchObject([{ campaign_id: campaign, place_id: place.id, way: 'waterborne', undone: false }]);
     await menuItem(user, 'End expedition');
+    await endAtSettlement(user);
+    await openEndCard(user);
     await user.click(await screen.findByRole('button', { name: 'Done' }));
     await pickListedPlace(user, 'Reed Hollow', /^Where: /, await openDepart(user));
     expect((await wayOfExploring(user)).getByRole('button', { pressed: true }).textContent).toBe('Waterborne');

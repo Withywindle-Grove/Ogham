@@ -117,6 +117,23 @@ describe('the town switches in the log (M5b step 6.0; sw-1 … sw-4)', () => {
     expect(sayL(event('downtime.start', { ...town, requestId, before: { mode: 'adventure' }, after: { mode: 'downtime' } }))).toBe('Priya started downtime with a full rest.');
   });
 
+  // Purpose (#2251; hidden means hidden): an End at a place says the place to a reader who may read it, and to any other
+  // reader the line of today's End; a Yes to In a safe place? folds in after the place.
+  it('says where the expedition ended to a reader who may read the place, and nothing of it to another', () => {
+    const at = { requestId: 'request-end-at' };
+    const lines = [
+      event('expedition.endAt', { ...at, targetTable: 'group_places', targetId: 'visit-2', before: null, after: { place_id: 'place-ferry' } }),
+      event('expedition.endAt', { ...at, targetTable: 'expeditions', targetId: 'expedition-1', before: { ended_at: null }, after: { ended_at: 172800, summary: { seconds: 172800 } } }),
+    ];
+    const saying = (more: Partial<typeof names>) => describeEntry(groupEntries(lines)[0]!, { ...names, ...more }, registry);
+    const placeNames = new Map([['place-ferry', 'Thornwick Ferry']]);
+    expect(saying({ placeNames })).toBe('Priya ended the expedition at Thornwick Ferry after 2 days.');
+    expect(saying({ placeNames, safeEnds: new Set(['expedition-1']) })).toBe('Priya ended the expedition at Thornwick Ferry in a safe place after 2 days.');
+    expect(saying({ placeNames: new Map() })).toBe('Priya ended the expedition after 2 days.');
+    // A player's device gets no line of a visit that is not shown to them.
+    expect(describeEntry(groupEntries(lines.slice(1))[0]!, names, registry)).toBe('Priya ended the expedition after 2 days.');
+  });
+
   // Purpose: a Yes to In a safe place? reads as one End line, folded in as it's read; No or no answer leaves it as it was (m8b-0 delivery 5).
   it("folds a Yes into End expedition's line, and says the answer's own Verbose line", () => {
     const ended = event('expedition.end', { targetTable: 'expeditions', targetId: 'expedition-1', requestId: 'request-end', before: { ended_at: null }, after: { ended_at: 600, summary: { seconds: 600 } } });

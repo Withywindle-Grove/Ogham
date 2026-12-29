@@ -24,7 +24,7 @@ import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from 
 import type { TurnClock } from './placeKnowledge.ts';
 import type { WayOfExploring } from './wayOfExploring.ts';
 import { campaignRow, resetInStep } from './townPlay.ts';
-import { advanceSentence, endDowntimeSentence, endExpeditionSentence, endSessionSentence, fullRestSentence, methodSentence, partOfDaySentence, passDowntimeSentence, safePathsSentence, safePlaceSentence, seasonNotNowSentence, sessionNumberSentence, setTimeSentence, startDowntimeSentence, startExpeditionSentence, startSessionSentence, startTimeSentence } from './clockLog.ts';
+import { advanceSentence, endDowntimeSentence, endExpeditionAtSentence, endExpeditionSentence, endSessionSentence, fullRestSentence, methodSentence, partOfDaySentence, passDowntimeSentence, safePathsSentence, safePlaceSentence, seasonNotNowSentence, sessionNumberSentence, setTimeSentence, startDowntimeSentence, startExpeditionSentence, startSessionSentence, startTimeSentence } from './clockLog.ts';
 import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
 
 /** What one advance (or several summed up) brought: the engine's result. */
@@ -575,6 +575,36 @@ export const endExpedition = defineCommand({
   run: (db, _user, input) => rpcRow(db.rpc('end_expedition', { expedition: input.expedition.id, seen_version: input.expedition.version }), toExpedition),
 });
 
+/**
+ * End expedition at a place (#2251; TWN6): away from a town the GM says where the party is, and how long the way there
+ * took. The place is one of the campaign's (`placeId`), one from a pack made or found in this same request
+ * (`packEntry`), or a typed name (`place`), which makes a settlement when no place has it. In one request the clock moves
+ * by the transit time, each group on the journey goes there, and the expedition ends: one line, one Undo.
+ */
+export const endExpeditionAt = defineCommand({
+  name: 'expedition.endAt',
+  describe: endExpeditionAtSentence,
+  // Undo marks the visits, and a place that the request made, undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
+  target: (input: { campaignId: string; expedition: Expedition; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; place?: string | null; transitSeconds: number }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  wrote: (_input, ended: Expedition) => expeditionRow(ended),
+  run: async (db, _user, input): Promise<CommandResult<Expedition>> => {
+    const made = input.packEntry ? await makePlaceInRequest(db, input.campaignId, input.packEntry, input.regionalTables) : null;
+    if (made && !made.ok) return made;
+    const placeId = made ? made.value.id : input.placeId;
+    return rpcRow(
+      db.rpc('end_expedition_at', {
+        expedition: input.expedition.id,
+        ...(placeId ? { place: placeId } : { place_name: input.place?.trim() ?? '' }),
+        transit_seconds: input.transitSeconds,
+        seen_version: input.expedition.version,
+      }),
+      toExpedition,
+    );
+  },
+});
+
 /** Full rest (D23), a one-tap line in the end summary: the named ability uses come back for each character who went. */
 export const fullRest = defineCommand({
   name: 'expedition.fullRest',
@@ -882,7 +912,7 @@ export const setStartTime = defineCommand({
   },
 });
 
-export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, fullRest, leaveBySafePaths, changeMethod, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
+export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, endExpeditionAt, fullRest, leaveBySafePaths, changeMethod, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
 
 // Reading the time ---------------------------------------------------------------------------------------------------
 

@@ -735,6 +735,7 @@ export function createFakeDb(): FakeWorld {
             table === 'expedition_places' ||
             // Like the database (M5 step 11): places and where groups are are the GM's lines alone.
             table === 'places' ||
+            table === 'place_notes' ||
             table === 'group_places' ||
             // Like the database (December step 4, piece c): a move's record (the way taken) is the GM's alone.
             table === 'place_moves' ||
@@ -1838,11 +1839,11 @@ export function createFakeDb(): FakeWorld {
   const endSuggestions = (campaign: unknown, group: number | null, why: Ending, tag: Tag, onlyPaths = false) => endSceneSuggestions(tables, changeSuggestion, tag, campaign, group, why, onlyPaths);
   // Places (M5 step 11): a place of that name for the campaign (made if new), and a group put at it, hidden.
   // Like …_m8b_0_places_from_packs.sql: a typed name finds a typed place first, else the one pack place of that name.
-  const namePlace = (campaign: unknown, name: string, tag: Tag): Row => {
+  const namePlace = (campaign: unknown, name: string, tag: Tag, settlement: Row | null = null): Row => {
     const named = tables.places.filter((p) => p.campaign_id === campaign && !p.undone && String(p.name).toLowerCase() === name.toLowerCase());
     const found = named.find((p) => !p.pack_entry_id) ?? (named.length === 1 ? named[0] : undefined);
     if (found) return found;
-    const place: Row = { ...packlessPlace, id: newId('place'), campaign_id: campaign, name, description: '', version: 1, undone: false, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date(Date.now() + nextId).toISOString() };
+    const place: Row = { ...packlessPlace, settlement, id: newId('place'), campaign_id: campaign, name, description: '', version: 1, undone: false, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date(Date.now() + nextId).toISOString() };
     tables.places.push(place);
     log('places', null, structuredClone(place), tag);
     const notes: Row = { id: place.id, campaign_id: campaign, traps: '', puzzles: '', encounters: '', treasure: '', doors: '', version: 1, undone: false, updated_at: new Date().toISOString() };
@@ -6591,6 +6592,36 @@ export function createFakeDb(): FakeWorld {
       switchAtTripEnd(tables, row, changeSwitch(tag));
       // M5b step 6a (dt-2): the campaign stays in Adventure; Start downtime is its own tap.
       return copy(row);
+    },
+    // End expedition at a town (#2251), held to the database by endExpeditionAt.scenario.ts.
+    // mirrors: public.end_expedition_at from 20270102000500_town_2251_end_expedition_at.sql
+    // mirrors: private.travelling_groups from 20270102000500_town_2251_end_expedition_at.sql
+    end_expedition_at: ({ expedition, place, place_name, transit_seconds, seen_version }, tag) => {
+      const row = tables.expeditions.find((x) => x.id === expedition);
+      if (!row || !isGmOf(row.campaign_id)) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
+      if (row.undone) return raised('That expedition was undone.');
+      if (row.ended_at !== null) return repeated(tag, row.id) ? copy(row) : raised('That expedition has already ended.');
+      const transit = Number(transit_seconds ?? 0);
+      if (transit < 0) return raised("The transit time can't be below 0.");
+      const typed = typeof place_name === 'string' ? place_name.trim() : '';
+      if (!place && !typed) return raised('Pick where the party is.');
+      const picked = place ? placeInCampaign(row.campaign_id, place) : undefined;
+      if (place && !picked) return raised("That place isn't in this campaign.");
+      if (!place && typed.length > 200) return raised("A place's name is at most 200 characters.");
+      return allOrNothing(() => {
+        const there = picked ?? namePlace(row.campaign_id, typed, tag, {});
+        if (transit > 0) {
+          const moved = moveClock(row.campaign_id, null, tag, (seconds) => seconds + transit);
+          if (moved.error) return moved;
+        }
+        const party = activeIn(row.campaign_id).filter((a) => (a.kind ?? 'pc') === 'pc');
+        const travelling = new Set(party.length > 0 ? party.filter((a) => !staysBehind(tables, a.id)).map((a) => groupNumberOf(a.id)) : [1]);
+        for (const group of [...travelling].sort((a, b) => a - b)) {
+          const here = tables.group_places.find((g) => g.expedition_id === row.id && g.group_number === group && !g.moved_on && !g.undone);
+          if (!here || here.place_id !== there.id) putGroupAt(row.campaign_id, row.id, group, there.id, tag);
+        }
+        return expeditionRpcsRest.end_expedition!({ expedition, seen_version }, tag);
+      });
     },
     // Like the database (…_m5b_6a_time_in_town.sql): a full rest for every character in play, then Downtime.
     start_downtime: ({ campaign, refills }, tag) => {

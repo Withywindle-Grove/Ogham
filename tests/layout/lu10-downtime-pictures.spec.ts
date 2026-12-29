@@ -11,6 +11,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { departStart, openDepart } from './depart.ts';
+import { endExpeditionAway } from './endExpedition.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -116,9 +117,7 @@ for (const size of SIZES) {
         await page.getByRole('button', { name: 'Start session' }).click();
         await openDepart(page);
         await departStart(page);
-        await page.getByRole('button', { name: 'Time options' }).click();
-        await page.getByRole('button', { name: 'End expedition' }).click();
-        const card = page.getByRole('region', { name: 'Expedition ended' });
+        const card = await endExpeditionAway(page);
         await expect(card).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         await card.getByRole('radio', { name: 'Yes' }).or(card.getByRole('button', { name: 'Yes', exact: true })).first().click();

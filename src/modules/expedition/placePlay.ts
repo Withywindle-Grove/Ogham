@@ -79,7 +79,7 @@ export interface Place {
   commonShut?: true;
 }
 
-/** A settlement as the pack marks it: its size (one of the rules set's sizes) and, for the GM's card, its population. */
+/** A settlement as the pack marks it: its size (one of the rules set's sizes; '' when nobody said) and, for the GM's card, its population. */
 export interface Settlement {
   size: string;
   population: number | null;
@@ -97,10 +97,11 @@ export interface PackLink {
 /** The columns of a place the GM's screens read. */
 export const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town, pack_id, pack_entry_id, pack_type, pack_parent_id, pack_key, players_name, region_id, terrain_id, settlement, key_shown, common_shut';
 
+/** A settlement with no size (a name typed at End expedition, #2251) reads as one too, as `private.town_of_group` has it. */
 const asSettlement = (value: unknown): Settlement | null => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const v = value as Record<string, unknown>;
-  return typeof v.size === 'string' && v.size ? { size: v.size, population: typeof v.population === 'number' ? v.population : null } : null;
+  return { size: typeof v.size === 'string' ? v.size : '', population: typeof v.population === 'number' ? v.population : null };
 };
 
 /** The place is a settlement: marked so by its pack, or (older places, M5b 6b) marked Safe or Hostile by the GM. */

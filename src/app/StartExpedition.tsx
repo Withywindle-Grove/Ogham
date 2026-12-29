@@ -48,6 +48,20 @@ export interface StartExpeditionProps {
   onClose: () => void;
 }
 
+/** Where, as Start and End expedition ask it: a tile with the picked place, its Area under it, that opens the picker. `none`: its words before a pick. */
+export function WhereTile({ shown, none, onOpen }: { shown: { name: string; area: string | null } | null; none: string; onOpen: () => void }) {
+  return (
+    <button type="button" className="start-expedition__where tile-surface" aria-label={`Where: ${shown ? [shown.name, shown.area].filter(Boolean).join(', ') : none}`} onClick={onOpen}>
+      <StepIcon name="travel" size={24} />
+      <span className="start-expedition__words">
+        <span className="start-expedition__name">{shown?.name ?? none}</span>
+        {shown?.area && <span className="start-expedition__area">{shown.area}</span>}
+      </span>
+      <Icon name="chevron" size={20} />
+    </button>
+  );
+}
+
 export function StartExpedition({ db, campaignId, modes, recent, onReadRules, onStart, onClose }: StartExpeditionProps) {
   const [read, setRead] = useState<Read | null | 'failed'>(null);
   const [place, setPlace] = useState<StartPick['place'] | null>(null);
@@ -118,14 +132,7 @@ export function StartExpedition({ db, campaignId, modes, recent, onReadRules, on
             onClose={onClose}
           >
             <div className="start-expedition book-faces">
-              <button type="button" className="start-expedition__where tile-surface" aria-label={`Where: ${shown ? [shown.name, shown.area].filter(Boolean).join(', ') : 'Pick a Location'}`} onClick={() => setPicking(true)}>
-                <StepIcon name="travel" size={24} />
-                <span className="start-expedition__words">
-                  <span className="start-expedition__name">{shown?.name ?? 'Pick a Location'}</span>
-                  {shown?.area && <span className="start-expedition__area">{shown.area}</span>}
-                </span>
-                <Icon name="chevron" size={20} />
-              </button>
+              <WhereTile shown={shown} none="Pick a Location" onOpen={() => setPicking(true)} />
               {failed && (
                 <Note tone="warning">
                   The places couldn't be read. Check your connection.{' '}

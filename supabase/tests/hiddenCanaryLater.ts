@@ -10,6 +10,7 @@
 // And 85 (#2245): the place without a name that the GM moved a character to, after the expedition ended in the market.
 // And 86 to 91 (#2247): of that place, an open paragraph and an open rule, which its character's player alone reads, a
 // shut paragraph, group and rule beside them, and an open special line.
+// And 92 (#2251): the GM's name of the place where End expedition put the party.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -32,7 +33,7 @@ import { showMagicRow, tableKey } from '../../src/modules/expedition/magicItemRo
 import { shareMap } from '../../src/modules/expedition/placeMap.ts';
 import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { setCheckInForce, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
-import { endExpedition, loadScene } from '../../src/modules/expedition/play.ts';
+import { endExpedition, endExpeditionAt, loadScene } from '../../src/modules/expedition/play.ts';
 import type { TownPlaceRef } from '../../src/modules/expedition/town.ts';
 import { showTownKey } from '../../src/modules/expedition/townNames.ts';
 import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
@@ -123,6 +124,7 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   90: { what: 'a rule of that place that the GM shut (#2247)', told: [], gm: 'table library_entries, column data' },
   // #2264 and #2269 send the open special lines: then player B is told this one.
   91: { what: "an open special line of a shop there, which no read sends yet (#2244, #2247)", told: [], gm: 'table place_row_shows, column words' },
+  92: { what: "the GM's name of the place where the expedition ended, a day away, which players read under another (#2251)", told: [], gm: 'table places, column name' },
 };
 
 /**
@@ -451,6 +453,12 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   await gm(moveInTown, { campaignId, who: [{ id: world.ashId, campaignId, ownerUserId: world.playerB.id }], to: `place:cn-${idMark(85)}` });
   await sweepHere('the market, each on their own');
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.end', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });
+
+  // The expedition ends at a place a day away whose name the GM keeps (#2251), and is taken back too.
+  const ferry = await placeRow(`The ${mark(92)} ferry`, 'cn-ferry', { players_name: 'The old ferry', settlement: { size: 'Village' } });
+  await gm(endExpeditionAt, { campaignId, expedition: (await loadScene(db, campaignId))!.expedition!, placeId: ferry, transitSeconds: 86_400 });
+  await sweepHere('the end at the ferry');
+  await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.endAt', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });
 
   // Back at the hut, and Ash sets off alone there: the new group's rows stand on the old group's visits.
   await goTo(hut, 'The Heron Hut');

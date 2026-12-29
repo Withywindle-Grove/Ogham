@@ -8,6 +8,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { expectTab, openTab } from './playerTabs.ts';
 import { departStart, openDepart } from './depart.ts';
+import { ANY_SETTLEMENT, endSheet } from './endExpedition.ts';
 import { stepTile } from './gmTiles.ts';
 
 interface Budget {
@@ -229,9 +230,11 @@ for (const size of [
       // M8b, with Handouts (D26): Send → Send.
     });
 
-    test('10. End the expedition with a full rest (GM): 3 taps, 0 screen changes', async ({ page }) => {
-      // ⋯ → End expedition (summary with Undo, no confirm) → Full rest (ruled 2026-10-29, D22). No dungeon-exit
-      // rule here, so no escape rolls (they arrive in M5 step 12).
+    test('10. End the expedition with a full rest, away from a town (GM): 8 taps, 0 screen changes', async ({ page }) => {
+      // ⋯ → End expedition → its sheet asks where the party is (#2251; 87-D1): Where → Other → (the name typed) Set
+      // place → End expedition (summary with Undo, no confirm) → Notices, where the card waits at a place (#1334) →
+      // Full rest (ruled 2026-10-29, D22). In a town: ⋯, End expedition, Notices, Full rest. No dungeon-exit rule
+      // here, so no escape rolls (they arrive in M5 step 12).
       await gmScene(page, true);
       await openDepart(page);
       await departStart(page);
@@ -241,11 +244,18 @@ for (const size of [
       await journey.start();
       await journey.tap(page.getByRole('button', { name: 'Time options' }));
       await journey.tap(page.getByRole('button', { name: 'End expedition' }));
+      const sheet = endSheet(page);
+      await journey.tap(sheet.getByRole('button', { name: 'Where: Pick a place' }));
+      await journey.tap(page.getByRole('button', { name: /^Other: / }));
+      await page.getByRole('textbox', { name: "A place that isn't listed" }).fill(ANY_SETTLEMENT);
+      await journey.tap(page.getByRole('button', { name: 'Set place' }));
+      await journey.tap(sheet.getByRole('button', { name: 'End expedition' }));
+      await journey.tap(page.getByRole('button', { name: /^Notices, \d+ waiting$/ }));
       // The card's line, not the toast's "Expedition ended. Took 10 minutes." (S19).
       await expect(page.getByText('Took 10 minutes.', { exact: true })).toBeVisible();
       await journey.tap(page.getByRole('button', { name: 'Full rest' }));
       await expect(page.getByText('Rest and day abilities are back.')).toBeVisible();
-      journey.expectWithin({ taps: 3, screens: 0 });
+      journey.expectWithin({ taps: 8, screens: 0 });
     });
 
     // M5 step 11, places per group (plain tests, not numbered journeys). The GM and the player can't share one page's

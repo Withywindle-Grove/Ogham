@@ -75,6 +75,7 @@ import {
   advanceTime,
   advanceTimeBy,
   endExpedition,
+  endExpeditionAt,
   endDowntime,
   nextPartOfDay,
   startDowntime,
@@ -1099,6 +1100,11 @@ export const permissionCases: PermissionCase[] = [
     return { campaignId, expedition: await w.freshExpedition(campaignId) };
   }, true),
   rule("a player can't end the expedition", 'playerB', endExpedition, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId) }), false),
+  rule('the GM can end the expedition at a place', 'gm', endExpeditionAt, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, expedition: await w.freshExpedition(campaignId), place: 'Reed Cross', transitSeconds: 86_400 };
+  }, true),
+  rule("a player can't end the expedition at a place", 'playerB', endExpeditionAt, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId), place: 'Reed Cross', transitSeconds: 0 }), false),
   // Start and End downtime (M5b step 6a; ST10, ST11 as split by dt-2): the GM's.
   rule('the GM can start downtime', 'gm', startDowntime, async (w) => ({ campaignId: await w.freshTownCampaign(), refills: {} }), true),
   rule("a player can't start downtime", 'playerA', startDowntime, (w) => ({ campaignId: w.campaignId, refills: {} }), false),

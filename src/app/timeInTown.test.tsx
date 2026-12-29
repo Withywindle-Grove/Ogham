@@ -16,6 +16,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openTimeOptions, startExpedition } from '../testing/depart.ts';
+import { endAtSettlement, endFromMenu, openEndCard } from '../testing/endExpedition.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -124,6 +125,8 @@ describe('time in town (M5b step 6a)', () => {
     // The row alone: the lines that explain left the ⋯ menu (#1670, SB2).
     expect(end.textContent).toBe('End expedition');
     await user.click(end);
+    await endAtSettlement(user);
+    await openEndCard(user);
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     expect(row().mode).toBe('adventure');
     expect(tripsUnderWay()).toHaveLength(0);
@@ -136,7 +139,7 @@ describe('time in town (M5b step 6a)', () => {
 
     // End it again and close the summary: in town, the town's step and Start expedition.
     await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(screen.getByRole('button', { name: 'End expedition' }));
+    await endFromMenu(user);
     await user.click(within(await screen.findByRole('region', { name: 'Expedition ended' })).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('button', { name: '+1 day' })).toBeNull();
     await openTimeOptions(user);
@@ -157,7 +160,7 @@ describe('time in town (M5b step 6a)', () => {
     // Start downtime isn't offered while an expedition is under way.
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     expect(screen.queryByRole('button', { name: /Start downtime/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'End expedition' }));
+    await endFromMenu(user);
     await screen.findByText('Expedition ended');
 
     await menuItem(user, 'Start downtime');

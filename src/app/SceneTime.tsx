@@ -85,6 +85,7 @@ import {
   type StartTime,
   answerSafePlace,
   endExpedition,
+  endExpeditionAt,
   endSession,
   expeditionLine,
   stepOfLine,
@@ -175,6 +176,7 @@ import { placeByLink } from '../modules/expedition/placeTaps.ts';
 import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, regionAllows, type ChainEntry, type PlaceCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
+import { EndExpedition, type EndPlace } from './EndExpedition.tsx';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadMoveOn, moveTime, stepUnitHere } from '../modules/expedition/moveOnWays.ts';
 import { loadRecharging } from '../modules/expedition/recharging.ts';
@@ -226,6 +228,8 @@ import { entryByRef, ofKindByRef } from '../modules/library/stack.ts';
 
 // How long a press on the main advance must last to ask "how many" (ms).
 
+/** Where `expedition.endAt` ends it, and the seconds on the way there. */
+type EndAt = Pick<Parameters<typeof endExpeditionAt.run>[2], 'placeId' | 'packEntry' | 'regionalTables' | 'place' | 'transitSeconds'>;
 /** An item line that recharges on a timer, as the GM's device read it. */
 type RechargeItem = Awaited<ReturnType<typeof loadRecharging>>[number];
 
@@ -371,6 +375,8 @@ export function SceneTime({
   const [ended, setEnded] = useState<Expedition | null>(null);
   // The row End expedition answered it changed (FX3-15): the end card's Undo takes back that end.
   const endRow = useRef<ChangeTarget | null>(null);
+  // Which command ended it, for its Undo: at once in a town, or at a place the GM picked (#2251).
+  const endedBy = useRef<'expedition.end' | 'expedition.endAt'>('expedition.end');
   // Start downtime's full rest (M5b step 6a): who rested, shown with Undo until closed; null when none to show.
   const [downtimeBegan, setDowntimeBegan] = useState<WentCharacter[] | null | 'none'>('none');
   // The row Start downtime answered it changed (FX3-15): the panel's Undo takes back that change.
@@ -378,7 +384,7 @@ export function SceneTime({
   // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
-  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'why' | 'depart' | 'giveXp' | 'hooks' | null>(null);
+  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'why' | 'depart' | 'end' | 'giveXp' | 'hooks' | null>(null);
   // The list "Players still see" (#2083), as its line in the ⋯ read it.
   const [stillShown, setStillShown] = useState<readonly StillShown[] | null>(null);
   // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
@@ -1988,15 +1994,14 @@ export function SceneTime({
       return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn }, shown);
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
-    // menu's End expedition does at once (its command, its toast "Expedition ended. …" with Undo, the summary card),
-    // with no escape rolls: the pack says the party is at a way out. While the last change is still saving, it says so
+    // menu's End expedition does (`endExpeditionTap`), with no escape rolls: the pack says the party is at a way out. While the last change is still saving, it says so
     // rather than nothing (the sheet stays open; #1086's review, finding 5), in the words the place's rules use.
     leave: async () => {
       if (busy.current || showingAgain.current > 0) {
         refusal.refuse(STILL_SAVING);
         return false;
       }
-      return endHeldByNight() ? false : endWithToast();
+      return endHeldByNight() ? false : endExpeditionTap();
     },
     // Next turn from the place page (DT2, DT6; #952): only while a session runs and nothing holds the band; else it says why.
     next: (button) => {
@@ -2212,10 +2217,32 @@ export function SceneTime({
   const headingNow = sliceBehind !== null ? now : (shownSeconds ?? now);
   const headingTitle = headingNow === now ? title : titleAt(headingNow);
 
-  /** End expedition itself (⋯): the end, and its toast with Undo (S19, T11). */
-  async function endWithToast(): Promise<boolean> {
-    const ending = await endNow();
-    if (ending) endToast.current = toasts.show({ text: `Expedition ended. ${tookWords(ending.done)}`, onUndo: () => void whileShowing(() => undoNewest('expedition.end', ending.on, unEnd(ending.taken))) });
+  /**
+   * End expedition tapped (⋯, or Travel's last row at a way out; #2251, TWN6): in a town it ends there, at once;
+   * anywhere else, and while where the group stands isn't read, the sheet asks where the party is.
+   */
+  async function endExpeditionTap(): Promise<boolean> {
+    const at = page?.exploring;
+    if (at?.settlement && at.expeditionId === expeditionId) return endWithToast();
+    setAsking('end');
+    return true;
+  }
+
+  /** The sheet's End expedition: at the picked place, after the days on the way. The sheet stays when it is refused. */
+  async function endAtPicked(picked: EndPlace, days: number) {
+    if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return refusal.refuse(`A place's name is at most ${PLACE_NAME_MAX} characters.`);
+    if (endHeldByNight() || heldBySave(true)) return;
+    const packEntry = picked.kind === 'pack' ? await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, picked.place.packId, picked.place.entryId) : null;
+    if (picked.kind === 'pack' && !packEntry) return refusal.failed(PLACE_GONE);
+    const place = picked.kind === 'place' ? { placeId: picked.place.id } : picked.kind === 'pack' ? { packEntry, regionalTables: regionalTablesOfRulesSets(setting) } : { place: picked.name };
+    if (await endWithToast({ ...place, transitSeconds: days * (units.day ?? 86_400) })) setAsking(null);
+  }
+
+  /** End expedition itself: the end, and its toast with Undo (S19, T11). `at`: at a place picked for it. */
+  async function endWithToast(at?: EndAt): Promise<boolean> {
+    const ending = await endNow(at);
+    const by = endedBy.current;
+    if (ending) endToast.current = toasts.show({ text: `Expedition ended. ${tookWords(ending.done)}`, onUndo: () => void whileShowing(() => undoNewest(by, ending.on, unEnd(ending.taken))) });
     return !!ending;
   }
 
@@ -2231,15 +2258,16 @@ export function SceneTime({
    * GM device counts too. Gives back the ended expedition and the reveals taken back (for End's Undo). The taps are held
    * from the end to the last take-back: a save between them would leave words with the players.
    */
-  async function endNow(): Promise<{ done: Expedition; taken: CheckReveal[]; on: ChangeTarget | null } | null> {
+  async function endNow(at?: EndAt): Promise<{ done: Expedition; taken: CheckReveal[]; on: ChangeTarget | null } | null> {
     if (!expedition || busy.current) return null;
     const taken: CheckReveal[] = [];
     let ended: { value: Expedition; on: ChangeTarget | null } | null;
     busy.current = true;
     ending.current = true;
     try {
-      ended = await send(endExpedition, { campaignId: campaign.id, expedition });
+      ended = at ? await send(endExpeditionAt, { campaignId: campaign.id, expedition, ...at }) : await send(endExpedition, { campaignId: campaign.id, expedition });
       if (!ended) return null;
+      endedBy.current = at ? 'expedition.endAt' : 'expedition.end';
       endRow.current = ended.on;
       const standing = (await loadCheckReveals(db, campaign.id)) ?? reveals;
       for (const reveal of standing) if (await takeBackNow(reveal, send)) taken.push(reveal);
@@ -2583,7 +2611,7 @@ export function SceneTime({
   // Last, the settlement's and downtime's own rows, until their loop: Start and End downtime, +1 week, To day, and a town
   // switch the page doesn't draw.
   const menuRows: GmSceneMenuRows = [
-    !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', onTap: () => !endHeldByNight() && !heldBySave(true) && void endWithToast() },
+    !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', onTap: () => !endHeldByNight() && !heldBySave(true) && void endExpeditionTap() },
     // Only while a session runs (p2p-4), and not over the end's own card.
     sessionNow === 'running' && (inTown || inDowntime) && !ended && { id: 'depart', icon: 'journey', words: DEPART_LABEL, onTap: () => !heldBySave() && setAsking('depart') },
     session
@@ -2962,7 +2990,7 @@ export function SceneTime({
                 undoNewest={(type, on) => void undoNewest(type, on)}
                 // Without a provider (no panel anywhere) nothing else claims the accent while the card is up.
                 accent={waitingAccent === undefined ? owner !== 'session' : accentOn(endId)}
-                onUndo={() => void undoNewest('expedition.end', endRow.current, () => setEnded(null))}
+                onUndo={() => void undoNewest(endedBy.current, endRow.current, () => setEnded(null))}
                 onAnswer={async (safe) => {
                   const done = await act(answerSafePlace, { campaignId: campaign.id, expedition: endShown, safe });
                   if (done) setEnded(done);
@@ -3029,6 +3057,17 @@ export function SceneTime({
   if (asking === 'depart' && expedition) setAsking(null);
   const departDialog = asking === 'depart' && gm && !expedition && (
     <StartExpedition db={db} campaignId={campaign.id} modes={setting ? exploration.modes : null} recent={recentRows} onReadRules={() => setRulesAsked((n) => n + 1)} onStart={(pick) => void depart(pick)} onClose={() => setAsking(null)} />
+  );
+  if (asking === 'end' && !expedition) setAsking(null);
+  const endDialog = asking === 'end' && gm && expedition && (
+    <EndExpedition
+      db={db}
+      campaignId={campaign.id}
+      recent={gmPlace?.recentRows ?? recentRows}
+      current={[...(gmPlace?.groupPlaces?.values() ?? [])].find((g) => g.placeId === page?.exploring?.placeId)?.place ?? null}
+      onEnd={(place, days) => void endAtPicked(place, days)}
+      onClose={() => setAsking(null)}
+    />
   );
   // The Weather sheet (S10, T6): the GM's, from the Weather fact or Waiting for you's "Weather: to roll".
   const weatherSheet = weatherOpen && gm && (
@@ -3122,6 +3161,7 @@ export function SceneTime({
       {noCheckDialog}
       {whyDialog}
       {departDialog}
+      {endDialog}
       {giveXpDialog}
       {hooksDialog}
       {weatherSheet}

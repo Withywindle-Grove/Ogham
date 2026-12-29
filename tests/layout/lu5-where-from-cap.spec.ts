@@ -8,6 +8,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { departStart, openDepart } from './depart.ts';
+import { endExpeditionAway } from './endExpedition.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -25,9 +26,7 @@ async function openSheet(page: Page, width: number, height: number, scheme: Sche
   await page.getByRole('button', { name: 'Start session' }).click();
   await openDepart(page);
   await departStart(page);
-  await page.getByRole('button', { name: 'Time options' }).click();
-  await page.getByRole('button', { name: 'End expedition' }).click();
-  const card = page.getByRole('region', { name: 'Expedition ended' });
+  const card = await endExpeditionAway(page);
   await expect(card).toBeVisible();
   await card.getByRole('radio', { name: 'Yes' }).or(card.getByRole('button', { name: 'Yes', exact: true })).first().click();
   await card.getByRole('button', { name: /^Share party XP, / }).click();

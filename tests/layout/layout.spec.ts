@@ -10,6 +10,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { departStart, openDepart, timeOption } from './depart.ts';
+import { endExpeditionAway } from './endExpedition.ts';
 import { stepTile } from './gmTiles.ts';
 import { expectTab, openBarItem, openTab } from './playerTabs.ts';
 
@@ -405,9 +406,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
       await openDepart(page);
       await departStart(page);
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'End expedition' }).click();
-      await page.getByRole('button', { name: 'Full rest' }).click();
+      await (await endExpeditionAway(page)).getByRole('button', { name: 'Full rest' }).click();
       await expect(page.getByText('Rest and day abilities are back.')).toBeVisible();
     },
   },
@@ -422,9 +421,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Start session' }).click();
       await openDepart(page);
       await departStart(page);
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'End expedition' }).click();
-      const card = page.getByRole('region', { name: 'Expedition ended' });
+      const card = await endExpeditionAway(page);
       await card.getByRole('group', { name: 'In a safe place?' }).getByRole('button', { name: 'Yes' }).click();
       await expect(card.getByRole('button', { name: 'Not yet' })).toBeVisible();
       await expect(card.getByRole('button', { name: 'Undo ending the expedition' })).toBeVisible();

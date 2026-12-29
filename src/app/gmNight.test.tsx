@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { dismissEncounter, loadWaitingEncounters } from '../modules/expedition/encounterPlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { endAtSettlement } from '../testing/endExpedition.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
@@ -396,6 +397,7 @@ describe('a split party', () => {
     const free = scene(t, { group: 2 });
     await screen.findByRole('button', { name: 'Next turn' });
     await menu(free, 'End expedition');
+    await endAtSettlement(free);
     await waitFor(() => expect(world.tables.expeditions[0]!.ended_at).not.toBeNull());
   });
 

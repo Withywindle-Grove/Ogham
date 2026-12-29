@@ -10784,6 +10784,39 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      end_expedition_at: {
+        Args: {
+          expedition: string
+          place?: string
+          place_name?: string
+          seen_version?: number
+          transit_seconds?: number
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          ended_at: number | null
+          ended_safe: boolean | null
+          id: string
+          mode: string
+          safe_paths: boolean
+          session_id: string | null
+          started_at: number
+          started_by: string | null
+          steps_from: number | null
+          summary: Json | null
+          undone: boolean
+          updated_at: string
+          version: number
+          who_went: string[]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "expeditions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       end_hook: {
         Args: { send: string }
         Returns: {

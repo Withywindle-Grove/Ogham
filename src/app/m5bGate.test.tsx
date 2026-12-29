@@ -27,6 +27,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { LogView } from './LogView.tsx';
 import { startExpedition, timeOption } from '../testing/depart.ts';
+import { endAtSettlement } from '../testing/endExpedition.ts';
 import { undoClockInLog } from '../testing/stepScene.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -452,6 +453,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
 
   // 40. End expedition: the summary; the waiting encounter no longer shows.
   await user.click((await timeMenu()).getByRole('button', { name: 'End expedition' }));
+  await endAtSettlement(user);
   expect(await screen.findByText('Expedition ended')).toBeTruthy();
   expect(world.tables.expeditions[0]!.ended_at).toBe(clock());
   expect(screen.queryByRole('region', { name: /^Encounter waiting/ })).toBeNull();

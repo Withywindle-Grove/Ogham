@@ -17,6 +17,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
+import { endExpeditionAway, endFromMenu, openEndCard } from '../testing/endExpedition.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -95,7 +96,7 @@ const trip = () => world.tables.expeditions.at(-1)!;
 
 async function endExpedition(user: User) {
   await user.click(screen.getByRole('button', { name: 'Time options' }));
-  await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+  await endFromMenu(user);
   return await screen.findByRole('region', { name: 'Expedition ended' });
 }
 
@@ -129,7 +130,7 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     const user = await openAs(gm);
     await setOut(user, 'The Old Mill');
     const summary = await endExpedition(user);
-    expect(world.tables.events.filter((e) => e.type === 'expedition.end' && e.target_table === 'expeditions')).toHaveLength(1);
+    expect(world.tables.events.filter((e) => e.type === 'expedition.endAt' && e.target_table === 'expeditions')).toHaveLength(1);
     expect(row().mode).toBe('adventure');
     // The first line after the time it took (S19, T11); the row of choices (#2322) with neither side lit, neither the accent.
     const line = question(summary).parentElement!;
@@ -173,7 +174,7 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     cleanup();
     const again = await openAs(gm);
     await openTab(again, 'Log');
-    expect((await within(await screen.findByRole('dialog', { name: 'Log' })).findAllByText(/ended the expedition in a safe place/)).length).toBeGreaterThan(0);
+    expect((await within(await screen.findByRole('dialog', { name: 'Log' })).findAllByText(/ended the expedition at Fenwick in a safe place/)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/said the party ended in a safe place/)).toBeNull();
     expect(trip().ended_safe).toBe(true);
   });
@@ -232,8 +233,9 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     const { gm, row } = table();
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
-    const summary = await endExpedition(user);
+    await endExpeditionAway(user);
     await screen.findByText(/^Expedition ended\. /, { selector: '.toast__text' });
+    const summary = await openEndCard(user);
     await answer(user, summary, 'Yes');
     await user.click(within(summary).getByRole('button', { name: 'Start downtime' }));
     expect(await screen.findByText('Downtime began')).toBeTruthy();
@@ -242,23 +244,21 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     expect(document.querySelector('.toast')).toBeNull();
   });
 
-  // Purpose (S19, T11): End expedition shows its toast with Undo as well as the card; the card's Full rest is the
-  // page's accent until the rest is taken, then Done is; after the rest the hurt character has a row with their hit
-  // points and Heal; Done puts the card away.
-  it('S19: the toast, the accent from Full rest to Done, the rows after the rest, and Done', async () => {
+  // Purpose (S19, T11): End expedition shows its toast with Undo as well as the card, whose buttons are plain in Notices;
+  // after the rest the hurt character has a row with their hit points and Heal; Done puts the card away.
+  it('S19: the toast, the plain card in Notices, the rows after the rest, and Done', async () => {
     const { gm } = table();
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
-    const summary = await endExpedition(user);
+    await endExpeditionAway(user);
     const toast = (await screen.findByText(/^Expedition ended\. /, { selector: '.toast__text' })).closest('.toast') as HTMLElement;
     expect(within(toast).getByRole('button', { name: 'Undo' })).toBeTruthy();
-    expect(within(summary).getByRole('button', { name: 'Full rest' }).className).toContain('button-primary');
+    const summary = await openEndCard(user);
+    // At a place the card is in Notices, where every item is plain (#1334); its own accent is endCard.test.tsx's.
+    expect(within(summary).getByRole('button', { name: 'Full rest' }).className).not.toContain('button-primary');
     expect(within(summary).getByRole('button', { name: 'Done' }).className).not.toContain('button-primary');
-    // One accent on the page: Depart is hidden while the card is up, the band's step is plain.
-    expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
     await user.click(within(summary).getByRole('button', { name: 'Full rest' }));
     await within(summary).findByText('Rest and day abilities are back.');
-    expect(within(summary).getByRole('button', { name: 'Done' }).className).toContain('button-primary');
     const wren = (await within(summary).findByRole('button', { name: 'Heal Wren' })).closest('li') as HTMLElement;
     expect(wren.querySelector('.end-card__hp-words')?.textContent).toBe('4 of 6');
     await user.click(within(summary).getByRole('button', { name: 'Done' }));

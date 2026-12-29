@@ -129,7 +129,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
   const eyesOf = useTownPartEyes({ db, user, campaignId: campaign.id, town: place, visit, packId, underWay, regionalTables, onChanged });
   const stockOf = (p: TownPlace) => {
     const shop = stockShopOf(p, rules, packId);
-    return shop ? <StockTable db={db} user={user} campaignId={campaign.id} shop={shop} townSize={place.settlement?.size ?? null} /> : null;
+    return shop ? <StockTable db={db} user={user} campaignId={campaign.id} shop={shop} townSize={place.settlement?.size || null} /> : null;
   };
 
   // The town's row as the command answered it (FX3-15, #938; #711), and its place's own change (#847). None: nothing to undo.
