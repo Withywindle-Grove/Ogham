@@ -195,12 +195,16 @@ describe('the checker as a whole', () => {
     for (const note of ruledFieldNotes(file)) expect(formatNotes(file)).toContain(note);
   });
 
-  // Purpose: a pack that uses none of the three fields reports exactly as before: every existing fixture gets no finding.
-  it('finds nothing in the existing fixtures', () => {
+  // Purpose: a pack that uses none of the three fields reports exactly as before: the existing fixtures get no finding but
+  // the note on the one hazard among them with no row (#2364).
+  it('finds nothing in the existing fixtures but the one hazard with no row', () => {
     const dir = join(import.meta.dirname, 'fixtures');
-    for (const name of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
-      expect(ruledFieldFindings(JSON.parse(readFileSync(join(dir, name), 'utf8'))), name).toEqual([]);
-    }
+    const found = readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .flatMap((name) => ruledFieldFindings(JSON.parse(readFileSync(join(dir, name), 'utf8'))).map((f) => `${name}: ${f.level}: ${f.text}`));
+    expect(found).toEqual([
+      'pack-format-for-the-scene.fixture.json: note: locations: "sl-loft": hazard 1 ("Damp boards") has no row: no eye shows it to the players, so the GM tells them of it.',
+    ]);
   });
 
   // Purpose: anything that isn't a pack file (null, a list, Markdown read as nothing) gives no finding and never throws.

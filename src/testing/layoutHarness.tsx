@@ -29,7 +29,6 @@
 //   ?popupsFit=1 every form of the pop-up, with words too long for the screen, opened from the foot of a page taller
 //               than the screen (FX2-7, #748; frame 72-B3); tests/layout/popupsFit.spec.ts
 //   ?door=states|messy  a door's pop-up in its six states, or with a long key name (#1793; 97-G101), wired to no screen (src/gallery/DoorSpecimens.tsx)
-//   ?hiddenHere=list|shown|messy|none|button  the GM's Hidden here (DT3, #949; frame 82-3), placed by #952 (src/gallery/HiddenHereSpecimens.tsx)
 //   ?playerTurn=tile|icons  the players' time tile and top row in a dungeon, and the weather's icons (src/gallery/PlayerTurnSpecimens.tsx)
 //   ?playersMap=plain|long|rock|doors  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
 //   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly  the GM's dungeon map (#1792; page
@@ -4896,7 +4895,7 @@ const STORE_READS = new Set(['scene_for_players', 'scene_now_for_players', 'scen
 // `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
 // `purse_give`, `purse_take` and the light's writes: a give, a stash's Take of coin and a light tap, shown at once (DC7,
 // #892; review S5; page 71's states on these values). `use_ability`: a use spent or given back (#2210).
-// The GM's eyes on the Region sheet and in Hidden here (#2315).
+// The GM's eyes on the Region sheet, and Reveal in a door's pop-up (#2315).
 const EYE_RPCS = ['set_knowledge_share', 'set_place_rule_switch', 'reveal_way'];
 const TAP_RPCS = new Set(['move_line', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light', 'use_ability', ...EYE_RPCS]);
 /** `&taps=…` (above): the taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
@@ -5152,7 +5151,6 @@ const popupsFit = new URLSearchParams(window.location.search).get('popupsFit');
 const door = new URLSearchParams(window.location.search).get('door');
 const turnTile = new URLSearchParams(window.location.search).get('turnTile');
 const playerTurn = new URLSearchParams(window.location.search).get('playerTurn');
-const hiddenHere = new URLSearchParams(window.location.search).get('hiddenHere');
 // #1133 C, group f: five sheets no other scene opens, drawn alone (src/testing/la1133cScenes.tsx).
 const la1133c = new URLSearchParams(window.location.search).get('la1133c');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
@@ -5183,15 +5181,6 @@ if (playersMap) {
         <h1>The Gull Tower</h1>
         {map}
       </main>
-    </StrictMode>,
-  );
-} else if (hiddenHere) {
-  // The GM's Hidden here (DT3, #949): its pop-up and the button; the GM's place page in a dungeon (#952) places them.
-  const { HiddenHereLayoutPage } = await import('../gallery/HiddenHereSpecimens.tsx');
-  await import('../gallery/Gallery.css');
-  createRoot(root).render(
-    <StrictMode>
-      <HiddenHereLayoutPage state={hiddenHere} />
     </StrictMode>,
   );
 } else if (playerTurn) {

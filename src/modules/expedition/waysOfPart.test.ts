@@ -1,11 +1,10 @@
 // The GM's ways to the places of a part the campaign has switched off (#2086; 07 "Supplements: parts, groups and pick
-// lists"): Move on and Hidden here follow the rule of the place lists (#2078). A way that is off, or that leads to a
+// lists"): Move on follows the rule of the place lists (#2078). A way that is off, or that leads to a
 // place that is off, is not offered; a party that stands in a place that is off keeps all its ways, and a way to a
 // place the campaign has already stays. Invented pack and places; the stand-in database.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
 import { createFakeDb, type FailingRead, type FakeWorld } from '../../testing/fakeDb.ts';
-import { loadHiddenHere } from './hiddenHere.ts';
 import { mapKeyOf } from './mapKey.ts';
 import { loadMoveOn, stepUnitHere } from './moveOnWays.ts';
 import { forgetPackPlaces, loadPackPlaces } from './placePlay.ts';
@@ -42,11 +41,6 @@ const moveOn = async () => {
   if (read) expect(new Set(read.ways.map((w) => w.farEnd))).toEqual(new Set(read.farEnds.keys()));
   return read ? read.ways.map((w) => read.farEnds.get(w.farEnd)!.name).sort() : 'unread';
 };
-/** The routes the GM's Hidden here lists at a place; "unread" when it can't be read. */
-const hiddenAt = async (entryId: string) => {
-  const read = await loadHiddenHere(db(), campaign, { id: `place-${entryId}`, packId: 'pack-fen', entryId });
-  return read ? read.routes.map((r) => r.label).sort() : 'unread';
-};
 
 beforeEach(async () => {
   world = createFakeDb();
@@ -76,10 +70,9 @@ beforeEach(async () => {
 
 describe('the ways to a switched-off part', () => {
   // Purpose: the fault itself. From a road in play, Move on offers neither the chapel's rooms, open or hidden, nor the way under an option that is off.
-  it('are not in Move on, nor in Hidden here', async () => {
+  it('are not in Move on', async () => {
     standIn('road');
     expect(await moveOn()).toEqual(['The Mill']);
-    expect(await hiddenAt('road')).toEqual([]);
   });
 
   // Purpose: each switch brings its own ways, and only those.
@@ -89,7 +82,6 @@ describe('the ways to a switched-off part', () => {
     expect(await moveOn()).toEqual(['The Jetty', 'The Mill']);
     choose({ '$part:chapel': 'on' });
     expect(await moveOn()).toEqual(['Crypt', 'Porch', 'The Mill']);
-    expect(await hiddenAt('road')).toEqual(['Crypt']);
   });
 
   // Purpose: a place the campaign has already does not disappear from Move on when its part is switched off later, also under an older id; the rooms it never saw do.
@@ -98,10 +90,8 @@ describe('the ways to a switched-off part', () => {
     made('old-porch');
     world.tables.library_entries.find((row) => row.pack_entry_id === 'porch')!.data = { id: 'porch', name: 'Porch', part: 'chapel', replaces: ['old-porch'] };
     expect(await moveOn()).toEqual(['Porch', 'The Mill']);
-    expect(await hiddenAt('road')).toEqual([]);
     made('crypt');
     expect(await moveOn()).toEqual(['Crypt', 'Porch', 'The Mill']);
-    expect(await hiddenAt('road')).toEqual(['Crypt']);
   });
 
   // Purpose: what excuses a way is the part alone. By a way whose own option is off, a place the campaign has is not offered, whether its part is on or off.
@@ -143,13 +133,10 @@ describe('the ways to a switched-off part', () => {
     expect(stepUnitHere((await loadMoveOn(db(), campaign, expedition))!)).toBe('turn');
   });
 
-  // Purpose: a party that stands in the chapel, switched off meanwhile, goes on: every way of its room is there. On the road the same ways are gone.
+  // Purpose: a party that stands in the chapel, switched off meanwhile, goes on: every way of its room is there, the hidden one too.
   it('are all there for a party that stands in one of its places', async () => {
     standIn('porch');
     expect(await moveOn()).toEqual(['Crypt', 'Fen Road', 'Nave']);
-    expect(await hiddenAt('porch')).toEqual(['Crypt']);
-    made('road');
-    expect(await hiddenAt('road')).toEqual([]);
   });
 
   // Purpose: when what is switched on can't be read, the lists say so; they never offer a place of a part that may be off.
@@ -157,28 +144,21 @@ describe('the ways to a switched-off part', () => {
     standIn('road');
     world.failTable('campaign_packs', 'Failed to fetch');
     expect(await moveOn()).toBe('unread');
-    expect(await hiddenAt('road')).toBe('unread');
   });
 
-  // Purpose: the same for a failed read of the pack's options, and of the places the campaign has (Hidden here).
-  it('are unread when the options, or the campaign’s own places, can’t be read', async () => {
+  // Purpose: the same for a failed read of the pack's options.
+  it('are unread when the options can’t be read', async () => {
     standIn('road');
     const from = world.db.from.bind(world.db);
-    const failing = (table: string, column: string, value: string) =>
-      vi.spyOn(world.db, 'from').mockImplementation(((name: string) => {
-        const read = from(name as never) as unknown as FailingRead;
-        if (name !== table) return read;
-        const within = read.in.bind(read);
-        read.in = (at, values) => (at === column && values.includes(value) ? within(at, values).failing({ message: 'Failed to fetch' }) : within(at, values));
-        return read;
-      }) as never);
-    const options = failing('library_entries', 'kind', 'option');
+    const options = vi.spyOn(world.db, 'from').mockImplementation(((name: string) => {
+      const read = from(name as never) as unknown as FailingRead;
+      if (name !== 'library_entries') return read;
+      const within = read.in.bind(read);
+      read.in = (at, values) => (at === 'kind' && values.includes('option') ? within(at, values).failing({ message: 'Failed to fetch' }) : within(at, values));
+      return read;
+    }) as never);
     expect(await moveOn()).toBe('unread');
-    expect(await hiddenAt('road')).toBe('unread');
     options.mockRestore();
-    const places = failing('places', 'pack_entry_id', 'crypt');
-    expect(await hiddenAt('road')).toBe('unread');
-    places.mockRestore();
   });
 });
 

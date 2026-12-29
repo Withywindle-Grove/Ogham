@@ -1,16 +1,14 @@
-// The GM's Hidden here (DT3, #949; frame 82-3 of december/82, approved 2026-12-10 with dxa-22 and dxa-23), in a real
-// browser on the layout page (`?hiddenHere=list`, `shown`, `messy`, `none`, `button`; src/gallery/HiddenHereSpecimens.tsx).
-// What it checks, in plain words:
-//   1. 82-3, with no title and no place's name to see (#1745), the ✕ at the right, 44 px; the secret door with the Search chance and its d8 glyph, the trap
-//      with its chance, each row inside the card; each eye bare (no box) and a 44 px target, closed; who searched here.
-//   2. A tap on the door's eye, and on the trap's (#2346), opens it.
-//   3. Messy data: a 45-letter place, long notes and names, turn 999 wrap inside the card; the why of an eye with
-//      nothing to show stands under its row.
-//   4. A place that hides nothing says so; the button that opens it is 44 px tall.
-//   5. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
-//      serious accessibility problem; at 1180 × 820, the PC and 375 px, light and dark.
-// Named pictures go to test-results/layout-screens for sitting C.
-import { expect, type Locator } from '@playwright/test';
+// Hidden here went (#2364; Francis, 28 Dec 2026, "What goes", list B), in a real browser on the layout page's invented
+// harbour. No frame draws the pages without it: they are the built ones, less the button. What it checks, in plain words,
+// at 1180 × 820, 1440 × 900 and 375 px, light and dark:
+//   1. The GM's place card in a dungeon, and outside one at a place where the pack hides a way, has no such button, and no
+//      gap where it stood: the book's words stand as far under the place's name as at a place that never had the button.
+//   2. The ⋯'s "Players still see" lists an old look of a hazard with what a pack lost, and says "this page": its line is
+//      whole, each row's eye is 44 px, over no words (`&stillShown=look`).
+//   3. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no serious
+//      accessibility problem.
+// Named pictures go to test-results/layout-screens (2364-…).
+import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
@@ -19,93 +17,69 @@ const SIZES = [
   { name: 'pc', width: 1440, height: 900 },
   { name: 'phone', width: 375, height: 812 },
 ] as const;
-const SCHEMES = ['light', 'dark'] as const;
+const PLACE = '&placePage=spot&map=added&party=six&caller=1';
+const PAGES = [
+  { name: 'dungeon', flags: '&placePage=spot&check=none&dungeon=1' },
+  { name: 'hidden-way', flags: `${PLACE}&outdoors=1&daylight=1&ways=1` },
+] as const;
 
-const box = async (l: Locator) => {
-  const b = await l.boundingBox();
-  if (!b) throw new Error('not drawn');
-  return b;
+async function openScene(page: Page, flags: string) {
+  await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
+  await page.goto(`/layout.html?as=gm&session=running${flags}`);
+  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+  await expect(page.locator('.place-page__card .book-rows')).toBeVisible();
+  await expect(page.locator('.place-page__card .eye-toggle').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+/** How far the card's words stand under its name's row. */
+const gap = (page: Page) =>
+  page.locator('.place-page__card').evaluate((card) => {
+    const [name, words] = [card.querySelector('.place-page__title-row')!, card.querySelector('.book-rows')!];
+    return Math.round(words.getBoundingClientRect().top - name.getBoundingClientRect().bottom);
+  });
+const clean = async (page: Page) => {
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await accessibilityProblems(page)).toEqual([]);
 };
+const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/2364-${name}.png` });
 
 for (const size of SIZES) {
-  for (const scheme of SCHEMES) {
-    test.describe(`Hidden here (${size.name}, ${scheme})`, () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`with no Hidden here (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose 1 and 2 (82-3): the rows, their chances and dice, the bare 44 px eyes, who searched; a tap opens an eye.
-      test('82-3: the hidden door and the traps, with bare eyes', async ({ page }) => {
-        await page.goto('/layout.html?hiddenHere=list');
-        const sheet = page.getByRole('dialog', { name: /Hidden here/ });
-        await sheet.waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        await expect(sheet.getByText('1. Gate hall')).toHaveCount(0);
-        await expect(sheet.getByRole('heading')).toHaveCount(0);
-        const [close, whole] = [await box(sheet.getByRole('button', { name: 'Close' })), await box(sheet)];
-        expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(44);
-        expect(close.x).toBeGreaterThan(whole.x + whole.width / 2);
-        const rows = sheet.locator('.hidden-here__row');
-        await expect(rows).toHaveCount(3);
-        await expect(rows.nth(0)).toContainText('A secret door, north wall of 1, to 5. Hidden store, 1–2 on d8');
-        await expect(rows.nth(0).locator('.die-glyph--d8')).toHaveCount(1);
-        await expect(rows.nth(1)).toContainText('Springs on 1–3 on d8');
-        await expect(sheet.getByText('Pell searched here on turn 12.')).toBeVisible();
-        const card = await box(sheet);
-        for (let i = 0; i < 3; i++) {
-          const r = await box(rows.nth(i));
-          expect(r.x + r.width).toBeLessThanOrEqual(card.x + card.width + 1);
-          const eye = rows.nth(i).getByRole('switch');
-          const e = await box(eye);
-          expect(e.height).toBeGreaterThanOrEqual(44);
-          expect(e.width).toBeGreaterThanOrEqual(44);
-          // Bare (dxa-23): no box around the eye.
-          expect(await eye.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('none');
-          await expect(eye).toHaveAttribute('aria-checked', 'false');
+      // Purpose 1.
+      test('the place card has no button and no gap', async ({ page }) => {
+        await openScene(page, `${PLACE}&outdoors=1&daylight=1`);
+        const plain = await gap(page);
+        for (const { name, flags } of PAGES) {
+          await openScene(page, flags);
+          await expect(page.locator('.place-page__card').getByRole('button', { name: /hidden/i }), name).toHaveCount(0);
+          await expect(page.getByText(/Hidden here/i), name).toHaveCount(0);
+          expect(await gap(page), name).toBe(plain);
+          await shot(page, `${name}-${size.name}-${scheme}`);
+          await clean(page);
         }
-        await page.screenshot({ path: `test-results/layout-screens/82-3-hidden-here-${size.name}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        for (const i of [0, 1]) {
-          await rows.nth(i).getByRole('switch').click();
-          await expect(rows.nth(i).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
-        }
-        await page.screenshot({ path: `test-results/layout-screens/82-3-hidden-here-open-${size.name}-${scheme}.png` });
       });
 
-      // Purpose 3: messy words wrap inside the card, and the why of a blocked eye stands under its row.
-      test('messy: long names and turn 999 wrap inside the card', async ({ page }) => {
-        await page.goto('/layout.html?hiddenHere=messy');
-        const sheet = page.getByRole('dialog', { name: /Hidden here/ });
-        await sheet.waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        await expect(sheet.getByText('Wenna searched here on turn 999.')).toBeVisible();
-        await expect(sheet.getByText(/Nothing to show/)).toBeVisible();
-        const card = await box(sheet);
-        const rows = sheet.locator('.hidden-here__row');
-        for (let i = 0; i < 3; i++) {
-          const r = await box(rows.nth(i));
-          expect(r.x + r.width).toBeLessThanOrEqual(card.x + card.width + 1);
-        }
-        await page.screenshot({ path: `test-results/layout-screens/82-3-hidden-here-messy-${size.name}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-      });
-
-      // Purpose 4: nothing hidden says so; the button that opens Hidden here is a 44 px target.
-      test('nothing hidden, and the button', async ({ page }) => {
-        await page.goto('/layout.html?hiddenHere=none');
-        const sheet = page.getByRole('dialog', { name: /Hidden here/ });
-        await sheet.waitFor();
-        await expect(sheet.getByText('The pack hides nothing here.')).toBeVisible();
-        await expect(sheet.getByText('No one has searched here yet.')).toBeVisible();
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await page.goto('/layout.html?hiddenHere=button');
-        const button = page.getByRole('button', { name: 'Hidden here' });
-        await button.waitFor();
-        expect((await box(button)).height).toBeGreaterThanOrEqual(44);
-        expect(await layoutProblems(page)).toEqual([]);
-        await button.click();
-        await expect(page.getByRole('dialog', { name: /Hidden here/ })).toBeVisible();
+      // Purpose 2.
+      test('an old look is in the list of what players still see', async ({ page }) => {
+        await openScene(page, `${PLACE}&check=none&bookRows=1&stillShown=look`);
+        await page.getByRole('button', { name: 'Time options' }).click();
+        // The line in the ⋯, not the Players tab.
+        // eslint-disable-next-line tome/layout-open-tab
+        const line = page.getByRole('button', { name: 'Players still see 4 things that this page no longer shows' });
+        await line.scrollIntoViewIfNeeded();
+        expect(await line.evaluate((el) => ({ high: el.getBoundingClientRect().height >= 44, whole: el.scrollWidth <= el.clientWidth + 1 }))).toEqual({ high: true, whole: true });
+        await shot(page, `menu-${size.name}-${scheme}`);
+        await line.click();
+        const row = page.locator('.still-shown .list-row').filter({ hasText: 'The middle plank sags.' });
+        await expect(row.locator('.list-row__sub')).toHaveText(/^Words of .+\. The party$/);
+        const [eye, words] = [(await row.getByRole('switch').boundingBox())!, (await row.locator('.still-shown__words').boundingBox())!];
+        expect(Math.min(eye.width, eye.height)).toBeGreaterThanOrEqual(44);
+        expect(words.x + words.width).toBeLessThanOrEqual(eye.x + 1);
+        await shot(page, `still-see-${size.name}-${scheme}`);
+        await clean(page);
       });
     });
   }

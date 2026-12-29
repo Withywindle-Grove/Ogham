@@ -30,8 +30,8 @@ function whyHidden(reason: StaysHidden, joins: (way: string) => readonly string[
   const [from, to] = joins(reason.ways[0]!);
   const where = from && to ? ` between ${from} and ${to}` : from ? ` at ${from}` : '';
   return reason.ways.length === 1
-    ? `The adventure also hides a way${where}, and doesn’t say which door is its own. It may be this one, so players aren’t told of it. Show that way too, in Hidden here at either place.`
-    : `The adventure also hides ${reason.ways.length} ways${where && `, one of them${where}`}, and doesn’t say which doors are theirs. This may be one, so players aren’t told of it. Show those ways too, in Hidden here at their places.`;
+    ? `The adventure also hides a way${where}, and doesn’t say which door is its own. It may be this one, so the app can’t show this door to the players: only you tell them.`
+    : `The adventure also hides ${reason.ways.length} ways${where && `, one of them${where}`}, and doesn’t say which doors are theirs. This may be one, so the app can’t show this door to the players: only you tell them.`;
 }
 
 /** The level's doors as the map draws and taps them. */

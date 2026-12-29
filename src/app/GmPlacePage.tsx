@@ -13,7 +13,7 @@
 // while reading ahead, but by an eye of the Region sheet on a place the party is in too (ppf-2; rgs-2).
 // The page is otherwise the place the party is in. Every part of today's place card has its place:
 //   the card (#1671; srp-1): the trail (FindPlace.tsx), the name numbered as the
-//   key writes it, Hidden here, then the book's own words alone (PlaceBook.tsx): the read-aloud text, the rows with their
+//   key writes it, then the book's own words alone (PlaceBook.tsx): the read-aloud text, the rows with their
 //   eyes, the boxes and tables, the page at the foot. No piece the app rewrote, no book mode, no Notes (they come with
 //   the Caller tile, #1677). What a box's tap opens, and the pack's reads: placeBookHere.tsx (#2303). Under the
 //   words, until their own tickets: the calls line where a call of the place's adventure comes from a person there (B19;
@@ -83,35 +83,22 @@ import { EncounterSheet } from './EncounterSheet.tsx';
 import { EncounterStage } from './EncounterStage.tsx';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
-import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { TileGrid } from '../ui/TileGrid.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles, type CallerNow } from './GmScenePage.tsx';
 import { NIGHT_WORDS } from './restWords.ts';
 import { checkDueFor, ExploringOffer, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup } from './gmScenePageNow.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
-import { GmHiddenHere } from './HiddenHere.tsx';
 import { NEXT_TURN_HELD, useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import './PlaceCard.css';
 import './GmPlacePage.css';
 import { onScreen, tappedButton } from '../ui/onScreen.ts';
 
-/** What Hidden here says of a search, in every way of exploring (#1669). */
-export interface SearchParts {
-  /** The setting's common player actions (readPlayerActions). */
-  actions: readonly PlayerAction[];
-  /** The mode's count at a clock ("turn 12"); null where it counts none. */
-  stepAt: (seconds: number) => string | null;
-  /** A character's name by id. */
-  nameOf: (characterId: string) => string | null;
-}
-
 /**
  * The page in a Dungeon (DT6, #952; frame 82-1): what its turn's tiles read, from the Scene around it. The page
- * composes the parts built for them: the turn (GmTurnTile, #946; no encounter check tile beside it since pp93-1, gpp-2)
- * and Hidden here (#949).
+ * composes the part built for them: the turn (GmTurnTile, #946; no encounter check tile beside it since pp93-1, gpp-2).
  */
-export interface DungeonTurnParts extends SearchParts {
+export interface DungeonTurnParts {
   /** The mode's name ("Dungeon"), for the turn tile's label. */
   modeName: string;
   /** The time strip's count ("turn 14"); null where it counts none. */
@@ -158,8 +145,6 @@ export interface GmPlacePageProps {
   foot?: ReactNode;
   /** In a dungeon mode (DT6; 82-1): the turn's tiles' reads; null elsewhere. */
   dungeon?: DungeonTurnParts | null;
-  /** For Hidden here; null between expeditions. */
-  searching?: SearchParts | null;
   /** The expedition's method, which says how a place that isn't known is explored; null between expeditions. */
   mode?: Mode | null;
   /** The group's way of exploring as the database says it, the GM's own choice in it (scn-12; #1680): null where it doesn't say, absent while not read. */
@@ -205,7 +190,7 @@ const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, 
 /** The pieces in the book's order (p2p-10): the description once, first (a long one the pack split keeps its parts in order), then the rest as they stand. */
 const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) => p.kind === 'description'), ...pieces.filter((p) => p.kind !== 'description')];
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, way, units, callerNow, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, mode = null, way, units, callerNow, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? NO_PIECES;
   const picture = row?.picture ?? null;
@@ -322,8 +307,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const exploring = mode === null ? (way ?? null) : wayOfExploring({ chain: reads.partyChain, known: way, method: mode });
   const inTheDark = exploring === 'dungeon';
   const atSettlement = isSettlement(place) || (place?.pack ? (reads.partyChainRead ? chainInSettlement(reads.partyChainRead) : null) : false);
-  // A change from Hidden here: the Scene reads again.
-  const changed = onChanged;
 
   const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, onChanged, explain: blocked.explain });
   const { editing, setEditing, who } = actions;
@@ -651,7 +634,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </>
   );
 
-  // A Dungeon (DT6; frame 82-1). In the card under the head, Hidden here (#949), then the book's words, those read aloud
+  // A Dungeon (DT6; frame 82-1). In the card under the head the book's words, those read aloud
   // first (story 49; #1671). Under the card the turn (GmTurnTile, #946) with its distance and
   // Familiar ground, and no encounter check tile (pp93-1, gpp-2). What a character does is said aloud (pts-1).
   const turn = inDungeon ? dungeon : null;
@@ -669,11 +652,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {/* The map has the same Familiar ground switch: the tile reads its mark again once the map closes. */}
       <GmTurnTile key={bigOpen ? 'map' : 'page'} db={db} user={user} campaignId={campaign.id} group={group} modeName={turn.modeName} step={turn.step} perStep={turn.perStep} members={turn.members} turnAt={turn.turnAt} cols={4} />
     </TileGrid>
-  );
-  const hiddenHere = searching && !between && !reading && visited && place?.pack && (
-    <div className="place-page__meet">
-      <GmHiddenHere db={db} user={user} campaignId={campaign.id} row={visited} setting={searching.actions} nameOf={searching.nameOf} stepAt={searching.stepAt} onlyWhereHidden={!inDungeon} onChanged={changed} />
-    </div>
   );
   useGmScenePageGroup(group);
   const openEncounter = useCallback(() => {
@@ -717,13 +695,12 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     />
   );
 
-  // The card: the trail and the head, Hidden here, the book's words, then what waits for its own ticket. Reading ahead (LA3): the line first, then the read place's own card; the tiles, the map and
+  // The card: the trail and the head, the book's words, then what waits for its own ticket. Reading ahead (LA3): the line first, then the read place's own card; the tiles, the map and
   // what stands under the card stay the party's.
   const card = (
     <section className="place-page__card" aria-label={reading ? `Reading ahead: ${cardName}` : `Where ${who} is`}>
       {reading && <ReadAheadBar partyAt={name} relocate={{ words: `Relocate ${groupLabel ?? 'party'}`, onTap: () => void relocate() }} onBack={() => setAheadAt(null)} />}
       {head}
-      {hiddenHere}
       {reading ? aheadPart : bookPart}
       {callsAt && <CallsLine db={db} user={user} campaign={campaign} placeName={callsName} at={callsAt} onBlocked={reading ? notHere : coming ? stillSaving : undefined} />}
       {overviewPart}
@@ -823,7 +800,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           {...(strip?.step ? { nextLabel: strip.step } : {})}
           onNextTurn={(button) => nextTurn({ currentTarget: button })}
           onClose={() => setBigOpen(false)}
-          onChanged={changed}
+          onChanged={onChanged}
           regionalTables={regionalTables}
         />
       )}

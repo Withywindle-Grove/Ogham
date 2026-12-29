@@ -341,7 +341,8 @@ describe('a secret door', () => {
     await userEvent.click((await popUp('secret')).getByRole('button', { name: 'Reveal' }));
     const still = await screen.findByRole('dialog', { name: 'Players still can’t see this door' });
     expect(still.textContent).toContain('The adventure also hides a way between 2. Long store and 3. Cell, and doesn’t say which door is its own.');
-    expect(still.textContent).toContain('Show that way too, in Hidden here at either place.');
+    // No screen shows that way (#2364): the words send the GM to none.
+    expect(still.textContent).toContain('It may be this one, so the app can’t show this door to the players: only you tell them.');
     // Its own way is shown, and the door's pop-up is gone.
     expect(world.tables.way_reveals.map((r) => r.route_entry_id)).toEqual(['gt-cell-way']);
     await closed();

@@ -1,6 +1,6 @@
 // The dungeon turn's commands (DT-A, #944; docs/specs/dungeon-turn.md, DT1 to DT4;
-// supabase/migrations/20261211130000_dt_a_944_dungeon_turn.sql). No screen here: the Familiar ground switch (DT-C),
-// Hidden here (DT-F) and the door's pop-up on the map (#1793) call them.
+// supabase/migrations/20261211130000_dt_a_944_dungeon_turn.sql). No screen here: the Familiar ground switch (DT-C)
+// and the door's pop-up on the map (#1793) call them.
 //   * turnAction.set / turnAction.clear: a character's choice for the turn, by its player, or by the GM for any
 //     character. No screen calls them since #1693 (pts-1); they stay for the lines a campaign holds and their Undo. One live line a character; a new choice closes the old one. The clock moving on
 //     (Next turn) closes every live line in the same request, in the database.
@@ -91,7 +91,7 @@ export const setTurnFamiliar = defineCommand({
   },
 });
 
-/** A `hidden` route of an adventure pack the GM shows to the players (Hidden here's eye, DT3), or hides again. */
+/** A `hidden` route of an adventure pack the GM shows to the players (Reveal in a door's pop-up on the map, DT3), or hides again. */
 export interface RevealWayInput {
   campaignId: string;
   packId: string;

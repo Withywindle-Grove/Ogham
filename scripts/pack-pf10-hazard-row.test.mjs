@@ -1,5 +1,5 @@
-// PF10 of spec pack-format-for-the-scene (#1653, errors since #1565): the pack checker's errors on a hazard's `row`, run
-// on the invented test pack scripts/fixtures/pack-format-for-the-scene.fixture.json (the test seam, pfs-1). Its arrival
+// PF10 of spec pack-format-for-the-scene (#1653, errors since #1565): the pack checker's errors on a hazard's `row`, and
+// its note on a hazard with none (#2364), run on the invented test pack scripts/fixtures/pack-format-for-the-scene.fixture.json (the test seam, pfs-1). Its arrival
 // holds a hazard with its row right; its loft holds one with none and one right. The wrong cases are added here, not in
 // the test pack: they are errors, and the other rows' tests run that pack to exit code 0. Every name is invented.
 import { spawnSync } from 'node:child_process';
@@ -48,19 +48,32 @@ const SHARES = { name: 'Wasp nest', trigger: 'Shaken', effect: 'Stings', row: 's
 const SHARED =
   'locations: "sl-loft": hazard 2 ("Cracked beam") and hazard 3 ("Wasp nest") share row "sl-beam"; each hazard has a row of its own, or showing one shows the other.';
 
+/** The note on the test pack's own hazard with no row, the loft's first. */
+const NOTE = { level: 'note', text: `locations: "sl-loft": hazard 1 ("${pack().locations.find((l) => l.id === 'sl-loft').hazards[0].name}") has no row: no eye shows it to the players, so the GM tells them of it.` };
+
 describe('the checker on the test pack (PF10)', () => {
-  // Purpose: a hazard with its row right, and one with no row, are no error: the test pack as written passes.
-  it('says nothing of a right row or of none, with exit code 0', () => {
+  // Purpose (#2364): a hazard with its row right is told nothing of. One with no row is a note, never an error: no eye of
+  // the app shows it now that Hidden here is gone, and the test pack as written still passes.
+  it('says nothing of a right row, and notes a hazard with none, with exit code 0', () => {
     const result = run(FIXTURE);
     expect(result.status).toBe(0);
-    expect(result.stdout).not.toMatch(/hazard \d+ \(/);
-    expect(hazardRowFindings(pack())).toEqual([]);
+    expect(result.stdout.match(/^.*hazard \d+ \(.*$/gm)).toEqual([expect.stringContaining(NOTE.text)]);
+    expect(result.stdout).not.toContain(`Error: ${NOTE.text}`);
+    expect(hazardRowFindings(pack())).toEqual([NOTE]);
+  });
+
+  // Purpose (#2364): one with no name is noted by its number, `null` is no row, and one that the app reads as no hazard
+  // (no name, trigger or effect) is not noted.
+  it('notes each hazard the app reads that has no row', () => {
+    const file = { locations: [{ id: 'sl-yard', hazards: [{ trigger: 'Stepped on' }, { name: 'Loose slate', row: null }, { appearance: 'A dark patch.' }, { name: ' ' }] }] };
+    const noted = (hazard) => ({ level: 'note', text: `locations: "sl-yard": ${hazard} has no row: no eye shows it to the players, so the GM tells them of it.` });
+    expect(hazardRowFindings(file)).toEqual([noted('hazard 1'), noted('hazard 2 ("Loose slate")')]);
   });
 
   // Purpose: a row that is no row of its own place (none at all, another place's, a danger box's, not words) is an
   // error, and only that hazard's.
   it('gives an error for each row that is no row of its place', () => {
-    for (const [hazard, text] of NO_ROW) expect(hazardRowFindings(packWith(hazard)), hazard.name).toEqual([{ level: 'error', text }]);
+    for (const [hazard, text] of NO_ROW) expect(hazardRowFindings(packWith(hazard)), hazard.name).toEqual([{ level: 'error', text }, NOTE]);
   });
 
   // Purpose: pack:check prints a row that is no row of its place as an error, and that alone makes the exit code 1.
@@ -74,7 +87,7 @@ describe('the checker on the test pack (PF10)', () => {
   // Purpose: pack:check prints two hazards of one place on one row as an error, once, and that alone makes the exit
   // code 1: with two traps on one row, showing one gives the other away.
   it('prints a row two hazards share as an error, with exit code 1', () => {
-    expect(hazardRowFindings(packWith(SHARES))).toEqual([{ level: 'error', text: SHARED }]);
+    expect(hazardRowFindings(packWith(SHARES))).toEqual([{ level: 'error', text: SHARED }, NOTE]);
     const result = runOn(packWith(SHARES));
     expect(result.stdout).toContain(`Error: ${SHARED}`);
     expect(result.status).toBe(1);
@@ -99,6 +112,6 @@ describe('the existing pack fixtures', () => {
   it('give no new error', () => {
     const others = readdirSync(FIXTURES).filter((f) => f.endsWith('.fixture.json') && f !== 'pack-format-for-the-scene.fixture.json');
     expect(others.length).toBeGreaterThan(10);
-    for (const name of others) expect(hazardRowFindings(JSON.parse(readFileSync(join(FIXTURES, name), 'utf8'))), name).toEqual([]);
+    for (const name of others) expect(hazardRowFindings(JSON.parse(readFileSync(join(FIXTURES, name), 'utf8'))).filter((f) => f.level === 'error'), name).toEqual([]);
   });
 });

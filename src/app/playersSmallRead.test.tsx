@@ -115,7 +115,7 @@ async function rowNow() {
   world.signInAs(gm.id);
   return (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
 }
-/** The eye of the gallery's one hazard, as Hidden here opens and closes it (HiddenHere.tsx). */
+/** The old look of the gallery's one hazard, shown and hidden (only "Players still see" hides one now, #2364). */
 async function hazardEye(open: boolean) {
   const row = await rowNow();
   const piece = row.pieces.find((one) => one.text === LOOK)!;
