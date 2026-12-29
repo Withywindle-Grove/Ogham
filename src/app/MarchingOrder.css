@@ -1,6 +1,7 @@
 /* Marching order on Scene (SB12, #1656; page 97, 97-G1, 97-P1, 97-H1): one file of party circles on an arrow, the front
    at the right; and its list, "Edit marching order" (97-P4). Tokens only. */
 .marching {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -9,6 +10,16 @@
   border: var(--line-hair) solid var(--rule);
   border-radius: var(--radius-card);
   background: var(--sheet);
+}
+
+/* The waiting tag stands in the card's top corner, clear of the circles and their flames, and takes no room: nothing
+   under the card moves when it comes and goes (#2345). */
+.marching > .sync-tag {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-2);
+  line-height: 1;
+  pointer-events: none;
 }
 
 .marching__note {

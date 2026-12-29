@@ -2600,9 +2600,9 @@ for (const width of [820, 1180]) {
       const content = (await page.locator('.creation-step__content').boundingBox())!;
       expect(content.width).toBeGreaterThan(step.width - 4);
       expect(step.width).toBeGreaterThan(width - 140);
-      // Running text keeps the reading measure: the step's line is no wider than about 65 characters.
+      // Running text fills the column too (#2376): the step's line is as wide as the content.
       const line = (await page.locator('.creation-step .guided-instruction').first().boundingBox())!;
-      if (width >= 1180) expect(line.width).toBeLessThan(step.width - 100);
+      expect(line.width).toBeGreaterThan(content.width - 4);
     });
   });
 }

@@ -874,7 +874,7 @@ export function SceneTime({
   }, [setting]);
   // The reader of a link's book entry over this person's setting (pw-5), for the Light pop-up's rule (pp-15): the
   // setting already read here, so no second load.
-  const settingLinks = useMemo(() => (setting ? linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries }) : null), [setting]);
+  const settingLinks = useMemo(() => (setting ? linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries, gm: isGm(user, campaign.id) }) : null), [setting, user, campaign.id]);
   // The place's check, named by p2p-18 (B9): its own name, else its table's, else "Encounter check"; never its id.
   const placeCheck: PlaceCheck | null = useMemo(
     () => (placeCheckRead ? placeCheckOf(placeCheckRead.chain, placeCheckRead.switches, (id) => tables.get(id)?.name ?? null) : null),

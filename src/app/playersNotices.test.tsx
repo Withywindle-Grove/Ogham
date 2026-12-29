@@ -236,6 +236,17 @@ describe('read or put away, it is gone (2; 97-P23, #2372)', () => {
     expect(document.querySelector('.player-page__level .level-tile')).toBeTruthy();
   });
 
+  // Purpose (#2372): while the player's marks can't be read, nothing says that the level was put away: it stays among the
+  // Player tab's notices, and in their count.
+  it('keeps the level’s notice and its count while the marks are unread', async () => {
+    levelWaits();
+    world.failTable('player_marks', 'Failed to fetch');
+    const user = await openScene();
+    await openTab(user, 'Player');
+    await user.click(await screen.findByRole('button', { name: 'Notices, 1 new' }));
+    expect((await screen.findByRole('dialog', { name: 'Notices' })).textContent).toContain('Ready for level 4');
+  });
+
   // Purpose: focus never falls to the top of the page: it goes to the next tile's button, then to the bar's Notices.
   it('moves the focus to the next tile, then to Notices', async () => {
     levelWaits();
