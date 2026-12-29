@@ -3,4 +3,5 @@
 - 2026-12-29 — [expedition] End expedition does not refuse a picked place that is no settlement (#2251) — Why: the GM may know better than the pack, and the place's own page opens there — Claude's reading.
 - 2026-12-29 — [expedition] The days on the way go from 0 to 99 (#2251) — Why: a longer way is Advance time's — Claude.
 - 2026-12-29 — [xp] Between expeditions counts as downtime for a new level: the Player tab reads it from the open expedition, not from the campaign's mode alone (#2251) — Why: after an end the campaign stays in Adventure, and the party is in a town — Claude, from the brief.
+- 2026-12-29 — [ui] A pop-up's foot goes to its smaller size, and then to a list, as soon as one button's words are wider than its part (#2251) — Why: it let words be half a pixel too wide, and on a 375 px phone "End expedition" then broke in two lines with its icon far away — Claude, technical (the foot's ruled order, prt-6, stays).
 - 2026-12-29 — [testing] The stand-in gives a place's `place_notes` lines to the GM alone, as the database does (#2251) — Why: a test could read there what no player's device is sent — Claude.

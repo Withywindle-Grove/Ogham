@@ -62,8 +62,18 @@ for (const size of SIZES) {
         const end = sheet.getByRole('button', { name: 'End expedition' });
         const [left, right] = await Promise.all([box(cancel), box(end)]);
         for (const b of [left, right]) expect(b.height).toBeGreaterThanOrEqual(56);
-        expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
-        expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+        // On a phone the words do not fit half the row, by 0.4 px: the foot is a list, the main one last (prt-6). No word breaks.
+        if (size.name === 'phone') expect(right.y).toBeGreaterThanOrEqual(left.y + left.height);
+        else {
+          expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
+          expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+        }
+        const lines = await end.evaluate((el) => {
+          const words = document.createRange();
+          words.selectNodeContents([...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!);
+          return words.getClientRects().length;
+        });
+        expect(lines).toBe(1);
         await expect(sheet.locator('.button-primary')).toHaveCount(1);
         await shoot(page, `87-D1-end-no-place-${size.name}-${scheme}`);
         // Purpose 4: tapped with no place, it says why above itself, in the screen; the sheet stays.

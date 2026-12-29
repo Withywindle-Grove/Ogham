@@ -161,7 +161,8 @@ function wordsFit(foot: HTMLElement, buttons: readonly Element[]): boolean {
   foot.classList.add(MEASURE);
   const widest = Math.max(...buttons.map((b) => b.getBoundingClientRect().width));
   foot.classList.remove(MEASURE);
-  return widest <= part + 0.5;
+  // No more slack than a browser's own rounding (1/64 px): words half a pixel too wide break in two.
+  return widest <= part + 0.05;
 }
 
 /**
