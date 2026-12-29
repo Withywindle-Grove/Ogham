@@ -8,6 +8,8 @@
 //   * the table is the due check's, else the place's own, else the mode's; a due check with no table opens where it waits;
 //   * in a split party the row answers its own group's check;
 //   * a row that leads to another table opens it, with Back;
+//   * the table has its own line and the book's bold words (#2368); a row whose encounter was resolved is marked, and no
+//     other; it can be tapped again;
 //   * Ad-hoc is under construction; while the session is paused a row says why;
 //   * the tile glows for an encounter check that is due, and for nothing else.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -15,6 +17,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
+import { undoLatest } from '../core/undo.ts';
+import * as encounterPlay from '../modules/expedition/encounterPlay.ts';
+import { startEncounter, toWaitingEncounter } from '../modules/expedition/encounterPlay.ts';
 import { setPlace } from '../modules/expedition/placePlay.ts';
 import { startExpedition } from '../testing/depart.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -25,6 +30,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { CHECK_HELD } from './sceneMove.tsx';
+import { whyNotUndone } from './undoWords.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -50,8 +56,11 @@ const PROWL = { id: 'prowl', name: 'Prowlers', every: { value: 9, unit: 'turn' }
 /** A check of the mode that is no encounter: lamp smoke. */
 const SMOKE = { id: 'smoke', name: 'Lamp smoke', every: { value: 1, unit: 'turn' }, chance: { die: 'd6', on: [1] } };
 
-/** Invented rules: a creeping mode with these checks, and the shallows' table, one row of which leads to the deeps'. */
-async function scene(checks: Record<string, unknown>[] = [WANDER]) {
+/** The shallows' table: a row of a creature, and one that leads to the deeps'. */
+const SHALLOWS: Record<string, unknown> = { die: 'd6', rows: [{ min: 1, max: 3, result: 'Bog lurkers' }, { min: 4, max: 6, result: 'Something deeper', tableId: 'deeps' }] };
+
+/** Invented rules: a creeping mode with these checks, the shallows' table and the deeps'. */
+async function scene(checks: Record<string, unknown>[] = [WANDER], shallows = SHALLOWS) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
@@ -60,7 +69,7 @@ async function scene(checks: Record<string, unknown>[] = [WANDER]) {
   entry('rulesSet', 'fen-rules', 'Fen rules', {
     exploration: { modes: [{ id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, procedure: checks.map((c) => ({ id: c.id, name: c.name, icon: c.id === 'smoke' ? 'light' : 'monster', kind: 'check', checkId: c.id })), checks }] },
   });
-  entry('table', 'shallows', 'Shallow things', { die: 'd6', rows: [{ min: 1, max: 3, result: 'Bog lurkers' }, { min: 4, max: 6, result: 'Something deeper', tableId: 'deeps' }] });
+  entry('table', 'shallows', 'Shallow things', shallows);
   entry('table', 'deeps', 'Deep things', { die: 'd6', rows: [{ min: 1, max: 6, result: 'Lantern eels' }] });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
   world.signInAs(gm);
@@ -266,6 +275,75 @@ describe('The Encounter tile’s sheet, Table', () => {
     await user.click(await sheet.findByRole('radio', { name: /Bog lurkers/ }));
     expect(await screen.findByText(CHECK_HELD)).toBeTruthy();
     expect(waitingNow()).toHaveLength(0);
+  });
+});
+
+describe('The rows already resolved, and the book’s marks (#2368)', () => {
+  /** 20 rows, one a number; row 11 has a creature in bold. */
+  const TWENTY = {
+    die: 'd20',
+    description: 'Roll 1d20 at each [[mark:i|turn]] of the tide.',
+    rows: Array.from({ length: 20 }, (_, i) => ({ min: i + 1, max: i + 1, result: i === 10 ? '[[mark:b|Bog lurkers]] in the weed' : `Omen ${i + 1} of the marsh` })),
+  };
+  const resolvedRows = () => screen.queryAllByRole('radio', { name: /, resolved$/ }).map((r) => r.textContent);
+  const gmOf = (campaign: string, gm: string) => ({ id: gm, roles: { [campaign]: 'gm' } }) as CurrentUser;
+
+  /** Taps the row, and ends its encounter as Resolve encounter does; the card ended. */
+  async function play(user: User, campaign: string, gm: string, name: RegExp) {
+    await user.click(row(await open(user), name));
+    await waitFor(() => expect(waitingNow()).toHaveLength(1));
+    const hit = () => world.tables.check_results.find((r) => r.id === waitingNow()[0]!.check_result_id)!;
+    await waitFor(() => expect(hit().roll).toBeTruthy());
+    const encounter = toWaitingEncounter(waitingNow()[0]!);
+    const ended = await runCommand(createAppRegistry(), world.db, gmOf(campaign, gm), startEncounter, { campaignId: campaign, encounter });
+    if (!ended.ok) throw new Error(ended.message);
+    return encounter;
+  }
+
+  // Purpose (F11, F24): over a table of 20 rows stand its title and its own line; its creature is bold; of three rows
+  // played and ended, one with its end undone, the two that stand resolved are marked and no other, the one kept with the
+  // pack's own id for the table (an older result) too; a resolved row is still a tap, and makes an encounter again.
+  it('marks the rows resolved, not the one undone, and each stays a tap', async () => {
+    const { user, campaign, gm } = await scene([WANDER], TWENTY);
+    await play(user, campaign, gm, /^4 Omen/);
+    await play(user, campaign, gm, /Bog lurkers in the weed/);
+    const undone = await play(user, campaign, gm, /^17 Omen/);
+    const failed = whyNotUndone(await undoLatest(createAppRegistry(), world.db, gmOf(campaign, gm), campaign, 'encounter.start', { table: 'waiting_encounters', id: undone.id }));
+    expect(failed).toBeNull();
+    const older = world.tables.check_results.find((r) => r.roll === '4')!;
+    expect(older.table_id).toBe('entry-shallows');
+    older.table_id = 'shallows';
+
+    const sheet = await open(user);
+    expect(sheet.getByRole('heading', { name: /Shallow things/ })).toBeTruthy();
+    expect(sheet.getByText('turn', { selector: 'i' }).closest('p')!.textContent).toBe('Roll 1d20 at each turn of the tide.');
+    expect(sheet.getAllByRole('radio')).toHaveLength(20);
+    expect(sheet.getByText('Bog lurkers').tagName).toBe('B');
+    await waitFor(() => expect(resolvedRows()).toHaveLength(2));
+    expect(resolvedRows().join()).toMatch(/^4 Omen 4 of the marsh.*11 Bog lurkers in the weed/);
+
+    const before = checksKept();
+    await user.click(row(sheet, /^4 Omen/));
+    await waitFor(() => expect(checksKept()).toBe(before + 1));
+  });
+
+  // Purpose: the rows already played are asked for as the sheet opens, never by the page; when the answer is a failure,
+  // no row is marked and a row still answers the check.
+  it('reads them as the sheet opens, and marks none when the read fails', async () => {
+    const { user, campaign, gm } = await scene();
+    await play(user, campaign, gm, /Bog lurkers/);
+    const loads = vi.spyOn(encounterPlay, 'loadResolvedRows');
+    await user.click(await nextStep());
+    await screen.findByRole('heading', { name: 'Creeping, turn 2' });
+    expect(loads).not.toHaveBeenCalled();
+    world.failTable('check_results', 'The marsh ate the line.');
+    const sheet = await open(user);
+    expect(loads).toHaveBeenCalledTimes(1);
+    expect(await loads.mock.results[0]!.value).toBeNull();
+    expect(resolvedRows()).toEqual([]);
+    world.failTable('check_results', null);
+    await user.click(row(sheet, /Bog lurkers/));
+    await waitFor(() => expect(waitingNow()).toHaveLength(1));
   });
 });
 
