@@ -142,8 +142,8 @@ beforeAll(async () => {
   const closed = await world.playerA.db.rpc('put_picture_away', { campaign: c, players_copy: picture });
   if (closed.error) throw closed.error;
 
-  // How the GM has the mill explored (#1663) comes along.
-  must(await admin.from('exploration_choices').insert({ campaign_id: c, place_id: ids.place, way: 'waterborne' }).select('id'));
+  // How the GM has the mill explored (#1663) comes along, and their mark indoors (#2432).
+  must(await admin.from('exploration_choices').insert({ campaign_id: c, place_id: ids.place, way: 'waterborne', outdoors: false }).select('id'));
 
   // State: the clock, the purse, the marching order.
   must(await admin.from('campaign_clocks').update({ seconds: 3600 }).eq('campaign_id', c).select('id'));
@@ -294,7 +294,7 @@ describe('the sandbox copy (#771)', () => {
       { place_id: mill.id, row_key: '0:thing', coin: null, qty: 2, name: 'Damp letter', given_to: null, undone: false },
       { place_id: mill.id, row_key: '1:coin', coin: 'penny', qty: 5, name: '9 pennies', given_to: 'Old Marrow', undone: false },
     ]);
-    expect(must(await world.admin.from('exploration_choices').select('place_id, way, over_mark, undone').eq('campaign_id', copy))).toEqual([{ place_id: mill.id, way: 'waterborne', over_mark: false, undone: false }]);
+    expect(must(await world.admin.from('exploration_choices').select('place_id, way, over_mark, outdoors, undone').eq('campaign_id', copy))).toEqual([{ place_id: mill.id, way: 'waterborne', over_mark: false, outdoors: false, undone: false }]);
     // The magic item names the copy's own place and sack, with what is shown of it (#1665).
     const sack = await byName('inventory_lines', copy, 'Oilcloth sack', 'id');
     const magic = one<{ id: string; place_id: string; line_ids: string[] }>(await world.admin.from('magic_items').select('id, place_id, line_ids').eq('campaign_id', copy).single());

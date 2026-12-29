@@ -96,6 +96,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `expedition.safePlace` | verbose | GM: the GM can say whether the party ended somewhere safe | Player A: a player can't say whether the party ended somewhere safe |
 | `expedition.start` | simple | GM: the GM can start an expedition<br>GM: the GM can start an expedition at a place<br>GM: the GM can start an expedition at a place picked by id | Player A: a player can't start an expedition |
 | `exploration.choose` | simple | GM: the GM can choose how a place is explored | Player A: a player can't choose how a place is explored<br>Outsider: an outsider can't choose how a place is explored |
+| `exploration.outdoors` | simple | GM: the GM can mark a place outdoors | Player A: a player can't mark a place outdoors<br>Outsider: an outsider can't mark a place outdoors |
 | `field.create` | simple | GM: the GM can add a character field | Player A: a player can't add a character field |
 | `field.delete` | simple | GM: the GM can delete a field nobody has filled in | Player A: a player can't delete a field |
 | `field.reorder` | verbose | GM: the GM can reorder the fields | Player A: a player can't reorder the fields |

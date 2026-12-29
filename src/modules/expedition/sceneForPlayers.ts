@@ -44,7 +44,7 @@ import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type Shared
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
 import { readLastShownPlaces, readMeeting, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
 import { readShownBookRows, type ShownBookPlace, type ShownBookRowSent } from './bookRowShows.ts';
-import { readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
+import { readGroupSkies, readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
 import { readScene, wentCharacterOf, type SceneState, type WentCharacter } from './play.ts';
 import { readTownsHere } from './playersTown.ts';
@@ -170,6 +170,8 @@ export interface PlayersTime {
   checks: PlayersCheck[];
   /** loadGroupWays: each of the reader's groups' way of exploring (the GM's Scene: every group's); absent where a reader made none. */
   exploring?: GroupWays;
+  /** loadGroupSkies: the same, as the weather goes by it (#2438). */
+  skies?: GroupWays;
   /** loadLastShownPlaces: the last place shown to each group, from known_places_campaign. */
   lastShown: Map<number, string>;
   /** loadRevealedWords. */
@@ -214,6 +216,7 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
     statuses: rows('character_statuses').map(toCharacterStatus),
     checks: readPlayersCheck(rows('encounter_check_for_players')),
     exploring: readGroupWays(rows('group_exploration')),
+    skies: readGroupSkies(rows('group_exploration')),
     lastShown: readLastShownPlaces(rows('known_places_campaign')),
     revealed: rows('revealed_words').map((row) => ({ id: String(row.id), words: String(row.words ?? ''), shownAt: String(row.shown_at ?? '') })),
     calls: readPlayerCalls(rows('hook_sends') as unknown as Parameters<typeof readPlayerCalls>[0], rows('calls_seen') as { send_id: string; seen_at: string }[], rows('actor_names') as { id: string; name: string }[]),

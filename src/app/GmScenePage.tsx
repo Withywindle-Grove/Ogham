@@ -87,7 +87,7 @@ export interface GmTopTilesProps {
   /** The place on the page, for its Notes; null where there is none to write on (`onNoNotes` says why on the tile). */
   notesOn: Place | null;
   onNoNotes: (tile: Element) => void;
-  /** The group explores a Dungeon: no weather there (SB6). */
+  /** No weather stands here (SB6): a Dungeon the pack does not mark outdoors, or a place marked indoors (#2438). */
   dungeon: boolean;
   /** Null in a campaign with no weather rules; with rules and no weather to say, `NO_WEATHER`. */
   weather: Fact | null;
@@ -135,7 +135,7 @@ export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes
         {rollDue ? (
           <RaisedTile look={noticeShows ? 'quiet' : 'glowing'} icon={<DieGlyph die={6} size={TILE_ICON} />} word="Roll for weather" onClick={onWeather} />
         ) : sky ? (
-          <RaisedTile icon={sky.icon ? <WeatherSymbol name={sky.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={sky.value} name={factName(sky)} onClick={onWeather} />
+          <RaisedTile icon={<WeatherSymbol name={sky.icon} size={TILE_ICON} />} word={sky.value} name={factName(sky)} onClick={onWeather} />
         ) : null}
         <RaisedTile look={checkDue && !encounterStands && !noticeShows ? 'glowing' : 'quiet'} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onEncounter(event.currentTarget)} />
       </RaisedTiles>

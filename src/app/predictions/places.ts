@@ -35,6 +35,9 @@ function wayThere(ways: GroupWays, group: number, from: Place | null, to: Place)
   return near ? ways : new Map([...ways].map(([of, way]) => [of, of === group ? null : way]));
 }
 
+/** Whether the new place is outdoors is not known until the database says: one room may stand open and the next not. Pure. */
+const skyThere = (skies: GroupWays, group: number, to: Place): GroupWays => new Map([...skies].map(([of, way]) => [of, of === group && to.pack ? null : way]));
+
 /** The group at its new place, in a visit that has no row yet. */
 export function groupMovedOn(change: StoreChange): StorePrediction {
   const { group, visit, to } = change.payload as GroupMovedChange;
@@ -57,7 +60,7 @@ export function groupMovedOn(change: StoreChange): StorePrediction {
         groupPlaces,
         // It meets nobody until the database says who is there, so Join up is not offered on a guess.
         meeting: had.meeting && new Map([...had.meeting].filter(([of]) => of !== group)),
-        time: had.time && { ...had.time, ...(had.time.exploring ? { exploring: wayThere(had.time.exploring, group, had.groupPlaces.get(group)?.place ?? null, place) } : {}) },
+        time: had.time && { ...had.time, ...(had.time.exploring ? { exploring: wayThere(had.time.exploring, group, had.groupPlaces.get(group)?.place ?? null, place) } : {}), ...(had.time.skies ? { skies: skyThere(had.time.skies, group, place) } : {}) },
         ...(first ? { regionNow: place.regionId || null } : {}),
       },
     };

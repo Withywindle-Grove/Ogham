@@ -223,6 +223,8 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('region.switch', 'place_rule_switches', 'switch-3', null, { which: 'encounters', rule_name: 'encounters', place_name: 'Eel Weirs', value: false })),
   row('exploration.choose', priya, 'You set the way of exploring Old mill to Waterborne.',
     event('exploration.choose', 'exploration_choices', 'choice-1', null, { place_id: 'place-mill', way: 'waterborne', over_mark: false })),
+  row('exploration.outdoors', priya, 'You marked Old mill as outdoors.',
+    event('exploration.outdoors', 'exploration_choices', 'choice-2', null, { place_id: 'place-mill', way: null, over_mark: false, outdoors: true })),
   row('placeKnowledge.share', priya, 'You shared “The drowned bell” of Eel Weirs’ knowledge with the players.',
     event('placeKnowledge.share', 'knowledge_shares', 'share-2', null, { heading: 'The drowned bell', place_name: 'Eel Weirs', group_number: 2, shared: true })),
   row('placeKnowledge.eye', priya,'You shared “The drowned bell” of Eel Weirs’ knowledge with the party.',
