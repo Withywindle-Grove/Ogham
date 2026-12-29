@@ -26,6 +26,7 @@ import {
   type RuleSource,
 } from '../modules/library/ruleGroups.ts';
 import { pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
+import { topicsLeft } from '../modules/library/leftToPick.ts';
 import type { KindredReading } from '../modules/library/kindredLines.ts';
 import { CreationStep } from '../ui/creation.tsx';
 import { picksByPack } from '../modules/library/joinedPicks.ts';
@@ -150,7 +151,7 @@ export function SetupRulesStep({
       choices={own.choices ?? rule.choices}
       current={choiceOf(rule, source.choices)}
       defaultChoice={own.defaultChoice ?? rule.defaultChoice}
-      decided={decidedAbove(clashes, source.packId, rule)}
+      decided={decidedAbove(clashes, source.packId, rule, topicsLeft(clashes))}
       manual={rule.manual}
       chapter={own.chapter}
       pageAndWhen={pageAndWhen(rule)}
