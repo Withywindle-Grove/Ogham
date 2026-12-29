@@ -169,7 +169,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await checked(page, `2424-held-${at}`);
       });
 
-      // Purpose (#2424): on the awake group's page the two pop-ups that name the sleepers say when their night ends.
+      // Purpose (#2424): the sleeping group can't be changed before its hour; on the awake group's page the two
+      // pop-ups that name the sleepers say when their night ends.
       test('the sleepers are named with their hour', async ({ page }) => {
         await open(page, 'gm', 'split');
         const groups = page.getByRole('group', { name: 'Group in focus' });
@@ -178,6 +179,10 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await sheet.getByText('Sleep', { exact: true }).click();
         await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
         await expect(page.getByRole('group', { name: 'Group 2 rests until 05:00' })).toBeVisible();
+        await page.getByRole('button', { name: 'Change groups' }).click();
+        await expect(page.getByText('The party rests until 05:00. End the night, or put it away.')).toBeVisible();
+        await checked(page, `2424-change-groups-${at}`);
+        await page.keyboard.press('Escape');
         await groups.getByRole('button', { name: /Group 1/ }).click();
         await page.getByRole('button', { name: 'Time options' }).click();
         await page.getByRole('button', { name: /^End expedition/ }).click();
