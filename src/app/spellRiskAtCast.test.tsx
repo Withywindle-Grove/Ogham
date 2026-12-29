@@ -90,11 +90,11 @@ const casts = () => world.tables.character_play[0]!.spells_cast;
 
 describe('the words over Cast', () => {
   // Purpose: both reasons are named by their label, with the setting's own words, from both doors to a spell that is
-  // ready, in a pop-up with one Cast and in one with two.
+  // ready, in a pop-up with one way and in one with Reverse (#2370).
   it.each([
     ['watch', 'After a watch', 'Glimmer', 'magic', ['Cast Glimmer']],
-    ['badRest', 'After a bad night', 'Mire grip', 'magic', ['Cast Mire release', 'Cast Mire grip']],
-    ['watch', 'After a watch', 'Mire grip', 'pin', ['Cast Mire release', 'Cast Mire grip']],
+    ['badRest', 'After a bad night', 'Mire grip', 'magic', ['Reverse', 'Cast Mire grip']],
+    ['watch', 'After a watch', 'Mire grip', 'pin', ['Reverse', 'Cast Mire grip']],
     ['badRest', 'After a bad night', 'Glimmer', 'pin', ['Cast Glimmer']],
   ] as const)('%s: "%s" in %s, from the %s', async (reason, label, spell, from, buttons) => {
     const { user } = await wenna({ reason });
