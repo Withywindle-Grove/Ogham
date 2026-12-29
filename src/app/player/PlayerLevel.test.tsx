@@ -57,7 +57,7 @@ describe('the Party XP pop-up (LU3, 75-A2)', () => {
     ]);
     expect(table.querySelector('.book-table__marked')?.textContent).toBe('All60');
     expect(within(pop).getByText('Not counted yet: Silver chalice. Treasure counts once, when it reaches a settlement.')).toBeTruthy();
-    expect(within(pop).getByText(/^Experience is won by those who come home alive/).className).toContain('party-xp__rule');
+    expect(within(pop).getByText(/^Experience is won by those who come home alive/).closest('.party-xp__rule')?.querySelector('.info-button')).toBeTruthy();
     expect(within(pop).queryByText(/Fen Almanac, p\. 31/)).toBeNull();
     expect(within(pop).getByRole('button', { name: 'From your setting: Fen Almanac, p. 31' }).className).toBe('info-button');
     fireEvent.click(within(pop).getByRole('button', { name: 'Close' }));

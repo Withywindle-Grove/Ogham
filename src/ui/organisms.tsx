@@ -191,6 +191,8 @@ export interface RuleGroup {
    */
   body?: ReactNode;
   summary?: string;
+  /** The ⓘ after the fold's words, outside its tap (std-21, #2456). */
+  info?: ReactNode;
   /**
    * One source's optional rules (lr-7, ruled 2026-11-02): drawn by `RuleSourceGroup` (the set-up's step 3 rows),
    * folded with "23 rules · 2 changed", sharing the screen's open groups; every row, in an order that holds while
@@ -301,7 +303,10 @@ export function RulesForThisCampaign({
                 <RuleSourceGroup title={g.name} {...g.source} open={isOpen} onToggle={() => toggle(g.id)} />
               ) : (
                 <>
-                  <GroupToggle name={g.name} count={g.summary ?? settingsLine(g.rules.length, changedIn(g.rules))} open={isOpen} onToggle={() => toggle(g.id)} />
+                  <div className="rule-card__head">
+                    <GroupToggle name={g.name} count={g.summary ?? settingsLine(g.rules.length, changedIn(g.rules))} open={isOpen} onToggle={() => toggle(g.id)} />
+                    {g.info}
+                  </div>
                   {isOpen && g.body}
                   {isOpen && g.rules.map((r) => <Rule key={r.id} rule={r} onChange={onChange} />)}
                 </>

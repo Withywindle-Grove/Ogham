@@ -566,13 +566,10 @@ function NumberDialog({
     onSave(n);
   };
   return (
-    <Dialog label={label} onClose={onClose}>
+    // The how-to opens from the ⓘ after the title (#1133 C-48; #2456), not on the face.
+    <Dialog label={label} titleInfo={<InfoWords title={label} words={hint} />} onClose={onClose}>
       {blocked.sheet}
-      {/* The how-to opens from the ⓘ beside the number (#1133 C-48), not on the face. */}
-      <span className="travel__field-with-info">
-        <input className="travel__roll-input travel__roll-input--wide" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-label={label} />
-        <InfoWords title={label} words={hint} />
-      </span>
+      <input className="travel__roll-input travel__roll-input--wide" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-label={label} />
       <div className="dialog__actions">
         <button type="button" className="button-secondary" onClick={onClose}>
           <Icon name="cancel" size={24} />

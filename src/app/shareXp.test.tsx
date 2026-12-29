@@ -218,7 +218,7 @@ describe('where-from and the one-level cap (LU5, #828; 75-B3, 75-M1)', () => {
   });
 
   // Purpose (story 29; 75-M1; #1133 rules 3 and 4, R3-45, R4-43): a share past the one-level limit reads "Capped,
-  // 1,781 lost" under the name, says where it stops behind the ⓘ beside its figure (not as a line on the face), Keep
+  // 1,781 lost" under the name, says where it stops behind the ⓘ after those words (not as a line on the face), Keep
   // draws its tick, and the foot counts the loss; a long name and five-digit figures stay whole.
   it('caps a big share-out, says where it stops behind ⓘ, and what is lost', async () => {
     const user = userEvent.setup();
@@ -226,7 +226,7 @@ describe('where-from and the one-level cap (LU5, #828; 75-B3, 75-M1)', () => {
     const split = screen.getByRole('region', { name: 'The split' });
     expect(within(split).getAllByRole('row').map((r) => r.textContent)).toEqual([
       'WhoShareBonusGets',
-      'WrenCapped, 1,781 lost8,000+400ⓘ6,619Keep',
+      'WrenCapped, 1,781 lostⓘ8,000+4006,619Keep',
       'Odo8,0008,000',
       `${LONG}8,0008,000`,
       'Pip, half4,0004,000',

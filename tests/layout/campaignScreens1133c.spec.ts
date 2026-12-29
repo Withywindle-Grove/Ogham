@@ -10,8 +10,8 @@
 //   * its Setting rules step, empty library: "Nothing in your library yet." alone; the ⓘ beside Import a file and the ⓘ
 //     beside Create campaign now (R4-4, R4-5);
 //   * a creation step's foot (Jo, joined with no character): Leave and Next each draw an icon (R3-11);
-//   * the GM's Rules, Time and calendar: the start time's ⓘ stays on the Hour and Minute row at 375 too, level with
-//     the boxes (review of PR 1439, finding 4); once the clock has moved, the start time shows with its ⓘ (R4-7);
+//   * the GM's Rules, Time and calendar: the start time's ⓘ stands after its heading, over the Hour and Minute boxes
+//     (std-21, #2456); once the clock has moved, the start time shows with the same ⓘ (R4-7);
 //   * an opened ⓘ: the name's pop-up over the name step (R4-59);
 //   * an invite code's You're invited to join: Not now and Join each draw an icon (R3-1);
 //   * the GM's Remove panel on a character: Download a copy, Remove and Cancel each draw an icon (R3-41).
@@ -117,11 +117,11 @@ for (const size of [
       await page.getByRole('button', { name: /^Time and calendar/ }).click();
       await expect(page.getByText(/The time the adventure's first day starts|To change the time, use Advance time/)).toHaveCount(0);
       await isTarget(page, 'About Start time');
-      // Review of PR 1439, finding 4: the ⓘ stays on the Hour and Minute row at every width, level with the boxes.
-      const hourBox = (await page.getByLabel('Hour', { exact: true }).boundingBox())!;
+      // std-21 (#2456): the ⓘ stands on the heading's line at every width, over the boxes.
+      const headBox = (await page.getByRole('heading', { name: 'Start time' }).boundingBox())!;
       const infoBox = (await page.getByRole('button', { name: 'About Start time' }).boundingBox())!;
-      expect(infoBox.y).toBeLessThan(hourBox.y + hourBox.height);
-      expect(infoBox.y + infoBox.height).toBeGreaterThan(hourBox.y);
+      expect(Math.abs(infoBox.y + infoBox.height / 2 - (headBox.y + headBox.height / 2))).toBeLessThanOrEqual(4);
+      expect(infoBox.x).toBeLessThanOrEqual(headBox.x + headBox.width + 4);
       await clean(page);
       // The screen as seen, the fields in its middle: a full-page picture draws the fixed bars over them.
       await page.getByLabel('Hour', { exact: true }).evaluate((e) => e.scrollIntoView({ block: 'center' }));
@@ -172,7 +172,7 @@ for (const size of [
       await page.screenshot({ path: `test-results/layout-screens/1133c-c-gm-remove-panel-${size.width}-light.png` });
     });
 
-    // Purpose: once the clock has moved, the start time shows only, its ⓘ on the line after it, and the ⓘ opens the
+    // Purpose: once the clock has moved, the start time shows only, its ⓘ after its heading, and the ⓘ opens the
     // words on changing the time from Scene (R4-7).
     test("the GM's Rules, clock moved: the start time shows with its ⓘ", async ({ page }) => {
       await page.goto('/layout.html?as=gm');

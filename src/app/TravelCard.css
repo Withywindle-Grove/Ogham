@@ -115,7 +115,6 @@
 .travel__button-with-info {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
 }
 
 /* The players' one button group (M5b step 3; docs/06 "Wilderness on Scene"): the activities by name and Force march,
@@ -131,20 +130,19 @@
 }
 
 .travel__buttons--group > button,
-.travel__buttons--group > .travel__button-with-info > button {
+.travel__buttons--group > .travel__button-with-info > button:not(.info-button) {
   width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.travel__buttons--group > .travel__button-with-info > button {
-  flex: 1 1 auto;
+/* Force march is as wide as its words, so its ⓘ stands immediately after it (std-21, #2456). */
+.travel__buttons--group > .travel__button-with-info > button:not(.info-button) {
+  width: auto;
 }
 
-/* The ⓘ keeps its own 44 px: the button's width above is Force march's, not the ⓘ's (review 9 of PR 1443, nit 2). */
-.travel__buttons--group > .travel__button-with-info > .info-button {
+.travel__button-with-info > .info-button {
   flex: none;
-  width: auto;
 }
 
 .travel__buttons--group > :last-child:nth-child(odd) {
@@ -268,18 +266,6 @@
 .travel__roll-input--wide {
   width: 100%;
   max-width: 24rem;
-}
-
-/* The number and its ⓘ on one line (#1133 C-48): the field takes the width, the ⓘ at its right. */
-.travel__field-with-info {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.travel__field-with-info > .travel__roll-input--wide {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 .travel__pick {

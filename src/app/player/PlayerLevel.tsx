@@ -1,6 +1,7 @@
 import type { PartyXpPart } from '../../modules/characters/partyXpRead.ts';
 import { BreakdownSheet } from '../../ui/BreakdownSheet.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../../ui/InfoWords.tsx';
+import { WithInfo } from '../../ui/WithInfo.tsx';
 import { BookTable } from '../../ui/creation.tsx';
 import './PartyXp.css';
 
@@ -17,20 +18,21 @@ const joined = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? ''
  */
 export function PartyXpSheet({ part, onClose, preview = false }: { part: PartyXpPart; onClose: () => void; preview?: boolean }) {
   const { view } = part;
+  // The source line behind ⓘ (75-A2; #1330 D6), after the rule's last word; after the table's title where the rule has no
+  // words (std-21, #2456).
+  const sourceInfo = part.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${part.source}`} />;
   const rows = view.buckets.filter((b) => b.lines.length > 0).map((b) => [b.source.name, b.lines.map((l) => l.what).join(', '), xpNumber(b.sum)]);
   return (
     <BreakdownSheet title="Party XP" lead="Shared by the party until the GM gives it out, back in a safe place." onClose={onClose} preview={preview}>
       <div className="party-xp">
-        <BookTable title="Party XP by source" head={['Source', 'What', 'XP']} rows={[...rows, ['All', '', xpNumber(view.total)]]} marked={rows.length} wordsColumn={1} titleStart />
+        <BookTable title="Party XP by source" titleInfo={part.rule.length > 0 ? null : sourceInfo} head={['Source', 'What', 'XP']} rows={[...rows, ['All', '', xpNumber(view.total)]]} marked={rows.length} wordsColumn={1} titleStart />
         {view.notCounted.length > 0 && <p className="reading">Not counted yet: {joined(view.notCounted)}. Treasure counts once, when it reaches a settlement.</p>}
         {/* The pack's own words, in italic (page 75's standard: the pack's words in italics). */}
         {part.rule.map((words, i) => (
           <p key={`${i}:${words}`} className="reading party-xp__rule">
-            {words}
+            <WithInfo info={i === part.rule.length - 1 && sourceInfo}>{words}</WithInfo>
           </p>
         ))}
-        {/* The source line behind ⓘ at the foot (75-A2; #1330 D6). */}
-        {part.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${part.source}`} end />}
       </div>
     </BreakdownSheet>
   );
