@@ -34,13 +34,15 @@ export function GiveSign({ giving }: { giving: Giving }) {
   );
 }
 
+/** "✓ Given": also a request's, once it was told (`RequestNotes.tsx`). */
+export const Given = () => (
+  <span className="book-rows__given">
+    <Icon name="tick" size={16} /> Given
+  </span>
+);
+
 function Sign({ giving }: { giving: Exclude<Giving, 'none'> }) {
-  if (giving === 'given')
-    return (
-      <span className="book-rows__given">
-        <Icon name="tick" size={16} /> Given
-      </span>
-    );
+  if (giving === 'given') return <Given />;
   // Not read yet: the hand's room is kept, so no word moves when it comes.
   return (
     <span className={giving === 'unread' ? 'book-rows__hand book-rows__hand--unread' : 'book-rows__hand'}>

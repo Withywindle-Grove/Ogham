@@ -75,6 +75,28 @@
   vertical-align: text-bottom;
 }
 
+/* A request's note (#2417): in the accent, a space after the words, and with "✓ Given" a tap of 44 px over the row's own. */
+.book-rows__hand--request {
+  margin-inline-start: 0;
+  color: var(--accent);
+}
+
+.book-rows__request {
+  position: relative;
+  cursor: pointer;
+  font-weight: var(--weight-book-text);
+}
+
+.book-rows__request::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100%, var(--tap));
+  height: var(--tap);
+}
+
 /* After a thing that a sentence names (#2385): on the line of its last word, and the link's dotted line ends at the word. */
 .book-rows__signed {
   white-space: nowrap;

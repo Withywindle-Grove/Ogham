@@ -53,7 +53,9 @@ import { BookFaces } from '../ui/BookFaces.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { peopleNamed } from './bookItemTap.tsx';
-import { CallsLine, type CallsAt } from './CallsToAdventure.tsx';
+import { RULES_UNREAD } from './bookRequests.tsx';
+import { hooksLinkedBy } from './linkedHooks.ts';
+import { CallsLine, useSharedCalls, type CallsAt } from './CallsToAdventure.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
 import { useMapRoom } from './placeMapRoom.ts';
 import { TableListItem } from './EncounterTables.tsx';
@@ -356,6 +358,25 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const cardEntry = reading ? (aheadNow?.entry ?? null) : readEntry;
   const linesPackId = place?.pack?.packId ?? null;
   const linksPack = reading ? reading.packId : linesPackId;
+  const cardRead = cardLines?.read ?? null;
+  const cardComing = reading ? aheadNow === null : reads.entryComing;
+  const cardData = cardEntry?.data ?? null;
+  const linked = useMemo(() => (cardComing ? null : cardData && linksPack ? hooksLinkedBy(cardData, linksPack, cardRead?.packs ?? null) : new Set<string>()), [cardComing, cardRead, cardData, linksPack]);
+  // Calls to adventure (B19; p2p-15, ⚑ 8): in a settlement always; at a place from a pack only where one of its calls
+  // comes from a person there (CallsLine decides, from the hooks); never at a place typed by hand. Reading ahead, the
+  // same rule for the place read. A hook that the place's own text links has its note there (#2417; raq-7).
+  const callsAt: CallsAt | null = reading
+    ? reading.settlement
+      ? { settlement: true }
+      : { settlement: false, packId: reading.packId, key: reading.key, name: reading.name, linked }
+    : !place
+      ? null
+      : isSettlement(place)
+        ? { settlement: true }
+        : current
+          ? { settlement: false, packId: current.packId, key: current.key, name: current.name, linked }
+          : null;
+  const calls = useSharedCalls(db, campaign.id, callsAt !== null);
   const taps = useBookTaps({
     db,
     user,
@@ -365,13 +386,15 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     place,
     pieces,
     chain: reads.chain,
-    read: cardLines?.read ?? null,
+    read: cardRead,
     packs: { card: linksPack, party: linesPackId },
     linked: { places: packPlaces, shown, onPlace: readAhead },
-    cardData: cardEntry?.data ?? null,
+    cardData,
     hoards,
     person,
     meeting,
+    units,
+    calls,
     explain: blocked.explain,
     onChanged,
   });
@@ -433,7 +456,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const factLinks = cardLines ? (link: LinkMark) => cardLines.linkDetail(link, linksPack) : undefined;
 
   // With no units read, a way's time can't be said: it says so, never a tap with no answer.
-  const openTravel = () => (units ? setMoveOpen(true) : blocked.explain("The campaign's rules can't be read just now. Try again in a moment.", ''));
+  const openTravel = () => (units ? setMoveOpen(true) : blocked.explain(RULES_UNREAD, ''));
   const strip = useGmScenePage()?.now ?? null;
   const night = strip?.nights.includes(group) === true;
   const travelOn = () => (night ? blocked.explain(NIGHT_WORDS.open, '') : coming ? stillSaving() : between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : place?.pack ? openTravel() : setElsewhere(true));
@@ -604,20 +627,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       bookOf(aheadNow.entry, reading.packId)
     ));
 
-  // Calls to adventure (B19; p2p-15, ⚑ 8): in a settlement always; at a place from a pack only where one of its calls
-  // comes from a person there (CallsLine decides, from the hooks); never at a place typed by hand. Reading ahead, the
-  // same rule for the place read.
-  const callsAt: CallsAt | null = reading
-    ? reading.settlement
-      ? { settlement: true }
-      : { settlement: false, packId: reading.packId, key: reading.key, name: reading.name }
-    : !place
-      ? null
-      : isSettlement(place)
-        ? { settlement: true }
-        : current
-          ? { settlement: false, packId: current.packId, key: current.key, name: current.name }
-          : null;
   const callsName = reading ? aheadNow?.page?.place.playersName || reading.name : place?.playersName || place?.name || '';
 
   // A town (piece E; TW1): "Overview" where TW1 has the facts, and the watch's box last (trb-1). The party's own town
@@ -704,7 +713,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {reading && <ReadAheadBar partyAt={name} relocate={{ words: `Relocate ${groupLabel ?? 'party'}`, onTap: () => void relocate() }} onBack={() => setAheadAt(null)} />}
       {head}
       {reading ? aheadPart : bookPart}
-      {callsAt && <CallsLine db={db} user={user} campaign={campaign} placeName={callsName} at={callsAt} onBlocked={reading ? notHere : coming ? stillSaving : undefined} />}
+      {callsAt && <CallsLine db={db} user={user} campaign={campaign} placeName={callsName} calls={calls} at={callsAt} onBlocked={reading ? notHere : coming ? stillSaving : undefined} />}
       {overviewPart}
       {watchPart}
     </section>

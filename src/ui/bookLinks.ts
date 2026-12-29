@@ -12,6 +12,11 @@ export interface BookLinks {
   onOpen: (link: LinkMark, at: Element, box: readonly BookFoe<unknown>[]) => void;
   /** What the thing it names can give here (#2385); left out in a row or a box that has the sign itself. */
   giving?: (link: LinkMark) => Giving | null;
+  /** Whether the call to adventure it names can be told here, or was (#2417): 'none' where nothing is told, null for any other link. */
+  telling?: (link: LinkMark) => Giving | null;
 }
+
+/** A call to adventure's link, as its note finds it (`RequestNotes.tsx`). */
+export const requestKey = ({ packId, id }: LinkMark): string => `${packId}:${id}`;
 
 export const BookLinksContext = createContext<BookLinks | null>(null);

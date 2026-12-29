@@ -11,7 +11,8 @@
 // a diagram with none; a shut section shows a small copy of its first at the heading's right (BookRowPictures.tsx).
 // The book's bold, italic and underlined words print as the pack marks them, and no words get a look of their own (#2366).
 // A row whose tap gives treasure has an open hand after its words (#2383, GiveSign.tsx); so has a thing that a sentence
-// names (#2385), but in a row or a box that has the hand itself.
+// names (#2385), but in a row or a box that has the hand itself. A request that the words link has the stabbed note after
+// its paragraph's last word (#2417, RequestNotes.tsx), before the row's own hand.
 // Words in, taps out; the wiring is src/app/PlaceBook.tsx.
 import { Fragment, useContext, type ReactNode } from 'react';
 import { allParts, bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart, type BookCardSection } from '../modules/expedition/bookCard.ts';
@@ -26,6 +27,7 @@ import { pictureRow, smallCopy, type BookRowPictures } from './BookRowPictures.t
 import { BookSection } from './BookSection.tsx';
 import { BookRowsTable } from './BookRowsTable.tsx';
 import { GiveSign } from './GiveSign.tsx';
+import { useRequestNotes } from './RequestNotes.tsx';
 import { LinkedWords, type NameTap } from './LinkedWords.tsx';
 import { TextLink } from './LinkInText.tsx';
 import { EyeToggle, Spark } from './parts.tsx';
@@ -114,7 +116,7 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, picture
     return tap && <button type="button" className="book-rows__tap" aria-label={`${tapWords(tap, bookRowName(row))}${givingOf(row) === 'given' ? ', given' : ''}`} onClick={(event) => onTap(tap, event.currentTarget)} />;
   };
   /** The links of a row that has the sign itself: the things its words name have none of their own. */
-  const unsigned: BookLinks | null = links ? { canOpen: links.canOpen, onOpen: links.onOpen } : null;
+  const unsigned: BookLinks | null = links ? { canOpen: links.canOpen, onOpen: links.onOpen, ...(links.telling && { telling: links.telling }) } : null;
   const signedOnce = (row: BookRow<E>, words: ReactNode) => ((givingOf(row) ?? 'none') === 'none' ? words : <BookLinksContext.Provider value={unsigned}>{words}</BookLinksContext.Provider>);
   /** A row and its eye, side by side. */
   const line = (row: BookRow<E>, key: number, words: ReactNode, className = '') => (
@@ -226,10 +228,17 @@ const MAGIC = (
 );
 
 /** Words of the card: a name the pack links, as the card's reader has it. */
-const Words = ({ children, nameTap }: { children: string; nameTap?: NameTap | undefined }) => (
-  <LinkedWords marked nameTap={nameTap}>
+const Words = ({ children, nameTap, end }: { children: string; nameTap?: NameTap | undefined; end?: ReactNode }) => (
+  <LinkedWords marked nameTap={nameTap} end={end}>
     {children}
   </LinkedWords>
+);
+
+/** A paragraph's or a point's words, with the note of each request they link; `lead`: the name before them, which may be the link. */
+const Paragraph = ({ children, nameTap, lead = '' }: { children: string; nameTap?: NameTap | undefined; lead?: string }) => (
+  <Words nameTap={nameTap} end={useRequestNotes(lead, children)}>
+    {children}
+  </Words>
 );
 
 /** The name that begins a row, then its words: `nameTap` takes the name alone, the space after it left out. `asPrinted`: no full stop of the app's. */
@@ -270,7 +279,7 @@ function Block({ block, aloud, title = null, mark, nameTap, end }: { block: Rule
           <Lead asPrinted={block.asPrinted} nameTap={title ? undefined : nameTap}>
             {block.lead}
           </Lead>
-          <Words>{block.text}</Words>
+          <Paragraph lead={block.lead}>{block.text}</Paragraph>
           {end}
         </p>
       );
@@ -280,7 +289,7 @@ function Block({ block, aloud, title = null, mark, nameTap, end }: { block: Rule
         <Items className="book-rows__list">
           {block.items.map((item, i) => (
             <li key={i}>
-              <Words>{item}</Words>
+              <Paragraph>{item}</Paragraph>
               {i === block.items.length - 1 && end}
             </li>
           ))}
@@ -296,7 +305,7 @@ function Block({ block, aloud, title = null, mark, nameTap, end }: { block: Rule
           {small && <Arrow small />}
           {mark}
           {title && <Lead nameTap={nameTap}>{title}</Lead>}
-          <Words nameTap={title ? undefined : nameTap}>{block.text}</Words>
+          <Paragraph nameTap={title ? undefined : nameTap}>{block.text}</Paragraph>
           {end}
         </p>
       );
@@ -346,7 +355,7 @@ function Box<E extends NamedEntry>({ row, mark, tableEntry, onCreature, nameTap,
             {mark}
             {titleName('book-rows__entry')}
             {' – '}
-            <Words>{block.text}</Words>
+            <Paragraph>{block.text}</Paragraph>
             {tail}
           </p>
         );
