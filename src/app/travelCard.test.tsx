@@ -122,10 +122,10 @@ describe('The travel card (M5b step 1)', () => {
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
     const user = await openScene(gm, true);
     await startTrip(user);
-    expect(await screen.findByRole('button', { name: /^Strides 9 of 9/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^9 of 9 strides left/ })).toBeTruthy();
     expect(rowOf()).toMatchObject({ group_number: 1, total: 9, spent: 0, pace: 'foot', forced: 0 });
 
-    await user.click(screen.getByRole('button', { name: /^Strides 9 of 9/ }));
+    await user.click(screen.getByRole('button', { name: /^9 of 9 strides left/ }));
     const why = within(await screen.findByRole('dialog', { name: 'Strides today' }));
     expect(why.getByText('Slowest: Ash (speed 95)')).toBeTruthy();
   });
@@ -156,13 +156,13 @@ describe('The travel card (M5b step 1)', () => {
     const budgets = () => world.tables.events.filter((e) => String(e.type).startsWith('travel.')).length;
     const before = budgets();
     await reopen();
-    expect(await screen.findByRole('button', { name: /^Strides 9 of 9/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^9 of 9 strides left/ })).toBeTruthy();
     await act(async () => new Promise((done) => setTimeout(done, 400)));
     expect([rowOf().total, budgets()]).toEqual([9, before]);
 
     choice.way = 'wilderness';
     await reopen();
-    expect(await screen.findByRole('button', { name: /^Strides 7 of 7/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^7 of 7 strides left/ })).toBeTruthy();
     expect(rowOf().total).toBe(7);
   });
 
@@ -192,7 +192,7 @@ describe('The travel card (M5b step 1)', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Scene');
-    await screen.findByRole('button', { name: /^Strides 9 of 9/ });
+    await screen.findByRole('button', { name: /^9 of 9 strides left/ });
     if (tab !== 'Scene') await openTab(user, tab);
     const before = world.tables.events.length;
     await user.click(tab === 'Scene' ? await nextStep('Next day') : await screen.findByRole('button', { name: 'Next day' }));
@@ -234,14 +234,14 @@ describe('The travel card (M5b step 1)', () => {
     };
     await reopen();
     // The first day's own weather still counts, rolled after the day began.
-    expect(await screen.findByRole('button', { name: /^Strides 7 of 7/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^7 of 7 strides left/ })).toBeTruthy();
     await waitFor(() => expect(rowOf().total).toBe(7));
 
     clock().seconds = 31 * hour;
     if (dawnTags) rolled(1, 30 * hour, dawnTags);
     const written = world.tables.events.length;
     await reopen();
-    expect(await screen.findByRole('button', { name: /^Strides 7 of 7/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^7 of 7 strides left/ })).toBeTruthy();
     await act(async () => new Promise((done) => setTimeout(done, 400)));
     expect([rowOf().total, rowOf().day, world.tables.events.length]).toEqual([7, 0, written]);
   });
@@ -281,14 +281,14 @@ describe('The travel card (M5b step 1)', () => {
     await user.click(dialog.getByRole('button', { name: 'Move' }));
     const undo = await toastUndo('Moved into Moss Landing, 3 points');
     await waitFor(() => expect(rowOf()).toMatchObject({ spent: 3, terrain_id: 'bog', route_id: null, pending_owed: null }));
-    expect(await screen.findByRole('button', { name: /^Strides 6 of 9/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^6 of 9 strides left/ })).toBeTruthy();
     const landing = world.tables.places.find((p) => p.name === 'Moss Landing');
     expect(landing).toBeTruthy();
     expect(world.tables.group_places.some((g) => g.place_id === landing!.id && g.moved_on === false && g.undone === false)).toBe(true);
 
     await user.click(undo);
     await waitFor(() => expect(rowOf()).toMatchObject({ spent: 0, terrain_id: null }));
-    expect(await screen.findByRole('button', { name: /^Strides 9 of 9/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^9 of 9 strides left/ })).toBeTruthy();
   });
 
   // Purpose (#2301): the GM's day of travel is read beside the page. When a later read of it fails, the card stays as it
@@ -299,19 +299,19 @@ describe('The travel card (M5b step 1)', () => {
     carry(campaign, { [wren]: 'Light' });
     const user = await openScene(gm, true);
     await startTrip(user);
-    expect(await screen.findByRole('button', { name: /^Strides 11 of 11/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^11 of 11 strides left/ })).toBeTruthy();
 
     world.failTable('travel_groups', 'cut');
     // The device comes back online, so the Scene is read again.
     act(() => void window.dispatchEvent(new Event('online')));
     const unread = "Couldn't load the party's groups. Check your connection and try again.";
     expect(await screen.findByText(unread, {}, { timeout: 4000 })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Strides 11 of 11/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^11 of 11 strides left/ })).toBeTruthy();
 
     world.failTable('travel_groups', null);
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText(unread)).toBeNull());
-    expect(screen.getByRole('button', { name: /^Strides 11 of 11/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^11 of 11 strides left/ })).toBeTruthy();
   });
 
   // Purpose: a move that costs more than what is left spends what is left, shows "Entering <place> · N more tomorrow"
@@ -336,9 +336,12 @@ describe('The travel card (M5b step 1)', () => {
     expect(world.tables.travel_group_secrets.find((s) => s.id === rowOf().id)).toMatchObject({ pending_place_name: 'Reed Hollow' });
     const travel = await card();
     expect(await travel.findByText('Entering Reed Hollow, 4 more tomorrow')).toBeTruthy();
-    expect(travel.getByRole('button', { name: /^Strides 0 of 9/ })).toBeTruthy();
+    expect(travel.getByRole('button', { name: /^0 of 9 strides left/ })).toBeTruthy();
     // Not there yet: no place was made for the group.
     expect(world.tables.places.some((p) => p.name === 'Reed Hollow')).toBe(false);
+    // With nothing left, Spend the day looking says so in the card's own words (Francis, 2026-12-29).
+    await user.click(travel.getByRole('button', { name: 'Spend the day looking' }));
+    expect(await screen.findByText('0 of 9 strides left today.')).toBeTruthy();
     cleanup();
 
     // A player of the group (fm-1): the place hasn't been shown to them, so their card doesn't name it.
@@ -372,7 +375,7 @@ describe('The travel card (M5b step 1)', () => {
 
     const user = await openScene(sam, false, /^Trekking/);
     const travel = await card();
-    expect(await travel.findByRole('button', { name: /^Strides 6 of 9/ })).toBeTruthy();
+    expect(await travel.findByRole('button', { name: /^6 of 9 strides left/ })).toBeTruthy();
     expect(travel.getByText('Around you: Bog')).toBeTruthy();
     // A player has none of the GM's controls.
     expect(travel.queryByRole('button', { name: 'Move' })).toBeNull();
@@ -382,7 +385,7 @@ describe('The travel card (M5b step 1)', () => {
     await user.click(travel.getByRole('button', { name: 'Force march' }));
     await screen.findByText('Forced march, +4 points, rest due this evening');
     await waitFor(() => expect(rowOf()).toMatchObject({ total: 13, forced: 1, spent: 3 }));
-    expect(await travel.findByRole('button', { name: /^Strides 10 of 13/ })).toBeTruthy();
+    expect(await travel.findByRole('button', { name: /^10 of 13 strides left/ })).toBeTruthy();
     // No rest is called and no rest prompt opens at the march: rest falls due in camp's Sleep step (ruled 2026-11-03).
     expect(world.tables.character_rests.filter((r) => r.called_at !== null)).toEqual([]);
     expect(screen.queryByRole('region', { name: /^(Rest due|Elect a caller)$/ })).toBeNull();
@@ -409,7 +412,7 @@ describe('The travel card (M5b step 1)', () => {
     expect(world.tables.events.find((e) => e.type === 'travel.forceMarch')).toMatchObject({ audience: 'group', group_number: 1, group_user_ids: [sam] });
     await user.click(await toastUndo('Forced march, +4 points, rest due this evening'));
     await waitFor(() => expect(rowOf()).toMatchObject({ total: 9, forced: 0 }));
-    expect(await (await card()).findByRole('button', { name: /^Strides 9 of 9/ })).toBeTruthy();
+    expect(await (await card()).findByRole('button', { name: /^9 of 9 strides left/ })).toBeTruthy();
     await openLog(user);
     const log = within(await screen.findByRole('dialog', { name: 'Log' }));
     expect(await log.findByRole('button', { name: /^You forced the march with the party: \+4 points, rest due this evening\./ })).toBeTruthy();
@@ -568,7 +571,7 @@ describe('The travel card (M5b step 1)', () => {
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 1, forced: 0 }));
     await undoClockInLog(user);
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 0, total: 13, spent: 0, forced: 1 }));
-    expect(await (await card()).findByRole('button', { name: /^Strides 13 of 13/ })).toBeTruthy();
+    expect(await (await card()).findByRole('button', { name: /^13 of 13 strides left/ })).toBeTruthy();
     cleanup();
 
     // The player sees the rest due again in camp's Sleep step.

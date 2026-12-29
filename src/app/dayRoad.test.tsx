@@ -14,7 +14,7 @@ describe("The day's road", () => {
   // Purpose: with 7 of 12 left, 5 are walked: the start and five stops are colored, seven open; it says what is left.
   it('colors the walked part and leaves a stop open for each point left', () => {
     render(<DayRoad total={12} left={7} name="Strides" />);
-    expect(screen.getByRole('img', { name: '7 of 12 Strides left' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: '7 of 12 strides left' })).toBeTruthy();
     expect(stops()).toEqual([13, 6]);
     expect(Number(party())).toBeCloseTo(5 / 12);
   });
