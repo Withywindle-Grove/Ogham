@@ -41,6 +41,11 @@
   display: none;
 }
 
+/* A sheet with nothing but this line: the empty line's size (docs/06, The standard look). */
+.dialog__first-row > .weather__quiet {
+  font-size: var(--text-16);
+}
+
 /* The result: the whole card is the tap that folds it into the icon by the date. */
 .weather__fold {
   display: flex;
