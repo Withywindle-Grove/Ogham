@@ -9,7 +9,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { waitingSplit, type WaitingItem } from '../modules/expedition/waitingModel.ts';
 import { BlockedSheet } from '../ui/BlockedSheet.tsx';
+import { BookType } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { NoticesButton } from './NoticesButton.tsx';
 import { CardHost, useWaitingPopUps, type PopUpItem } from './sceneWaiting.tsx';
 import { UrgentButton } from './UrgentButton.tsx';
@@ -124,11 +126,14 @@ function PopUpFrame({ title, count, onClose, children }: { title: string; count:
   );
 }
 
-/** One item: its source line, then its whole card, as its source draws it (nfg-b2). A stub draws no card. */
-function PopUpCard({ item }: { item: WaitingItem }) {
+/**
+ * One item: its whole card, as its source draws it (nfg-b2); in Urgent its source line above it. In Notices the heading
+ * and the card's first line say it (#2484). A stub draws no card.
+ */
+function PopUpCard({ item, source = false }: { item: WaitingItem; source?: boolean }) {
   return (
     <div className="waiting-pop__item" data-kind={item.kind} data-title={item.title}>
-      <p className="waiting-pop__source">{item.source}</p>
+      {source && <p className="waiting-pop__source">{item.source}</p>}
       <CardHost id={item.id} inPopUp />
     </div>
   );
@@ -142,17 +147,21 @@ function StillReading() {
   );
 }
 
-/** Notices (92-2, 92-P1): the slow items in their groups, Scene first, then Players. */
+/** Notices (92-2, 92-P1, redrawn by #2484): the slow items in their groups, Scene first, then Players: a red heading over one tile. */
 function NoticesPopUp({ all, reading, onClose }: { all: readonly PopUpItem[]; reading: boolean; onClose: () => void }) {
   const slow = waitingSplit(all.filter((i) => !i.stub)).slow;
   return (
     <PopUpFrame title="Notices" count={slow.count} onClose={onClose}>
       {slow.groups.map((group) => (
         <section key={group.group} className="waiting-pop__group" aria-label={group.group}>
-          <h3 className="label waiting-pop__heading">{group.group}</h3>
-          {group.items.map((item) => (
-            <PopUpCard key={item.id} item={item} />
-          ))}
+          <SectionHeading level={3}>{group.group}</SectionHeading>
+          <div className="waiting-pop__tile tile-surface">
+            <BookType>
+              {group.items.map((item) => (
+                <PopUpCard key={item.id} item={item} />
+              ))}
+            </BookType>
+          </div>
         </section>
       ))}
       {reading ? <StillReading /> : slow.count === 0 && <p className="waiting-card__none">{POP_UP_WORDS.nothingWaits}</p>}
@@ -175,7 +184,7 @@ function UrgentPopUp({ all, reading, onClose }: { all: readonly PopUpItem[]; rea
   return (
     <PopUpFrame title="Urgent" count={drawn.length} onClose={onClose}>
       {drawn.map((item) => (
-        <PopUpCard key={item.id} item={item} />
+        <PopUpCard key={item.id} item={item} source />
       ))}
       {reading && <StillReading />}
     </PopUpFrame>

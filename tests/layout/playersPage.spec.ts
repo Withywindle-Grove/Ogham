@@ -231,7 +231,7 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
   }
 
   // Purpose: the same cards in Notices, which the page lends: whole, with the page's letters and sizes, and no
-  // main-color button.
+  // main-color button; the four answers stand in two rows of two on a tablet, and in a list on a phone (#2484).
   test(`a character and a sheet change in Notices (${size.width} px)`, async ({ page }) => {
     await page.setViewportSize(size);
     await players(page, '&g1133c=sheetChange', /The Drowned Marches/);
@@ -247,9 +247,30 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
     const buttons = await popUp.locator('.gm__approval .button-secondary').evaluateAll((all) => all.map((el) => getComputedStyle(el).fontFamily.split(',')[0]));
     expect([...new Set(buttons)]).toEqual([word]);
     await page.evaluate(() => document.fonts.ready);
+    const answers = await card.getByRole('button', { name: 'Approve' }).evaluate((el) => {
+      const boxes = [...el.parentElement!.children].map((b) => b.getBoundingClientRect());
+      const count = (all: number[]) => new Set(all.map(Math.round)).size;
+      return { columns: count(boxes.map((b) => b.left)), rows: count(boxes.map((b) => b.top)), widths: count(boxes.map((b) => b.width)) };
+    });
+    expect(answers).toEqual(size.width === 375 ? { columns: 1, rows: 4, widths: 1 } : { columns: 2, rows: 2, widths: 1 });
     expect(await layoutProblems(page)).toEqual([]);
     expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     await page.screenshot({ path: `test-results/layout-screens/players-page-notices-${size.width}-light.png` });
+  });
+
+  // Purpose: while Notices holds the players' asks, no "Waiting for you" and no empty tile stand on the page behind it;
+  // closed, they are back (#2484).
+  test(`no empty Waiting for you behind Notices (${size.width} px)`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await players(page, '&viewScene=1', /The Drowned Marches/);
+    const waiting = page.locator('.gm-players .waiting-card--raised');
+    await expect(waiting).toBeVisible();
+    await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
+    const popUp = page.getByRole('dialog', { name: 'Notices' });
+    await expect(popUp).toBeVisible();
+    await expect(waiting).toBeHidden();
+    await popUp.getByRole('button', { name: 'Close' }).click();
+    await expect(waiting).toBeVisible();
   });
 
   // Purpose: a player's own Delete, on Your characters, has the same foot: Cancel first, Delete last, 56 px high.

@@ -23,7 +23,7 @@
 
 /* The section after another: the page's second and third part. */
 #gm-companies,
-.gm-players > .waiting-card + .gm__section-head {
+.gm-players > .waiting-card:not([hidden]) + .gm__section-head {
   margin-block-start: var(--space-6);
 }
 
@@ -264,7 +264,7 @@ li:first-child > .companies__form {
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
-.gm-players .waiting-card__tile .request {
+:is(.gm-players .waiting-card__tile, .waiting-pop__tile) .request {
   gap: var(--space-3);
   margin-block-start: 0;
   padding: 0;
@@ -272,17 +272,17 @@ li:first-child > .companies__form {
   background: none;
 }
 
-.gm-players .waiting-card__tile .pack__actions > .button-secondary:only-child,
-.gm-players .waiting-card__tile .pack__actions > .button-group > * {
+:is(.gm-players .waiting-card__tile, .waiting-pop__tile) .pack__actions > .button-secondary:only-child,
+:is(.gm-players .waiting-card__tile, .waiting-pop__tile) .pack__actions > .button-group > * {
   min-block-size: var(--tap-hp);
 }
 
 /* One alone (Offer, Send) fills the row too. */
-.gm-players .waiting-card__tile .pack__actions > .button-secondary:only-child {
+:is(.gm-players .waiting-card__tile, .waiting-pop__tile) .pack__actions > .button-secondary:only-child {
   flex: 1;
 }
 
-.gm-players .waiting-card__tile .field__input {
+:is(.gm-players .waiting-card__tile, .waiting-pop__tile) .field__input {
   border-color: var(--control);
   border-radius: var(--radius-card);
 }
@@ -330,4 +330,14 @@ li:first-child > .companies__form {
   .gm-players__inventory {
     padding-inline: var(--space-4);
   }
+}
+
+/* In Notices four quarters are too narrow: two rows of two, Approve last (#2484). On a phone the list. */
+.waiting-pop__tile .gm-players__foot:not(.button-group--list):has(> :nth-child(4)) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.waiting-pop__tile .gm-players__foot:not(.button-group--list):has(> :nth-child(4)) > * {
+  font-size: var(--text-weather-line);
 }
