@@ -57,7 +57,9 @@ import { overSize } from './fakeDb/sizeLimits.ts';
 import { boughtStays, buyRpc, isOwnTrade, isPayment, paid, paymentUndoRefusal } from './fakeDb/payment.ts';
 import { roomReadable, townInn } from './fakeDb/townInn.ts';
 import { shareLineReaders, shareReadable } from './fakeDb/townShare.ts';
+import { townNights, type LineAs } from './fakeDb/townNights.ts';
 import { townServices } from './fakeDb/townServices.ts';
+import { timeExtraOf, timeUnits, turnsPerHourOf } from '../modules/expedition/clock.ts';
 import { characterDeath, deadReceiver } from './fakeDb/characterDies.ts';
 import { marksOn, modifiersHidden, modifiersMoved, thingMarks, withModifiers, writesMarks } from './fakeDb/thingMarks.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
@@ -205,6 +207,7 @@ export interface FakeWorld {
     | 'shop_stock'
     | 'town_shop_marks'
     | 'town_rooms'
+    | 'town_nights'
     | 'town_room_shares'
     | 'check_reveals'
     | 'party_xp_lines'
@@ -464,6 +467,7 @@ export function createFakeDb(): FakeWorld {
     town_shop_marks: [],
     // The rooms that characters took (#2269): written by take_town_room alone, and by Undo.
     town_rooms: [],
+    town_nights: [],
     // Who shares them (#2270): written by share_town_room, leave_town_room and what ends a share, and by Undo.
     town_room_shares: [],
     // A reveal of a hit's words (sf-7a): written only by show_check_words and take_back_check_words.
@@ -691,7 +695,8 @@ export function createFakeDb(): FakeWorld {
           // mirrors: private.log_audience_character_settlements from 20270102000180_town_2245_who_is_where.sql
           // So is the line of a room (#2269).
           // mirrors: private.log_audience_town_rooms from 20270102000520_town_2269_rooms.sql
-          table === 'character_settlements' || table === 'town_rooms'
+          // So is the line of a night of one (#2271, private.log_audience_town_nights).
+          table === 'character_settlements' || table === 'town_rooms' || table === 'town_nights'
           ? markOwner(row)
             ? 'owner'
             : 'gm'
@@ -856,7 +861,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((shareLine ? shareLine.owner : table === 'purses' ? purseOwner(row) : table === 'character_settlements' || table === 'town_rooms' || table === 'finds_seen' || table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
+          ? ((shareLine ? shareLine.owner : table === 'purses' ? purseOwner(row) : table === 'character_settlements' || table === 'town_rooms' || table === 'town_nights' || table === 'finds_seen' || table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: suggestionLine ? suggestionLine.group : groupLine ? Number(row.group_number) : null,
@@ -1315,6 +1320,10 @@ export function createFakeDb(): FakeWorld {
     // A share of a room comes back only while there is a bed (#2270).
     const noBed = inns.shares.undoRefusal(changes, madeRows);
     if (noBed) return refused(noBed);
+    // A night stays paid after its dusk, and the clock goes back over a dawn only while what it did stands (#2271).
+    const clockLine = changes.find((e) => e.target_table === 'campaign_clocks' && e.before && e.after);
+    const nightStands = nights.payUndoRefusal(changes) ?? (clockLine && nights.undoRefusal(picked.campaign_id, Number((clockLine.before as Row).seconds)));
+    if (nightStands) return refused(nightStands);
     // Like private.scene_vote_rules (M8 of the Scene build): a call is taken back by its caller alone, while it is open.
     for (const change of changes.filter((e) => e.target_table === 'scene_votes')) {
       const refusal = sceneVoteUndoRefusal(rowOf(change), user);
@@ -1529,6 +1538,7 @@ export function createFakeDb(): FakeWorld {
       const modeMoved = change.target_table === 'campaigns' && was.mode !== row.mode;
       log(change.target_table as (typeof LOGGED)[number], was, structuredClone(row), tag, change);
       if (change.target_table === 'actors') endSwitchOfCharacter(tables, row, changeSwitch(tag, change));
+      if (change.target_table === 'campaign_clocks') nights.moved(row.campaign_id, Number(was.seconds), Number(row.seconds), true, tag);
       // After its own log line is there: the change it takes back counts as undone from here.
       if (modeMoved && row.mode === 'downtime') openCheckResults(row.id, true);
       if (modeMoved && was.mode === 'downtime') closeCheckResults(row.id);
@@ -1862,6 +1872,8 @@ export function createFakeDb(): FakeWorld {
     if (table === 'check_results') Object.assign(row, checkWords(row, was));
     if ('version' in row) row.version = Number(row.version) + 1;
     log(table, was, structuredClone(row), tag);
+    // Each dawn and dusk that the clock passed, or went back over (#2271): src/testing/fakeDb/townNights.ts.
+    if (table === 'campaign_clocks') nights.moved(row.campaign_id, Number(was.seconds), Number(row.seconds), false, tag);
   };
   // A request to switch characters, or who a member plays, changed by a command, or with a change an Undo takes back.
   const changeSwitch =
@@ -2856,6 +2868,14 @@ export function createFakeDb(): FakeWorld {
     allOrNothing,
   });
   // Rooms, food and a bath at an inn (#2269).
+  const payInn = (campaign: unknown, actor: unknown, sum: Record<string, number>, name: string, tag: Tag, reason: string): { purse: unknown } | { refusal: Result } => {
+    const purse = purseOf(campaign, actor, null)!;
+    const held = (purse.coins ?? {}) as Record<string, number>;
+    const left = paid(held, sum, shops.worthsOf(campaign), name);
+    if ('refusal' in left) return left;
+    if (Object.keys({ ...held, ...left.coins }).some((coin) => (held[coin] ?? 0) !== (left.coins[coin] ?? 0))) writePurse(purse, left.coins, tag, reason);
+    return { purse: purse.id };
+  };
   const inns = townInn<Tag>(tables, {
     newId: () => newId('town-room'),
     me,
@@ -2875,19 +2895,40 @@ export function createFakeDb(): FakeWorld {
       const action = coinAction(tag, command);
       return 'refusal' in action ? action.refusal : null;
     },
-    pay: (campaign, actor, sum, name, tag, reason) => {
-      const purse = purseOf(campaign, actor, null)!;
-      const held = (purse.coins ?? {}) as Record<string, number>;
-      const left = paid(held, sum, shops.worthsOf(campaign), name);
-      if ('refusal' in left) return left;
-      if (Object.keys({ ...held, ...left.coins }).some((coin) => (held[coin] ?? 0) !== (left.coins[coin] ?? 0))) writePurse(purse, left.coins, tag, reason);
-      return { purse: purse.id };
-    },
+    pay: (...how) => payInn(...how),
     clock: (campaign) => Number(tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0),
     change: (row, patch, tag, reason) => changeRow('town_rooms', row, patch, tag ? { ...tag, whatFor: reason } : tag),
     logMade: (row, tag, reason) => log('town_rooms', null, structuredClone(row), tag ? { ...tag, whatFor: reason } : tag),
     logShare: (before, after, tag, { type, request, reason, reverting }) =>
       log('town_room_shares', before, after, tag ? { ...tag, ...(type ? { type } : {}), ...(request ? { requestId: request } : {}), ...(reason ? { whatFor: reason } : {}) } : tag, reverting),
+    allOrNothing,
+  });
+  // What dawn and dusk do to a room (#2271).
+  const linedAs = (tag: Tag, { type, request, reason }: LineAs): Tag => (tag ? { ...tag, ...(type ? { type } : {}), ...(request ? { requestId: request } : {}), ...(reason ? { whatFor: reason } : {}) } : tag);
+  const nights = townNights<Tag>(tables, {
+    me,
+    isGm: isGmOf,
+    isMember: isMemberOf,
+    guestOf: inns.guestOf,
+    whereOf: inTowns.whereOf,
+    rulesSets: (campaign) => rulesSetsOf(campaign),
+    units: (campaign) => {
+      const sets = rulesSetsOf(campaign);
+      const lengths = ((tables.campaigns.find((c) => c.id === campaign)?.settings as { time?: Row } | undefined)?.time ?? {}) as Record<string, number>;
+      return timeUnits({ roundSeconds: lengths.roundSeconds ?? 6, turnMinutes: lengths.turnMinutes ?? 10, dayHours: lengths.dayHours ?? 24, turnsPerHour: turnsPerHourOf(sets) }, timeExtraOf(sets));
+    },
+    clock: (campaign) => clockNow(campaign),
+    sharersOf: inns.shares.sharersOf,
+    pay: (campaign, actor, sum, name, tag, reason, as) => payInn(campaign, actor, sum, name, linedAs(tag, as), reason),
+    payFor: inns.payFor,
+    paidBefore: (tag) => requestTargets('town_nights', tag)[0],
+    write: (table, row, patch, tag, as) => {
+      const was = patch ? structuredClone(row) : null;
+      if (patch) Object.assign(row, patch);
+      else tables[table].push(row);
+      if (patch && 'version' in row) row.version = Number(row.version) + 1;
+      log(table, was, structuredClone(row), linedAs(tag, as), as.reverting);
+    },
     allOrNothing,
   });
   // Services, and a line that sells a thing (#2264): src/testing/fakeDb/townServices.ts.
@@ -3949,6 +3990,7 @@ export function createFakeDb(): FakeWorld {
     buy_in_town_shop: buying.buy,
     // An inn there (#2269): src/testing/fakeDb/townInn.ts.
     ...inns.rpcs,
+    ...nights.rpcs,
     ...services.rpcs,
     // Dies (#1828, KM2 #1870): src/testing/fakeDb/characterDies.ts.
     character_dies: (args, tag) => death.dies(args, tag),
@@ -9995,7 +10037,7 @@ class Query implements PromiseLike<Result> {
     if (SCENE_SUGGESTION_TABLES.includes(this.table)) rows = rows.filter((row) => sceneSuggestionReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
     if (this.table === 'character_settlements') rows = rows.filter((row) => !this.patch && !this.deleting && settlementReadable(this.tables.actors, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
     if (this.table === 'town_room_shares') rows = rows.filter((row) => !this.patch && !this.deleting && shareReadable(this.tables as unknown as Record<string, Row[]>, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
-    if (this.table === 'town_rooms') rows = rows.filter((row) => !this.patch && !this.deleting && roomReadable(this.tables.actors, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
+    if (this.table === 'town_rooms' || this.table === 'town_nights') rows = rows.filter((row) => !this.patch && !this.deleting && roomReadable(this.tables.actors, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
     if (this.table === 'character_switches') rows = rows.filter((row) => !this.patch && !this.deleting && characterSwitchReadable(this.tables, row, this.me()));
     if (OWN_ROW_TABLES.includes(this.table) || this.table === 'picture_put_aways') rows = rows.filter((row) => ownRowReadable(this.table, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
     if (this.table === 'added_note_marks') rows = rows.filter((row) => this.isGm(row.campaign_id));
@@ -10360,7 +10402,7 @@ const LOGGED = [
   'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'campaign_timers', 'scene_suggestions', 'scene_suggestions_put_away', 'character_switches', 'character_settlements', 'place_moves', 'purses',
-  'finds_seen', 'calls_seen', 'shop_stock', 'town_shop_marks', 'town_rooms', 'town_room_shares', 'party_xp_lines', 'xp_shares', 'given_levels',
+  'finds_seen', 'calls_seen', 'shop_stock', 'town_shop_marks', 'town_rooms', 'town_nights', 'town_room_shares', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
   'trainings', 'mentors',
   // LU12a (#1329), LU12b (#834): the level-up record, so level.confirm's Undo marks it undone here too.

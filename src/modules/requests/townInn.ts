@@ -173,7 +173,7 @@ const foodSentence: LogSentence = ({ events }, { by, names, named, counted }) =>
   return by(`bought ${said ? counted(said.name, said.count) : 'something at an inn'} for ${named(names.characters, said?.who, 'a character')}${inBrackets(said?.sum ?? {}, names)}`);
 };
 
-const undone = (command: string, words: string): LogSentence => ({ events }, { by, names }) =>
+export const undone = (command: string, words: string): LogSentence => ({ events }, { by, names }) =>
   events.some((e) => names.eventTypes?.get(e.revertsEventId ?? '') === command) ? by(words) : null;
 
 export const takeRoom = defineCommand({

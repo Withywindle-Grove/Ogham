@@ -20,9 +20,9 @@ const no = (message: string, code = 'P0001', details?: string): Result => ({ dat
 const CHANGED = "That's changed since. Undo the later change first.";
 
 /** private.payment_commands: the commands that pay. */
-export const PAYMENT_COMMANDS: readonly string[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'service.pay'];
+export const PAYMENT_COMMANDS: readonly string[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'lodging.night', 'lodging.payNight', 'service.pay'];
 /** Those marked `own_trade` (#2266): their lines, and those of their Undo, are the character's player's and the GM's. */
-const OWN_TRADES: readonly unknown[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'service.pay'];
+const OWN_TRADES: readonly unknown[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'lodging.night', 'lodging.payNight', 'service.pay'];
 export const isOwnTrade = (type: unknown): boolean => OWN_TRADES.includes(type);
 
 /** private.pay_price: the coins that a purse is left with, or the refusal. `worths`: private.campaign_coin_worths. */

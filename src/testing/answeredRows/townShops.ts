@@ -2,6 +2,7 @@
 // (hard rule 2).
 import { changeCoins, setChangeFee, type CoinsToChange } from '../../modules/requests/moneyChanger.ts';
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../../modules/requests/townInn.ts';
+import { payNight } from '../../modules/requests/townNights.ts';
 import { payForService, type ServicePayment } from '../../modules/requests/townServices.ts';
 import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
 import { addShopItem, commonShop, setShopBuying, setShopPrice, setShopStock, showShopMake, merchantShop, type TownShopRef } from '../../modules/requests/townShops.ts';
@@ -97,5 +98,10 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
     const { sharer, roomId } = sharedBunk(w, true);
     return { sharer, roomId };
   }, { table: 'town_room_shares' }),
+  rowCase('a player pays the night due', payNight, 'player', (w) => {
+    const { payer } = sharedBunk(w, false);
+    w.fake.tables.town_nights.push({ id: 'night-bunk', campaign_id: payer.campaignId, room_id: 'room-bunk', actor_id: payer.id, at_seconds: 0, what: 'due', price: { heron: 1 }, undone: false });
+    return { buyer: payer, price: { heron: 1 } };
+  }, { table: 'town_nights' }),
   rowCase('a player pays for a service in a town', payForService, 'player', atTeller, { table: 'purses' }),
 ];

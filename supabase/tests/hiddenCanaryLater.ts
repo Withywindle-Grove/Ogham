@@ -16,7 +16,7 @@
 // And 100 to 103 (#2269): a shut room there, a room of an inn the pack hides, and the room and the meal that Wren pays for.
 // And 110 to 113 (#2264): two hidden lines there, one with an item and one with none, and what Wren bought from a line and
 // Ash paid for.
-// And 115 (#2270): the room that Wren pays for and shares with Ash, who is not at that inn.
+// And 115 (#2270): the room that Wren pays for and shares with Ash, who is not at that inn; a night of it is due (#2271).
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -39,7 +39,7 @@ import { showMagicRow, tableKey } from '../../src/modules/expedition/magicItemRo
 import { shareMap } from '../../src/modules/expedition/placeMap.ts';
 import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { setCheckInForce, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
-import { endExpedition, endExpeditionAt, loadScene } from '../../src/modules/expedition/play.ts';
+import { advanceTimeBy, endExpedition, endExpeditionAt, loadScene } from '../../src/modules/expedition/play.ts';
 import type { TownPlaceRef } from '../../src/modules/expedition/town.ts';
 import { showTownKey } from '../../src/modules/expedition/townNames.ts';
 import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
@@ -49,6 +49,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addCoin } from '../../src/modules/inventory/purse.ts';
 import { loadMoneyChanger } from '../../src/modules/requests/moneyChanger.ts';
+import { loadNightsDue } from '../../src/modules/requests/townNights.ts';
 import { buyAtInn, loadOpenInn, shareRoom, takeRoom } from '../../src/modules/requests/townInn.ts';
 import { loadOpenServices, payForService } from '../../src/modules/requests/townServices.ts';
 import { buyInShop } from '../../src/modules/requests/townShopBuy.ts';
@@ -540,6 +541,13 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   expect((await did(world.playerA, buyInShop, { buyer: wren, key: 'place:cn-stall', service: horns[0]!.ref, count: 1, price: { heron: 1 } })).bought, 'the horn is bought').toBe(true);
   expect((await did(world.playerB, payForService, { buyer: ash, key: LOFT_KEY, ref: serviceRowId('cn-cask', 'cn-tallow'), count: 1, price: { heron: 1 } })).bought, 'the service is paid').toBe(true);
   await sweepHere('the market, each on their own');
+  // A day on, the purse is empty: that room's night is due, its name in the notice and in a line of Wren's player's and the
+  // GM's own (#2271). Then the clock is put back.
+  const clock = (await loadScene(db, campaignId))!.clock!;
+  await gm(advanceTimeBy, { campaignId, clock, seconds: 86_400 });
+  expect((await loadNightsDue(world.playerA.db as unknown as typeof db, campaignId))?.map((night) => night.name), 'the night is due').toEqual([`Dorm ${mark(115)}`]);
+  await sweepHere('the market, after a dawn');
+  await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'time.advanceBy', world.gm.id, { table: 'campaign_clocks', id: clock.id })), authorUserId: world.gm.id });
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.end', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });
 
   // The expedition ends at a place a day away whose name the GM keeps (#2251), and is taken back too.

@@ -58,6 +58,8 @@ import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
 import { changeCoins, setChangeFee, type CoinsToChange } from '../modules/requests/moneyChanger.ts';
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../modules/requests/townInn.ts';
+import { payNight } from '../modules/requests/townNights.ts';
+import { setDawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
 import { payForService } from '../modules/requests/townServices.ts';
 import { buyInShop, type Purchase } from '../modules/requests/townShopBuy.ts';
 import { addShopItem, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShopRef } from '../modules/requests/townShops.ts';
@@ -292,6 +294,8 @@ export interface CaseWorld {
   freshAtInn(buyer: 'wren' | 'ash', row: 'bunk' | 'stew' | 'teller'): Promise<InnAsk>;
   /** That bunk for two, which one of them took and pays for (#2270); the other shares it, or could. */
   freshSharedRoom(payer: 'wren' | 'ash', shared: boolean): Promise<{ payer: InnAsk['buyer']; sharer: InnAsk['buyer']; roomId: string }>;
+  /** That bunk again, with a night of it due (#2271), which costs nothing. */
+  freshDueNight(payer: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'>>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -2001,6 +2005,14 @@ export const permissionCases: PermissionCase[] = [
       const { sharer, roomId } = await w.freshSharedRoom(of, true);
       return { sharer, roomId };
     }, may),
+  ),
+  // A night that is due (#2271), as any payment; and the hours of dawn and dusk, the GM's to set.
+  rule('a player can pay the night due for their own character', 'playerA', payNight, (w) => w.freshDueNight('wren'), true),
+  rule("a player can't pay the night due for another player's character", 'playerA', payNight, (w) => w.freshDueNight('ash'), false),
+  rule("an outsider can't pay the night due for a character", 'outsider', payNight, (w) => w.freshDueNight('wren'), false),
+  rule("the GM can pay the night due for a player's character", 'gm', payNight, (w) => w.freshDueNight('ash'), true),
+  ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).map(([who, may]) =>
+    rule(`${may} set the hours of dawn and dusk`, who, setDawnAndDusk, async (w) => ({ campaignId: (await w.freshCaller()).caller.campaignId, hours: { dawn: 5 * 3600, dusk: 20 * 3600 } }), who === 'gm'),
   ),
   // A service of the town (#2264): as a meal, and it costs nothing here either.
   quiet(rule('a player can pay for a service for their own character', 'playerA', payForService, async (w) => ({ ...(await w.freshAtInn('wren', 'teller')), count: 1 }), true)),

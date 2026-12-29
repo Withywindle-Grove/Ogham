@@ -47,6 +47,20 @@ export const LOG_RECORD: LogRecordRow[] = [
     label: 'lodging.leaveRoom', names: gmReads, sentence: "You ended Moss's stay in Wren's room.",
     events: [event('lodging.leaveRoom', 'town_room_shares', 'share-1', { ended_by: null }, { ended_by: 'left' }, { reason: JSON.stringify({ shared: { payer: 'actor-wren', who: 'actor-moss' } }) })],
   },
+  // #2271: a night of a room, from the line's own record (its other values are townNights.test.ts's); the night due, paid;
+  // and the GM's hours of dawn and dusk.
+  {
+    label: 'lodging.night', names: gmReads, sentence: 'Wren paid a night: Reed bed (3 heron).',
+    events: [event('lodging.night', 'town_nights', 'night-1', null, { what: 'paid' }, { reason: JSON.stringify({ night: { who: 'actor-wren', name: 'Reed bed', what: 'paid', sum: { heron: 3 } } }) })],
+  },
+  {
+    label: 'lodging.payNight', names: gmReads, sentence: 'You paid the night due for Wren: Reed bed (3 heron).',
+    events: [event('lodging.payNight', 'town_nights', 'night-1', { what: 'due' }, { what: 'paidLate' }, { reason: JSON.stringify({ paid: { who: 'actor-wren', name: 'Reed bed', count: 1, sum: { heron: 3 } } }) })],
+  },
+  {
+    label: 'time.setDawnAndDusk', names: gmReads, sentence: 'You set the hours of dawn and dusk.',
+    events: [event('time.setDawnAndDusk', 'campaigns', 'campaign-1', { settings: {} }, { settings: { dawnAndDusk: { dawn: 18000, dusk: 72000 } } })],
+  },
   // #2264: a service in a town, from the payment's own record.
   {
     label: 'service.pay', names: gmReads, sentence: 'You paid for A letter written ×2 for Wren (4 heron).',

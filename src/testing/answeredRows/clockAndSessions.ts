@@ -22,6 +22,7 @@ import {
   toExpedition,
   toSession,
 } from '../../modules/expedition/play.ts';
+import { setDawnAndDusk } from '../../modules/expedition/dawnAndDusk.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
 
 /** The campaign's clock as the screen holds it (made with the campaign, at 0). */
@@ -66,6 +67,7 @@ export const CLOCK_AND_SESSION_ROW_CASES: RowCase[] = [
   rowCase('the GM uses the safe paths out', leaveBySafePaths, 'gm', (w) => ({ campaignId: w.campaignId, expedition: expeditionOf(w) }), { table: 'expeditions' }),
   rowCase('the GM changes the exploration method', changeMethod, 'gm', (w) => ({ campaignId: w.campaignId, expedition: expeditionOf(w), mode: 'rowing' }), { table: 'expeditions' }),
   rowCase("the GM moves the clock on by the mode's step", advanceTime, 'gm', (w) => ({ campaignId: w.campaignId, clock: clockOf(w), seconds: 600 }), { table: 'campaign_clocks' }),
+  rowCase('the GM sets the hours of dawn and dusk', setDawnAndDusk, 'gm', (w) => ({ campaignId: w.campaignId, hours: { dawn: 18000, dusk: 72000 } }), { table: 'campaigns' }),
   rowCase('the GM moves on to the next part of the day', nextPartOfDay, 'gm', (w) => ({ campaignId: w.campaignId, clock: clockOf(w), seconds: 21600 }), { table: 'campaign_clocks' }),
   rowCase('the GM advances the clock by an amount', advanceTimeBy, 'gm', (w) => ({ campaignId: w.campaignId, clock: clockOf(w), seconds: 7200 }), { table: 'campaign_clocks' }),
   rowCase('the GM passes a day of downtime', passDowntime, 'gm', (w) => ({ campaignId: w.campaignId, clock: clockOf(w), seconds: 86400 }), { table: 'campaign_clocks' }),
