@@ -1,5 +1,5 @@
 // Moving on, as parts (December dec-7 piece 4a; mc-41, mc-41a, mc-42, mc-42a), in a real browser on the layout page
-// (`?moveOn=obstacle`, `proposal`, `proposal-plain`; the GM's list is Travel since #1681, travelSheet.spec.ts). What it
+// (`?moveOn=obstacle`, `proposal`, `proposal-plain`; the GM's list: travelSheet.spec.ts). What it
 // checks, in plain words:
 //   * Yes and No sit side by side, equal; the obstacle block comes before the sheet's short lines;
 //   * the step of a way the GM decides (sf-15, PU1; the only step left since sl-9) is centred on a tablet and a sheet
@@ -30,7 +30,7 @@ for (const size of [
       // Back alone (PU1 A; sl-9 took Move away).
       test('a decided way’s step: two short lines, Back alone', async ({ page }) => {
         await page.goto('/layout.html?moveOn=obstacle');
-        const step = page.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
+        const step = page.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
         await step.getByRole('button', { name: 'Yes' }).waitFor();
         expect(await step.locator('.dialog__actions button').allInnerTexts()).toEqual(['Back']);
         expect(await step.locator('.move-summary dt').allInnerTexts()).toEqual(['Takes', 'Then']);
@@ -41,7 +41,7 @@ for (const size of [
       // (std-6, #2321), 56 px high, level with nothing else (sl-9 took Move away); the checks pass.
       test('a way’s step: centred, or a sheet from the foot; Back fills the foot', async ({ page }) => {
         await page.goto('/layout.html?moveOn=obstacle');
-        const step = page.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
+        const step = page.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
         await step.getByRole('button', { name: 'Yes' }).waitFor();
         await settled(step);
         await expect(step).not.toHaveClass(/dialog--wide/);
@@ -69,7 +69,7 @@ for (const size of [
       // equal, each a 44 px target.
       test('a way with an obstacle: the block first, Yes and No equal', async ({ page }) => {
         await page.goto('/layout.html?moveOn=obstacle');
-        const dialog = page.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
+        const dialog = page.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
         await dialog.getByRole('button', { name: 'Yes' }).waitFor();
         await settled(dialog);
         const [block, lines, yes, no] = await Promise.all([box(dialog.locator('.obstacle-block')), box(dialog.locator('.move-summary')), box(dialog.getByRole('button', { name: 'Yes' })), box(dialog.getByRole('button', { name: 'No' }))]);

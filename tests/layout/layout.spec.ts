@@ -1350,8 +1350,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await expect(page.getByRole('heading', { name: 'Where are we?' })).toBeVisible();
-      // Set place is Move on's small tile (#1669).
-      await page.getByRole('button', { name: 'Move on' }).click();
+      // Set place stands in Move on's place (#2357).
       await expect(page.getByRole('button', { name: 'Set place' })).toBeVisible();
     },
   },

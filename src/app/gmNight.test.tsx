@@ -556,9 +556,9 @@ describe('who stood watch (#2426)', () => {
 });
 
 describe("the sleeping group's page", () => {
-  // Purpose (SB26): Travel, Change groups and Join up wait for the night on that group's page and say why; none of them
+  // Purpose (SB26): Move on, Change groups and Join up wait for the night on that group's page and say why; none of them
   // opens. The awake group's page has them as ever. (Split party is the ⋯ menu's row, held in the first test above.)
-  it('holds Travel, Change groups and Join up', async () => {
+  it('holds Move on, Change groups and Join up', async () => {
     const t = await table();
     const page = async (asleep: number[]) => {
       cleanup();
@@ -567,7 +567,7 @@ describe("the sleeping group's page", () => {
         <ToastHost>
           <GmNoticesProvider>
             <GmScenePageProvider>
-              <GmSceneNowOffer now={{ weather: null, step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights: asleep }} />
+              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights: asleep }} />
               <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
             </GmScenePageProvider>
           </GmNoticesProvider>
@@ -577,10 +577,10 @@ describe("the sleeping group's page", () => {
     };
     const held = async (user: User, name: string) => {
       await user.click(await screen.findByRole('button', { name }));
-      expect(await screen.findByText(HELD), name).toBeTruthy();
-      expect(screen.queryByRole('dialog', { name: /^(Travel|Split|Join|Where)/ }), name).toBeNull();
+      // Move on's tile holds the reason for a screen reader too, so the words said on the tap are those outside a button.
+      expect(await screen.findByText((words, element) => words === HELD && !element?.closest('button')), name).toBeTruthy();
+      expect(screen.queryByRole('dialog', { name: /^(Move on|Split|Join|Where)/ }), name).toBeNull();
     };
-    // With no step to take, Move on's tap is Travel's.
     await held(await page([1]), 'Move on');
     const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
     if (split.error) throw new Error((split.error as { message: string }).message);
@@ -607,16 +607,14 @@ describe('what cannot run while the group sleeps', () => {
         <ToastHost>
           <GmNoticesProvider>
             <GmScenePageProvider>
-              <GmSceneNowOffer now={{ weather: null, step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights }} />
+              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights }} />
               <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
             </GmScenePageProvider>
           </GmNoticesProvider>
         </ToastHost>,
       );
-      const user = userEvent.setup();
-      await user.click(await screen.findByRole('button', { name: 'Move on' }));
-      const small = within(await screen.findByRole('group', { name: 'Move on' }));
-      return { user, tiles: ['Next turn', 'Set place'].map((name) => small.getByRole('button', { name })) };
+      const row = within(await screen.findByRole('group', { name: 'Where to' }));
+      return { user: userEvent.setup(), tiles: [await row.findByRole('button', { name: 'Next turn' }), await row.findByRole('button', { name: 'Set place' })] };
     };
     const asleep = await page([1]);
     for (const tile of asleep.tiles) {

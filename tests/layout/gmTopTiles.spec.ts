@@ -127,20 +127,15 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(page.locator('.raised-tile--glowing')).toHaveCount(0);
       });
 
-      // Purpose (SB6, "each session"): drizzle rolled before this session began: the tile asks again, and the table's foot
-      // says what stands until then.
-      test('Weather: the roll of a new session', async ({ page }) => {
+      // Purpose (#2416; tsr-11): drizzle rolled before this session began stands for the day: the tile says it, and asks
+      // for nothing.
+      test('Weather: a new session keeps the day’s weather', async ({ page }) => {
         await openScene(page, '&sky=session');
-        const due = tile(page, 'Roll for weather');
-        await expect(due).toHaveClass(/raised-tile--glowing/);
-        await due.click();
-        const popUp = sheet(page, 'Weather');
-        await expect(popUp.getByText('Rolled at the start of each day and each session. Drizzle stands until then.')).toBeVisible();
-        await expect(popUp.getByRole('radio', { checked: true })).toHaveCount(0);
+        await expect(tile(page, 'Weather: Drizzle')).toBeVisible();
+        await expect(page.locator('.raised-tile--glowing')).toHaveCount(0);
+        await expect(tile(page, 'Roll for weather')).toHaveCount(0);
         await shot(page, 'weather-session');
         await clean(page);
-        await popUp.getByRole('radio').nth(3).click();
-        await expect(tile(page, 'Weather: Drizzle')).toBeVisible();
       });
 
       // Purpose (97-G8, 97-H7): the weather that is in is its rule, how long it lasts and what was rolled; Change weather
@@ -159,6 +154,58 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await noTitle(popUp);
         await clean(page);
       });
+
+      // Purpose (#2357): by day outside, in a setting with no weather rules, Caller and Encounter alone fill the row, though
+      // a torch is lit: the marching order shows the light.
+      test('no weather rules: two tiles fill the row', async ({ page }) => {
+        await openScene(page, '');
+        const row = page.locator('.scene-page__tiles').getByRole('group', { name: 'The party now' });
+        await expect(row.getByRole('button')).toHaveCount(2);
+        await expect(tile(page, /^(Light|Weather)/)).toHaveCount(0);
+        await expect(page.locator('section.marching .party-circle--lit').first()).toBeVisible();
+        const [all, caller, encounter] = [await box(row), await box(tile(page, /^Caller/)), await box(tile(page, /^Encounter/))];
+        expect(Math.abs(caller.x - all.x)).toBeLessThan(1);
+        expect(Math.abs(encounter.x + encounter.width - all.x - all.width)).toBeLessThan(1);
+        expect(Math.abs(caller.width - encounter.width)).toBeLessThan(1);
+        await shot(page, 'no-weather-rules');
+        await clean(page);
+      });
+
+      // Purpose (#2357, F14): by day outside, in a setting whose weather is for boats alone, Weather stands,
+      // and its tap says there is none to roll.
+      test('Weather: none to roll', async ({ page }) => {
+        await openScene(page, '&sky=none&lights=out');
+        await expect(tile(page, /^Weather$/)).toBeVisible();
+        await shot(page, 'weather-none');
+        await tile(page, 'Weather').click();
+        await expect(sheet(page, 'Weather').getByText('No weather to roll now.')).toBeVisible();
+        await clean(page);
+      });
+
+      // Purpose (#2357; Francis, 29 Dec 2026): outside with a torch lit there is no Light tile: Caller, Weather and Encounter
+      // are three tiles of one width in one row, and "Encounter" does not break inside, with the weather's roll due too.
+      for (const [name, sky] of [['none to roll', 'none'], ['a roll due', 'due'], ['a long weather', 'messy']] as const)
+        test(`a torch lit, ${name}: three tiles, no word broken`, async ({ page }) => {
+          await openScene(page, `&sky=${sky}`);
+          const tiles = page.locator('.scene-page__tiles').getByRole('group', { name: 'The party now' }).getByRole('button');
+          await expect(tiles).toHaveCount(3);
+          await expect(tile(page, /^Light/)).toHaveCount(0);
+          await expect(page.locator('section.marching .party-circle--lit').first()).toBeVisible();
+          const boxes = await Promise.all([0, 1, 2].map((n) => box(tiles.nth(n))));
+          for (const b of boxes) {
+            expect(Math.abs(b.y - boxes[0]!.y)).toBeLessThan(1);
+            expect(Math.abs(b.width - boxes[0]!.width)).toBeLessThan(1);
+          }
+          // One word is one line of text: its text node has one rectangle.
+          const lines = await tile(page, /^Encounter/).locator('.raised-tile__word').evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el.firstChild!);
+            return range.getClientRects().length;
+          });
+          expect(lines).toBe(1);
+          await shot(page, `weather-torch-lit-${sky}`);
+          await clean(page);
+        });
 
       // Purpose (messy data): a long weather on its tile stands whole; in the table a long name and a row with every effect
       // wrap in their own columns, still in line with the heads.

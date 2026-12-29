@@ -60,15 +60,6 @@ export function toWeatherRoll(row: Record<string, unknown>): WeatherRoll {
   };
 }
 
-/**
- * Whether the session running asks for the weather again (SB6: "at the start of each day and each session unless the pack
- * says otherwise"): the day's weather is in, but from before this session began. The weather in stays in force until the
- * roll, which goes in as a change of it (`correctWeather`), the same row or another. Pure.
- */
-export function sessionRollDue(now: { daily: boolean }, weather: Pick<WeatherRoll, 'rolledAt'> | null, session: { startedAt: string } | null): boolean {
-  return now.daily && !!weather && !!session && Date.parse(weather.rolledAt) < Date.parse(session.startedAt);
-}
-
 /** The live weather of an expedition's step, or null when none is in yet (undefined when it can't be read). */
 export async function loadWeather(db: Db, expeditionId: string, period: number): Promise<WeatherRoll | null | undefined> {
   const { data, error } = await db.from('weather_rolls').select('*').eq('expedition_id', expeditionId).eq('period', period).eq('undone', false).maybeSingle();

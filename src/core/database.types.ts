@@ -8674,6 +8674,7 @@ export type Database = {
         Args: { as_player?: string; campaign: string }
         Returns: {
           group_number: number
+          outdoors: boolean
           way: string
         }[]
       }

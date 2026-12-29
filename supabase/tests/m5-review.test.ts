@@ -153,11 +153,11 @@ describe("2. only the weather that's due now", () => {
     // Today's is fine, and its start is the database's, whatever the device sent.
     const today = await ok(as(world.playerA, enterWeather, weatherEntry(t.campaignId, t.expeditionId, '3', 0, 999)));
     expect([today.period, today.startsAt, today.result]).toEqual([0, 0, 'Mist']);
-    // A day on, the next step is due (and the one after it isn't).
+    // A day on, the next step is due (and the one after it isn't); it began at dawn (#2464).
     expect((await world.gm.db.rpc('set_clock', { campaign: t.campaignId, to_seconds: DAY })).error).toBeNull();
     expect((await as(world.playerB, enterWeather, weatherEntry(t.campaignId, t.expeditionId, '1', 2, 2 * DAY))).ok).toBe(false);
     const tomorrow = await ok(as(world.playerB, enterWeather, weatherEntry(t.campaignId, t.expeditionId, '1', 1, 0)));
-    expect([tomorrow.period, tomorrow.startsAt, tomorrow.result]).toEqual([1, DAY, 'Drizzle']);
+    expect([tomorrow.period, tomorrow.startsAt, tomorrow.result]).toEqual([1, DAY / 4, 'Drizzle']);
     expect((await loadWeather(asDb(world.playerA), t.expeditionId, 1))?.result).toBe('Drizzle');
   });
 

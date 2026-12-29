@@ -4,7 +4,7 @@ import { timeUnits } from './clock.ts';
 import { startEffect } from './effects.ts';
 import { fenRules, plainRules } from './fixtures.ts';
 import { modeById, pointToPoint, readCheck, readExploration } from './modes.ts';
-import { advanceBy, checkNow, encounterCheckOf, needsSeason, nextStep, nextSteps, stepSeconds, weatherFor, weatherNow, weatherOff, type Advance, type Expedition, type Prompt } from './procedure.ts';
+import { advanceBy, checkNow, encounterCheckOf, hasWeatherRules, needsSeason, nextStep, nextSteps, stepSeconds, weatherFor, weatherNow, weatherOff, type Advance, type Expedition, type Prompt } from './procedure.ts';
 import { startTimer } from './statusTimer.ts';
 import type { Schedule } from './schedule.ts';
 
@@ -17,6 +17,25 @@ const on = { 'weather-rules': 'on' };
 
 const rushlight = { id: 'rush', name: 'Rushlight', litAt: 0, seconds: 6 * TURN, warnSeconds: TURN };
 const gmEncounter: Schedule = { id: 'gm-enc', name: 'Encounter check', kind: 'check', encounterCheck: true, anchor: 0, interval: 2 * TURN, group: 'gm' };
+
+// Purpose (#2357; Francis, 28 Dec 2026): a campaign has weather rules when any attached rules set has a weather block whose
+// option is on, the setting's own or one way of travel's, or a weather step with no block over it; with none it has not.
+describe('hasWeatherRules', () => {
+  const mode = (more: Record<string, unknown>) => ({ id: 'row', name: 'Rowing', step: { value: 1, unit: 'day' }, procedure: [], checks: [], ...more });
+  const step = { id: 'sky', name: 'Sky', kind: 'roll', icon: 'weather' };
+  it.each<[string, Record<string, unknown>[], Record<string, string>, boolean]>([
+    ['no rules at all', [], {}, false],
+    ['rules with no weather', [{ exploration: { modes: [mode({})] } }], {}, false],
+    ['the setting’s own block', [{ weather: { tables: { any: 'sky' } } }], {}, true],
+    ['its option on', [fenRules], on, true],
+    ['its option off', [{ weather: { tables: { any: 'sky' }, onlyWithOption: 'weather-rules' }, exploration: { modes: [mode({ procedure: [step] })] } }], {}, false],
+    ['one way’s block', [{ exploration: { modes: [mode({}), mode({ id: 'sail', weather: { tables: { any: 'sky' } } })] } }], {}, true],
+    ['a weather step alone', [{ exploration: { modes: [mode({ procedure: [step] })] } }], {}, true],
+    ['the first of two rules sets', [{ weather: { tables: { any: 'sky' } } }, { exploration: { modes: [mode({})] } }], {}, true],
+  ])('%s', (_name, rulesSets, choices, expected) => {
+    expect(hasWeatherRules(rulesSets, choices)).toBe(expected);
+  });
+});
 
 /** One line per advance: what the GM is asked or told, in order, for exact comparisons. */
 function said(a: Pick<Advance, 'prompts' | 'reminders' | 'lights' | 'rest' | 'effectsEnded' | 'statusesEnded'>): string[] {
@@ -273,15 +292,18 @@ describe('point to point (p2p-6)', () => {
   });
 
   // Purpose (the plan's flag 10, ruled 2026-11-18, "Day weather"): in point to point the setting's day weather runs,
-  // rolled once a day whatever the step's unit: by turns it comes once in a day's turns, not every turn and not never,
-  // where the setting's own turn mode has no weather at all.
-  it('rolls the setting’s day weather once a day, even by turns', () => {
+  // rolled once a day whatever the step's unit: by turns it comes at dawn (#2464), once in a day's turns, not every turn
+  // and not never, where the setting's own turn mode has no weather at all.
+  it('rolls the setting’s day weather once a day, at dawn, even by turns', () => {
     const wet = { ...byTurn, situation: { choices: on } };
+    const dawn = DAY / 4;
     expect(weatherFor(wet)).toMatchObject({ rollEvery: { value: 1, unit: 'day' }, tables: { any: 'weather-any' } });
-    expect(weatherNow(wet)).toMatchObject({ period: 0, startsAt: 0, endsAt: DAY, tableId: 'weather-any' });
-    expect(weatherNow({ ...wet, now: DAY + TURN })).toMatchObject({ period: 1, startsAt: DAY, endsAt: 2 * DAY });
+    expect(weatherNow(wet)).toMatchObject({ period: 0, startsAt: 0, endsAt: dawn, tableId: 'weather-any' });
+    expect(weatherNow({ ...wet, now: DAY + TURN })).toMatchObject({ period: 1, startsAt: dawn, endsAt: DAY + dawn });
     const turnsInDay = DAY / TURN;
-    expect(pressNext(wet, turnsInDay - 1).flatMap((t) => t.prompts.filter((p) => p.kind === 'weather'))).toEqual([]);
+    // The one turn that asks is the one that reaches dawn; the last turn before the next dawn has not asked again.
+    const asked = pressNext(wet, turnsInDay + dawn / TURN - 1).flatMap((t) => t.prompts.filter((p) => p.kind === 'weather').map(() => t.to));
+    expect(asked).toEqual([dawn]);
     const day = nextSteps(wet, turnsInDay)!;
     expect(day.prompts.filter((p) => p.kind === 'weather')).toMatchObject([{ tableId: 'weather-any', count: 1 }]);
     expect(nextSteps(wet, 2 * turnsInDay)!.prompts.filter((p) => p.kind === 'weather')).toMatchObject([{ count: 2 }]);

@@ -79,7 +79,7 @@ import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { sunToday } from '../modules/expedition/suggestionRows.ts';
-import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { wayInTheOpen, wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { PlayersPlaceCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
@@ -462,7 +462,7 @@ export function PartyGroups({
 
   const { members, marchers, expedition, places, scene, meeting, recent, setting, travel: travelRead, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, settings, turnTravellers } = loaded;
   // The weather is one for the whole party: the first group's way.
-  const travel = !travelRead ? null : gm ? travelAsExplored(travelRead, firstWay(gmWays)) : travelRead;
+  const travel = !travelRead ? null : gm ? travelAsExplored(travelRead, wayInTheOpen(firstWay(gmWays), firstWay(gmScene.value?.place.time?.skies))) : travelRead;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
   const groups = groupsOf(members, marchers.map((m) => m.id));
   const split = isSplit(groups);
@@ -619,7 +619,8 @@ export function PartyGroups({
       group={n}
       split={split}
       ownGroup={ownGroup}
-      dark={!gm && expedition ? (dark?.(n) ?? false) : false}
+      dark={!expedition ? false : gm ? (strip?.dark.includes(n) ?? false) : (dark?.(n) ?? false)}
+      lightsWait={gm && (strip?.lightsWait.includes(n) ?? false)}
       player={player}
       menuPlace={gm ? null : menuPlace}
       callerApart={callerApart}
@@ -713,6 +714,7 @@ export function PartyGroups({
         searching={searching}
         mode={expedition ? tripMode : null}
         way={gmWays && (gmWays.get(n) ?? null)}
+        sky={gmScene.value?.place.time?.skies?.get(n) ?? null}
         units={units}
         callerNow={callerNow}
         onChanged={changed}
@@ -726,8 +728,8 @@ export function PartyGroups({
       <BookFaces>
         <ExploringOffer now={{ placeId: null, way: null, expeditionId: null, settlement: null, groupLabel: split ? groupName(n) : null }} />
         <GmScenePage
-          top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
-          bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} party={callerPeople} onRegion={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
+          top={<GmTopTiles db={db} user={user} campaignId={campaign.id} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
+          bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} party={callerPeople} onRegion={notNow} accent={false} step={null} onStep={notNow} onMoveOn={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
           marching={marchingOf(n, { callerApart: true })}
           card={
             <>
@@ -903,7 +905,7 @@ export function PartyGroups({
         units={units}
         now={now}
         sun={setting ? sunToday(setting, settings?.calendarStart, now, units) : null}
-        rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all }) })}
+        rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries }) })}
         mapGrids={dungeon?.levels.map((l) => l.level.gridId)}
         lineAbove={errorLine}
       >

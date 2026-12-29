@@ -204,6 +204,48 @@ describe('The travel card (M5b step 1)', () => {
     expect(rowOf().total).toBe(total);
   });
 
+  // Purpose (#2464): a dawn in the middle of a travel day, and the new weather rolled at it, leave the day's points as
+  // they were: the party left at 2 PM in mud that costs 2, and at 7 the next morning, with clear skies or with none
+  // rolled yet, the day still holds 7 of 9 and nothing is written.
+  it.each([['no weather rolled yet', null], ['clear skies', []], ['mud again', ['mired']]] as const)('a new weather at dawn, %s, does not change the travel day’s points', async (_what, dawnTags) => {
+    const { gm, campaign, wren, ash } = table();
+    withRules(campaign, gm);
+    carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
+    const hour = 3600;
+    const clock = () => world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
+    const user = await openScene(gm, true);
+    await startTrip(user);
+    const trip = world.tables.expeditions[0]!;
+    const at = new Date().toISOString();
+    const rolled = (period: number, starts: number, tags: readonly string[]) =>
+      world.tables.weather_rolls.push({
+        id: `weather-${period}`, campaign_id: campaign, expedition_id: trip.id, period, starts_at: starts, table_id: 'mire-weather', roll: '2', result: 'The sky', tags: [...tags],
+        entered_by: gm, entered_at: at, updated_at: at, corrected_by: null, undone: false, version: 1,
+      });
+    world.tables.exploration_choices.push({ id: 'choice-field', campaign_id: campaign, place_id: world.tables.group_places.find((g) => !g.moved_on)!.place_id, way: 'wilderness', over_mark: false, undone: false, created_at: at, updated_at: at });
+    trip.started_at = 14 * hour;
+    clock().seconds = 14 * hour;
+    rolled(0, 14 * hour, ['mired']);
+    const reopen = async () => {
+      cleanup();
+      render(<Root db={world.db} />);
+      await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+      await openTab(user, 'Scene');
+    };
+    await reopen();
+    // The first day's own weather still counts, rolled after the day began.
+    expect(await screen.findByRole('button', { name: /^Strides 7 of 7/ })).toBeTruthy();
+    await waitFor(() => expect(rowOf().total).toBe(7));
+
+    clock().seconds = 31 * hour;
+    if (dawnTags) rolled(1, 30 * hour, dawnTags);
+    const written = world.tables.events.length;
+    await reopen();
+    expect(await screen.findByRole('button', { name: /^Strides 7 of 7/ })).toBeTruthy();
+    await act(async () => new Promise((done) => setTimeout(done, 400)));
+    expect([rowOf().total, rowOf().day, world.tables.events.length]).toEqual([7, 0, written]);
+  });
+
   // Purpose: the expedition's first day is stored as day 0 (the card says "Day 1" by adding one).
   // KNOWN BUG, reported to the builder: travelView.ts counts the day with elapsedSteps, which starts at 1, so the first
   // day is stored as 1 and the toasts say "Day 2". Remove `.fails` once travelView.ts subtracts one.

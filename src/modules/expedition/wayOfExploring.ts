@@ -67,5 +67,28 @@ export function wayOfExploring({ chain, choices, known, method }: ExploredPlace)
   return method.pace === 'turn' && !isPointToPoint(method) && method.forArea !== 'pointToPoint' ? 'dungeon' : 'wilderness';
 }
 
+/** A place entry's own mark of the open sky (07, `outdoors`; #2438): outdoors, indoors, or null when it has none. */
+export const outdoorsMark = (data: Record<string, unknown>): boolean | null => (typeof data.outdoors === 'boolean' ? data.outdoors : null);
+
+/**
+ * The way that the weather and the players' tiles go by (tsr-12): outdoors, a place played as a Dungeon has the day's weather, as
+ * the Wilderness has; indoors, no place has it. Null: no mark, so the way itself says it. The rest, the camp, the steps
+ * and an encounter's distance keep the way.
+ */
+export function skyWay(way: WayOfExploring, outdoors: boolean | null): WayOfExploring {
+  if (outdoors === false) return 'dungeon';
+  return outdoors && way === 'dungeon' ? 'wilderness' : way;
+}
+
+/**
+ * The way where a mark outdoors counts and one indoors doesn't (#2438): for the dark, as a lit inn is not dark, and for the
+ * weather of a day's travel, as a party that starts the day indoors still travels through it.
+ */
+export const wayInTheOpen = <W extends WayOfExploring | null>(way: W, sky: W): W => (way === 'dungeon' ? sky : way);
+
+/** `skyWay` of a group's place: the database's answer where there is one (`known`), else the nearest mark up the chain. */
+export const skyOf = ({ chain, known, way }: { chain: ExploredPlace['chain']; known?: WayOfExploring | null; way: WayOfExploring }): WayOfExploring =>
+  known ?? skyWay(way, chain.map((place) => outdoorsMark(place.data)).find((mark) => mark !== null) ?? null);
+
 /** The way where only the expedition's method is known. */
 export const wayOfMethod = (method: ExploredPlace['method']): WayOfExploring => wayOfExploring({ chain: [], method });

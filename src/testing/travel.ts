@@ -18,5 +18,5 @@ export const travelRow = (place: string, words?: string): RegExp => {
 /** The first row of a place, tappable or not (a way not open yet is no button), once Travel shows it. */
 export const travelLine = async (place: string): Promise<HTMLElement> => (await screen.findAllByText(place, { selector: '.travel-row__name' }))[0]!.closest<HTMLElement>('.travel-row')!;
 
-/** Travel's list, once it is open. */
-export const travelList = (): Promise<HTMLElement> => screen.findByRole('dialog', { name: 'Travel' });
+/** Move on's list, once it is open. */
+export const travelList = (): Promise<HTMLElement> => screen.findByRole('dialog', { name: 'Move on' });
