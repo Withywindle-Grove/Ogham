@@ -33,7 +33,7 @@ export function TimerTile({ now, onClose }: { now: PlayersTimer; onClose: () => 
   const seconds = useSecondsLeft(timer.clock);
   const phone = usePhone();
   const mark = (size: number) => (
-    <span className="notice-mark" aria-hidden="true">
+    <span className="notice-mark notice-mark--time" aria-hidden="true">
       <Icon name="stopwatch" size={size} />
     </span>
   );

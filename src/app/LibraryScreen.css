@@ -203,6 +203,7 @@
   font-family: var(--font-heading);
   font-weight: var(--weight-heading);
   font-size: var(--text-20);
+  color: var(--book-label);
 }
 
 .library__update-part {

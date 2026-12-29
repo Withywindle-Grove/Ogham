@@ -149,6 +149,7 @@ export function PlayersTopTiles({
       <RaisedTiles columns={count === 3 ? 3 : 2} label={view ? 'Scene facts' : undefined}>
         <RaisedTile
           icon={<Icon name="knight-banner" size={TILE_ICON} />}
+          tone="people"
           word={name}
           name={`Caller: ${name}`}
           open={open}
@@ -161,8 +162,8 @@ export function PlayersTopTiles({
       {open && gm && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setOpen(false)} onChoose={(id) => void choose(id)} />}
       {open && notesOf && (
         <RaisedTiles columns={2} label="Caller">
-          <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} tone="accent" word="Vote" onClick={() => void callVote()} />
-          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} tone="info" word="Notes" onClick={() => setWriting(true)} />
+          <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} tone="people" word="Vote" onClick={() => void callVote()} />
+          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} tone="rules" word="Notes" onClick={() => setWriting(true)} />
         </RaisedTiles>
       )}
       {writing && notesOf && <PlayerNotesSheet db={db} user={user} campaignId={campaignId} reads={notesOf === 'own' ? null : notesOf.player} onClose={() => setWriting(false)} />}
@@ -192,7 +193,7 @@ export function PlayersBottomTiles({ db, userId, campaignId, initials, accent }:
         {quest && (
           <RaisedTile
             icon={<Icon name="stabbed-note" size={TILE_ICON} />}
-            tone="accent"
+            tone="people"
             word="Quest"
             onClick={() => {
               quest.open();
@@ -200,14 +201,14 @@ export function PlayersBottomTiles({ db, userId, campaignId, initials, accent }:
             }}
           />
         )}
-        <RaisedTile icon={<Icon name="mountain-climbing" size={TILE_ICON} />} tone="info" word="Adventure" wide={count === 1} onClick={() => setOpen('adventure')} />
+        <RaisedTile icon={<Icon name="mountain-climbing" size={TILE_ICON} />} tone="rules" word="Adventure" wide={count === 1} onClick={() => setOpen('adventure')} />
         {moveOn && <RaisedTile look={accent ? 'accent' : 'quiet'} icon={<StepIcon name="travel" size={TILE_ICON} />} word="Move on" open={moveOn.choosing} onClick={() => moveOn.setChoosing(!moveOn.choosing)} />}
         {/* In the same row of tiles, so that the words of both lines are one size (97-Q5). */}
         {moveOn?.choosing && (
           <div className="raised-tiles__under" role="group" aria-label="Move on">
-            <RaisedTile icon={<Icon name={SUGGEST_ICONS.rest} size={TILE_ICON} />} tone="info" word="Rest" onClick={() => moveOn.open('rest')} />
-            <RaisedTile icon={<Icon name={SUGGEST_ICONS.wait} size={TILE_ICON} />} tone="gold" word="Wait" onClick={() => moveOn.open('wait')} />
-            <RaisedTile icon={<Icon name={SUGGEST_ICONS.travel} size={TILE_ICON} />} tone="brown" word="Travel" onClick={() => moveOn.open('travel')} />
+            <RaisedTile icon={<Icon name={SUGGEST_ICONS.rest} size={TILE_ICON} />} tone="time" word="Rest" onClick={() => moveOn.open('rest')} />
+            <RaisedTile icon={<Icon name={SUGGEST_ICONS.wait} size={TILE_ICON} />} tone="time" word="Wait" onClick={() => moveOn.open('wait')} />
+            <RaisedTile icon={<Icon name={SUGGEST_ICONS.travel} size={TILE_ICON} />} tone="land" word="Travel" onClick={() => moveOn.open('travel')} />
           </div>
         )}
       </RaisedTiles>

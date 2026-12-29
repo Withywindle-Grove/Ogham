@@ -18,8 +18,8 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 |---|---|
 | Typeface | Bitter. Alegreya Sans SC for the small name on a tile. Never EB Garamond or Atkinson |
 | Page | Raised white tiles. No box in a tile, but for a box that the book prints (std-22) |
-| Section heading | Bitter bold, 20 px, **red**, no line under it ◻ (std-23). A place's own name on its card stays black |
-| Card or notice on the Scene | Title red, 24 px ◻, on every one: a vote, a timer, a trap, travel, the night (std-33; Francis: "No need to mock it up"). A place's own name is not such a title. On a night's notice the moon is amber ◻ (std-33) |
+| Section heading | Bitter bold, 20 px, **red**, no line under it (std-23). A place's own name on its card stays black |
+| Card or notice on the Scene | Title red, 24 px, on every one: a vote, a timer, a trap, travel, the night (std-33; Francis: "No need to mock it up"). A place's own name is not such a title. On a night's notice the moon is amber (std-33) |
 | Pop-up | Title red, 24 px, or none (4 above). ✕ at the top right; only the first row makes room for it. Back at the left of the first row |
 | Button | Round ends. Icon left of the words. Side by side: one height, equal widths, 8 px apart |
 | Foot of a pop-up | The buttons fill the row, 56 px high. The main one is at the right |

@@ -10,7 +10,8 @@
 
 .camp__title {
   margin: 0;
-  font-size: var(--text-20);
+  color: var(--book-label);
+  font-size: var(--text-24);
   font-weight: var(--weight-heading);
   line-height: var(--line-heading);
 }

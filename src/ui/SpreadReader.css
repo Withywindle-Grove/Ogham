@@ -32,6 +32,7 @@
 
 .spread-reader__heading {
   font-size: var(--text-20);
+  color: var(--book-label);
 }
 
 /* The header block (the run of labelled lines the spread opens with): its labels in one column, its words in another. */

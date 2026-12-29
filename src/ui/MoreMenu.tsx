@@ -148,8 +148,12 @@ export function MoreSheet({ label, children }: { label: string; children: ReactN
 // One option in a ⋯ menu (ruled 2026-10-26): a symbol in the accent colour beside the words (never instead of
 // them), in a 48 px row with no gap to the next.
 /** One ⋯ item: its own icon (B11), its words, and optionally a line under them saying what it does (B7). */
+/** What a row's icon is about (std-37), as on the tiles (RaisedTile.tsx, `TileMeaning`); none: the accent. */
+export type MenuTone = 'people' | 'time' | 'land' | 'rules' | 'muted';
+
 export function MenuItem({
   icon,
+  tone,
   avatar,
   current = false,
   onClick,
@@ -159,6 +163,7 @@ export function MenuItem({
   /** The item's symbol; or, instead, `avatar`: a letter in a ring (a character in the phone's drawer, slice E). */
   icon?: IconName | SetIconName;
   avatar?: string;
+  tone?: MenuTone;
   /** Where you are now (the drawer's active character): the Selected wash, and "current" for screen readers. */
   current?: boolean;
   onClick: () => void;
@@ -179,7 +184,7 @@ export function MenuItem({
           {avatar}
         </span>
       ) : (
-        <span className="more-menu__symbol">{icon && <Icon name={icon} />}</span>
+        <span className={`more-menu__symbol${tone ? ` more-menu__symbol--${tone}` : ''}`}>{icon && <Icon name={icon} />}</span>
       )}
       {sub ? (
         <span className="more-menu__words">

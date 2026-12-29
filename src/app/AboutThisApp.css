@@ -31,6 +31,7 @@
   font-size: var(--text-20);
   font-variant: small-caps;
   letter-spacing: 0.04em;
+  color: var(--book-label);
 }
 
 .about__line {

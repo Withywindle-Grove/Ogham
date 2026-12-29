@@ -46,7 +46,7 @@
   font-family: var(--font-heading);
   font-size: var(--text-20);
   line-height: var(--line-heading);
-  color: var(--accent);
+  color: var(--book-label);
 }
 
 /* A boxed aside (pf-18 `box`; frame 7b): a bordered box inside the text, its words in the text face. */

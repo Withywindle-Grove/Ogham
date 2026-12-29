@@ -2,7 +2,7 @@
    not alone in a wrapper: the first thing in its parent has no space above it. */
 .section-heading {
   margin: var(--space-5) 0 var(--space-2);
-  color: var(--ink);
+  color: var(--book-label);
   font-family: var(--font-book-text);
   font-weight: var(--weight-book-name);
   font-size: var(--text-20);

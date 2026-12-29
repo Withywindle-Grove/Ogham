@@ -9,7 +9,8 @@ import { carrierLines, shownName } from './packView.ts';
 export type LoadRow =
   /** `holds`: a container with something in it. */
   | { kind: 'thing'; line: InventoryLine; weight: number; holds: boolean }
-  | { kind: 'purse'; weight: number }
+  /** `coins`: what it holds, for its icon's metal. */
+  | { kind: 'purse'; weight: number; coins: unknown }
   /** The flat weight for small gear, always last. */
   | { kind: 'small'; weight: number };
 
@@ -34,7 +35,7 @@ export function readLoadThings({ campaign: { rules, mode }, lines, carrierId, pu
     return line && amount > 0 ? [{ kind: 'thing', line, weight: amount, holds: holding.has(id) }] : [];
   });
   const nameOf = (r: LoadRow) => (r.kind === 'thing' ? shownName(r.line.name) : 'Purse');
-  const rows = [...things, ...(shares.coin > 0 ? [{ kind: 'purse' as const, weight: shares.coin }] : [])].sort(
+  const rows = [...things, ...(shares.coin > 0 ? [{ kind: 'purse' as const, weight: shares.coin, coins: purse }] : [])].sort(
     (a, b) => b.weight - a.weight || nameOf(a).localeCompare(nameOf(b), undefined, { sensitivity: 'base' }),
   );
   return {

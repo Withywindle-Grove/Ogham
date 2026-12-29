@@ -323,6 +323,8 @@ export type SheetParts = {
   pinnable: PinnableRow[];
   /** What the new Player tab's pinned tiles need (#1837): the skills as listed. */
   pinned: { skills: readonly Skill[] };
+  /** The coins held, from the campaign store; undefined where the page is not on it (the GM's view). */
+  purse: Coins | null | undefined;
   /** The new Player tab's Details (#1839), worked out when asked for. */
   detailPages: () => DetailPages<ReactNode>;
   /** The new Player tab's Skills and Abilities (#1838): each name with its page. */
@@ -1000,7 +1002,7 @@ export function CharacterSheet({
         changeLines={changeLines}
         notes={notes}
         {...(seesAsGm && expertiseHere ? { onMovePoints: () => setMovingPoints(true) } : {})}
-        {...(hosted ? { hosted } : {})}
+        {...(hosted ? { hosted, purse: onStore ? (stored?.purse ?? null) : undefined } : {})}
         {...(hosted && pins ? { pins } : {})}
         {...(hosted && usesOnPage ? { usesOnPage } : {})}
         {...(hosted && itemPowers ? { itemPowers } : {})}
@@ -1250,6 +1252,7 @@ function SheetView({
   changeLines = null,
   notes = null,
   hosted,
+  purse,
   pins,
   onMovePoints,
   usesOnPage,
@@ -1274,6 +1277,8 @@ function SheetView({
   onMovePoints?: () => void;
   /** Hosted by the Player tab (dec-13 C1): the parts go to it as data, and it draws them; no columns here. */
   hosted?: (parts: SheetParts) => ReactNode;
+  /** For the hosted sheet's parts. */
+  purse?: SheetParts['purse'];
   /** The avatar, the tap for the portrait sheet (#566), at the head of the left column. */
   portrait?: ReactNode;
   /** The HP box (hit points in place), under the name. */
@@ -2898,6 +2903,7 @@ function SheetView({
       pinned: {
         skills,
       },
+      purse,
       detailPages: pagesOfDetails,
       books: { skills: skillPages, abilities: abilityPages },
       wholeEntry: (kind, of) => wholeEntry(pageCtx, className ?? "", kind, of),

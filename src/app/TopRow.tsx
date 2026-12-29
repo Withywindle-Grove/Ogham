@@ -11,6 +11,7 @@ import { usePlayerView } from './playerView.ts';
 import { CampaignBack, type StoredHeading } from './CampaignBack.tsx';
 import { ShellMenuItems } from './shellMenu.tsx';
 import { DrawerStart } from './DrawerStart.tsx';
+import { BookFacesScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { OfflinePill } from '../ui/parts.tsx';
 import './TopRow.css';
@@ -40,7 +41,17 @@ export type { StoredHeading };
 /** The "Catching up…" pill's sentence, tapped (pst-6, reworded by dc-4). */
 export const CATCHING_UP_SAY = 'Showing what this device saw last time. Fresh values are on the way.';
 
-export function TopRow({
+/** Over a page in the standard look the row, its drawer and its menus take that page's typeface (#2455). */
+export function TopRow({ newLook = false, ...props }: Parameters<typeof TopRowNow>[0]) {
+  const on = newLook || props.scene !== undefined;
+  return (
+    <BookFacesScope.Provider value={on}>
+      <TopRowNow {...props} newLook={on} />
+    </BookFacesScope.Provider>
+  );
+}
+
+function TopRowNow({
   back,
   backShort,
   campaign,
@@ -62,6 +73,7 @@ export function TopRow({
   scrollAway = true,
   alerts,
   scene,
+  newLook = false,
 }: {
   /** Where the back link goes, in words: "Your campaigns", "Players". */
   back?: string;
@@ -153,6 +165,8 @@ export function TopRow({
    * The "Catching up…" pill stands in the diagram's place, so it hides no word.
    */
   scene?: SceneHeader;
+  /** Over a page in the standard look (#2455), as any page with `scene` is: a toast reads it too (ToastHost.tsx). */
+  newLook?: boolean;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
@@ -188,7 +202,7 @@ export function TopRow({
   const away = useTopRowAway(row, scrollAway && !bare, waitingIds);
   const strip = Boolean(fold?.title);
   useTopRowHeight(row, away, strip);
-  const awayClass = away ? ' top-row--away' : '';
+  const awayClass = `${away ? ' top-row--away' : ''}${newLook ? ' book-faces' : ''}`;
   if (bare) {
     return (
       <div ref={row} className="top-row top-row--standard">

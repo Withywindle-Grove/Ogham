@@ -67,7 +67,7 @@ export function MagicTiles({
             return (
               <RaisedTile
                 key="books"
-                tone={tile.trouble ? 'disfavour' : 'muted'}
+                tone={tile.trouble ? 'disfavour' : 'goods'}
                 icon={<Icon name="secret-book" />}
                 word={SPELL_BOOKS_TILE}
                 {...(tile.trouble ? { name: `${SPELL_BOOKS_TILE}, ${TROUBLE[tile.trouble]}` } : {})}
@@ -91,11 +91,11 @@ export function MagicTiles({
             );
           }
           case 'arcana':
-            return <RaisedTile key="arcana" tone="info" icon={<Icon name="pentacle" />} word="Arcana" onClick={onArcana} />;
+            return <RaisedTile key="arcana" tone="rules" icon={<Icon name="pentacle" />} word="Arcana" onClick={onArcana} />;
           case 'divinity':
             return <RaisedTile key="divinity" tone="gold" icon={<Icon name="fire-shrine" />} word="Divinity" onClick={onDivinity} />;
           case 'spellcasting':
-            return <RaisedTile key="spellcasting" icon={<Icon name="book-open" />} word="Spellcasting" onClick={onSpellcasting} />;
+            return <RaisedTile key="spellcasting" tone="rules" icon={<Icon name="book-open" />} word="Spellcasting" onClick={onSpellcasting} />;
           default:
             return null;
         }

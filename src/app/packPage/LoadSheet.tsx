@@ -7,6 +7,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { abilityNames } from '../../modules/characters/creation.ts';
 import type { CarriedLoad, EncumbranceRules, LoadUnit, ScoreMove, Tier } from '../../modules/inventory/encumbrance.ts';
+import { denominationsOf, metalHeld } from '../../modules/inventory/coinWords.ts';
 import type { InventoryLine } from '../../modules/inventory/inventory.ts';
 import type { LoadRow, LoadThings } from '../../modules/inventory/loadThings.ts';
 import { turnAndRound } from '../../modules/inventory/packTabView.ts';
@@ -125,7 +126,8 @@ export function LoadSheet({
   const rowOf = (row: LoadRow): ReactNode => {
     const shared = { star: false as const, weight: num(row.weight), weightWord: load.mode === 'coin' ? 'weight' : unit.many };
     if (row.kind === 'small') return <ThingRow {...shared} icon="swap-bag" name="Small gear" />;
-    if (row.kind === 'purse') return <ThingRow {...shared} icon="two-coins" tone="gold" name="Purse" {...(acts?.onPurse ? { onOpen: acts.onPurse } : {})} />;
+    const metal = row.kind === 'purse' ? metalHeld(denominationsOf(setting.rulesSets), row.coins) : undefined;
+    if (row.kind === 'purse') return <ThingRow {...shared} icon="two-coins" tone={metal ? `coin-${metal}` : 'quiet'} name="Purse" {...(acts?.onPurse ? { onOpen: acts.onPurse } : {})} />;
     const { line, holds } = row;
     const icon = itemKindIcon(line, { rules, typeHidden: typeHidden(line, gm) });
     const name = shownName(line.name);

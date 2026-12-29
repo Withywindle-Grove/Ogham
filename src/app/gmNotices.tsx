@@ -31,6 +31,19 @@ export interface GmNotice {
 const ORDER = ['rest', 'vote', 'suggestion', 'timer', 'night', 'switch'];
 
 /** What a tile draws. Its acts are read at the tap, and its parts are the source's own, drawn into the tile's places. */
+/** What each notice's icon is about (std-24, std-33), as on the tiles; a coin whose metal is not told is muted. */
+const MEANING: Partial<Record<GmNotice['icon'], 'people' | 'time' | 'land' | 'goods' | 'muted'>> = {
+  'night-sleep': 'time',
+  hourglass: 'time',
+  stopwatch: 'time',
+  vote: 'people',
+  players: 'people',
+  'scroll-quill': 'people',
+  'leather-boot': 'land',
+  knapsack: 'goods',
+  'two-coins': 'muted',
+};
+
 interface Shown extends Pick<GmNotice, 'id' | 'icon' | 'words' | 'closeWords'> {
   key: string;
   close: boolean;
@@ -115,7 +128,7 @@ export const useGmNoticeShows = (): boolean => useContext(NoticesContext).length
 export function GmNoticeTile({ icon, words, tap, onTap, onClose, closeWords = `Close: ${words}`, side, below }: Pick<GmNotice, 'icon' | 'words' | 'closeWords' | 'side' | 'below'> & { tap: Shown['tap']; onTap: () => void; onClose?: () => void }) {
   const line = (
     <>
-      <span className="notice-mark" aria-hidden="true">
+      <span className={`notice-mark${MEANING[icon] ? ` notice-mark--${MEANING[icon]}` : ''}`} aria-hidden="true">
         <Icon name={icon} size={32} />
       </span>
       <span className="notice-tile__title">{words}</span>

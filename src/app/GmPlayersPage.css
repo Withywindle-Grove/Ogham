@@ -5,11 +5,6 @@
   min-inline-size: 0;
 }
 
-/* Every heading is red (Francis, 2026-12-29). #2455 gives the shared heading this colour; then only the page's two stay. */
-.gm-players :is(.section-heading, .gm__section-title) {
-  color: var(--book-label);
-}
-
 .gm-players .gm__section-head {
   padding-block-start: 0;
   border-block-start: 0;
