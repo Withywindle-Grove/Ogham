@@ -73,14 +73,14 @@ export interface OpenedPerson {
 }
 
 /**
- * Her sheet open; over it a magic item's own sheet (`item`, its key), a row's sheet (`key`: Give while she holds it, else
- * where it went) or Send all's Give (`all`).
+ * Her sheet open; over it a magic item's own sheet (`item`, its key), a row's sheet (`key`: Give while she holds it, `qty` of it if
+ * picked, else where it went) or Send all's Give (`all`).
  * `focus`, as her sheet opens again after coin's row left her list (page 74, finding 11): the row that followed it, or
  * 'edit' for "Edit the piece's words".
  * `alone`: only that thing is open: a magic item's own sheet, else its details with Give, or with no Give once she no longer has it
  * or while what she has can't be read. Closed or given, nothing stays.
  */
-type Open = { who: OpenedPerson; alone?: HeldThingAt | undefined; item?: string; key?: string; all?: boolean; focus?: string | null } | null;
+type Open = { who: OpenedPerson; alone?: HeldThingAt | undefined; item?: string; key?: string; qty?: number; all?: boolean; focus?: string | null } | null;
 
 /**
  * Her things on the GM's place page (page 50). `named`: everyone the place names, by id; `placePack`: the place's own pack, searched first for her; `keyOf` the
@@ -336,7 +336,7 @@ export function usePersonThings({
             thing={item}
             entry={item.libraryEntryId ? (setting?.items.get(item.libraryEntryId) ?? null) : null}
             coins={setting?.coins ?? []}
-            onGive={() => (away ? away(tappedButton()) : setOpen({ who: open.who, alone, item: item.key, key: item.key }))}
+            onGive={(qty) => (away ? away(tappedButton()) : setOpen({ who: open.who, alone, item: item.key, key: item.key, qty }))}
             onClose={() => void back()}
           />
         )}
@@ -358,7 +358,7 @@ export function usePersonThings({
             {...giveProps}
             titleOf={(qty) => heldGiveTitle(thing, qty, setting?.coins ?? [])}
             words={thing.note ?? undefined}
-            of={heldCount(thing)}
+            of={heldCount(thing)} startAt={open.qty}
             remember={thing.treasure === 'coin' ? 'coin' : 'treasure'}
             people={treasureTakers(carriers, thing.treasure === 'coin')}
             onGive={(qty, to) => void send(to.actorId, thing, qty)}

@@ -707,7 +707,7 @@ describe("Resolve encounter on the GM's Scene", () => {
     await resolve();
     await user.click(dialog().getByRole('button', { name: 'Treasure' }));
     await user.click(await dialog().findByRole('button', { name: /^(?!Give).*pearl button/i }));
-    await user.click(within(await screen.findByRole('dialog', { name: /pearl button/i })).getByRole('button', { name: 'Destroy' }));
+    await user.click(within(await screen.findByRole('dialog', { name: /pearl button/i })).getByRole('button', { name: 'Destroy 3' }));
     const undo = await undoOf('Destroyed 3 pearl buttons.')();
     await waitFor(() => expect(dialog().queryByText(/pearl button/i)).toBeNull());
     expect(dialog().getByText(/shell comb/i)).toBeTruthy();
@@ -715,6 +715,27 @@ describe("Resolve encounter on the GM's Scene", () => {
     expect(world.tables.inventory_lines.filter((l) => l.how_got === 'found')).toEqual([]);
     await user.click(undo);
     expect(await dialog().findByText(/pearl button/i)).toBeTruthy();
+  });
+
+  // Purpose (#2384): how many is picked on the item's own sheet here too: one destroyed leaves the sheet open on the other
+  // two, and Give opens the Give sheet at the number picked.
+  it('destroys and gives the number picked on its sheet', async () => {
+    const { user, resolve } = await answered([{ text: 'Pearl buttons', qty: 3 }]);
+    await resolve();
+    await user.click(dialog().getByRole('button', { name: 'Treasure' }));
+    await user.click(await dialog().findByRole('button', { name: /^(?!Give).*pearl button/i }));
+    const first = within(await screen.findByRole('dialog', { name: '3 pearl buttons' }));
+    await user.click(first.getByRole('button', { name: 'Lower How many' }));
+    await user.click(first.getByRole('button', { name: 'Lower How many' }));
+    await user.click(first.getByRole('button', { name: 'Destroy 1' }));
+    expect(await screen.findByText('Destroyed 1 pearl buttons.')).toBeTruthy();
+    const rest = within(await screen.findByRole('dialog', { name: '2 pearl buttons' }));
+    expect(rest.getByLabelText<HTMLInputElement>('How many').value).toBe('2');
+    await user.click(rest.getByRole('button', { name: 'Lower How many' }));
+    await user.click(rest.getByRole('button', { name: 'Give 1' }));
+    const give = within(await screen.findByRole('dialog', { name: 'Give 1 pearl buttons' }));
+    expect(give.getByLabelText<HTMLInputElement>('How many').value).toBe('1');
+    expect(world.tables.place_units_gone.map((u) => u.qty)).toEqual([1]);
   });
 
   // Purpose (97-G31, #2090): a magic item of the encounter has its rows on its sheet, each with its eye: one shown here is

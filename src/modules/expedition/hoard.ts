@@ -274,6 +274,14 @@ export function leftWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty' | 'pi
   return all && shareOf(all, thingPieces(row), left, coins);
 }
 
+/**
+ * What `n` picked of a thing row's single pieces are worth (#2384), all of them too: null with no worth, and where one's
+ * share can't be said (`shareOf`), since a number that is picked is counted one by one. The GM's alone (pg-1). Pure.
+ */
+export function pickedWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty' | 'pieces'>, n: number, coins: readonly Denomination[]): Coins | null {
+  return leftWorth(row, 1, coins) && leftWorth(row, n, coins);
+}
+
 /** How many single pieces a thing row sends (KG-6, P-7): its `pieces`, else its `qty`. Pure. */
 export const thingPieces = (row: Pick<ThingRow, 'qty' | 'pieces'>): number => row.pieces ?? row.qty;
 
