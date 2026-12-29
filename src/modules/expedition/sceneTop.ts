@@ -149,6 +149,21 @@ export function weatherFact(view: { kind: 'due' | 'in' | 'none'; again?: boolean
   return fact({ id: 'weather', label: 'Weather', value: view.result?.trim() || 'Rolled', sub: view.line ? sentence(view.line) : null, ...(view.icon ? { icon: view.icon } : {}) });
 }
 
+/** The Weather tile where a campaign with weather rules has no weather to say (#2357): its word alone; its sheet says why. */
+export const NO_WEATHER: Fact = fact({ id: 'weather', label: 'Weather', value: 'Weather' });
+
+/**
+ * The facts of a player's top row on an expedition (#2357; Francis, 28 Dec 2026): outside a Dungeon Weather always stands
+ * in a campaign with weather rules, with Light beside it while one is lit; in a Dungeon no weather. With no weather
+ * rules nothing takes the weather's place.
+ */
+export function playersTopFacts(facts: readonly Fact[], where: { dungeon: boolean; weatherRules: boolean }): Fact[] {
+  const others = facts.filter((f) => f.id !== 'weather');
+  if (where.dungeon) return others;
+  const weather = facts.find((f) => f.id === 'weather') ?? (where.weatherRules ? NO_WEATHER : null);
+  return weather ? [weather, ...others] : others;
+}
+
 export interface LightGroup {
   group: number;
   /** "Group 1". */

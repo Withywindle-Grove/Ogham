@@ -4,7 +4,7 @@ import { timeUnits } from './clock.ts';
 import { startEffect } from './effects.ts';
 import { fenRules, plainRules } from './fixtures.ts';
 import { modeById, pointToPoint, readCheck, readExploration } from './modes.ts';
-import { advanceBy, checkNow, encounterCheckOf, needsSeason, nextStep, nextSteps, stepSeconds, weatherFor, weatherNow, weatherOff, type Advance, type Expedition, type Prompt } from './procedure.ts';
+import { advanceBy, checkNow, encounterCheckOf, hasWeatherRules, needsSeason, nextStep, nextSteps, stepSeconds, weatherFor, weatherNow, weatherOff, type Advance, type Expedition, type Prompt } from './procedure.ts';
 import { startTimer } from './statusTimer.ts';
 import type { Schedule } from './schedule.ts';
 
@@ -17,6 +17,25 @@ const on = { 'weather-rules': 'on' };
 
 const rushlight = { id: 'rush', name: 'Rushlight', litAt: 0, seconds: 6 * TURN, warnSeconds: TURN };
 const gmEncounter: Schedule = { id: 'gm-enc', name: 'Encounter check', kind: 'check', encounterCheck: true, anchor: 0, interval: 2 * TURN, group: 'gm' };
+
+// Purpose (#2357; Francis, 28 Dec 2026): a campaign has weather rules when any attached rules set has a weather block whose
+// option is on, the setting's own or one way of travel's, or a weather step with no block over it; with none it has not.
+describe('hasWeatherRules', () => {
+  const mode = (more: Record<string, unknown>) => ({ id: 'row', name: 'Rowing', step: { value: 1, unit: 'day' }, procedure: [], checks: [], ...more });
+  const step = { id: 'sky', name: 'Sky', kind: 'roll', icon: 'weather' };
+  it.each<[string, Record<string, unknown>[], Record<string, string>, boolean]>([
+    ['no rules at all', [], {}, false],
+    ['rules with no weather', [{ exploration: { modes: [mode({})] } }], {}, false],
+    ['the setting’s own block', [{ weather: { tables: { any: 'sky' } } }], {}, true],
+    ['its option on', [fenRules], on, true],
+    ['its option off', [{ weather: { tables: { any: 'sky' }, onlyWithOption: 'weather-rules' }, exploration: { modes: [mode({ procedure: [step] })] } }], {}, false],
+    ['one way’s block', [{ exploration: { modes: [mode({}), mode({ id: 'sail', weather: { tables: { any: 'sky' } } })] } }], {}, true],
+    ['a weather step alone', [{ exploration: { modes: [mode({ procedure: [step] })] } }], {}, true],
+    ['the first of two rules sets', [{ weather: { tables: { any: 'sky' } } }, { exploration: { modes: [mode({})] } }], {}, true],
+  ])('%s', (_name, rulesSets, choices, expected) => {
+    expect(hasWeatherRules(rulesSets, choices)).toBe(expected);
+  });
+});
 
 /** One line per advance: what the GM is asked or told, in order, for exact comparisons. */
 function said(a: Pick<Advance, 'prompts' | 'reminders' | 'lights' | 'rest' | 'effectsEnded' | 'statusesEnded'>): string[] {

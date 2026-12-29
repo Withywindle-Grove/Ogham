@@ -1,5 +1,5 @@
 // An item category's word for one thing of it (k22-3, ⚑ 4; fxl-5, ⚑ 11 A; as the database's private.category_singular):
-// what an emptied "Appears as" reads, and what an item's details read beside "Category". One function, read by the
+// what an emptied "Appearance" reads, and what an item's details read beside "Category". One function, read by the
 // Player screen's Pack and by the details reader's callers (fixes loop FX3, #657). Pure.
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);

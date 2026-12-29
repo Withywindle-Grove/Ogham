@@ -4,15 +4,16 @@
 // gmPlacePage.test.tsx's. In plain words:
 //   * one tile glows at a time: Encounter for a check due, and not while the encounter's own card stands on the page;
 //   * a check due for one group of a split party is that group's, and a check with no group is everyone's;
-//   * the row holds the weather, or Light in a dungeon and where the setting has no weather;
+//   * the row holds the weather outside, with or without one to say, and Light while one is lit; in a dungeon Light alone;
+//     with no weather rules Light while one is lit or in the dark, else neither (#2357);
 //   * the weather's tile glows and asks for the roll while it is due; Caller opens Elect caller and Notes (#1677);
-//   * Rules and Move on open their small tiles, one row at a time; with no step to take, Move on opens Travel at once;
-//   * Rules' three places (#1742; 97-G67): a hat that is a picture only, Region, and Adventure, which opens the reader.
+//   * the step stands between Rules and Move on, one tap each; with no step to take, Move on is wide (#2357);
+//   * behind Rules (#1742): Region, and Adventure, which opens the reader.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
-import type { Fact } from '../modules/expedition/sceneTop.ts';
+import { NO_WEATHER, type Fact } from '../modules/expedition/sceneTop.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
 import { EncounterStage } from './EncounterStage.tsx';
@@ -30,8 +31,9 @@ afterEach(cleanup);
 
 const FOG: Fact = { id: 'weather', label: 'Weather', value: 'Freezing fog' } as Fact;
 const DARK: SceneLight = { groups: [{ group: 1, lights: [], dark: null, daylight: false }] as unknown as SceneLight['groups'], stepWord: 'turn', waiting: false, rules: [], links: null };
+const LIT: SceneLight = { ...DARK, groups: [{ group: 1, lights: [{ name: 'Ash’s torch', stepsLeft: 4 }], dark: null, daylight: false }] as unknown as SceneLight['groups'] };
 
-const topProps = (over: Partial<GmTopTilesProps> = {}): GmTopTilesProps => ({
+const topProps =(over: Partial<GmTopTilesProps> = {}): GmTopTilesProps => ({
   db: createFakeDb().db,
   user: { id: 'gm', roles: {} } as CurrentUser,
   campaignId: 'camp',
@@ -77,9 +79,10 @@ describe('the top row (#1669)', () => {
     expect(glowing()).toEqual([]);
   });
 
-  // Purpose (SB6): the middle tile is the weather's; Light takes it in a dungeon, and where the setting has no weather;
-  // with neither, the row has two tiles and no gap.
-  it('holds the weather, or Light in a dungeon and where there is no weather', () => {
+  // Purpose (SB6; #2357): outside a dungeon the weather's tile stands, also where there is none to say, and Light beside it
+  // only while something is lit; in a dungeon Light alone. In a campaign with no weather rules Light stands while something
+  // is lit and in the dark; else, or with no light read, the row has two tiles and no gap.
+  it('holds the weather outside, with Light while one is lit, and Light alone in a dungeon or with no weather rules', () => {
     const row = (over: Partial<GmTopTilesProps>, light: SceneLight | null) => {
       cleanup();
       render(
@@ -92,8 +95,19 @@ describe('the top row (#1669)', () => {
     };
     expect(row({}, DARK)).toEqual(['No caller', 'Freezing fog', 'Encounter']);
     expect(row({ dungeon: true }, DARK)).toEqual(['No caller', 'Light', 'Encounter']);
+    // As the strip offers it: a copy, not the constant itself.
+    expect(row({ weather: { ...NO_WEATHER } }, DARK)).toEqual(['No caller', 'Weather', 'Encounter']);
+    expect(screen.getByRole('button', { name: 'Weather' })).toBeTruthy();
     expect(row({ weather: null }, DARK)).toEqual(['No caller', 'Light', 'Encounter']);
+    expect(row({ weather: null, byDay: true }, DARK)).toEqual(['No caller', 'Encounter']);
+    expect(row({ weather: null, byDay: true, dungeon: true }, DARK)).toEqual(['No caller', 'Light', 'Encounter']);
     expect(row({ weather: null }, null)).toEqual(['No caller', 'Encounter']);
+    expect(row({ byDay: true }, LIT)).toEqual(['No caller', 'Freezing fog', 'Light', 'Encounter']);
+    expect(row({ weather: NO_WEATHER }, LIT)).toEqual(['No caller', 'Weather', 'Light', 'Encounter']);
+    expect(row({ weather: null, byDay: true }, LIT)).toEqual(['No caller', 'Light', 'Encounter']);
+    expect(row({ dungeon: true }, LIT)).toEqual(['No caller', 'Light', 'Encounter']);
+    // Another group's light is not this group's.
+    expect(row({ byDay: true, group: 2 }, LIT)).toEqual(['No caller', 'Freezing fog', 'Encounter']);
     // The light not read yet: still never the weather in a dungeon.
     expect(row({ dungeon: true }, null)).toEqual(['No caller', 'Encounter']);
   });
@@ -165,59 +179,55 @@ const bottomProps = (over: Partial<GmBottomTilesProps> = {}): GmBottomTilesProps
   accent: true,
   step: 'Next turn',
   onStep: vi.fn(),
-  travel: 'Travel',
-  onTravel: vi.fn(),
+  onMoveOn: vi.fn(),
   ...over,
 });
 const tap = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 
 describe('the bottom row (#1669)', () => {
-  // Purpose (97-G67, 97-G25): one row of small tiles at a time; the step leaves its row open for the next step, Travel
-  // closes it.
-  it('opens one row at a time; the step keeps it open, Travel closes it', async () => {
+  // Purpose (#2357; Francis, 28 Dec 2026): the step stands between Rules and Move on, and each acts at one tap: the step
+  // gives its own tile and leaves Rules' row as it is, Move on goes on and shuts it.
+  it('holds Rules, the step and Move on, one tap each', async () => {
     const props = bottomProps();
     render(<GmBottomTiles {...props} />);
+    expect(words('Where to')).toEqual(['Rules', 'Next turn', 'Move on']);
     await tap('Rules');
+    await tap('Next turn');
+    expect(props.onStep).toHaveBeenCalledExactlyOnceWith(screen.getByRole('button', { name: 'Next turn' }));
     expect(words('Rules')).toEqual(['Region', 'Adventure']);
+    expect(props.onMoveOn).not.toHaveBeenCalled();
     await tap('Move on');
+    expect(props.onMoveOn).toHaveBeenCalledOnce();
     expect(screen.queryByRole('group', { name: 'Rules' })).toBeNull();
-    expect(words('Move on')).toEqual(['Next turn', 'Travel']);
-    await tap('Next turn');
-    await tap('Next turn');
-    expect(props.onStep).toHaveBeenCalledTimes(2);
-    await tap('Travel');
-    expect(props.onTravel).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('group', { name: 'Move on' })).toBeNull();
   });
 
-  // Purpose: with no step to take (between expeditions, a town's day), Move on is Travel itself, and says it opens nothing.
-  it('Move on with no step goes straight to Travel', async () => {
+  // Purpose (#2357): at no place yet the tile beside the step says what its tap does, "Set place".
+  it('is Set place beside the step while the party is at no place', async () => {
+    const props = bottomProps({ noPlace: true });
+    render(<GmBottomTiles {...props} />);
+    expect(words('Where to')).toEqual(['Rules', 'Next turn', 'Set place']);
+    await tap('Set place');
+    expect(props.onMoveOn).toHaveBeenCalledOnce();
+  });
+
+  // Purpose: with no step to take (between expeditions, a town's day), Rules and a wide Move on stand alone.
+  it('with no step, Move on is wide', async () => {
     const props = bottomProps({ step: null });
     render(<GmBottomTiles {...props} />);
-    expect(screen.getByRole('button', { name: 'Move on' }).hasAttribute('aria-expanded')).toBe(false);
+    expect(words('Where to')).toEqual(['Rules', 'Move on']);
+    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('raised-tile--wide');
     await tap('Move on');
-    expect(props.onTravel).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('group', { name: 'Move on' })).toBeNull();
+    expect(props.onMoveOn).toHaveBeenCalledOnce();
   });
 
-  // Purpose (pts-4; 97-G67): Rules has three places: the hat first, a picture no focus stops on and no tap acts on, which a
-  // screen reader passes over; then Region, whose tap gives the page its own tile.
-  it('Rules opens three places, the first a picture only', async () => {
+  // Purpose (#2357; Francis, 28 Dec 2026): behind Rules stand Region and Adventure alone, with no empty place; Region's tap
+  // gives the page its own tile.
+  it('Rules opens Region and Adventure, and nothing else', async () => {
     const props = bottomProps();
     render(<GmBottomTiles {...props} />);
     await tap('Rules');
-    const [hat, region, adventure] = [...screen.getByRole('group', { name: 'Rules' }).children];
-    expect(hat!.textContent).toBe('');
-    expect(hat!.querySelector('svg')).not.toBeNull();
-    expect(hat!.closest('[aria-hidden="true"]')).toBe(hat);
-    expect([region!.tagName, adventure!.tagName]).toEqual(['BUTTON', 'BUTTON']);
-    screen.getByRole('button', { name: 'Rules' }).focus();
-    await userEvent.tab(); // Move on
-    await userEvent.tab();
-    expect(document.activeElement).toBe(region);
-    await userEvent.click(hat!);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(props.onRegion).not.toHaveBeenCalled();
+    const [region, ...others] = [...screen.getByRole('group', { name: 'Rules' }).children];
+    expect(others.map((el) => el.textContent)).toEqual(['Adventure']);
     await tap('Region');
     expect(props.onRegion).toHaveBeenCalledExactlyOnceWith(region);
   });

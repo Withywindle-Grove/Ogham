@@ -1361,12 +1361,12 @@ describe('Gear (cr-14)', () => {
     expect(rollStatus()).toBe('Tap what you rolled');
     // Purpose: a roll step's rows are compact, the whole row the target, with no Pick button (Design, 2026-11-06).
     expect(dialog().queryAllByRole('checkbox')).toHaveLength(0);
-    expect(dialog().getAllByRole('radio').map((r) => r.textContent)).toContain('4 to 6 Waxed coat');
+    expect(dialog().getAllByRole('radio').map((r) => r.textContent)).toContain('4–6 Waxed coat');
     // Nothing tapped: Next explains and stays.
     await user.click(dialog().getByRole('button', { name: 'Next' }));
     expect(rollStatus()).toBe('Roll d6 at the table, then tap what you rolled.');
     expect(line()).toContain('Roll 1 of 3');
-    await user.click(dialog().getByRole('radio', { name: /^4 to 6 Waxed coat/ }));
+    await user.click(dialog().getByRole('radio', { name: /^4–6 Waxed coat/ }));
     expect(rollStatus()).toBe('Waxed coat');
     await user.click(dialog().getByRole('button', { name: 'Next' }));
     // One step for both rolls of Tools, its Roll row saying so.
@@ -1389,7 +1389,7 @@ describe('Gear (cr-14)', () => {
     await user.click(dialog().getByRole('radio', { name: /^4 Reed spear/ }));
     expect(rollStatus()).toBe('Bog sling, Reed spear');
     // Both tapped: a third row says how to change one.
-    await user.click(dialog().getByRole('radio', { name: /^1 to 2 Eel knife/ }));
+    await user.click(dialog().getByRole('radio', { name: /^1–2 Eel knife/ }));
     expect(rollStatus()).toBe('Both tapped: tap one to take it off first.');
     // A taken row tapped again comes off.
     await user.click(sling());
@@ -1423,7 +1423,7 @@ describe('Gear (cr-14)', () => {
     const user = openApp();
     await toGear(user);
     await pick(user, "Dredger's kit");
-    await user.click(dialog().getByRole('radio', { name: /^4 to 6 Waxed coat/ }));
+    await user.click(dialog().getByRole('radio', { name: /^4–6 Waxed coat/ }));
     await user.click(dialog().getByRole('button', { name: 'Next' }));
     const sling = () => dialog().getByRole('radio', { name: /^3 Bog sling/ });
     const marks = () => (sling().textContent ?? '').split('✓').length - 1;
@@ -1454,7 +1454,7 @@ describe('Gear (cr-14)', () => {
     const user = openApp();
     await toGear(user);
     await pick(user, "Dredger's kit");
-    await user.click(dialog().getByRole('radio', { name: /^4 to 6 Waxed coat/ }));
+    await user.click(dialog().getByRole('radio', { name: /^4–6 Waxed coat/ }));
     await user.click(dialog().getByRole('button', { name: 'Next' }));
     await user.click(dialog().getByRole('button', { name: 'Close' }));
     expect((await screen.findAllByText("Dredger's kit put back")).length).toBeGreaterThan(0);
@@ -1464,7 +1464,7 @@ describe('Gear (cr-14)', () => {
     await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
     expect(line()).toBe('Roll 2 of 3');
     await user.click(dialog().getByRole('button', { name: 'Back' }));
-    expect(dialog().getByRole('radio', { name: /^4 to 6 Waxed coat/ }).getAttribute('aria-checked')).toBe('true');
+    expect(dialog().getByRole('radio', { name: /^4–6 Waxed coat/ }).getAttribute('aria-checked')).toBe('true');
     await user.click(dialog().getByRole('button', { name: 'Close' }));
     // Opened again, it starts from nothing tapped.
     await pick(user, "Dredger's kit");
@@ -1480,9 +1480,9 @@ describe('Gear (cr-14)', () => {
     const user = openApp();
     await toGear(user);
     await pick(user, "Dredger's kit");
-    await user.click(dialog().getByRole('radio', { name: /^1 to 3 nothing/ }));
+    await user.click(dialog().getByRole('radio', { name: /^1–3 nothing/ }));
     await user.click(dialog().getByRole('button', { name: 'Next' }));
-    await user.click(dialog().getByRole('radio', { name: /^1 to 2 Eel knife/ }));
+    await user.click(dialog().getByRole('radio', { name: /^1–2 Eel knife/ }));
     await user.click(dialog().getByRole('radio', { name: /^4 Reed spear/ }));
     await user.click(dialog().getByRole('button', { name: 'Next' }));
     await user.click(dialog().getByRole('button', { name: 'Done' }));

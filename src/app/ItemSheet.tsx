@@ -152,7 +152,7 @@ const BARE_BONUS = /^[+−-]\d+$/;
 const FACT_KEYS = new Set(['name', 'bonus', 'cursed', 'properties', 'abilities', 'fields', 'weapon', 'armour']);
 
 interface ItemSheetProps {
-  /** The item's category's singular name (k22-3, ⚑ 4): what an emptied "Appears as" reads as. */
+  /** The item's category's singular name (k22-3, ⚑ 4): what an emptied "Appearance" reads as. */
   categorySingular?: string;
   /** The setting's rules sets, lowest first: the item's fields read its qualities' words from them (FX2-8). */
   rulesSets?: readonly Record<string, unknown>[];

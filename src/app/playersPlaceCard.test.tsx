@@ -133,6 +133,12 @@ describe('Knowledge and rules in the card (rgs-2)', () => {
     expect(within(card).queryByRole('button', { name: /Knowledge|Rules|Someone fell in/ })).toBeNull();
   });
 
+  // Purpose (#2361): a rule's name is read once: its only lead-in goes when it says the name again.
+  it('says a rule’s name once', () => {
+    render(cardOf({ rules: [{ ...rule('Bell fog'), blocks: [{ kind: 'p', lead: 'Bell fog', text: 'Sounds carry.' }] }] }));
+    expect(theCard().querySelector('.headed-piece')!.textContent).toBe('Bell fogSounds carry.');
+  });
+
   // Purpose (sl-11): a section the book gives no heading is headed "Knowledge".
   it('heads a section with no heading "Knowledge"', () => {
     render(cardOf({ knowledge: readSharedKnowledge([shared('k', 'The jetty', '', 'Nobody crosses at slack water.')]) }));

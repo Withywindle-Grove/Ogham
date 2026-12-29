@@ -2,6 +2,7 @@
 // places and words only. What it checks, in plain words:
 //   * a rule's text in the pack's block shape reads as the book sets it out: paragraphs with lead-ins, a sub-heading, a
 //     list, a titled table, the source; a link mark shows its label; words the app doesn't know still show;
+//   * under a rule's name, its only lead-in is left out when it says the name again (#2361);
 //   * a place's rules come in the pack's order; one with no id or no name is left out; `gmOnly` is kept;
 //   * a rule's button is words or { icon, words } (pf-12e), read from the pack and from the players' read;
 //   * the chain runs from the spot up through the places it sits in, and a loop in a pack ends;
@@ -16,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { readRuleText } from '../library/ruleText.ts';
 import {
   blocksOfRead,
+  blocksUnderName,
   chainOf,
   checkChanceWords,
   checkSentenceOf,
@@ -86,6 +88,26 @@ describe("a rule's text (rt-1)", () => {
       { kind: 'p', lead: '', text: 'One.' },
       { kind: 'p', lead: '', text: 'Two.' },
     ]);
+  });
+});
+
+describe('a rule’s blocks under its name (#2361)', () => {
+  const lead = (words: string, text = 'Sounds carry.') => ({ kind: 'p' as const, lead: words, text });
+
+  // Purpose: the one lead-in that repeats the rule's name goes, whatever its case or end mark; its words stay.
+  it('drops the only lead when it says the name again', () => {
+    for (const words of ['Bell fog', 'Bell fog.', 'BELL FOG:']) expect(blocksUnderName('Bell fog', [lead(words)])).toEqual([lead('')]);
+  });
+
+  // Purpose: a lead that tells something else, or one of several, or one under a heading of its own, is the book's.
+  it('keeps any other lead', () => {
+    const others = [
+      [lead('In the fog')],
+      [lead('Bell fog'), lead('Dry bells')],
+      [{ kind: 'h' as const, text: 'When it comes' }, lead('Bell fog')],
+      [lead('')],
+    ];
+    for (const blocks of others) expect(blocksUnderName('Bell fog', blocks)).toEqual(blocks);
   });
 });
 

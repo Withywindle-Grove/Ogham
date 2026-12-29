@@ -11,8 +11,10 @@ import { urgencyOf } from '../modules/expedition/waitingModel.ts';
 import { useWaitingPopUps, useWaitingState } from './sceneWaiting.tsx';
 
 export interface GmSceneNow {
-  /** The Weather fact; null where the setting has none, or before a session has run. */
+  /** The Weather fact; null in a campaign with no weather rules, else `NO_WEATHER` where there is none to say. */
   weather: Fact | null;
+  /** An expedition's daytime: outside a Dungeon Light stands only while one is lit (#2357). */
+  byDay: boolean;
   /** The expedition's next step in its mode's words ("Next turn"); null with none for the Move on tile to take. */
   step: string | null;
   /** The keys of the encounter checks due, none while encounters are off where the party is. */
