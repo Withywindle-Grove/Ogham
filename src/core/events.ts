@@ -95,6 +95,8 @@ export interface LogNames {
   undoneExpeditionChanges?: Set<string>;
   /** Spells' names by their pack id (dec-8 piece A), when the reader's screen has them; a cast's line names the spell. */
   spells?: Map<string, string>;
+  /** The same spells' reversed names, for those whose pack writes one (#2386): a cast the reversed way is named by it. */
+  reversedSpells?: Map<string, string>;
   /** Sheet changes by id (plan m5b-sheet-revised B): whose, what and to what, for the answer's line. */
   sheetChanges?: Map<string, { actorId: string; label: string; to: number }>;
   /** Purses the reader may read, by id (December step 6b): whose (a character, or the stash when actorId is null). */
