@@ -3065,6 +3065,7 @@ export function SceneTime({
       campaignId={campaign.id}
       recent={gmPlace?.recentRows ?? recentRows}
       current={[...(gmPlace?.groupPlaces?.values() ?? [])].find((g) => g.placeId === page?.exploring?.placeId)?.place ?? null}
+      units={units}
       onEnd={(place, days) => void endAtPicked(place, days)}
       onClose={() => setAsking(null)}
     />

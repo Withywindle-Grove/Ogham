@@ -1,0 +1,24 @@
+/* The tree of places as a picker on one card (#2496): its open level. Tokens only. */
+
+.place-tree:focus {
+  outline: none;
+}
+
+/* The map key's rows on one tile, with no line under the last. */
+.place-tree__level {
+  padding: var(--space-1) var(--space-2);
+}
+
+.place-tree__level li:last-child > .place-row {
+  border-block-end-color: transparent;
+}
+
+/* No place of the level has a map number: no room is kept for one. */
+.place-tree__level--plain .place-row__number {
+  display: none;
+}
+
+.place-tree__more {
+  inline-size: 100%;
+  margin-block-start: var(--space-2);
+}

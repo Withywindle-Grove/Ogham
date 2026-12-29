@@ -1,17 +1,18 @@
 // @vitest-environment jsdom
-// End expedition's sheet (#2251; docs/specs/town.md, TWN6; page 87, 87-D1). On the stand-in database; invented names
-// and rules only.
-//   Away from a town, ⋯'s End expedition opens the sheet: Where (the built Place picker), Transit time in whole days,
-//   Cancel · End expedition. With no place it ends nothing and says why. Ending puts who went at the place and moves the
-//   clock by the days, in one line with one Undo (the toast's, the end card's and the log's leave the same state). In a
-//   town it ends there at once, with no sheet.
+// End expedition's pop-up (#2251, #2496; docs/specs/town.md, TWN6; the drawing `near-and-tree`). On the stand-in
+// database; invented names and rules only.
+//   Away from a town, ⋯'s End expedition opens the pop-up "Where does the party end up?": the places to pick, New place,
+//   Transit time in whole days, Cancel · End expedition. With no place it ends nothing and says why. Ending puts who went
+//   at the place and moves the clock by the days, in one line with one Undo (the toast's, the end card's and the log's
+//   leave the same state). In a town it ends there at once, with no pop-up. This campaign has no pack with places: the
+//   nearest place and the path have their own tests (`endExpeditionPlaces.test.tsx`).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { openDepart, startExpedition, timeOption } from '../testing/depart.ts';
-import { endAtSettlement, endSheet, openEndCard } from '../testing/endExpedition.ts';
+import { endAtSettlement, endButton, endSheet, openEndCard, typeEndPlace } from '../testing/endExpedition.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { typePlace } from '../testing/pickPlace.ts';
@@ -80,14 +81,16 @@ async function openEnd(user: User) {
 
 const endEvents = (type: string) => world.tables.events.filter((e) => e.type === type && e.target_table === 'expeditions');
 
-describe("End expedition's sheet (87-D1)", () => {
-  // Purpose: the sheet holds Where with no place, Transit time at "No time", and Cancel · End expedition in one row, End
-  // expedition in the main colour, each with an icon; the frame's Asynchronous switch is left out (MT4).
-  it('draws Where, Transit time, and Cancel · End expedition, with no Asynchronous', async () => {
+describe("End expedition's pop-up", () => {
+  // Purpose: with no place to pick from, the pop-up holds New place's field, Transit time at "No time", and Cancel · End
+  // expedition in one row, End expedition in the main colour, each with an icon. The older second pop-up "Where?" is gone,
+  // and there is no Asynchronous switch (MT4).
+  it('draws New place, Transit time, and Cancel · End expedition, with no second pop-up and no Asynchronous', async () => {
     const { gm } = table();
     const user = await setOut(gm, 'The Old Mill');
     const sheet = await openEnd(user);
-    expect(sheet.getByRole('button', { name: 'Where: Pick a place' })).toBeTruthy();
+    expect(await sheet.findByRole('textbox', { name: 'New place' })).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: /^Where: / })).toBeNull();
     expect(sheet.getByRole('group', { name: 'Transit time' }).textContent).toContain('No time');
     expect(sheet.queryByRole('switch')).toBeNull();
     const cancel = sheet.getByRole('button', { name: 'Cancel' });
@@ -112,12 +115,13 @@ describe("End expedition's sheet (87-D1)", () => {
     await user.click(end);
     await waitFor(() => expect(screen.queryByText(PICK_WHERE_FIRST.title)).toBeNull());
     await user.click((await endSheet()).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'End expedition' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Where does the party end up?' })).toBeNull());
     expect(trip().ended_at).toBeNull();
     expect(endEvents('expedition.endAt')).toHaveLength(0);
   });
 
-  // Purpose: Other… makes a settlement of the typed name; the days move the clock; the party stands there; one command.
+  // Purpose: New place makes a settlement of the typed name, and the main button names it; the days move the clock; the
+  // party stands there; one command.
   it('ends at a typed settlement, two days later, in one line', async () => {
     const { gm, clock, trip, placeNow } = table();
     const user = await setOut(gm, 'The Old Mill');
@@ -126,8 +130,8 @@ describe("End expedition's sheet (87-D1)", () => {
     await user.click(sheet.getByRole('button', { name: 'More Transit time' }));
     await user.click(sheet.getByRole('button', { name: 'More Transit time' }));
     expect(sheet.getByRole('group', { name: 'Transit time' }).textContent).toContain('2 days');
-    await typePlace(user, 'Fenwick', 'Where: Pick a place', sheet);
-    expect((await endSheet()).getByRole('button', { name: 'Where: Fenwick' })).toBeTruthy();
+    await typeEndPlace(user, 'Fenwick');
+    expect(endButton(sheet).textContent).toBe('End at Fenwick');
     await endAtSettlement(user);
     expect(await openEndCard(user)).toBeTruthy();
     expect(clock()).toBe(before + 2 * DAY);
@@ -138,8 +142,8 @@ describe("End expedition's sheet (87-D1)", () => {
     expect(endEvents('expedition.end')).toHaveLength(0);
   });
 
-  // Purpose: in a town End expedition ends at once, there, with the old command: no sheet, no time passes.
-  it('in a town ends at once, with no sheet', async () => {
+  // Purpose: in a town End expedition ends at once, there, with the old command: no pop-up, no time passes.
+  it('in a town ends at once, with no pop-up', async () => {
     const { gm, clock, trip, placeNow } = table();
     const user = await setOut(gm, 'The Old Mill');
     await user.click((await openEnd(user)).getByRole('button', { name: 'Cancel' }));
@@ -149,7 +153,7 @@ describe("End expedition's sheet (87-D1)", () => {
     const before = clock();
     await timeOption(user, 'End expedition');
     await waitFor(() => expect(trip().ended_at).toBe(before));
-    expect(screen.queryByRole('dialog', { name: 'End expedition' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Where does the party end up?' })).toBeNull();
     expect(placeNow()).toBe('The Old Mill');
     expect(endEvents('expedition.end')).toHaveLength(1);
     expect(endEvents('expedition.endAt')).toHaveLength(0);

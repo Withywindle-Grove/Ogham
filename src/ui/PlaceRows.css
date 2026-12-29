@@ -93,3 +93,19 @@ button.place-row:active {
   font-size: var(--text-14);
   font-weight: var(--weight-bold);
 }
+
+/* The picked row (End expedition, #2496): the Selected look of a row, with a tick. */
+.place-row--picked {
+  border-block-end-color: transparent;
+  border-radius: var(--radius);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+.place-row--picked > .place-row__name {
+  font-weight: var(--weight-bold);
+}
+
+.place-row--picked > .icon {
+  color: var(--ink);
+}

@@ -5,6 +5,7 @@
 // stay in the library: the picker holds only these few fields per place, so 900 places fit on a phone.
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
 import type { AreaMode } from './areas.ts';
+import type { HexGrid } from './hexGrid.ts';
 import type { WayOfExploring } from './wayOfExploring.ts';
 import { resolveReplaced } from '../library/stack.ts';
 
@@ -25,6 +26,10 @@ export interface PackPlace {
   hex: string | null;
   /** The pack marks it a settlement (07, G-157). */
   settlement: boolean;
+  /** A settlement's size as its pack writes it ("Small town"); absent where it gives none. */
+  size?: string;
+  /** A Region's hex grid (07 `hexGrid`); absent where it has none the app can read. */
+  grid?: HexGrid;
   /** The terrain id the location names (pre-fills Move…), or null. */
   terrain: string | null;
   /** The ids the entry had before (07 entry `replaces`), so a place made under an old id still finds it; absent if none. */
@@ -270,6 +275,15 @@ export function ancestorsOf(places: readonly PackPlace[], place: PackPlace): Pac
   }
   return out;
 }
+
+/** The way back up from a place: the places it is in, outermost first. */
+export const pathTo = (places: readonly PackPlace[], place: PackPlace): PackPlace[] => ancestorsOf(places, place).reverse();
+
+/**
+ * Whether the party can be at a place that holds others, in the tree of places (#2496): a settlement or a hex always;
+ * else not a Region, whether it holds Locations or hexes, and not an Area that `holdersOfLocations` names.
+ */
+export const canBeAt = (place: PackPlace, holders: ReadonlySet<PackPlace>): boolean => place.settlement || !!place.hex || (place.type !== 'region' && !holders.has(place));
 
 /** The packs that list places, each with its count, in the packs' order. */
 export function packsWithPlaces(places: readonly PackPlace[]): { packId: string; name: string; kind: string; count: number }[] {

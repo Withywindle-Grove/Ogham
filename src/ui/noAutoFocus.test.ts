@@ -141,6 +141,13 @@ const FOCUS_CALLS: Record<string, number> = {
   // Memorise and Pray (#2138): the row's plus, as the minus that took the last copy out goes; a button, only after the
   // tap, never on open and never the search.
   '/src/app/SpellLevelsSheet.tsx': 1,
+  // The tree of places (#2496): the level that a tapped name or row opened (a section, tabindex -1), as what was tapped
+  // has gone; never on open.
+  '/src/app/PlaceTree.tsx': 1,
+  // The one field here: End expedition's New place (#2496), only as the GM's own tap turns that button into the field
+  // (06, "a field takes focus on a tap"); never on open, also where the pop-up opens with the field
+  // (`endExpeditionPlaces.test.tsx` checks both).
+  '/src/app/EndExpedition.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

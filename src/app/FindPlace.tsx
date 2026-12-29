@@ -10,11 +10,17 @@ import { Icon, StepIcon } from '../ui/icons.tsx';
 import { PlaceRow, PlaceRows } from '../ui/PlaceRows.tsx';
 import './FindPlace.css';
 
-/** A place's name with no map number (97-G1's trail); the number itself for a place named by it alone. */
-const bareName = (p: PackPlace) => nameWithoutKey(p.key ?? '', p.name) || p.name;
+/** What the trail reads of a place. */
+type Named = Pick<PackPlace, 'entryId' | 'name' | 'key'>;
 
-/** The places up from the one shown, outermost first, each a link; the place itself is the heading under them. */
-export function PlaceTrail({ up, onOpen }: { up: readonly PackPlace[]; onOpen: (place: PackPlace) => void }) {
+/** A place's name with no map number (97-G1's trail); the number itself for a place named by it alone. */
+export const bareName = (p: Named) => nameWithoutKey(p.key ?? '', p.name) || p.name;
+
+/**
+ * The places up from the one shown, outermost first, each a link; the place itself is the heading under them. `inPlace`:
+ * a name opens its places on the same card (End expedition), not in a sheet.
+ */
+export function PlaceTrail<P extends Named>({ up, inPlace = false, onOpen }: { up: readonly P[]; inPlace?: boolean; onOpen: (place: P) => void }) {
   if (up.length === 0) return null;
   return (
     <nav className="place-trail" aria-label="Where it sits">
@@ -22,7 +28,7 @@ export function PlaceTrail({ up, onOpen }: { up: readonly PackPlace[]; onOpen: (
         {up.map((p, at) => (
           <li key={p.entryId}>
             {at > 0 && <Icon name="chevron" size={16} />}
-            <button type="button" className="place-trail__link" aria-haspopup="dialog" onClick={() => onOpen(p)}>
+            <button type="button" className="place-trail__link" aria-haspopup={inPlace ? undefined : 'dialog'} onClick={() => onOpen(p)}>
               {bareName(p)}
             </button>
           </li>
