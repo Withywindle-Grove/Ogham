@@ -1885,11 +1885,12 @@ export function SourceLine({ children }: { children: ReactNode }) {
 }
 
 /**
- * A row of things for sale (cs-21, picture creation/final 21-F5; built once for the creation shop, the town's market to
- * reuse it, po-2): the name as the tap to the thing's entry, in the link style (no ⓘ); under it what it is and its
- * weight, the price at the right of that line; the two-coins **Buy** at the row's end, buying at once; where the
- * character can't use it, the warning sign and why ("A Reed Witch can't use it." and the pack's reason), still bought.
- * Nothing only a town would need (stock, a seller): the town names its own variant.
+ * A row of things for sale (cs-21, crs-5; page 106, frame 106-4b; built once for the creation shop and the town's
+ * market, po-2, twn-44): the name as the tap to the thing's entry, in the link style (no ⓘ); under it what it is and its
+ * weight; at the row's end the two coins and the price, which buys one at once ("Buy" alone where it has no price);
+ * where the character can't use it, the warning sign and why ("A Reed Witch can't use it." and the pack's reason), still
+ * bought. The rows stand in a `StockRows`, which gives their buttons one width. Nothing only a town would need (stock, a
+ * seller): the town names its own variant.
  */
 export function StockRow({ name, line, price, warn, onOpen, onBuy }: { name: string; line: string; price: string; warn?: string; onOpen: () => void; onBuy: () => void }) {
   return (
@@ -1898,15 +1899,17 @@ export function StockRow({ name, line, price, warn, onOpen, onBuy }: { name: str
         <button type="button" className="stock-row__name" onClick={onOpen}>
           {name}
         </button>
-        <span className="stock-row__line">
-          {price && <span className="stock-row__price">{price}</span>}
-          {line}
-        </span>
+        {line && <span className="stock-row__line">{line}</span>}
         {warn && <WarningLine>{warn}</WarningLine>}
       </span>
-      <StackedButton icon="two-coins" label="Buy" aria-label={`Buy ${name}${price ? `, ${price}` : ''}`} className="stock-row__buy" onClick={onBuy} />
+      <StackedButton icon="two-coins" label={price || 'Buy'} aria-label={`Buy ${name}${price ? `, ${price}` : ''}`} className="stock-row__buy" onClick={onBuy} />
     </li>
   );
+}
+
+/** The list the stock rows stand in: every price button as wide as the widest, a thin line between two rows. */
+export function StockRows({ children }: { children: ReactNode }) {
+  return <ul className="stock-rows">{children}</ul>;
 }
 
 /** The set's generic mark (the scales; pf-12e, sb-2): a button whose word has no ruled icon yet carries it beside its word. */

@@ -353,13 +353,10 @@
   overflow-wrap: anywhere;
 }
 
-/* A kit's price at the right of its blurb's first line (cs-22, picture creation/final 21-F1), in the ink and bold; the
-   blurb's words wrap round it. */
+/* A kit's price in its Pick button (106-4a): the two coins at the left of the price, on one line. */
 .pick-row__price {
-  float: inline-end;
-  margin-inline-start: var(--space-2);
-  color: var(--ink);
-  font-size: var(--text-16);
-  font-weight: 700;
-  font-variant-numeric: lining-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
 }

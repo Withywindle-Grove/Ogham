@@ -1,20 +1,49 @@
 /* Details: its rows, and age, height and weight. Loaded by creation.css, in its order. Tokens only. */
-/* The Details step's rows (cs-1, DetailRow; mockup creation/11): label · what was tapped · Change, one roomy row each. */
+/* Three tiles in a row where each has 280 px, else two, one on a phone (106-4a, 106-4c). */
+.detail-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(280px, calc((100% - 2 * var(--space-3)) / 3))), 1fr));
+  gap: var(--space-3);
+}
+
+.detail-tiles:empty {
+  display: none;
+}
+
+/* The roll line over the tiles it is for. */
+.roll-row + .detail-tiles {
+  margin-block-start: var(--space-2);
+}
+
+/* The ⓘ beside Body: 8 px after the word, in ink as creation's other ⓘ, its 44 px not pushing the lines apart. */
+.pick-group__head > .info-button {
+  margin-block: calc(-1 * var(--space-2));
+  margin-inline-start: calc(-1 * var(--space-3));
+  color: var(--ink);
+}
+
+/* The rows (cs-1, DetailRow; mockup creation/11): what it is, what was tapped, and Change, a raised tile each. The tile
+   is the button; its action has the shared button's look. */
 .detail-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
   inline-size: 100%;
-  min-block-size: calc(var(--tap) + var(--space-2));
-  padding: var(--space-1) 0;
-  border: 0;
-  border-block-start: var(--line-hair) solid var(--rule);
-  background: none;
+  min-inline-size: 0;
+  padding: var(--space-3);
   color: var(--ink);
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+.detail-row + .detail-row {
+  margin-block-start: var(--space-3);
+}
+
+.detail-tiles > .detail-row {
+  margin: 0;
 }
 
 .detail-row__label {
@@ -57,48 +86,21 @@
 
 .detail-row__action {
   flex: none;
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-2);
-  min-block-size: var(--tap);
-  padding: 0 var(--space-3);
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  font-family: var(--font-heading);
-  font-weight: 600;
 }
 
-/* Age, height and weight on the Details step: each label, its dice under it, a short box. */
-.details-physical {
-  display: grid;
-  gap: 0 var(--space-4);
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  margin-block-start: var(--space-4);
-}
-
-/* With the kindred's usual (Design, 2026-11-06): one row each, the label and the pack's words on the left, the typed
-   stepper and its unit on the right; on a narrow phone the stepper wraps under the words. */
-.details-physical--rows {
-  grid-template-columns: 1fr;
-}
-
+/* Age, height and weight (106-4c): the small name, its dice, then the stepper with its unit; or its box to type in. */
 .physical-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  padding-block: var(--space-2);
-  border-block-end: var(--line-hair) solid var(--rule);
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
 }
 
-.physical-row__text {
-  display: flex;
-  flex: 1 1 10rem;
-  flex-direction: column;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
+.physical-row > .field {
+  margin: 0;
 }
 
 .physical-row__caption {
@@ -114,7 +116,6 @@
 }
 
 .physical-row__unit {
-  min-inline-size: 3em;
   color: var(--muted);
 }
 

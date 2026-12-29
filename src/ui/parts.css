@@ -2223,12 +2223,30 @@ details[open] > summary > .disclosure::before {
 
 /* A row of things for sale (cs-21, picture creation/final 21-F5): the name in the link style, what it is and its weight
    with the price at the right of that line, and the two-coins Buy at the row's end; the rows ruled between. */
+.stock-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .stock-row {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: var(--space-2);
+  align-items: start;
   padding-block: var(--space-2);
-  border-bottom: var(--line-hair) solid var(--rule);
+}
+
+.stock-row:not(:last-child) {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+/* Three taps and a little (148 px), or as wide as the longest price of the list. */
+.stock-row > .stock-row__buy {
+  min-inline-size: calc(3 * var(--tap) + var(--space-4));
 }
 
 .stock-row__text {
@@ -2260,20 +2278,11 @@ details[open] > summary > .disclosure::before {
   font-size: var(--text-14);
 }
 
-.stock-row__price {
-  float: inline-end;
-  margin-inline-start: var(--space-2);
-  color: var(--ink);
-  font-size: var(--text-16);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 /* The stacked button (stk-2; the shape of the shop's Buy, `StackedButton`): an icon from the set at the left of its
    word, 8 px between (Francis, sitting C of the look of the app, 11 Dec 2026, #1130: "move button icons to the left of
    the text"; the button group's shape, la-4, frame 79-4 G2), at least a 44 px tap high and two taps (88 px) wide, the
    word in 14 px, centred and always on one line: there is no widest, so a longer word widens the button. On a
-   secondary or a primary button; the shop's Buy is one (`.stock-row__buy` adds nothing). */
+   secondary or a primary button; the shop's price is one (`.stock-row__buy` only sets its least width). */
 .stacked-button {
   display: inline-flex;
   flex: none;

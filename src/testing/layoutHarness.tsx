@@ -2165,6 +2165,40 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     world.tables.library_entries.push({ id: 'entry-full-table-fen-lodges', pack_id: 'pack-fen-full', kind: 'table', pack_entry_id: 'fen-lodges', name: 'Lodges', data: { id: 'fen-lodges', name: 'Lodges', die: 'd3', gmOnly: false, description: 'The lodge a character is sworn to.', rows } });
     world.tables.field_definitions.push({ id: 'field-full-lodge', campaign_id: census, applies_to: 'pc', key: oath.key, label: oath.label, type: oath.type, choices: [], field_group: oath.group, sort_order: 80, show_on_card: false, hidden: false, fill: null, required: false, from_list: null, created_at: '2026-11-24T12:00:00Z' });
   }
+  // With &gear2400=<states, by commas> (#2400): the states of the Gear step that page 106 names but does not draw.
+  //   given: the market is off, so two things are Yours already and there is no shop; nocoin: no starting coin to roll;
+  //   noload: the load isn't tracked; approval: no kit is the Reed Witch's own; kits: two more of hers, one free, one with
+  //   a long name; coins: copper too, and a thing at a price of three coins; money: the causeway mason brings 15 gold.
+  const states = (new URLSearchParams(window.location.search).get('gear2400') ?? '').split(',');
+  const entryOf = (kind: string, id: string) => world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === kind && e.pack_entry_id === id)!;
+  const fullRules = world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === 'rulesSet')!;
+  const more = (entry: Record<string, unknown>, data: Record<string, unknown>) => Object.assign(entry, { data: { ...(entry.data as Record<string, unknown>), ...data } });
+  if (states.includes('given') && fullPack) fullPack.option_choices = { ...(fullPack.option_choices as Record<string, string>), 'fen-market': 'off' };
+  if (states.includes('nocoin')) more(fullRules, { startingMoney: undefined });
+  if (states.includes('noload')) Object.assign(world.tables.campaigns.find((c) => c.id === census)!, { settings: { encumbrance: { mode: 'none' }, hpRequired: true } });
+  if (states.includes('approval')) more(entryOf('startingKit', 'witch-kit'), { classIds: ['lantern-warden'] });
+  if (states.includes('kits'))
+    for (const kit of [
+      { id: 'gift-kit', name: "Gleaner's bundle", blurb: 'What the bog left at the door.', items: [{ itemId: 'rope-reed', qty: 1 }] },
+      { id: 'night-ferry-kit', name: 'Kit of the Night Ferry across the Drowned Causeway', blurb: 'The long way round, for a party that travels by night.', costGp: 999, items: [{ itemId: 'storm-lantern', qty: 1 }] },
+    ])
+      world.tables.library_entries.push({ id: `entry-full-startingKit-${kit.id}`, pack_id: 'pack-fen-full', kind: 'startingKit', pack_entry_id: kit.id, name: kit.name, data: { ...kit, classIds: ['reed-witch'] } });
+  if (states.includes('coins')) {
+    more(fullRules, { currency: [{ key: 'gp', label: 'Gold', valueInBase: 100 }, { key: 'sp', label: 'Silver', valueInBase: 10 }, { key: 'cp', label: 'Copper', valueInBase: 1 }] });
+    more(entryOf('item', 'storm-lantern'), { value: { gp: 12, sp: 5, cp: 3 } });
+  }
+  //   gifts: the stone kin and the Drowned Lamp each give a thing, the kin's age is dice in words only, and a stack of
+  //   coats asks which armour they are.
+  if (states.includes('gifts')) {
+    const kin = entryOf('race', 'stone-kin');
+    more(kin, { startingItems: ['rope-reed'], usual: { ...((kin.data as { usual: Record<string, unknown> }).usual), age: undefined } });
+    more(entryOf('patron', 'the-drowned-lamp'), { holyGarb: [{ atSpellLevel: 0, text: 'A lantern, lit under water.', itemIds: ['storm-lantern', 'drowned-veil'] }] });
+    more(entryOf('item', 'waxed-coat'), { stack: 5, armour: { baseArmour: { choose: ['waxed-coat', 'bog-iron-coat'] } } });
+  }
+  if (states.includes('money')) {
+    const list = entryOf('traitList', 'fen-backgrounds-stone-kin');
+    more(list, { entries: (list.data as { entries: Record<string, unknown>[] }).entries.map((e) => (e.id === 'causeway-mason' ? { ...e, money: 15 } : e)) });
+  }
   // With &ownFields=1 (#2399): the campaign asks more of its own on Who they are, one of each kind, two under "Body".
   if (new URLSearchParams(window.location.search).get('ownFields') === '1')
     for (const [at, [key, label, type, group, choices]] of (

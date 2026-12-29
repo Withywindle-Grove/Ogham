@@ -156,6 +156,67 @@ export function useCreationLeave(): (() => void) | null {
   return useContext(LeaveContext);
 }
 
+/**
+ * Creation's app bar (final drafts A1; 106-1): ← Back at the left, the title centred, ⋯ at the right holding the app's
+ * menu, then Leave or Save and leave. The steps' own, and the shop's of the Gear step (106-4b). With no host to leave
+ * (`CreationLeave`), no ⋯.
+ */
+export function CreationBar({ title, titleId, onBack, backTo, onLeave }: { title: string; titleId?: string; onBack: () => void; /** Where Back goes, said to a screen reader: "the list" is "Back to the list". */ backTo?: string; onLeave?: (() => void) | undefined }) {
+  const hostLeave = useContext(LeaveContext);
+  const leave = hostLeave ? (onLeave ?? hostLeave) : null;
+  const leaveWord = useContext(LeaveWordContext).word;
+  const shell = useContext(MenuContext);
+  const [menuOpen, setMenuOpen] = useState(false);
+  /**
+   * A tap inside creation's ⋯ sheet (final draft 9): a setting that stays on screen (theme, text size: pressed
+   * buttons) leaves it open; any other item leaves creation, so the picks are kept first through Save and leave's own
+   * path (the step's leave), then the item goes where it goes.
+   */
+  const onMenuTap = (event: MouseEvent<HTMLDivElement>) => {
+    const tapped = (event.target as HTMLElement).closest('button');
+    if (!tapped || tapped.hasAttribute('aria-pressed') || tapped.hasAttribute('data-close') || tapped.closest('.creation-menu__leave')) return;
+    if (leave) shell.leaveElsewhere(leave);
+    setMenuOpen(false);
+  };
+  return (
+    <>
+      <header className="creation-step__bar creation-step__bar--app">
+        <BackButton to={backTo} onBack={onBack} />
+        <h1 id={titleId} className="creation-step__title creation-step__title--centred">
+          {title}
+        </h1>
+        {/* ⋯ opens a Sheet (final draft 9, pattern 13): the app's menu, a divider, then Leave or Save and leave. */}
+        {leave && (
+          <button type="button" className="creation-step__icon" aria-label="More" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
+            <span aria-hidden="true" className="creation-step__more">
+              ⋯
+            </span>
+          </button>
+        )}
+      </header>
+      {menuOpen && leave && (
+        <Dialog label="More" onClose={() => setMenuOpen(false)}>
+          <div className="creation-menu" onClickCapture={onMenuTap}>
+            {shell.items}
+            <div className="more-menu__section more-menu__section--items creation-menu__leave">
+              <MenuItem
+                icon="sign-out"
+                sub={leaveWord === 'Save and leave' ? 'Your picks are kept on this device' : undefined}
+                onClick={() => {
+                  setMenuOpen(false);
+                  leave();
+                }}
+              >
+                {leaveWord}
+              </MenuItem>
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 /** The shell. The foot's Next is always tappable; `onNext` runs the step's check and says what's wrong. */
 export function CreationStep({
   title,
@@ -258,19 +319,6 @@ export function CreationStep({
   const hostLeave = useContext(LeaveContext);
   const leave = hostLeave ? (onLeave ?? hostLeave) : null;
   const leaveWord = useContext(LeaveWordContext).word;
-  const shell = useContext(MenuContext);
-  const [menuOpen, setMenuOpen] = useState(false);
-  /**
-   * A tap inside creation's ⋯ sheet (final draft 9): a setting that stays on screen (theme, text size: pressed
-   * buttons) leaves it open; any other item leaves creation, so the picks are kept first through Save and leave's own
-   * path (the step's leave), then the item goes where it goes.
-   */
-  const onMenuTap = (event: MouseEvent<HTMLDivElement>) => {
-    const tapped = (event.target as HTMLElement).closest('button');
-    if (!tapped || tapped.hasAttribute('aria-pressed') || tapped.hasAttribute('data-close') || tapped.closest('.creation-menu__leave')) return;
-    if (leave) shell.leaveElsewhere(leave);
-    setMenuOpen(false);
-  };
   // "Back to review" on a step opened from the review (P22); else "Back", read as "Back to the step before".
   const backWord = useContext(BackWordContext).word;
   // The foot's Back: on every step after the first; in creation also on a step with no counter (opened on its own from
@@ -313,41 +361,7 @@ export function CreationStep({
     // data-creation marks character creation on screen (after-test A12): the app holds a new version until it's closed.
     <section className={`creation-step${panel ? ' creation-step--split' : wide ? ' creation-step--wide' : ''}${skipped ? ' creation-step--skipped' : ''}`} aria-labelledby={`${id}-title`} data-creation={leave ? 'open' : undefined}>
       {leave ? (
-        // Creation's app bar (final drafts A1): ← Back at the left (on the first step it leaves, as the foot's Leave
-        // does), the title centred, ⋯ at the right holding Leave; the counter under the bar. No ‹ or ›.
-        <>
-          <header className="creation-step__bar creation-step__bar--app">
-            <BackButton onBack={footBack || footQuiet ? onBack : leave} />
-            <h1 id={`${id}-title`} className="creation-step__title creation-step__title--centred">
-              {title}
-            </h1>
-            {/* ⋯ opens a Sheet (final draft 9, pattern 13): the app's menu, a divider, then Leave or Save and leave. */}
-            <button type="button" className="creation-step__icon" aria-label="More" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-              <span aria-hidden="true" className="creation-step__more">
-                ⋯
-              </span>
-            </button>
-          </header>
-          {menuOpen && (
-            <Dialog label="More" onClose={() => setMenuOpen(false)}>
-              <div className="creation-menu" onClickCapture={onMenuTap}>
-                {shell.items}
-                <div className="more-menu__section more-menu__section--items creation-menu__leave">
-                  <MenuItem
-                    icon="sign-out"
-                    sub={leaveWord === 'Save and leave' ? 'Your picks are kept on this device' : undefined}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      leave();
-                    }}
-                  >
-                    {leaveWord}
-                  </MenuItem>
-                </div>
-              </div>
-            </Dialog>
-          )}
-        </>
+        <CreationBar title={title} titleId={`${id}-title`} onBack={footBack || footQuiet ? onBack : leave} onLeave={onLeave} />
       ) : (
         <header className="creation-step__bar">
           <button type="button" className="button-quiet creation-step__back" aria-label="Back" onClick={onBack}>
@@ -551,17 +565,20 @@ export function AverageStepper({
   unsaid?: boolean;
 }) {
   const quiet = unsaid && !touched;
+  const line = touched ? caption : untouchedLine;
   return (
     <span className="average-stepper">
-      <TypedStepper id={id} label={label} value={text} onChange={onChange} onStep={onStep} describedBy={quiet ? `${id}-average ${id}-line` : `${id}-line`} wide={wide} average={!touched && !unsaid} />
+      <TypedStepper id={id} label={label} value={text} onChange={onChange} onStep={onStep} describedBy={[quiet && `${id}-average`, line && `${id}-line`].filter(Boolean).join(' ') || undefined} wide={wide} average={!touched && !unsaid} />
       {quiet && (
         <span className="visually-hidden" id={`${id}-average`}>
           Starts at the average.
         </span>
       )}
-      <span id={`${id}-line`} className="average-stepper__line">
-        {touched ? caption : untouchedLine}
-      </span>
+      {line && (
+        <span id={`${id}-line`} className="average-stepper__line">
+          {line}
+        </span>
+      )}
     </span>
   );
 }
@@ -612,9 +629,12 @@ export function PickButton({
   pickedSpoken,
   onPick,
   again = false,
+  price,
 }: {
   name: string;
   picked: boolean;
+  /** What the pick costs (a kit; Francis, 2026-12-28): two coins and the price in place of "Pick", said after the name. */
+  price?: string | undefined;
   pickedLabel?: string;
   /** Said after the name once picked, for a mark a screen reader can't read ("picked twice" for ✓✓). */
   pickedSpoken?: string;
@@ -624,8 +644,17 @@ export function PickButton({
   return (
     // Never the accent (R3-9, 2026-11-08: plain Pick on every row, Next the screen's one accent). A row that can be
     // picked again (R3-8) says so to a screen reader once picked: "Pick another <name>".
-    <button type="button" className="button-secondary pick-row__pick" role="checkbox" aria-checked={picked} aria-label={`Pick ${again && picked ? 'another ' : ''}${name}${picked && pickedSpoken ? `, ${pickedSpoken}` : ''}`} onClick={onPick}>
-      {picked ? (pickedLabel ?? 'Picked ✓') : 'Pick'}
+    <button type="button" className="button-secondary pick-row__pick" role="checkbox" aria-checked={picked} aria-label={`Pick ${again && picked ? 'another ' : ''}${name}${price ? `, ${price}` : ''}${picked && pickedSpoken ? `, ${pickedSpoken}` : ''}`} onClick={onPick}>
+      {picked ? (
+        (pickedLabel ?? 'Picked ✓')
+      ) : price ? (
+        <span className="pick-row__price">
+          <Icon name="two-coins" size={24} />
+          {price}
+        </span>
+      ) : (
+        'Pick'
+      )}
     </button>
   );
 }
@@ -660,7 +689,7 @@ export function PickRow({
    * bold, in ink, not muted (something to act on). Left out: no line.
    */
   note?: string;
-  /** A kit's price, at the right of the blurb's first line (cs-22, picture creation/final 21-F1): "20 silver", "Free". */
+  /** A kit's price, in its Pick button until it is picked (106-4a; `PickButton`): "20 silver"; left out when it is free. */
   price?: string;
   /**
    * The **count** variant (R3-8, a pick-up-to-N table): how many times the row is picked. Past one the button reads
@@ -708,12 +737,7 @@ export function PickRow({
   const linesId = useId();
   const lines = (
     <>
-      {(blurb || price) && (
-        <span className="pick-row__blurb">
-          {price && <span className="pick-row__price">{price}</span>}
-          {blurb && plainLinks(blurb)}
-        </span>
-      )}
+      {blurb && <span className="pick-row__blurb">{plainLinks(blurb)}</span>}
       {fit && fit.length > 0 && <FitLine parts={fit} />}
       {note && (
         <span className="pick-row__note">
@@ -725,7 +749,7 @@ export function PickRow({
       {from && <span className="pick-row__from">From {from}</span>}
     </>
   );
-  const hasLines = !!(blurb || price || (fit && fit.length > 0) || note || source || from);
+  const hasLines = !!(blurb || (fit && fit.length > 0) || note || source || from);
   // An entry with nothing more to read (cef-9): no ⓘ and nothing to open; the name and lines are text.
   const nothingMore = !!onOpen && !!entry && !closed && !entryHasMore(entry);
   const open = onOpen ?? onPick;
@@ -768,7 +792,7 @@ export function PickRow({
                 <Icon name="minus" size={20} />
               </button>
             )}
-            <PickButton name={fullName} picked={picked} pickedLabel={times > 1 ? `Picked ×${times}` : pickedLabel} pickedSpoken={pickedSpoken} onPick={onPick} again={!!onPutBack} />
+            <PickButton name={fullName} picked={picked} pickedLabel={times > 1 ? `Picked ×${times}` : pickedLabel} pickedSpoken={pickedSpoken} onPick={onPick} again={!!onPutBack} price={price} />
           </span>
         )
       )}
@@ -2421,6 +2445,7 @@ export function TableSheet({
           {/* Plain until a row is marked, and always a tap: with none marked it says so (cts-5 b). Take it on a
               pick-up-to-1 table (⚑ 5, Francis 20 Nov: "Take it"). */}
           <button type="button" className={pick.marked ? 'button-primary' : 'button-secondary'} onClick={pick.onTake}>
+            <Icon name="check-mark" size={20} />
             {pick.one ? 'Take it' : 'Take these'}
           </button>
         </div>
@@ -2655,8 +2680,17 @@ function rollAction(roll: string | undefined): ReactNode {
   );
 }
 
+/** Detail rows, and other tiles as short, three in a row on a tablet, one on a phone (106-4a, 106-4c). */
+export function DetailTiles({ label, children }: { label?: string; children: ReactNode }) {
+  return (
+    <div className="detail-tiles" {...(label ? { role: 'group', 'aria-label': label } : {})}>
+      {children}
+    </div>
+  );
+}
+
 /**
- * A row on the Details step (cs-1; mockup creation/11): the table's short name, then what was tapped with Change, or
+ * A row on the Details step, a raised tile (cs-1; mockup creation/11; 106-4c): the table's short name, then what was tapped with Change, or
  * "Roll d12" while it's blank. The whole row opens the table (44 px and more); the words say which state it's in.
  * Its **open** variant (`action`, cw-11: a name table on Who they are) has no value: the table's name, its line, and
  * the action's word ("Open").
@@ -2692,7 +2726,7 @@ export function DetailRow({
   const named = note ? `${label} (${note})` : label;
   if (action) {
     return (
-      <button type="button" className="detail-row detail-row--open" onClick={onOpen} aria-label={`${action} ${named}`}>
+      <button type="button" className="detail-row detail-row--open tile-surface" onClick={onOpen} aria-label={`${action} ${named}`}>
         <span className="detail-row__label">
           {label}
           {note &&
@@ -2704,24 +2738,24 @@ export function DetailRow({
               </span>
             ))}
         </span>
-        <span className="detail-row__action">{action}</span>
+        <span className="button-secondary button-secondary--small detail-row__action">{action}</span>
       </button>
     );
   }
   if (picked && value) {
     return (
-      <button type="button" className="detail-row" onClick={onOpen} aria-label={`${named}: ${value}. Change`}>
+      <button type="button" className="detail-row tile-surface" onClick={onOpen} aria-label={`${named}: ${value}. Change`}>
         <span className="detail-row__label detail-row__label--picked">
           {value}
           <span className="detail-row__note">{note ? `${label}, ${note}` : label}</span>
         </span>
-        <span className="detail-row__action">Change</span>
+        <span className="button-secondary button-secondary--small detail-row__action">Change</span>
       </button>
     );
   }
   return (
     // Every row alike, the first ("Face") too (after-test A8): the label, the value or a dash under it, the button at the right.
-    <button type="button" className="detail-row" onClick={onOpen} aria-label={value ? `${named}: ${value}. Change` : `${named}: ${roll ?? ''}`}>
+    <button type="button" className="detail-row tile-surface" onClick={onOpen} aria-label={value ? `${named}: ${value}. Change` : `${named}: ${roll ?? ''}`}>
       <span className="detail-row__text">
         <span className="detail-row__label">
           {label}
@@ -2734,7 +2768,7 @@ export function DetailRow({
         <span className={value ? 'detail-row__value' : 'detail-row__value detail-row__value--blank'}>{value || '—'}</span>
       </span>
       {/* The roll's die beside its words (retest 4 S1: every roll with its glyph; a kindred's or class's table row). */}
-      <span className="detail-row__action">{value ? 'Change' : rollAction(roll)}</span>
+      <span className="button-secondary button-secondary--small detail-row__action">{value ? 'Change' : rollAction(roll)}</span>
     </button>
   );
 }
