@@ -3,7 +3,8 @@
 // row of the same place's book text that describes the hazard to the players. A
 // `row` that is no row of its place, and a `row` two hazards of one place share. What counts as a row is the app's
 // reader's to say (bookRowsOf), so an id it does not read (a danger box's, a repeated one) is none here too. `row` is
-// compared as written, since the import keeps it so. A hazard with no `row` is a note (#2364): no eye shows it to players.
+// compared as written, since the import keeps it so. A hazard with no `row` is a note (#2364): right for one that
+// is no trap (the eye of its own line shows it), a gap for a trap.
 //
 // Used by scripts/pack-ruled-fields.mjs; tested in scripts/pack-pf10-hazard-row.test.mjs on the invented test pack.
 import { bookRowsOf } from '../src/modules/expedition/bookRows.ts';
@@ -26,7 +27,7 @@ export function hazardRowFindings(file) {
       const name = isText(hazard.name) ? `hazard ${i + 1} ("${hazard.name.trim()}")` : `hazard ${i + 1}`;
       if (hazard.row === undefined || hazard.row === null) {
         // One with no name, trigger or effect is no hazard to the app (readHazards).
-        if (['name', 'trigger', 'effect'].some((field) => isText(hazard[field]))) notes.push(`${where}: ${name} has no row: no eye shows it to the players, so the GM tells them of it.`);
+        if (['name', 'trigger', 'effect'].some((field) => isText(hazard[field]))) notes.push(`${where}: ${name} has no row, so no line of the text is tied to it: right for one that is no trap; a trap takes the row that describes it.`);
         return;
       }
       if (!rows.has(hazard.row))

@@ -13,9 +13,11 @@ import { doorChanges, doorStandsOpen, type DoorIs } from '../modules/expedition/
 import { doorHere } from '../modules/expedition/doorsStanding.ts';
 import { DOOR_CHANGED_WORDS, revealWay, setDoorState } from '../modules/expedition/dungeonTurn.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
+import { namedLinesOf } from '../modules/expedition/wayLines.ts';
 import { loadKeysHeld, WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import { DoorPopUp, DOOR_STATE_WORDS, type DoorAct, type DoorShown } from '../ui/DoorPopUp.tsx';
 import type { MapDoors } from '../ui/MapDoors.tsx';
+import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import type { MapRead } from './dungeonMapRead.ts';
 import type { PartyMemberShown } from './PartyFigures.tsx';
 import { registry } from './services.ts';
@@ -23,15 +25,20 @@ import { SubjectRules } from './SubjectRules.tsx';
 
 const GO_THROUGH = 'To go through, hold the party’s marker and put it down on the other side.';
 
-/** Why players can't be told of a door, in the GM's words. `joins`: a hidden way's two places by name. */
-function whyHidden(reason: StaysHidden, joins: (way: string) => readonly string[]): string {
+/** Why players can't be told of a door, in the GM's words. `joins`: a hidden way's two places by name. `lines`: the lines
+ *  of the book whose eyes show the ways that hold it back (#2437). */
+function whyHidden(reason: StaysHidden, joins: (way: string) => readonly string[], lines: readonly { line: string; place: string }[]): string {
   if (reason.why === 'open way') return `The map’s file marks it as secret, but the adventure has it as an open way, so there is nothing to reveal. ${GO_THROUGH}`;
   if (reason.why === 'no way') return `The adventure doesn’t say which way it is, so the app can’t show it to the players. ${GO_THROUGH}`;
   const [from, to] = joins(reason.ways[0]!);
   const where = from && to ? ` between ${from} and ${to}` : from ? ` at ${from}` : '';
-  return reason.ways.length === 1
-    ? `The adventure also hides a way${where}, and doesn’t say which door is its own. It may be this one, so the app can’t show this door to the players: only you tell them.`
-    : `The adventure also hides ${reason.ways.length} ways${where && `, one of them${where}`}, and doesn’t say which doors are theirs. This may be one, so the app can’t show this door to the players: only you tell them.`;
+  const named = lines.map(({ line, place }) => `“${line}” at ${place}`).join(', or ');
+  if (reason.ways.length === 1) {
+    const what = `The adventure also hides a way${where}, and doesn’t say which door is its own. It may be this one, so`;
+    return named ? `${what} players can’t see this door until they have that way. To show it, tap the eye of its line in the book: ${named}.` : `${what} the app can’t show this door to the players: only you tell them.`;
+  }
+  const what = `The adventure also hides ${reason.ways.length} ways${where && `, one of them${where}`}, and doesn’t say which doors are theirs. This may be one, so`;
+  return named ? `${what} players can’t see this door until they have them all. Lines in the book whose eye shows one: ${named}.` : `${what} the app can’t show this door to the players: only you tell them.`;
 }
 
 /** The level's doors as the map draws and taps them. */
@@ -115,9 +122,14 @@ export function useGmDoor({ db, user, campaignId, read, index, keyOf, party, exp
     if (sending.current) return sending.current === tapped ? undefined : explain('The last door is still being saved', 'Tap again in a moment.', button);
     const toShow = what === 'reveal' ? waysToShow(level, picked, dungeon.shownWays) : [];
     const stays = what === 'reveal' ? staysHidden(level, picked, new Set([...dungeon.shownWays, ...toShow])) : null;
-    const whyStays = stays && whyHidden(stays, (way) => dungeon.packDoors.get(way)?.joins ?? []);
+    const whyStays = async (reason: StaysHidden) => {
+      // The kept copy that the page has: no lines are named when it can't be read.
+      const book = reason.why === 'held' ? await loadCampaignPacksAndEntries(db, user.id, campaignId) : null;
+      const lines = reason.why === 'held' && book ? reason.ways.flatMap((way) => namedLinesOf(book.entries, packId, way)) : [];
+      return whyHidden(reason, (way) => dungeon.packDoors.get(way)?.joins ?? [], lines);
+    };
     if (what === 'reveal' && toShow.length === 0) {
-      if (whyStays) explain('This door stays secret', whyStays, button);
+      if (stays) explain('This door stays secret', await whyStays(stays), button);
       return;
     }
     sending.current = tapped;
@@ -127,7 +139,7 @@ export function useGmDoor({ db, user, campaignId, read, index, keyOf, party, exp
     // The pop-up may be another door's by now.
     if (!wrong || stale) setTapped((now) => (now === tapped ? null : now));
     if (wrong) explain(wrong, '', stale ? null : button);
-    else if (whyStays) explain('Players still can’t see this door', whyStays);
+    else if (stays) explain('Players still can’t see this door', await whyStays(stays));
     changed();
   }
 

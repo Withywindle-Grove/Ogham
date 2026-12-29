@@ -203,7 +203,7 @@ describe('the checker as a whole', () => {
       .filter((f) => f.endsWith('.json'))
       .flatMap((name) => ruledFieldFindings(JSON.parse(readFileSync(join(dir, name), 'utf8'))).map((f) => `${name}: ${f.level}: ${f.text}`));
     expect(found).toEqual([
-      'pack-format-for-the-scene.fixture.json: note: locations: "sl-loft": hazard 1 ("Damp boards") has no row: no eye shows it to the players, so the GM tells them of it.',
+      'pack-format-for-the-scene.fixture.json: note: locations: "sl-loft": hazard 1 ("Damp boards") has no row, so no line of the text is tied to it: right for one that is no trap; a trap takes the row that describes it.',
     ]);
   });
 

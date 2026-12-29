@@ -8,6 +8,7 @@
 // with its own eye (#2043; placePictures.tsx).
 // A row that a hazard of the place names is a trap (#1697; SB24): its name opens the trap's pop-up, which holds the row's
 // own eye, so an eye tapped in either is the same one. Nothing opens by itself when the party comes in.
+// The eye of a row that describes a hidden way shows and hides the way with the row (#2437; bookRowEyes.tsx).
 import { useMemo, useState } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -39,6 +40,8 @@ export interface PlaceBookProps {
   /** The place's pack entry, and its pack. */
   data: Record<string, unknown>;
   packId: string;
+  /** The entry's id in it, by which a hidden way names the place's lines (#2437). */
+  entryId: string;
   /** The campaign's entries: what a box opens, and the tables; null while they are read. */
   read: AtHandRead | null;
   /**
@@ -72,7 +75,7 @@ export interface PlaceTraps {
 
 const NO_ENTRIES: readonly BookEntry[] = [];
 
-export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, explain, onTap, onCreature, onTable, giving, links, traps }: PlaceBookProps) {
+export function PlaceBook({ db, user, campaignId, data, packId, entryId, read, eyes, explain, onTap, onCreature, onTable, giving, links, traps }: PlaceBookProps) {
   const entries = read?.entries ?? NO_ENTRIES;
   const card = useMemo(() => bookCardOf(bookRowsOf(data, entries), bookPicturesOf(data)), [data, entries]);
   const tableEntry = useMemo(() => tableEntriesOf(entries, packId), [entries, packId]);
@@ -81,7 +84,7 @@ export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, expl
   const [open, setOpen] = useState<string | null>(null);
   const parts = allParts(card);
   const hasRows = parts.some(({ row, under }) => row.id !== null || under.some((list) => list.row.id !== null));
-  const live = useBookRowEyes({ db, user, campaignId, at: hasRows && 'placeId' in eyes ? eyes : null, explain });
+  const live = useBookRowEyes({ db, user, campaignId, at: hasRows && 'placeId' in eyes ? eyes : null, book: { packId, entryId }, explain });
   const pictures = allPictures(card);
   const drawn = usePlacePictures({ db, user, at: { campaignId, group: eyes.group, packId }, pictures, held: 'blocked' in eyes ? eyes.blocked : 'coming' in eyes ? eyes.coming : null, explain });
 
