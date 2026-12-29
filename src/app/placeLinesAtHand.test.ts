@@ -147,6 +147,22 @@ describe('6. the entry a link names (pw-5, the Link in text)', () => {
     expect(linkDetail(mark('rule', 'deep-dark'), PACK, marked({ optionOff: '$part:nights' }))).toBeNull();
   });
 
+  // Purpose (hard rule 5, #2373): a rule the pack keeps for the GM, on a rules set or of its own, opens for the GM alone,
+  // from a link inside another rule's words too; an open rule opens for both.
+  it('opens a rule the pack keeps for the GM for the GM alone', () => {
+    const kept = { ...entry('rulesSet', 'reed-rules', 'Reed rules', { gmReference: [{ id: 'deep-dark', title: 'Deep dark', gmOnly: true, ...text('It counts their steps.') }] }) };
+    const secret = { ...own(PACK, 'thin-ice', 'Thin ice', 'It never cracks here.') };
+    const entries = [kept, { ...secret, data: { ...secret.data, gmOnly: true } }, own(PACK, 'high-tide', 'High tide', 'The causeway floods.')];
+    const named = (gm?: boolean) => {
+      const details = linkDetailsOf({ packs: read.packs, entries, ...(gm === undefined ? {} : { gm }) });
+      const inner = details(mark('rule', 'high-tide'), PACK)?.page?.links(mark('rule', 'deep-dark'), PACK);
+      return [...['deep-dark', 'thin-ice', 'high-tide'].map((id) => details(mark('rule', id), PACK)), inner].map((d) => d?.name ?? null);
+    };
+    expect(named(true)).toEqual(['Deep dark', 'Thin ice', 'High tide', 'Deep dark']);
+    expect(named(false)).toEqual([null, null, 'High tide', null]);
+    expect(named()).toEqual([null, null, 'High tide', null]);
+  });
+
   // Purpose (hard rule 5; review of #750): a player's read sends an unidentified item under its own id as its face, with
   // no name in its data (`private.item_face_data`); a link's words name what the face hides, so it opens nothing.
   it('opens nothing for an item the reader is sent as its face', () => {

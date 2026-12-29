@@ -247,14 +247,13 @@ export const useAddedVersion = (): number => useVersionOf('added');
 export const useSwitchesVersion = (): number => useVersionOf('switches');
 
 /** The share-outs whose "+N XP" has been shown this visit (kept beside `useHeardShares`); null outside a campaign. */
-export function useShownShares(): Set<string> | null {
-  return useContext(Context)?.shownShares ?? null;
-}
+export const useShownShares = (): Set<string> | null => useContext(Context)?.shownShares ?? null;
 
 /** Who is signed in, inside a campaign's screens (null outside them): what the kept setting rules are keyed by. */
-export function useLogUserId(): string | null {
-  return useContext(Context)?.user.id ?? null;
-}
+export const useLogUserId = (): string | null => useContext(Context)?.user.id ?? null;
+
+/** Whether the person signed in is this campaign's GM (his view of a player too); false outside a campaign's screens. */
+export const useReaderIsGm = (campaignId: string | null): boolean => useContext(Context)?.user.roles[campaignId ?? ''] === 'gm';
 
 /**
  * Tells the campaign's screens that something changed on this device that brings no log line of this person's (a

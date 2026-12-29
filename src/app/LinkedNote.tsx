@@ -11,7 +11,7 @@ import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { LinkInText } from '../ui/LinkInText.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
-import { useLogUserId, useLogVersion } from './campaignLog.tsx';
+import { useLogUserId, useLogVersion, useReaderIsGm } from './campaignLog.tsx';
 import { atHandOf, linkDetailsOf, type LinkDetails } from './placeLinesAtHand.ts';
 import { SpellLinksContext } from './spellLinks.ts';
 
@@ -22,18 +22,19 @@ import { SpellLinksContext } from './spellLinks.ts';
 export function useLinkDetails(db: Db, campaignId: string | null): LinkDetails | null {
   const userId = useLogUserId();
   const version = useLogVersion();
+  const gm = useReaderIsGm(campaignId);
   const [read, setRead] = useState<Parameters<typeof linkDetailsOf>[0] | null>(null);
   useEffect(() => {
     if (!campaignId) return;
     let live = true;
     void loadCampaignPacksAndEntries(db, userId, campaignId).then(
-      (rows) => live && rows && setRead(atHandOf(rows)),
+      (rows) => live && rows && setRead(atHandOf(rows, gm)),
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [db, userId, campaignId, version]);
+  }, [db, userId, campaignId, version, gm]);
   return useMemo(() => (read ? linkDetailsOf(read) : null), [read]);
 }
 

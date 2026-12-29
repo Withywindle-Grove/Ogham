@@ -30,7 +30,7 @@ afterEach(cleanup);
 
 const FOG: Fact = { id: 'weather', label: 'Weather', value: 'Freezing fog' } as Fact;
 
-const topProps =(over: Partial<GmTopTilesProps> = {}): GmTopTilesProps => ({
+const topProps = (over: Partial<GmTopTilesProps> = {}): GmTopTilesProps => ({
   db: createFakeDb().db,
   user: { id: 'gm', roles: {} } as CurrentUser,
   campaignId: 'camp',

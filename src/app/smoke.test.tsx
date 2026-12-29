@@ -358,7 +358,7 @@ describe("the GM's Campaign screen", () => {
     // The invite form is open from the start (#2374).
     await user.click(await screen.findByRole('button', { name: 'Make invite link' }));
     const code = (await screen.findByText(/\/join\/[A-Z2-9]{8}$/)).textContent!.slice(-8);
-    const stored =() => world.tables.invites.find((invite) => invite.code === code)!.status;
+    const stored = () => world.tables.invites.find((invite) => invite.code === code)!.status;
 
     await user.click(screen.getByRole('button', { name: 'Deactivate link' }));
     expect(await screen.findByText('Link deactivated.')).toBeTruthy();

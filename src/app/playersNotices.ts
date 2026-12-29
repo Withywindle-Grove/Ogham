@@ -44,6 +44,8 @@ export interface VoteTold {
 export interface PlayersNoticesView {
   /** What still waits, in the order drawn: what a trap did, the newest first, a vote's result, then the newest hook or rumour first, the level last. */
   open: readonly PlayersNotice[];
+  /** The player's marks were read at least once; until then `open` is empty, and says nothing of what was put away. */
+  marksRead: boolean;
   /** Puts it away, with a toast and its Undo; in the GM's view of a player it says whose it is to put away. */
   putAway: (notice: PlayersNotice) => void;
   /** Its details, opened from the menu, were closed: puts it away as above; in the GM's view of a player it does nothing. */

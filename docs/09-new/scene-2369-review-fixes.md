@@ -1,0 +1,2 @@
+- 2026-12-29 — [ui] Until the player's marks are read, or while that read fails, a level that waits stays in the Player tab's Notices and its count: nothing yet says that it was put away. The Scene's tiles still wait for the marks (#1958) — tech (#2372, review of PR 2407).
+- 2026-12-29 — [packs] A link to a rule that the pack keeps for the GM opens for the GM alone: the link reader is told who reads, and with no word of it takes the reader for a player. The database keeps those rules from a player's device already; this is a second guard — tech (#2373, review of PR 2407).
