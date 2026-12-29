@@ -21,8 +21,8 @@ export interface GmSceneNow {
   session: 'start' | 'resume' | null;
   /** What the Encounter tile's sheet opens on. */
   encounter: EncounterNow;
-  /** The groups whose night is open, and when it ends ("21:00"; SB26, #1805): what moves such a group, or changes who is in it, waits. */
-  nights: readonly { group: number; until: string }[];
+  /** The groups whose night is open (SB26, #1805): what moves such a group, or changes who is in it, waits. */
+  nights: readonly number[];
 }
 
 /** The Encounter tile's Table tab, as the strip works it out (#1678; page 97, frame 97-G11). */

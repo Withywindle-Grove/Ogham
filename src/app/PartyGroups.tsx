@@ -513,9 +513,9 @@ export function PartyGroups({
 
   /** The group on the page sleeps (SB26, #1805): nobody joins or leaves it, and the tap says why. */
   const heldByNight = (): boolean => {
-    const night = strip?.nights.find((n) => n.group === shownFocus);
-    if (night) refusal.refuse(NIGHT_WORDS.open(night.until));
-    return night !== undefined;
+    const held = strip?.nights.includes(shownFocus) === true;
+    if (held) refusal.refuse(NIGHT_WORDS.open);
+    return held;
   };
 
   /** A character to a group (null: a new one), at once; the groups show it, so no toast, Undo in the log (92-7; #1342). */

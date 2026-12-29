@@ -1,7 +1,7 @@
 // The raised tile (spec scene-build, "Rules for the whole Scene": Tiles, Tile words; #1654; page 97, 97-G1, 97-G5, 97-G9,
 // 97-H1, approved 2026-12-21): one button, an icon over a word, lifted off the page. Each later piece of the Scene
 // composes it. The page keeps one glow at a time: it says which tile glows, and the tile only draws it. An unavailable tile (99-P32, 99-P33) keeps its button and its tap.
-import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import './RaisedTile.css';
 
 /**
@@ -112,8 +112,8 @@ export type RaisedTileLook = 'quiet' | 'glowing' | 'accent' | 'washed';
  * holds the word ("Caller: No caller"). `open` is for a tile that shows its own small tiles under the row: whether they
  * show now (the ink ring, on any look). `selected` is for a tile of a strip to choose from (100-P23's six types): whether it
  * is the chosen one, in the Selected wash and edge. `tone` is the quiet icon's colour, and a washed tile's: `arcane`, `gold`
- * or `disfavour`. `wide` spans two columns. `unavailable` looks grey and sunken (#1837; page 99, 99-P32, 99-P33): it stays
- * a button, and its tap must say why (`useBlockedSheet`). `line` is one quiet line under the word (100-P1: the smaller
+ * or `disfavour`. `wide` spans two columns. `unavailable` looks grey and sunken, whatever its `look` (#1837; page 99, 99-P32, 99-P33): it stays
+ * a button, and its tap must say why (`useBlockedSheet`); given as words, a screen reader hears them as the tile's description (#2424). `line` is one quiet line under the word (100-P1: the smaller
  * coins). `beside` is the icon at the word's left, as low as a button (100-Q1: Add item on a phone).
  */
 export function RaisedTile({
@@ -142,19 +142,26 @@ export function RaisedTile({
   wide?: boolean;
   line?: ReactNode;
   beside?: boolean;
-  unavailable?: boolean;
+  unavailable?: boolean | string;
   /** A name for its caller to find it by (the Scene puts the focus back on Light), never a look. */
   className?: string;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', tone === 'accent' && 'raised-tile--accent-icon', tone !== 'muted' && tone !== 'info' && tone !== 'accent' && `raised-tile--${tone}-icon`, unavailable && 'raised-tile--unavailable', open && 'raised-tile--open', wide && 'raised-tile--wide', beside && 'raised-tile--beside', className];
+  const why = useId();
+  const classes = ['raised-tile', `raised-tile--${unavailable ? 'quiet' : look}`, tone === 'info' && 'raised-tile--info', tone === 'accent' && 'raised-tile--accent-icon', tone !== 'muted' && tone !== 'info' && tone !== 'accent' && `raised-tile--${tone}-icon`, unavailable && 'raised-tile--unavailable', open && 'raised-tile--open', wide && 'raised-tile--wide', beside && 'raised-tile--beside', className];
   return (
-    <button type="button" className={classes.filter(Boolean).join(' ')} aria-label={name} aria-expanded={open} aria-pressed={selected} aria-disabled={unavailable || undefined} onClick={onClick}>
+    <button type="button" className={classes.filter(Boolean).join(' ')} aria-label={name} aria-expanded={open} aria-pressed={selected} aria-disabled={!!unavailable || undefined} aria-describedby={typeof unavailable === 'string' ? why : undefined} onClick={onClick}>
       <span className="raised-tile__icon" aria-hidden="true">
         {icon}
       </span>
       <span className="raised-tile__word">{word}</span>
       {line ? <span className="raised-tile__line">{line}</span> : null}
+      {/* `hidden`: no part of the tile's name or its look; a description may still point at it. */}
+      {typeof unavailable === 'string' && (
+        <span id={why} hidden>
+          {unavailable}
+        </span>
+      )}
     </button>
   );
 }

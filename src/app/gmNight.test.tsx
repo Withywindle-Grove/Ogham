@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 const HOUR = 3600;
-const HELD = 'The party rests until 08:00. End the night, or put it away.';
+const HELD = 'End the night first.';
 const SLEEP = { id: 'sleep', name: 'Sleep', icon: 'rest', kind: 'note', note: 'Whoever sleeps the night through wakes stronger.', source: 'Fen Rules, page 12', onGoodRest: [{ heal: 1 }], onBadRest: [{ condition: 'weary' }] };
 
 /** Wren and Ash on an expedition, both hurt, at midnight: a night is eight hours. `sleep`: the setting's sleep step. */
@@ -414,14 +414,13 @@ describe("the sleeping group's page", () => {
   it('holds Travel, Change groups and Join up', async () => {
     const t = await table();
     const page = async (asleep: number[]) => {
-      const nights = asleep.map((group) => ({ group, until: '08:00' }));
       cleanup();
       world.signInAs(t.gm);
       render(
         <ToastHost>
           <GmNoticesProvider>
             <GmScenePageProvider>
-              <GmSceneNowOffer now={{ weather: null, step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights }} />
+              <GmSceneNowOffer now={{ weather: null, step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights: asleep }} />
               <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
             </GmScenePageProvider>
           </GmNoticesProvider>
@@ -445,6 +444,44 @@ describe("the sleeping group's page", () => {
     await awake.click(await screen.findByRole('button', { name: 'Join up' }));
     await waitFor(() => expect(world.tables.party_group_members.find((m) => m.actor_id === t.ash)?.group_number).toBe(1));
     expect(screen.queryByText(HELD)).toBeNull();
+  });
+});
+
+describe('what cannot run while the group sleeps', () => {
+  // Purpose (Francis, 29 Dec 2026, #2424): the step and the way on look inactive on the sleeping group's page. Each stays
+  // a button that the keyboard reaches, a screen reader hears that it is unavailable and why, and a tap says why. With
+  // nobody asleep they look and sound as ever.
+  it('shows Next turn and the way on as inactive, with the reason', async () => {
+    const t = await table();
+    const page = async (nights: number[]) => {
+      cleanup();
+      world.signInAs(t.gm);
+      render(
+        <ToastHost>
+          <GmNoticesProvider>
+            <GmScenePageProvider>
+              <GmSceneNowOffer now={{ weather: null, step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights }} />
+              <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
+            </GmScenePageProvider>
+          </GmNoticesProvider>
+        </ToastHost>,
+      );
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole('button', { name: 'Move on' }));
+      const small = within(await screen.findByRole('group', { name: 'Move on' }));
+      return { user, tiles: ['Next turn', 'Set place'].map((name) => small.getByRole('button', { name })) };
+    };
+    const asleep = await page([1]);
+    for (const tile of asleep.tiles) {
+      expect(tile.getAttribute('aria-disabled'), tile.textContent!).toBe('true');
+      expect(document.getElementById(tile.getAttribute('aria-describedby')!)?.textContent).toBe(HELD);
+      tile.focus();
+      expect(document.activeElement).toBe(tile);
+    }
+    await asleep.user.click(asleep.tiles[1]!);
+    expect(await screen.findByRole('dialog', { name: HELD })).toBeTruthy();
+    const awake = await page([]);
+    for (const tile of awake.tiles) expect([tile.getAttribute('aria-disabled'), tile.getAttribute('aria-describedby')], tile.textContent!).toEqual([null, null]);
   });
 });
 
@@ -525,7 +562,7 @@ describe('a split party', () => {
   // morning" (#2424).
   it.each([
     [2, 'Group 1 rests. End the night there first, or put it away.'],
-    [1, 'The party rests. End the night, or put it away.'],
+    [1, HELD],
   ])('says which group’s night refused the camp, from Group %s’s page', async (group, words) => {
     const t = await table();
     const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
