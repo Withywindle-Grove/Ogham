@@ -223,6 +223,13 @@ describe('fit lines (cr-10), continued', () => {
     expect(parts.at(-2)?.text).not.toBe(', ');
   });
 
+  // Purpose (#2396): the line after the warning starts with its own words ("MUS 8"), not with a comma.
+  it('no comma starts the line after the special-approval warning', () => {
+    const short = entry({ id: 'fen-cook', name: 'Fen cook', primeRequisites: ['MUS'], requirements: { MUS: 9 } });
+    const parts = classFit(short, null, null, { MUS: 8 }, rules, label).parts;
+    expect(parts.map((p) => p.text).slice(2, 4)).toEqual(["Needs the GM's special approval", 'MUS 8']);
+  });
+
   // Purpose (F49, dec-1c): a class only the method closes says the method's reason on the review and the GM's card,
   // never that it "isn't open to" a kindred, even with a kindred picked.
   it('a class the method closes is worded with the method’s reason, not a kindred’s', () => {

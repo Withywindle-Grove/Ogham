@@ -67,6 +67,11 @@
   margin: 0;
 }
 
+/* Two kits stand apart as the raised rows of the other steps do (106-1). */
+.gear-kit + .gear-kit {
+  margin-block-start: var(--space-3);
+}
+
 .gear-kit__actions {
   display: flex;
   flex-wrap: wrap;

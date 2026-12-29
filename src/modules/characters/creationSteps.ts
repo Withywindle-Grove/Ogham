@@ -146,8 +146,8 @@ export interface Fit {
 }
 
 // Parts of a fit line, joined by commas (no middle dot in creation, final drafts A9).
-// A warning sits on its own line, so no comma runs up to it ("Not with Point buy, 1d8 hp," was the slip; #631).
-const joinParts = (lists: Fit['parts'][]): Fit['parts'] => lists.flatMap((parts, i) => (i === 0 || parts[0]?.warn ? parts : [{ text: ', ' }, ...parts]));
+// A warning sits on its own line, so no comma runs up to it ("Not with Point buy, 1d8 hp," was the slip; #631) nor starts the line after it (#2396).
+const joinParts = (lists: Fit['parts'][]): Fit['parts'] => lists.flatMap((parts, i) => (i === 0 || parts[0]?.warn || lists[i - 1]?.at(-1)?.warn ? parts : [{ text: ', ' }, ...parts]));
 
 /** The requirement part of a fit line: "Needs CON 9 · you have 11 ✓", the number bold when unmet; "No requirement". */
 export function requirementFit(entry: CreationEntry, scores: Record<string, number>, label: Label): Fit {

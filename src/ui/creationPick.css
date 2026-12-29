@@ -253,8 +253,12 @@
   margin-block-end: var(--space-2);
 }
 
-/* The weapon skills' count (ct-8) sits right over its first group (picture creation/final 20-E4): not the group's margin
-   as well (the empty band the build had, dec-10 E). */
+/* The weapon skills' count (ct-8) takes a first group's place under the step's line, and sits right over that group (picture
+   creation/final 20-E4): not the group's margin as well (the empty band the build had, dec-10 E). */
+.creation-step__content > .section-heading:first-child {
+  margin-block-start: var(--space-4);
+}
+
 .creation-step__content > .section-heading + .pick-group {
   margin-block-start: 0;
 }
@@ -264,7 +268,13 @@
   margin-block-start: var(--space-1);
 }
 
-/* Other… (cr-15, cr-17; 106-S3): a raised tile after the rows, whose words and round + open the typed entry in it. */
+/* Other… (cr-15, cr-17; 106-S3): a raised tile after the rows, whose words and round + open the typed entry in it. Its
+   words, and the derived line's, start where a row's name does: the row's line and its two paddings, 18 px. */
+.other-row,
+.derived-line {
+  --words-start: calc(var(--line-selected) + var(--space-4));
+}
+
 .other-row__open {
   display: flex;
   align-items: center;
@@ -272,7 +282,7 @@
   gap: var(--space-2);
   inline-size: 100%;
   min-block-size: var(--tap);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--words-start);
   border: 0;
   border-radius: inherit;
   background: none;
@@ -317,7 +327,7 @@
 .other-row__form {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3) var(--space-3);
+  padding: var(--space-1) var(--words-start) var(--space-4);
 }
 
 .other-row__actions {
@@ -329,7 +339,7 @@
 /* A derived line under a step's rows ("Literacy: Reads · from WIT 12 · Derived fields"). */
 .derived-line {
   margin: var(--space-3) 0 0;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--words-start);
   color: var(--muted);
   font-size: var(--text-14);
   overflow-wrap: anywhere;

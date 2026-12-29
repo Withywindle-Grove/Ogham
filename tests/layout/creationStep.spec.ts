@@ -212,7 +212,15 @@ for (const size of SIZES) {
       const name = other.locator('label .small-name');
       await expect(name).toHaveText('Another language');
       expect(await name.evaluate((el) => getComputedStyle(el).textTransform)).toBe('none');
-      const [tile, field] = [await box(other), await box(page.getByRole('textbox', { name: 'Another language' }))];
+      // Other's words, its field's name and Literacy's start where a row's name does.
+      const start = (el: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects()[0]!.left;
+      };
+      const rowName = await page.locator('.pick-row__name').first().evaluate(start);
+      for (const words of [other.locator('.other-row__name'), name, page.locator('.derived-line').first()]) expect(Math.abs((await words.evaluate(start)) - rowName)).toBeLessThan(1);
+      const [tile, field] =[await box(other), await box(page.getByRole('textbox', { name: 'Another language' }))];
       expect(field.x).toBeGreaterThan(tile.x);
       expect(field.x + field.width).toBeLessThan(tile.x + tile.width);
       expect(await page.locator('.derived-line').first().evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');
