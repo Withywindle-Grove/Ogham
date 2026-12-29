@@ -1,0 +1,3 @@
+- 2026-12-28 — [perm] One invite link or code lets many players join, until the GM deactivates it or its 14 days pass (Francis, 20:43 UTC, and card, 20:58 UTC; #2378); this replaces "one use" of 2026-10-19 — the GM sends one link to the whole group.
+- 2026-12-28 — [perm] The button is "Deactivate link", in the invite panel and in the list Open invites, with Undo on its toast (Francis, 20:58 UTC, "Call the button Deactivate Link"; #2378) — "Done" could close the link by habit.
+- 2026-12-28 — [perm] An invite already open when #2378 goes live is open for many players too, until it is deactivated or expires (#2378, technical, Claude's) — the database keeps no mark that tells an old invite from a new one.
