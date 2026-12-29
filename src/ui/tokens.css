@@ -168,6 +168,7 @@
   --coin-silver: #8a8886;
   --coin-copper: #a85a2c;
   --coin-pale: #5b6b85;
+  --sky-plum: #6e3b5e; /* people (std-23, #2455): an icon or a person's letter only, never words */
   /* A weather icon's own colour (std-29, #2459): an icon only, never words; at least 3:1 on a tile, open or not. */
   --sky-sun: #b07614; /* clear */
   --sky-cloud: var(--muted); /* cloudy, and a weather with no icon named */
@@ -506,6 +507,7 @@
     --coin-silver: #827d74;
     --coin-copper: #d08a5c;
     --coin-pale: #dfe5ef;
+    --sky-plum: #cf9cc0;
     --sky-sun: #e6ba66;
     --sky-cloud: var(--muted);
     --sky-fog: #958a78;
@@ -641,6 +643,7 @@
   --coin-silver: #827d74;
   --coin-copper: #d08a5c;
   --coin-pale: #dfe5ef;
+  --sky-plum: #cf9cc0;
   --sky-sun: #e6ba66;
   --sky-cloud: var(--muted);
   --sky-fog: #958a78;

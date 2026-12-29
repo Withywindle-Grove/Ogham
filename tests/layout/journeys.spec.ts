@@ -254,7 +254,8 @@ for (const size of [
       await gmScene(page, true);
       // Through the picker (pull request 2): Where opens it; Other… takes a typed name.
       await openDepart(page);
-      await page.getByRole('button', { name: /^Where: / }).click();
+      // The sheet's own Where: a new campaign's first card (#2381) has one too, behind it.
+      await page.getByRole('dialog').getByRole('button', { name: /^Where: / }).click();
       await page.getByRole('button', { name: /^Other: / }).click();
       await page.getByRole('textbox', { name: "A place that isn't listed" }).fill('The Moth Gallery');
       await page.getByRole('button', { name: 'Set place' }).click();

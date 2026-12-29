@@ -18,6 +18,8 @@ import { tappedButton } from '../ui/refusal.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
 
 type Placed = { player: Player; character: PlayerCharacter };
 
@@ -118,7 +120,8 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
       {Array.isArray(companies) && (
         <>
           {companies.length === 0 && editing !== 'new' && <p className="gm__meta">No parties yet.</p>}
-          <ul className="gm__list">
+          {companies.length > 0 && (
+          <ul className="gm__list tile-surface">
             {companies.map((company) =>
               editing !== 'new' && editing?.id === company.id ? (
                 <li key={company.id} className="companies__row">
@@ -134,7 +137,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
                   />
                 </li>
               ) : (
-                <li key={company.id} className="companies__row gm__row">
+                <li key={company.id} className="companies__row gm__row gm-players__line">
                   <Portrait db={db} campaignId={campaign.id} assetId={null} name={company.name} />
                   <span className="gm__row-main">
                     <span className="gm__row-name">{company.name}</span>
@@ -143,7 +146,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
                   <span className="gm__actions">
                     <button
                       type="button"
-                      className="button-secondary"
+                      className="button-secondary button-secondary--small"
                       aria-label={`Rename ${company.name}`}
                       aria-busy={busy}
                       onClick={() => setEditing(company)}
@@ -168,7 +171,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
               ),
             )}
             {companies.length > 0 && (
-              <li className="companies__row gm__row">
+              <li className="companies__row gm__row gm-players__line">
                 <span className="gm__row-main">
                   <span className="gm__row-name">No party</span>
                   <span className="gm__meta">{membersLine(inCompany(null).filter(({ character }) => !character.archived))}</span>
@@ -176,13 +179,14 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
               </li>
             )}
           </ul>
+          )}
 
           {companies.length > 0 && current.length > 0 && (
-            <div className="gm__block">
-              <h3 className="label">Who's in which party</h3>
-              <ul className="gm__list">
+            <>
+              <SectionHeading level={3}>Who’s in which party</SectionHeading>
+              <ul className="gm__list tile-surface">
                 {current.map(({ player, character }) => (
-                  <li key={character.id} className="companies__row gm__row">
+                  <li key={character.id} className="companies__row gm__row gm-players__line">
                     <Portrait
                       db={db}
                       campaignId={character.campaignId}
@@ -215,7 +219,7 @@ export function CompaniesEditor({ db, user, campaign }: { db: Db; user: CurrentU
                   </li>
                 ))}
               </ul>
-            </div>
+            </>
           )}
         </>
       )}
@@ -264,14 +268,14 @@ function CompanyForm({
 
   return (
     <form
-      className="gm__panel"
+      className={company ? 'companies__form' : 'gm-players__tile tile-surface'}
       aria-label={company ? `Rename ${company.name}` : 'New party'}
       onSubmit={(event) => void save(event)}
       noValidate
     >
       <div className="field">
-        <label className="label" htmlFor={id}>
-          Party name
+        <label htmlFor={id}>
+          <SmallName>Party name</SmallName>
         </label>
         <input
           id={id}
@@ -286,19 +290,17 @@ function CompanyForm({
           {error}
         </p>
       )}
-      <div className="companies__form-actions">
-        <ButtonGroup>
-          <button type="submit" className="button-secondary" aria-busy={busy}>
-            {/* Icon left of the word (#1133 rule 3, R3-5): check-mark for Save, plus for Create party. */}
-            <Icon name={company ? 'check-mark' : 'plus'} size={20} />
-            {busy ? 'Saving…' : company ? 'Save' : 'Create party'}
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => onDone()}>
-            <Icon name="cancel" size={20} />
-            Cancel
-          </button>
-        </ButtonGroup>
-      </div>
+      <ButtonGroup className="gm-players__foot">
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={() => onDone()}>
+          <Icon name="cancel" size={20} />
+          Cancel
+        </button>
+        <button type="submit" className="button-secondary" aria-busy={busy}>
+          {/* Icon left of the word (#1133 rule 3, R3-5): check-mark for Save, plus for Create party. */}
+          <Icon name={company ? 'check-mark' : 'plus'} size={20} />
+          {busy ? 'Saving…' : company ? 'Save' : 'Create party'}
+        </button>
+      </ButtonGroup>
     </form>
   );
 }

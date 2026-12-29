@@ -15,25 +15,23 @@ The tables below are the plan of early November 2026. Since 27 November the work
 | On `main` | Specs (`docs/specs/`) |
 |---|---|
 | Creation and packs: supplements, setting rules, switches, the pack creation skill | `creation-loop`, `creation-entry-format`, `supplement-*`, `setting-format`, `setting-switches`, `setting-in-play`, `adventure-format`, `place-words`, `update-at-scale`, `pack-creation-skill` |
-| Characters: the Player tab, party XP, training, level-up | `player-sitting`, `player-feedback`, `player-pack-loop`, `level-up-loop` |
-| Magic: cantrips, read and cast, memorise and pray | `magic-loop`, `magic-tab-read-and-cast`, `magic-tab-memorise-and-pray` |
-| Pack: one carried load, lists and rules, make, give and reveal | `carrier-load`, `keep-pack-gaps`, `pack-tab-lists-and-rules`, `pack-tab-make-give-reveal` |
-| Scene: encounters, notices, the GM's place page | `scene-pack`, `scene-loop`, `encounter-loop`, `encounter-loop-b`, `encounter-steps`, `notices-for-the-gm`, `gm-place-page`, `scene-advance` |
+| Characters: the new Player tab, party XP, training, level-up | `player-tab`, `player-sitting`, `player-feedback`, `player-pack-loop`, `level-up-loop` |
+| Magic: the new Magic tab, with spell books and spell effects | `magic-tab` (it replaces `magic-tab-spell-books` and `magic-tab-spell-effects`), `magic-loop`, `magic-tab-read-and-cast`, `magic-tab-memorise-and-pray` |
+| Pack: the new Pack tab, one carried load, make, give and reveal | `pack-tab` (it replaces `pack-tab-encumbrance` and `pack-tab-item-condition`), `carrier-load`, `keep-pack-gaps`, `pack-tab-lists-and-rules`, `pack-tab-make-give-reveal` |
+| Scene: the new Scene and its pack format, encounters, notices, the GM's place page | `scene-build`, `pack-format-for-the-scene`, `scene-pack`, `scene-loop`, `encounter-loop`, `encounter-loop-b`, `encounter-steps`, `notices-for-the-gm`, `gm-place-page`, `scene-advance` |
 | Dungeon: turns, maps, the clock, light | `dungeon-turn`, `dungeon-maps`, `clock-step-plan`, `light-speed-charge` |
 | Town: asking and buying, the town's places | `town-ask-buy`, `town-rest` |
-| Speed, look and fixes | `performance-store`, `speed-batch`, `speed-table`, `device-copy`, `look-of-the-app`, `popups-wide`, `fixes-loop*`, `undo-module`, `log-words-*`, `shared-scenarios` |
+| Speed, look and fixes, with the shared parts in the standard look (#2306, `design/rulings/shared-parts-2026-12-27.md`) | `performance-store`, `speed-batch`, `speed-table`, `device-copy`, `look-of-the-app`, `popups-wide`, `fixes-loop*`, `undo-module`, `log-words-*`, `shared-scenarios` |
 
 | Not on `main` | Where |
 |---|---|
-| Paused until the new Scene is live: the town and settlement redesign (scn-5) | `specs/town-settlement.md` (#1136) |
-| Paused until the new Scene is live, then new pictures on its encounter panel: monsters at the table | `specs/monsters-at-the-table.md` (#576) |
-| Not built: spell books and spell effects on the Magic tab | `specs/magic-tab-spell-books.md`, `magic-tab-spell-effects.md` |
-| Not built, after the new Scene: the Player tab, then the Pack tab (its spec replaces `pack-tab-encumbrance.md` and `pack-tab-item-condition.md`) | `specs/player-tab.md` (#1819), `specs/pack-tab.md` (#1854) |
+| Being built: the town | `specs/town.md` (#2238; it replaces `specs/town-settlement.md`) |
+| Paused: monsters at the table. The new Scene is live; new pictures on its encounter panel come first | `specs/monsters-at-the-table.md` (#576) |
 | Not built: the caller's path on the dungeon map | #961 |
 | Not built: start-up straight into the last campaign | #895 |
-| Being built: the new Scene. Its pack format is built (PR 1570) | `specs/scene-build.md` (#1582), `specs/pack-format-for-the-scene.md` |
-| Planned, after the new Scene's dungeon map: maps the app draws (built: only the pack fields, CM1) | `specs/crosshatch-maps.md` |
-| Planned: print a character on the setting's own sheet; its row in ⋯ comes after the Player tab | `specs/print-sheets.md` |
+| Built in part, and no screen has it yet: maps the app draws. On `main`: the pack fields, the known part of a level and the picture (#1859 to #1861). Open: #1862 to #1864 | `specs/crosshatch-maps.md` |
+| Being built: the repairs after the big test of 28 December, the feedback loop (#2369) | `specs/big-test-repairs.md` |
+| Planned: print a character on the setting's own sheet; its row will stand in the Player tab's ⋯ menu | `specs/print-sheets.md` (#1974) |
 | Not built: the fight screens (below), money (M7b), titles and votes (M8) | the rows below |
 
 Table test 1 is replaced by live play sessions (`09b`, 2026-11-11); its plan is history (`archive/table-test-1.md`).

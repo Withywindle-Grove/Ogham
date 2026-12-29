@@ -8,7 +8,6 @@ import { SheetChangeCard, type WaitingChange } from './SheetChangeCards.tsx';
 import { loadSheetChanges, type SheetChange } from '../modules/characters/sheetChanges.ts';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { createInvite, revokeInvite } from '../core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import {
   characterLabel,
@@ -22,13 +21,10 @@ import {
   type PlayerCharacter,
   type WaitingInvite,
 } from '../core/gmCampaign.ts';
-import { inviteLink } from '../core/invites.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
 import { restoreCharacter, reviewCharacter } from '../modules/characters/commands.ts';
 import { languageList, languageText } from '../modules/characters/creationGuide.ts';
 import { changeCreation } from './creationRecord.ts';
-import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { exceptionsOf, withoutException } from './creationReview.ts';
 import { creationShown, patronWordsIn } from './patronGarb.ts';
 import { patronFirstForGm, patronNeededIn, patronSaidFor } from '../modules/characters/patrons.ts';
@@ -36,7 +32,6 @@ import { alignmentNamesOf } from '../modules/characters/whoTheyAre.ts';
 import { loadFieldDefinitions, type FieldDefinition } from '../modules/characters/fields.ts';
 import { CampaignHeading, EditCampaignDialog, useCampaignHeading } from './CampaignHeading.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { canShare, copyText, shareLink } from './clipboard.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
 import { CompaniesEditor } from './CompaniesEditor.tsx';
 import { GmNotesList } from './GmNotes.tsx';
@@ -50,6 +45,9 @@ import { registry } from './services.ts';
 import { BelowTopRowProvider, TopRow } from './TopRow.tsx';
 import { CampaignMenuProvider, DrawerSections, type CampaignMenu } from './shellMenu.tsx';
 import './GmCampaign.css';
+import { useInPopUp } from './inPopUp.ts';
+import './GmPlayersPage.css';
+import { NewInvite, OpenInvites, shortDate } from './PlayersInvites.tsx';
 import { LogSheet, useLogVersion, useVersionOf } from './campaignLog.tsx';
 import { useGmSettings } from './gmSettings.tsx';
 import { useMedia, usePhone, useWide } from './useWide.ts';
@@ -57,6 +55,12 @@ import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
 import { gmPhoneTabs, gmTabs, waitingTotal, type GmWaiting } from './navTabs.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { SectionNav } from '../ui/SectionNav.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
+import { LimitStepper } from '../ui/LimitStepper.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
+import { BookFaces } from '../ui/BookFaces.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { traitListsOf } from '../modules/characters/traitLists.ts';
@@ -107,8 +111,6 @@ import { SwitchedOffLines, useSwitchedOffFlags, type SwitchedOffFlags } from './
 
 /** A tab of the GM's view as the player (page 32): what a row's View sheet, Pack, Magic or Scene opens. */
 type ViewTab = Exclude<PlayerTab, 'log'>;
-
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 /** A window this short and under 1024 px wide (and not a phone) is a phone on its side: no Menu bar there (#1168). */
 const SHORT = '(max-height: 500px)';
@@ -234,6 +236,10 @@ export function GmCampaign({
   const [rowAct, setRowAct] = useState<{ id: string; act: 'give' | 'remove' } | null>(null);
   // Who has a spell prepared: with the class's casting, what gives a Magic tab (tfg-2).
   const [prepared, setPrepared] = useState<ReadonlySet<string>>(new Set());
+  // A screen over Players (a sheet, a view, the stash) closes an open "Invite a player", as leaving Players does: the
+  // panel goes with its link, so the link's own row has to come back (review of PR 2480, 10).
+  const overPlayers = stashOpen || viewing !== null || editFor !== null || sheetFor !== null;
+  if (overPlayers && inviting) closeInvite();
   const wide = useWide();
   // A tablet and a PC (mpd-1): the Menu bar, ≡ with the drawer's Sections, in place of the menu column and the tab row.
   // A phone on its side (short and under 1024 px) keeps its tab row at the foot and its heading, as the phone does; asked
@@ -662,11 +668,13 @@ export function GmCampaign({
       characters={waiting}
       card={(item) =>
         'change' in item ? (
-          <SheetChangeCard db={db} user={user} waiting={item} onAnswered={reload} />
+          <BookType>
+            <SheetChangeCard db={db} user={user} waiting={item} onAnswered={reload} />
+          </BookType>
         ) : (
           // The GM's approval card in the book's type (cs-47), its buttons both plain (cs-25).
           <BookType>
-            <ApprovalRow db={db} user={user} player={item.player} character={item.character} campaignName={campaign.name} fieldDefs={fieldDefs} fieldsLoaded={fieldsLoaded} onReviewed={done} />
+            <ApprovalRow db={db} user={user} player={item.player} character={item.character} campaignName={campaign.name} fieldDefs={fieldDefs} fieldsLoaded={fieldsLoaded} first={!inviting && item.character.id === waiting[0]?.character.id} onReviewed={done} />
           </BookType>
         )
       }
@@ -684,7 +692,7 @@ export function GmCampaign({
       {/* A player who asks to play another character, whatever group the Scene shows (#1847). */}
       <GmSwitchNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} />
       <BelowTopRowProvider below={compactStrip}>
-    <section className={bar ? 'gm gm--bar' : 'gm'}>
+    <section className={`gm${bar ? ' gm--bar' : ''}${section === 'players' ? ' book-faces' : ''}`}>
       {top}
       {renaming && (
         <EditCampaignDialog
@@ -749,6 +757,14 @@ export function GmCampaign({
                     const listed = !Array.isArray(players) || !gmRead || whoseIs(marcher.id, players, gmCharacters) !== 'gone';
                     return marcher.kind === 'pc' && listed ? () => setViewing({ id: marcher.id, name: marcher.name, tab: 'player', from: 'Scene' }) : null;
                   }}
+                  onInvite={
+                    retired
+                      ? undefined
+                      : () => {
+                          select('players');
+                          setInviting(true);
+                        }
+                  }
                 />
                 <Exploration db={db} user={user} campaignId={campaign.id} />
                 </GmScenePageProvider>
@@ -781,19 +797,21 @@ export function GmCampaign({
             />
           </>
         ) : (
-          <>
+          <BookFaces>
+          <div className="gm-players">
             {/* Players holds what waits for the GM (only when something does, first), players and characters,
                 Companies, and the Party stash (2026-10-23). */}
             {waitingItems > 0 && (
               <>
-                <WaitingForYou db={db} user={user} campaign={campaign} onChanged={reload} />
+                <WaitingForYou db={db} user={user} campaign={campaign} onChanged={reload} raised />
                 <OpenWaitingAt target={waitingAt} onLanded={() => setWaitingAt(null)} />
               </>
             )}
             <div className="gm__section-head">
               <h2 className="gm__section-title">Players and characters</h2>
               {!inviting && !retired && (
-                <button type="button" className="button-primary" onClick={() => setInviting(true)}>
+                <button type="button" className={waiting.length > 0 ? 'button-secondary' : 'button-primary'} onClick={() => setInviting(true)}>
+                  <Icon name="plus" size={20} />
                   Invite a player
                 </button>
               )}
@@ -832,8 +850,11 @@ export function GmCampaign({
             {/* What lit the Players tab leads it (plan m5b-sheet-revised PR 2, step 10): Waiting for you above, then
                 Waiting for approval, before the invites not used yet. */}
             {(waiting.length > 0 || waitingChanges.length > 0) && (
-              <div className="gm__block" id="gm-waiting-approval">
-                <h3 className="label">Waiting for approval</h3>
+              <>
+                <SectionHeading level={3} id="gm-waiting-approval">
+                  Waiting for approval
+                </SectionHeading>
+                <div className="gm-players__cards">
                 {/* The cards are fed to the provider (ApprovalWaitingSource): drawn here, unless the open Notices takes them. */}
                 {waitingChanges.map((w) => (
                   <CardHost key={w.change.id} id={`change:${w.change.id}`} />
@@ -841,7 +862,8 @@ export function GmCampaign({
                 {waiting.map(({ character }) => (
                   <CardHost key={character.id} id={`character:${character.id}`} />
                 ))}
-              </div>
+                </div>
+              </>
             )}
 
             {openInvites.length > 0 && (
@@ -849,11 +871,18 @@ export function GmCampaign({
             )}
 
             {Array.isArray(players) && (
-              <div className="gm__block">
-                <h3 className="label">Players</h3>
-                {players.length === 0 && <p className="gm__meta">No players yet. Invite someone to get started.</p>}
+              <>
+                <SectionHeading level={3}>Players</SectionHeading>
+                {players.length === 0 && (
+                  <>
+                    <p className="gm__meta">No players yet. Invite someone to get started.</p>
+                    <button type="button" className="button-quiet gm__to-scene" onClick={() => select('scene')}>
+                      Go to the Scene ›
+                    </button>
+                  </>
+                )}
                 {(players.length > 0 || gmCharacters.length > 0) && (
-                  <ul className="gm__list">
+                  <ul className="gm__list tile-surface">
                     {/* One line per character, naming its player; no player column (ruled 2026-10-26). A player
                         without a character still gets a line, so the GM sees who has joined. */}
                     {players.map((player) => {
@@ -875,29 +904,29 @@ export function GmCampaign({
                     {gmCharacters.filter((c) => c.approval !== 'pending').map((character) => characterRow(character, 'Yours', players))}
                   </ul>
                 )}
-              </div>
+              </>
             )}
 
             {archived.length > 0 && (
-              <div className="gm__block">
-                <h3 className="label">Archived characters</h3>
-                <ul className="gm__list">
+              <>
+                <SectionHeading level={3}>Archived characters</SectionHeading>
+                <ul className="gm__list tile-surface">
                   {archived.map(({ player, character }) => (
-                    <li key={character.id} className="gm__row">
+                    <li key={character.id} className="gm__row gm-players__line">
                       <span className="gm__row-main">
                         <span className="gm__row-name">{character.name}</span>
                         <span className="gm__meta">
                           {player.name}, level {character.level}
                         </span>
                       </span>
-                      <span className="gm__actions">
+                      <span className="gm__actions gm-players__uneven">
                         <RestoreButton db={db} user={user} character={character} onDone={done} />
                         <RemoveCharacter db={db} user={user} character={character} campaignName={campaign.name} onDone={done} />
                       </span>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </>
             )}
             {withCompanies && (
               <div id="gm-companies">
@@ -905,11 +934,12 @@ export function GmCampaign({
               </div>
             )}
             {/* "Inventory" (renamed from "Party stash", ruled 2026-10-24): the Party stash first, then Whose pack. */}
-            <button type="button" className="gm__stash-row" onClick={() => setStashOpen(true)}>
-              <span className="gm__section-title">Inventory</span>
-              <span aria-hidden="true">›</span>
+            <button type="button" className="gm-players__inventory tile-surface" onClick={() => setStashOpen(true)}>
+              Inventory
+              <Icon name="chevron" size={24} />
             </button>
-          </>
+          </div>
+          </BookFaces>
         )}
       </div>
     </section>
@@ -1170,7 +1200,7 @@ function RestoreButton({
     <>
       <button
         type="button"
-        className="button-secondary"
+        className="button-secondary button-secondary--small"
         aria-label={`Restore ${character.name}`}
         aria-busy={busy}
         onClick={() => void restore()}
@@ -1179,238 +1209,6 @@ function RestoreButton({
       </button>
       {tip}
     </>
-  );
-}
-
-/** Deactivates an invite link (#2378): nobody joins with it any more; the toast's Undo opens the same link again. */
-function useDeactivateLink(db: Db, user: CurrentUser, campaignId: string, onChange: () => void) {
-  const show = useToast();
-  return async (inviteId: string) => {
-    const result = await runCommand(registry, db, user, revokeInvite, { campaignId, inviteId });
-    if (result.ok) {
-      const undo = async () => {
-        const why = whyNotUndone(await undoAnswered((on) => undoLatest(registry, db, user, campaignId, revokeInvite.name, on), answeredRow(result)));
-        if (why) show({ text: why, error: true });
-        onChange();
-      };
-      show({ text: 'Link deactivated.', onUndo: () => void undo() });
-    }
-    return result;
-  };
-}
-
-function NewInvite({
-  db,
-  user,
-  campaign,
-  onMade,
-  onDone,
-  onChange,
-}: {
-  db: Db;
-  user: CurrentUser;
-  campaign: OpenCampaign;
-  /** The link is made and shown here: its row stays out of Open invites meanwhile. */
-  onMade: (inviteId: string) => void;
-  /** Cancelled, or the link shown here is deactivated. */
-  onDone: () => void;
-  /** The invites changed after the panel went: the toast's Undo. */
-  onChange: () => void;
-}) {
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const { tip, failed } = useRefusal();
-  const [invite, setInvite] = useState<{ id: string; code: string; expires_at: string } | null>(null);
-  const deactivateLink = useDeactivateLink(db, user, campaign.id, onChange);
-
-  async function make(event: FormEvent) {
-    event.preventDefault();
-    if (busy) return;
-    const button = tappedButton();
-    setBusy(true);
-    const result = await runCommand(registry, db, user, createInvite, { campaignId: campaign.id, email: note });
-    setBusy(false);
-    if (result.ok) {
-      setInvite(result.value);
-      onMade(result.value.id);
-    } else {
-      failed(result.message, button);
-    }
-  }
-
-  async function deactivate(inviteId: string) {
-    if (busy) return;
-    const button = tappedButton();
-    setBusy(true);
-    const result = await deactivateLink(inviteId);
-    setBusy(false);
-    if (result.ok) onDone();
-    else failed(result.message, button);
-  }
-
-  if (invite) {
-    return (
-      <div className="gm__panel">
-        <p>Send this link to all your players. Each one makes a character, and you approve it.</p>
-        <ShareInvite campaign={campaign} code={invite.code} />
-        <p>
-          The link is open until you tap <strong>Deactivate link</strong>, or until {shortDate(invite.expires_at)}. Players who joined
-          stay in.
-        </p>
-        <div className="gm__actions">
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void deactivate(invite.id)}>
-            Deactivate link
-          </button>
-        </div>
-        {tip}
-      </div>
-    );
-  }
-
-  return (
-    <form className="gm__panel" onSubmit={make} noValidate>
-      <div className="field">
-        <label className="label" htmlFor="invite-note">
-          Who's it for? (optional)
-        </label>
-        <input
-          id="invite-note"
-          className="field__input"
-          type="text"
-          autoComplete="off"
-          maxLength={80}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          aria-describedby="invite-note-hint"
-        />
-        {/* Remove once invites are emailed (docs/09-decisions-log.md, 2026-10-20). */}
-        <p id="invite-note-hint" className="auth__meta">
-          We don't email invites yet. Copy or share the link.
-        </p>
-      </div>
-      {tip}
-      <div className="gm__actions">
-        <button type="submit" className="button-secondary" aria-busy={busy}>
-          {busy ? 'Making…' : 'Make invite link'}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onDone}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function ShareInvite({ campaign, code }: { campaign: OpenCampaign; code: string }) {
-  const link = inviteLink(window.location.origin, code);
-  const [message, setMessage] = useState<string | null>(null);
-
-  async function copy(text: string, what: string) {
-    setMessage((await copyText(text)) ? `${what} copied.` : `Couldn't copy. Select the ${what.toLowerCase()} and copy it by hand.`);
-  }
-
-  return (
-    <div className="gm__share">
-      <p className="gm__link">{link}</p>
-      <p>
-        Code: <strong className="gm__code">{code}</strong>
-      </p>
-      <div className="gm__actions">
-        <button type="button" className="button-secondary" onClick={() => void copy(link, 'Link')}>
-          Copy link
-        </button>
-        <button type="button" className="button-secondary" onClick={() => void copy(code, 'Code')}>
-          Copy code
-        </button>
-        {canShare() && (
-          <button type="button" className="button-secondary" onClick={() => void shareLink(`Join ${campaign.name}`, link)}>
-            Share
-          </button>
-        )}
-      </div>
-      {message && (
-        <p className="gm__meta" role="status">
-          {message}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function OpenInvites({
-  db,
-  user,
-  campaign,
-  invites,
-  onChange,
-}: {
-  db: Db;
-  user: CurrentUser;
-  campaign: OpenCampaign;
-  invites: WaitingInvite[];
-  onChange: () => void;
-}) {
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const { tip, failed } = useRefusal();
-  const [copied, setCopied] = useState<string | null>(null);
-  const deactivateLink = useDeactivateLink(db, user, campaign.id, onChange);
-
-  async function deactivate(invite: WaitingInvite) {
-    if (busyId) return;
-    const button = tappedButton();
-    setBusyId(invite.id);
-    const result = await deactivateLink(invite.id);
-    setBusyId(null);
-    if (result.ok) onChange();
-    else failed(result.message, button);
-  }
-
-  async function copy(invite: WaitingInvite) {
-    const ok = await copyText(inviteLink(window.location.origin, invite.code));
-    setCopied(ok ? `Link for ${invite.code} copied.` : "Couldn't copy. Open the invite and copy the link by hand.");
-  }
-
-  return (
-    <div className="gm__block">
-      <h3 className="label">Open invites</h3>
-      <ul className="gm__list">
-        {invites.map((invite) => (
-          <li key={invite.id} className="gm__row">
-            <span className="gm__row-main">
-              <span className="gm__row-name">{invite.note || 'No note'}</span>
-              <span className="gm__meta">
-                <span className="gm__code">{invite.code}</span>, open until {shortDate(invite.expiresAt)}
-              </span>
-            </span>
-            <span className="gm__actions">
-              <button
-                type="button"
-                className="button-secondary"
-                aria-label={`Copy link for ${invite.code}`}
-                onClick={() => void copy(invite)}
-              >
-                Copy link
-              </button>
-              <button
-                type="button"
-                className="button-secondary"
-                aria-label={`Deactivate link for ${invite.code}`}
-                aria-busy={busyId === invite.id}
-                onClick={() => void deactivate(invite)}
-              >
-                Deactivate link
-              </button>
-            </span>
-          </li>
-        ))}
-      </ul>
-      {copied && (
-        <p className="gm__meta" role="status">
-          {copied}
-        </p>
-      )}
-      {tip}
-    </div>
   );
 }
 
@@ -1429,6 +1227,7 @@ function ApprovalRow({
   campaignName,
   fieldDefs,
   fieldsLoaded,
+  first,
   onReviewed,
 }: {
   db: Db;
@@ -1439,10 +1238,16 @@ function ApprovalRow({
   fieldDefs: FieldDefinition[];
   /** The field list has loaded: Approve holds until it has (nit 4 of #665; the Conductor, 2026-11-13). */
   fieldsLoaded: boolean;
+  /** The page's one accent is this card's last button: the first one waiting, while no invite form is open (#2461). */
+  first: boolean;
   /** The line the Players tab says (a toast), or null when the screen shows the change itself. */
   onReviewed: (message: string | null) => void;
 }) {
   const [sendingBack, setSendingBack] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  // In the open Notices pop-up its buttons are plain, as every card's there.
+  const inNotices = useInPopUp();
+  const main = first && !inNotices;
   const blocked = useBlockedSheet();
   const [askingLevel, setAskingLevel] = useState<number | null>(null);
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
@@ -1499,6 +1304,8 @@ function ApprovalRow({
     // The list picked from the class's choice, a line Approve confirms (cl-18, a5-6).
     spellList: pickedSpellListName(setting, character),
   });
+  // The name and the level stand on the card's first line: Who they are goes when it says no more (#2461).
+  const shownSections = sections.filter((s) => s.id !== 'who' || s.flagged || s.lines.length > 2);
   // B18: the sections the GM ticks as needing work when sending it back.
   const [ticked, setTicked] = useState<string[]>([]);
   const [note, setNote] = useState('');
@@ -1580,14 +1387,18 @@ function ApprovalRow({
   }
 
   return (
-    <div className="gm__approval">
+    <div className="gm__approval tile-surface" role="group" aria-label={`New character waiting: ${character.name}`}>
       <div className="gm__approval-heading">
         <Portrait db={db} campaignId={character.campaignId} assetId={character.portraitAssetId} name={character.name} />
-        <p className="gm__row-name">New character waiting: {character.name}</p>
+        <div className="gm__row-main">
+          <p className="gm__row-name">
+            {character.name}, level {character.level}
+          </p>
+          <p className="gm__meta">
+            From {player.name}, {made.way}
+          </p>
+        </div>
       </div>
-      <p className="gm__meta">
-        From {player.name}, {made.way}
-      </p>
       <CastingStatus db={db} userId={user.id} campaignId={character.campaignId} actorId={character.id} />
       {exceptions.map((e) => (
         <GmException
@@ -1600,7 +1411,7 @@ function ApprovalRow({
           cost={e.step === 'weaponSkills' ? weaponCost : ''}
         />
       ))}
-      <ReviewScreen heading={`${character.name}, as made`} sections={sections} />
+      <ReviewScreen heading={`${character.name}, as made`} sections={shownSections} rows />
       {(typed.length > 0 || added.length > 0) && (
         <div className="gm__block" role="group" aria-labelledby={`typed-${character.id}`}>
           <p id={`typed-${character.id}`} className="gm__row-name">
@@ -1635,9 +1446,7 @@ function ApprovalRow({
       {sendingBack || askingLevel !== null ? (
         <form className="gm__approval-form" onSubmit={sendBack} noValidate>
           <div className="field" role="group" aria-labelledby={`needs-${character.id}`}>
-            <span id={`needs-${character.id}`} className="label">
-              What needs work (optional)
-            </span>
+            <SmallName id={`needs-${character.id}`}>What needs work (optional)</SmallName>
             <div className="gm__ticks">
               {sections.map((s) => (
                 <Chip key={s.id} pressed={ticked.includes(s.id)} onClick={() => setTicked((was) => (was.includes(s.id) ? was.filter((t) => t !== s.id) : [...was, s.id]))}>
@@ -1648,27 +1457,14 @@ function ApprovalRow({
             </div>
           </div>
           {askingLevel !== null && (
-            <div className="field">
-              <label className="label" htmlFor={`level-${character.id}`}>
-                Ask for level
-              </label>
-              <select
-                id={`level-${character.id}`}
-                className="field__input field__input--short"
-                value={askingLevel}
-                onChange={(event) => setAskingLevel(Number(event.target.value))}
-              >
-                {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    Level {n}
-                  </option>
-                ))}
-              </select>
+            <div className="gm-players__count">
+              <span className="gm-players__count-name">Ask for level</span>
+              <LimitStepper label="level" value={askingLevel} min={1} max={20} onChange={setAskingLevel} atLeast={{ title: 'Level 1 is the lowest.' }} atMost={{ title: 'Level 20 is the highest.' }} />
             </div>
           )}
           <div className="field">
-            <label className="label" htmlFor={`note-${character.id}`}>
-              Note for {player.name} (optional)
+            <label htmlFor={`note-${character.id}`}>
+              <SmallName>Note for {player.name} (optional)</SmallName>
             </label>
             <textarea
               id={`note-${character.id}`}
@@ -1679,10 +1475,22 @@ function ApprovalRow({
               onChange={(event) => setNote(event.target.value)}
             />
           </div>
-          <div className="gm__actions">
+          <ButtonGroup className="gm-players__foot">
+            <button
+              type="button"
+              className="button-secondary"
+              aria-busy={busy}
+              onClick={() => {
+                setSendingBack(false);
+                setAskingLevel(null);
+              }}
+            >
+              <Icon name="cancel" size={20} />
+              Cancel
+            </button>
             <button
               type="submit"
-              className="button-secondary"
+              className={main ? 'button-primary' : 'button-secondary'}
               aria-busy={busy}
               onClick={(event) => {
                 if (askingLevel !== character.level) return;
@@ -1690,35 +1498,33 @@ function ApprovalRow({
                 blocked.explain('Same level', `${character.name} is already level ${character.level}. Choose a different level to ask for.`, event.currentTarget);
               }}
             >
+              <Icon name={askingLevel !== null ? 'edit' : 'anticlockwise-rotation'} size={20} />
               {busy ? 'Sending…' : askingLevel !== null ? `Ask for level ${askingLevel}` : 'Send back'}
             </button>
-            {blocked.sheet}
-            <button
-              type="button"
-              className="button-secondary button-secondary--small"
-              aria-busy={busy}
-              onClick={() => {
-                setSendingBack(false);
-                setAskingLevel(null);
-              }}
-            >
-              Cancel
-            </button>
-          </div>
+          </ButtonGroup>
+          {blocked.sheet}
         </form>
+      ) : removing ? (
+        <RemoveCharacter db={db} user={user} character={character} campaignName={campaignName} onDone={onReviewed} open onClose={() => setRemoving(false)} />
       ) : (
-        <div className="gm__actions">
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void approve()}>
-            {busy ? 'Approving…' : 'Approve'}
-          </button>
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setSendingBack(true)}>
-            Send back
+        <ButtonGroup className="gm-players__foot">
+          <button type="button" className="button-secondary" aria-label={`Delete ${character.name}`} aria-busy={busy} onClick={() => setRemoving(true)}>
+            <Icon name="delete" size={20} />
+            Delete
           </button>
           <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setAskingLevel(character.level)}>
+            <Icon name="edit" size={20} />
             Ask for a different level
           </button>
-          <RemoveCharacter db={db} user={user} character={character} campaignName={campaignName} onDone={onReviewed} />
-        </div>
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setSendingBack(true)}>
+            <Icon name="anticlockwise-rotation" size={20} />
+            Send back
+          </button>
+          <button type="button" className={main ? 'button-primary' : 'button-secondary'} aria-busy={busy} onClick={() => void approve()}>
+            <Icon name="check-mark" size={20} />
+            {busy ? 'Approving…' : 'Approve'}
+          </button>
+        </ButtonGroup>
       )}
       {tip}
     </div>

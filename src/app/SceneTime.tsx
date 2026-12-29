@@ -144,7 +144,7 @@ import { useHeaderFoldSlots } from './headerFold.tsx';
 import { shortTurn } from './headerFoldRules.ts';
 import { usePhone } from './useWide.ts';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, dateWords, DEPART_LABEL, departModeOf, lightFact, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, NO_WEATHER, noneCheckFact, partOfDayFact, playersTopFacts, restEveryWords, restFact, restSheetLines, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, dateWords, DEPART_LABEL, departModeOf, lightFact, lightRuleLines, lightSheetLines, neverSetOut, NO_LIGHT_WORDS, NO_WEATHER, noneCheckFact, partOfDayFact, playersTopFacts, restEveryWords, restFact, restSheetLines, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, FactsRow, NextTurnButton, SessionButton } from './SceneBand.tsx';
 import { SceneHeaderParts } from './SceneBarWords.tsx';
@@ -166,6 +166,8 @@ import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
 import { ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { Icon as UiIcon } from '../ui/icons.tsx';
 import { StartExpedition, type StartPick } from './StartExpedition.tsx';
+import { firstPlaceOf, keepFirstPlace } from './firstPlace.ts';
+import { FirstScene, type FirstStart } from './FirstScene.tsx';
 import { PLACE_GONE } from '../modules/expedition/placeMove.ts';
 import { readableEntryAtHand, type Place } from '../modules/expedition/placePlay.ts';
 import { placeByLink } from '../modules/expedition/placeTaps.ts';
@@ -192,7 +194,8 @@ import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { SetDateSheet, startWords, WhichSeason } from './CalendarStart.tsx';
+import { startWords, WhichSeason } from './CalendarStart.tsx';
+import { SetDateSheet } from './SetDateSheet.tsx';
 import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } from './EncounterTables.tsx';
 import { EncounterLoop } from './EncounterCardRun.tsx';
 import type { XpToAdd } from './ResolveEncounter.tsx';
@@ -374,6 +377,9 @@ export function SceneTime({
   // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
+  /** The first card's pick, which the first Start takes (#2381). */
+  const firstStart = useRef<FirstStart | null>(null);
+  const beginning = useRef(false);
   const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'why' | 'depart' | 'giveXp' | 'hooks' | null>(null);
   // The list "Players still see" (#2083), as its line in the ⋯ read it.
   const [stillShown, setStillShown] = useState<readonly StillShown[] | null>(null);
@@ -1019,6 +1025,7 @@ export function SceneTime({
   // Only a campaign with weather rules has a Weather tile (#2357).
   const weatherRules = hasWeatherRules(rulesSets, choices);
   const { clock, session, expedition, seasonNotNow: seasonDeclined, played = false, campaignMode = 'downtime', lastMode = null } = scene;
+  const firstScene = gm && neverSetOut({ expedition, campaignMode, lastMode });
   // Between expeditions (dt-2, M5b step 6a): in Adventure ("in town": End expedition leaves the party there, and End
   // downtime comes back to it), or in Downtime (Start downtime).
   // The town's top (S5, T4) and downtime's (T5): decided in one place each (sceneTop.ts).
@@ -1273,12 +1280,14 @@ export function SceneTime({
   async function saveDateSheet(next: { date: CalendarStart | null; time: StartTime | null }): Promise<boolean> {
     const was = startTimeOf(settings?.startTime);
     const time = next.time && (!was || next.time.hour !== was.hour || next.time.minute !== was.minute) ? next.time : null;
-    if (next.date && time) {
-      const dated = await saveStart(next.date);
+    // A date already said, by the campaign or its pack, comes back from a new campaign's card unchanged: it is not saved again (#2381).
+    const date = next.date && (next.date.month !== startSaid?.month || next.date.day !== startSaid.day) ? next.date : null;
+    if (date && time) {
+      const dated = await saveStart(date);
       if (!dated) return false;
       return (await saveStartTime(time)) !== null;
     }
-    if (next.date) return (await saveStart(next.date)) !== null;
+    if (date) return (await saveStart(date)) !== null;
     if (time) return (await saveStartTime(time)) !== null;
     return true;
   }
@@ -2434,7 +2443,18 @@ export function SceneTime({
 
   /** Start session, or Resume session after a pause (B7): one tap; no toast, the band shows it (92-7), Undo in the log. */
   async function beginSession() {
-    await actOn(startSession, { campaignId: campaign.id });
+    // A new campaign's first Start puts the party at the place picked on its card (#2381); with none it starts the session alone.
+    // A second tap while the first is on its way (the place's own read included) does nothing.
+    if (beginning.current) return;
+    const first = firstStart.current?.pick() ?? null;
+    if (first && 'why' in first) return refusal.refuse(first.why);
+    beginning.current = true;
+    try {
+      const started = await actOn(startSession, { campaignId: campaign.id });
+      if (started && first) await depart(first);
+    } finally {
+      beginning.current = false;
+    }
   }
 
   // The Compact time strip (DG2): the mode and step, the pips and the main advance, on the GM's other screens. Its
@@ -2486,8 +2506,9 @@ export function SceneTime({
           : { kind: 'none' },
     );
   // What Set the date asks (mc-24): the date while it's unset; the hour play starts while the clock hasn't moved.
-  const asksDate = months.length > 0 && !start;
+  // A new campaign's card (#2381) asks both until the clock moves, a date already set or the pack's own included.
   const asksTime = clockMoved === false && !expedition && !!units.day && !!units.hour;
+  const asksDate = months.length > 0 && (!start || (firstScene && asksTime));
   const bandDate = {
     // The GM's: at the time his heading shows (DC4, #887).
     words: dateWords({ date: headingNow === now || !start ? date : dateOnClock(months, start, headingNow, 0, units), season: null, dayNumber: campaignDay(headingNow, units) }),
@@ -2979,6 +3000,8 @@ export function SceneTime({
       setHeldUntil(null);
       return;
     }
+    // The party is there: the place picked on a new campaign's first Scene is forgotten (#2381).
+    keepFirstPlace(campaign.id, null);
     // The place picked, for the heading at once (st-1); the start place's read confirms it.
     const named = picked.kind === 'other' ? picked.name.trim() : picked.place.name;
     setStartPlaceOf({ trip: started.value.id, place: named ? { name: named, mode: startMode.id } : null });
@@ -3008,7 +3031,7 @@ export function SceneTime({
   // Started after all (the GM's other device, or a way of exploring that couldn't be kept): the sheet goes for good.
   if (asking === 'depart' && expedition) setAsking(null);
   const departDialog = asking === 'depart' && gm && !expedition && (
-    <StartExpedition db={db} campaignId={campaign.id} modes={setting ? exploration.modes : null} recent={recentRows} onReadRules={() => setRulesAsked((n) => n + 1)} onStart={(pick) => void depart(pick)} onClose={() => setAsking(null)} />
+    <StartExpedition db={db} campaignId={campaign.id} modes={setting ? exploration.modes : null} recent={recentRows} first={firstScene ? firstPlaceOf(campaign.id) : null} onReadRules={() => setRulesAsked((n) => n + 1)} onStart={(pick) => void depart(pick)} onClose={() => setAsking(null)} />
   );
   // The Weather sheet (S10, T6): the GM's, from the Weather fact or Waiting for you's "Weather: to roll".
   const weatherSheet = weatherOpen && gm && (
@@ -3037,7 +3060,6 @@ export function SceneTime({
       time={asksTime ? (startTimeOf(settings?.startTime) ?? DEFAULT_START_TIME) : null}
       hoursInDay={units.day && units.hour ? Math.floor(units.day / units.hour) : 24}
       minutesInHour={units.hour ? Math.floor(units.hour / 60) : 60}
-      over={campaign.name}
       onSave={saveDateSheet}
       onClose={() => setAsking(null)}
     />
@@ -3059,7 +3081,7 @@ export function SceneTime({
         onNumber: gm ? () => setNumberOpen(true) : null,
         returnedAt: clockTap.returnedAt,
       }}
-      date={{ day: `Day ${campaignDay(headingNow, units)}`, date: date ? bandDate.words : null, season: bandDate.season, onSet: gm ? bandDate.onSet : null, returnedAt: clockTap.returnedAt }}
+      date={{ day: `Day ${campaignDay(headingNow, units)}`, date: date ? bandDate.words : null, season: bandDate.season, onSet: gm && !firstScene ? bandDate.onSet : null, returnedAt: clockTap.returnedAt }}
       diagram={units.day ? <TimeDiagram seconds={headingNow} units={units} hours={units.hour !== undefined} onAdvance={gm && clock ? () => setAsking('by') : undefined} /> : null}
       menu={menu}
     />
@@ -3074,7 +3096,24 @@ export function SceneTime({
     </>
   );
   // Between expeditions the few facts stand centred (ap-8; T4, T5), then the strip (S7, mc-53). Weather is the page's tile.
-  const betweenParts = !expedition && (
+  // Before the party has set out once, the first card stands there alone (#2381).
+  const startsAt = startTimeOf(settings?.startTime);
+  const clockWords = startsAt && `${String(startsAt.hour).padStart(2, '0')}:${String(startsAt.minute).padStart(2, '0')}`;
+  const dateOwed = asksDate && !start;
+  const timeHint = clockWords ? `Starts at ${clockWords}${dateOwed ? '. Set the date' : ''}` : asksDate ? 'Set the date and the time of day' : 'Set the time of day';
+  const whenHint = asksTime ? timeHint : dateOwed ? 'Set the date' : 'Move the time on';
+  const betweenParts = firstScene ? (
+    <FirstScene
+      db={db}
+      campaignId={campaign.id}
+      modes={setting ? exploration.modes : null}
+      recent={recentRows}
+      onReadRules={() => setRulesAsked((n) => n + 1)}
+      when={{ name: [`Day ${campaignDay(headingNow, units)}`, date ? bandDate.words : null].filter(Boolean).join(', '), hint: whenHint, onSet: bandDate.onSet ?? (() => setAsking('by')) }}
+      onSetOut={sessionNow === 'running' ? () => !heldBySave() && setAsking('depart') : null}
+      start={firstStart}
+    />
+  ) : !expedition && (
     <>
       <FactsRow facts={page?.stands ? bandFacts.filter((f) => f.id !== 'weather') : bandFacts} onOpen={openFact} centred waiting={followingLate ? MOVE_BRINGS : undefined} />
       <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />
@@ -3364,7 +3403,7 @@ export function SceneTime({
             </EncounterLoop>
           )}
           {/* The tables full screen, from a hit; between expeditions the library itself. */}
-          {gm && !expedition && tablesLibrary}
+          {gm && !expedition && !firstScene && tablesLibrary}
           {gm && tablesOpen && hit && (
             <EncounterTables
               key={hit.result.id}

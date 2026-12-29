@@ -387,6 +387,14 @@ export function showsDowntimeTop(scene: SceneMode): boolean {
 }
 
 /**
+ * A new campaign (#2381): in downtime, where each campaign begins, with no expedition ever. An undone expedition does not
+ * count. End downtime is the GM's own word that the party is in town, so the town's top shows then (T4).
+ */
+export function neverSetOut(scene: SceneMode & { lastMode?: string | null }): boolean {
+  return showsDowntimeTop(scene) && (scene.lastMode ?? null) === null;
+}
+
+/**
  * The town's step button (ic-5, Francis): "Advance time", whatever the step's length. Its own words: the mode's
  * advance words (`advanceLabel`) stay for the Due line's title, the band heading's fallback and the log line.
  */

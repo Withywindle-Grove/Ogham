@@ -70,6 +70,7 @@ import { useSpendSheet } from './spendSheet.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { copyOf, oneOffCopy } from './itemCopy.ts';
 import '../ui/RaisedTile.css';
+import { SmallName } from '../ui/SmallName.tsx';
 import './RequestCard.css';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -612,8 +613,8 @@ function GmRequestCardBody({
           </Chip>
         </div>
         <div className="field">
-          <label className="label" htmlFor={noteId}>
-            A note for them
+          <label htmlFor={noteId}>
+            <SmallName>A note for them</SmallName>
           </label>
           <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
@@ -695,14 +696,18 @@ function GmRequestCardBody({
           </>
         )}
         <div className="field">
-          <label className="label" htmlFor={noteId}>
-            A note for them
+          <label htmlFor={noteId}>
+            <SmallName>A note for them</SmallName>
           </label>
           <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <div className="pack__actions">
           {/* The yes and no answers as a button group (la-4; 79-4 G2; #1121): one height, equal widths. */}
           <ButtonGroup>
+            <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+              <Icon name="cancel" size={24} />
+              No
+            </button>
             <button
               type="button"
               className="button-secondary"
@@ -715,10 +720,6 @@ function GmRequestCardBody({
               <Icon name="check-mark" size={24} />
               Yes
             </button>
-            <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-              <Icon name="cancel" size={24} />
-              No
-            </button>
           </ButtonGroup>
         </div>
       </li>
@@ -730,14 +731,18 @@ function GmRequestCardBody({
       <p className="pack__name">{`${who} asks`}</p>
       <p className="request__text">{`“${request.text}”`}</p>
       <div className="field">
-        <label className="label" htmlFor={noteId}>
-          A note for them
+        <label htmlFor={noteId}>
+          <SmallName>A note for them</SmallName>
         </label>
         <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="pack__actions">
         {/* The yes and no answers as a button group (la-4; 79-4 G2; #1121): one height, equal widths. */}
         <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+            <Icon name="cancel" size={24} />
+            No
+          </button>
           <button
             type="button"
             className="button-secondary"
@@ -745,10 +750,6 @@ function GmRequestCardBody({
           >
             <Icon name="check-mark" size={24} />
             Yes
-          </button>
-          <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-            <Icon name="cancel" size={24} />
-            No
           </button>
         </ButtonGroup>
       </div>

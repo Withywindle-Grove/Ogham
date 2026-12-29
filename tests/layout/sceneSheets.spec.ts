@@ -6,9 +6,9 @@
 //     layout.spec.ts's weather-in;)
 //   * (the Reminders sheet has had no way in since "Reminders" left the Scene's ⋯, #1670: its check comes back with its
 //     place in the Encounter sheet, #1680;)
-//   * the header's day, while the date is unset, opens Set the date: the day, the month as a field that opens the
-//     calendar's months in order (a long month's name wraps), and the hour play starts, with "Set the date" as the
-//     sheet's one accent;
+//   * the header's day, while the date is unset, opens Set the date: the day, the month as a tile that opens the
+//     calendar's months in order (a long month's name wraps), and the hour and the minute play starts, with "Set the
+//     date" as the sheet's one accent (#2381, first-scene-standard-look-2.png);
 //   * Start expedition's sheet (SB2, #1695; page 97, 97-G55, and page 44, DP3, its list): Where first, its list only
 //     Locations under their Area, a picked Location with its Area under it and the way it is explored chosen (Start with
 //     nothing picked is startExpedition.spec.ts's);
@@ -69,9 +69,9 @@ for (const width of [375, 680, 834, 1024] as const) {
         // WebKit reads the line's two spans with a space between ("Day 1 . Set the date").
         await page.getByRole('button', { name: /^Day 1 ?\. Set the date$/ }).click();
         const sheet = page.getByRole('dialog', { name: /Set the date$/ });
-        await expect(sheet.getByLabel('Day')).toBeVisible();
+        await expect(sheet.getByLabel('Day', { exact: true })).toBeVisible();
         await expect(sheet.getByRole('button', { name: 'Month: Frostwane. Change' })).toBeVisible();
-        await expect(sheet.getByLabel('Hour')).toBeVisible();
+        await expect(sheet.getByLabel('Hour', { exact: true })).toBeVisible();
         await expect(sheetAccents(page)).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/scene-sheets-date-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

@@ -98,7 +98,7 @@ for (const size of [
       await card.getByRole('button', { name: 'Refuse', exact: true }).click();
       await iconFirst(card, 'Refuse');
       await iconFirst(card, 'Cancel');
-      const marks = await card.locator('.gm__actions button svg.icon').evaluateAll((s) => s.map((e) => e.innerHTML));
+      const marks = await card.locator('.gm-players__foot button svg.icon').evaluateAll((s) => s.map((e) => e.innerHTML));
       expect(marks[0]).not.toBe(marks[1]);
       await card.evaluate((e) => e.scrollIntoView({ block: 'center' }));
       await clean(page);
