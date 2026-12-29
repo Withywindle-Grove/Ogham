@@ -75,9 +75,9 @@ describe('1. the sum', () => {
 });
 
 describe('2. at the same moment', () => {
-  /** Runs these while another session holds Wren's purse until all of them wait. */
-  const together = async <T>(all: (() => Promise<T>)[], during = async () => {}): Promise<T[]> => {
-    const { ended } = await holdWhile(`perform 1 from public.purses where id = '${purse}' for update;`, `count(*) filter (where s.wait_event_type = 'Lock' and s.query ilike '%change_coins_in_town%') >= ${all.length}`);
+  /** Runs these while another session holds Wren's purse until all of them wait, and what `during` does is `saved` (SQL). */
+  const together = async <T>(all: (() => Promise<T>)[], during = async () => {}, saved = 'true'): Promise<T[]> => {
+    const { ended } = await holdWhile(`perform 1 from public.purses where id = '${purse}' for update;`, `count(*) filter (where s.wait_event_type = 'Lock' and s.query ilike '%change_coins_in_town%') >= ${all.length} and ${saved}`);
     const answers = Promise.all(all.map((one) => one()));
     await during();
     const said = await answers;
@@ -104,7 +104,7 @@ describe('2. at the same moment', () => {
   it('a change that waits while the GM sets a fee is not made without it', async () => {
     const [answer] = await together([() => change(world.playerA)], async () => {
       expect((await setFee(10)).error).toBeNull();
-    });
+    }, `exists (select 1 from public.town_shop_marks m where m.campaign_id = '${campaignId}' and m.what = 'fee' and m.value = '10'::jsonb)`);
     expect([answer!.error?.code, JSON.parse(answer!.error?.details ?? '{}')]).toEqual(['GR426', { share: 10, fee: { bit: 6 }, get: { heron: 5, bit: 4 } }]);
     expect(await coins()).toEqual({ bit: 100 });
     expect((await change(world.playerA, asked(60, { heron: 5, bit: 4 }, { bit: 6 }))).error).toBeNull();
