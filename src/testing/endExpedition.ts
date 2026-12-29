@@ -1,25 +1,35 @@
-// A test's way through End expedition away from a town (#2251; page 87, 87-D1): ⋯'s End expedition, or Travel's last row
-// at a way out, opens the sheet that asks where the party is. In a town there is no sheet: it ends there at once.
-// Shared by the screen tests so the flow lives in one place.
+// A test's way through End expedition away from a town (#2251, #2496; the drawing `near-and-tree`): ⋯'s End expedition,
+// or Travel's last row at a way out, opens the pop-up that asks where the party ends up. In a town there is no pop-up: it
+// ends there at once. Shared by the screen tests so the flow lives in one place.
 import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { timeOption } from './depart.ts';
 import { openWaiting } from './openWaiting.ts';
-import { typePlace } from './pickPlace.ts';
 
 type Clicker = { click: (element: Element) => Promise<unknown>; type: (element: Element, text: string) => Promise<unknown> };
 
 /** The settlement a test's expedition ends at when the test gives none. */
 export const ANY_SETTLEMENT = 'Fenwick';
 
-/** End expedition's sheet, open. */
-export const endSheet = async () => within(await screen.findByRole('dialog', { name: 'End expedition' }));
+/** End expedition's pop-up, open. */
+export const endSheet = async () => within(await screen.findByRole('dialog', { name: 'Where does the party end up?' }));
 
-/** The open sheet's End expedition, with `where` typed under Other… first when nothing is picked. */
+/** The pop-up's main button: "End at …" with a place picked, "End expedition" with none, or a name too long for it. */
+export const endButton = (sheet: Awaited<ReturnType<typeof endSheet>>) => sheet.getByRole('button', { name: /^End (at .+|expedition)$/ });
+
+/** Types `where` under the open pop-up's New place, a button until it is tapped (a field from the start with nothing to pick). */
+export async function typeEndPlace(user: Clicker, where: string = ANY_SETTLEMENT): Promise<void> {
+  const sheet = await endSheet();
+  const closed = sheet.queryByRole('button', { name: 'New place' });
+  if (closed) await user.click(closed);
+  await user.type(await sheet.findByRole('textbox', { name: 'New place' }), where);
+}
+
+/** The open pop-up's End expedition, with `where` typed under New place first, unless a name stands there already. */
 export async function endAtSettlement(user: Clicker, where: string = ANY_SETTLEMENT): Promise<void> {
   const sheet = await endSheet();
-  if (sheet.queryByRole('button', { name: 'Where: Pick a place' })) await typePlace(user, where, 'Where: Pick a place', sheet);
-  await user.click((await endSheet()).getByRole('button', { name: 'End expedition' }));
+  if (!sheet.queryByRole<HTMLInputElement>('textbox', { name: 'New place' })?.value) await typeEndPlace(user, where);
+  await user.click(endButton(sheet));
 }
 
 /** The end card, open: the party is at a place now, so the card waits in Notices (#1334), as after an end in a town. */

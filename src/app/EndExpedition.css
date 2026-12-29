@@ -1,17 +1,132 @@
-/* End expedition away from a town (#2251; page 87, frame 87-D1). Tokens only. */
+/* End expedition away from a town (#2496; the drawing `near-and-tree`, approved 2026-12-29). Tokens only. */
+
+/* The path, Transit time and the buttons stay; the list alone scrolls between them. Its parts are the pop-up's own, so
+   where even the least list has no room (a phone's keyboard is open) the whole pop-up scrolls and nothing overlaps. */
 .end-expedition {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
-  gap: var(--space-4);
-  margin-block-end: var(--space-4);
+  display: contents;
 }
 
-/* On a tablet and a PC the card is as wide whatever is picked, as Start expedition's. */
+.end-expedition > * {
+  flex: none;
+}
+
+.end-expedition > .place-trail {
+  margin-block-start: calc(0px - var(--gap));
+}
+
+/* As wide as Start expedition's on a tablet and a PC, whatever is picked. */
 @media (min-width: 700px) {
   .dialog:has(> .end-expedition) {
     inline-size: min(var(--popup-width-max), 100%);
   }
+}
+
+/* The title's two lines on a phone are as long as each other. */
+.dialog:has(> .end-expedition) .dialog__title {
+  text-wrap: balance;
+}
+
+/* The list: its space at the sides and the foot is where its tiles' shadows fall. */
+.end-expedition > .end-list {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+  gap: var(--space-4);
+  margin: calc(0px - var(--space-1)) calc(0px - var(--space-2)) 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block-end: var(--space-3);
+}
+
+/* Its least room: a row, or New place's words and field. */
+.end-expedition > .end-list:has(> section) {
+  min-block-size: calc(2 * var(--tap-hp));
+}
+
+.end-list > * {
+  flex: none;
+}
+
+/* Longer than its space: a hair line stands under it. */
+.end-expedition > .end-list--long {
+  margin-block-end: calc(0px - var(--gap));
+}
+
+.end-list--long + .end-expedition__transit {
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+/* The whole pop-up scrolls: its foot has the line then. */
+.dialog--overflows > .end-expedition > .end-expedition__transit {
+  border-block-start-color: transparent;
+}
+
+.end-list__tiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* As high as two tiles, so what stands under them does not move when they come. */
+.end-list__waiting {
+  min-block-size: calc(2 * var(--space-8) + 2 * var(--space-3));
+}
+
+.end-place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--tap-hp);
+  padding: var(--space-2) var(--space-4);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.end-place[aria-pressed='true'] {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+.end-place > .icon {
+  flex: none;
+}
+
+.end-place__words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.end-place__name {
+  font-size: var(--text-20);
+}
+
+.end-place[aria-pressed='true'] .end-place__name {
+  font-weight: var(--weight-bold);
+}
+
+.end-place__line {
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+.end-list__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.end-list__field > .field__input {
+  box-sizing: border-box;
+  inline-size: 100%;
 }
 
 /* "Transit time" with its − and +; the stepper goes under the words where both don't fit. */
@@ -25,4 +140,16 @@
 .end-expedition__name {
   font-size: var(--text-20);
   font-weight: var(--weight-bold);
+}
+
+@media (max-width: 699px) {
+  /* A height that cuts a row, never one that ends just under it, so the list is seen to go on. */
+  .end-expedition > .end-list {
+    max-block-size: calc(6 * var(--tap-hp) + var(--space-2));
+  }
+
+  /* The foot stands clear of the keyboard (`useKeyboardCover`). */
+  .dialog--sheet:has(> .end-expedition) {
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom) + var(--keyboard-cover, 0px));
+  }
 }

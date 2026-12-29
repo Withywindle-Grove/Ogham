@@ -22,6 +22,7 @@ import { taggedDb } from '../../core/eventTags.ts';
 import { fileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readArea } from './areas.ts';
+import { readHexGrid } from './hexGrid.ts';
 import { closeWaitingAsks } from './moveOnAsks.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
 import { makePlaceInRequest, readablePlaceEntry, type PackPlaceEntry, type WholePlaceEntry } from './placeFromPack.ts';
@@ -243,7 +244,7 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
   const [versions, gate, read] = await Promise.all([
     loadFormatVersions(db, packIds),
     loadPlayGate(db, campaignId, packIds),
-    readEntries(db, { packIds, kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId', 'exploration', ...IN_PLAY_FIELDS], order: 'id', hidden: true }),
+    readEntries(db, { packIds, kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId', 'exploration', 'hexGrid', ...IN_PLAY_FIELDS], order: 'id', hidden: true }),
   ]);
   const rows = rowsOf(read);
   if (!versions || !gate || !rows) return null;
@@ -253,6 +254,8 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
     if (!pack) continue;
     // An Area's own fields (lb-19; EB2: Arrive and the method from the Area), read by the pack's format version.
     const area = readArea({ type: rawType(r.type), mode: r.mode, arrivalId: r.arrivalId }, versions.get(pack.id) ?? 1);
+    const size = asSettlement(r.settlement)?.size.trim();
+    const grid = readHexGrid(r.hexGrid);
     out.push({
       packId: pack.id,
       packName: pack.name,
@@ -264,6 +267,8 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
       key: text(r.key) || null,
       hex: text(r.hex) || null,
       settlement: !!r.settlement && typeof r.settlement === 'object',
+      ...(size ? { size } : {}),
+      ...(grid ? { grid } : {}),
       terrain: text(r.terrain) || null,
       ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
       ...(area ? { areaMode: area.mode, arrivalId: area.arrivalId } : {}),

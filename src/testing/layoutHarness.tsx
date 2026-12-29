@@ -1850,6 +1850,49 @@ if (townFlag === 'town' || townFlag === 'downtime') {
     ];
     for (const data of mill) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-mill', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   }
+  // End expedition away from a town (#2496; the drawing `near-and-tree`), only with ?places=end|end-long|end-hex: the
+  // party is ten minutes into an expedition at a dungeon. `end`: an Area of three settlements and the dungeon, a Region
+  // beside it, and two places visited before. `end-long`: more rows, one with a long name. `end-hex`: the dungeon is in
+  // a hex of a Region of 59, no settlement near, and nothing visited before. Names are invented.
+  if (placesFlag?.startsWith('end')) {
+    const hexes = placesFlag === 'end-hex';
+    const long = placesFlag === 'end-long';
+    const settlement = (size: string) => ({ settlement: { size } });
+    const banks = [
+      { id: 'e01-fen', name: 'Saltmere Fen', type: 'region', parentId: null },
+      { id: 'e02-shore', name: 'The Long Shore', type: 'region', parentId: null },
+      { id: 'e03-banks', name: 'The Sallow Banks', type: 'area', parentId: 'e01-fen', key: 'A' },
+      { id: 'e04-eelgate', name: 'Eelgate Marsh', type: 'area', parentId: 'e01-fen', key: 'B' },
+      { id: 'e05-peat', name: 'The Peat Cuttings', type: 'area', parentId: 'e01-fen', key: 'C' },
+      { id: 'e06-mossford', name: 'Mossford', type: 'location', parentId: 'e03-banks', key: '1', ...settlement('Small town') },
+      { id: 'e07-inn', name: 'Thornwick Ferry Inn', type: 'location', parentId: 'e03-banks', key: '2', ...(long ? {} : settlement('Wayside inn')) },
+      { id: 'e08-low', name: long ? 'The Customs Shed of the Old Lantern Wardens, Long Since Flooded' : 'Low Sallow', type: 'location', parentId: 'e03-banks', key: '3', ...(long ? settlement('Hamlet') : {}) },
+      { id: 'e09-chapel', name: 'The Drowned Chapel', type: 'location', parentId: 'e03-banks', key: '4', exploration: 'dungeon' },
+      { id: 'e10-keep', name: 'Greywater Keep', type: 'location', parentId: 'e02-shore', ...settlement('Keep') },
+      { id: 'e11-stakes', name: 'The Eel Stakes', type: 'location', parentId: 'e04-eelgate' },
+      { id: 'e12-cut', name: 'The Old Cut', type: 'location', parentId: 'e05-peat' },
+      ...(long ? ['Heron Stake', 'The Tollkeeper’s Hut', 'Withy Landing', 'Old Sluice', 'The Eel Traps', 'Blackreed Farm', 'The Leaning Stones'] : []).map((name, n) => ({ id: `e2${n}-more`, name, type: 'location', parentId: 'e03-banks', key: String(n + 5) })),
+    ];
+    const wild = [
+      { id: 'e01-fen', name: 'Saltmere Fen', type: 'region', parentId: null, hexGrid: { size: 6, orientation: 'flat', coords: 'offset-even-columns', keyFormat: 'CCRR' } },
+      ...[['0412', 'Reedwater'], ['0413', 'The Black Mere'], ['0312', 'Gallows Rise'], ['0610', 'The Far Holm']].map(([hex, name]) => ({ id: `e-${hex}`, name, type: 'location', parentId: 'e01-fen', key: hex, hex })),
+      ...Array.from({ length: 55 }, (_, n) => ({ id: `e-far-${n}`, name: `Fen Reach ${n + 1}`, type: 'location', parentId: 'e01-fen', key: String(2001 + n), hex: String(2001 + n) })),
+      { id: 'e09-chapel', name: 'The Drowned Chapel', type: 'location', parentId: 'e-0412', exploration: 'dungeon' },
+    ];
+    world.tables.packs.push({ id: 'pack-end', owner_user_id: gm, campaign_id: null, name: 'The Sallow Fen', version: '1', kind: 'setting', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-12-29T12:00:00Z' });
+    world.tables.campaign_packs.push({ id: 'link-end', campaign_id: quay, pack_id: 'pack-end', pack_name: 'The Sallow Fen', option_choices: {}, overrides: {}, priority: 2 });
+    for (const data of hexes ? wild : banks) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-end', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+    const visited = (id: string, name: string, entryId: string | null, at: string) =>
+      world.tables.places.push({ id, campaign_id: quay, name, description: '', pack_id: entryId && 'pack-end', pack_entry_id: entryId, pack_type: entryId && 'location', pack_parent_id: null, pack_key: null, version: 1, undone: false, created_by: gm, created_at: at, updated_at: at });
+    if (!hexes) {
+      visited('place-end-weir', 'Camp by the Weir', null, '2026-11-24T12:00:00Z');
+      visited('place-end-keep', 'Greywater Keep', 'e10-keep', '2026-11-25T12:00:00Z');
+    }
+    visited('place-end-chapel', 'The Drowned Chapel', 'e09-chapel', '2026-11-26T12:00:00Z');
+    const now = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === quay)!.seconds);
+    world.tables.expeditions.push({ id: 'expedition-end', campaign_id: quay, session_id: null, mode: 'cellars', started_at: now - 600, ended_at: null, who_went: [nell], summary: null, started_by: gm, undone: false, version: 1 });
+    world.tables.group_places.push({ id: 'group-place-end', campaign_id: quay, expedition_id: 'expedition-end', group_number: 1, place_id: 'place-end-chapel', shown: true, moved_on: false, undone: false, created_at: '2026-11-26T12:00:00Z' });
+  }
 }
 
 // Set the date (the whole Scene's S10; page 16, T6), only with ?date=1: a new campaign whose calendar start isn't set
