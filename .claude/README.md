@@ -44,7 +44,7 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 
 ## Review before a merge
 
-- The driver runs the `reviewer` once on each code pull request before it merges. A spec's pull request is reviewed once, on the whole integration branch, after its last ticket merges (ib-1). A plan batch is reviewed once, after its last row (lc-2). Docs-only and scripts-only pull requests are skipped. A pull request with a migration or access rules is always reviewed.
+- The driver runs the `reviewer` once on each code pull request before it merges. A spec's pull request is reviewed once, on the whole integration branch, after its last ticket merges (ib-1). **A loop of more than 25 tickets gets one review at its middle too** (`.claude/agents/driver.md`, The middle review): the last review then reads only what came after it, and what it did not reach. A plan batch is reviewed once, after its last row (lc-2). Docs-only and scripts-only pull requests are skipped. A pull request with a migration or access rules is always reviewed.
 - The findings go in one comment on the pull request. The pull request's text says "Reviewed: local reviewer, N findings, fixed / not". For a pull request that draws a screen, the comment names the mockup or ruling it was compared against.
 - The reviewer reports first. A pull request that gets a review merges only after its comment is on it (`CLAUDE.md`, Branches and pull requests: on whose word).
 - One fresh worker fixes the findings (`CLAUDE.md`, One integration branch per spec; Plan batches).
@@ -103,7 +103,7 @@ Where this section differs from the rules above or in `CLAUDE.md`, those rules w
 | 2 | Spec, a file in `docs/specs/` | `to-spec` | Opus, medium |
 | 3 | Tickets, GitHub issues, each sized for one fresh worker | `to-tickets` | Opus, medium |
 | 4 | Build: the driver orchestrates; a fresh `builder` per ticket | `implement-spec`, `tdd` | Opus, medium |
-| 5 | Review, once per spec | `code-review` (the project's copy) | Fable, high |
+| 5 | Review, once per spec (twice above 25 tickets) | `code-review` (the project's copy) | Fable, high |
 | 6 | Retro, per spec | `retro`, `writing-for-agents` | Opus, high |
 | 7 | Every third loop: an architecture pass, and with it a code health check by a fresh agent; both report only | `improve-codebase-architecture`, `codebase-design`, `domain-modeling`, `grilling` | Fable, high |
 
