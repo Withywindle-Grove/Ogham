@@ -293,8 +293,9 @@ export function whoHint(input: {
   const noHp = !!hpWrong && !input.hp!.typed;
   const noAlignment = !!input.alignment && input.alignment.required && !input.alignment.set;
   const word = (input.alignment?.label ?? 'alignment').toLowerCase();
-  // A roll typed but out of range is said in full: it isn't missing, it's wrong. So is an alignment the class can't take.
-  if (hpWrong && !noHp) return { problem: hpWrong, hint: hpWrong };
+  // A roll typed but out of range is said in full by Next and under its field; the foot keeps its own line, without hp.
+  if (hpWrong && !noHp) return { problem: hpWrong, hint: whoHint({ ...input, hp: null }).hint };
+  // An alignment the class can't take is said in full: it isn't missing, it's wrong.
   if (input.alignment?.problem) return { problem: input.alignment.problem, hint: input.alignment.problem };
   const missing = [noName ? 'Name' : null, noHp ? 'hp' : null, noAlignment ? word : null].filter((m): m is string => !!m);
   if (missing.length > 0) {

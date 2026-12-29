@@ -92,6 +92,7 @@ import { StatusMarks, useStatusBook } from './Statuses.tsx';
 import { Breakdown, ChoiceCard, StackedButton } from '../ui/parts.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { forgetKept, keptWhen, keptWords, readKept, type KeptPicks } from './keptCreation.ts';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { ApprovalFold, AverageStepper, BookType, CreationLeave, CreationLoading, CreationStep, useBackWord, useCreationLeave, useLeaveWord, DerivedFields, DetailRow, EntryPanel, PickGroup, PickRow, StartOverCallout, TableFold, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
 import { alignmentEntry, fieldEntries, languageEntries, type EntryContext } from '../modules/characters/listEntries.ts';
 import { languageList } from '../modules/characters/creationGuide.ts';
@@ -2249,6 +2250,7 @@ function CreateCharacterSteps({
                   }}
                 />
               </div>
+              {hpState?.typed && hpState.problem && <ErrorLine>{hpState.problem}</ErrorLine>}
             </WhoTile>
           )}
         </div>

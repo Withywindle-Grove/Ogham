@@ -76,8 +76,8 @@
   flex-basis: auto;
 }
 
-/* A row with only a name (no line under it): the name stands in the middle of Pick's height. */
-.pick-row--lines:not(:has(> .pick-row__lines)) .pick-row__body:has(+ .pick-row__picks) {
+/* The name stands in the middle of Pick's height, with a line under it or none, so the names of a row are level. */
+.pick-row--lines .pick-row__body:has(+ .pick-row__picks) {
   align-self: stretch;
   justify-content: center;
 }

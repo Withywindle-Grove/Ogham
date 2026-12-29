@@ -239,7 +239,9 @@ describe('Who they are: hit points (cr-12)', () => {
     expect(heading()).toBe('Who they are');
     await user.type(screen.getByLabelText('Name'), 'Tam');
     await typeIn(user, 'Hit points', '9');
-    expect(hint()).toBe('1d8 gives 1–8: type what the dice showed.');
+    // Refused in the error line under the number; the foot keeps its own line.
+    expect(screen.getByRole('alert').textContent).toBe('1d8 gives 1–8: type what the dice showed.');
+    expect(hint()).toBe('Leaning missing');
     await next(user);
     expect((await screen.findAllByText('1d8 gives 1–8: type what the dice showed.')).length).toBeGreaterThanOrEqual(2);
     expect(heading()).toBe('Who they are');

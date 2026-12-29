@@ -155,7 +155,10 @@ for (const { width, height, scheme } of VIEWS.filter((v) => v.width !== 820)) {
 
     await page.getByRole('textbox', { name: 'Hit points' }).fill('99');
     await pick(page, 'Reed');
-    await expect(page.getByRole('status', { name: 'Step status' })).toContainText('1d4 gives 1–4');
+    // Refused in the error line's grey band, inside the tile.
+    const refused = page.getByRole('group', { name: 'Hit points', exact: true }).getByRole('alert');
+    await expect(refused).toContainText('1d4 gives 1–4');
+    expect(await refused.evaluate((el) => getComputedStyle(el).borderLeftWidth)).toBe('4px');
     await checked(page, `106-nd-hp-refused-${width}-${scheme}`);
   });
 
@@ -187,6 +190,11 @@ for (const { width, height, scheme } of VIEWS.filter((v) => v.width !== 820)) {
     await page.getByText("1 more needs the GM's approval").click();
     await expect(page.getByText('Not open to marsh chaplain')).toBeVisible();
     expect(await inFirstRow(page)).toBe(wide ? 2 : 1);
+    // Two names in one row are level, with a line under one of them only.
+    if (wide) {
+      const tops = await page.getByRole('group', { name: 'Leaning' }).locator('.pick-row__name').evaluateAll((els) => els.slice(0, 2).map((el) => el.getBoundingClientRect().top));
+      expect(tops[1]).toBeCloseTo(tops[0]!, 0);
+    }
     const lodge = page.getByRole('group', { name: 'Lodge', exact: true });
     await lodge.getByText('3 to choose from').click();
     await checked(page, `106-nd-closed-and-table-${width}-${scheme}`);
