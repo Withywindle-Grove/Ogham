@@ -8,10 +8,15 @@
 // plus what was read from the cache, plus what was written to it). That is the history the next reply will carry.
 // It reads only those numbers, from the end of the record. A worker's replies inside the record are skipped.
 //
+// It also gives a session the page of the look (docs/design/look.md, 29 Dec 2026), once and again when it is needed:
+// scripts/look-page.mjs. Here, and not in a hook of its own, because this one already runs in every session.
+//
 // It never blocks: on anything it can't read it says nothing and lets the message through.
 // Claude Code passes the event as JSON on stdin; what this prints on stdout is added to what the session reads.
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { closeSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pageForSession } from './look-page.mjs';
 
 /** Past this many tokens of history, the session is warned (150,000 since 16 Dec, tu-1: rows past 250,000 held half the spend; 250,000 from 27 Nov, lp-6; 400,000 from 21 Nov; before that 250,000, then 150,000, rvw-5). */
 export const LIMIT = 150_000;
@@ -65,6 +70,21 @@ function tailOf(path, bytes = TAIL_BYTES) {
   }
 }
 
+/** The page of the look for this session, or '' when it has it, or when git or the record cannot be read. */
+function lookFor({ session_id: session, transcript_path: path }) {
+  try {
+    let record = '';
+    try {
+      record = readFileSync(path, 'utf8');
+    } catch {
+      // A session's first message can come before its record is on disk.
+    }
+    return pageForSession({ session, record, cwd: dirname(dirname(fileURLToPath(import.meta.url))) });
+  } catch {
+    return ''; // As the warning: it must never stop a message.
+  }
+}
+
 function main() {
   try {
     let input = '';
@@ -72,13 +92,20 @@ function main() {
     process.stdin.on('data', (chunk) => (input += chunk));
     process.stdin.on('end', () => {
       try {
-        const path = JSON.parse(input)?.transcript_path;
-        const message = path ? messageFor(carriedBy(tailOf(path))) : '';
-        if (message) console.log(message);
+        const event = JSON.parse(input);
+        const path = event.transcript_path;
+        try {
+          const message = path ? messageFor(carriedBy(tailOf(path))) : '';
+          if (message) console.log(message);
+        } catch {
+          // A session's first message can come before its record is on disk; it still gets the page.
+        }
+        const look = lookFor(event);
+        if (look) console.log(look);
       } catch {
         // Say nothing: a warning that fails must never stop a message.
       }
-      process.exit(0);
+      // No process.exit here: on Windows it can cut off the page before the pipe has taken it.
     });
   } catch {
     process.exit(0);

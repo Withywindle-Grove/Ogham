@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: the standard look (no loop yet; it goes with the architecture review)
-absorbed-into: `docs/06-screens-and-design.md`, The standard look (2026-12-27; std-18 to std-33 on 2026-12-29). Built: the shared parts (PR #2319). Each later ruling names its ticket below
+absorbed-into: `docs/06-screens-and-design.md`, The standard look (2026-12-27; std-18 to std-34 on 2026-12-29). Built: the shared parts (PR #2319). Each later ruling names its ticket below
 supersedes: ft-1 (a foot button at its own width); R3-6 for buttons and chips (square corners); 96-1B (Not now stacked above the main button, on a tablet); the 2026-10-25 rule "tablet keeps the primary action top right"; 97-G68 for the look of a joined row (the open tab filled in the accent); 97-G27 for the grey fill and the glow of a person row; the "Figures" conformance row (the slashed zero); by the later rulings: the ink of std-4 and of the book sub-heading (cef-10, page 70) (std-23), the line "Average" of final drafts A3 and A5 (std-25), and the ⓘ on its own line at the right (#1330; std-21)
 ---
 
@@ -54,6 +54,7 @@ Times are UTC. "Built with" names the ticket; until it is on `main` the ruling i
 | std-31 | A tile that can't be used now has the inactive look, and a tap says why. No reason stands on the page. Francis spoke of Next turn. (Claude) the tile beside it, and every other held tile | 29 Dec, 01:18: "in the case where next turn cannot be pressed show our "inactive" colors and format. the message appears if the gm tries to click"; pictures 01:37: "yes" | #2424 for the night; #2466 for the rest, after a drawing |
 | std-32 | The weather card after the roll: no small title; the weather's own words are the title, 20 px, red; each effect on its own line, its name bold; the icon in a circle at the right, in the weather's color, with 48 px of space at its right on a tablet. The sizes: `06`, The standard look | 29 Dec, 01:41: remove "today's weather", keep the weather's own words, "add color and our up to date formatting"; 01:52: "Icon is too small, and should be centered in a circle"; 02:05: "The margin at right is too small compared to the open space at right"; 02:08: "This is the better spacing" | #2452 |
 | std-33 | The title of every notice on the Scene is red, 24 px, and the moon of a night notice is amber. A place's own name stays black. (Claude) that a player's notice and the caller's suggestion follow: the question named a vote, a timer, a trap and travel | 29 Dec, 02:44: "Drawing is right" (the night, #2462); 02:49: "Oh yes the titles"; "No need to mock it up" | #2455, #2462 |
+| std-34 | A pop-up may have a title that repeats what was tapped only where its ⓘ has no other words to stand after: Notes gets the title "Notes". Each other ⓘ that stood alone moves to the words that it explains. The ⓘ on a status with no time ("Only the GM changes the time left.") goes | 29 Dec, 10:27 UTC: "Yes", to the question with two pictures | #2456 |
 
 The palette's source is `docs/design/notes/style-direction-brief.md` (23 October 2026, a draft). The rest of that brief stays on hold.
 
