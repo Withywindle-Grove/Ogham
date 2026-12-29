@@ -122,8 +122,9 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       if (!visible(pill)) continue;
       const room = pill.getBoundingClientRect();
       for (const part of pill.children) {
+        if (!visible(part)) continue; // words for a screen reader alone
         const at = part.getBoundingClientRect();
-        const over = Math.max(room.left - at.left, at.right - room.right);
+        const over = Math.max(room.left - at.left, at.right - room.right, room.top - at.top, at.bottom - room.bottom);
         const name = part.getAttribute('aria-label') ?? part.textContent?.trim() ?? '';
         if (over > 1) problems.push(`− + pill cut off (${Math.round(over)}px past its edge): ${part.tagName.toLowerCase()} "${name}"`);
         if (part instanceof HTMLInputElement && part.value !== '' && part.scrollWidth > part.clientWidth + 1) {

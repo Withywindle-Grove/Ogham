@@ -46,19 +46,26 @@ async function openResolve(page: Page, query: string) {
   return pop;
 }
 
-// Purpose 8, between the sizes (#2477): the smallest phone, and a narrow Split View on a tablet, whose pop-up is no
-// wider than a phone's: every pill whole there too, beside a seven-digit sum and with Larger text.
-for (const width of [320, 600]) {
+// Purpose 8, between the sizes (#2477): the smallest phone, and a narrow Split View on a tablet (under 700 px the pop-up
+// is no wider than 440 px): every pill whole there too, under its name, beside a seven-digit sum and with Larger text.
+for (const width of [320, 600, 690]) {
   for (const text of ['normal', 'larger'] as const) {
-    test(`every pill of the XP rows stands whole in a ${width} px window (${text} text)`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 820 });
-      await page.addInitScript((chosen) => localStorage.setItem('grimoire.textSize', chosen), text);
-      const pop = await openResolve(page, 'foesXp=messy');
-      await expect(pop.locator('.stepper')).toHaveCount(3);
-      expect(await pop.locator('.book-table__box').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-      // The pills only: at 320 px with Larger text the Scene page behind is 3 px too wide, under the 375 px it is held to.
-      expect((await layoutProblems(page)).filter((p) => p.includes('pill'))).toEqual([]);
-    });
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`every pill of the XP rows stands whole in a ${width} px window (${text} text, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 820 });
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.addInitScript((chosen) => localStorage.setItem('grimoire.textSize', chosen), text);
+        const pop = await openResolve(page, 'foesXp=messy');
+        await expect(pop.locator('.stepper')).toHaveCount(3);
+        const [name, pill] = [await box(pop.getByText('Bog lurker', { exact: true })), await box(pop.locator('.stepper').first())];
+        expect(pill.y, 'the pill under the name').toBeGreaterThanOrEqual(name.y + name.height);
+        await page.screenshot({ path: `test-results/layout-screens/2477-resolve-xp-pills-${text}-${width}-${scheme}.png` });
+        expect(await pop.locator('.book-table__box').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        const problems = await layoutProblems(page);
+        // At 320 px with Larger text the Scene page behind is 3 px too wide, under the 375 px the app is held to.
+        expect(width === 320 && text === 'larger' ? problems.filter((p) => !p.startsWith('scrolls sideways')) : problems).toEqual([]);
+      });
+    }
   }
 }
 

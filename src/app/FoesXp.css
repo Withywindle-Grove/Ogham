@@ -1,4 +1,4 @@
-/* The XP tab of Resolve encounter (LU13; page 86, 86-A2 to A4, 86-P1; page 97, 97-G20): its parts 12 px apart; the pack's own words in
+/* The XP tab of Resolve encounter (LU13; page 86, 86-A2 to A4; page 97, 97-G20): its parts 12 px apart; the pack's own words in
    italic; each foe's XP each, and a dice count's average line, quiet under it. */
 .foes-xp {
   display: flex;
@@ -37,7 +37,7 @@
   container-type: inline-size;
 }
 
-@container (max-width: 25.9em) {
+@container (max-width: 26em) {
   .foes-xp__table,
   .foes-xp__table :is(thead, tbody) {
     display: block;
@@ -85,7 +85,8 @@
     text-align: center;
   }
 
-  /* One width for every pill, also beside a seven-digit sum, so the + of each row stands under the last. */
+  /* One width for every pill, also beside a seven-digit sum (a little less there with Larger text), so each + stands
+     under the last. */
   .foes-xp__table .typed-stepper__input {
     flex-basis: calc(var(--tap-step) + var(--space-6));
     inline-size: calc(var(--tap-step) + var(--space-6));
