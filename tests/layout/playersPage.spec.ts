@@ -171,7 +171,7 @@ const STATES: State[] = [
     open: async (page) => {
       await players(page, '', /The Drowned Marches/);
       await page.getByRole('button', { name: /^More for Wren/ }).click();
-      await page.getByRole('button', { name: /^Remove/ }).click();
+      await page.getByRole('button', { name: 'Remove character' }).click();
       await page.getByRole('group', { name: /^Remove Wren/ }).getByRole('button', { name: 'Remove' }).click();
       const erase = page.getByRole('button', { name: /^Delete .*permanently|^Delete permanently/ });
       await expect(erase).toBeVisible();

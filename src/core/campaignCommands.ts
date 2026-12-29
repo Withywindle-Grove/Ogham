@@ -145,6 +145,36 @@ export const revokeInvite = defineCommand({
 });
 
 /**
+ * The GM removes a player from the campaign (#2453). Their approved characters become the GM's and stay in the party;
+ * `closeLinks` closes every open invite link too. The database refuses anyone who isn't a player here
+ * (public.remove_player). Its Undo brings all of it back, unless the person has joined again.
+ */
+export const removePlayer = defineCommand({
+  name: 'member.remove',
+  // It makes the removal's record, which Undo marks undone, and removes the membership, which that brings back.
+  undo: ['making', 'deletion'],
+  target: (input: { campaignId: string; userId: string; closeLinks: boolean }) => ({ campaignId: input.campaignId, userId: input.userId }),
+  allowed: (user, target) => isGm(user, target.campaignId) && target.userId !== user.id,
+  wrote: (_input, id: string) => ({ table: 'removed_players', id }),
+  run: async (db, _user, input) => {
+    const { data, error } = await db.rpc('remove_player', { campaign: input.campaignId, player: input.userId, close_links: input.closeLinks });
+    return error ? fromError<string>(error) : ok(data);
+  },
+  describe: ({ events }, { by }) => {
+    const record = events.find((e) => e.targetTable === 'removed_players' && e.before === null);
+    return record ? by(`removed ${removedName(record.after)}`) : null;
+  },
+  describeUndo: ({ events }, { by, names }) => {
+    if (!events.some((e) => e.targetTable === 'removed_players' && e.after?.undone === true)) return null;
+    // The membership that came back names the person.
+    const back = events.find((e) => e.targetTable === 'members' && e.before === null)?.after?.user_id;
+    return by(`undid a removal: ${(typeof back === 'string' ? names.people.get(back) : undefined) ?? 'a player'} is in the campaign again`);
+  },
+});
+
+const removedName = (record: Record<string, unknown> | null) => String(record?.name ?? '').trim() || 'a player';
+
+/**
  * Anyone signed in may try a code; the database decides whether it's valid. Returns the campaign id. The database
  * answers a code that isn't valid with null, not a refusal, so that it can count the failed try (#1608).
  */
@@ -307,6 +337,7 @@ export function registerCampaignCommands(registry: CommandRegistry): void {
     createInvite,
     revokeInvite,
     redeemInvite,
+    removePlayer,
     setActiveCharacter,
     createCompany,
     renameCompany,
