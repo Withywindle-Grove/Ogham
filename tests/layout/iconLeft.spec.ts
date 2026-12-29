@@ -144,7 +144,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const sections = { 'gallery-stacked': '#stacked-button', 'gallery-sheet-foot': '#sheet-foot' } as const;
         for (const [screen, id] of Object.entries(sections)) await page.locator(id).screenshot({ path: shotPath(screen, size.width, scheme) });
         await expectIconLeft(page.locator('#stacked-button'), 5);
-        await expectIconLeft(page.locator('#sheet-foot'), 6);
+        await expectIconLeft(page.locator('#sheet-foot'), 5);
         await noSideways(page);
       });
 
@@ -299,7 +299,7 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose (I3): Make camp's sheet (where the camp has a quick-camp rule): Make camp and Quick camp, icons left.
+      // Purpose (I3): Make camp's sheet (where the camp has a quick-camp rule): Quick camp and Make camp, icons left.
       test('Make camp’s sheet', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&daylight=1&marks=all&camp=quick');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();

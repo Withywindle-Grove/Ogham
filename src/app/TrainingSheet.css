@@ -18,12 +18,6 @@
   gap: var(--space-1);
 }
 
-/* Alone and With a mentor (la-4; 75-D1, P3): one height and width. The grid's columns give the width; each button
-   stretches to the row's height, where a name that wraps at 375 px makes one taller. */
-.training__who .button-row--grid > button {
-  align-self: stretch;
-}
-
 /* "Who trains <name>" with its ⓘ beside it (page 75's redraw, 75-D1; #1330). */
 .training__label {
   display: flex;

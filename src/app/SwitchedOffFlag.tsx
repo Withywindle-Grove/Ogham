@@ -163,7 +163,7 @@ export function SwitchedOffLines({
             <p className="switched-off__words">{words.since}</p>
             {words.others && <p className="switched-off__words">{words.others}</p>}
             <div className="dialog__actions">
-              <button type="button" className="button-secondary switched-off__turn-on" onClick={(event) => void turnBackOn(shown, event.currentTarget)}>
+              <button type="button" className="button-secondary" onClick={(event) => void turnBackOn(shown, event.currentTarget)}>
                 {words.button}
               </button>
             </div>

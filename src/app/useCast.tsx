@@ -71,7 +71,7 @@ export function useCast({
     const light = reversed || !lightUnits ? null : facts.lightOf(spell, lightUnits);
     const effect = facts.effectOf(spell, level, lightUnits ?? {}, reversed);
     const send = async (targets: string[], requestId?: string) => {
-      const input = { character, spell, level, name, usesPerDay, light, ...(effect ? { effect: { ...effect.sends, targets } } : {}), ...(memorised ? { reversed: true } : {}) };
+      const input = { character, spell, level, name, usesPerDay, light, ...(effect ? { effect: { ...effect.sends, targets } } : {}), ...(memorised ? { reversed: true } : reversed ? { reversedAtCast: true } : {}) };
       const result = await runCommand(registry, db, user, castSpell, input, requestId ? { requestId } : {});
       if (!result.ok) return result.message;
       if (effect) logChanged();

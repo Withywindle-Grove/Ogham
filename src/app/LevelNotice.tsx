@@ -318,7 +318,7 @@ export function LevelPopUp({
   // Plan training (LU10): the sheet in the pop-up's place; its ✕ comes back here, its ask closes both.
   if (planning && trainingSheet) return <>{trainingSheet(() => setPlanning(false), onClose)}</>;
   return (
-    <Dialog label={view.popTitle} bookHeading onClose={onClose} preview={preview} reading={accent === null}>
+    <Dialog label={view.popTitle} onClose={onClose} preview={preview} reading={accent === null}>
       <div className="level-notice">
         {view.quote && <p className="reading level-notice__quote">{view.quote}</p>}
         <p className="reading">{view.lead}</p>
@@ -351,7 +351,7 @@ export function LevelPopUp({
         {blocked.sheet}
         {experienceOpen && experience?.(() => setExperienceOpen(false))}
         {rules && (
-          <Dialog label={rules.title} bookHeading onClose={() => setRules(null)} reading>
+          <Dialog label={rules.title} onClose={() => setRules(null)} reading>
             <p className="reading level-notice__quote">{rules.note}</p>
             {rulesSource && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${rulesSource}`} end />}
           </Dialog>

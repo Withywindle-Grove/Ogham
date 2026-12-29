@@ -25,8 +25,11 @@ import { MoveOnSpecimens } from './MoveOnSpecimens.tsx';
 import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
 import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
+import { ChoiceRowSpecimens } from './ChoiceRowSpecimens.tsx';
+import { MinusPlusSpecimens } from './MinusPlusSpecimens.tsx';
 import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
 import { ButtonTipSpecimens } from './ButtonTipSpecimens.tsx';
+import { TextPartsSpecimens } from './TextPartsSpecimens.tsx';
 import { TileGridSpecimens } from './TileGridSpecimens.tsx';
 import { PackPicksSpecimens } from './PackPicksSpecimens.tsx';
 import { MenuBarSpecimens } from './MenuBarSpecimens.tsx';
@@ -511,11 +514,11 @@ export function Gallery() {
           <Dialog preview label="End the expedition?" onClose={() => undefined}>
             <p>Time stops, lights go out, and the party comes home.</p>
             <div className="dialog__actions">
-              <button type="button" className="button-primary">
-                End it
-              </button>
               <button type="button" className="button-secondary button-secondary--small">
                 Not now
+              </button>
+              <button type="button" className="button-primary">
+                End it
               </button>
             </div>
           </Dialog>
@@ -762,7 +765,7 @@ export function Gallery() {
         <Specimen name="Magic, six spell levels with level 4 at none (left out): the levels wrap, nothing clipped">
           <MagicBlock magic={GALLERY_MAGIC_LEVELS} onOpen={() => {}} />
         </Specimen>
-        <Specimen name="Magic, five kinds: past two rows at full size the tabs take the small size">
+        <Specimen name="Magic, five kinds: the tabs on one line on a tablet, a list on a phone">
           <MagicBlock magic={GALLERY_MAGIC_KINDS} onOpen={() => {}} />
         </Specimen>
         <Specimen name="Magic, a list of 11 folds after 8">
@@ -930,7 +933,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (ft-1, 2026-11-14: a sheet's foot); new pictures. */}
-      <Section id="sheet-foot" title="A sheet's foot (ft-1): buttons at the right in code order; stacked only when they don't fit a row">
+      <Section id="sheet-foot" title="A pop-up's foot (prt-6): equal parts, the main button last; 16 px, then a list, where the words don't fit">
         <SheetFootSpecimens Specimen={Specimen} />
       </Section>
 
@@ -992,6 +995,14 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (la-4, 79-4 G2); new pictures. */}
+      <Section id="choice-row" title="The row of choices: one pill; two rows, then a list, where the words don't fit">
+        <ChoiceRowSpecimens Specimen={Specimen} />
+      </Section>
+
+      <Section id="minus-plus" title="− and +: one pill, the number between the two">
+        <MinusPlusSpecimens Specimen={Specimen} />
+      </Section>
+
       <Section id="button-group" title="The button group: one height, equal widths, the icon beside the word">
         <ButtonGroupSpecimens Specimen={Specimen} />
       </Section>
@@ -1027,7 +1038,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}
-      <Section id="pack-picks" title="The Pack tab's picks: J2, the track; K1 Rose, the leaving fill">
+      <Section id="pack-picks" title="The Pack tab's picks: the type of a thing; K1 Rose, the leaving fill">
         <PackPicksSpecimens Specimen={Specimen} />
       </Section>
 
@@ -1081,6 +1092,11 @@ export function Gallery() {
         <TimerSpecimens Specimen={Specimen} />
       </Section>
 
+      {/* Last, so the sections above keep their pictures (shared parts, #2324; 105-5, 105-5P); new pictures. */}
+      <Section id="text-parts" title="The section heading, the small name, the error line and the toggle">
+        <TextPartsSpecimens Specimen={Specimen} />
+      </Section>
+
       {reason && (
         <Dialog label="Not allowed" onClose={() => setReason(null)}>
           <p>{reason}</p>
@@ -1090,11 +1106,11 @@ export function Gallery() {
         <Dialog label="End the expedition?" onClose={() => setDialog(false)}>
           <p>Time stops, lights go out, and the party comes home.</p>
           <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setDialog(false)}>
-              End it
-            </button>
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setDialog(false)}>
               Not now
+            </button>
+            <button type="button" className="button-primary" onClick={() => setDialog(false)}>
+              End it
             </button>
           </div>
         </Dialog>

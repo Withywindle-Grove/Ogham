@@ -163,12 +163,12 @@ describe('The encounter run', () => {
     expect(within(sheet()).queryByText(/From your setting/)).toBeNull();
   });
 
-  // Purpose (cef-2; 97-G14): the step's heading is the book's red name on every sheet of the run.
-  it('sets the step’s heading as the book’s name', async () => {
+  // Purpose (std-5; 97-G14): the step's heading is the pop-up's one title on every sheet of the run.
+  it('sets the step’s heading as the pop-up’s title', async () => {
     const { user: tap } = run([SURPRISE, INITIATIVE]);
-    expect(within(sheet()).getByRole('heading', { name: 'Caught unawares' }).classList.contains('book-heading')).toBe(true);
+    expect(within(sheet()).getByRole('heading', { name: 'Caught unawares' }).className).toBe('dialog__title');
     await tap.click(button('Party'));
-    expect((await screen.findByRole('heading', { name: 'Who goes first' })).classList.contains('book-heading')).toBe(true);
+    expect((await screen.findByRole('heading', { name: 'Who goes first' })).className).toBe('dialog__title');
   });
 });
 

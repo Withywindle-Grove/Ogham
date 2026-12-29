@@ -43,14 +43,6 @@
     var(--tile-glow);
 }
 
-.encounter-sheet__start {
-  display: inline-flex;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: center;
-  inline-size: 100%;
-}
-
 .encounter-sheet__not-built {
   display: flex;
   flex-direction: column;

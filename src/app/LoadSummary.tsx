@@ -219,7 +219,7 @@ export function LoadTile({ load, rules, onOpen }: { load: Exclude<CarriedLoad, {
   const heading = rules.heading && rules.heading !== BURDEN_HEADING ? rules.heading : 'Load';
   const { words, line, bar } = loadTileWords(load, rules);
   return (
-    <button type="button" className="page-tile load-tile" aria-label={`${heading}: ${[words, line].filter(Boolean).join(', ')}. Open the Pack`} onClick={onOpen}>
+    <button type="button" className="tile-surface page-tile load-tile" aria-label={`${heading}: ${[words, line].filter(Boolean).join(', ')}. Open the Pack`} onClick={onOpen}>
       <span className="page-tile__label">{heading}</span>
       {words && (
         <span className={load.over ? 'load-tile__level load-tile__level--over' : 'load-tile__level'}>

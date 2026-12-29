@@ -29,13 +29,6 @@
   min-inline-size: 0;
 }
 
-/* A creature's one button is half the foot wide, as a person's two are (97-G32); a phone's is whole. */
-@media (min-width: 700px) {
-  .dialog > .entry-sheet + .dialog__actions > :only-child {
-    inline-size: calc((100% - var(--space-3)) / 2);
-  }
-}
-
 /* The first row leaves the ✕ its place. */
 .entry-sheet > :first-child {
   margin-inline-end: calc(var(--tap) + var(--space-1));

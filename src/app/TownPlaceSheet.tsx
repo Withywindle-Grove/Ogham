@@ -226,7 +226,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
 
   return (
     <SheetScope.Provider value>
-      <Dialog wide bookHeading label={title} over={townName} onClose={onClose} onBack={back} onEscape={back}>
+      <Dialog wide label={title} over={townName} onClose={onClose} onBack={back} onEscape={back}>
         {/* A pop-up opened from the sheet (the picture opened large) keeps its own form. */}
         <SheetScope.Provider value={false}>
           <div ref={body} className={`town-sheet${picture || withPeople ? ' town-sheet--two' : ''}`}>

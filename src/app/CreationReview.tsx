@@ -15,7 +15,6 @@ import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/tr
 import { CreationLoading, CreationStep, EntryPanel, ReviewSections, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { loadEquipContext, type EquipContext } from './EquipWarning.tsx';
 import { Breakdown } from '../ui/parts.tsx';
@@ -190,6 +189,17 @@ export function CreationReview({
           <div className="dialog__actions">
             <button
               type="button"
+              className="button-secondary"
+              onClick={() => {
+                setFailedSheet(false);
+                onLeave();
+              }}
+            >
+              <Icon name="exit-door" size={20} />
+              Save and leave
+            </button>
+            <button
+              type="button"
               className="button-primary"
               onClick={() => {
                 setFailedSheet(false);
@@ -200,17 +210,6 @@ export function CreationReview({
               <Icon name="refresh" size={20} />
               Try again
             </button>
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => {
-                setFailedSheet(false);
-                onLeave();
-              }}
-            >
-              <Icon name="exit-door" size={20} />
-              Save and leave
-            </button>
           </div>
         </Dialog>
       )}
@@ -218,25 +217,22 @@ export function CreationReview({
         <Dialog label="Start over?" onClose={() => setAskingStartOver(false)} noClose>
           <p className="reading">{`Everything you chose for ${data.character.name} goes, and creation begins again at step 1. Nothing has been sent to your GM yet.`}</p>
           {/* Both plain, Start over outermost (cs-26): an act that destroys a draft does not take the accent. */}
-          {/* A button group in the foot's own box (la-4; 79-4 G2; #1121): one height, equal widths. */}
           <div className="dialog__actions">
-            <ButtonGroup>
-              <button type="button" className="button-secondary" onClick={() => setAskingStartOver(false)}>
-                Keep going
-              </button>
-              <button
-                type="button"
-                className="button-secondary"
-                onClick={() => {
-                  setAskingStartOver(false);
-                  void onStartOver(data);
-                }}
-              >
-                {/* #1133 R3-10 (Francis, 2026-12-19): Start over takes the turned-back arrow; Keep going has no icon that fits. */}
-                <Icon name="anticlockwise-rotation" size={20} />
-                Start over
-              </button>
-            </ButtonGroup>
+            <button type="button" className="button-secondary" onClick={() => setAskingStartOver(false)}>
+              Keep going
+            </button>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => {
+                setAskingStartOver(false);
+                void onStartOver(data);
+              }}
+            >
+              {/* #1133 R3-10 (Francis, 2026-12-19): Start over takes the turned-back arrow; Keep going has no icon that fits. */}
+              <Icon name="anticlockwise-rotation" size={20} />
+              Start over
+            </button>
           </div>
         </Dialog>
       )}

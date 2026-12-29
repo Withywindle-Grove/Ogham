@@ -64,7 +64,7 @@ for (const size of SIZES) {
       // eslint-disable-next-line tome/layout-open-tab
       await pop.getByRole('button', { name: 'Rules for training' }).click();
       await expect(page.getByRole('dialog', { name: 'Training' })).toBeVisible();
-      expect(await layoutProblems(page)).toEqual([]);
+      await checked(page, `75-C1-gate-rule-${shot(size.width)}-${scheme}`);
     });
 
     // Purpose (75-C3): in downtime, downtime is ticked and the one accent is Plan training.

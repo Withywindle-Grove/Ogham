@@ -1,7 +1,7 @@
 /* The Open book (OpenBook.tsx; page 104, frames 104-G1 to G3 and Q18 to Q20). Tokens only. */
 
 /* The card is the book itself: its pages reach its edges, and each scrolls by itself under the ✕. */
-.dialog:has(> .dialog__head > .dialog__lead > .open-book) {
+.dialog:has(> .dialog__head > .dialog__first-row > .open-book) {
   position: relative;
   inline-size: 100%;
   max-inline-size: var(--open-book-width);
@@ -10,7 +10,7 @@
   background: var(--page);
 }
 
-.dialog > .dialog__head:has(> .dialog__lead > .open-book) {
+.dialog > .dialog__head:has(> .dialog__first-row > .open-book) {
   position: static;
   flex: 1;
   align-items: stretch;
@@ -20,13 +20,13 @@
   background: none;
 }
 
-.dialog__lead:has(> .open-book) {
+.dialog__first-row:has(> .open-book) {
   display: flex;
   min-block-size: 0;
   padding: 0;
 }
 
-.dialog__head > .dialog__lead:has(> .open-book) ~ .close-button {
+.dialog__head > .dialog__first-row:has(> .open-book) ~ .close-button {
   position: absolute;
   /* Over the page's first line, which stays while the page scrolls. */
   z-index: 2;
@@ -389,7 +389,7 @@
 
 /* The book with words on both pages (104-F1, F2, F5): the fold in the middle, the words in two columns on either side
    of it, what is left in the columns after them, and the chevrons in the margins. */
-.dialog:has(> .dialog__head > .dialog__lead > .open-book--pages) {
+.dialog:has(> .dialog__head > .dialog__first-row > .open-book--pages) {
   max-inline-size: var(--open-pages-width);
 }
 
@@ -539,13 +539,13 @@
 
 /* A phone (Q18 to Q20): the sheet from the foot at its full height, on the pop-up's own ground, with no fold. */
 @media (max-width: 699px) {
-  .dialog.dialog--sheet:has(> .dialog__head > .dialog__lead > .open-book) {
+  .dialog.dialog--sheet:has(> .dialog__head > .dialog__first-row > .open-book) {
     block-size: 90dvh;
     max-inline-size: none;
     padding: 0;
   }
 
-  .dialog.dialog:has(> .dialog__head > .dialog__lead > .open-book) {
+  .dialog.dialog:has(> .dialog__head > .dialog__first-row > .open-book) {
     background: var(--popup);
   }
 

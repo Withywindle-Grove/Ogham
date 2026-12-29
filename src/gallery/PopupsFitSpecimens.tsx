@@ -35,7 +35,7 @@ const PLACE = 'The Drowned Steps'; // words: names
 /** A messy title: 45 letters, as the spec's messy cases ask. */
 const LONG_TITLE = 'The oath of the Lantern Wardens at Drownstair'; // words: names
 
-/** The foot of a pop-up you act in (ft-1): two buttons at the right. */
+/** The foot of a pop-up you act in (std-6): the plain button, then the main one. */
 function Foot({ onClose }: { onClose: () => void }) {
   return (
     <div className="dialog__actions">

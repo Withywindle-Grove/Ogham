@@ -21,7 +21,7 @@ function Weight({ weight, word }: { weight: number; word: string }) {
 /** `apart`: a place of things that are not carried (an animal, a cart), which say so in place of a weight. */
 export function PackPlaceTile({ name, weight, word, apart = false, children }: { name: string; weight: number; word: string; apart?: boolean; children: ReactNode }) {
   return (
-    <section className="pack-place" aria-label={name}>
+    <section className="tile-surface pack-place" aria-label={name}>
       <div className="pack-place__head">
         <h2 className="pack-place__name">{name}</h2>
         {apart ? <span className="pack-place__meta">not carried</span> : <Weight weight={weight} word={word} />}
@@ -53,7 +53,7 @@ export function PackBagTile({
   const open = saved ?? true;
   const over = holds !== null && holds.held > holds.of;
   return (
-    <section className="pack-place" aria-label={name}>
+    <section className="tile-surface pack-place" aria-label={name}>
       <div className="pack-place__head pack-place__head--bag">
         <button type="button" className="pack-place__fold" aria-expanded={open} aria-label={`What is in ${name}`} onClick={() => setOpen(!open)}>
           <Icon name={open ? 'chevron-down' : 'chevron'} size={20} />

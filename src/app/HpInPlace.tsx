@@ -22,6 +22,7 @@ import { HP_MAX_FIELD, requestSheetChange } from '../modules/characters/sheetCha
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { HpBox } from '../ui/HpBox.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
 import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { registry } from './services.ts';
@@ -331,11 +332,16 @@ export function HpInPlace({
         </button>
       )}
       {open === 'type' && (
-        <Dialog label="Hit points" onClose={() => setOpen(null)}>
-          <form className="hp__keypad hp__keypad--fit" onSubmit={(event) => void submit(event)} noValidate>
-            <label className="label" htmlFor="hp-typed">
-              {max === null ? 'Current HP' : `Current HP (max ${max})`}
+        <Dialog
+          label="Hit points"
+          firstRow={
+            <label htmlFor="hp-typed" /* No title, only the field's small name (prt-1). */>
+              <SmallName>{max === null ? 'Current HP' : `Current HP (max ${max})`}</SmallName>
             </label>
+          }
+          onClose={() => setOpen(null)}
+        >
+          <form className="hp__keypad hp__keypad--fit" onSubmit={(event) => void submit(event)} noValidate>
             <input id="hp-typed" className="field__input hp__input" type="number" step={1} value={typed} onChange={(event) => setTyped(event.target.value)} />
             {error && (
               <p className="form-error" role="alert">
@@ -373,21 +379,18 @@ export function HpInPlace({
   );
 }
 
-/** The foot of the two small hit points pop-ups (Hit points, Max hit points): the pop-up's standard foot, the group at
- *  the right (ft-1, `.dialog__actions`), the accent first as no drawing settles the order; Set and Cancel one height
- *  in their row (p2p-16, 2026-11-18; `.hp__foot` in PlayerScreen.css). In the fitted form (`.hp__keypad--fit`) it sits
- *  directly under the number box, as wide as the box (tf-A2, Francis on the built picture, 19 Nov). */
+/** The foot of the two small hit points pop-ups (Hit points, Max hit points): Cancel, then Set (page 105, 105-R3). */
 function HpFoot({ onCancel }: { onCancel: () => void }) {
   return (
-    <div className="dialog__actions hp__foot">
-      {/* #1133 C-26 (Francis, 2026-12-19): the tick and the cross at the left of the words. */}
+    <div className="dialog__actions dialog__actions--near">
+      {/* #1133 C-26 (Francis, 2026-12-19): the cross and the tick at the left of the words. */}
+      <button type="button" className="button-secondary" onClick={onCancel}>
+        <Icon name="cancel" size={20} />
+        Cancel
+      </button>
       <button type="submit" className="button-primary">
         <Icon name="check-mark" size={20} />
         Set
-      </button>
-      <button type="button" className="button-secondary button-secondary--small" onClick={onCancel}>
-        <Icon name="cancel" size={20} />
-        Cancel
       </button>
     </div>
   );

@@ -1,13 +1,14 @@
 // The session number's pop-up (FX2-14, item 12; fx2-2, fx2-25; page 72, 72-G2, approved 2026-12-07). The GM's tap on
-// "Session 4." in the Scene's head opens it: "Session number", a number field and Set (the accent), ✕ alone closing
+// "Session 4." in the Scene's head opens it: "Session number", the typed − and + and Set (the accent), ✕ alone closing
 // it; under them "The next session will be 3." and, when another session holds the number, "Session 2 is in the log
 // already: both stay, each with its date." A field left empty, 0 or not a whole number: Set stays a button and its tap
-// says why in a pop-up. Set hands the number to the caller (SceneTime runs session.setNumber and shows the toast).
+// says why in a pop-up, as − does at 1. Set hands the number to the caller (SceneTime runs session.setNumber and shows the toast).
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { loadSessionNumbers, type SessionNumberRow } from '../modules/expedition/play.ts';
 import { sessionNumberLine, sessionNumberOf } from '../modules/expedition/sceneTop.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { TypedStepper } from '../ui/Stepper.tsx';
 import './SessionNumber.css';
 
 export function SessionNumberSheet({
@@ -48,6 +49,13 @@ export function SessionNumberSheet({
   const typed = sessionNumberOf(text);
   const line = sessionNumberLine({ number: typed, usedByAnother: typed !== null && others.some((r) => r.number === typed) });
 
+  // One up or down; below 1 it says why, as Set does. From a field that holds no number, + starts at 1.
+  function step(by: 1 | -1) {
+    const next = sessionNumberOf(String((typed ?? 0) + by));
+    if (next === null) return setWhy(true);
+    setText(String(next));
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (typed === null) return setWhy(true);
@@ -57,27 +65,17 @@ export function SessionNumberSheet({
   return (
     <Dialog label="Session number" onClose={onClose}>
       <form className="session-number" onSubmit={submit}>
-        <div className="session-number__row">
-          <input
-            id={id}
-            className="field__input field__input--short session-number__input"
-            inputMode="numeric"
-            autoComplete="off"
-            aria-label="Session number"
-            aria-describedby={line ? `${id}-line` : undefined}
-            maxLength={10}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <button type="submit" className="button-primary">
-            Set
-          </button>
-        </div>
+        <TypedStepper id={id} label="Session number" describedBy={line ? `${id}-line` : undefined} wide value={text} onChange={setText} onStep={step} />
         {line && (
           <p id={`${id}-line`} className="session-number__line">
             {line}
           </p>
         )}
+        <div className="dialog__actions">
+          <button type="submit" className="button-primary">
+            Set
+          </button>
+        </div>
       </form>
       {why && (
         // Set with no whole number stays a button and says why (hard rule 10).

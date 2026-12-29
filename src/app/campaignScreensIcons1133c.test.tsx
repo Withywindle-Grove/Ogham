@@ -103,8 +103,8 @@ describe('#1133 group c: icons left of the words (rule 3)', () => {
     expect(step.textContent).toBe('Back');
   });
 
-  // Purpose: a full pop-up's bar draws its back mark as the back icon too, not "‹" (R3-52, the bar form).
-  it("a full pop-up's bar: the back mark is the back icon", () => {
+  // Purpose: a full pop-up's bar draws its Back as every pop-up does: the back icon, not "‹", then the word (R3-52; prt-7).
+  it("a full pop-up's bar: Back is the back icon and the word", () => {
     render(
       <Dialog label="Reed table" full onClose={noop} onBack={noop}>
         <p>Rows</p>
@@ -113,7 +113,7 @@ describe('#1133 group c: icons left of the words (rule 3)', () => {
     const back = screen.getByRole('button', { name: 'Back' });
     expect(back.closest('.dialog__bar')).not.toBeNull();
     expect(hasIcon(back)).toBe(true);
-    expect(back.textContent).toBe('');
+    expect(back.textContent).toBe('Back');
   });
 
   // Purpose: a table sheet's Take it, Done and Clear each draw their icon left of the word (R3-13).

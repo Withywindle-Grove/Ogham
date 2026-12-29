@@ -89,7 +89,7 @@ describe('a trap on entering, without the old card', () => {
     expect(screen.queryByRole('button', { name: 'Not sprung' })).toBeNull();
     await user.click(name);
     const dialog = await screen.findByRole('dialog', { name: 'Room trap: The sinking flagstone' });
-    expect((await within(dialog).findByRole('radio', { checked: true })).textContent).toBe('Armed');
+    expect((await within(dialog).findByRole('button', { pressed: true })).textContent).toBe('Armed');
     expect(dialog.textContent).toContain('Springs on 1–3 on d8');
   });
 
@@ -101,10 +101,10 @@ describe('a trap on entering, without the old card', () => {
     expect(before).toHaveLength(1);
     await user.click(await screen.findByRole('link', { name: 'Open the trap: The sinking flagstone' }));
     const popUp = within(await screen.findByRole('dialog', { name: 'Room trap: The sinking flagstone' }));
-    await popUp.findByRole('radio', { checked: true });
+    await popUp.findByRole('button', { pressed: true });
     // For 0.4 s "No one is caught" takes no tap (it may be the second half of the one on Sprung), so the clock is moved on.
     const clock = vi.spyOn(performance, 'now').mockReturnValue(50_000);
-    await user.click(popUp.getByRole('radio', { name: 'Sprung' }));
+    await user.click(popUp.getByRole('button', { name: 'Sprung' }));
     const caught = within(await screen.findByRole('dialog', { name: 'Who is caught?' }));
     const noOne = await caught.findByRole('button', { name: 'No one is caught' });
     clock.mockReturnValue(50_400);

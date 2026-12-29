@@ -440,28 +440,26 @@ export function SettingRules({
           <p>
             {afterEdit.higher.name} also has <strong>{afterEdit.name}</strong> and sits higher, so its version is the one used. Put yours on top?
           </p>
-          <div className="setting-rules__actions">
-            <ButtonGroup>
-              <button
-                type="button"
-                className="button-secondary"
-                aria-busy={busy}
-                onClick={() => {
-                  const home = attached.find((pack) => pack.campaignHomebrew);
-                  const order = stackOrder(attached);
-                  if (home) void moveTo(home, order.indexOf(home), order.indexOf(afterEdit.higher!));
-                  setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null);
-                }}
-              >
-                {/* #1133 C, R3-25 (Francis, 2026-12-19: "take your advice"): each word with its icon at the left. */}
-                <Icon name="chevron-up" size={20} />
-                Put yours on top
-              </button>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null)}>
-                <Icon name="check-mark" size={20} />
-                Keep the order
-              </button>
-            </ButtonGroup>
+          <div className="dialog__actions">
+            <button
+              type="button"
+              className="button-secondary"
+              aria-busy={busy}
+              onClick={() => {
+                const home = attached.find((pack) => pack.campaignHomebrew);
+                const order = stackOrder(attached);
+                if (home) void moveTo(home, order.indexOf(home), order.indexOf(afterEdit.higher!));
+                setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null);
+              }}
+            >
+              {/* #1133 C, R3-25 (Francis, 2026-12-19: "take your advice"): each word with its icon at the left. */}
+              <Icon name="chevron-up" size={20} />
+              Put yours on top
+            </button>
+            <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(afterEdit.exception ? { ...afterEdit, higher: null } : null)}>
+              <Icon name="check-mark" size={20} />
+              Keep the order
+            </button>
           </div>
         </>
       ) : afterEdit.exception ? (
@@ -469,27 +467,25 @@ export function SettingRules({
           <p>
             An exception uses {possessive(afterEdit.exception.name)} version of <strong>{afterEdit.name}</strong>. Use your edit instead?
           </p>
-          <div className="setting-rules__actions">
-            <ButtonGroup>
-              <button
-                type="button"
-                className="button-secondary"
-                aria-busy={busy}
-                onClick={() => {
-                  const home = attached.find((pack) => pack.campaignHomebrew);
-                  void prefer({ key: afterEdit.key, name: afterEdit.name }, home?.id ?? null);
-                  setAfterEdit(null);
-                }}
-              >
-                {/* #1133 C, R3-26. */}
-                <Icon name="edit" size={20} />
-                Use your edit
-              </button>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(null)}>
-                <Icon name="check-mark" size={20} />
-                Keep the exception
-              </button>
-            </ButtonGroup>
+          <div className="dialog__actions">
+            <button
+              type="button"
+              className="button-secondary"
+              aria-busy={busy}
+              onClick={() => {
+                const home = attached.find((pack) => pack.campaignHomebrew);
+                void prefer({ key: afterEdit.key, name: afterEdit.name }, home?.id ?? null);
+                setAfterEdit(null);
+              }}
+            >
+              {/* #1133 C, R3-26. */}
+              <Icon name="edit" size={20} />
+              Use your edit
+            </button>
+            <button type="button" className="button-secondary button-secondary--small" onClick={() => setAfterEdit(null)}>
+              <Icon name="check-mark" size={20} />
+              Keep the exception
+            </button>
           </div>
         </>
       ) : null}

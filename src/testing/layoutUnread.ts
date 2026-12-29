@@ -3,7 +3,8 @@
 // party; `lines`, "Copy a spell" cannot read what the character carries, and `linesSlow`, it waits for it (both only in
 // the GM's view: a player's device has the lines already); `standing`, the patron's standing cannot be read, on every
 // screen, and `standingLight`, so too, with "Ward of the fen" a spell that makes light (the light ring's pop-up). The
-// app's other reads of the same table answer.
+// app's other reads of the same table answer. Also (#2324) `sell`, Sell cannot read the pack, and `library`, a new campaign cannot read
+// the library.
 import type { FakeWorld } from './fakeDb.ts';
 
 const FAILED = 'Failed to fetch';
@@ -11,6 +12,8 @@ const READS: Record<string, { table: keyof FakeWorld['tables']; popUp: string; s
   party: { table: 'character_statuses', popUp: '.who-goes-on' },
   lines: { table: 'inventory_lines', popUp: '.spell-books--copy' },
   linesSlow: { table: 'inventory_lines', popUp: '.spell-books--copy', slow: true },
+  sell: { table: 'inventory_lines', popUp: '.dialog[aria-label="Sell…"]' },
+  library: { table: 'packs', popUp: '.new-campaign' },
 };
 
 export function addUnread(world: FakeWorld, flag: string) {

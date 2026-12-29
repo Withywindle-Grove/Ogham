@@ -56,10 +56,6 @@
   min-inline-size: 0;
   min-block-size: var(--tile-height);
   padding: var(--space-2);
-  border: 0;
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
   color: var(--ink);
   text-align: center;
   cursor: pointer;

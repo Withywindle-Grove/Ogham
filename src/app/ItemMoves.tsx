@@ -5,7 +5,6 @@ import { useState } from 'react';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { countWords, stackable } from '../modules/inventory/packView.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { ActionBar } from '../ui/parts.tsx';
 import { HowMany } from '../ui/LimitStepper.tsx';
 
 export function MoveSheet({
@@ -39,15 +38,13 @@ export function MoveSheet({
           <p className="auth__meta">{words}</p>
         </div>
       )}
-      {/* The stacked foot on every width (page 96, 96-1B and 96-P1; docs/06 §1): Not now above the accent, the pop-up's
-          last child so it stays in view while the list scrolls (the top button scrolled away on a long list, game
-          feedback 5 and 14; the phone's bar sat in a wrapper as tall as itself, so it never stuck). */}
-      <ActionBar stacked>
+      {/* The pop-up's last child, so it stays in view while the list scrolls (game feedback 5 and 14). */}
+      <div className="dialog__actions">
         <button type="button" className="button-secondary" onClick={onClose}>
           Not now
         </button>
         {main}
-      </ActionBar>
+      </div>
     </Dialog>
   );
 }

@@ -1,12 +1,12 @@
 // The time row (scene-build, SB25 and SB10; page 97, 97-G3, 97-G77, 97-G80): how long, as a number between − and + and
-// one joined group of units. Two uses: a status's time (Turns, Hours, Days, Until rest, Until removed, and an eye at
-// the row's end) and Advance time (Turns, Hours, Days; below zero with a real minus, 97-G4). On a phone the group stands
-// under the number, three to a row (97-H32); at a large text size a word that does not fit takes the next line, whole.
+// the row of choices with the units. Two uses: a status's time (Turns, Hours, Days, Until rest, Until removed, and an eye at
+// the row's end) and Advance time (Turns, Hours, Days; below zero with a real minus, 97-G4). On a phone the units stand
+// under the number (97-H32).
 import type { ReactNode } from 'react';
-import { Stepper } from './parts.tsx';
+import { ButtonRow, Stepper } from './parts.tsx';
 import './TimeRow.css';
 
-/** One part of the joined group. `counted`: it takes the number ("3 turns"); "Until rest" does not. */
+/** One unit. `counted`: it takes the number ("3 turns"); "Until rest" does not. */
 export interface TimeUnit<U extends string> {
   value: U;
   label: string;
@@ -62,18 +62,13 @@ export function TimeRow<U extends string>({
         onLimit={onLimit}
         {...(value.amount === null ? { figure: '–' } : value.amount < 0 ? { figure: `−${-value.amount}` } : {})}
       />
-      <div className="time-row__units" role="group" aria-label="How long">
-        {units.map((u) => (
-          <button
-            key={u.value}
-            type="button"
-            className="time-row__unit"
-            aria-pressed={u.value === value.unit}
-            onClick={() => onChange({ unit: u.value, amount: u.counted ? (value.amount ?? 1) : null })}
-          >
-            {u.label}
-          </button>
-        ))}
+      <div className="time-row__units">
+        <ButtonRow
+          label="How long"
+          options={units}
+          value={value.unit}
+          onChange={(unit) => onChange({ unit, amount: units.find((u) => u.value === unit)?.counted ? (value.amount ?? 1) : null })}
+        />
       </div>
       {end !== undefined && <span className="time-row__end">{end}</span>}
     </div>

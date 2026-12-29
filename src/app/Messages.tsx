@@ -618,9 +618,11 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
             A file
           </button>
           <p className="messages__note">A picture from this device, up to 10 MB.</p>
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => setAttaching(false)}>
-            Cancel
-          </button>
+          <div className="dialog__actions">
+            <button type="button" className="button-secondary button-secondary--small" onClick={() => setAttaching(false)}>
+              Cancel
+            </button>
+          </div>
         </Dialog>
       )}
     </div>

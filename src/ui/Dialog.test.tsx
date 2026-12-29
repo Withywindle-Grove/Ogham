@@ -71,6 +71,23 @@ describe('the pop-up', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  // Purpose (#2321): a hidden file field that a button opens can stand before the foot. It takes no focus, so the pop-up
+  // opens on the button, and Tab from the last button goes round past it to the ✕.
+  it('a hidden file field takes no focus: the pop-up opens on the button after it, and Tab goes round past it', () => {
+    render(
+      <Dialog label="Sack" onClose={() => {}}>
+        <input type="file" hidden aria-label="Choose a picture" />
+        <button type="button">Add it</button>
+      </Dialog>,
+    );
+    const add = screen.getByRole('button', { name: 'Add it' });
+    expect(document.activeElement).toBe(add);
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(add);
+  });
+
   it('closes on Escape', () => {
     const onClose = vi.fn();
     render(<Dialog label="Sack" onClose={onClose}>{null}</Dialog>);
@@ -148,14 +165,10 @@ describe('the pop-up', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  // Purpose: the Untitled variant draws no title; its words stand in the head, on the ✕'s line, and its spoken name
-  // stays (Francis's mark on PR 1809).
-  it('untitled: no heading, the words beside the ✕, still named', () => {
-    render(
-      <Dialog untitled label="What Reveal shows" onClose={() => {}}>
-        <p>Secret doors stay hidden.</p>
-      </Dialog>,
-    );
+  // Purpose: a first row takes the title's place: no title is drawn, its words stand in the head, on the ✕'s line, and the
+  // spoken name stays (Francis's mark on PR 1809; #2321).
+  it('a first row: no heading, the words beside the ✕, still named', () => {
+    render(<Dialog label="What Reveal shows" firstRow={<p>Secret doors stay hidden.</p>} onClose={() => {}} />);
     const card = screen.getByRole('dialog', { name: 'What Reveal shows' });
     expect(card.querySelector('h2')).toBeNull();
     const head = screen.getByRole('button', { name: 'Close' }).parentElement!;
@@ -163,16 +176,40 @@ describe('the pop-up', () => {
     expect(card.querySelectorAll('p')).toHaveLength(1);
   });
 
-  // Purpose: the gallery's preview of the Untitled variant draws what the app draws: no title there either.
-  it('untitled, in preview: no heading', () => {
-    render(
-      <Dialog preview untitled label="What Reveal shows" onClose={() => {}}>
-        <p>Secret doors stay hidden.</p>
-      </Dialog>,
-    );
+  // Purpose: the gallery's preview of a first row draws what the app draws: no title there either.
+  it('a first row, in preview: no heading', () => {
+    render(<Dialog preview label="What Reveal shows" firstRow={<p>Secret doors stay hidden.</p>} onClose={() => {}} />);
     const card = screen.getByRole('group', { name: 'What Reveal shows (preview)' });
     expect(card.querySelector('h2')).toBeNull();
     expect(card.querySelectorAll('p')).toHaveLength(1);
+  });
+
+  // Purpose: only the first row makes room for the ✕ (std-2): what a pop-up holds under it is outside the head, so it
+  // takes the full width.
+  it('a first row: what comes after it stands under the head', () => {
+    render(
+      <Dialog label="Purse" firstRow={null} onClose={() => {}}>
+        <p>12 gold</p>
+      </Dialog>,
+    );
+    const head = screen.getByRole('button', { name: 'Close' }).closest('.dialog__head')!;
+    expect(head.contains(screen.getByText('12 gold'))).toBe(false);
+    expect(head.nextElementSibling).toBe(screen.getByText('12 gold'));
+  });
+
+  // Purpose: Back has one look (prt-7): the arrow and the word, for a step of a run and for a full screen alike, and it
+  // stands before what is in the first row.
+  it('Back is the arrow and the word, first in the head, in a pop-up and in a full screen', () => {
+    const { unmount } = render(<Dialog label="Whose?" onBack={() => {}} backTo="the list" firstRow={<p>Pick one</p>} onClose={() => {}} />);
+    const step = screen.getByRole('button', { name: 'Back to the list' });
+    expect(step.textContent).toBe('Back');
+    expect(step.closest('.dialog__head')!.firstElementChild).toBe(step);
+    unmount();
+    render(<Dialog full label="Abbey › Mortal" onBack={() => {}} onClose={() => {}} />);
+    const bar = screen.getByRole('button', { name: 'Back' });
+    expect(bar.textContent).toBe('Back');
+    expect(bar.className).toBe(step.className);
+    expect(bar.closest('.dialog__bar')!.firstElementChild).toBe(bar);
   });
 
   // Purpose: a full screen that is a step inside another (a table opened from a list) keeps Back ‹ for that step, and

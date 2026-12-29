@@ -2,9 +2,9 @@
 // the app's own screen on the layout page (`?new=pack&p1=1&packPage=1&packStash=…`, src/testing/layoutStash.ts), in light
 // and dark. In plain words:
 //   1. The list stands over the page: every plus in one column under the ✕'s left (on a phone the ✕ on its own line over
-//      the tiles), Divide at the right under them. A tap on a plus moves nothing, and the toast covers no row.
-//   2. A thing's pop-up has Take and Give of one width across it; the coin's has Take at the right, on a phone the whole
-//      width. The page behind does not move when they open.
+//      the tiles), Divide the foot's full width under them. A tap on a plus moves nothing, and the toast covers no row.
+//   2. A thing's pop-up has Take and Give of one width across it; the coin's Take is the foot's full width (std-6,
+//      #2321). The page behind does not move when they open.
 //   3. Long names, 999, coin past ten thousand, a chest past its limit, a dented ewer, an empty stash and larger text keep
 //      inside the pop-up: no sideways scroll, targets of 44 px, axe clean. Each is saved as a picture.
 //   4. The GM's own stash has no plus, and a thing there has Give alone.
@@ -58,7 +58,6 @@ const boxOf = async (sheet: Sheet, selector: string) => {
 for (const scheme of ['light', 'dark'] as const) {
   for (const size of SIZES) {
     const at = `${size.width}-${scheme}`;
-    const wide = size.width >= 700;
 
     test.describe(`the Party Stash (${size.width} px, ${scheme})`, () => {
       test.use({ viewport: size, deviceScaleFactor: 2, colorScheme: scheme, reducedMotion: 'reduce' });
@@ -71,10 +70,12 @@ for (const scheme of ['light', 'dark'] as const) {
         const before = await pluses();
         expect(before).toHaveLength(7);
         expect(new Set(before.map(([x]) => x)).size).toBe(1);
-        const [tiles, close, divide] = [await boxOf(list, '.party-stash'), await boxOf(list, '.close-button'), await boxOf(list, '.party-stash__divide')];
-        if (wide) expect(tiles.right).toBeLessThanOrEqual(close.left);
-        else expect(close.bottom).toBeLessThanOrEqual(tiles.top);
+        const [tiles, close, divide] = [await boxOf(list, '.party-stash'), await boxOf(list, '.close-button'), await boxOf(list, '.dialog__actions > button')];
+        // The ✕ is over the tiles, which keep no strip beside them for it (std-2, #2321).
+        expect(close.bottom).toBeLessThanOrEqual(tiles.top);
+        expect(Math.abs(tiles.right - (close.right - 8))).toBeLessThanOrEqual(1);
         expect(Math.abs(divide.right - tiles.right)).toBeLessThanOrEqual(1);
+        expect(Math.abs(divide.left - tiles.left)).toBeLessThanOrEqual(1);
         expect(divide.top).toBeGreaterThanOrEqual(tiles.bottom + 12);
         await clean(page, list);
 
@@ -124,9 +125,10 @@ for (const scheme of ['light', 'dark'] as const) {
         const coin = page.getByRole('dialog', { name: 'Coin in the stash' });
         await coin.getByRole('textbox').first().fill('10');
         await save(page, `party-stash-coin-${at}`);
-        const [boxes, take] = [await boxOf(coin, '.coin-boxes'), await boxOf(coin, '.stash-coin__take > button')];
+        const [boxes, take] = [await boxOf(coin, '.coin-boxes'), await boxOf(coin, '.dialog__actions > button')];
+        // Take fills the foot at every width (std-6, #2321).
         expect(Math.abs(take.right - boxes.right)).toBeLessThanOrEqual(1);
-        if (!wide) expect(Math.abs(take.width - boxes.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(take.width - boxes.width)).toBeLessThanOrEqual(1);
         await clean(page, coin);
       });
 

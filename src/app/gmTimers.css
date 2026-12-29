@@ -43,10 +43,6 @@
   font-family: var(--font-book-text);
 }
 
-.stepper-pill .stepper__value {
-  padding-inline: var(--space-2);
-}
-
 @media (max-width: 599px) {
   .clock-side {
     gap: var(--space-1);

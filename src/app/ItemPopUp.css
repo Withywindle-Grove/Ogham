@@ -4,30 +4,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The way in use is filled with ink, square at its corners (99-P18), not the Button row's wash. */
-.item-popup__way > .button-row {
-  border-color: var(--ink);
-  border-radius: var(--radius);
-}
-
-.item-popup__way > .button-row.button-row--joined > button:nth-child(n) {
-  font-size: var(--text-16);
-  min-block-size: var(--tap);
-  border-color: var(--ink);
-  border-radius: 0;
-  font-weight: var(--weight-bold);
-}
-
-.item-popup__way > .button-row--joined > button[aria-pressed='true'] {
-  background: var(--ink);
-  box-shadow: none;
-  color: var(--surface);
-}
-
-.item-popup__way > .button-row > button:focus-visible {
-  outline-offset: calc(0px - var(--space-1));
-}
-
 /* The rolls side by side, the one with the longer sum wider; on a phone one under another. */
 .item-popup__rolls {
   display: grid;
@@ -43,9 +19,6 @@
 .item-popup__roll {
   min-inline-size: 0;
   padding: var(--space-3);
-  border-radius: var(--radius-card);
-  background: var(--tile-fill);
-  box-shadow: var(--shadow-tile);
 }
 
 .item-popup__roll .breakdown__row {
