@@ -1134,9 +1134,13 @@
   color: var(--muted);
 }
 
-/* A row whose encounter was played and ended (#2368; F24): grey and struck through, its numbers too, and still a tap. */
+/* A row whose encounter was played and ended (#2368; F24): grey, its words struck through and its
+   numbers not (Francis, 2026-12-29), and still a tap. */
 .option-row--resolved :is(.option-row__range, .option-row__name, .option-row__summary) {
   color: var(--muted);
+}
+
+.option-row--resolved :is(.option-row__name, .option-row__summary) {
   text-decoration: line-through;
 }
 

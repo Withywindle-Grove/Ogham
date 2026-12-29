@@ -1185,7 +1185,7 @@ export function OptionRow({
   notAllowedLabel?: string;
   /** One of several picks (a list where more than one is taken, dec-10 E): a checkbox to a screen reader, not a radio. */
   multiple?: boolean;
-  /** Its encounter was played and ended (#2368): grey and struck through, "resolved" to a screen reader, and still a tap. */
+  /** Its encounter was played and ended (#2368): grey, its words struck through, "resolved" to a screen reader, and still a tap. */
   resolved?: boolean;
   /** Chosen. */
   selected?: boolean;

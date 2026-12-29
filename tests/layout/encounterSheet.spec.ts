@@ -10,7 +10,8 @@
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem; at 1180, 1024,
 //      820, 1440 and 375 px, light and dark.
 //   6. A table of 20 rows (`&check=resolved`, #2368): its title and its own line over the rows, the rows' numbers bold, the
-//      creature the book prints in bold in bold; the two resolved rows, and no other, grey and struck through.
+//      creature the book prints in bold in bold; the two resolved rows, and no other, grey, with their words
+//      struck through and their numbers not (Francis, 2026-12-29); the same in the pop-up "Change" opens.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -131,7 +132,7 @@ for (const { width, height } of SIZES) {
         });
         expect(drawn.order).toEqual([true, true]);
         expect(drawn.rows.map((r) => r.weight)).toEqual(drawn.rows.map(() => '700'));
-        expect(drawn.rows.filter((r) => r.struck === 'line-through line-through' && r.sameGrey).map((r) => r.range)).toEqual(['4', '11–12']);
+        expect(drawn.rows.filter((r) => r.struck === 'none line-through' && r.sameGrey).map((r) => r.range)).toEqual(['4', '11–12']);
         expect(drawn.rows.filter((r) => r.struck === 'none none' && !r.sameGrey)).toHaveLength(17);
         expect(drawn.rows.flatMap((r) => r.bold)).toEqual([['Two tide crabs', true], ['Bog lurkers', true]]);
         await page.screenshot({ path: `test-results/layout-screens/2368-table-marks-${width}-${scheme}.png` });
@@ -149,6 +150,10 @@ for (const { width, height } of SIZES) {
         const popUp = page.getByRole('dialog', { name: 'Harbour encounters' });
         await expect(popUp.getByRole('radio', { name: /, resolved$/ })).toHaveCount(2);
         await expect(popUp.getByRole('radio', { name: /1d4 smugglers/ })).toHaveAttribute('aria-checked', 'true');
+        const struck = await popUp.evaluate((card) =>
+          [...card.querySelectorAll('.option-row--resolved')].map((row) => ['.option-row__range', '.option-row__name'].map((part) => getComputedStyle(row.querySelector(part)!).textDecorationLine)),
+        );
+        expect(struck).toEqual([['none', 'line-through'], ['none', 'line-through']]);
         const faces = await popUp.evaluate((card) => [...card.querySelectorAll('.table-rows__lead, .roll-row, .option-row__name')].map((el) => getComputedStyle(el).fontFamily.split(',')[0]!.replace(/["']/g, '')));
         expect([...new Set(faces)]).toEqual(['Bitter']);
         await page.evaluate(() => document.fonts.ready);
