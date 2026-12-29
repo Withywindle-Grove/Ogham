@@ -106,6 +106,9 @@ async function raisedBy(statements: string) {
 }
 
 type Kept = { tick: number; parts: Record<string, unknown> };
+/** The members by their id: the read sends them in no fixed order until #2443, and two reads of one state can differ in it. */
+const inOrder = (part: string, rows: unknown): unknown =>
+  part === 'members' && Array.isArray(rows) ? [...(rows as { user_id: string }[])].sort((a, b) => a.user_id.localeCompare(b.user_id)) : rows;
 /** A player's page as the store keeps it (src/core/storeFirst.ts): the last complete answer, and what each change makes it read. */
 class Page {
   held!: Kept;
@@ -140,7 +143,7 @@ class Page {
       this.held = over(null).kept as Kept;
     }
     const fresh = await this.whole();
-    for (const part of Object.keys(fresh.parts)) expect(this.held.parts[part], `${part}, after ${read}`).toEqual(fresh.parts[part]);
+    for (const part of Object.keys(fresh.parts)) expect(inOrder(part, this.held.parts[part]), `${part}, after ${read}`).toEqual(inOrder(part, fresh.parts[part]));
     expect(this.held.tick).toBe(fresh.tick);
     return read;
   }
