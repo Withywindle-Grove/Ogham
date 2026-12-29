@@ -6,7 +6,8 @@
 //     upright, between the top row and the card; on a phone, first on the page;
 //   * "Got it" and ✕ are 44 px; a tile put away leaves the page, and with none left their box takes no room;
 //   * the Player tab's Notifications menu lists what still waits (#2372). It drops under the bar at the left, 520 px
-//     wide, or a phone's width less its margins; a row whose details are closed is gone from it;
+//     wide, or a phone's width less its margins; a row whose details are closed is gone from it.
+//     A line stands between its rows, and none under the last one;
 //   * who gave the call stands on a line of its own over the place and the day (#1906), on the tile and in the menu;
 //   * long words, a long giver and a long place stay inside their tile;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
@@ -31,6 +32,13 @@ async function settled(page: Page) {
   await page.evaluate(() => document.fonts.ready);
   await waitForSettled(page, 'the notices');
 }
+
+/** The line under each row of the Notifications menu, from the first row to the last. */
+const linesUnderRows = (page: Page) =>
+  page
+    .getByRole('dialog', { name: 'Notifications' })
+    .locator('.list-row')
+    .evaluateAll((rows) => rows.map((row) => getComputedStyle(row).borderBottomWidth));
 
 /** The Notifications menu, from the Player tab's banner. */
 async function openMenu(page: Page) {
@@ -94,6 +102,7 @@ test.describe('the Player tab’s notices from the menu (1180 px, light)', () =>
     const row = page.getByRole('dialog', { name: 'Notifications' }).getByRole('button', { name: /^More notices/ });
     await expect(row).toBeVisible();
     await settled(page);
+    expect((await linesUnderRows(page)).at(-1)).toBe('0px');
     await checked(page, '97-P23-menu-others-1180-light', '[role="dialog"]');
     await row.click();
     await expect(page.getByRole('dialog', { name: 'Notices' })).toBeVisible();
@@ -166,6 +175,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         expect(card.y).toBeGreaterThanOrEqual(bar.y);
         expect(card.x).toBeLessThanOrEqual(32);
         expect(Math.round(card.width)).toBe(phone ? width - 32 : 520);
+        expect(await linesUnderRows(page)).toEqual(['1px', '0px']);
         await checked(page, `2372-menu-${width}-${scheme}`, '[role="dialog"]');
         await menu.getByRole('button', { name: new RegExp(HOOK) }).click();
         const words = page.getByRole('dialog', { name: HOOK });

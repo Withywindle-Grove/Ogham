@@ -46,10 +46,6 @@
   margin-inline-end: var(--space-2);
 }
 
-.stat-block__pair--short {
-  white-space: nowrap;
-}
-
 /* The quiet words after a value (ff-2; page 94, 94-1R): the kinds after the hit points, a comma first (words rule 11), in
    the quiet colour; they wrap where the pair is short. */
 .stat-block__aside {
@@ -57,30 +53,8 @@
   white-space: normal;
 }
 
-.stat-block__label {
-  font-family: var(--font-book-label);
-  font-weight: var(--weight-book-label);
-  color: var(--book-label);
-}
-
 .stat-block__lead {
   font-weight: var(--weight-book-name);
-}
-
-/* A die's glyph at text size, before the die it names (ds-3). */
-.stat-block__die {
-  white-space: nowrap;
-}
-
-.stat-block__die .die-glyph {
-  width: 1em;
-  height: 1em;
-  margin-inline-end: var(--space-1);
-  vertical-align: -0.125em;
-}
-
-.stat-block__die .die-glyph--d100 {
-  width: 2em;
 }
 
 /* The waiting card's stat line: the first group run on, at the small size. */
