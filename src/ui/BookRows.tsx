@@ -1,6 +1,6 @@
 // A place's book text on the Scene's card (#1671; scene-build SB3; page 97, 97-G1 and 97-H2, approved 2026-12-21): the
-// book's own words, set out as the book does. The read-aloud words stand behind a rule; a row is led by ➽ and its list
-// by ▸; a Danger box and the boxes of people, items and rules are shaded; a table's rows stand under its name; the page
+// book's own words, set out as the book does. The read-aloud words stand behind a rule; a row is led by ➽, its list
+// and a row the book gives a small arrow by ▸ (#2415); a Danger box and the boxes of people, items and rules are shaded; a table's rows stand under its name; the page
 // is at the foot. A row the GM may show carries the app's eye at its right. A name the pack links is
 // the app's Link in text where the packs can open it (`links`, #2355), over its row's own tap; else it is words. A box's tap covers the box, and a stat line in it is a button of its own beside that one:
 // no button stands inside another. A table the pack names by id is a tap too, over its words and never its eyes (#1675).
@@ -18,7 +18,7 @@ import { allParts, bookCardTable, bookRowName, shownIn, type BookCard, type Book
 import { ownStatBlock, type BookFoe, type BookRow, type BookRowPicture, type BookTap } from '../modules/expedition/bookRows.ts';
 import type { TableEntry } from '../modules/expedition/placeRules.ts';
 import { plainLinks, type LinkMark } from '../modules/library/linkMarks.ts';
-import type { RuleBlock } from '../modules/library/ruleText.ts';
+import { leadWords, type RuleBlock } from '../modules/library/ruleText.ts';
 import type { Giving } from '../modules/expedition/treasureHere.ts';
 import { StyledWords } from './BookMarks.tsx';
 import { BookLinksContext, type BookLinks } from './bookLinks.ts';
@@ -148,7 +148,7 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, picture
     return (
       <div key={at} className="book-rows__group">
         {line(row, at, <Block block={block} aloud={row.aloud} mark={mark(at)} nameTap={nameTapOf(row)} end={endOf(row)} />)}
-        {under.map((list) => line(list.row, list.at, <Block block={list.row.block} aloud={false} end={endOf(list.row)} />, ' book-rows__row--under'))}
+        {under.map(({ at: under, row: one }) => line(one, under, <Block block={one.block} aloud={false} nameTap={nameTapOf(one)} end={endOf(one)} />, ' book-rows__row--under'))}
       </div>
     );
   };
@@ -232,18 +232,21 @@ const Words = ({ children, nameTap }: { children: string; nameTap?: NameTap | un
   </LinkedWords>
 );
 
-/** A term with its own mark, or a full stop, as the shared rule text ends one. */
-const term = (words: string) => `${words}${/[.:!?]$/.test(plainLinks(words)) ? '' : '.'} `;
-
-/** The name that begins a row, then its words: `nameTap` takes the name alone, the space after it left out. */
-function Lead({ children, nameTap }: { children: string; nameTap?: NameTap | undefined }) {
-  const name = (
-    <strong>
-      {nameTap ? plainLinks(term(children)).trimEnd() : <Words>{term(children).trimEnd()}</Words>}
-    </strong>
-  );
+/** The name that begins a row, then its words: `nameTap` takes the name alone, the space after it left out. `asPrinted`: no full stop of the app's. */
+function Lead({ children, asPrinted, nameTap }: { children: string; asPrinted?: true | undefined; nameTap?: NameTap | undefined }) {
+  const term = leadWords(children, asPrinted);
+  const name = <strong>{nameTap ? plainLinks(term) : <Words>{term}</Words>}</strong>;
   return <>{nameTap ? nameTap(name) : name} </>;
 }
+
+const SMALL_ROW = 'book-rows__p book-rows__p--small';
+
+/** The book's sign before a row: its large arrow, or its small one, which a list's lines have too (#2415). */
+const Arrow = ({ small }: { small?: boolean | undefined }) => (
+  <span className={small ? 'book-rows__mark book-rows__mark--small' : 'book-rows__mark'} aria-hidden="true">
+    {small ? '▸' : '➽'}
+  </span>
+);
 
 /**
  * One block of plain words: a paragraph, a term and its words, a list, a heading. `title`: a box's own, which its first
@@ -260,15 +263,13 @@ function Block({ block, aloud, title = null, mark, nameTap, end }: { block: Rule
       );
     case 'lead':
       return (
-        <p className="book-rows__p">
-          {!title && (
-            <span className="book-rows__mark" aria-hidden="true">
-              ➽
-            </span>
-          )}
+        <p className={block.sub && !title ? SMALL_ROW : 'book-rows__p'}>
+          {!title && <Arrow small={block.sub} />}
           {mark}
           {title && <Lead nameTap={nameTap}>{title}</Lead>}
-          <Lead nameTap={title ? undefined : nameTap}>{block.lead}</Lead>
+          <Lead asPrinted={block.asPrinted} nameTap={title ? undefined : nameTap}>
+            {block.lead}
+          </Lead>
           <Words>{block.text}</Words>
           {end}
         </p>
@@ -289,8 +290,10 @@ function Block({ block, aloud, title = null, mark, nameTap, end }: { block: Rule
     case 'p':
     case 'source':
     case 'statLine': {
+      const small = block.kind === 'p' && block.sub && !aloud && !title;
       const words = (
-        <p className="book-rows__p">
+        <p className={small ? SMALL_ROW : 'book-rows__p'}>
+          {small && <Arrow small />}
           {mark}
           {title && <Lead nameTap={nameTap}>{title}</Lead>}
           <Words nameTap={title ? undefined : nameTap}>{block.text}</Words>

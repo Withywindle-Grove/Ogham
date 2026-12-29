@@ -1005,9 +1005,9 @@ With no `condition` that the packs have and no `damage`, the app only logs who t
 
 | Block | Shape | Required |
 |---|---|---|
-| Paragraph | `{ "p": "…" }` | `p` |
+| Paragraph | `{ "p": "…", "sub": true }` | `p`; `sub` optional, in a place's `gm.text` only (the small arrow, below) |
 | Sub-heading | `{ "h": "…", "sub": true }` | `h`; `sub` optional, in a magic chapter only: this heading stands under the heading before it in the open book's contents (#1292) |
-| Bold lead-in | `{ "lead": "Term", "text": "…" }` | both; `text` never empty |
+| Bold lead-in | `{ "lead": "Term", "text": "…", "sub": true, "asPrinted": true }` | `lead` and `text`, `text` never empty; `sub` optional, in a place's `gm.text` only; `asPrinted` optional (both below) |
 | List | `{ "list": ["…", "…"], "numbered": true }` | `list`, of strings only; `numbered` optional |
 | Titled table | `{ "table": { "title", "die", "columns": […], "rows": [[…]] } }` | `title`, `columns`, `rows`; `die` optional; a column header may be empty, as printed; in a place's `gm.text`, `playerView.title` optional (§2, The title players read over a shown table row) |
 | Table by id | `{ "tableRef": "<table id>" }` | `tableRef` |
@@ -1017,6 +1017,10 @@ With no `condition` that the packs have and no `damage`, the app only logs who t
 | Picture (#2046) | `{ "picture": "<image id>" }` | `picture`; in a place's own `gm.text` only, never inside a box (§2, A picture in a place's text) |
 
 One level of nesting: a box holds blocks, never another box; a list holds strings only; a list that belongs under a lead-in is written as the lead-in, then a separate list block. Inside a text stand two marks, read in plain strings too: the link (Links, above), and the book's bold, italic and underline (next).
+
+**A lead ends as the book prints it** (#2415). Write the lead with the mark that the book prints after it: a comma, a colon, any of `. , : ; ! ?`. After one of these the app adds nothing. After a lead with no such mark it adds a full stop, as it always did, so an older pack reads as before. Where the book prints no mark, add **`asPrinted: true`**: the app then adds no full stop. Invented: `{ "lead": "Low hall", "text": "(knee-deep in black water).", "asPrinted": true }`.
+
+**The small arrow** (#2415). In a place's `gm.text` a `lead` has the large arrow. **`sub: true`**, on a `lead` or a `p`, gives the block the book's small arrow, one step in, as a list's line has it. The row stays a row of its own: it keeps its `id` and eye, its bold lead, and its `tap`. It stands under the row before it, as a list does. Never on a block with `aloud`. Players read a shown row with the same arrow. Invented: `{ "id": "sl-nets", "lead": "Nets,", "text": "stiff with salt." }, { "id": "sl-chest", "sub": true, "lead": "Sea chest:", "text": "Nailed shut.", "tap": { "hoard": "Sea chest" } }`. An app from before #2415 reads past both marks: a `lead` has its large arrow and its full stop there, and a `p` has no arrow. A row shown before then keeps its look until the GM hides it and shows it again. `pack:check` refuses either mark with a value that is not true or false, or where the app does not read it.
 
 **Bold, italic and underline inside a text** (#2365; Francis, 28 Dec 2026: a text keeps the source's formatting and words exactly). `[[mark:<letters>|words]]`; the letters are `b` (bold), `i` (italic) and `u` (underline), each at most once and in that order. Invented: `"[[mark:b|Low hall]] (knee-deep in black water). An [[mark:bu|[[npc:hamo|old man]]]] mends a [[mark:u|net]]."`
 

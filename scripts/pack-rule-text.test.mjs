@@ -120,6 +120,30 @@ describe('pack:check on rule text (pf-18)', () => {
     ]);
   });
 
+  // Purpose (#2415): the small arrow stands on a lead or a paragraph of a place's book text, `asPrinted` on any lead; a wrong
+  // value, a wrong block, a read-aloud text or another field is an error with its place, and the exit code is 1.
+  it('takes the small arrow and a lead as printed where the app reads them, and errs elsewhere', () => {
+    const right = [{ lead: 'Low hall', text: '(wet)', sub: true, asPrinted: true }, { p: 'A drip.', sub: true, tap: { hoard: 'Drip' } }, { h: 'Fen', sub: true }, { box: [{ lead: 'By order', text: 'of the wardens.', asPrinted: true }] }];
+    expect(ruleTextCheck({ blocks: right }, at, ctx())).toEqual({ errors: [], warnings: [] });
+    const wrong = [{ lead: 'Low hall', text: '(wet)', sub: 'small', asPrinted: ',' }, { list: ['Drop'], sub: true }, { p: 'A drip.', asPrinted: true }, { p: 'Rain.', aloud: true, sub: true }, { box: [{ p: 'In.', asPrinted: true }], sub: true }];
+    expect(ruleTextCheck({ blocks: wrong }, at, ctx()).errors).toEqual([
+      `${at}: block 1 (lead): sub should be true or false; read without it.`,
+      `${at}: block 1 (lead): asPrinted should be true or false; read without it.`,
+      `${at}.blocks[1]: sub (the small arrow) is read on a lead or a p only; leave it out here.`,
+      `${at}.blocks[2]: asPrinted is read on a lead only; leave it out here.`,
+      `${at}.blocks[3]: read-aloud words have no arrow; leave out sub, or aloud.`,
+      `${at}.blocks[4]: sub (the small arrow) is read on a lead or a p only; leave it out here.`,
+      `${at}.blocks[4].box[0]: asPrinted is read on a lead only; leave it out here.`,
+    ]);
+    const rule = 'locations[0].rules[0].text';
+    expect(ruleTextCheck({ blocks: [{ lead: 'Low hall', text: '(wet)', asPrinted: true, sub: true }] }, rule, ctx()).errors).toEqual([`${rule}.blocks[0]: sub (the small arrow) is read in a place's book text (gm.text) only; leave it out here.`]);
+    const file = pack();
+    file.locations[0].gm.text = { blocks: [{ list: ['Drop'], sub: true }] };
+    const { out, code } = run(file);
+    expect(code).toBe(1);
+    expect(out).toContain('sub (the small arrow) is read on a lead or a p only');
+  });
+
   // Purpose: the checker uses the reader's own test of blocks (isRuleTextBlocks): { blocks, note } is read as blocks
   // and its note named as an error; blocks that aren't a list is an error; null is no text, as before (nothing said).
   it('uses the same test of blocks as the screens', () => {

@@ -4,7 +4,7 @@
 // `exploration.playerActions[].text` (d5-16); the last two through readWordsOrBlocks.
 // The value is either a plain string (always valid, kept as it is) or `{ "blocks": [ … ] }`; a block is an object with
 // one marker key:
-//   { p }  { h, sub? }  { lead, text }  { list: [strings], numbered? }  { table: { title, die?, columns, rows } }
+//   { p, sub? }  { h, sub? }  { lead, text, sub?, asPrinted? }  { list: [strings], numbered? }  { table: { title, die?, columns, rows } }
 //   { tableRef }  { box: [blocks], title? }  { source }  { statLine, statBlockId? }
 // A place's book text (`gm.text`) may also carry marks on a block (PF1, spec pack-format-for-the-scene: `id`, `aloud`,
 // `tap`); this reader reads past them, so the words are the same with and without them. A `statLine` (PF1) is the book's
@@ -19,10 +19,12 @@
 import { linksIn, plainLinks, type LinkMark } from './linkMarks.ts';
 
 export type RuleBlock =
-  | { kind: 'p'; text: string }
+  /** `sub` on a paragraph or a lead: a row of a place's book text with the book's small arrow (#2415). */
+  | { kind: 'p'; text: string; sub?: true }
   /** `sub`: under the heading before it, where a book's headings are its contents (the magic chapter, #1292). */
   | { kind: 'h'; text: string; sub?: true }
-  | { kind: 'lead'; lead: string; text: string }
+  /** `asPrinted`: the book prints no mark after the lead, so the app adds no full stop (#2415, `leadWords`). */
+  | { kind: 'lead'; lead: string; text: string; sub?: true; asPrinted?: true }
   | { kind: 'list'; items: string[]; numbered: boolean }
   | { kind: 'table'; title: string; die: string | null; columns: string[]; rows: string[][] }
   | { kind: 'tableRef'; tableId: string }
@@ -77,12 +79,18 @@ function readBlock(raw: unknown, where: string, inBox: boolean, leftOut: string[
   if (markers.length === 0) return out(`(${shown(raw)}) has no known marker (${BLOCK_MARKERS.join(', ')})`);
   if (markers.length > 1) return out(`has two markers (${markers.join(', ')}); a block has one`);
   const marker = markers[0]!;
+  /** A mark that is true or left out (#2415); any other value is named, and the block is read without it. */
+  const mark = <K extends 'sub' | 'asPrinted'>(key: K): Partial<Record<K, true>> => {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') leftOut.push(`${where} (${marker}): ${key} should be true or false; read without it.`);
+    return raw[key] === true ? ({ [key]: true } as Record<K, true>) : {};
+  };
   switch (marker) {
     case 'h':
       if (!isWords(raw.h)) return out('(h) has no words');
       if (raw.sub !== undefined && typeof raw.sub !== 'boolean') leftOut.push(`${where} (h "${raw.h.trim()}"): sub should be true or false; read as a heading of its own.`);
       return { kind: 'h', text: raw.h.trim(), ...(raw.sub === true ? { sub: true as const } : {}) };
     case 'p':
+      return isWords(raw.p) ? { kind: 'p', text: raw.p.trim(), ...mark('sub') } : out('(p) has no words');
     case 'source':
       return isWords(raw[marker]) ? { kind: marker, text: raw[marker].trim() } : out(`(${marker}) has no words`);
     case 'statLine':
@@ -91,7 +99,7 @@ function readBlock(raw: unknown, where: string, inBox: boolean, leftOut: string[
     case 'lead':
       if (!isWords(raw.lead)) return out('(lead) has no term');
       if (!isWords(raw.text)) return out(`(lead "${raw.lead.trim()}") has no text`);
-      return { kind: 'lead', lead: raw.lead.trim(), text: raw.text.trim() };
+      return { kind: 'lead', lead: raw.lead.trim(), text: raw.text.trim(), ...mark('sub'), ...mark('asPrinted') };
     case 'list': {
       if (!Array.isArray(raw.list)) return out('(list) should be a list of words');
       const items: string[] = [];
@@ -152,8 +160,11 @@ export function readRuleText(raw: unknown): RuleTextRead {
   return { value: blocks.length > 0 ? { blocks } : null, leftOut };
 }
 
-/** "Term. text": the term ends with a full stop unless it already ends with a mark of its own. */
-const leadWords = (lead: string, text: string) => `${/[.!?:;,]$/.test(lead) ? lead : `${lead}.`} ${text}`;
+/**
+ * A lead as it is read: with a full stop, unless it ends in a mark of its own (a comma and a colon too) or the pack says
+ * that the book prints none (`asPrinted`, #2415). The one place that decides it.
+ */
+export const leadWords = (lead: string, asPrinted = false): string => (asPrinted || /[.,:;!?]$/.test(plainLinks(lead)) ? lead : `${lead}.`);
 
 function blockParagraphs(block: RuleBlock): string[] {
   switch (block.kind) {
@@ -163,7 +174,7 @@ function blockParagraphs(block: RuleBlock): string[] {
     case 'statLine':
       return [block.text];
     case 'lead':
-      return [leadWords(block.lead, block.text)];
+      return [`${leadWords(block.lead, block.asPrinted)} ${block.text}`];
     case 'list':
       return block.items.map((item, i) => (block.numbered ? `${i + 1}. ${item}` : item));
     case 'table':

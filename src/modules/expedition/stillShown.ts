@@ -10,7 +10,7 @@ import type { Db } from '../../core/supabase.ts';
 import { allRows } from '../library/allRows.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { pictureOf } from '../library/packArt.ts';
-import { readRuleText, type RuleBlock } from '../library/ruleText.ts';
+import { leadWords, readRuleText, type RuleBlock } from '../library/ruleText.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { bookCardTable } from './bookCard.ts';
 import { hideBookRow, type BookRowInput } from './bookRowShows.ts';
@@ -52,7 +52,7 @@ export interface StillShownBook {
 function wordsOf(block: RuleBlock): string {
   switch (block.kind) {
     case 'lead':
-      return `${block.lead}: ${block.text}`;
+      return `${leadWords(block.lead, block.asPrinted) === block.lead ? block.lead : `${block.lead}:`} ${block.text}`;
     case 'list':
       return block.items.join(', ');
     case 'box':
