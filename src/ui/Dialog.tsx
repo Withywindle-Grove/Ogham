@@ -152,7 +152,7 @@ export function giveFocusBack(openers: readonly HTMLElement[]): void {
  * Runs `measure` once the webfonts are in, now and after each later load, as they change the words' widths. WebKit fires
  * `loading` on document.fonts but never `loadingdone` (as in useTileColumns). Returns its clean-up.
  */
-function onFonts(measure: () => void): () => void {
+export function onFonts(measure: () => void): () => void {
   const fonts = typeof document !== 'undefined' && 'fonts' in document ? document.fonts : null;
   const loaded = () => void fonts?.ready.then(measure);
   loaded();

@@ -197,6 +197,9 @@ for (const { width, height, scheme } of VIEWS) {
       expect(seen).toHaveLength(13);
 
       const tiles = await Promise.all((await allOf(page.locator('.creation-review__column > section'), { atLeast: 10 })).map(box));
+      // No step number and no line (#2402): the cards start 16 px under the bar.
+      const bar = await box(page.locator('.creation-step__bar'));
+      expect(tiles[0]!.y - bar.y - bar.height, '16 px under the bar').toBeCloseTo(16, 0);
       const lefts = [...new Set(tiles.map((t) => Math.round(t.x)))];
       expect(lefts, 'the columns').toHaveLength(wide ? 2 : 1);
       for (const [i, tile] of tiles.entries()) if (i > 0 && Math.round(tile.x) === Math.round(tiles[i - 1]!.x)) expect(tile.y - tiles[i - 1]!.y - tiles[i - 1]!.height, '12 px apart').toBeCloseTo(12, 0);
@@ -331,6 +334,9 @@ for (const width of [1180, 375] as const) {
       for (const words of await allOf(finish.locator('.to-finish__action'), { atLeast: 3 })) expect((await box(words)).height).toBeLessThan(36);
       // The last button has the whole row on a phone, so its words, wider than a half, do not make the foot's smaller.
       for (const b of await footNow(page)) expect(b.size, b.words).toBe(20);
+      // Nobody approves here, so the line that asks for the patron does not say so (#2402).
+      await expect(page.getByText(/^Choose a patron first: .* needs one\.$/).first()).toBeVisible();
+      await expect(page.getByText(/before your GM can approve/)).toHaveCount(0);
       await checked(page, `106-nd-review-to-finish-${width}-light`);
     });
 
@@ -372,6 +378,20 @@ for (const width of [1180, 375] as const) {
         },
       });
       for (const b of await footNow(page)) expect(b.lines, b.words).toBe(1);
+      // The title wraps between its words (#2402): each word stands on one line; Back and ⋯ keep the first row.
+      const cut = await h1(page).evaluate((el) => {
+        const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+        return [...text.textContent!.matchAll(/\S+/g)].flatMap((word) => {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1 ? [word[0]] : [];
+        });
+      });
+      expect(cut).toEqual([]);
+      const [back, more] = [await box(page.getByRole('button', { name: 'Back', exact: true })), await box(page.getByRole('button', { name: 'More', exact: true }))];
+      expect(back.y + back.height / 2).toBeCloseTo(more.y + more.height / 2, 0);
+      expect((await box(h1(page))).x).toBeGreaterThanOrEqual(0);
       await page.getByRole('region', { name: 'Derived values' }).locator('summary').click();
       await checked(page, `106-5-review-larger-${width}-light`);
     });

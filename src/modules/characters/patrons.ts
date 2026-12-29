@@ -222,9 +222,10 @@ export const aOrAn = (word: string) => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} $
 
 /**
  * What Send to the GM says while the patron is still to choose: "Choose a patron first: a marsh chaplain needs one before
- * your GM can approve." `said` is the patron's word in a sentence (`PatronWords`), here and below.
+ * your GM can approve." Where the character joins the party at once (`joinsAtOnce`) nobody approves, and the line ends
+ * at "needs one" (#2402). `said` is the patron's word in a sentence (`PatronWords`), here and below.
  */
-export const patronFirstLine = (className: string, said: string): string => `Choose ${aOrAn(said)} first: ${aOrAn(className.trim().toLowerCase() || 'character of this class')} needs one before your GM can approve.`;
+export const patronFirstLine = (className: string, said: string, atOnce = false): string => `Choose ${aOrAn(said)} first: ${aOrAn(className.trim().toLowerCase() || 'character of this class')} needs one${atOnce ? '' : ' before your GM can approve'}.`;
 
 /**
  * Whether the review asks for this class's patron (review of #665, nit 2): only when one is open to it, by the same fit
@@ -246,9 +247,9 @@ export const patronClosedPickLine = (className: string, patronName: string, othe
 /**
  * Why Send to the GM (and the review's check, and the Patron step's Next) holds the patron: a closed one kept from
  * before (`patronClosedPickLine`), else one still to choose (`patronFirstLine`); null when nothing holds it. In the
- * words of the patrons the class is offered (`rulesSets` holds their kinds).
+ * words of the patrons the class is offered (`rulesSets` holds their kinds). `atOnce`: nobody approves this character.
  */
-export function patronProblemIn(all: readonly (PatronEntry & { kind: string })[], classId: string | null, creation: unknown, alignmentNames: readonly string[], rulesSets: readonly Record<string, unknown>[]): string | null {
+export function patronProblemIn(all: readonly (PatronEntry & { kind: string })[], classId: string | null, creation: unknown, alignmentNames: readonly string[], rulesSets: readonly Record<string, unknown>[], atOnce = false): string | null {
   const klass = entryByRef(all, 'class', classId);
   const className = klass?.name ?? '';
   const offered = patronsFor(all.filter((e) => e.kind === 'patron'), klass?.packEntryId ?? classId ?? '', [], patronFitTo(klass?.data, alignmentNames));
@@ -256,7 +257,7 @@ export function patronProblemIn(all: readonly (PatronEntry & { kind: string })[]
   const kept = offered.find((o) => o.patron.id === saved && o.fit === 'closed');
   const { said } = patronsWordOf({ rulesSets, all }, offered.map((o) => o.patron));
   if (kept) return patronClosedPickLine(className, kept.patron.name, offered.some((o) => o.fit !== 'closed'), said);
-  return patronNeededIn(all, classId, creation, alignmentNames) ? patronFirstLine(className, said) : null;
+  return patronNeededIn(all, classId, creation, alignmentNames) ? patronFirstLine(className, said, atOnce) : null;
 }
 
 /** What to call the patrons a class is offered (MGT12): "patron", or "circle" where every one is a circle. */

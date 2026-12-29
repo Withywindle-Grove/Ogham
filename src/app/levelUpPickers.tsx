@@ -58,13 +58,13 @@ export function ChoicePicker({ choice, level, picks, pickers, onPicks, onClose }
   return <ExpertisePicker title={choice.name} level={level} setup={pickers.expertise.setup} saved={pickers.expertise.saved} chosen={picks.expertise ?? pickers.expertise.saved} onDone={(points) => onPicks({ ...picks, expertise: points })} onClose={onClose} />;
 }
 
-/** The picker's pop-up: the body, the hint, and Done (its own accent). */
+/** The picker's pop-up: the body, the hint (null: none, Done alone), and Done (its own accent). */
 function PickerPopUp({ title, body, hint, onDone, onClose }: { title: string; body: ReactNode; hint: ReactNode; onDone: () => void; onClose: () => void }) {
   return (
     <Dialog label={title} onClose={onClose}>
       {body}
       <div className="dialog__actions">
-        <span className="level-up__foot-say">{hint}</span>
+        {hint != null && <span className="level-up__foot-say">{hint}</span>}
         <button type="button" className="button-primary" onClick={onDone}>
           Done
         </button>
@@ -101,7 +101,9 @@ function SpellPicker({ title, plan, start, level, onDone, onClose }: { title: st
       return true;
     },
   });
-  return <PickerPopUp title={title} body={picker.body} hint={picker.hint} onDone={picker.done} onClose={onClose} />;
+  // Rolled on the class's table: the marked row says it all, so Done stands alone (Francis, 2026-12-29); a tap on it too
+  // early says to roll.
+  return <PickerPopUp title={title} body={picker.body} hint={plan.rollAgain ? null : picker.hint} onDone={picker.done} onClose={onClose} />;
 }
 
 function ExpertisePicker({ title, level, setup, saved, chosen, onDone, onClose }: { title: string; level: number; setup: ExpertiseSetup; saved: Expertise; chosen: Expertise; onDone: (points: Expertise) => void; onClose: () => void }) {

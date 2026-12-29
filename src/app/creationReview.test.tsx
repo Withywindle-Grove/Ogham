@@ -701,7 +701,7 @@ describe('the creation review (cr-18)', () => {
     await user.click(screen.getByRole('button', { name: 'Start over' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Start over?' })).getByRole('button', { name: 'Start over' }));
     await waitFor(() => expect(tams()).toHaveLength(0));
-    expect(await screen.findByRole('heading', { name: 'How do you want to make them?' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'New character' })).toBeTruthy();
     expect(screen.queryByText(/Started over/)).toBeNull();
   });
 

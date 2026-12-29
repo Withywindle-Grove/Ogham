@@ -1,8 +1,8 @@
 // The creation step shell and its parts (docs/06 Components: Creation step shell, Option row pick variant, Score
 // tiles, Adjust tiles, Scores strip, Fit line; design/rulings/m5b-0c-creation-rebuild-2026-11-01.md cr-1, cr-2, cr-5,
 // cr-9, cr-10, cr-11; mockups creation/00–03). Every creation step is built from these and never rebuilds one.
-//   CreationStep: in character creation (cw-11, mockup creation/12) Leave (a worded button) · "Step N of M" over the
-//     title; elsewhere (New campaign) ‹ Back · the title · the counter, as before. Then the why-line with Help me
+//   CreationStep: in character creation (cw-11, mockup creation/12) Leave (a worded button), "Step N of M" read
+//     aloud only (#2402); elsewhere (New campaign) ‹ Back · the title · the counter, as before. Then the why-line with Help me
 //     choose · an optional scores strip · the content · a foot in the page's flow with Decide later (absent when
 //     required) · the hint · Back · Next (the one accent, always tappable: the step's validator says what's wrong).
 //   PickRow: the row's text opens the entry (name · blurb · fit line · source and page); PickButton at its end reads
@@ -20,8 +20,8 @@
 //   PickGroup: a heading with its count over pick rows (First spells, Gear, Languages, Weapon skills). OtherRow: Other…, a
 //   typed entry the list doesn't have, with an optional note (cr-15, cr-17). ReviewSections: the review's read-only
 //   cards, each with a small Change button back to its step (cr-18, cw-11).
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { BackButton, BookPopUpScope, BookTypeScope, Dialog, SheetScope, useStackedFeet } from './Dialog.tsx';
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { BackButton, BookPopUpScope, BookTypeScope, Dialog, onFonts, SheetScope, useStackedFeet } from './Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
@@ -157,6 +157,44 @@ export function useCreationLeave(): (() => void) | null {
 }
 
 /**
+ * Gives the bar's title a row of its own under Back and ⋯ where its longest word is wider than the room between them
+ * (#2402: a long name with Larger text on a phone), so a name wraps between its words. Measured as a pop-up's foot is.
+ */
+function useTitleRow(bar: RefObject<HTMLElement | null>, title: string) {
+  useLayoutEffect(() => {
+    const el = bar.current;
+    const words = el?.querySelector<HTMLElement>('.creation-step__title');
+    if (!el || !words) return;
+    let open = true;
+    let width = -1;
+    const measure = () => {
+      if (!open) return;
+      width = el.clientWidth;
+      el.classList.remove('creation-step__bar--title-row');
+      const room = words.getBoundingClientRect().width;
+      el.classList.add('creation-step__bar--measure');
+      const longest = words.getBoundingClientRect().width;
+      el.classList.remove('creation-step__bar--measure');
+      // The part of a pixel is the browser's own rounding.
+      el.classList.toggle('creation-step__bar--title-row', longest > room + 0.05);
+    };
+    measure();
+    // Its height is its own doing (the title's row): only another width asks again.
+    const again = () => {
+      if (el.clientWidth !== width) measure();
+    };
+    const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(again) : null;
+    size?.observe(el);
+    const fontsDone = onFonts(measure);
+    return () => {
+      open = false;
+      size?.disconnect();
+      fontsDone();
+    };
+  }, [bar, title]);
+}
+
+/**
  * Creation's app bar (final drafts A1; 106-1): ← Back at the left, the title centred, ⋯ at the right holding the app's
  * menu, then Leave or Save and leave. The steps' own, and the shop's of the Gear step (106-4b). With no host to leave
  * (`CreationLeave`), no ⋯.
@@ -167,6 +205,8 @@ export function CreationBar({ title, titleId, onBack, backTo, onLeave }: { title
   const leaveWord = useContext(LeaveWordContext).word;
   const shell = useContext(MenuContext);
   const [menuOpen, setMenuOpen] = useState(false);
+  const bar = useRef<HTMLElement>(null);
+  useTitleRow(bar, title);
   /**
    * A tap inside creation's ⋯ sheet (final draft 9): a setting that stays on screen (theme, text size: pressed
    * buttons) leaves it open; any other item leaves creation, so the picks are kept first through Save and leave's own
@@ -180,7 +220,7 @@ export function CreationBar({ title, titleId, onBack, backTo, onLeave }: { title
   };
   return (
     <>
-      <header className="creation-step__bar creation-step__bar--app">
+      <header ref={bar} className="creation-step__bar creation-step__bar--app">
         <BackButton to={backTo} onBack={onBack} />
         <h1 id={titleId} className="creation-step__title creation-step__title--centred">
           {title}
@@ -249,7 +289,7 @@ export function CreationStep({
   skipped = false,
 }: {
   title: string;
-  /** "Step N of M"; left out where the step opens on its own (the review's Gear, m5b-0c slice 5; the To finish card). */
+  /** "Step N of M", in character creation read aloud only (#2402); left out where the step opens on its own (the review's Gear, m5b-0c slice 5; the To finish card). */
   /** `of` null: no total yet ("Step 2"; ruled B 2026-11-05: none before the class is picked). */
   counter?: { at: number; of: number | null; note?: string };
   /** The step's one line; Adjust scores' lead names the prime in bold (final draft 1). */
@@ -329,8 +369,9 @@ export function CreationStep({
   const footBack = !footQuiet && (backInFoot || (counter ? counter.at > 1 : !!leave) || (!!leave && backOnFirst));
   // A step opened from the review says so where the counter would be (final drafts D, P22).
   const fromReview = !counter && backWord === 'Back to review';
+  // In character creation the number is for a screen reader alone (Francis, 2026-12-29, #2402); set-up's bar shows it.
   const count = counter ? (
-    <StepCounter>
+    <StepCounter spoken={!!leave}>
       {counter.of === null ? `Step ${Math.max(counter.at, 1)}` : `Step ${Math.min(Math.max(counter.at, 1), counter.of)} of ${counter.of}`}
       {counter.note ? `, ${counter.note}` : ''}
     </StepCounter>
@@ -386,10 +427,11 @@ export function CreationStep({
           <span className="creation-offline__line">{OFFLINE_LINE}</span>
         </div>
       )}
-      {/* The counter over the scores line; on a tablet it stands at that line's right end (106-1). Set-up's is in its bar. */}
-      {(strip || (leave && count)) && (
+      {leave && counter && count}
+      {/* "From the review" over the scores line; on a tablet it stands at that line's right end (106-1). */}
+      {(strip || (leave && fromReview)) && (
         <div className="creation-step__line">
-          {leave && count}
+          {leave && fromReview && count}
           {strip}
         </div>
       )}
@@ -1105,6 +1147,8 @@ export function EntryPanel({
   // Inside creation's book type the entry reads as the book prints it (dec-10 S3; cs-4); elsewhere, as before.
   const book = useContext(BookTypeScope);
   const sourceWords = (source ?? meta ?? '').trim();
+  // In a pop-up, the pop-up's one foot (std-6): the button fills the row. Beside the list it keeps its own width.
+  const foot = asSheet ? 'dialog__actions' : `entry-panel__foot${book ? ' book-foot' : ''}`;
   const pickButton = onPick && (
     <button
       type="button"
@@ -1139,14 +1183,14 @@ export function EntryPanel({
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
       {sourceWords && <p className="book-source">{`From your setting\u2019s rules: ${sourceWords}${/[.!?]$/.test(sourceWords) ? '' : '.'}`}</p>}
       {closed?.onAsk && !onPick && (
-        <div className="entry-panel__foot book-foot">
+        <div className={foot}>
           <button type="button" className="button-secondary" onClick={closed.onAsk}>
             Ask the GM to allow it
           </button>
         </div>
       )}
-      {/* One button at the right (cs-4): in a sheet the sheet's one accent; beside the list, Next keeps it (R3-9). */}
-      {pickButton && <div className="entry-panel__foot book-foot">{pickButton}</div>}
+      {/* One button (cs-4): in a sheet the whole row and the sheet's one accent; beside the list at the right, Next keeps the accent (R3-9). */}
+      {pickButton && <div className={foot}>{pickButton}</div>}
     </>
   );
   // The book's spread (FX2-11b): the foot's one button, as the entry's own foot would hold it.
@@ -1228,21 +1272,21 @@ export function EntryPanel({
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
       {!onPick && asSheet && footWord && (
         // An entry to read (a chip's class, a spell of a book) in a sheet: its way back (the sheet's ✕ closes it).
-        <div className="entry-panel__foot">
+        <div className={foot}>
           <button type="button" className="button-secondary" onClick={onClose}>
             {footWord}
           </button>
         </div>
       )}
       {closed?.onAsk && !onPick && (
-        <div className="entry-panel__foot">
+        <div className={foot}>
           <button type="button" className="button-secondary" onClick={closed.onAsk}>
             Ask the GM to allow it
           </button>
         </div>
       )}
       {/* In a sheet the pick is the one accent; beside the list, Next is the screen's one accent (R3-9). Picked: pressed. */}
-      {pickButton && <div className="entry-panel__foot">{pickButton}</div>}
+      {pickButton && <div className={foot}>{pickButton}</div>}
     </>
   );
   if (asSheet) {

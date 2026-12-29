@@ -1100,10 +1100,10 @@ export function aboveTheFoot(field: HTMLElement): void {
   });
 }
 
-/** A large card that moves on with one tap ("Which way?"): no selected state, nothing to confirm. */
+/** A large raised tile that moves on with one tap (106-6b, Guided or Freeform): no selected state, nothing to confirm. */
 export function ChoiceCard({ title, summary, onChoose }: { title: string; summary: string; onChoose: () => void }) {
   return (
-    <button type="button" className="choice-card" onClick={onChoose}>
+    <button type="button" className="choice-card tile-surface" onClick={onChoose}>
       <span className="choice-card__title">{title}</span>
       <span className="choice-card__summary">{summary}</span>
     </button>
@@ -1814,9 +1814,9 @@ export function GuidedInstruction({ children }: { children: ReactNode }) {
   return <p className="guided-instruction">{typeof children === 'string' ? plainLinks(children) : children}</p>;
 }
 
-/** "Step 3 of 8" above a guided step's title: only this character's steps count (05, M5b step 0). */
-export function StepCounter({ children }: { children: ReactNode }) {
-  return <p className="step-counter">{children}</p>;
+/** "Step 3 of 8" of a set-up's step; `spoken`: for a screen reader alone (character creation, #2402). */
+export function StepCounter({ children, spoken = false }: { children: ReactNode; spoken?: boolean }) {
+  return <p className={spoken ? 'visually-hidden' : 'step-counter'}>{children}</p>;
 }
 
 /**

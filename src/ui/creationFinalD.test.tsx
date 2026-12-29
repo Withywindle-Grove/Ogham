@@ -181,9 +181,10 @@ describe('the sent-back review (clo-2, frame 22-G5)', () => {
     expect(marked[0]!.textContent).toContain('Languages');
     expect(marked[0]!.querySelector('.review__flag .warning-sign')).not.toBeNull();
     expect(marked[0]!.querySelector('.review__flag')?.textContent?.trim()).toBe('Your GM asks for a change');
-    const foot = container.querySelector('.review__foot') as HTMLElement;
-    expect(foot.querySelector('.review__foot-state')?.textContent).toBe('1 part marked');
-    expect([...foot.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Back', 'Send to the GM']);
+    // The foot of a creation step (#2402): its hint, and the pair in the one foot that sets their size.
+    const foot = container.querySelector('.creation-step__foot') as HTMLElement;
+    expect(foot.querySelector('.creation-step__hint')?.textContent).toBe('1 part marked');
+    expect([...foot.querySelectorAll('.dialog__actions--page > button')].map((b) => b.textContent)).toEqual(['Back', 'Send to the GM']);
     expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();
     // One Send on the screen, in the foot: not also at the top.
     expect(screen.getAllByRole('button', { name: 'Send to the GM' })).toHaveLength(1);
@@ -194,10 +195,10 @@ describe('the sent-back review (clo-2, frame 22-G5)', () => {
     expect(onAction).toHaveBeenCalledOnce();
     // All three ticked: "3 parts marked". None ticked: no card marked, and no count.
     rerender(sentBack(parts.map((p) => ({ ...p, flagged: true })), onBack, onAction));
-    expect(container.querySelector('.review__foot-state')?.textContent).toBe('3 parts marked');
+    expect(container.querySelector('.creation-step__hint')?.textContent).toBe('3 parts marked');
     rerender(sentBack(parts.map((p) => ({ ...p, flagged: false })), onBack, onAction));
     expect(container.querySelectorAll('.review__section--flagged')).toHaveLength(0);
-    expect(container.querySelector('.review__foot-state')).toBeNull();
+    expect(container.querySelector('.creation-step__hint')).toBeNull();
     expect(screen.getByRole('complementary', { name: 'Note from your GM' }).textContent).toContain('Maren, your GM, today');
   });
 
