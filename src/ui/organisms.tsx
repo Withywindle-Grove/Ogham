@@ -359,7 +359,7 @@ export function ToFinishCard({
           <li key={step.id}>
             <button type="button" className="button-secondary to-finish__line" aria-label={action ? `${step.name}, ${action}` : undefined} onClick={() => onOpen(step.id)}>
               <span>{step.name}</span>
-              {action ? <span>{action}</span> : <span aria-hidden="true">›</span>}
+              {action ? <span className="to-finish__action">{action}</span> : <span aria-hidden="true">›</span>}
             </button>
           </li>
         ))}

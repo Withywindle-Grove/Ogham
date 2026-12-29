@@ -326,8 +326,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* One column, and each button as wide as its own words, not as the widest. */
   .dialog__actions--page.dialog__actions--measure {
     grid-template-columns: max-content;
+    justify-items: start;
   }
 }
 

@@ -1977,6 +1977,12 @@ details[open] > summary > .disclosure::before {
   text-align: start;
 }
 
+/* A long name of a step wraps; "Do it now" beside it does not. */
+.to-finish__action {
+  flex: none;
+  white-space: nowrap;
+}
+
 /* The notice variant (the Player tab's notices sheet, frame M1e; Francis's fix of 2026-11-20): no card; "You can play
    now." a plain line, then the steps as dotted List rows with their chevrons. */
 .to-finish.to-finish--notice {

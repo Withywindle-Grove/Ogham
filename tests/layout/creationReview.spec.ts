@@ -327,6 +327,10 @@ for (const width of [1180, 375] as const) {
       await expect(page.getByRole('region', { name: 'First spells' })).toContainText('to finish');
       await expect(page.getByRole('region', { name: 'Gear' }).locator('.warning-line')).toHaveCount(1);
       await expect(footButtons(page).last()).toHaveText('Add to the party');
+      // "Do it now" stands on one line beside a long name of a step.
+      for (const words of await allOf(finish.locator('.to-finish__action'), { atLeast: 3 })) expect((await box(words)).height).toBeLessThan(36);
+      // The last button has the whole row on a phone, so its words, wider than a half, do not make the foot's smaller.
+      for (const b of await footNow(page)) expect(b.size, b.words).toBe(20);
       await checked(page, `106-nd-review-to-finish-${width}-light`);
     });
 
