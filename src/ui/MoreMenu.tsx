@@ -34,9 +34,11 @@ export function MoreMenu({
     const box = panel.current?.getBoundingClientRect();
     if (!open || !panel.current || !root.current || !box?.width || box.left >= EDGE) return;
     const from = root.current.getBoundingClientRect().left;
+    // The Scene's bar hangs the panel from its own right group, not from ⋯ (TopRow.css), so `left` counts from there.
+    const hung = (panel.current.offsetParent ?? root.current).getBoundingClientRect().left;
     const left = Math.max(EDGE, Math.min(from, document.documentElement.clientWidth - EDGE - box.width));
     panel.current.style.right = 'auto';
-    panel.current.style.left = `${left - from}px`;
+    panel.current.style.left = `${left - hung}px`;
   }, [open]);
   // Opened from the keyboard (Enter or Space: a click with no pointer), focus goes into the menu, to its first item
   // (audit fix 3c, 2026-11-24); Escape puts it back on ⋯. A tap leaves focus where it was, as before.

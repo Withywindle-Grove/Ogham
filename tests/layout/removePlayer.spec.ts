@@ -4,8 +4,8 @@
 //   Purposes, in plain words:
 //   1. The ⋯ of a character's row and of a player with no character yet opens inside the screen, on a phone to the right
 //      of ⋯; every row of it is at least 44 px high.
-//   2. The question, with one character and an open link, with no character, with no link, with long names, and with a
-//      refusal: its title is red, its two buttons are equal and 56 px high, side by side on a phone too, with no
+//   2. The question, with one character and an open link, with no character, with no link, with long names, with several
+//      characters, and with a refusal: its title is red, its two buttons are equal and 56 px high, side by side on a phone too, with no
 //      sign (as drawn: with signs they would not fit there); the toggle is on; nothing is cut, too small, or scrolls sideways, and axe finds no serious problem.
 //   3. After it: the toast with Undo, the character's row reads "Yours", and its party still names it; an archived character of a removed player is a
 //      whole row of Archived characters.
@@ -47,11 +47,30 @@ const removes = async (page: Page, campaign: string) => {
   expect(refused).toBeNull();
 };
 
-const QUESTIONS: { name: string; link: boolean; open: (page: Page) => Promise<void> }[] = [
+/** The GM gives a character to a player from another device; answers the refusal, or null. */
+const gives = (page: Page, character: string, person: string) =>
+  page.evaluate(
+    ([name, to]) => (window as unknown as { __gmGives: (campaign: string, character: string, person: string) => Promise<string | null> }).__gmGives('The Drowned Marches', name!, to!),
+    [character, person],
+  );
+
+const QUESTIONS:{ name: string; link: boolean; open: (page: Page) => Promise<void> }[] = [
   { name: 'question', link: true, open: async (page) => { await players(page); await ask(page, WREN); } },
   { name: 'question-no-character', link: true, open: async (page) => { await players(page); await ask(page, 'Jo'); } },
   { name: 'question-no-link', link: false, open: async (page) => { await players(page, '', /The Weary Causeway/); await ask(page, 'Tamsin'); } },
   { name: 'question-long', link: true, open: async (page) => { await players(page, '&view=long'); await ask(page, ASHWIN); } },
+  {
+    name: 'question-several',
+    link: true,
+    open: async (page) => {
+      // The player with the long name has two characters more: the plural line.
+      await players(page, '&view=long&removes=1');
+      for (const name of [WREN, 'Ash']) expect(await gives(page, name, 'Bartholomew Featherstone')).toBeNull();
+      await expect(page.locator('li.gm__character-row', { hasText: WREN }).getByText(/^Bartholomew Featherstone/)).toBeVisible();
+      await ask(page, ASHWIN);
+      await expect(page.getByRole('dialog').getByText(/ stay in the party and become yours\.$/)).toBeVisible();
+    },
+  },
   {
     name: 'question-refused',
     link: true,
@@ -154,8 +173,7 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
         await answer(page).click();
         await expect(page.getByText('Sam was removed.')).toBeVisible();
         // Another of the GM's devices gave the character on, so the removal cannot be undone.
-        const refused = await page.evaluate((name) => (window as unknown as { __gmGives: (campaign: string, character: string, person: string) => Promise<string | null> }).__gmGives('The Drowned Marches', name, 'Jo'), WREN);
-        expect(refused).toBeNull();
+        expect(await gives(page, WREN, 'Jo')).toBeNull();
         await page.getByRole('button', { name: 'Undo' }).click();
         const toast = page.locator('.toast-host');
         await expect(toast).not.toContainText('Sam was removed.');

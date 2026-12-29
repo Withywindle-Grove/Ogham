@@ -9,11 +9,11 @@ import { listWords } from '../core/nameWords.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { Dialog, ScenePopUpScope } from '../ui/Dialog.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
-import '../ui/ErrorLine.css';
 import './RemovePlayer.css';
 
 /** What becomes of their characters: "Wren stays in the party and becomes yours."; null with none in the party. */
@@ -69,6 +69,7 @@ export function RemovePlayer({
   }
 
   return (
+    // The Scene's larger space inside: the built picture Francis approved (2026-12-29).
     <ScenePopUpScope.Provider value>
       <Dialog label={`Remove ${player.name}?`} noClose onClose={onClose}>
         <div className="remove-player">
@@ -80,11 +81,7 @@ export function RemovePlayer({
               <p className="remove-player__why">While the link is open, {player.name} can join again.</p>
             </div>
           )}
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <ErrorLine>{error}</ErrorLine>}
         </div>
         <div className="dialog__actions">
           <button type="button" className="button-secondary" aria-busy={busy} onClick={onClose}>

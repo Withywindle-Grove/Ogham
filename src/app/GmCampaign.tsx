@@ -1236,7 +1236,7 @@ function RestoreButton({
     setBusy(true);
     const result = await runCommand(registry, db, user, restoreCharacter, { character });
     setBusy(false);
-    if (result.ok) onDone(`${character.name} is back in the campaign (not active; their player can make them active).`);
+    if (result.ok) onDone(`${character.name} is back in the campaign${character.ownerType === 'gm' ? '' : ' (not active; their player can make them active)'}.`);
     else failed(result.message, button);
   }
 

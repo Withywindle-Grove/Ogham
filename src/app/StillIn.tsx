@@ -14,12 +14,17 @@ export function StillIn({ db, user, campaignId, onGo, children }: { db: Db; user
   const userId = user.id;
   useEffect(() => {
     let current = true;
+    // Two asks can be answered out of order (a removal and its Undo at once): an older answer never replaces a newer one.
+    let asked = 0;
+    let answered = 0;
     const ask = () => {
+      const mine = ++asked;
       // A read with no answer says nothing: the page stays, and the database still refuses every write.
       void loadCurrentUser(db)
         .catch(() => null)
         .then((now) => {
-          if (!current || now?.id !== userId) return;
+          if (!current || now?.id !== userId || mine < answered) return;
+          answered = mine;
           const gone = now.roles[campaignId] === undefined;
           setOut(gone);
           if (gone) void storeCopy()?.dropCampaign(userId, campaignId).catch(() => undefined);

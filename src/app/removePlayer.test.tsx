@@ -16,7 +16,7 @@
 //   6. A removed player's waiting and sent-back characters are not on the page, nor in the count on the Players tab.
 //   7. The removed player's own open page empties without a reload ("You can no longer see this."), on the Player, Scene
 //      and Pack tabs, with the log open, and while making a character; the device's copy of the campaign goes.
-//   8. While making a character, nothing is asked and nothing goes when somebody else is removed.
+//   8. While making a character, the page stays when somebody else is removed.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -211,7 +211,7 @@ describe('the GM removes a player', () => {
     const first = await runCommand(registry, world.db, { id: gm, roles: { [campaign]: 'gm' } }, removePlayer, { campaignId: campaign, userId: joe, closeLinks: false });
     expect(first.ok).toBe(true);
     await user.click(popUp.getByRole('button', { name: 'Remove player' }));
-    expect((await popUp.findByRole('alert')).textContent).not.toBe('');
+    expect((await popUp.findByRole('alert')).textContent).toBe('That player was already removed.');
     expect(screen.getByRole('dialog', { name: 'Remove Joe?' })).toBeTruthy();
     expect(screen.queryByText('Joe was removed.')).toBeNull();
   });
@@ -226,6 +226,8 @@ describe('the GM removes a player', () => {
     await waitFor(() => expect(within(archived()).getByText(/^Yours, level/)).toBeTruthy());
     await user.click(within(archived()).getByRole('button', { name: /Restore/ }));
     await screen.findByRole('button', { name: 'More for Fern' });
+    // It has no player who could make it active, so the toast names none.
+    expect(await screen.findByText('Fern is back in the campaign.')).toBeTruthy();
     expect(actor(fern)).toMatchObject({ status: 'active', owner_type: 'gm' });
   });
 
