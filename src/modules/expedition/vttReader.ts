@@ -47,10 +47,8 @@ export type VttRead =
       walls: Wall[];
       doors: Door[];
       lights: MapLight[];
-      /** Feet per square: the pack's, else 5 (DM1). */
-      squareFeet: number;
-      /** The line saying 5 ft was assumed, when the pack gave no size. */
-      squareFeetNote?: string;
+      /** Feet per square, the pack's; null when it gives none: the GM types it (tsr-34, #2429). */
+      squareFeet: number | null;
     }
   /** A file with a picture and no grid: used as today's map ("Use it as a picture", P-10). */
   | { kind: 'picture'; picture: VttPicture }
@@ -62,10 +60,6 @@ export interface VttReadOptions {
   /** Feet per square from the pack's level entry (DM2), when it gives one. */
   squareFeet?: number;
 }
-
-/** A square's feet when the pack gives none (DM1), and the line that says so. */
-export const DEFAULT_SQUARE_FEET = 5;
-export const DEFAULT_SQUARE_FEET_NOTE = `The pack gives no square size, so each square counts as ${DEFAULT_SQUARE_FEET} ft.`;
 
 const NOTHING_ADDED = 'Nothing was added.';
 export const NOT_A_MAP_FILE = `That isn't a map file. Choose a .uvtt, .dd2vtt or .df2vtt file. ${NOTHING_ADDED}`;
@@ -110,7 +104,6 @@ export function readVtt(text: string, options: VttReadOptions): VttRead {
     if (!found) return { kind: 'picture', picture };
     const { grid, origin } = found;
     const at = (point: unknown, part: Part) => squarePoint(point, origin, part);
-    const squareFeet = options.squareFeet ?? DEFAULT_SQUARE_FEET;
     return {
       kind: 'map',
       picture,
@@ -119,8 +112,7 @@ export function readVtt(text: string, options: VttReadOptions): VttRead {
       walls: [...readWalls(file.line_of_sight, at), ...readWalls(file.objects_line_of_sight, at)],
       doors: list(file.portals, 'doors').map((door) => readDoor(door, at)),
       lights: list(file.lights, 'lights').map((light) => readLight(light, at)),
-      squareFeet,
-      ...(options.squareFeet === undefined ? { squareFeetNote: DEFAULT_SQUARE_FEET_NOTE } : {}),
+      squareFeet: options.squareFeet ?? null,
     };
   } catch (error) {
     if (error instanceof PartError) return { kind: 'error', words: partWords(error.part) };
