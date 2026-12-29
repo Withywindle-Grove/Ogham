@@ -130,11 +130,13 @@ describe('the Derived fields (cr-12, cr-23)', () => {
 describe("the foot's hint and Next's check (cr-2)", () => {
   const leaning = (set: boolean, required = true) => ({ set, required, label: 'Leaning' });
 
-  it('names what is missing, explains a roll out of range in full, and says what is set', () => {
+  // Purpose: the foot says what is missing or set; a roll out of range is Next's to explain (the words stand under its field).
+  it('names what is missing, leaves a roll out of range to Next and its field, and says what is set', () => {
     expect(whoHint({ name: '', hp: { typed: false, problem: 'Type the hit points you rolled.' }, alignment: null })).toEqual({ problem: 'Name and hp missing.', hint: 'Name and hp missing' });
     expect(whoHint({ name: '', hp: null, alignment: null })).toEqual({ problem: 'Give your character a name.', hint: 'Name missing' });
     expect(whoHint({ name: 'Tam', hp: { typed: false, problem: 'Type the hit points you rolled.' }, alignment: null })).toEqual({ problem: 'Type the hit points you rolled.', hint: 'hp missing' });
-    expect(whoHint({ name: 'Tam', hp: { typed: true, problem: 'd8 gives 1–8: type what the dice showed.' }, alignment: null })).toEqual({ problem: 'd8 gives 1–8: type what the dice showed.', hint: 'd8 gives 1–8: type what the dice showed.' });
+    expect(whoHint({ name: 'Tam', hp: { typed: true, problem: 'd8 gives 1–8: type what the dice showed.' }, alignment: null })).toEqual({ problem: 'd8 gives 1–8: type what the dice showed.', hint: 'Name set' });
+    expect(whoHint({ name: '', hp: { typed: true, problem: 'd8 gives 1–8: type what the dice showed.' }, alignment: null })).toEqual({ problem: 'd8 gives 1–8: type what the dice showed.', hint: 'Name missing' });
     expect(whoHint({ name: 'Tam', hp: { typed: true, problem: null }, alignment: leaning(true) })).toEqual({ problem: null, hint: 'Name, hp and leaning set' });
     expect(whoHint({ name: 'Tam', hp: null, alignment: null }).hint).toBe('Name set');
   });

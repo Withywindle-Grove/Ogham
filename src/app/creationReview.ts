@@ -299,6 +299,13 @@ export function spellSources(book: readonly string[], kindred: { given: readonly
   return book.map((id) => ({ id, from: ids.has(id) ? 'From your kindred' : 'From your class' }));
 }
 
+/** The spells of one source in one line, the source once under it (106-5), in the order the sources first come. */
+export function spellLines(spells: readonly { name: string; from: string }[]): { text: string; sub: string }[] {
+  const bySource = new Map<string, string[]>();
+  for (const { name, from } of spells) bySource.set(from, [...(bySource.get(from) ?? []), name]);
+  return [...bySource].map(([from, names]) => ({ text: names.join(', '), sub: from }));
+}
+
 /**
  * A kit's thing the class can't wear or use (cw-11, Design 2026-11-06; the Gear step's "carried"): "▲ Ring coat: a Reed
  * Witch can't wear it; carried" (a weapon: "use"). The ▲ and the words carry it, never colour alone.

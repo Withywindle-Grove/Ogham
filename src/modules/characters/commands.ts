@@ -108,8 +108,8 @@ export const createCharacter = defineCommand({
      * (startingXp.ts); absent, 0. Kept on the class's entry, beside its level.
      */
     xp?: number;
-    /** How it was made: the method and the scores as rolled (ruled 2026-10-25), for the GM's review. */
-    creation?: { method: string | null; rolled: Record<string, number>; scores?: Record<string, number> };
+    /** How it was made: the method and the scores as rolled (ruled 2026-10-25), for the GM's review; or typed on the Freeform page (#2403). */
+    creation?: { method: string | null; rolled: Record<string, number>; scores?: Record<string, number> } | { freeform: true };
     /** Fields the setting filled that the player changed by hand. */
     editedFields?: string[];
     /** Saved as a draft the GM doesn't see, sent later from the review (guided creation, ruled 2026-10-26). */

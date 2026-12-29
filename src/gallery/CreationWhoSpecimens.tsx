@@ -5,10 +5,11 @@
 // folded (Francis, 2026-11-18: twelve tables, two with long names; and a kindred with one) (the typed
 // box for a kindred with no usual is unchanged: the app's sign-in styles it, which the gallery doesn't load). Invented names and numbers only.
 import { useState, type ReactElement, type ReactNode } from 'react';
+import { WhoTile } from '../app/WhoFields.tsx';
 import { DetailsStep, NameRoll, NameTableSheet } from '../app/KindredTables.tsx';
 import { physicalOf, tableOf, type CreationTable } from '../modules/characters/kindredTables.ts';
 import { hpAskLine, hpAverageLine, hpWorkedLine, type HpRoll } from '../modules/characters/whoTheyAre.ts';
-import { AVERAGE_LINE, ApprovalFold, AverageStepper, CreationLeave, DerivedFields, EntryPanel, PickGroup, PickRow } from '../ui/creation.tsx';
+import { ApprovalFold, AverageStepper, CreationLeave, DerivedFields, EntryPanel, PickGroup, PickRow } from '../ui/creation.tsx';
 import { SPECIMEN_ENTRY } from './specimenEntry.ts';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { HelpMeChoose } from '../ui/parts.tsx';
@@ -35,7 +36,7 @@ const PICKED = HOUSES[1]!.name;
 
 /**
  * Hit points as on Who they are (final drafts C): the Roll row with the class's die, the average stepper holding the
- * die roll, and the sum in words; untouched, the average's line and what it gives.
+ * die roll, and the sum in words; untouched, only what the average gives (std-25).
  */
 function HpField({ id, rule, start, heading = true }: { id: string; rule: HpRoll; start?: string; heading?: boolean }) {
   const average = 2;
@@ -49,12 +50,13 @@ function HpField({ id, rule, start, heading = true }: { id: string; rule: HpRoll
           text={text}
           touched={touched}
           caption={hpWorkedLine(text, rule)}
-          untouchedLine={[AVERAGE_LINE, hpAverageLine(average, rule)].filter(Boolean).join('. ')}
+          untouchedLine={hpAverageLine(average, rule)}
+          unsaid
           onChange={setHp}
           onStep={(by) => setHp(String((Number(text) || average) + by))}
         />
   );
-  // Under its heading on Who they are, the stepper has no label of its own; alone (no heading), the label beside it.
+  // In its tile on Who they are, the stepper has no label of its own; alone (no heading), the label beside it.
   if (!heading)
     return (
       <div className="hp-roll">
@@ -65,10 +67,10 @@ function HpField({ id, rule, start, heading = true }: { id: string; rule: HpRoll
       </div>
     );
   return (
-    <PickGroup title="Hit points">
+    <WhoTile label="Hit points">
       <RollRow die={dieOf(rule.dice)}>{hpAskLine(rule)}</RollRow>
       <div className="hp-roll">{stepper}</div>
-    </PickGroup>
+    </WhoTile>
   );
 }
 
@@ -85,7 +87,7 @@ export function CreationWhoSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <NameRoll table={NAMES} name="" onName={() => {}} />
         <NameRoll table={OFFERED} name="" onName={() => {}} />
       </Specimen>
-      <Specimen name="Hit points (final drafts C): the Roll row with the class's die; untouched at the average with what it gives; rolled 3 with +1; rolled 1 with −2, never below 1; 999">
+      <Specimen name="Hit points (final drafts C): the Roll row with the class's die; untouched at the average, which nothing says, with what it gives; rolled 3 with +1; rolled 1 with −2, never below 1; 999">
         <HpField id="hp-average" rule={GRIT(1, 13)} />
         <HpField id="hp-rolled" rule={GRIT(1, 13)} start="3" />
         <HpField id="hp-floor" rule={GRIT(-2, 5)} start="1" />

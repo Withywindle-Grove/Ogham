@@ -154,8 +154,11 @@ describe('picks kept on the device after Leave (cw-13)', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByRole('heading', { name: 'Class' })).toBeTruthy();
     expect(screen.getByText("Old Calling isn't in this campaign's rules any more. Pick again.")).toBeTruthy();
-    // Next can't go on yet: the status line says why, marked.
+    // Next can't go on yet: the status line says what it needs, marked only once Next is tapped (crs-13).
     const status = screen.getByRole('status', { name: 'Step status' });
+    expect(status.textContent).toBe('Pick a class first.');
+    expect(status.className).not.toContain('creation-step__hint--stop');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(status.className).toContain('creation-step__hint--stop');
   });
 

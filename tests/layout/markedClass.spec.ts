@@ -42,10 +42,10 @@ async function toClass(page: Page, method: string) {
   await expect(h1(page)).toHaveText('Class');
 }
 
-/** The smallest gap between each row and the next one under it (rows stacked top to bottom). */
+/** The gap between each row and the next one: beside it where the two share a line (a tablet's two columns, #2396), else under it. */
 async function gapsBetween(rows: Locator): Promise<number[]> {
-  const boxes = await rows.evaluateAll((all) => all.map((r) => r.getBoundingClientRect()).filter((b) => b.height > 0).map((b) => ({ top: b.top, bottom: b.bottom })));
-  return boxes.slice(1).map((b, i) => b.top - boxes[i]!.bottom);
+  const boxes = await rows.evaluateAll((all) => all.map((r) => r.getBoundingClientRect()).filter((b) => b.height > 0).map((b) => ({ top: b.top, bottom: b.bottom, left: b.left, right: b.right })));
+  return boxes.slice(1).map((b, i) => Math.max(b.top - boxes[i]!.bottom, b.left - boxes[i]!.right));
 }
 
 /** Every visible row is a 44 px tap with at least 8 px to the next. */

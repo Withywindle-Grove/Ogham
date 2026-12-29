@@ -965,7 +965,7 @@ describe('invites', () => {
     // Then Gear, with the money roll to type.
     expect(await screen.findByRole('heading', { name: 'Gear' })).toBeTruthy();
     // Starting coin starts at the usual (cw-11); the player rolled 110 and types it.
-    expect(screen.getByText('Average')).toBeTruthy();
+    expect(screen.getByText('Starts at the average.')).toBeTruthy();
     await user.clear(screen.getByRole('textbox', { name: 'Starting coin' }));
     await user.type(screen.getByRole('textbox', { name: 'Starting coin' }), '110');
     await waitFor(() => expect(coin()).toBe('110 rolled'));
@@ -1007,7 +1007,7 @@ describe('invites', () => {
 
     // A paid kit with the coin cleared answers instead of being taken.
     await user.clear(await screen.findByRole('textbox', { name: 'Starting coin' }));
-    await user.click(screen.getByRole('checkbox', { name: "Pick Warden's kit" }));
+    await user.click(screen.getByRole('checkbox', { name: "Pick Warden's kit, 3 gp" }));
     expect((await screen.findAllByText('Type your starting money first.')).length).toBeGreaterThan(0);
     await user.clear(screen.getByRole('textbox', { name: 'Starting coin' }));
     await user.type(screen.getByRole('textbox', { name: 'Starting coin' }), '10');
@@ -1016,9 +1016,9 @@ describe('invites', () => {
     const kitRow = screen.getByRole('button', { name: /^Warden's kit/ }).closest('.pick-row') as HTMLElement;
     expect(kitRow.textContent).toContain('Reed lamp ×2');
     expect(kitRow.textContent).toContain('3 gp');
-    await user.click(screen.getByRole('checkbox', { name: "Pick Warden's kit" }));
+    await user.click(screen.getByRole('checkbox', { name: "Pick Warden's kit, 3 gp" }));
     await waitFor(() => expect(coin()).toBe('10 rolled, 3 gp spent: 7 gp left'));
-    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit" }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit, 3 gp" }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('1 kit, nothing bought');
     // The shop: 7 gp 5 sp is more than what's left, so Buy answers in the pop-up from its button, not a toast (never
     // greyed; page 92 part 2, 92-T, 92-8; review Important 5), and nothing is bought.
@@ -1048,7 +1048,7 @@ describe('invites', () => {
     // The review's Change › on Gear (cr-18).
     await user.click(await screen.findByRole('button', { name: 'Change Gear' }));
     await waitFor(() => expect(coin()).toBe('10 rolled, 3 gp spent: 7 gp left'));
-    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit" }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit, 3 gp" }).getAttribute('aria-checked')).toBe('true');
     // Before approval, putting something bought back refunds its full price (ruled 2026-10-26).
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
     await user.type(screen.getByLabelText('Search items'), 'lamp');
@@ -1106,10 +1106,12 @@ describe('invites', () => {
 
     // Both kits (both are the class's, cw-9); the other one is free, and its entry lists its rolls and what it names in words.
     const kits = within(screen.getByRole('group', { name: /^To choose/ }));
-    expect(kits.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label')).sort()).toEqual(["Pick Fen walker's kit", "Pick Warden's kit"]);
-    // Purpose: a kit with no price has no price line, never "Free" (follow-up E, nit 3); a priced one shows its price.
+    expect(kits.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label')).sort()).toEqual(["Pick Fen walker's kit", "Pick Warden's kit, 3 gp"]);
+    // Purpose: a kit with no price keeps the word "Pick", never "Free" (follow-up E, nit 3); a priced one shows its price
+    // on its button (106-4a).
     expect(screen.getByRole('button', { name: /^Fen walker's kit/ }).closest('.pick-row')!.textContent).not.toContain('Free');
-    expect(screen.getByRole('button', { name: /^Warden's kit/ }).closest('.pick-row')!.textContent).toMatch(/\d+ gp/);
+    expect(screen.getByRole('checkbox', { name: "Pick Fen walker's kit" }).textContent).toBe('Pick');
+    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit, 3 gp" }).textContent).toBe('3 gp');
     // Its line (cw-11): what it always holds (no blurb), then how many rolls.
     expect(screen.getByRole('button', { name: /^Fen walker's kit/ }).closest('.pick-row')!.textContent).toContain('Reed lamp ×2. 3 rolls');
     await user.click(screen.getByRole('button', { name: /^Fen walker's kit/ }));
@@ -1249,7 +1251,7 @@ describe('invites', () => {
     await pickOption(user, 'Lantern Warden');
     await user.type(await screen.findByLabelText('Name'), 'Reed');
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByRole('checkbox', { name: "Pick Warden's kit" })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: "Pick Warden's kit, 3 gp" })).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: "Pick Fen walker's kit" })).toBeNull();
   });
 
@@ -2819,7 +2821,10 @@ describe('character fields', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
 
-    expect(await screen.findByText('Calling')).toBeTruthy();
+    // The group is a tile of its own; its heading goes, and a screen reader still hears it (#2403).
+    const calling = await screen.findByRole('group', { name: 'Calling' });
+    expect(within(calling).getByLabelText('Path')).toBeTruthy();
+    expect(within(calling).queryByText('Calling')).toBeNull();
     expect(screen.queryByLabelText('Old oath')).toBeNull();
     await user.type(screen.getByLabelText('Name'), 'Hollis');
     await user.selectOptions(await screen.findByLabelText('Path'), 'Reedblade');
@@ -2873,7 +2878,7 @@ describe('portraits', () => {
     return { gm, player, campaign };
   }
 
-  it('a player adds a portrait under the name; it is uploaded with the character and shows on their card', async () => {
+  it('a player adds a portrait beside the name; it is uploaded with the character and shows on their card', async () => {
     const { player } = joinedPlayer();
     world.signInAs(player);
     const user = openApp();
@@ -2881,7 +2886,7 @@ describe('portraits', () => {
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
 
     await user.type(await screen.findByLabelText('Name'), 'Hollis');
-    await user.upload(screen.getByLabelText('Add a portrait (optional)'), photo());
+    await user.upload(screen.getByLabelText('Add a portrait'), photo());
     expect(await screen.findByText('Change portrait')).toBeTruthy();
     expect(pictureIn(document.body)).toBe('blob:preview');
 
@@ -2903,7 +2908,7 @@ describe('portraits', () => {
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Create your character' }));
-    await user.upload(await screen.findByLabelText('Add a portrait (optional)'), photo());
+    await user.upload(await screen.findByLabelText('Add a portrait'), photo());
     expect((await screen.findByRole('alert')).textContent).toBe("Problem: Couldn't read that picture. Try a JPEG or PNG.");
   });
 

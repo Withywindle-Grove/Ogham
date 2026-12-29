@@ -223,6 +223,13 @@ describe('fit lines (cr-10), continued', () => {
     expect(parts.at(-2)?.text).not.toBe(', ');
   });
 
+  // Purpose (#2396): the line after the warning starts with its own words ("MUS 8"), not with a comma.
+  it('no comma starts the line after the special-approval warning', () => {
+    const short = entry({ id: 'fen-cook', name: 'Fen cook', primeRequisites: ['MUS'], requirements: { MUS: 9 } });
+    const parts = classFit(short, null, null, { MUS: 8 }, rules, label).parts;
+    expect(parts.map((p) => p.text).slice(2, 4)).toEqual(["Needs the GM's special approval", 'MUS 8']);
+  });
+
   // Purpose (F49, dec-1c): a class only the method closes says the method's reason on the review and the GM's card,
   // never that it "isn't open to" a kindred, even with a kindred picked.
   it('a class the method closes is worded with the method’s reason, not a kindred’s', () => {
@@ -245,9 +252,12 @@ describe('fit lines (cr-10), continued', () => {
     expect(fit.parts.some((p) => p.strong && p.text === '8')).toBe(true);
   });
 
-  it('Next on a pick step: nothing picked (with or without Decide later); an unmet pick goes on, flagged (ruled 2026-11-02)', () => {
-    expect(pickProblem('race', null, true)).toBe('Pick a race, or Decide later');
-    expect(pickProblem('class', null, false)).toBe('Pick a class first.');
+  // Purpose (crs-13): the line names the step by its own title, the pack's word, with the right article.
+  it('Next on a pick step: nothing picked (with or without Decide later), in the step’s own word; an unmet pick goes on, flagged (ruled 2026-11-02)', () => {
+    expect(pickProblem('Race', null, true)).toBe('Pick a race, or Decide later');
+    expect(pickProblem('Class', null, false)).toBe('Pick a class first.');
+    expect(pickProblem('Kindred', null, false)).toBe('Pick a kindred first.');
+    expect(pickProblem('Ancestry', null, false)).toBe('Pick an ancestry first.');
     expect(pickProblem('race', { fit: requirementFit(stoneKin, { GRT: 8 }, label) }, false)).toBeNull();
     expect(specialApprovalOf('race', stoneKin, requirementFit(stoneKin, { GRT: 8 }, label))).toEqual({ step: 'race', entryId: 'stone-kin', name: 'Stone kin', requirement: 'Stone kin needs GRT 9, you have 8' });
     expect(specialApprovalOf('race', bogFolk, requirementFit(bogFolk, { NIM: 9 }, label))).toBeNull();

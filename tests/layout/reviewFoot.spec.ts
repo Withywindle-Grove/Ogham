@@ -1,14 +1,15 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 
-// The creation review's foot (approved frames creation/final 22-G1 at a phone and 22-G8 at the iPad; ft-1: a lone
-// accent keeps its own width), measured in the gallery's first "Creation review" specimen in WebKit at 375 px and at
-// the iPad (820 x 1180). Purposes, the same at both widths:
+// The creation review's foot (#2401, "The standard look" in docs/06; before it, frames creation/final 22-G1 and 22-G8),
+// measured in the gallery's first "Creation review" specimen in WebKit at 375 px and at the iPad (820 x 1180). Purposes,
+// the same at both widths:
 //   * no blank band: the gap between the hint's bottom and the first foot button below it is at most the foot's row
 //     gap (8 px), and the hint is only its own lines tall;
-//   * "Send to the GM" is narrower than the foot and sits at its right edge;
-//   * "Start over" and "Save and leave" sit in one row, in that order, at the right;
-//   * on a phone the accent has a row of its own under the pair (G1); on the iPad the pair and Send share one row (G8);
+//   * the three buttons have one height, and 8 px between them;
+//   * "Start over" and "Save and leave" sit in one row, in that order, at one width;
+//   * on a phone the pair are halves of the foot and the accent has the whole row under them; on the iPad the three
+//     share one row and one width, "Send to the GM" at the foot's right edge;
 //   * the review's foot has no Back (the bar's arrow goes back).
 // The first test keeps the specimen's one-line hint; the second sets a two-line one.
 // The third, the sent-back review's foot (clo-2, frame 22-G5), on the harness's Moss (two parts ticked) at 375 px and
@@ -17,8 +18,28 @@ import { test } from '../fails.ts';
 // The same screen's cards (22-G5): each keeps a "Change" at least 44 px tall, and no card holds a control inside a
 // control (the card is not a button); the GM's note shows its author line.
 
-test("the review's foot with a one-line hint: no band, Send at the right at its own width, the quiet pair in one row (375 px and the iPad)", async ({ page }) => {
-  type Box = { left: number; right: number; top: number; bottom: number; width: number; height: number };
+type Box = { left: number; right: number; top: number; bottom: number; width: number; height: number };
+
+/** The three of the review's foot: one height and 8 px apart; one row of equal widths, or on a phone halves over Send. */
+function threeStand(foot: Box, [startOver, saveLeave, send]: [Box, Box, Box], phone: boolean, at: string) {
+  for (const b of [startOver, saveLeave]) expect(b.height, `one height (${at})`).toBeCloseTo(send.height, 0);
+  expect(startOver.top, `the pair on one row (${at})`).toBeCloseTo(saveLeave.top, 0);
+  expect(Math.abs(startOver.width - saveLeave.width), `the pair at one width (${at})`).toBeLessThanOrEqual(1);
+  expect(saveLeave.left - startOver.right, `the pair in order, 8 px apart (${at})`).toBeCloseTo(8, 0);
+  expect(Math.abs(foot.right - send.right), `Send at the right (${at})`).toBeLessThanOrEqual(1);
+  if (phone) {
+    expect(send.width, `Send has the whole row (${at})`).toBeCloseTo(foot.width, 0);
+    expect(startOver.left, `the halves fill the row (${at})`).toBeCloseTo(foot.left, 0);
+    expect(saveLeave.right, `the halves fill the row (${at})`).toBeCloseTo(foot.right, 0);
+    expect(send.top - saveLeave.bottom, `Send 8 px under the pair (${at})`).toBeCloseTo(8, 0);
+  } else {
+    expect(send.top, `the three on one row (${at})`).toBeCloseTo(saveLeave.top, 0);
+    expect(Math.abs(send.width - saveLeave.width), `the three at one width (${at})`).toBeLessThanOrEqual(1);
+    expect(send.left - saveLeave.right, `the pair, then Send, 8 px apart (${at})`).toBeCloseTo(8, 0);
+  }
+}
+
+test("the review's foot with a one-line hint: no band, one height, the quiet pair at one width, then Send (375 px and the iPad)", async ({ page }) => {
   for (const size of [
     { name: 'phone', width: 375, height: 812, accentOwnRow: true },
     { name: 'iPad', width: 820, height: 1180, accentOwnRow: false },
@@ -49,24 +70,11 @@ test("the review's foot with a one-line hint: no band, Send at the right at its 
     if (below.length > 0) expect(Math.min(...below.map((b) => b.top)) - m.hint.bottom, `no blank band under the hint (${at})`).toBeLessThanOrEqual(8.5);
     expect(m.hint.height, `the hint is its own lines tall (${at})`).toBeLessThanOrEqual(m.lineHeight * m.lines + 2);
     expect(send.accent, at).toBe(true);
-    expect(Math.abs(m.foot.right - send.right), `Send at the right (${at})`).toBeLessThanOrEqual(1);
-    expect(send.width, `Send at its own width (${at})`).toBeLessThan(m.foot.width - 40);
-    expect(send.left - m.foot.left, `Send not at the left (${at})`).toBeGreaterThan(40);
-    const middle = (b: Box) => (b.top + b.bottom) / 2;
-    expect(Math.abs(middle(startOver) - middle(saveLeave)), `the pair on one row (${at})`).toBeLessThan(2);
-    expect(saveLeave.left - startOver.right, `the pair in order, apart (${at})`).toBeGreaterThanOrEqual(8 - 0.5);
-    if (size.accentOwnRow) {
-      expect(Math.abs(m.foot.right - saveLeave.right), `the pair at the right (${at})`).toBeLessThanOrEqual(1);
-      expect(send.top - saveLeave.bottom, `Send on a row of its own under the pair (${at})`).toBeGreaterThanOrEqual(8 - 0.5);
-    } else {
-      expect(Math.abs(middle(saveLeave) - middle(send)), `the pair and Send on one row (${at})`).toBeLessThan(2);
-      expect(send.left - saveLeave.right, `the pair, then Send at the right (${at})`).toBeGreaterThanOrEqual(8 - 0.5);
-    }
+    threeStand(m.foot, [startOver, saveLeave, send], size.accentOwnRow, at);
   }
 });
 
-test("the review's foot with a two-line hint: no band, Send at the right at its own width, the quiet pair in one row (375 px and the iPad)", async ({ page }) => {
-  type Box = { left: number; right: number; top: number; bottom: number; width: number; height: number };
+test("the review's foot with a two-line hint: no band, one height, the quiet pair at one width, then Send (375 px and the iPad)", async ({ page }) => {
   for (const size of [
     { name: 'phone', width: 375, height: 812, accentOwnRow: true },
     { name: 'iPad', width: 820, height: 1180, accentOwnRow: false },
@@ -75,11 +83,12 @@ test("the review's foot with a two-line hint: no band, Send at the right at its 
     await page.goto('/gallery.html?theme=light');
     await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const m = await page.evaluate(() => {
+    // Two lines at both widths, each the full width of the foot: the iPad's are longer.
+    const hint = `Languages: pick 1 more. Weapon skills: pick 2 more.${size.accentOwnRow ? '' : ' Backgrounds: pick 1 more. First spells: pick 2 more. Gear: 2 gp over what you have to spend.'}`;
+    const m = await page.evaluate((words) => {
       const foot = document.querySelector('.creation-step__foot--stacked') as HTMLElement;
       const hintEl = foot.querySelector('.creation-step__hint') as HTMLElement;
-      // Two lines at both widths: the full width of a phone, and beside the buttons on the iPad.
-      hintEl.textContent = 'Languages: pick 1 more. Weapon skills: pick 2 more.';
+      hintEl.textContent = words;
       const box = (el: Element) => {
         const r = el.getBoundingClientRect();
         return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
@@ -89,7 +98,7 @@ test("the review's foot with a two-line hint: no band, Send at the right at its 
       const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
       const buttons = [...foot.querySelectorAll('button')].map((b) => ({ ...box(b), text: (b.textContent ?? '').trim(), accent: b.classList.contains('button-primary') }));
       return { foot: box(foot), hint: box(hintEl), lines, lineHeight: parseFloat(getComputedStyle(hintEl).lineHeight) || 20, buttons, backs: foot.querySelectorAll('.creation-step__foot-back').length };
-    });
+    }, hint);
     const at = `${size.name}, ${size.width} px`;
     expect(m.lines, `a two-line hint (${at})`).toBe(2);
     expect(m.backs, `no Back (${at})`).toBe(0);
@@ -99,19 +108,7 @@ test("the review's foot with a two-line hint: no band, Send at the right at its 
     if (below.length > 0) expect(Math.min(...below.map((b) => b.top)) - m.hint.bottom, `no blank band under the hint (${at})`).toBeLessThanOrEqual(8.5);
     expect(m.hint.height, `the hint is its own lines tall (${at})`).toBeLessThanOrEqual(m.lineHeight * m.lines + 2);
     expect(send.accent, at).toBe(true);
-    expect(Math.abs(m.foot.right - send.right), `Send at the right (${at})`).toBeLessThanOrEqual(1);
-    expect(send.width, `Send at its own width (${at})`).toBeLessThan(m.foot.width - 40);
-    expect(send.left - m.foot.left, `Send not at the left (${at})`).toBeGreaterThan(40);
-    const middle = (b: Box) => (b.top + b.bottom) / 2;
-    expect(Math.abs(middle(startOver) - middle(saveLeave)), `the pair on one row (${at})`).toBeLessThan(2);
-    expect(saveLeave.left - startOver.right, `the pair in order, apart (${at})`).toBeGreaterThanOrEqual(8 - 0.5);
-    if (size.accentOwnRow) {
-      expect(Math.abs(m.foot.right - saveLeave.right), `the pair at the right (${at})`).toBeLessThanOrEqual(1);
-      expect(send.top - saveLeave.bottom, `Send on a row of its own under the pair (${at})`).toBeGreaterThanOrEqual(8 - 0.5);
-    } else {
-      expect(Math.abs(middle(saveLeave) - middle(send)), `the pair and Send on one row (${at})`).toBeLessThan(2);
-      expect(send.left - saveLeave.right, `the pair, then Send at the right (${at})`).toBeGreaterThanOrEqual(8 - 0.5);
-    }
+    threeStand(m.foot, [startOver, saveLeave, send], size.accentOwnRow, at);
   }
 });
 

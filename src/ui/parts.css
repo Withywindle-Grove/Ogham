@@ -1085,6 +1085,7 @@
 
 /* Chosen (✓) and viewed (no ✓) share the heavier border. */
 .option-row[aria-checked='true'],
+.option-row:has(> [aria-checked='true']),
 .option-row[aria-current='true'],
 .destinations__row[aria-checked='true'] {
   border-color: var(--selected-edge);
@@ -1122,6 +1123,44 @@
   font-family: var(--font-body);
   font-weight: 400;
   font-size: var(--text-16);
+}
+
+/* The ⓘ variant (std-21, #2404): the row's own tap lies over the whole row, the ⓘ over that, right after the name's last
+   word. The ⓘ takes no room of its own on the line (its room is kept at the name's end), so it never drops to a line
+   alone, and its 44 px make no line taller. */
+.option-row--info {
+  position: relative;
+}
+
+.option-row__tap {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.option-row__name:has(> .option-row__info) {
+  padding-inline-end: calc(var(--tap) - var(--space-1));
+}
+
+.option-row__info {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  margin-block: calc((var(--space-5) - var(--tap)) / 2);
+  margin-inline: calc(-1 * var(--space-1)) calc(var(--space-1) - var(--tap));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  vertical-align: middle;
+  cursor: pointer;
 }
 
 .option-row__marks {
@@ -1818,31 +1857,29 @@ details[open] > summary > .disclosure::before {
   justify-items: start;
 }
 
-/* Full width (final drafts A6), its words on one line. */
+/* At its own width (106-1), its words on one line. */
 .help-choose__link {
   display: inline-flex;
-  justify-self: stretch;
-  justify-content: center;
   align-items: center;
   gap: var(--space-2);
-  inline-size: 100%;
   white-space: nowrap;
 }
 
 .help-choose__link .icon {
   flex: none;
-  color: var(--info);
 }
 
-/* Open: a full-width box that grows to its text, the ✕ at its top right (room kept for it at the right). */
+/* Open: a full-width raised tile (`tile-surface`) that grows to its text, the ✕ at its top right. */
 .help-choose__panel {
   position: relative;
   justify-self: stretch;
   padding: var(--space-3) var(--space-4);
-  padding-inline-end: calc(var(--tap) + var(--space-2));
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+}
+
+/* Only the first row makes room for the ✕; a table under it has the tile's whole width. */
+.help-choose__panel > .help-choose__close + * {
+  min-block-size: calc(var(--tap) - var(--space-2));
+  padding-inline-end: calc(var(--tap) - var(--space-2));
 }
 
 .help-choose__close {
@@ -1906,9 +1943,17 @@ details[open] > summary > .disclosure::before {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
+}
+
+/* Its box, unless it is a raised tile (`tile-surface`; the review of character creation). */
+.to-finish:not(.tile-surface) {
   border: var(--line-control) solid var(--outline);
   border-radius: var(--radius-card);
   background: var(--surface);
+}
+
+.to-finish.tile-surface {
+  padding: var(--space-3);
 }
 
 .to-finish__title {
@@ -1932,9 +1977,15 @@ details[open] > summary > .disclosure::before {
   text-align: start;
 }
 
+/* A long name of a step wraps; "Do it now" beside it does not. */
+.to-finish__action {
+  flex: none;
+  white-space: nowrap;
+}
+
 /* The notice variant (the Player tab's notices sheet, frame M1e; Francis's fix of 2026-11-20): no card; "You can play
    now." a plain line, then the steps as dotted List rows with their chevrons. */
-.to-finish--notice {
+.to-finish.to-finish--notice {
   padding: 0;
   border: none;
   border-radius: 0;
@@ -2186,12 +2237,30 @@ details[open] > summary > .disclosure::before {
 
 /* A row of things for sale (cs-21, picture creation/final 21-F5): the name in the link style, what it is and its weight
    with the price at the right of that line, and the two-coins Buy at the row's end; the rows ruled between. */
+.stock-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .stock-row {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: var(--space-2);
+  align-items: start;
   padding-block: var(--space-2);
-  border-bottom: var(--line-hair) solid var(--rule);
+}
+
+.stock-row:not(:last-child) {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+/* Three taps and a little (148 px), or as wide as the longest price of the list. */
+.stock-row > .stock-row__buy {
+  min-inline-size: calc(3 * var(--tap) + var(--space-4));
 }
 
 .stock-row__text {
@@ -2223,20 +2292,11 @@ details[open] > summary > .disclosure::before {
   font-size: var(--text-14);
 }
 
-.stock-row__price {
-  float: inline-end;
-  margin-inline-start: var(--space-2);
-  color: var(--ink);
-  font-size: var(--text-16);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 /* The stacked button (stk-2; the shape of the shop's Buy, `StackedButton`): an icon from the set at the left of its
    word, 8 px between (Francis, sitting C of the look of the app, 11 Dec 2026, #1130: "move button icons to the left of
    the text"; the button group's shape, la-4, frame 79-4 G2), at least a 44 px tap high and two taps (88 px) wide, the
    word in 14 px, centred and always on one line: there is no widest, so a longer word widens the button. On a
-   secondary or a primary button; the shop's Buy is one (`.stock-row__buy` adds nothing). */
+   secondary or a primary button; the shop's price is one (`.stock-row__buy` only sets its least width). */
 .stacked-button {
   display: inline-flex;
   flex: none;

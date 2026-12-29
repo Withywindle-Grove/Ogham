@@ -44,7 +44,9 @@ async function toGear(page: Page, { gmSets = true, kit = true } = {}) {
   if (gmSets) await page.evaluate(() => (window as unknown as { __gmSetsTreasure: () => void }).__gmSetsTreasure());
   if (!kit) return;
   await page.getByRole('checkbox', { name: "Pick Warden's kit" }).click();
-  // The take's toast (Undo) goes by itself; the pictures are of the screen under it.
+  // The take's toast (Undo) goes by itself, once the pointer is off it (on a phone it opens over the kit); the pictures
+  // are of the screen under it.
+  await page.mouse.move(0, 0);
   await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
 }
 

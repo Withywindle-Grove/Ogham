@@ -3,9 +3,9 @@
 //   stepper drops under it at the right, the caption under both; a short name stays beside its stepper. Scores and Adjust
 //   alike. (Read from the stylesheet: jsdom draws no layout; tests/layout/gallery.spec.ts checks it in a real browser.)
 import { describe, expect, it } from 'vitest';
+import { readStyles } from '../testing/readStyles.ts';
 
-const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
-const css = fs.readFileSync('./src/ui/creation.css', 'utf8');
+const css = readStyles('src/ui/creation.css');
 const rule = (selector: string, from = 0) => {
   const at = css.indexOf(`${selector} {`, from);
   return at < 0 ? '' : css.slice(at, css.indexOf('}', at));

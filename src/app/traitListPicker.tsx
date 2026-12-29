@@ -50,6 +50,8 @@ export type TraitListPickerProps = {
   rolled?: RolledSpell | null;
   /** Told of every change, so Back keeps the picks and the roll (cr-2). */
   onPicks?: (picks: TraitPick[], rolled: RolledSpell | null) => void;
+  /** In a pop-up (level up): with nothing picked the foot's "Pick one" says it, so the fold's row does not say it too. */
+  inPopUp?: boolean;
   /** Done: hands out the picks and the spell rolled under one; resolves false when it couldn't (the caller says why). */
   onDone: (picks: TraitPick[], rolled: RolledSpell | null) => Promise<boolean>;
   /**
@@ -76,6 +78,7 @@ export function useTraitListPicker({
   powerSpell = () => null,
   rolled: rolledBefore = null,
   onPicks,
+  inPopUp,
   onDone,
   onLater,
   tables,
@@ -315,10 +318,10 @@ export function useTraitListPicker({
   return {
     body: (
       <>
-        <div role="group" aria-label={list.name}>
+        <div className="pick-rows" role="group" aria-label={list.name}>
           {/* The step's one list, so it starts open (m5b-one-table-open, 2026-11-09: a step that is only one table or
               trait list is never collapsed); its fold row names the count and the pick, or "1 of 2 picked" (pf-16). */}
-          <TableFold alone count={list.entries.length} picked={entryNames.length > 0 ? entryNames.join(', ') : null} {...(countLine ? { note: countLine } : {})}>
+          <TableFold alone count={list.entries.length} picked={entryNames.length > 0 ? entryNames.join(', ') : null} {...(countLine ? { note: countLine } : inPopUp && picks.length === 0 ? { note: '' } : {})}>
           {list.entries.map((entry) => {
             const takes = takesOf(picks, entry.id);
             return (

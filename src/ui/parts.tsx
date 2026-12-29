@@ -137,12 +137,12 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * Variant **boxed switch** (#1680; page 97, 97-G24): the row in a box of its own, the name bold, for switches side by side.
  */
 export function Switch(
-  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean; boxed?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
+  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean; boxed?: boolean; /** For a name outside it, a `<label htmlFor>`, whose tap turns it too. */ id?: string; /** The id of the hint read out with it. */ describedBy?: string } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
 ) {
   const { on, onChange } = props;
   const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}${props.boxed ? ' switch--boxed' : ''}`;
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={className} onClick={() => onChange(!on)}>
+    <button type="button" role="switch" id={props.id} aria-checked={on} aria-label={props.bare ? props.label : undefined} aria-describedby={props.describedBy} className={className} onClick={() => onChange(!on)}>
       {!props.bare && <span className="switch__name">{props.label}</span>}
       <span className="switch__track" aria-hidden="true">
         <span className="switch__thumb" data-mark={on ? 'tick' : 'cross'}>
@@ -1157,7 +1157,14 @@ export function OptionRow({
   label,
   multiple = false,
   resolved = false,
+  info,
 }: {
+  /**
+   * The **ⓘ** variant (a tapped table's row with an entry to read; std-21, #2404): the ⓘ stands right after the row's
+   * name, with its last word, a 44 px tap of its own. The rest of the row stays one tap: a button of the row's size under
+   * the ⓘ, since a button can't hold another; the words are read by it, so hidden from a screen reader themselves.
+   */
+  info?: { label: string; onOpen: () => void };
   /** The row's words, the book's bold, italic and underline with them (#2368). */
   name: string;
   summary: string;
@@ -1194,10 +1201,13 @@ export function OptionRow({
   current?: boolean;
   onPick: () => void;
 }) {
-  return (
-    <button type="button" role={multiple ? 'checkbox' : 'radio'} aria-label={label} aria-checked={!!selected} aria-current={current ? 'true' : undefined} className={`option-row${compact ? ' option-row--compact' : ''}${resolved ? ' option-row--resolved' : ''}`} onClick={onPick}>
+  const className = `option-row${compact ? ' option-row--compact' : ''}${resolved ? ' option-row--resolved' : ''}`;
+  const state = { role: multiple ? 'checkbox' : 'radio', 'aria-checked': !!selected, 'aria-current': current ? 'true' : undefined } as const;
+  const read = info ? true : undefined;
+  const parts = (
+    <>
       {range !== undefined && (
-        <span className="option-row__range" style={rangeWidth ? { minInlineSize: `${rangeWidth}ch` } : undefined}>
+        <span className="option-row__range" aria-hidden={read} style={rangeWidth ? { minInlineSize: `${rangeWidth}ch` } : undefined}>
           {range}
         </span>
       )}
@@ -1205,13 +1215,20 @@ export function OptionRow({
       {range !== undefined && ' '}
       <span className="option-row__body">
         <span className="option-row__name">
-          <StyledWords>{name}</StyledWords>
-          {marks && <span className="option-row__marks"> {marks}</span>}
+          <span aria-hidden={read}>
+            <StyledWords>{name}</StyledWords>
+            {marks && <span className="option-row__marks"> {marks}</span>}
+          </span>
+          {info && (
+            <button type="button" className="option-row__info" aria-label={info.label} onClick={info.onOpen}>
+              <Icon name="info" size={20} />
+            </button>
+          )}
         </span>
-        {summary && <span className="option-row__summary"><StyledWords>{summary}</StyledWords></span>}
-        {resolved && <span className="visually-hidden">, resolved</span>}
+        {summary && <span className="option-row__summary" aria-hidden={read}><StyledWords>{summary}</StyledWords></span>}
+        {resolved && !info && <span className="visually-hidden">, resolved</span>}
         {notAllowed && (
-          <span className="option-row__not-allowed">
+          <span className="option-row__not-allowed" aria-hidden={read}>
             <strong>
               <WarningSign />
               {notAllowedLabel}
@@ -1224,7 +1241,20 @@ export function OptionRow({
       <span className="row-check" aria-hidden="true">
         {selected ? '✓'.repeat(Math.max(1, checks)) : ''}
       </span>
-    </button>
+    </>
+  );
+  if (!info)
+    return (
+      <button type="button" {...state} aria-label={label} className={className} onClick={onPick}>
+        {parts}
+      </button>
+    );
+  const spoken = label ?? [[range, plainLinks(name), marks].filter(Boolean).join(' '), plainLinks(summary), notAllowed && [notAllowedLabel, notAllowed].filter(Boolean).join(' '), resolved && 'resolved'].filter(Boolean).join(', ');
+  return (
+    <div className={`${className} option-row--info`}>
+      <button type="button" {...state} aria-label={spoken} className="option-row__tap" onClick={onPick} />
+      {parts}
+    </div>
   );
 }
 
@@ -1790,7 +1820,7 @@ export function StepCounter({ children }: { children: ReactNode }) {
 }
 
 /**
- * Help me choose (05, M5b step 0): a full-width button with ⓘ under the why-line (final drafts A6). Open, it becomes a
+ * Help me choose (05, M5b step 0): a button with ⓘ at its own width, at the end of the step's line (106-1). Open, it becomes a
  * full-width box that grows to its text, closed by a ✕ at its top right (no worded close button). It shows the pack's
  * longer guidance for the step; without any, the choices' blurbs side by side (ruled 2026-11-01, ⚑ 1). With neither
  * there's nothing to show, so the button isn't there.
@@ -1822,7 +1852,7 @@ export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }:
         </button>
       )}
       {open && (
-        <div id={id} className="help-choose__panel" role="region" aria-label="Help me choose">
+        <div id={id} className="help-choose__panel tile-surface" role="region" aria-label="Help me choose">
           <button ref={closer} type="button" className="help-choose__close" aria-label="Close help" onClick={() => toggle(false)}>
             <span aria-hidden="true">✕</span>
           </button>
@@ -1855,11 +1885,12 @@ export function SourceLine({ children }: { children: ReactNode }) {
 }
 
 /**
- * A row of things for sale (cs-21, picture creation/final 21-F5; built once for the creation shop, the town's market to
- * reuse it, po-2): the name as the tap to the thing's entry, in the link style (no ⓘ); under it what it is and its
- * weight, the price at the right of that line; the two-coins **Buy** at the row's end, buying at once; where the
- * character can't use it, the warning sign and why ("A Reed Witch can't use it." and the pack's reason), still bought.
- * Nothing only a town would need (stock, a seller): the town names its own variant.
+ * A row of things for sale (cs-21, crs-5; page 106, frame 106-4b; built once for the creation shop and the town's
+ * market, po-2, twn-44): the name as the tap to the thing's entry, in the link style (no ⓘ); under it what it is and its
+ * weight; at the row's end the two coins and the price, which buys one at once ("Buy" alone where it has no price);
+ * where the character can't use it, the warning sign and why ("A Reed Witch can't use it." and the pack's reason), still
+ * bought. The rows stand in a `StockRows`, which gives their buttons one width. Nothing only a town would need (stock, a
+ * seller): the town names its own variant.
  */
 export function StockRow({ name, line, price, warn, onOpen, onBuy }: { name: string; line: string; price: string; warn?: string; onOpen: () => void; onBuy: () => void }) {
   return (
@@ -1868,15 +1899,17 @@ export function StockRow({ name, line, price, warn, onOpen, onBuy }: { name: str
         <button type="button" className="stock-row__name" onClick={onOpen}>
           {name}
         </button>
-        <span className="stock-row__line">
-          {price && <span className="stock-row__price">{price}</span>}
-          {line}
-        </span>
+        {line && <span className="stock-row__line">{line}</span>}
         {warn && <WarningLine>{warn}</WarningLine>}
       </span>
-      <StackedButton icon="two-coins" label="Buy" aria-label={`Buy ${name}${price ? `, ${price}` : ''}`} className="stock-row__buy" onClick={onBuy} />
+      <StackedButton icon="two-coins" label={price || 'Buy'} aria-label={`Buy ${name}${price ? `, ${price}` : ''}`} className="stock-row__buy" onClick={onBuy} />
     </li>
   );
+}
+
+/** The list the stock rows stand in: every price button as wide as the widest, a thin line between two rows. */
+export function StockRows({ children }: { children: ReactNode }) {
+  return <ul className="stock-rows">{children}</ul>;
 }
 
 /** The set's generic mark (the scales; pf-12e, sb-2): a button whose word has no ruled icon yet carries it beside its word. */

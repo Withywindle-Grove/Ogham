@@ -66,6 +66,9 @@ export type RollGroup = ({ tableId: string; die: string; name: string; rows: Rol
   table: string;
 };
 
+/** A roll whose table players read. */
+export type ReadableRoll = Extract<RollGroup, { rows: RollRow[] }>;
+
 /** Where a first spell comes from (cs-2): the class, or the kindred (a race's `firstSpells`, added to the class's). */
 export type GrantSource = 'class' | 'kindred';
 
@@ -119,6 +122,11 @@ export interface FirstSpellsPlan {
    * level the class's `learnByLevel` names, in level order; empty at level 1 and for a class without `learnByLevel`.
    */
   learned: LearnedGroup[];
+  /**
+   * At level up only (#2404; crs-15): the known group's powers are rolled on this table, the class's own, and `held` are
+   * the powers the character has already, each answered "Already yours: roll again". Left out: creation's plan.
+   */
+  rollAgain?: { table: ReadableRoll; held: readonly string[] };
 }
 
 /** One "Learned at level N" group (dec-1b): the level, how many, from the spell levels the class casts at that level. */
@@ -703,16 +711,18 @@ export function rowAlreadyYours(plan: FirstSpellsPlan, picks: FirstSpellsPicks, 
  * The class's roll table when it holds the same powers as the `known` group (#2379: one glamour rolled at level 1, the
  * next at a later level): the group is then drawn as that table, not as Pick rows. Null when any row or option differs.
  */
-export function knownOnTable(plan: FirstSpellsPlan): Extract<RollGroup, { rows: RollRow[] }> | null {
+export function knownOnTable(plan: FirstSpellsPlan): ReadableRoll | null {
+  if (plan.rollAgain) return plan.rollAgain.table;
   const options = new Set(plan.cantrips?.options.map((o) => o.id));
   if (options.size === 0) return null;
   const same = (rows: RollRow[]) => rows.every((r) => r.spells.length === 1 && options.has(r.spells[0]!.id)) && new Set(rows.map((r) => r.spells[0]!.id)).size === options.size;
-  return plan.rolls.find((g): g is Extract<RollGroup, { rows: RollRow[] }> => g.from === 'class' && !g.unreadable && same(g.rows)) ?? null;
+  return plan.rolls.find((g): g is ReadableRoll => g.from === 'class' && !g.unreadable && same(g.rows)) ?? null;
 }
 
 /** A power of the `known` group the character has from elsewhere on the step, while the group still has one they don't. */
 export function knownAlreadyYours(plan: FirstSpellsPlan, picks: FirstSpellsPicks, id: string): boolean {
   if (picks.cantrips.includes(id)) return false;
+  if (plan.rollAgain) return plan.rollAgain.held.includes(id);
   const others = bookOf(plan, { ...picks, cantrips: [] });
   return others.includes(id) && !!plan.cantrips?.options.some((o) => !others.includes(o.id) && !picks.cantrips.includes(o.id));
 }
@@ -740,6 +750,9 @@ export function tapProblem(plan: FirstSpellsPlan, picks: FirstSpellsPicks, group
   const taken = group === 'choose' ? picks.chosen : picks.cantrips;
   if (taken.includes(id)) return null;
   const count = (group === 'choose' ? plan.choose?.count : plan.cantrips?.count) ?? 0;
+  // At level up the power is rolled, never picked (tsr-48): one the character has says so before the count does.
+  if (plan.rollAgain && knownAlreadyYours(plan, picks, id)) return 'Already yours: roll again.';
+  if (plan.rollAgain && taken.length >= count) return `${taken.length} of ${count} tapped: take one off to tap another.`;
   if (taken.length >= count) return `${taken.length} of ${count} picked: take one off to pick another.`;
   // A spell the roll or the given ones already put in the book.
   if (group === 'choose' && bookOf(plan, { ...picks, chosen: [] }).includes(id)) return 'Already yours: pick another.';
@@ -770,7 +783,7 @@ const spellsWord = (n: number, what: 'spell' | 'roll') => `${n} ${what}${n === 1
 
 /** The readable rolls with rows that haven't been tapped yet, in table order. */
 const rollsLeft = (plan: FirstSpellsPlan, picks: FirstSpellsPicks) =>
-  plan.rolls.filter((g): g is Extract<RollGroup, { rows: RollRow[] }> => !g.unreadable && g.rows.length > 0 && !picks.rolled[g.tableId]);
+  plan.rolls.filter((g): g is ReadableRoll => !g.unreadable && g.rows.length > 0 && !picks.rolled[g.tableId]);
 
 /** A pick group whose list level has no spells in the campaign's packs (of-2: skipped, "No spells at this level in your packs"). */
 export const emptyLevel = (group: { options: readonly SpellChoice[] }): boolean => group.options.length === 0;
@@ -821,6 +834,8 @@ export function firstSpellsProblem(plan: FirstSpellsPlan, picks: FirstSpellsPick
   const spellsLeft = Math.max(0, plan.choose && !emptyLevel(plan.choose) ? plan.choose.count - picks.chosen.length : 0) + learnedLeft;
   const cantripsLeft = plan.cantrips && !emptyLevel(plan.cantrips) ? plan.cantrips.count - picks.cantrips.length : 0;
   if (left.length > 0 && spellsLeft <= 0 && cantripsLeft <= 0) return `Roll ${left[0]!.die || 'the dice'} at the table, then tap what it shows`;
+  // At level up a power is rolled: "1 roll to go" (106-7).
+  if (plan.rollAgain && cantripsLeft > 0) return `${spellsWord(cantripsLeft, 'roll')} to go`;
   // Powers or runes named by their list (F45; sp-2, 2026-11-10): the foot counts down, "4 to go"; "4 from Kinetic
   // powers" beside spells. A named level counts in the list's word ("1 glimmer to go"), an unnamed one in the
   // fallback's ("2 level 0 spells to go"; lv-1).
@@ -836,6 +851,8 @@ export function firstSpellsProblem(plan: FirstSpellsPlan, picks: FirstSpellsPick
 export function firstSpellsHint(plan: FirstSpellsPlan, picks: FirstSpellsPicks): string {
   const problem = firstSpellsProblem(plan, picks);
   if (problem) return problem;
+  // At level up, the name of the power rolled (106-7).
+  if (plan.rollAgain) return picks.cantrips.map((id) => plan.cantrips?.options.find((o) => o.id === id)?.name ?? id).join(', ');
   const n = bookOf(plan, picks).length;
   // Glamours, runes and knacks aren't a book (cs-2).
   return plan.magic ? `All picked: ${n} yours` : `${n} ${n === 1 ? 'spell' : 'spells'} in your book`;

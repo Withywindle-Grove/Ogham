@@ -37,6 +37,7 @@ import {
   type SpellChoice,
 } from '../modules/characters/firstSpells.ts';
 import { EntryPanel, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
 import { LaterTable, RolledTable } from './SpellRollTables.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
@@ -196,9 +197,9 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
       tableOf={tables && shownSpell ? tablesOf(tables, shownSpell.entry?.packId ?? null) : undefined}
       source={spellBook?.source ?? ''}
       list={asBook ? openRow.spells.map((s) => ({ key: s.id, name: s.name, line: s.blurb, facts: s.line, onOpen: () => setOpened({ group: 'roll', key: openRow.key, spell: s.id }) })) : undefined}
-      // A spell opened from its book reads only: the pick is the book's.
+      // A spell opened from its book reads only: the pick is the book's. So does a power rolled at level up (#2404): the roll picks.
       picked={isPicked(opened.group, opened.key)}
-      onPick={bookSpell ? undefined : () => {
+      onPick={bookSpell || (plan.rollAgain && opened.group === 'cantrips') ? undefined : () => {
         tap(opened.group, opened.key);
         setOpened(null);
       }}
@@ -280,8 +281,8 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
       <>
         {options.length > SEARCH_ABOVE && (
           <div className="field pick-group__search">
-            <label className="label" htmlFor={`${id}-${group}-search`}>
-              Search spells
+            <label htmlFor={`${id}-${group}-search`}>
+              <SmallName>Search spells</SmallName>
             </label>
             <input id={`${id}-${group}-search`} className="field__input" type="search" {...searchDone} autoComplete="off" value={query[group] ?? ''} onChange={(e) => setQuery({ ...query, [group]: e.target.value })} />
           </div>
@@ -348,7 +349,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
             g.rows.length > 0 && <RolledTable key={`roll:${g.tableId}`} heading={plan.fromKindred ? `From your ${g.from}` : null} group={g} rows={g.rows.map((r) => tableRow(g.tableId, r))} />
           ),
         )}
-        {plan.cantrips && knownTable && <LaterTable heading={fromWords(plan, 'class', `${plan.knownTitle}: ${plan.cantrips.count} more by level ${level}`)} group={knownTable} rows={knownTable.rows.map(knownRow)} picked={picks.cantrips.length} count={plan.cantrips.count} />}
+        {plan.cantrips && knownTable && <LaterTable heading={plan.rollAgain ? null : fromWords(plan, 'class', `${plan.knownTitle}: ${plan.cantrips.count} more by level ${level}`)} group={knownTable} rows={knownTable.rows.map(knownRow)} picked={picks.cantrips.length} count={plan.cantrips.count} />}
         {plan.cantrips && !knownTable && (
           <PickGroup title={fromWords(plan, 'class', knownGroupTitle(plan, title))} meta={emptyLevel(plan.cantrips) ? undefined : groupCount(picks.cantrips.length, plan.cantrips.count)}>
             {emptyLevel(plan.cantrips) ? <p className="creation-group__line">{EMPTY_LEVEL_WORDS}</p> : <>{shortLevelWords(plan.cantrips, knownWord) && <p className="creation-group__line">{shortLevelWords(plan.cantrips, knownWord)}</p>}{searched('cantrips', plan.cantrips.options)}</>}
