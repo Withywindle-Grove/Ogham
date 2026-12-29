@@ -105,6 +105,32 @@ for (const size of [
         await page.locator('.level-file').screenshot({ path: `test-results/layout-screens/level-file-kept-${size.width}-${scheme}.png` });
       });
 
+      // Purpose (#2429): on the tile of a level that keeps its map, − at the least size says why, a size that is none says
+      // that the old one stays, and a save that is refused says so and puts the old size back.
+      test('the feet on the tile: the least, no size, and a refused save', async ({ page }) => {
+        await page.goto('/layout.html?mapParts=levelFileRefuses');
+        const box = page.getByRole('textbox', { name: 'Feet in one square' });
+        const shot = (name: string) => page.screenshot({ path: `test-results/layout-screens/level-file-tile-${name}-${size.width}-${scheme}.png` });
+        await expect(box).toHaveValue('1');
+        await page.locator('.typed-stepper').getByRole('button').first().click();
+        await expect(page.getByText('1 at least.')).toBeVisible();
+        expect(await layoutProblems(page)).toEqual([]);
+        await shot('least');
+        await page.keyboard.press('Escape');
+        await box.fill('0');
+        await box.blur();
+        await expect(page.getByText('It stays 1 ft.')).toBeVisible();
+        await expect(box).toHaveValue('1');
+        await shot('stays');
+        await page.keyboard.press('Escape');
+        await box.fill('10');
+        await box.blur();
+        await expect(page.getByText('You don\'t have permission to do that.')).toBeVisible();
+        await expect(box).toHaveValue('1');
+        expect(await layoutProblems(page)).toEqual([]);
+        await shot('refused');
+      });
+
       // Purpose (82-7): a picture with no grid says so and offers "Pick another file" and "Use it as a picture".
       test('the pop-up: a file with no grid', async ({ page }) => {
         await page.goto('/layout.html?mapParts=levelFilePicture');

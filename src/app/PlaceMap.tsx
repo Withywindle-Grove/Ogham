@@ -621,7 +621,7 @@ export const FEET_PAUSE_MS = 1000;
  * "Feet in one square" of a level that keeps its map (tsr-34, #2429): the size it has now; a change saves itself after a
  * pause, or when the GM leaves the row. What is no size says why and goes back. The log's line has the Undo.
  */
-function LevelSquareFeet({ db, user, campaignId, grid, onChanged }: { db: Db; user: CurrentUser; campaignId: string; grid: { id: string; feet: number }; onChanged: () => void }) {
+export function LevelSquareFeet({ db, user, campaignId, grid, onChanged }: { db: Db; user: CurrentUser; campaignId: string; grid: { id: string; feet: number }; onChanged: () => void }) {
   const show = useToast();
   const blocked = useBlockedSheet();
   const row = useRef<HTMLDivElement>(null);

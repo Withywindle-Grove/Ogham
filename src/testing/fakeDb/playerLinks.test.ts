@@ -2,9 +2,9 @@
 // supabase/tests/text-2367-marks-for-players.test.ts.
 import { describe, expect, it } from 'vitest';
 import { plainLinks } from '../../modules/library/linkMarks.ts';
-import { MASK_CASES, MASK_FACE, OLD_TOM, TEXT_CASES } from '../textMarkCases.ts';
+import { BROKEN_CASES, MASK_CASES, MASK_FACE, OLD_TOM, OPEN_CASES, OPEN_LINKS, TEXT_CASES } from '../textMarkCases.ts';
 import { masked, patternOf } from './magicWords.ts';
-import { markedDeep, markedText } from './playerLinks.ts';
+import { markedDeep, markedText, plainText, playerMarkedText } from './playerLinks.ts';
 
 describe('a text as a player is sent it, on the stand-in', () => {
   // Purpose: the book's marks stay, a link is its label, and no id is left, whatever is broken.
@@ -16,6 +16,24 @@ describe('a text as a player is sent it, on the stand-in', () => {
   // Purpose: a reader that draws no marks prints words alone, so no old version of the app shows a raw mark.
   it.each(TEXT_CASES)('prints as plain words in a reader that draws no marks: $says', ({ read }) => {
     expect(plainLinks(read)).not.toMatch(/\[\[|mark:/);
+  });
+
+  // Purpose: in the setting (#2505) a link the player may open stays too, in, round or beside a mark, and no other id is left.
+  it.each(OPEN_CASES)('in the setting $says', ({ text, read }) => {
+    expect(playerMarkedText(text, OPEN_LINKS)).toBe(read);
+    expect(read).not.toContain(OLD_TOM);
+    expect(plainLinks(read)).not.toMatch(/\[\[|mark:/);
+  });
+
+  // Purpose: with no link open, a text of the setting reads as a place's text does.
+  it.each(TEXT_CASES)('in the setting, with no link open: $says', ({ text, read }) => {
+    expect(playerMarkedText(text, [])).toBe(read);
+    expect(playerMarkedText(text, OPEN_LINKS)).toBe(read);
+  });
+
+  // Purpose: words that every reader gets plain (a heading, a place's name) hold no id of a broken link either.
+  it.each(BROKEN_CASES)('in plain words $says', ({ text, read }) => {
+    expect(plainText(text)).toBe(read);
   });
 
   // Purpose: names, titles, leads and a table's heads stay plain in a rule's JSON.

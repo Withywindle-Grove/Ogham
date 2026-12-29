@@ -64,6 +64,16 @@ describe('the book’s styles', () => {
     expect(gmCard([line('AC 4, HD 1', 'reed-crab')]).querySelector('.book-rows__stat b, .book-rows__stat strong')).toBeNull();
   });
 
+  // Purpose: a style that crosses a label and its value, or a die, prints on every word it covers, and the line's words
+  // stay whole and once.
+  it('print in a stat line across a label and across a die', () => {
+    const container = gmCard([{ title: 'Danger', box: [{ statLine: 'AC 4, [[mark:b|HD 1, Att 1 × claw (1d]]4), [[mark:i|MV]] 60' }] }]);
+    const line = container.querySelector('.book-rows__stat')!;
+    expect(line.textContent).toBe('AC 4, HD 1, Att 1 × claw (1d4), MV 60');
+    expect([...line.querySelectorAll('b')].map((b) => b.textContent).join(' ')).toBe('HD 1, Att 1 × claw (1d');
+    expect(line.querySelector('i')!.textContent).toBe('MV');
+  });
+
   // Purpose: an item's box has no italics of its own; the book's italics in it print.
   it('are the only italics of a box', () => {
     const box = (p: string) => [{ title: 'Reed net', box: [{ p }], tap: { item: 'reed-net' } }];

@@ -25,10 +25,10 @@ begin
   end if;
   marker := markers[1];
   body := raw -> marker;
-  if marker in ('p', 'h') then
+  if marker = 'p' then
     return case when private.book_text(body) is not null then jsonb_build_object(marker, private.book_text(body))
-      || case when marker = 'p' and raw -> 'sub' = 'true'::jsonb then '{"sub": true}'::jsonb else '{}'::jsonb end end;
-  elsif marker in ('source', 'statLine', 'tableRef') then
+      || case when raw -> 'sub' = 'true'::jsonb then '{"sub": true}'::jsonb else '{}'::jsonb end end;
+  elsif marker in ('h', 'source', 'statLine', 'tableRef') then
     return case when private.book_words(body) is not null then jsonb_build_object(marker, private.book_words(body)) end;
   elsif marker = 'lead' then
     if private.book_words(body) is null or private.book_text(raw -> 'text') is null then

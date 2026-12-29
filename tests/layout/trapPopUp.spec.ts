@@ -13,7 +13,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-async function openPlace(page: Page, { rows = '1', caught = '1' }: { rows?: '1' | 'folds' | 'long'; caught?: '1' | 'ten' } = {}) {
+async function openPlace(page: Page, { rows = '1', caught = '1' }: { rows?: '1' | 'folds' | 'long' | 'marks'; caught?: '1' | 'ten' } = {}) {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?as=gm&session=running&placePage=spot&map=added&party=six&caller=1&check=none&bookRows=${rows}&caught=${caught}&traps=1`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -113,6 +113,17 @@ for (const width of [1180, 375] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await openTrap(page, 'Crack in the Floor', 'Room trap');
         await checked(page, `heading-open-${width}-${scheme}`);
+      });
+
+      // Purpose (#2486): a trap whose words hold a stat line: the line stands in the pop-up as on the place card, its labels
+      // in the label's colour, its die drawn, the book's bold kept, and nothing is cut.
+      test('its pop-up with a stat line', async ({ page }) => {
+        await openPlace(page, { rows: 'marks' });
+        const line = (await openTrap(page, 'Crab pit')).locator('.book-rows__stat');
+        await expect(line).toHaveText('AC 4, HD 1 (5 hp), Att 1 × pincer (1d4)');
+        await expect(line.locator('.stat-block__label b')).toHaveText(['AC', 'HD', 'Att']);
+        await expect(line.locator('.stat-block__die svg')).toHaveCount(1);
+        await checked(page, `stat-line-${width}-${scheme}`);
       });
 
       // Purpose (97-G71, 97-H27): the pop-up as the frame draws it, armed: the ring's size, the three tools 8 px apart,
