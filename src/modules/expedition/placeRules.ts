@@ -257,6 +257,24 @@ function drawnBlock(block: ReadBlock, tableOf: TableOf | undefined): RuleBlock[]
   }
 }
 
+/** The leads and headings of a text, a box's own included. */
+const headsOf = (blocks: readonly RuleBlock[]): RuleBlock[] => blocks.flatMap((b) => (b.kind === 'box' ? headsOf(b.blocks) : b.kind === 'h' || (b.kind === 'p' && b.lead) ? [b] : []));
+const sameName = (a: string, b: string) => {
+  const bare = (text: string) => text.trim().replace(/[.:!?]+$/, '').trim().toLowerCase();
+  return bare(a) === bare(b);
+};
+
+/**
+ * A rule's blocks as they print under its name (#2361): where the text's one lead says the name again (case and the end
+ * mark aside) and the text has no heading of its own, the lead's text stands without it, so the name shows once. Any
+ * other text is as the pack wrote it.
+ */
+export function blocksUnderName(name: string, blocks: readonly RuleBlock[]): readonly RuleBlock[] {
+  const [only, ...others] = headsOf(blocks);
+  if (only?.kind !== 'p' || others.length > 0 || !sameName(only.lead, name)) return blocks;
+  return blocks.flatMap((b) => (b !== only ? [b] : only.text ? [{ ...only, lead: '' }] : []));
+}
+
 /** A location's own rules, in the pack's order; a rule with no id or name is left out. */
 export function readPlaceRules(data: Record<string, unknown>): PlaceRule[] {
   if (!Array.isArray(data.rules)) return [];

@@ -88,7 +88,8 @@ const FOCUS_CALLS: Record<string, number> = {
   // to the page; never on open and never a field.
   '/src/app/PlayersSceneTiles.tsx': 1,
   // After a notice is put away (#1689): the next tile's "Got it" or ✕, else the bar's Notices; buttons, never a field.
-  '/src/app/PlayersNotices.tsx': 1,
+  // And after a row of the menu is put away (#2372): the first row left, else the menu's words; never on open.
+  '/src/app/PlayersNotices.tsx': 2,
   // The same for a GM's notice (#1670): the next one's ✕, else the page's first tile; buttons, never a field.
   '/src/app/gmNotices.tsx': 1,
   // After Quiet night asks who failed (#1805): the first sleeper's circle, a button, only after the tap (the button tapped

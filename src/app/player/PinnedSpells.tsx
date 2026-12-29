@@ -87,11 +87,7 @@ export function usePinnedSpells({
   blocks,
   lightUnits = null,
   served,
-  moves,
-}: PinnedSpellsProps & {
-  /** What ends a spell's pop-up: its moves in the player's order (the Player tab's left, #1835). */
-  moves?: ((spell: string, name: string) => ReactNode) | undefined;
-}): { views: PinnedSpellView[]; popUps: ReactNode } {
+}: PinnedSpellsProps): { views: PinnedSpellView[]; popUps: ReactNode } {
   const [open, setOpen] = useState<string | null>(null);
   const blocked = useBlockedSheet();
   const facts = spellFacts(setting, figures, character);
@@ -160,7 +156,6 @@ export function usePinnedSpells({
           countInWords
           memorisedReversed={shown.ready && !!shown.castReversed}
           staysReady={shown.ready && !!(shown.atWill || shown.usesPerDay)}
-          moves={moves?.(shown.spell, nameOf(shown))}
           onClose={() => setOpen(null)}
           onChanged={onChanged}
         />

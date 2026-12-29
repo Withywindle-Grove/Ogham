@@ -29,9 +29,9 @@ export function PlayersVoteTile({ onGone }: { onGone: () => void }) {
 }
 
 /**
- * One tap votes, and another changes it while the vote is open. The caller's own vote is Yay from the start: Nay and
- * Abstain look closed to them (97-P28) and say why. In the GM's view of a player nothing is chosen but the caller's
- * Yay, because a ballot is hidden from the GM, and a tap says whose it is.
+ * One tap votes, and another changes it while the vote is open. The vote of the one who called is Yay from the start: Nay and
+ * Abstain look closed to them (97-P28) and say why. In the GM's view of a player nothing is chosen but the
+ * Yay of the one who called, because a ballot is hidden from the GM, and a tap says whose it is.
  */
 export function VoteTile({ vote, cast, onGone }: { vote: PlayersVote; cast: PlayersVoteView['cast']; onGone?: () => void }) {
   const words = PLAYERS_VOTE_WORDS;

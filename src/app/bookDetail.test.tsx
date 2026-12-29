@@ -12,8 +12,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import { BookDetailPopUp, BookDetailRow, countedName, NO_STAT_LINE, titleWithCount, type BookDetail } from './BookDetail.tsx';
+import { WordsWithDice } from '../ui/StatWords.tsx';
 import { CreatureRows } from './EncounterWaiting.tsx';
-import { WordsWithDice } from './StatBlock.tsx';
 
 afterEach(cleanup);
 
@@ -138,6 +138,16 @@ describe('the detail pop-up (sf-6a)', () => {
     expect(dice[0]!.querySelector('.die-glyph')).toBeNull();
     expect(dice[1]!.querySelector('.die-glyph')).not.toBeNull();
     expect(container.textContent).toBe('Bites 1d3 (2), then 2d8 (9)');
+  });
+
+  // Purpose (#2486): a bracket never parts from the die it opens on ("claw (" at a line's end, "1d6" on the next), and
+  // the glyph stands after the bracket.
+  it('keeps a bracket with the die after it', () => {
+    const { container } = render(<WordsWithDice text="claw (1d6 + 1d4 cold)" />);
+    const dice = [...container.querySelectorAll('.stat-block__die')];
+    expect(dice.map((die) => die.textContent)).toEqual(['(1d6', '1d4']);
+    expect(dice[0]!.firstChild!.textContent).toBe('(');
+    expect(container.textContent).toBe('claw (1d6 + 1d4 cold)');
   });
 
   // Purpose (EN3 B): a named character shows their own words, then the block they use under its name.

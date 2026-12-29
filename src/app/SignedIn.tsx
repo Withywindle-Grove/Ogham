@@ -18,6 +18,7 @@ import { rememberRoles } from './rolesKept.ts';
 import { registry } from './services.ts';
 import { CampaignLog } from './campaignLog.tsx';
 import { Messaging } from './Messages.tsx';
+import { StillIn } from './StillIn.tsx';
 import { TopRow } from './TopRow.tsx';
 import { CampaignMenuProvider, PersonProvider } from './shellMenu.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
@@ -264,6 +265,7 @@ function Home({
     case 'create':
       return (
         <CampaignLog db={db} user={user} campaignId={view.campaign.id}>
+          <StillIn db={db} user={user} campaignId={view.campaign.id} onGo={toPicker}>
           <TopRow campaign={{ db, campaign: view.campaign }} onBack={toPicker} />
           {/* The campaign's ⋯ items inside creation (final draft 9): each saves the picks first, then opens its screen. */}
           <CampaignMenuProvider
@@ -280,6 +282,7 @@ function Home({
           >
             <CreateCharacter db={db} user={user} campaign={view.campaign} onDone={() => setView({ kind: 'campaign', campaign: view.campaign })} />
           </CampaignMenuProvider>
+          </StillIn>
         </CampaignLog>
       );
     case 'campaign':

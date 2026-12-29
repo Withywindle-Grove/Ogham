@@ -5,7 +5,7 @@
 //   2. Two weapons in hand, marks up to five and counts past it, long names, 999 and larger text keep inside the screen:
 //      no sideways scroll, targets of 44 px, nothing cut, axe clean. Each is saved as a picture.
 //   3. With nothing in hand and nothing pinned, no gap is left for them.
-//   4. A row held lifts, and a dashed box shows where it lands; a thing's pop-up has Move up and Move down.
+//   4. A row held lifts, and a dashed box shows where it lands; a thing's pop-up has no moves (#2528).
 //   5. In an ability's pop-up the star of a pinned one is the accent red with no ground, as a spell's (99-P20).
 //   6. A worn thing the class may not use says "Not allowed" with the warning sign on a line of its own, a weapon in hand
 //      in its line; with no light burning, a pinned light's button is Light, and its tap lights it.
@@ -145,8 +145,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect.poll(() => pinStarLook(sheet.getByRole('button', { name: 'Unpin' }))).toEqual(PINNED_STAR);
       });
 
-      // Purpose 4: hold to move, and the pop-up's Move up and Move down.
-      test('a held row lifts, and its pop-up moves it', async ({ page }) => {
+      // Purpose 4: hold to move, and no moves in a pop-up.
+      test('a held row lifts, and its pop-up has no moves', async ({ page }) => {
         await openPage(page, 'p1=spells&left=ten');
         const first = page.locator('.player-page .hand-row').first();
         await first.scrollIntoViewIfNeeded();
@@ -161,12 +161,15 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(page.locator('.player-page .hand-row__name').first()).toContainText('Hush');
         await page.locator('.player-page .hand-row__open').first().click();
         const sheet = page.getByRole('dialog', { name: /Hush/ });
-        await expect(sheet.getByRole('button', { name: /^Move Hush down/ })).toBeVisible();
+        await expect(sheet).toBeVisible();
+        await expect(sheet.getByRole('button', { name: /^Move / })).toHaveCount(0);
         await save(page, `player-left-spell-${at}`, false);
         await clean(page);
         await page.keyboard.press('Escape');
         await page.locator('.player-page .hand-row__open').filter({ hasText: 'Heron thoughts' }).click();
-        await expect(page.getByRole('dialog', { name: /Heron thoughts/ }).getByRole('button', { name: /^Move Heron thoughts up/ })).toBeVisible();
+        const ability = page.getByRole('dialog', { name: /Heron thoughts/ });
+        await expect(ability).toBeVisible();
+        await expect(ability.getByRole('button', { name: /^Move / })).toHaveCount(0);
         await save(page, `player-left-ability-${at}`, false);
         await clean(page);
       });

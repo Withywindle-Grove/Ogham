@@ -180,7 +180,7 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
     return withRowLinks(map, { packs, entries });
   }, [packs, entries]);
   // The reader of a link's book entry over the setting read here (#2071): no second load.
-  const links = useMemo(() => linkDetailsOf({ packs, entries }), [packs, entries]);
+  const links = useMemo(() => linkDetailsOf({ packs, entries, gm: true }), [packs, entries]);
   // A row's one-line description (B2): its note, or the description of the stat block it names.
   // A block's description may be another pack's than the table's: its links are labels here (#2071).
   const statBlockLines = useMemo(() => {

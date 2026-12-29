@@ -4,7 +4,7 @@
 //   * the tile stands first on the page, the pit in red, its two lines whole, and one tap of 44 px or more over all of it;
 //   * on a phone a number and its unit stay on one line;
 //   * two characters: a tile for each, the long name whole; nothing done: one line;
-//   * put away, it is in the Notifications menu with the same words.
+//   * while it waits, the Player tab's Notifications menu has it with the same words, and a tap there ends it (#2372).
 // Each test saves its picture, to stand beside its frame.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -68,15 +68,21 @@ for (const width of [1180, 375] as const) {
         expect((await page.locator('.notice-tile--trap').boundingBox())!.height).toBeGreaterThanOrEqual(44);
       });
 
-      // Purpose (SB14, 97-P23): put away, the menu's row has the pit and both lines.
-      test('found again under Notices', async ({ page }) => {
+      // Purpose (#2372, 97-P23): the Player tab's menu has the pit and both lines while it waits; a tap ends it.
+      test('waiting under Notices, and gone at a tap', async ({ page }) => {
         await openScene(page, '1');
-        await page.locator('.notice-tile--trap').click();
-        await expect(page.locator('.notice-tile--trap')).toHaveCount(0);
-        await page.locator('.top-row').getByRole('button', { name: /^Notices/ }).click();
+        await openTab(page, 'Player');
+        await page.locator('.top-row').getByRole('button', { name: /^Notices, \d+ new$/ }).click();
         const menu = page.getByRole('dialog', { name: 'Notifications' });
-        await expect(menu.getByText('You fell for a trap! Be more careful.')).toBeVisible();
+        const alert = menu.getByText('You fell for a trap! Be more careful.');
+        await expect(alert).toBeVisible();
+        await waitForSettled(page, 'the menu');
         await checked(page, `menu-${width}-${scheme}`, '[role="dialog"]');
+        await alert.click();
+        await expect(alert).toHaveCount(0);
+        await expect(menu.getByText('Nothing new.')).toBeVisible();
+        await waitForSettled(page, 'the empty menu');
+        await checked(page, `menu-empty-${width}-${scheme}`, '[role="dialog"]');
       });
     });
   }

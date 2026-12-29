@@ -137,6 +137,25 @@ function entryOf(key: string, heading: string | null, raw: unknown, source: unkn
   return { key, heading, text: value, ...(beside ? { tableId } : {}), source: words(source) };
 }
 
+/** A panel's words, its entries in order; one with nothing to read is left out. */
+const panelWords = (panel: Panel): ChapterEntry[] =>
+  panelEntries(panel).flatMap((e, i) => entryOf(`${panel.key}:${i}`, words(e.heading) || null, e.text, e.source, e.tableId) ?? []);
+
+/**
+ * One pack's panel of this id, as a section (what a link to a rule names, #2373): a rules set's `gmReference` before a
+ * panel of its own, one in force before one an option switches off (`off`). Null when `entries`, the pack's own as the
+ * campaign plays them, hold none with words to read, or only one the campaign does not have.
+ */
+export function panelNamed(entries: readonly MarkedEntry[], id: string): ChapterSection | null {
+  const read = panelsOf(entries, 'character').flatMap((panel): ChapterSection[] => {
+    if ((panel.top ? panel.key : words(panel.data.id)) !== id) return [];
+    const said = panelWords(panel);
+    const title = words(panel.data.title) || words(panel.data.name);
+    return said.length > 0 && title ? [{ key: panel.key, title, chapter: null, gmOnly: panelClosed(panel), ...(panel.off ? { off: true } : {}), entries: said }] : [];
+  });
+  return read.find((s) => !s.off) ?? read[0] ?? null;
+}
+
 /** The actions these pieces of a pack carry, as a section holds them. */
 function actionsOf(...pieces: readonly Record<string, unknown>[]): Pick<ChapterSection, 'actions'> {
   const actions = pieces.flatMap((piece) => readRuleActions(piece.actions).actions);
@@ -203,7 +222,7 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
   const panelSection = (panel: Panel) => {
     if (used.has(panel.key) || !partOpen(words(panel.data.part))) return;
     used.add(panel.key);
-    const list = panelEntries(panel).flatMap((e, i) => entryOf(`${panel.key}:${i}`, words(e.heading) || null, e.text, e.source, e.tableId) ?? []);
+    const list = panelWords(panel);
     if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), chapter: chapterOf(words(panel.data.part)), gmOnly: panelClosed(panel), ...(panel.off ? { off: true } : {}), ...stands(words(panel.data.part), panel.data), entries: list, ...actionsOf(panel.data, ...panelEntries(panel)) });
   };
 

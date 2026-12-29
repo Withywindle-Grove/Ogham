@@ -98,6 +98,18 @@ describe('treasure counted at a settlement (LU3, lu-3)', () => {
     expect(await countTreasureOnArrival(registry, off.db, off.gm, { campaignId: off.camp, placeId: 'inn', group: 1 }, SETTING)).toBe(0);
   });
 
+  // Purpose (#2428): with no figure in the pack a return counts nothing, though the campaign's stored setting is on; the
+  // party XP given before stays as it was.
+  it('counts nothing with no figure in the pack, and keeps the XP given before', async () => {
+    const w = setup();
+    w.fake.tables.campaigns.find((c) => c.id === w.camp)!.settings = { treasureXp: true };
+    expect(await countTreasureOnArrival(registry, w.db, w.gm, { campaignId: w.camp, placeId: 'inn', group: 1 }, SETTING)).toBe(65);
+    w.treasure('crown', w.wren, 'Reed crown', { gp: 100 });
+    const noFigure: FeedSetting = { ...SETTING, rulesSets: [{ currency: SETTING.rulesSets[0]!.currency, xp: { sources: [] } }] };
+    expect(await countTreasureOnArrival(registry, w.db, w.gm, { campaignId: w.camp, placeId: 'inn', group: 1 }, noFigure)).toBe(0);
+    expect((await standing(w)).total).toBe(65);
+  });
+
   // Purpose (lu-3): a treasure counted and then undone from the log is free to count again; the count's line has words.
   it('logs each count, and an undone count frees its treasure', async () => {
     const w = setup();

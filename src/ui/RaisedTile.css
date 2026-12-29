@@ -65,13 +65,6 @@
   background: var(--tint);
 }
 
-/* A place kept for later: a picture, so a press changes nothing. */
-.raised-tile--placeholder,
-.raised-tile--placeholder:active {
-  background: var(--tile-fill);
-  cursor: default;
-}
-
 .raised-tile--wide {
   grid-column: span 2;
 }
@@ -209,8 +202,13 @@
   white-space: nowrap;
 }
 
-/* At the smallest size: the tile's whole width, before a long word may break (a long name on a phone). */
+/* At the smallest size: half the side padding, before a line may wrap. With a single word wider than that, the tile's
+   whole width, before the word may break. */
 .raised-tiles[data-smallest] .raised-tile {
+  padding-inline: var(--space-1);
+}
+
+.raised-tiles[data-smallest='whole'] .raised-tile {
   padding-inline: 0;
 }
 

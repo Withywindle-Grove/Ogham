@@ -53,8 +53,8 @@
     grid-row: 1;
   }
 
-  /* Rules a quarter, Move on the rest; the row Rules opens keeps its three equal places. */
-  .scene-page__area[data-area='bottom'] .raised-tiles--3:first-child {
+  /* Rules a quarter, a wide Move on the rest; with the step between them, three equal places. */
+  .scene-page__area[data-area='bottom'] .raised-tiles--3:has(> .raised-tile--wide) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 

@@ -260,6 +260,16 @@ describe('the icon set (ds-6)', () => {
     }
   });
 
+  // Purpose (#2430; tsr-38): the two-faced mask for Reverse is in the table, by Lorc, under the plain name the Credits
+  // show, resolving to its own path.
+  it('holds the two-faced mask for Reverse, by Lorc, resolving', () => {
+    expect(ICON_SET['duality-mask'].author.name).toBe('Lorc');
+    expect(ICON_SET['duality-mask'].plain).toBe('Two-faced mask');
+    const { container, unmount } = render(<Icon name="duality-mask" />);
+    expect(container.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['duality-mask'].d);
+    unmount();
+  });
+
   // Purpose (enc-17; the encounter loop, EN4; frame 65-1, approved 2026-12-05): Start encounter's hunting horn is in the
   // table, by Lorc, under the plain name the Credits show, resolving to its own path.
   it('holds Start encounter’s hunting horn, by Lorc, resolving', () => {

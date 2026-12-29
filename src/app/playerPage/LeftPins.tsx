@@ -48,9 +48,9 @@ export function LeftPins({ db, user, spells, abilities }: Props) {
   });
   const spellOrder = usePinOrder({ db, user, character, play, onChanged, shown: left.spells });
   const abilityOrder = usePinOrder({ db, user, character, play, onChanged, shown: left.abilities });
-  const { views, popUps } = usePinnedSpells({ db, user, ...spells, blocks, moves: spellOrder.moves });
+  const { views, popUps } = usePinnedSpells({ db, user, ...spells, blocks });
   const spell = new Map(views.map((v) => [v.block.spell, v]));
-  const power = useLeftPowers({ db, user, spells, abilities, moves: abilityOrder.moves });
+  const power = useLeftPowers({ db, user, spells, abilities });
   const [turnOpen, setTurnOpen] = useState(false);
   const openTurn = () => setTurnOpen(true);
 
@@ -94,7 +94,7 @@ export function LeftPins({ db, user, spells, abilities }: Props) {
       {popUps}
       {power.popUps}
       {turning && turnOpen && (
-        <TurnSheet {...{ db, user, setting, character, play, turning, onChanged }} countInWords moves={abilityOrder.moves(turning.name, turning.name)} onClose={() => setTurnOpen(false)} />
+        <TurnSheet {...{ db, user, setting, character, play, turning, onChanged }} countInWords onClose={() => setTurnOpen(false)} />
       )}
     </>
   );
@@ -149,7 +149,7 @@ function PowerRow({ power, spent, onUse, onOpen }: { power: LimitedAbility; spen
 }
 
 /** An ability's Use, from its row and its pop-up alike, and that pop-up (the Magic tab's one for a power). */
-function useLeftPowers({ db, user, spells, abilities, moves }: Props & { moves: ReturnType<typeof usePinOrder>['moves'] }) {
+function useLeftPowers({ db, user, spells, abilities }: Props) {
   const { setting, figures, character, play, onChanged } = spells;
   const uses = useAbilityUses({ db, user, character, play, onChanged });
   const [shown, setShown] = useState<{ name: string; from: LimitedAbility['from'] } | null>(null);
@@ -191,7 +191,6 @@ function useLeftPowers({ db, user, spells, abilities, moves }: Props & { moves: 
             : {})}
           countInWords
           back={power.refill.trim() ? `back each ${power.refill.trim()}` : ''}
-          moves={moves(power.name, power.name)}
           onUse={() => use(power)}
           onClose={() => setShown(null)}
         />
