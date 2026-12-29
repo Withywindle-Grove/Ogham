@@ -109,7 +109,7 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
-    // The watches' + Add with everyone on a watch (C-39, C-40): the fact with its ⓘ, and the cap's ⓘ at the right.
+    // The watches' + Add with everyone on a watch (C-39, C-40): the fact with its ⓘ, and the cap's ⓘ after the title.
     name: 'camp-watch',
     open: async (page) => {
       await openFenTrek(page, 'gm', /The Reed Camp/);

@@ -94,12 +94,12 @@
 .picker__new-row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
 }
 
+/* As wide as its words, so its ⓘ stands immediately after it (std-21, #2456). */
 .picker__new-row .picker__new {
-  flex: 1;
   min-width: 0;
+  padding-inline: var(--space-4);
 }
 
 /* #1133 R4-1: the invite code's label with its ⓘ. */

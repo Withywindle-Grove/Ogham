@@ -2,6 +2,7 @@
 // the book's blocks (`BookBlocks`) and creation's entry (`creation.tsx`, which hands it on) both draw it. Its look is
 // `.book-table` in creation.css.
 import type { ReactNode } from 'react';
+import { WithInfo } from './WithInfo.tsx';
 import './creation.css';
 
 /**
@@ -10,6 +11,7 @@ import './creation.css';
  */
 export function BookTable({
   title,
+  titleInfo,
   head,
   rows,
   marked,
@@ -21,7 +23,10 @@ export function BookTable({
   className,
 }: {
   title: string;
-  head: readonly string[];
+  /** The ⓘ after the title's words in the bar (std-21, #2456), in the bar's own color. */
+  titleInfo?: ReactNode;
+  /** Each column's head: its words, or its words with their ⓘ (`WithInfo`). */
+  head: readonly ReactNode[];
   /** Each row's cells: words, or a part (a link, a toggle) in the stock table's. */
   rows: readonly (readonly ReactNode[])[];
   /**
@@ -52,7 +57,9 @@ export function BookTable({
     // Its own box scrolls sideways when the table truly cannot fit (the largest text size), never the page.
     <div className={stack ? 'book-table__box book-table__box--stack' : 'book-table__box'} role="region" aria-label={title} tabIndex={0}>
       <table className={tableClass}>
-        <caption className={bar ? undefined : 'visually-hidden'}>{title}</caption>
+        <caption className={bar ? undefined : 'visually-hidden'}>
+          <WithInfo info={titleInfo}>{title}</WithInfo>
+        </caption>
         {/* A table a pack gives no heads has no head row. */}
         {head.some(Boolean) && (
           <thead>
