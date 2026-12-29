@@ -4,3 +4,8 @@
   inline-size: 100%;
   min-inline-size: 0;
 }
+
+/* The headings are red (Francis, 2026-12-29). #2455 gives the shared heading this colour; then this rule goes. */
+.first-scene .section-heading {
+  color: var(--book-label);
+}

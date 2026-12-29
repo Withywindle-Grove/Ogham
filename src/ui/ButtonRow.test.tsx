@@ -9,7 +9,7 @@
 //   5. A tap hands over the choice and its button; an option can have a spoken name of its own.
 //   6. Answers act at once, so none is a pressed choice; a reaction's range and meaning are in its name.
 //   7. A webfont that arrives late, and a new text size, make the words wider in a row that keeps its width: both are
-//      measured again. WebKit says a font is `loading` and never `loadingdone`.
+//      measured again. WebKit says a font is `loading` and never `loadingdone`; a load that changes no word measures nothing.
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -118,20 +118,34 @@ describe('the row of choices', () => {
     expect(shapeOf(row())).toBe('row');
   });
 
-  it('is measured again when a later font arrives, with no loadingdone (WebKit)', async () => {
+  it('is measured again when a later font arrives, with no loadingdone (WebKit), and not when it changes no word', async () => {
     let arrive = () => {};
     const fonts = Object.assign(new EventTarget(), { ready: Promise.resolve() });
     Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+    // jsdom draws no words, so it has no box for them.
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+      value(this: Range) {
+        return { width: this.toString().length * letter };
+      },
+      configurable: true,
+    });
     try {
       render(<ButtonRow label="Read" options={options('Common', 'Arcane')} value={null} onChange={() => undefined} />);
       await act(async () => {});
       expect(shapeOf(row())).toBe('row');
+      // Each measure tries the shapes on the row; a load that changes no word tries none.
+      const tried = new MutationObserver(() => undefined);
+      tried.observe(row(), { attributes: true });
+      await act(async () => fonts.dispatchEvent(new Event('loading')));
+      expect(tried.takeRecords()).toHaveLength(0);
       fonts.ready = new Promise<void>((done) => (arrive = done));
       fonts.dispatchEvent(new Event('loading'));
       letter = 60;
       await act(async () => arrive());
       expect(shapeOf(row())).toBe('list');
     } finally {
+      cleanup();
+      Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect');
       Reflect.deleteProperty(document, 'fonts');
     }
   });

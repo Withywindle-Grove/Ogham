@@ -40,7 +40,6 @@ export const NO_LOG_UNDO_TEST_YET = {
   'inventory.revealCharges': WAITING,
   'inventory.revealSpent': WAITING,
   'invite.create': WAITING,
-  'invite.redeem': WAITING,
   'invite.revoke': WAITING,
   'rest.taken': WAITING,
   'rules.setOptions': WAITING,

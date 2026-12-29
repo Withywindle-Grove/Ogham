@@ -99,6 +99,16 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
       const card = page.getByRole('region', { name: 'Start the campaign' });
       await expect(card.getByRole('heading', { name: 'Where does the campaign start?' })).toBeVisible();
       await expect(card.getByRole('heading', { name: 'When?' })).toBeVisible();
+      // Both headings are in the red of the book's label (Francis, 2026-12-29).
+      const colors = await card.evaluate((section) => {
+        const label = document.createElement('i');
+        label.style.color = 'var(--book-label)';
+        section.append(label);
+        const red = getComputedStyle(label).color;
+        label.remove();
+        return { red, headings: [...section.querySelectorAll('h2')].map((h) => getComputedStyle(h).color) };
+      });
+      expect(colors.headings).toEqual([colors.red, colors.red]);
       await expect(page.getByRole('button', { name: 'Table library ›' })).toHaveCount(0);
       await expect(page.getByRole('region', { name: 'Mentors' })).toHaveCount(0);
       if (size.width === 1180) {
