@@ -18,6 +18,7 @@ import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
+import { campTalk, openCamp } from '../../src/modules/expedition/campPlay.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { showCheckWords } from '../../src/modules/expedition/reminderPlay.ts';
@@ -154,8 +155,9 @@ beforeAll(async () => {
   await insert('group_lost', { expedition_id: tripId, group_number: 2, since_day: 0 });
   await characterRow('carrier_loads', { actor_id: world.wrenId, tier: 'Light' });
   await characterRow('carrier_loads', { actor_id: world.ashId, tier: 'Heavy' });
-  campId = await insert('camps', { expedition_id: tripId, group_number: 1, day: 0 });
-  await insert('camp_entries', { camp_id: campId, actor_id: world.wrenId, group_number: 1, kind: 'talk', outcome: 'worked' });
+  // The camp and its talk by their commands: the database takes no other (#1727).
+  campId = (await ok(runCommand(registry, asDb(world.gm), await userOf(world.gm), openCamp, { target: { campaignId, group: 1, mine: false }, day: 0 }))).id;
+  await ok(runCommand(registry, asDb(world.gm), await userOf(world.gm), campTalk, { campId, actor: { campaignId, id: world.wrenId, ownerUserId: world.playerA.id }, outcome: 'worked' }));
   const pack = crypto.randomUUID();
   const toA = await insert('hook_sends', { pack_id: pack, hook_key: 'reed-hall', name: 'The reed hall', body: SEEN_BY_A, actor_id: world.wrenId, player_user_id: world.playerA.id });
   await insert('hook_sends', { pack_id: pack, hook_key: 'eel-fair', name: 'The eel fair', body: 'A fair on the ice.', actor_id: world.ashId, player_user_id: world.playerB.id });
