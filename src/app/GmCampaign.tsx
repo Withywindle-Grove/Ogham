@@ -84,6 +84,7 @@ import { ViewBand } from '../ui/ViewBand.tsx';
 import { loadCharacter, type MyCharacter } from '../core/myCharacters.ts';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import { characterFigures } from './fromSetting.ts';
+import { runesHeld } from './listLevelGroup.ts';
 import { hasSpells } from './MagicTab.tsx';
 import type { PlayerTab } from './navTabs.ts';
 import { PlayerScreen } from './PlayerScreen.tsx';
@@ -319,8 +320,12 @@ export function GmCampaign({
   };
 
   /** Whether a character has a Magic tab (tfg-2), as its Player screen decides it (`hasSpells`). */
-  const hasMagicTab = (character: PlayerCharacter | GmCharacter) =>
-    !!setting && (prepared.has(character.id) || hasSpells(characterFigures(setting, character, fieldsInPlay(fieldDefs, fieldsOffFor(setting, character))), null, character.level, settledChoices(setting)));
+  const hasMagicTab = (character: PlayerCharacter | GmCharacter) => {
+    if (!setting) return false;
+    if (prepared.has(character.id)) return true;
+    const figures = characterFigures(setting, character, fieldsInPlay(fieldDefs, fieldsOffFor(setting, character)));
+    return hasSpells(figures, null, character.level, settledChoices(setting), runesHeld(setting, figures, character));
+  };
 
   /** "Remove player" in the ⋯ of each of a player's rows (#2453); not in a retired campaign. */
   const removeItem = (player: Player | null) =>

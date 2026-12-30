@@ -1,8 +1,9 @@
 // The Player screen's figures (ruled 2026-10-26: the glance screen for play): the fields that read as AC and the
 // attack figure, the hit-point bar's segments, the class's skills in the pack's own style with their odds both
 // ways (CS-5a), and the saves with the pack's short names. Pure; every name and number comes from the pack.
-import { conSaveBonus, saveKeyOf, type BestFill, type Filled, type TargetAtTimes } from '../library/fills.ts';
-import { classSkillScale, successChance, type SkillChance } from '../library/skillChance.ts';
+import { conSaveBonus, saveKeyOf, type BestFill, type Filled } from '../library/fills.ts';
+import { situationScale, type TargetAtTimes } from '../library/skillTargets.ts';
+import { successChance, type SkillChance } from '../library/skillChance.ts';
 import type { FieldDefinition } from './fields.ts';
 import { AC_KEY, signed } from './explain.ts';
 import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus, type ClassUnarmouredAc } from './bonuses.ts';
@@ -686,7 +687,7 @@ export function skillsOf(
     const def = ofEveryone.get(code);
     const value = figures[`skills.${code}`]!;
     // Everyone's skill reads its own die and roll; the class's own, the class's (or its own die in `skills.dice`, F11).
-    const scale = def ? { die: def.die ?? skills.die, rollMode: def.rollMode ?? skills.rollMode } : classSkillScale(skills, code);
+    const scale = situationScale(rulesSets, klass)(code);
     const { shown, odds } = skillOdds(value, scale.die, scale.rollMode);
     const given = givenOf(code, scale, shown);
     const atTimes = (Object.hasOwn(targets, code) ? targets[code]! : []).map((t) => ({ shown: skillOdds(t.value, scale.die, scale.rollMode).shown, when: t.when })).filter((t) => t.shown !== shown);

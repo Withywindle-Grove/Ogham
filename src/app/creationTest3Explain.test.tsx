@@ -149,7 +149,7 @@ describe("every worked-out figure opens its breakdown (ct3-9)", () => {
     const hark = within(await screen.findByRole('dialog', { name: 'Hark' }));
     expect(hark.getByText('Succeeds on a 6+,')).toBeTruthy();
     expect(hark.queryByText(/Base chance for everyone/)).toBeNull();
-    expect(hark.queryByText('Bog folk: 4 when wading.')).toBeNull();
+    expect(hark.queryByText('Bog folk: 4+ when wading.')).toBeNull();
   });
 });
 

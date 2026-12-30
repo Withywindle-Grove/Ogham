@@ -4,12 +4,13 @@
 //   A score range may read "6 or lower" or "16 or more", as well as "7-10" and "18".
 //   The save bonus is the byCon row for the CON score, beside each save it names ("+2 to the roll"), and "vs <what>"
 //   for a save named with a qualifier ("R(rot)"); a 0 bonus, no CON score or no matching row says nothing.
-//   A skill target {value, when} is said beside the skill ("4 when wading"); a plain number isn't a note.
+//   A skill target {value, when} is said beside the skill ("4+ when wading"); a plain number isn't a note.
 //   Optional abilities apply only when the named option has the named choice: the score changes add to the race's
 //   own, the abilities join its own (no repeat by name); otherwise the race is returned as it was.
 import { describe, expect, it } from 'vitest';
 import { conSaveBonus, inRange, raceNotes, saveKeyOf } from './fills.ts';
 import { raceInPlay, withRaceOptions } from './raceOptions.ts';
+import { skillTargetsAtTimes } from './skillTargets.ts';
 
 const byCon = [
   { con: '6 or lower', bonus: 0 },
@@ -59,8 +60,9 @@ describe('a race’s save bonus by CON', () => {
 
 describe('a skill target that holds only in a situation', () => {
   it('is said beside the skill; a plain target is not a note', () => {
-    const notes = raceNotes(mossKin, { CON: 12 });
-    expect(notes['skills.delve']).toBe('4 when wading');
+    const scale = () => ({ die: 'd6', rollMode: 'equal-or-over' });
+    const notes = raceNotes(mossKin, { CON: 12 }, skillTargetsAtTimes(scale, mossKin), scale);
+    expect(notes['skills.delve']).toBe('4+ when wading');
     expect(notes['skills.hark']).toBeUndefined();
   });
 });

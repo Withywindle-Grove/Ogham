@@ -7,6 +7,7 @@
 import { evaluate, parseExpression, testHolds, type Value } from './expression.ts';
 import { bestSkill, classSkillScale, compareChance, isOtherFaces, onScale, successChance } from './skillChance.ts';
 import { expertiseFigures, type Expertise } from '../characters/expertise.ts';
+import { targetNotes, type SituationScale, type Targets } from './skillTargets.ts';
 import { rowAtLevel } from './byLevel.ts';
 
 export type Filled = Record<string, Value>;
@@ -466,10 +467,16 @@ export function conSaveBonus(race: Record<string, unknown> | null, scores: Recor
  * the rules set's `rolls.save`; characters/saveWorking.ts counts it, and the screens read that from batch B on.
  *  - `saves.<key>`: the race's `saveBonusByCon` {saves, byCon [{con, bonus}]}, the row for the CON score: "+3 to the
  *    roll", or "+3 to the roll vs poison" for a save named "D(poison)". A 0 bonus says nothing;
- *  - `skills.<id>`: a `skillTargets` entry that holds only in a situation (`skillTargetsAtTimes`): "5 when foraging".
- *    The skill's own number stays as `ruleFills` works it out.
+ *  - `skills.<id>`: a `skillTargets` entry that holds only in a situation (`skillTargetsAtTimes`): "5+ when foraging".
+ *    The skill's own number stays as `ruleFills` works it out. `targets`: the ones that are the kindred's to say
+ *    (a class's better number for the same situation leaves it out; skillTargetsBySource).
  */
-export function raceNotes(race: Record<string, unknown> | null, scores: Record<string, number>): Record<string, string> {
+export function raceNotes(
+  race: Record<string, unknown> | null,
+  scores: Record<string, number>,
+  targets: Targets = {},
+  scaleOf: SituationScale = () => ({}),
+): Record<string, string> {
   const notes: Record<string, string> = {};
   const add = (name: string, text: string) => {
     notes[name] = notes[name] ? `${notes[name]}; ${text}` : text;
@@ -483,44 +490,9 @@ export function raceNotes(race: Record<string, unknown> | null, scores: Record<s
       add(`saves.${key}`, against ? `${shown} to the roll vs ${against}` : `${shown} to the roll`);
     }
   }
-  for (const [name, note] of Object.entries(targetNotes(skillTargetsAtTimes(race)))) add(name, note);
+  for (const [name, note] of Object.entries(targetNotes(targets, scaleOf))) add(name, note);
   return notes;
 }
-
-/** A skill's target that holds only in a situation: { value: 5, when: "foraging" }. */
-export interface TargetAtTimes {
-  value: number;
-  when: string;
-}
-
-/**
- * The skill targets that hold only in a situation, by the skill's id, from each `skillTargets` in order: a kindred's,
- * and a class's (#2532; 07). The same target from both counts once; a plain number is no such target.
- */
-export function skillTargetsAtTimes(...from: readonly (Record<string, unknown> | null)[]): Record<string, TargetAtTimes[]> {
-  const out: Record<string, TargetAtTimes[]> = {};
-  for (const entry of from) {
-    for (const [id, target] of Object.entries(isRecord(entry?.skillTargets) ? entry.skillTargets : {})) {
-      if (!isRecord(target)) continue;
-      const value = whole(target.value);
-      const when = typeof target.when === 'string' ? target.when.trim() : '';
-      if (value === null || !when) continue;
-      const list = Object.hasOwn(out, id) ? out[id]! : (out[id] = []);
-      if (!list.some((t) => t.value === value && t.when === when)) list.push({ value, when });
-    }
-  }
-  return out;
-}
-
-type Targets = Readonly<Record<string, readonly TargetAtTimes[]>>;
-
-/** Those targets as the words beside a figure, by its fill name: "5 when foraging"; without the first ones, which `said` has. */
-export const targetNotes = (targets: Targets, said: Targets = {}): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(targets)
-      .map(([id, list]) => [`skills.${id}`, list.slice(Object.hasOwn(said, id) ? said[id]!.length : 0).map((t) => `${t.value} when ${t.when}`).join('; ')] as const)
-      .filter(([, words]) => words !== ''),
-  );
 
 /** The fill links of the attached sheet layouts: campaign field key → the filled value it shows. */
 export function fillLinks(layoutFields: readonly { key?: unknown; fill?: unknown }[]): Map<string, string> {
