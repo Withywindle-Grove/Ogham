@@ -95,7 +95,7 @@ const tricks = () => (reed().fields as { lamptricks?: string }).lamptricks;
 describe('creation asks a pick the level gives, whatever the layout says of its field', () => {
   // Purpose: the field's `atCreation: false` no longer hides the step of a list with set levels: a character made at
   // level 2 picks one entry, and the sheet keeps it.
-  it.fails('at level 2, one pick, kept on the sheet', async () => {
+  it('at level 2, one pick, kept on the sheet', async () => {
     lampWorld(2);
     const user = await pastWho();
     await screen.findByRole('heading', { name: 'Lamp tricks' });
@@ -105,7 +105,7 @@ describe('creation asks a pick the level gives, whatever the layout says of its 
   });
 
   // Purpose: a character made at level 6 picks for level 2 and for level 6.
-  it.fails('at level 6, two picks, kept on the sheet', async () => {
+  it('at level 6, two picks, kept on the sheet', async () => {
     lampWorld(6);
     const user = await pastWho();
     await screen.findByRole('heading', { name: 'Lamp tricks' });
@@ -143,7 +143,7 @@ describe('To finish lists the picks a character is owed', () => {
   }
 
   // Purpose: a character that exists already without its pick gets the line, picks from it, and the line goes.
-  it.fails('a missed pick is made from the line, and the line goes', async () => {
+  it('a missed pick is made from the line, and the line goes', async () => {
     const user = await openReed(lampWorld(2));
     const card = within(await screen.findByRole('region', { name: 'To finish' }));
     await user.click(card.getByRole('button', { name: /Lamp tricks: 1 to pick/ }));
@@ -155,7 +155,7 @@ describe('To finish lists the picks a character is owed', () => {
   });
 
   // Purpose: with no field to keep the pick, the line says so, and a tap says who can help.
-  it.fails('with no field on the sheet, the line says so and a tap says why', async () => {
+  it('with no field on the sheet, the line says so and a tap says why', async () => {
     const user = await openReed(lampWorld(2, { field: false }));
     const card = within(await screen.findByRole('region', { name: 'To finish' }));
     await user.click(card.getByRole('button', { name: /Lamp tricks: no field on the sheet/ }));
@@ -185,14 +185,14 @@ describe('To finish lists the picks a character is owed', () => {
   };
 
   // Purpose: the line counts what is owed: a pick for each level reached, less those made.
-  it.fails('counts the picks owed', () => {
+  it('counts the picks owed', () => {
     expect(owed(2)).toEqual(['Lamp tricks: 1 to pick']);
     expect(owed(6)).toEqual(['Lamp tricks: 2 to pick']);
     expect(owed(6, { kept: { tricks: 'long-wick' } })).toEqual(['Lamp tricks: 1 to pick']);
   });
 
   // Purpose: a pick made by hand in Edit has no second choice; the line stays, without a count, until it is made.
-  it.fails('lists a pick that lacks its second choice', () => {
+  it('lists a pick that lacks its second choice', () => {
     const list = { entries: [{ id: 'bane', name: 'Bane', choose: { label: 'Kind of foe', free: true } }] };
     expect(owed(2, { list, kept: { tricks: 'bane (toads)' } })).toEqual([]);
     expect(owed(2, { list, kept: { tricks: 'bane' } })).toEqual(['Lamp tricks']);
@@ -235,7 +235,7 @@ describe('level up asks the pick of a level', () => {
   });
 
   // Purpose: a pack's update renamed the class and the list still names the old one: creation asks, and so does level up.
-  it.fails('for a class the pack renamed', () => {
+  it('for a class the pack renamed', () => {
     expect(choicesAt(2, { id: 'lamp-warden', replaces: ['lantern-warden'] })).toEqual(['Lamp tricks']);
   });
 });

@@ -731,8 +731,9 @@ function CreateCharacterSteps({
       if (key === 'languages') guidedHelp[def.key] = { hint: extraLanguagesHint(guidedFills) ?? `Your ${guideTitle(setting.rulesSets, 'race', STEP_TITLES.race).toLowerCase()} and ${guideTitle(setting.rulesSets, 'class', STEP_TITLES.class).toLowerCase()} languages are filled in; your scores add none.` };
     }
   }
+  const lists = setting ? traitListsOf(setting.all) : [];
   // The fields the sheet layout leaves to play (`atCreation: false`, ct3-3 ruled B 2026-11-03): no step asks them.
-  const notAsked = setting ? notAskedAtCreation(setting.all) : new Set<string>();
+  const notAsked = setting ? notAskedAtCreation(setting.all, lists) : new Set<string>();
   // What the setting decides is filled in and not asked (05: defence, saves, attack, movement, race, title); literacy
   // is filled too but stays, with its ⓘ, because 05 has it explained. The ability scores were set in the steps
   // before, so they're kept but not shown again: they appear on the character screen (ruled 2026-10-26).
@@ -759,7 +760,6 @@ function CreateCharacterSteps({
   const offeredLanguages = setting ? settingLanguages(setting.all.filter((e) => e.kind === 'race' || e.kind === 'class'), fieldDefs.map((f) => f.label), languageNamer(setting.rulesSets)) : [];
   // Trait lists (M5b step 0b): one step per list a sheet field points at, when the setting has the list.
   // On the shell (m5b-0c slice 6, cr-17): an option-gated list is absent when off; a per-race list follows the race.
-  const lists = setting ? traitListsOf(setting.all) : [];
   const layout = setting ? layoutHints(setting.all) : new Map<string, never>();
   /**
    * The steps after "Who are they?" for a choice at a level (the ones present, in the pack's order), with what each

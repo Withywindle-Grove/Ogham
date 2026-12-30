@@ -40,7 +40,7 @@ const lines = (setting: ReturnType<typeof settingOfEntries>, campaignFields: Fie
 
 describe('the line for a pick that no field keeps', () => {
   // Purpose: with the field in a sheet layout, the GM can bring it back; with none, nobody at the table could clear the line.
-  it.fails('stands only where a sheet layout has the field', () => {
+  it('stands only where a sheet layout has the field', () => {
     expect(lines(settingWith(layout), [motto])).toEqual(['Lamp tricks: no field on the sheet']);
     expect(lines(settingWith(), [motto])).toEqual([]);
   });
@@ -51,7 +51,7 @@ describe('the line for a pick that no field keeps', () => {
   });
 
   // Purpose: put off at creation, then the GM deleted the field: the line changes its words and does not vanish.
-  it.fails('replaces the line of a list put off, once', () => {
+  it('replaces the line of a list put off, once', () => {
     expect(lines(settingWith(layout), [motto, tricksField], ['lamp-tricks'])).toEqual(['Lamp tricks']);
     expect(lines(settingWith(layout), [motto], ['lamp-tricks'])).toEqual(['Lamp tricks: no field on the sheet']);
   });
@@ -83,14 +83,14 @@ function card({ gm, campaignFields, fieldDefs = campaignFields }: { gm: boolean;
 
 describe('a tap on the card', () => {
   // Purpose: the GM is told where the field comes back.
-  it.fails('tells the GM how to bring the field back', async () => {
+  it('tells the GM how to bring the field back', async () => {
     card({ gm: true, campaignFields: [motto] });
     await userEvent.setup().click(screen.getByRole('button', { name: /Lamp tricks: no field on the sheet/ }));
     expect(await screen.findByText('The character sheet has no field for Lamp tricks. In Setting rules, Sheet layout brings back a deleted one.', { selector: '.button-tip strong' })).toBeTruthy();
   });
 
   // Purpose: a value in a field that is off for the character (the sheet does not show it) stays when a pick is made here.
-  it.fails('a pick leaves a value the sheet does not show', async () => {
+  it('a pick leaves a value the sheet does not show', async () => {
     const actor = card({ gm: false, campaignFields: [motto, tricksField], fieldDefs: [tricksField] });
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /Lamp tricks: 1 to pick/ }));

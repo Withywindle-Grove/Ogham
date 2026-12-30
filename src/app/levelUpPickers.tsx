@@ -12,7 +12,7 @@ import { traitListsOf, type TraitList, type TraitPick } from '../modules/charact
 import { fillName } from '../modules/library/fills.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { entryByRef } from '../modules/library/stack.ts';
+import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { expertiseSetup, useExpertisePicker, type ExpertiseSetup } from './ExpertiseStep.tsx';
 import { characterFigures } from './fromSetting.ts';
@@ -219,6 +219,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
     from,
     to,
     klass: now.klass,
+    classIds: idsOfRef(setting.all, 'class', character.classRef),
     race: now.race,
     hpMax: character.hpMax,
     filled: { from: was.filled, to: now.filled },
