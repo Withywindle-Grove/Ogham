@@ -6,7 +6,7 @@
 //   1. 83-2 / 83-P1: the ring in the head keeps the condition's colour and the letter of the name players see, with no
 //      arc and no time words; its sheet shows "Restless" and whose it is, no effect line and no time line, and nothing
 //      that says something is hidden; the true name and effect are nowhere on the page. Its Source reads "The GM",
-//      with no Set by row (Francis, sitting C, 2026-12-12).
+//      with no Set by row (Francis, sitting C, 2026-12-12), and it has no Remove (kpgc-2).
 //   2. Messy data (`secretmessy`): a long name players see and 99 stacks (the most the database stacks): the sheet
 //      keeps to the screen.
 // Each with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px, axe). Named pictures go to
@@ -22,7 +22,7 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 const LONG_NAME = 'Restless under the long-drowned lantern-bearer’s marsh lights';
 
-async function openSecret(page: Page, head: 'secret' | 'secretmessy') {
+async function openSecret(page: Page, head: 'secret' | 'secretmessy' | 'secretlevels') {
   await page.goto(`/layout.html?as=player&p1=${head}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.locator('.player-head .status-ring').first()).toBeVisible();
@@ -59,11 +59,30 @@ for (const size of SIZES) {
         await expect(sheet.getByText(/^Source\s*The GM$/)).toBeVisible();
         await expect(sheet.getByText('Set by')).toHaveCount(0);
         await expect(sheet.getByText("From the setting's conditions")).toHaveCount(0);
+        // The frame draws no Remove: the status is the GM's alone to end (kpgc-2, #1273).
+        await expect(sheet.getByRole('button', { name: 'Remove' })).toHaveCount(0);
         expect(await page.locator('body').innerText()).not.toMatch(SECRET_WORDS);
         await waitForSettled(page, '83-2 picture');
         await page.screenshot({ path: shot(`${size.name === 'phone' ? '83-P1' : '83-2'}-player-secret-sheet-${size.width}-${scheme}`) });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+      });
+
+      // No frame draws a secret status with levels (#1273): at its first level only Step up is there, as a step down
+      // would end it; at a higher level Step down is too. Never Remove.
+      test(`levels: the sheet has no way to end it (${size.name}, ${scheme})`, async ({ page }) => {
+        await openSecret(page, 'secretlevels');
+        await page.locator('.player-head .status-ring').first().click();
+        const sheet = page.getByRole('dialog', { name: 'Restless' });
+        const actions = sheet.locator('.dialog__actions button');
+        await expect(actions).toHaveText(['Step up']);
+        await waitForSettled(page, '1273 levels picture');
+        await page.screenshot({ path: shot(`1273-player-secret-levels-${size.width}-${scheme}`) });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+        await actions.first().click();
+        await expect(actions).toHaveText(['Step up', 'Step down']);
+        expect(await page.locator('body').innerText()).not.toMatch(SECRET_WORDS);
       });
 
       test(`messy data: a long name players see and 99 stacks (${size.name}, ${scheme})`, async ({ page }) => {

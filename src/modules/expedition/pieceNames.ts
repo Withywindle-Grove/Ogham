@@ -37,6 +37,12 @@ export function idsInFacts(gm: GmFacts): { kind: NamedKind; id: string }[] {
 }
 
 /**
+ * Of a place's lines that name one person, the one the GM's taps mean (#2468): a line shown to this group now, else the first. An
+ * Update may leave the book's new line, hidden, before the older words that were shown. Null with no line.
+ */
+export const shownLineFirst = <P extends { shown: boolean }>(lines: readonly P[]): P | null => lines.find((p) => p.shown) ?? lines[0] ?? null;
+
+/**
  * An entry of the packs by its ref (sf-6b): one the place's book or a piece names, by
  * `<kind>/<id>` (`ref`), with its name (never its id) and its detail as the card draws it (null: not in your packs).
  */

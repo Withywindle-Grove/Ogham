@@ -1,8 +1,9 @@
 // The pack cache's store on the device: IndexedDB through Dexie (02, Local data). Reached only through packCache.ts,
 // which the signed-in screens' code holds (App.tsx loads it lazily), so the sign-in screen never downloads Dexie.
-// Three tables: whose the store is, each campaign's small reads, and each pack's entries, all keyed by person first.
+// Four tables: whose the store is, each campaign's small reads, each pack's entries and its printed sheet's empty pages,
+// all keyed by person first.
 import Dexie, { type Table } from 'dexie';
-import type { Owner, PackStore, StoredCampaign, StoredPack } from './packCache.ts';
+import type { Owner, PackStore, StoredCampaign, StoredPack, StoredSheetPage } from './packCache.ts';
 
 type OwnerRow = Owner & { id: 'device' };
 
@@ -10,9 +11,13 @@ type PackDb = Dexie & {
   owner: Table<OwnerRow, string>;
   campaigns: Table<StoredCampaign, [string, string]>;
   packs: Table<StoredPack, [string, string, string]>;
+  sheetPages: Table<StoredSheetPage, [string, string, string, string]>;
 };
 
-/** Opens the device's store (`grimoire-packs`). A schema change here is a new Dexie version that clears the tables. */
+/**
+ * Opens the device's store (`grimoire-packs`). A schema change here is a new Dexie version; one that changes what a table
+ * holds clears it, one that only adds a table does not.
+ */
 export async function dexiePackStore(): Promise<PackStore> {
   const db = new Dexie('grimoire-packs') as PackDb;
   db.version(1).stores({
@@ -20,6 +25,8 @@ export async function dexiePackStore(): Promise<PackStore> {
     campaigns: '[userId+campaignId], userId',
     packs: '[userId+campaignId+packId], [userId+campaignId]',
   });
+  // The printed sheet's pages (PRS5): a table more; what the others hold stays good.
+  db.version(2).stores({ sheetPages: '[userId+campaignId+packId+imageId], [userId+campaignId+packId], [userId+campaignId]' });
   await db.open();
   return {
     owner: async () => {
@@ -39,15 +46,27 @@ export async function dexiePackStore(): Promise<PackStore> {
     putPack: async (record) => {
       await db.packs.put(record);
     },
-    dropPack: (userId, campaignId, packId) => db.packs.delete([userId, campaignId, packId]),
+    listSheetPages: (userId, campaignId, packId) => db.sheetPages.where('[userId+campaignId+packId]').equals([userId, campaignId, packId]).toArray(),
+    putSheetPage: async (page) => {
+      await db.sheetPages.put(page);
+    },
+    dropSheetPage: (userId, campaignId, packId, imageId) => db.sheetPages.delete([userId, campaignId, packId, imageId]),
+    dropPack: async (userId, campaignId, packId) => {
+      await db.transaction('rw', db.packs, db.sheetPages, async () => {
+        await db.packs.delete([userId, campaignId, packId]);
+        await db.sheetPages.where('[userId+campaignId+packId]').equals([userId, campaignId, packId]).delete();
+      });
+    },
     dropCampaign: async (userId, campaignId) => {
-      await db.transaction('rw', db.campaigns, db.packs, async () => {
+      await db.transaction('rw', db.campaigns, db.packs, db.sheetPages, async () => {
+        await db.sheetPages.where('[userId+campaignId]').equals([userId, campaignId]).delete();
         await db.packs.where('[userId+campaignId]').equals([userId, campaignId]).delete();
         await db.campaigns.delete([userId, campaignId]);
       });
     },
     dropAll: async () => {
-      await db.transaction('rw', db.owner, db.campaigns, db.packs, async () => {
+      await db.transaction('rw', db.owner, db.campaigns, db.packs, db.sheetPages, async () => {
+        await db.sheetPages.clear();
         await db.packs.clear();
         await db.campaigns.clear();
         await db.owner.clear();

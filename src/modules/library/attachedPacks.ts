@@ -10,6 +10,7 @@ import type { PackEntry } from './packFile.ts';
 import { withExtends, type RuleSource } from './ruleGroups.ts';
 import { titledData } from './sourceTitles.ts';
 import { stackOrder } from './stack.ts';
+import { inOptionOrder } from './storedLists.ts';
 import { writtenForWords, type ListEntry, type NamedPack } from './supplementList.ts';
 
 /**
@@ -49,7 +50,7 @@ export function attachedPacksOf<P extends AttachedLink>(packs: readonly P[]): At
  * has them all; the new-campaign steps make one from a library pack, and the attach command's read from its row.
  */
 export type RuleSourcePack = Pick<CampaignPack, 'packId' | 'name' | 'shortName' | 'kind' | 'optionChoices' | 'priority'> &
-  Partial<Pick<CampaignPack, 'metaId' | 'refId' | 'sourceTitles' | 'parts' | 'groups' | 'prefers' | 'requires' | 'formatVersion'>>;
+  Partial<Pick<CampaignPack, 'metaId' | 'refId' | 'sourceTitles' | 'parts' | 'groups' | 'prefers' | 'requires' | 'formatVersion' | 'optionOrder'>>;
 
 /**
  * Every rule source, from one builder (spec setting-in-play, "One builder of rule sources"): top of the stack first,
@@ -59,6 +60,7 @@ export type RuleSourcePack = Pick<CampaignPack, 'packId' | 'name' | 'shortName' 
  * own entries from `ownOf` (#560), "Written for" (sp-9; `known` names a pack not among these, as the new-campaign
  * steps name the library's), what it requires, its format version, and the other packs' classes and kindreds joining
  * its pick lists (cl-2). An option extending another pack's (of-1) joins its base's choices (`withExtends`).
+ * A pack's optional rules stand in its file's order (`optionOrder`, #462), in its rules and in its supplement's entries.
  * Every screen's sources come from here, so `ruleClashes` and `changesWith` give one answer for the same packs.
  */
 export function ruleSourcesOf(
@@ -86,7 +88,7 @@ export function ruleSourcesOf(
   return withExtends(
     links.map((link, at): RuleSource => {
       const titles = link.sourceTitles ?? {};
-      const own = rulesOf(link.packId)
+      const own = inOptionOrder(rulesOf(link.packId), link.optionOrder)
         .filter((e) => e.kind === 'option' || e.kind === 'rulesSet')
         .map((e) => {
           const data = titledData(e.data, titles);
@@ -106,7 +108,8 @@ export function ruleSourcesOf(
               supplement: {
                 parts: link.parts,
                 ...(link.groups ? { groups: link.groups } : {}),
-                entries: ownOf(link.packId),
+                // The same list, not a copy, where there is no order to put it in.
+                entries: link.optionOrder ? inOptionOrder(ownOf(link.packId), link.optionOrder) : ownOf(link.packId),
                 writtenFor: writtenForWords(link.prefers, attached, known),
                 ...(link.requires ? { requires: link.requires } : {}),
                 ...(link.formatVersion !== undefined ? { formatVersion: link.formatVersion } : {}),

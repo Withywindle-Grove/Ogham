@@ -14,10 +14,10 @@ type Kept = ImportedPack & { bundle: NonNullable<ImportedPack['bundle']> };
 
 /**
  * New campaign's packs whose pictures did not all go in (#2015; page 103, 103-2, approved 2026-12-23): how many, by pack
- * id, for the row under the pack; and the Rules library's own sheet behind the row's "See them". The .zip is held until
- * its pictures are in, so Try again needs no file.
+ * id, for the row under the pack; what is known of one pack, for its next .zip; and the Rules library's own sheet behind
+ * the row's "See them". The .zip is held until its pictures are in, so Try again needs no file.
  */
-export function useNotInPictures(db: Db, user: CurrentUser): { counts: Record<string, number>; keep: (imported: Kept) => void; see: (packId: string) => void; sheet: ReactNode } {
+export function useNotInPictures(db: Db, user: CurrentUser): { counts: Record<string, number>; of: (packId: string) => ImportedPack | undefined; keep: (imported: Kept) => void; see: (packId: string) => void; sheet: ReactNode } {
   const [packs, setPacks] = useState<Record<string, Kept>>({});
   const [seen, setSeen] = useState<string | null>(null);
   const saving = useRef(false);
@@ -43,11 +43,14 @@ export function useNotInPictures(db: Db, user: CurrentUser): { counts: Record<st
     if (pictures.out.length > 0) return;
     // Another pack's sheet may be open by now: it stays.
     setSeen((id) => (id === now.saved.id ? null : id));
+    // The row for pages of the printed sheet that the .zip lacks still stands: not all in yet, so no toast.
+    if (now.missingSheet) return;
     toast({ text: importedWords(now.pack.meta.name, pictures.found.length) });
   }
 
   return {
     counts: Object.fromEntries(Object.entries(packs).map(([id, { out }]) => [id, out.length])),
+    of: (packId) => packs[packId],
     keep,
     see: setSeen,
     sheet: (

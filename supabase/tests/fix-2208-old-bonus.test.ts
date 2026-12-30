@@ -28,7 +28,7 @@
 //   The database reads a figure with a bonus in it as the app does.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
-import { wornGearOf } from '../../src/app/EquipWarning.tsx';
+import { wornGearOf } from '../../src/app/wornGear.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';

@@ -11,11 +11,12 @@ import { hookEntries } from './adventureHooks.ts';
 import { mapEntries, notForPlayers, withoutGmPictures } from './packMaps.ts';
 import { keptPictures, readBookPictures, readNamedArt, withArtWords, withBookPictures, type PackArt } from './packArt.ts';
 import { ID, NAME_MAX, nameLength } from './entryId.ts';
+import { withPrintedSheets, type SheetPicture } from './printedSheet.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
 import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
-import { STORED_LISTS } from './storedLists.ts';
+import { STORED_LISTS, STORED_OPTION_ORDER } from './storedLists.ts';
 import { replacedBy } from './replaces.ts';
 import { FORBIDDEN_STEPS } from './patchPath.ts';
 import { KEPT_PARTS, keptPartNotes, readChangelog, type ChangelogEntry } from './keptParts.ts';
@@ -240,6 +241,8 @@ export interface ReadPack {
   downtime?: Record<string, unknown>;
   /** The art its stat blocks and people name (PF6), kept with the pack by the import; absent when none is named. */
   art?: PackArt[];
+  /** The pages of its printed character sheet (PRS2 of spec print-sheets), kept with the pack by the import; absent without one. */
+  sheet?: SheetPicture[];
   /** Things worth knowing that didn't stop anything (e.g. a mismatched version, an unknown part). */
   warnings: string[];
   /** Entries that were skipped, and why. */
@@ -558,7 +561,8 @@ export function readPackJson(fileText: string): ReadResult {
   if (entries.length === 0) return { ok: false, message: 'The pack has no entries to import.' };
   // The keys the library stores a pack's parts and groups under (storedLists.ts) are the app's, never the file's meta.
   for (const reserved of STORED_LISTS.filter((k) => meta[k] !== undefined)) {
-    warnings.push(`meta.${reserved} is a name ${BRAND.appName} keeps for itself; it was left out. Write the pack's ${reserved.slice(1)} as a top-level "${reserved.slice(1)}" list.`);
+    const instead = reserved === STORED_OPTION_ORDER ? 'The order of the "options" list is kept.' : `Write the pack's ${reserved.slice(1)} as a top-level "${reserved.slice(1)}" list.`;
+    warnings.push(`meta.${reserved} is a name ${BRAND.appName} keeps for itself; it was left out. ${instead}`);
   }
 
   // Hooks are checked against the spec at import (docs/07): the pack still imports, and the preview says what's off.
@@ -642,6 +646,10 @@ export function readPackJson(fileText: string): ReadResult {
   entries.splice(0, entries.length, ...levels.entries);
   warnings.push(...levels.notes);
   const art = keptPictures(file);
+  // The setting's printed character sheet (PRS2, printedSheet.ts): `printed` on a layout, and the pages it names.
+  const printed = withPrintedSheets(entries, file);
+  entries.splice(0, entries.length, ...printed.entries);
+  warnings.push(...printed.notes);
 
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of entries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
@@ -666,6 +674,7 @@ export function readPackJson(fileText: string): ReadResult {
       ...(downtime.downtime ? { downtime: downtime.downtime } : {}),
       entries,
       ...(art.length > 0 ? { art } : {}),
+      ...(printed.sheet.length > 0 ? { sheet: printed.sheet } : {}),
       counts,
       warnings,
       problems,

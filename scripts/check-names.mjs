@@ -12,7 +12,7 @@
 //   node scripts/check-names.mjs --pr BASE [HEAD] [--messages FILE] [--commits FILE] [--body FILE] [--show]
 //                                                the GitHub check's scan of a pull request (.github/workflows/check.yml,
 //                                                the changes job): only what the pull request adds since BASE (added
-//                                                lines, in the end result and in each of its commits, new files' names,
+//                                                lines and new files' names, in the end result and in each of its commits,
 //                                                its commit messages, its title and branch name from PR_TITLE and
 //                                                PR_BRANCH, and its text from --body FILE (or PR_BODY)). It says the file and line but never the name,
 //                                                because that log is public; --show adds the name, for a run on your
@@ -166,7 +166,8 @@ export function addedLines(diffText) {
 /**
  * Where the listed names sit in what a pull request adds. `diffText` is the end result's diff (see addedLines),
  * `commits` each of its commits' own diff ({ sha, diffText }, or { sha, added } with the lines themselves: a name added
- * in one commit and taken out in a later one is still public), `newFiles` the paths it creates, and `texts` its other words: { label, text } for each of the
+ * in one commit and taken out in a later one is still public) and the paths that commit creates (its own `newFiles`),
+ * `newFiles` the paths the end result creates, and `texts` its other words: { label, text } for each of the
  * title, the text, the branch's name and the commit messages, and `pictures` the words each picture it adds or changes
 carries ({ file, text, sha }: see pictureText; sha for a commit's copy, none for the end result's). Returns one entry per place: { where, name }. The
  * caller decides whether to show the name; `where` itself never holds one (a path that does is not spelled out).
@@ -174,9 +175,11 @@ carries ({ file, text, sha }: see pictureText; sha for a commit's copy, none for
 export function findInPullRequest({ diffText = '', commits = [], newFiles = [], texts = [], pictures = [] }, names) {
   const found = [];
   const shown = (file) => (findNames(file, names).length > 0 ? 'a file whose own name holds a private name' : file);
-  newFiles.forEach((file, i) => {
-    for (const hit of findNames(file, names)) found.push({ where: `a new file's name (new file ${i + 1} of ${newFiles.length})`, name: hit.name });
-  });
+  const scanFileNames = (files, prefix) =>
+    files.forEach((file, i) => {
+      for (const hit of findNames(file, names)) found.push({ where: `${prefix}a new file's name (new file ${i + 1} of ${files.length})`, name: hit.name });
+    });
+  scanFileNames(newFiles, '');
   // One search per file, over its added lines only: the hit's line is then looked up in that file's own numbering.
   // NUL bytes are dropped first, so a name in a UTF-16 file (a NUL after every letter) is still read.
   const scanLines = (added, prefix) => {
@@ -192,7 +195,11 @@ export function findInPullRequest({ diffText = '', commits = [], newFiles = [], 
     }
   };
   scanLines(addedLines(diffText), '');
-  for (const commit of commits) scanLines(commit.added ?? addedLines(commit.diffText), `commit ${commit.sha.slice(0, 7)}: `);
+  for (const commit of commits) {
+    const prefix = `commit ${commit.sha.slice(0, 7)}: `;
+    scanFileNames(commit.newFiles ?? [], prefix);
+    scanLines(commit.added ?? addedLines(commit.diffText), prefix);
+  }
   for (const { file, text, sha } of pictures) {
     for (const hit of findNames(text, names)) found.push({ where: `${sha ? `commit ${sha.slice(0, 7)}: ` : ''}${shown(file)} (the text it carries)`, name: hit.name });
   }
@@ -365,12 +372,16 @@ function runPullRequest(argv) {
   // can spell a short name by chance (PR #64), so only the words they carry are read (pictureText). A file named like
   // a picture that isn't one is diffed as text like the rest.
   const asText = ['--text', '--no-textconv', '--unified=0', '--inter-hunk-context=0', '--no-renames', '--no-color', '--no-ext-diff'];
+  // Paths unescaped, and a commit with no parent shown whole, whatever this machine's git is set to.
+  const settings = ['-c', 'core.quotepath=off', '-c', 'log.showRoot=true'];
   const pictures = [];
-  /** The files `range` (git diff or git show arguments) changes that are named like a picture. */
-  const picturesIn = (command, range) =>
-    git(['-c', 'core.quotepath=off', command, '--format=', '--name-only', '--no-renames', '--diff-filter=AMT', '-z', ...range])
+  /** The files `range` (git diff or git show arguments) changes in the ways `filter` names (A added, M, T). */
+  const filesIn = (command, range, filter) =>
+    git([...settings, command, '--format=', '--name-only', '--no-renames', `--diff-filter=${filter}`, '-z', ...range])
       .split('\0')
-      .filter((file) => PICTURE.test(file));
+      .filter(Boolean);
+  /** Those of them that are named like a picture. */
+  const picturesIn = (command, range) => filesIn(command, range, 'AMT').filter((file) => PICTURE.test(file));
   /** The diff of `range`, each picture's words (`changed`, the files named like one) collected from `rev` instead. */
   const diffOf = (command, range, rev, sha, changed = picturesIn(command, range)) => {
     const notPictures = [];
@@ -380,13 +391,13 @@ function runPullRequest(argv) {
       else pictures.push({ file, text, sha });
     }
     const skip = ['png', 'jpg', 'jpeg', 'webp', 'gif'].map((ext) => `:(top,exclude,icase)*.${ext}`);
-    let text = git(['-c', 'core.quotepath=off', command, '--format=', ...asText, ...range, '--', ':/', ...skip]);
-    if (notPictures.length > 0) text += git(['-c', 'core.quotepath=off', command, '--format=', ...asText, ...range, '--', ...notPictures.map((file) => `:(top,literal)${file}`)]);
+    let text = git([...settings, command, '--format=', ...asText, ...range, '--', ':/', ...skip]);
+    if (notPictures.length > 0) text += git([...settings, command, '--format=', ...asText, ...range, '--', ...notPictures.map((file) => `:(top,literal)${file}`)]);
     return text;
   };
   const diffText = diffOf('diff', [from, head], head);
   // Each commit's own diff too: a name added in one commit and removed in a later one is still public. Of a
-  // merge commit, the lines and pictures that are new against every side (what was typed while its conflicts were
+  // merge commit, the lines, pictures and files that are new against every side (what was typed while its conflicts were
   // solved). It is compared with each side in turn: git's own diff of a merge leaves out a file it calls binary.
   const shas = (commitsFile ? readFileSync(commitsFile, 'utf8') : git(['rev-list', `${from}..${head}`]))
     .split(/\r?\n/)
@@ -403,14 +414,13 @@ function runPullRequest(argv) {
   };
   const commits = shas.map((sha) => {
     const sides = git(['rev-list', '--parents', '-n', '1', sha]).trim().split(' ').slice(1);
-    if (sides.length < 2) return { sha, diffText: diffOf('show', [sha], sha, sha) };
+    if (sides.length < 2) return { sha, diffText: diffOf('show', [sha], sha, sha), newFiles: filesIn('show', [sha], 'A') };
     const changed = inEvery(sides.map((side) => picturesIn('diff', [side, sha])), (file) => file);
     const added = sides.map((side) => addedLines(diffOf('diff', [side, sha], sha, sha, changed)));
-    return { sha, added: inEvery(added, ({ file, line }) => `${line} ${file}`) };
+    const newFiles = inEvery(sides.map((side) => filesIn('diff', [side, sha], 'A')), (file) => file);
+    return { sha, added: inEvery(added, ({ file, line }) => `${line} ${file}`), newFiles };
   });
-  const newFiles = git(['-c', 'core.quotepath=off', 'diff', '--name-only', '--no-renames', '--diff-filter=A', '-z', from, head])
-    .split('\0')
-    .filter(Boolean);
+  const newFiles = filesIn('diff', [from, head], 'A');
   const texts = [];
   if (process.env.PR_TITLE) texts.push({ label: "the pull request's title", text: process.env.PR_TITLE });
   const body = bodyFile ? readFileSync(bodyFile, 'utf8') : process.env.PR_BODY;
