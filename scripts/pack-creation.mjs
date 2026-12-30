@@ -399,9 +399,34 @@ function saveKeys(file) {
 }
 
 /**
+ * `skillTargets` (07 Races, classes; #2101, #2532): a race's a number, or {value, when}; a class's {value, when} alone,
+ * as its number for every time is its `skills.byLevel`, or the skill's `fill.classes`.
+ */
+function skillTargetNotes(file) {
+  const notes = [];
+  for (const [list, plain] of [['races', true], ['classes', false]]) {
+    for (const entry of entriesOf(file, list)) {
+      if (entry.skillTargets === undefined) continue;
+      const where = `${list}: "${label(entry)}"`;
+      if (!isObject(entry.skillTargets)) {
+        notes.push(`${where}: skillTargets should be { <skill id>: ${plain ? 'a number, or ' : ''}{ value, when } }.`);
+        continue;
+      }
+      for (const [id, target] of Object.entries(entry.skillTargets)) {
+        if (isObject(target) && isWhole(target.value) && isText(target.when)) continue;
+        if (isWhole(target) && plain) continue;
+        if (isWhole(target)) notes.push(`${where}: skillTargets "${id}" is a plain number, which the app doesn't read on a class; write it in the class's skills.byLevel or the skill's fill.classes.`);
+        else notes.push(`${where}: skillTargets "${id}" should be ${plain ? 'a whole number, or ' : ''}{ value: a whole number, when: "the situation" }.`);
+      }
+    }
+  }
+  return notes;
+}
+
+/**
  * Races' fields the app reads beside the class limits (07 Races; the creation surveys' follow-up, 2026-11-03):
  * `saveBonusByCon` {saves, byCon [{con, bonus}]}, `optionalAbilities` {whenOption, abilityModifiers?, abilities?},
- * `skillTargets` (a number, or {value, when}) and `magicResistance` (a number a rules set's save modifier reads).
+ * and `magicResistance` (a number a rules set's save modifier reads).
  */
 function raceShapeNotes(file) {
   const notes = [];
@@ -444,16 +469,6 @@ function raceShapeNotes(file) {
         }
         if (optional.abilities !== undefined && (!Array.isArray(optional.abilities) || !optional.abilities.every((a) => isObject(a) && isText(a.name)))) {
           notes.push(`${where}: optionalAbilities.abilities should be a list of { name, note? }.`);
-        }
-      }
-    }
-    if (race.skillTargets !== undefined) {
-      if (!isObject(race.skillTargets)) notes.push(`${where}: skillTargets should be { <skill id>: a number, or { value, when } }.`);
-      else {
-        for (const [id, target] of Object.entries(race.skillTargets)) {
-          if (isWhole(target)) continue;
-          if (isObject(target) && isWhole(target.value) && isText(target.when)) continue;
-          notes.push(`${where}: skillTargets "${id}" should be a whole number, or { value: a whole number, when: "the situation" }.`);
         }
       }
     }
@@ -552,7 +567,7 @@ export function creationNotes(file) {
       notes.push(`${where}: alignmentVisibility "${rules.alignmentVisibility}" isn't one of ${list(ALIGNMENT_VISIBILITY)}.`);
     }
   }
-  return [...notes, ...kindNotes(file), ...primeXpNotes(file), ...fillNotes(file), ...raceShapeNotes(file), ...bonusNotes(file)];
+  return [...notes, ...kindNotes(file), ...primeXpNotes(file), ...fillNotes(file), ...raceShapeNotes(file), ...skillTargetNotes(file), ...bonusNotes(file)];
 }
 
 /** How many of the creation shapes a pack holds, for the checker's summary (only parts that are there). */
@@ -575,7 +590,9 @@ export function creationCounts(file) {
   const races = entriesOf(file, 'races');
   add('races with a save bonus by CON', races.filter((r) => isObject(r.saveBonusByCon)).length);
   add('races with optional abilities behind an option', races.filter((r) => isObject(r.optionalAbilities)).length);
-  add('races with a skill target in a situation', races.filter((r) => isObject(r.skillTargets) && Object.values(r.skillTargets).some(isObject)).length);
+  const atTimes = (e) => isObject(e.skillTargets) && Object.values(e.skillTargets).some(isObject);
+  add('races with a skill target in a situation', races.filter(atTimes).length);
+  add('classes with a skill target in a situation', entriesOf(file, 'classes').filter(atTimes).length);
   add('abilities tagged disadvantage', abilities.filter((a) => a.kind === 'disadvantage').length);
   add('sheet fields with fill', entriesOf(file, 'fieldTemplates').flatMap((t) => (Array.isArray(t.fields) ? t.fields.filter(isObject) : [])).filter((f) => f.fill !== undefined).length);
   return counts;

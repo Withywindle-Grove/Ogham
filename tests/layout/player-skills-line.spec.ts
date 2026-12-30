@@ -4,7 +4,7 @@
 // own list went with #1850). Purposes:
 //   The Skills heading's row carries the d6's glyph and "Roll d6: target or higher succeeds.", inside a 375 px phone's
 //   screen, in light and dark.
-//   A skill rolled the target or higher reads "N+ on", the die's glyph, "dN" on one line, the glyph between the words;
+//   A skill rolled the target or higher reads "N+ on", the die's glyph, "1dN" on one line (#2532), the glyph between the words;
 //   a long skill name wraps beside its figure and the figure never wraps; the pack's other styles ("2-in-6", "35%")
 //   keep the glyph before the figure.
 //   A skill on another die reads "1-in-N" (#526): a long-named d8 skill "1-in-8", its glyph before the figure, the
@@ -73,8 +73,8 @@ async function checkRow(skills: Locator, name: RegExp, parts: string[], glyphAt:
 async function checkSkills(page: Page, width: number) {
   const skills = page.getByRole('region', { name: 'Skills' });
   await checkHeading(skills, width);
-  await checkRow(skills, /^Hark, .*6 or more on d6: where it comes from$/, ['6+ on', 'd6'], 1, width);
-  const long = await checkRow(skills, new RegExp(`^${LONG} 6 or more on d6: where it comes from$`), ['6+ on', 'd6'], 1, width);
+  await checkRow(skills, /^Hark, .*6 or more on d6: where it comes from$/, ['6+ on', '1d6'], 1, width);
+  const long = await checkRow(skills, new RegExp(`^${LONG} 6 or more on d6: where it comes from$`), ['6+ on', '1d6'], 1, width);
   // On a phone the long name wraps beside the figure; the figure stays on one line.
   if (width < 600) expect(long.row.height).toBeGreaterThan(long.value.height * 1.5);
   await checkRow(skills, /^Forage 2-in-6: where it comes from$/, ['2-in-6'], 0, width);
@@ -89,7 +89,7 @@ for (const scheme of SCHEMES) {
   test.describe(`the Skills line and figures (${scheme})`, () => {
     test.use({ colorScheme: scheme });
 
-    test(`the full sheet's own page: the heading's line and "N+ on d6" (phone, 375 px, ${scheme})`, async ({ page }) => {
+    test(`the full sheet's own page: the heading's line and "N+ on 1d6" (phone, 375 px, ${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: PHONE.width, height: PHONE.height });
       await page.goto('/layout.html?as=player&p1=skills');
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();

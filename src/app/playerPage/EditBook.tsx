@@ -21,7 +21,7 @@ import { Stepper } from '../../ui/parts.tsx';
 import { tappedButton, useRefusal } from '../../ui/refusal.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import { CampaignFields } from '../CampaignFields.tsx';
-import { cleanExpertise, doneWords, figurePercent, sameExpertise, stepRefusal, type ExpertiseSetup, type ExpertiseSkill } from '../ExpertiseStep.tsx';
+import { cleanExpertise, doneWords, figureWords, sameExpertise, stepRefusal, type ExpertiseSetup, type ExpertiseSkill } from '../ExpertiseStep.tsx';
 import { characterFigures } from '../fromSetting.ts';
 import { kindredOfCharacter, NameRoll } from '../KindredTables.tsx';
 import { pointsToast } from '../pointsToast.ts';
@@ -97,7 +97,7 @@ function Book({ db, user, points: setup, waiting, onSaved, onClose, ...reads }: 
   const edits = details.flatMap((row) => (typed[row.key] === undefined || typed[row.key] === row.typed ? [] : [{ row, value: typed[row.key]! }]));
 
   function step(skill: ExpertiseSkill, by: 1 | -1) {
-    const why = stepRefusal(setup!.rule, skill, now, { left, allowed }, by, figurePercent);
+    const why = stepRefusal(setup!.rule, skill, now, { left, allowed }, by);
     if (why) return refuse(why);
     setMoved({ seen: saved, now: cleanExpertise({ ...now, [skill.code]: (now[skill.code] ?? 0) + by }) });
   }
@@ -117,7 +117,7 @@ function Book({ db, user, points: setup, waiting, onSaved, onClose, ...reads }: 
         return result.message;
       }
       setMoved(null);
-      pointsToast(toast, { db, user, campaignId: character.campaignId, command: movePoints.name, target: result.target, text: doneWords(setup, saved, now, figurePercent), onUndone: onSaved });
+      pointsToast(toast, { db, user, campaignId: character.campaignId, command: movePoints.name, target: result.target, text: doneWords(setup, saved, now), onUndone: onSaved });
     }
     // The words in one change, then each field in its own, as the form saves them. What is saved is no longer typed.
     const words = edits.filter(({ row }) => row.kind !== 'field');
@@ -186,8 +186,8 @@ function Book({ db, user, points: setup, waiting, onSaved, onClose, ...reads }: 
                       value={on}
                       min={0}
                       max={on + left}
-                      figure={figurePercent(setup.rule, skill, on)}
-                      {...(on === before ? {} : { was: figurePercent(setup.rule, skill, before) })}
+                      figure={figureWords(setup.rule, skill, on)}
+                      {...(on === before ? {} : { was: figureWords(setup.rule, skill, before) })}
                       onChange={(value) => !busy && step(skill, value > on ? 1 : -1)}
                       onLimit={(side) => !busy && step(skill, side === 'max' ? 1 : -1)}
                     />
@@ -243,12 +243,12 @@ function Details({ part, level, setting, nameTables, rows, typed, onType, onLimi
     if (given === undefined || given === null || !words) return [];
     const saved = row.typed === '' ? given : wholeFigure(String(row.typed));
     if (saved === null || (row.value !== String(row.typed) && row.value !== words(saved))) return [];
-    return [{ row, given, words: row.percent?.of ?? words, saved }];
+    return [{ row, given, words: row.brief ?? words, saved }];
   });
   const boxes = rows.filter((row) => !steps.some((s) => s.row === row));
   const fields = boxes.flatMap((row) => (row.field ? [{ row, field: { ...row.field, group: '', hidden: false } }] : []));
   // What the sheet shows, under a box that does not hold it.
-  const help = Object.fromEntries(fields.flatMap(({ row, field }) => (row.part === 'Figures' && row.value && row.value !== String(row.typed) ? [[field.key, { hint: `The sheet shows ${row.percent?.now ?? row.value}.` }]] : [])));
+  const help = Object.fromEntries(fields.flatMap(({ row, field }) => (row.part === 'Figures' && row.value && row.value !== String(row.typed) ? [[field.key, { hint: `The sheet shows ${row.value}.` }]] : [])));
   const words = boxes.filter((row) => !row.field);
   return (
     <div className={rows.length === 1 && rows[0]!.label === part ? 'edit-book__details edit-book__details--alone' : 'edit-book__details'}>

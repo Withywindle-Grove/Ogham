@@ -9,6 +9,8 @@
 //   4. Long names, larger text, and each sheet a tile opens keep inside the screen: no sideways scroll, targets of 44 px,
 //      axe clean. Each is saved as a picture.
 //   5. Turning a tablet keeps the open group.
+//   6. A pinned skill shows its whole roll, or its short form only where its name would wrap beside the whole one, from
+//      the first frame drawn, at each width and in larger text (#2532).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
@@ -28,6 +30,33 @@ async function openPage(page: Page, query: string) {
   await expect(page.locator('.page-groups')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
+
+/** From the page's start, every form of a pinned check that a person sees, looked at last thing before each frame is drawn. */
+async function watchForms(page: Page) {
+  await page.addInitScript(() => {
+    const seen: Record<string, string[]> = ((window as unknown as { seen: Record<string, string[]> }).seen = {});
+    const look = () => {
+      for (const tile of document.querySelectorAll('.pinned-tile--check')) {
+        const figure = tile.querySelector(':scope > .pinned-check__figure')!;
+        if (getComputedStyle(figure).visibility === 'hidden' || figure.getBoundingClientRect().width === 0) continue;
+        const forms = (seen[tile.getAttribute('aria-label')!] ??= []);
+        if (forms.at(-1) !== figure.textContent) forms.push(figure.textContent!);
+      }
+    };
+    const frame = () => {
+      // A new observer answers in this frame, after the tiles' own and before the paint.
+      const last = new ResizeObserver(() => {
+        last.disconnect();
+        look();
+      });
+      last.observe(document.documentElement);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+const formsSeen = (page: Page) => page.evaluate(() => Object.entries((window as unknown as { seen: Record<string, string[]> }).seen));
 
 const save = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/${name}.png` });
 
@@ -129,6 +158,42 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
+      // Purpose 6 (Francis, 29 Dec 2026: "use A, except where text would go to two lines, then use B").
+      for (const text of ['standard', 'larger'] as const) {
+        test(`each pinned skill's roll, whole where its name keeps one line (${text} text)`, async ({ page }) => {
+          await page.addInitScript((size) => localStorage.setItem('grimoire.textSize', size), text);
+          await watchForms(page);
+          await openPage(page, 'p1=skillbook&pinned=checks');
+          await page.locator('.pinned-tiles').scrollIntoViewIfNeeded();
+          const tiles = await page.locator('.pinned-tile--check').evaluateAll((all) =>
+            all.map((tile) => {
+              const lines = (el: Element) => {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                return new Set([...range.getClientRects()].map((r) => Math.round(r.y))).size;
+              };
+              const name = tile.querySelector('.pinned-check__name')!;
+              const [wholeName, , whole] = [...tile.querySelectorAll('.pinned-check__ruler > *')].map((el) => el.getBoundingClientRect().width);
+              const room = tile.querySelector('.pinned-check__ruler')!.getBoundingClientRect().width;
+              const shown = tile.querySelector(':scope > .pinned-check__figure')!;
+              return { label: tile.getAttribute('aria-label')!, shown: shown.textContent, nameLines: lines(name), figureHeight: shown.getBoundingClientRect().height, fits: wholeName! + 8 + whole! + 1 <= room, wideAsWhole: Math.abs(shown.getBoundingClientRect().width - whole!) < 1 };
+            }),
+          );
+          expect(tiles.map((t) => t.label)).toEqual(['Hark, 6 or more on d6, 4+ when wading', 'Climb, 35%', 'Sound the water, 9 or more on d12', 'Forage, 2-in-6']);
+          for (const t of tiles) {
+            // One word is never broken, in larger text on a phone too ("Forage" beside "2-in-6").
+            if (t.fits || !t.label.startsWith('Sound')) expect(t.nameLines, t.label).toBe(1);
+            expect(t.wideAsWhole || !t.fits, t.label).toBe(true);
+          }
+          expect(tiles[0]!.shown).toBe(tiles[0]!.fits ? '6+ on 1d6' : '6+');
+          expect(tiles[2]!.shown).toBe(tiles[2]!.fits ? '9+ on 1d12' : '9+');
+          if (size.width === 1180 && text === 'standard') expect([tiles[0]!.shown, tiles[2]!.shown]).toEqual(['6+ on 1d6', '9+']);
+          expect(await formsSeen(page)).toEqual(tiles.map((t) => [t.label, [t.shown]]));
+          await save(page, `player-right-checks-${text}-${at}`);
+          await clean(page);
+        });
+      }
+
       // Purpose 4: what each tile opens. (A pop-up opened from inside a book: playerPageDetails.spec.ts, its link.)
       test('the sheets the tiles open', async ({ page }) => {
         await openPage(page, 'p1=skills&pinned=1');
@@ -145,6 +210,28 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   }
 }
+
+// Purpose 6, on a first visit: the book's font comes after the page, and until then the words are narrower. The roll shows
+// once, in the form that fits the font. (The page is opened by its address: this file's `goto` waits for the fonts.)
+test("a pinned skill's roll shows in one form when the font is late", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.route('**/*.woff2', async (route) => {
+    await new Promise((done) => setTimeout(done, 300));
+    await route.continue();
+  });
+  await watchForms(page);
+  await page.evaluate((url) => window.location.assign(url), `${baseURL}/layout.html?as=player&new=player&p1=skillbook&pinned=checks`);
+  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+  await expect(page.locator('.pinned-tile--check')).toHaveCount(4);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('.pinned-check__figure--waits')).toHaveCount(0);
+  await expect.poll(() => formsSeen(page)).toEqual([
+    ['Hark, 6 or more on d6, 4+ when wading', ['6+ on 1d6']],
+    ['Climb, 35%', ['35%']],
+    ['Sound the water, 9 or more on d12', ['9+']],
+    ['Forage, 2-in-6', ['2-in-6']],
+  ]);
+});
 
 // Purpose 5: the page has one column when a tablet stands upright and two on its side; the open group stays open.
 test('turning the tablet keeps the open group', async ({ page }) => {
