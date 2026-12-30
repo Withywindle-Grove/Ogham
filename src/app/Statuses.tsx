@@ -184,6 +184,29 @@ export function readOnceThisMoment<T>(db: Db, key: string, load: () => Promise<T
   return read;
 }
 
+// The truths that the GM's status books on screen hold, by the value of his Scene's slice they were read for. The strip
+// and the marching order mount at different moments of an open, so the second book asked again for the same value: one
+// request more, or two when the campaign's tick came between (the count of scripts/perf-doors.mjs). A book that mounts
+// beside one that holds this value's truths takes them. The last book to leave drops them, a new value or a reload reads
+// again, and a read that failed is not kept.
+type TruthsRead = Promise<Map<string, StatusTruth> | null>;
+const truthsHeld = new WeakMap<object, { key: string; read: TruthsRead; books: number }>();
+
+function holdTruths(db: Db, campaignId: string, statuses: object, key: string): { read: TruthsRead; leave: () => void } {
+  let held = truthsHeld.get(statuses);
+  if (held?.key !== key) {
+    held = { key, read: readOnceThisMoment(db, `truths:${campaignId}`, () => loadStatusTruths(db, campaignId)), books: 0 };
+    truthsHeld.set(statuses, held);
+  }
+  const mine = held;
+  const drop = () => {
+    if (truthsHeld.get(statuses) === mine) truthsHeld.delete(statuses);
+  };
+  mine.books += 1;
+  void mine.read.then((truths) => truths ?? drop());
+  return { read: mine.read, leave: () => void ((mine.books -= 1) === 0 && drop()) };
+}
+
 /** A player's reads hold no truths (KG-5). */
 const NO_TRUTHS: { truths: Map<string, StatusTruth> | null } = { truths: new Map() };
 
@@ -244,13 +267,15 @@ export function useStatusBook(
   // its own.
   const [gmTruths, setGmTruths] = useState<{ truths: Map<string, StatusTruth> | null } | null>(null);
   useEffect(() => {
-    if (!gmOnStore || storeUnread) return;
+    if (!gmOnStore || !storedStatuses) return;
     let current = true;
-    void readOnceThisMoment(db, `truths:${campaignId}`, () => loadStatusTruths(db, campaignId)).then((truths) => current && setGmTruths({ truths }));
+    const { read, leave } = holdTruths(db, campaignId, storedStatuses, [storedNow, refresh, version].join());
+    void read.then((truths) => current && setGmTruths({ truths }));
     return () => {
       current = false;
+      leave();
     };
-  }, [db, campaignId, gmOnStore, refresh, version, storeUnread, storedStatuses, storedNow]);
+  }, [db, campaignId, gmOnStore, refresh, version, storedStatuses, storedNow]);
   const storeTruths = gm ? gmTruths : NO_TRUTHS;
   const aside = useMemo(() => (rules && storeTruths ? { ...rules, ...storeTruths } : null), [rules, storeTruths]);
   useEffect(() => {

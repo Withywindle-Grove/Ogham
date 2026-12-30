@@ -12,6 +12,8 @@
 //      another key or another connection reads on its own.
 //   3. The GM's marching order, drawing its status book from his Scene's slice, asks for no read of the slice of its
 //      own after his move: his Scene reads it after any command of this device.
+//   4. As the GM opens a campaign, a status book that comes on screen later takes the truths that the first one holds
+//      for the same answer of the slice: one request, not one per book (scripts/perf-doors.mjs counted the second).
 // Invented names only.
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -147,6 +149,35 @@ describe("the GM's Scene reads the statuses' truths once per reload, and the sta
     // Before the fix: 4 each (two per reload, one per book). The statuses and secret timers come in the GM's Scene's
     // slice (ST3c), and both books draw from it: no read of their own.
     expect(Object.fromEntries(STATUS_TABLES.map((t) => [t, requests.get(t) ?? 0]))).toEqual({ character_statuses: 0, status_secrets: 0, status_hidden_parts: 2 });
+  });
+
+  // Purpose 4.
+  it('as the campaign opens on an expedition, sends one request for the truths per answer of the slice, though the marching order comes on screen after the strip', async () => {
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const campaign = world.addCampaign('The Ash Barrows', gm);
+    const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+    world.addMember(campaign, sam, 'player', wren);
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, 'Scene');
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
+    await settle();
+    cleanup();
+    window.history.replaceState(null, '', '/');
+    const requests = countRequests();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await screen.findByRole('button', { name: 'Edit marching order' }, { timeout: 4000 });
+    await settle();
+    await settle();
+    // Two values of the slice, one request each: what this device kept of it, then the database's answer. Before the
+    // fix: 3, one more for the marching order's book.
+    expect(requests.get('status_hidden_parts')).toBe(2);
   });
 });
 
