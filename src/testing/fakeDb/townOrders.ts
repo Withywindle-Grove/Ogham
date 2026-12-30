@@ -4,7 +4,7 @@
 // And of one that is asked for in words, which the GM makes (#2262; …_town_2262_made.sql; townMade.scenario.ts).
 // mirrors: private.request_rules_shop_ask from 20270102001100_town_2261_orders.sql
 // mirrors: private.town_request_for_me from 20270102001100_town_2261_orders.sql
-// mirrors: private.is_town_request from 20270102001170_town_2262_made.sql
+// mirrors: private.is_town_request from 20270102001230_town_2263_sell.sql
 // mirrors: public.ask_in_town_shop from 20270102001100_town_2261_orders.sql
 // mirrors: public.ask_town_shop_in_words from 20270102001170_town_2262_made.sql
 // mirrors: public.answer_shop_ask from 20270102001170_town_2262_made.sql
@@ -30,8 +30,10 @@ const denied = no("You don't have permission to do that.", '42501');
 const CHANGED = "That's changed since. Undo the later change first.";
 const STALE = no("That's changed since. Here's the latest.", 'GR409');
 
+/** Those that ask for a thing; the other kind, `shopSell`, is ./townSell.ts's. */
+const isAsk = (kind: unknown): boolean => kind === 'shopAsk' || kind === 'shopAskWords';
 /** private.is_town_request: the kinds of request of a town. */
-export const isTownRequest = (kind: unknown): boolean => kind === 'shopAsk' || kind === 'shopAskWords';
+export const isTownRequest = (kind: unknown): boolean => isAsk(kind) || kind === 'shopSell';
 /** private.town_request_for_me, for one who is not the GM: the character's player as they are now. */
 export const townRequestReadable = (actors: readonly Row[], row: Row, me: unknown): boolean =>
   actors.some((a) => a.id === row.actor_id && (a.owner_type ?? 'user') === 'user' && a.owner_user_id === me);
@@ -68,6 +70,8 @@ export interface OrderParts<Tag> {
   purseOf(campaign: unknown, actor: unknown): Row | undefined;
   writePurse(purse: Row, coins: Coins, tag: Tag, reason: string): void;
   log(before: Row | null, after: Row, tag: Tag, as: { type: string; reason: string }): void;
+  /** The shop of an ask to sell (./townSell.ts). */
+  saleShopOf(ask: Row): unknown;
   /** What this request already did, in another call. */
   madeBefore(table: 'requests' | 'inventory_lines', tag: Tag): unknown[];
   allOrNothing(run: () => Result): Result;
@@ -99,7 +103,7 @@ export function townOrders<Tag>(tables: Tables, parts: OrderParts<Tag>) {
   const askFor = (id: unknown, gmOnly: boolean): Row | undefined =>
     tables.requests!.find((r) => {
       const who = tables.actors!.find((a) => a.id === r.actor_id);
-      return r.id === id && isTownRequest(r.kind) && (parts.isGm(r.campaign_id) ||
+      return r.id === id && isAsk(r.kind) && (parts.isGm(r.campaign_id) ||
         (!gmOnly && parts.isMember(r.campaign_id) && !!who && townRequestReadable([who], r, parts.me()) && (who.approval ?? 'approved') === 'approved' && (who.status ?? 'active') === 'active'));
     });
   /** private.begin_shop_step: the words that the log keeps. */
@@ -272,7 +276,7 @@ export function townOrders<Tag>(tables: Tables, parts: OrderParts<Tag>) {
   };
   const inPlay = (id: unknown) => tables.actors!.find((a) => a.id === id && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active');
   const openAsks = (campaign: unknown) =>
-    tables.requests!.filter((r) => r.campaign_id === campaign && isTownRequest(r.kind) && isOpen(r)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+    tables.requests!.filter((r) => r.campaign_id === campaign && isAsk(r.kind) && isOpen(r)).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
 
   const read = (campaign: unknown, reader: unknown, onlyActor: unknown = null, onlyKey: string | null = null): Row[] =>
     openAsks(campaign).flatMap((ask) => {
@@ -304,9 +308,11 @@ export function townOrders<Tag>(tables: Tables, parts: OrderParts<Tag>) {
       };
     });
 
+  // mirrors: private.shop_ask_said from 20270102001230_town_2263_sell.sql
+  const saidOf = (r: Row): Row => (isAsk(r.kind) ? { shop: askedAt(r).shop_name, make: askedAt(r).make_name } : { shop: parts.saleShopOf(r), make: '' });
   /** private.scene_part_requests: a town's requests are the GM's there, while they are open, with the shop and the make. */
   const inScene = (rows: readonly Row[], gm: boolean): Row[] =>
-    rows.flatMap((r) => (!isTownRequest(r.kind) ? [r] : gm && isOpen(r) ? [{ ...r, prompt: { ...promptOf(r), shop: askedAt(r).shop_name, make: askedAt(r).make_name } }] : []));
+    rows.flatMap((r) => (!isTownRequest(r.kind) ? [r] : gm && isOpen(r) ? [{ ...r, prompt: { ...promptOf(r), ...saidOf(r) } }] : []));
 
   const rpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     ask_in_town_shop: (args, tag) => parts.allOrNothing(() => askIn(args, tag)),

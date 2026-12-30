@@ -74,8 +74,11 @@ describe("the GM's card from his Scene's one read (ST3b, #1202)", () => {
     const shop = gmCardOf({ requests: [inWords, { ...asked, id: 'ask-2', status: 'answered' }, { ...asked, id: 'ask-1', status: 'waiting' }] });
     const at = { actorId: 'wren', shop: 'The Reed Smithy', make: '' };
     expect([shop.requests, shop.shopAsks]).toEqual([[], [{ ...at, id: 'ask-1', name: 'Gutting knife', words: null, count: 2 }, { ...at, id: 'ask-3', name: '', words: 'A key', count: 1 }]]);
+    // And so is a thing that a player offers to a shop (#2263), apart from what players want of one.
+    const selling = gmCardOf({ requests: [inWords, { ...asked, kind: 'shopSell', id: 'sale-1', status: 'waiting' }] });
+    expect([selling.requests, selling.shopAsks.map((a) => a.id), selling.saleAsks]).toEqual([[], ['ask-3'], [{ id: 'sale-1', actorId: 'wren', name: 'Gutting knife', count: 2, shop: 'The Reed Smithy' }]]);
     const empty = gmCardOf({ requests: 'not a list' });
-    expect(empty.shopAsks).toEqual([]);
+    expect([empty.shopAsks, empty.saleAsks]).toEqual([[], []]);
     expect([empty.ruleSwitches, empty.requests,empty.tablePins, empty.checkReveals, empty.undoneDismissals, empty.waiting, empty.met]).toEqual([[], [], [], [], [], [], []]);
   });
 });

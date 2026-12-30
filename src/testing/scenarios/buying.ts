@@ -54,16 +54,16 @@ const SMITH: Row = {
 };
 
 const PLACES: Row[] = [...heron(), { id: 'market', name: TOWN, type: 'location', settlement: { size: 'Village' } }, { id: 'reed-smithy', name: SMITHY.name, type: 'location', parentId: 'market', offers: 'shop' }];
-/** The pack's other parts; `gone`: the items of these ids are not in it. */
-const partsWithout = (gone: readonly string[] = []): Row => ({
+/** The pack's other parts; `gone`: the items of these ids are not in it; `smith`: what else the smith's entry says. */
+const partsWithout = (gone: readonly string[] = [], smith: Row = {}): Row => ({
   items: ITEMS.filter((item) => !gone.includes(String(item.id))),
   conditions: [{ id: 'bright', name: 'Bright', appliesTo: 'item', notes: 'It shines.' }, { id: 'rook-claimed', name: 'Rook-claimed', appliesTo: 'item', appearsAs: 'Uneasy', gmOnly: ['name'] }],
-  shops: [SMITH],
+  shops: [{ ...SMITH, ...smith }],
   rulesSets: [{ id: 'fen-rules', name: 'Fen rules', currency: CURRENCY, settlement: { services: [{ id: 'general', name: STALL.name, kind: 'buy' }] } }],
 });
-/** An Update of the pack in which these items are gone. */
-export const updateWithout = (ctx: ScenarioContext, m: Market, gone: readonly string[]): Promise<unknown> =>
-  ctx.as('gm', updatePack, { packId: m.h.packId, ownerUserId: ctx.who('gm').userId, pack: heronPack(PLACES, partsWithout(gone)) });
+/** An Update of the pack in which these items are gone, and the smith's entry says this too. */
+export const updateWithout = (ctx: ScenarioContext, m: Market, gone: readonly string[], smith: Row = {}): Promise<unknown> =>
+  ctx.as('gm', updatePack, { packId: m.h.packId, ownerUserId: ctx.who('gm').userId, pack: heronPack(PLACES, partsWithout(gone, smith)) });
 
 export interface Buying extends Market {
   smith: TownShopRef;

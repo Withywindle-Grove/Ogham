@@ -62,6 +62,7 @@ import { shareLineReaders, shareReadable } from './fakeDb/townShare.ts';
 import { townLeaving, type TownLeaving } from './fakeDb/townLeaving.ts';
 import { townLeftItems } from './fakeDb/townLeftItems.ts';
 import { askUndoRefusal, isTownRequest, townOrders, townRequestReadable } from './fakeDb/townOrders.ts';
+import { saleUndoRefusal, townSell } from './fakeDb/townSell.ts';
 import { lifestylesIn, townLifestyle } from './fakeDb/townLifestyle.ts';
 import { townHeal } from './fakeDb/townHeal.ts';
 import { townRest, type TownRest } from './fakeDb/townRest.ts';
@@ -1479,7 +1480,7 @@ export function createFakeDb(): FakeWorld {
         return refused("That's changed since. Undo the later change first.");
       }
       if (change.target_table === 'requests' && isTownRequest(row.kind) && !gm && !townRequestReadable(tables.actors, row, user)) return refused("You don't have permission to do that.");
-      const askStays = change.target_table === 'requests' && isTownRequest(row.kind) ? askUndoRefusal(row, change.before as Row) : null;
+      const askStays = change.target_table === 'requests' && isTownRequest(row.kind) ? (row.kind === 'shopSell' ? saleUndoRefusal : askUndoRefusal)(row, change.before as Row) : null;
       if (askStays) return refused(askStays);
       // A whole line moved: what's left of it comes back (5b).
       if (picked.type === lists.split && change.target_table === 'inventory_lines' && !('qty' in after)) {
@@ -2472,7 +2473,8 @@ export function createFakeDb(): FakeWorld {
     change: (row, patch, tag) => changeRow('character_settlements', row, patch, tag),
     placeShown: (campaign, group, place) => placeShown(campaign, group, place),
     rulesOf: (campaign, group, place, byGroup, knownAs) => rulesOfPlace(campaign, group, place, byGroup, knownAs),
-    ordersOf: (campaign, reader) => orders.read(campaign, reader),
+    // mirrors: private.town_part_orders from 20270102001230_town_2263_sell.sql
+    ordersOf: (campaign, reader) => [...orders.read(campaign, reader), ...sales.read(campaign, reader).map((ask) => ({ ...ask, sale: true }))],
     rowsOf: (campaign, reader, places) => townRows(tables, campaign, groupsRead(campaign, reader === me() ? null : reader), places, plainText).map((r) => ({ ...r, words: placeWordsRead(tables, r.words as Row) })),
   });
   suggestionsKnowTowns(tables, inTowns.isInTown);
@@ -3232,6 +3234,44 @@ export function createFakeDb(): FakeWorld {
     purseOf: (campaign, actor) => purseOf(campaign, actor, null),
     writePurse: (purse, coins, tag, reason) => writePurse(purse, coins, tag, reason),
     log: (before, after, tag, as) => log('requests', before, after, linedAs(tag, as)),
+    saleShopOf: (ask) => sales.shopOf(ask),
+    madeBefore: (table, tag) => requestTargets(table, tag),
+    allOrNothing,
+  });
+  // A thing sold at a shop, or offered to one (#2263): src/testing/fakeDb/townSell.ts.
+  const sales: ReturnType<typeof townSell<Tag>> = townSell<Tag>(tables, {
+    me,
+    isGm: isGmOf,
+    isMember: isMemberOf,
+    readerOf: ownCharacterReader,
+    whereOf: inTowns.whereOf,
+    namesTo: inTowns.namesTo,
+    keyNow: inTowns.keyNow,
+    standsAt: leftItems.standsAt,
+    groupOf: groupNumberOf,
+    shops,
+    inns,
+    plainText,
+    whole: (entry) => wholeEntry(entry),
+    hiddenOn: (line) => lineFacts(line, wholeOfEntry(entryOfLine(line))),
+    untagged: (tag, command) => {
+      const action = coinAction(tag, command);
+      return 'refusal' in action ? action.refusal : null;
+    },
+    purseOf: (campaign, actor) => purseOf(campaign, actor, null),
+    changedCoins: (purse, coins, sign) => changedCoins(purse, coins, sign),
+    write: (table, row, patch, tag, as) => {
+      const was = patch ? structuredClone(row) : null;
+      if (patch) Object.assign(row, patch, { version: Number(row.version ?? 1) + 1 });
+      else tables[table].push(row);
+      log(table, was, structuredClone(row), linedAs(tag, as));
+    },
+    takeOut: (line, tag, as) => {
+      tables.inventory_lines.splice(tables.inventory_lines.indexOf(line), 1);
+      const secret = tables.inventory_line_secrets.findIndex((s) => s.id === line.id);
+      if (secret >= 0) log('inventory_line_secrets', tables.inventory_line_secrets.splice(secret, 1)[0]!, null, linedAs(tag, as));
+      log('inventory_lines', structuredClone(line), null, linedAs(tag, as));
+    },
     madeBefore: (table, tag) => requestTargets(table, tag),
     allOrNothing,
   });
@@ -4290,6 +4330,7 @@ export function createFakeDb(): FakeWorld {
     ...stored.rpcs,
     ...leftItems.rpcs,
     ...orders.rpcs,
+    ...sales.rpcs,
     // Dies (#1828, KM2 #1870): src/testing/fakeDb/characterDies.ts.
     character_dies: (args, tag) => death.dies(args, tag),
     remove_player: (args, tag) => removal.remove(args, tag),

@@ -20,7 +20,7 @@ const hitCard = (id: string, resultId: string): EncounterCard => ({ encounter: w
 const metCard = (id: string): MetCard => ({ encounter: waiting(id, null, { placeId: 'shed' }), hit: null, placeName: '4. The Customs Shed' });
 
 const card = (over: Partial<GmCard> = {}): GmCard => ({
-  undoneDismissals: [], placeHere: null, ruleSwitches: [], requests: [], shopAsks: [], tablePins: [],
+  undoneDismissals: [], placeHere: null, ruleSwitches: [], requests: [], shopAsks: [], saleAsks: [], tablePins: [],
   waiting: [hitCard('w-1', 'r-1'), hitCard('w-2', 'r-2')], met: [metCard('m-1')], checkReveals: [], ...over,
 });
 const scene = (c: GmCard): GmScene => ({ card: c } as unknown as GmScene);

@@ -967,6 +967,25 @@ beforeAll(async () => {
       if (offered) must(await as(world.gm, 'shop.answer').rpc('answer_shop_ask', { ask: id, price: { heron: 0 }, days: 0 }));
       return { id, campaignId: buyer.campaignId, actorId: buyer.id, ownerUserId: buyer.ownerUserId, version: offered ? 2 : 1 };
     },
+    async freshSale(of, priced) {
+      // #2263: a cup in that town, whose general shop pays half of a thing's price.
+      const { buyer: seller, key } = await this.freshShopPurchase(of);
+      const { campaignId } = seller;
+      const town = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('pack_entry_id', 'market').single()).id as string;
+      const gm = taggedDb(world.gm.db as unknown as Db, { type: 'shop.setBuying', level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      must(await gm.rpc('set_in_town_shop', { campaign: campaignId, town, shop: 'service:general', what: 'share', value: 50 }));
+      const cup = { campaign_id: campaignId, actor_id: seller.id, name: 'Tin cup', category: 'gear', qty: 1, how_got: 'found', item_data: priced ? { madeValue: { heron: 4 } } : {} };
+      const lineId = must(await world.admin.from('inventory_lines').insert(cup).select('id').single()).id as string;
+      return { seller, key, lineId, count: 1, price: { heron: 2 } };
+    },
+    async freshSaleAsk(of, offered) {
+      // #2263: offered by its character's player, and answered by the GM.
+      const { seller, key, lineId } = await this.freshSale(of, false);
+      const as = (person: typeof world.gm, type: string) => taggedDb(person.db as unknown as Db, { type, level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      const id = must(await as(of === 'wren' ? world.playerA : world.playerB, 'shop.askSale').rpc('ask_town_shop_to_buy', { campaign: seller.campaignId, actor: seller.id, entry_key: key, line: lineId, how_many: 1 }));
+      if (offered) must(await as(world.gm, 'shop.answerSale').rpc('answer_shop_sale', { ask: id, price: { heron: 1 } }));
+      return { id, campaignId: seller.campaignId, actorId: seller.id, ownerUserId: seller.ownerUserId, version: offered ? 2 : 1 };
+    },
     async freshCoinChange(of) {
       // #2266: the party in a town of a pack whose setting has a money changer, each of the two with ten bits.
       const { caller: wren, other: ash } = await this.freshCaller();

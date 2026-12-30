@@ -13,6 +13,7 @@ import { answerLeaving, LEFT_TOWN, leftSentence } from './townLeaving.ts';
 import { SHOP_ASK_COMMANDS } from './townOrders.ts';
 import { WAKING_COMMANDS } from './townHeal.ts';
 import { REST_COMMANDS, REST_NIGHT, restSentence } from './townRest.ts';
+import { SHOP_SELL_COMMANDS } from './townSell.ts';
 import { TOWN_SERVICE_COMMANDS } from './townServices.ts';
 import { buyInShop } from './townShopBuy.ts';
 import { TOWN_SHOP_COMMANDS } from './townShops.ts';
@@ -24,6 +25,7 @@ export function registerRequests(registry: CommandRegistry): void {
   for (const command of TOWN_SHOP_COMMANDS) registry.register(command);
   registry.register(buyInShop);
   for (const command of SHOP_ASK_COMMANDS) registry.register(command);
+  for (const command of SHOP_SELL_COMMANDS) registry.register(command);
   for (const command of MONEY_CHANGER_COMMANDS) registry.register(command);
   for (const command of TOWN_INN_COMMANDS) registry.register(command);
   registry.register(payNight);

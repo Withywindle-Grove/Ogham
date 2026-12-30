@@ -8,8 +8,9 @@
 // kept as sent (`parts`).
 // Outside the store, each on its own path (pa-9): the campaign's settings and the setting rules.
 import type { Db } from '../../core/supabase.ts';
-import { isShopAsk, toRequest, type Request } from '../requests/requests.ts';
+import { isTownRequest, toRequest, type Request } from '../requests/requests.ts';
 import { waitingShopAsks, type ShopAskNotice } from '../requests/townOrders.ts';
+import { waitingSaleAsks, type SaleAskNotice } from '../requests/townSell.ts';
 import type { TimeUnits } from './clock.ts';
 import { encounterCardsOf, metCardsOf, type EncounterCard, type MetCard } from './encounterPlay.ts';
 import type { MoveOnFrom } from './wayStates.ts';
@@ -120,6 +121,8 @@ export interface GmCard {
   requests: Request[];
   /** What players ask for at a town's shop, waiting for an answer (#2261), the first asked first. */
   shopAsks: ShopAskNotice[];
+  /** What players ask a town's shop to buy, waiting for a price (#2263), the first asked first. */
+  saleAsks: SaleAskNotice[];
   /** loadTablePins: the tables pinned now. */
   tablePins: TablePin[];
   /** loadWaitingEncounters: the hits' cards waiting on the expedition under way, newest first. */
@@ -180,8 +183,9 @@ export function gmCardOf(parts: Record<string, unknown>): GmCard {
     undoneDismissals: Array.isArray(parts.undone_dismissals) ? parts.undone_dismissals.map(String) : [],
     placeHere: placeHereOf(rowsOf(parts.group_places), rowsOf(parts.places_here)),
     ruleSwitches: rowsOf(parts.rule_switches).map(toRuleSwitch),
-    requests: rowsOf(parts.requests).filter((r) => !isShopAsk(r.kind)).map(toRequest),
+    requests: rowsOf(parts.requests).filter((r) => !isTownRequest(r.kind)).map(toRequest),
     shopAsks: waitingShopAsks(rowsOf(parts.requests)),
+    saleAsks: waitingSaleAsks(rowsOf(parts.requests)),
     tablePins: rowsOf(parts.table_pins).map(toTablePin),
     waiting: encounterCardsOf(waitingRows, rowsOf(parts.encounter_hits)),
     met: metCardsOf(waitingRows, rowsOf(parts.met_places)),

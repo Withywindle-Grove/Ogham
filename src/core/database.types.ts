@@ -9517,6 +9517,49 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      answer_shop_sale: {
+        Args: { ask: string; price: Json; seen_version?: number }
+        Returns: string
+      }
+      ask_town_shop_to_buy: {
+        Args: {
+          actor: string
+          campaign: string
+          entry_key: string
+          how_many: number
+          line: string
+        }
+        Returns: string
+      }
+      drop_shop_sale: {
+        Args: { ask: string; seen_version: number }
+        Returns: string
+      }
+      sell_in_town_shop: {
+        Args: {
+          actor: string
+          campaign: string
+          entry_key: string
+          how_many: number
+          line: string
+          seen_price: Json
+        }
+        Returns: string
+      }
+      sell_shop_offer: {
+        Args: { ask: string; seen_price: Json }
+        Returns: string
+      }
+      shop_sale_for_players: {
+        Args: {
+          as_player?: string
+          campaign: string
+          entry_key: string
+          who: string
+        }
+        Returns: Json
+      }
+      shop_sales_for_gm: { Args: { campaign: string }; Returns: Json }
       answer_shop_ask: {
         Args: { ask: string; days?: number; made?: Json; price: Json; seen_version?: number }
         Returns: string

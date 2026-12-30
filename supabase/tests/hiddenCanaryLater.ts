@@ -29,6 +29,8 @@
 // suggests.
 // And 144 to 146 (#2262): the words in which Wren asked that merchant for a thing, what the GM made for it, and a thing that
 // the GM wrote into the shop and Wren bought by its look.
+// And 153 to 155 (#2263): what a thing is that Wren offered to that merchant by its look, the price that the GM named for it,
+// and the price that Wren sold another thing at.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -61,7 +63,7 @@ import { moveInTown } from '../../src/modules/expedition/townWhere.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
-import { addCoin } from '../../src/modules/inventory/purse.ts';
+import { addCoin, removeCoin } from '../../src/modules/inventory/purse.ts';
 import { loadMoneyChanger } from '../../src/modules/requests/moneyChanger.ts';
 import { loadStoredCoins } from '../../src/modules/requests/storedCoins.ts';
 import { collectLeftItem, leaveItem, loadLeftItems, setReady } from '../../src/modules/requests/townLeftItems.ts';
@@ -72,6 +74,7 @@ import { healInTown, loadWaking } from '../../src/modules/requests/townHeal.ts';
 import { loadRest } from '../../src/modules/requests/townRest.ts';
 import { buyAtInn, loadOpenInn, shareRoom, takeRoom } from '../../src/modules/requests/townInn.ts';
 import { answerShopAsk, askInShop, orderShopAsk } from '../../src/modules/requests/townOrders.ts';
+import { answerSale, askSale, loadShopSale, sellInShop } from '../../src/modules/requests/townSell.ts';
 import { loadOpenServices, payForService } from '../../src/modules/requests/townServices.ts';
 import { buyInShop } from '../../src/modules/requests/townShopBuy.ts';
 import { addShopItem, loadOpenShop, merchantShop, showShopMake } from '../../src/modules/requests/townShops.ts';
@@ -181,6 +184,10 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   144: { what: 'the words in which Wren asked a shop for a thing (#2262)', told: ['A'], tells: 'table requests, column text', gm: 'table requests, column text' },
   145: { what: 'what the thing is that the GM made for that ask, ordered by its look (#2262)', told: [], gm: 'function shop_asks_for_gm' },
   146: { what: "what a thing of the GM's own is that Wren bought by its look (#2262)", told: [], gm: 'table town_shop_marks, column value' },
+  // What Wren offered to that shop, and sold there (#2263).
+  153: { what: 'what a thing is that Wren offered to a shop by its look (#2263)', told: [], gm: 'table library_entries, column data' },
+  154: { what: 'the price that the GM named for it (#2263)', told: ['A'], tells: 'table requests, column answer', gm: 'table requests, column answer' },
+  155: { what: 'the price that Wren sold another thing at (#2263)', told: ['A'], tells: 'table events, column reason', gm: 'table events, column reason' },
   // How Wren lives in a town (#2275). A way's own name is a rule that both players read, so the pick and the day have a
   // name of their own here, as after an Update of the pack.
   118: { what: 'a way of living that the pack keeps for the GM (#2275)', told: [], gm: 'table library_entry_secrets, column data' },
@@ -378,7 +385,7 @@ function laterPack(updated: boolean) {
       format: 'tabletop-pack',
       formatVersion: 4,
       meta: { id: 'canary-heron-house', name: 'Canary Heron House', version: updated ? '1.1.0' : '1.0.0', kind: 'adventure' },
-      items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }, { id: 'cn-glass', name: `Glass of ${mark(95)}`, description: `It shows ${mark(95)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull glass' }, { id: 'cn-shell', name: `Shell of ${mark(105)}`, description: `It holds ${mark(105)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull shell' }],
+      items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }, { id: 'cn-glass', name: `Glass of ${mark(95)}`, description: `It shows ${mark(95)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull glass' }, { id: 'cn-shell', name: `Shell of ${mark(105)}`, description: `It holds ${mark(105)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull shell' }, { id: 'cn-coil', name: `Coil of ${mark(153)}`, description: `It binds ${mark(153)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull coil' }],
       images: [{ id: LABELS, file: `maps/${idMark(57)}.webp`, type: 'map', title: `Rooms ${mark(57)}`, alt: mark(57), visibility: 'gm' }],
       npcs: [
         { id: 'cn-odo', name: 'Odo the reed-cutter', locationId: hut, holds: [{ text: 'A grey splinter', ...saying(46, 'cn-splinter') }, { itemRef: 'canary-heron-house:cn-horn', ...saying(49, 'cn-ebb') }, { text: 'A bent spoon', ...saying(68, 'cn-spoon') }] },
@@ -622,6 +629,22 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const bentAsk = { id: await did(world.playerA, askInShop, { buyer, key: 'place:cn-stall', trade: bent.trade, make: bent.make, ref: bent.ref, count: 1 }), campaignId, ownerUserId: world.playerA.id };
   await gm(answerShopAsk, { ask: { ...bentAsk, version: 1 }, answer: { price: { heron: 0 }, days: 0 } });
   expect((await did(world.playerA, buyInShop, { ask: bentAsk.id, buyer, price: { heron: 0 } })).bought, 'the bent key is bought').toBe(true);
+  // Wren's player offers two things to the stall, and the GM names a price for each: one stays open, the other is sold (#2263).
+  const coil = must(await world.admin.from('library_entries').select('id, name').eq('pack_id', packId).eq('pack_entry_id', 'cn-coil').single());
+  const pocket: CarrierRef = { campaignId, actorId: world.wrenId, locationId: null, ownerUserId: world.playerA.id, archived: false };
+  for (const [item, price] of [
+    [{ libraryEntryId: String(coil.id), name: String(coil.name) }, numberMark(154)],
+    [{ libraryEntryId: null, name: 'Odd stone' }, numberMark(155)],
+  ] as const) {
+    const line = await gm(addItem, { carrier: pocket, item: { ...item, category: 'gear', weightCoin: null, slots: null, stack: 1 }, qty: 1, howGot: 'found' });
+    const asked = { id: await did(world.playerA, askSale, { seller: buyer, key: 'place:cn-stall', lineId: line.id, count: 1 }), campaignId, ownerUserId: world.playerA.id, version: 1 };
+    await gm(answerSale, { ask: asked, price: { heron: price } });
+    if (item.libraryEntryId === null) expect((await did(world.playerA, sellInShop, { ask: asked.id, seller: buyer, price: { heron: price } })).sold, 'the stone is sold').toBe(true);
+  }
+  // Those coins would pay Wren's nights here: the GM takes them out again.
+  await gm(removeCoin, { from: pocket, coins: { heron: numberMark(155) } });
+  const selling = (await loadShopSale(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key: 'place:cn-stall' }))?.shop;
+  expect([selling?.asks.map((a) => [a.name, a.state]), selling?.rows.find((r) => r.name === 'Dull coil')?.prices], 'the coil is offered by its look').toEqual([[['Dull coil', 'offer']], null]);
   // The open money changer answers that player, so the sweep asks beside a full answer; the kept one does not (#2266).
   const changer = async (key: string) => (await loadMoneyChanger(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key }))?.changer?.name ?? null;
   expect([await changer('service:cn-scales'), await changer(KEPT_CHANGER)], 'the money changers').toEqual(['The scales', null]);

@@ -4,6 +4,7 @@
 // sent: a place with nothing open to the reader has no id here, and nothing says that more exists. The open words of both
 // parts are among the Scene's own (`PlayersScene.bookRows`), by the same place's id.
 import { readShopAsks, type ShopAsk } from '../requests/townOrders.ts';
+import { saleAsksIn, type SaleAsk } from '../requests/townSell.ts';
 import { readPlayersRules, type PlayersRule } from './placeRules.ts';
 import { readTownNames, type TownName } from './townNames.ts';
 import { readWhereabouts, type Whereabouts } from './townWhere.ts';
@@ -25,6 +26,8 @@ export interface PlayersTown {
   here: Map<string, PlaceInTown>;
   /** What the reader's own characters asked for, were offered or ordered at the shops of the town they are in (#2261), the first asked first. */
   orders: ShopAsk[];
+  /** What they asked the shops of that town to buy, and were offered for it (#2263), the first asked first. */
+  sales: SaleAsk[];
 }
 
 type Row = Record<string, unknown>;
@@ -49,6 +52,7 @@ export function playersTownOf(part: unknown, known: unknown): PlayersTown {
       ]),
     ),
     orders: readShopAsks(rowsOf(part, 'orders')),
+    sales: saleAsksIn(rowsOf(part, 'orders')),
   };
 }
 
