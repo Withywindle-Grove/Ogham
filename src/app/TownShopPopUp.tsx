@@ -57,6 +57,8 @@ export interface TownShopPopUpProps {
   shopKey: string;
   /** The reader's character: who reads the shop, and whose coins pay. */
   character: Buyer & { name: string };
+  /** In the GM's view as a player: that player's id, who reads the shop. */
+  asPlayer?: string;
   onClose: () => void;
 }
 
@@ -66,7 +68,7 @@ interface Read {
   settings: Record<string, unknown> | null;
 }
 
-export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character, onClose }: TownShopPopUpProps) {
+export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character, asPlayer, onClose }: TownShopPopUpProps) {
   const [read, setRead] = useState<Read | 'failed' | null>(null);
   const [again, setAgain] = useState(0);
   const [picked, setPicked] = useState<Record<string, string>>({});
@@ -90,14 +92,14 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
 
   useEffect(() => {
     let live = true;
-    void Promise.all([loadOpenShop(db, { campaignId, who: character.id, key: shopKey }), loadCampaignSetting(db, user.id, campaignId), loadCampaignSettings(db, campaignId)]).then(
+    void Promise.all([loadOpenShop(db, { campaignId, who: character.id, key: shopKey }, asPlayer), loadCampaignSetting(db, user.id, campaignId), loadCampaignSettings(db, campaignId)]).then(
       ([found, setting, settings]) => live && setRead(found ? { shop: found.shop, setting, settings } : 'failed'),
       () => live && setRead('failed'),
     );
     return () => {
       live = false;
     };
-  }, [db, user.id, campaignId, character.id, shopKey, again]);
+  }, [db, user.id, campaignId, character.id, shopKey, asPlayer, again]);
 
   const shop = read && read !== 'failed' ? read.shop : null;
   const setting = read && read !== 'failed' ? read.setting : null;
@@ -106,7 +108,7 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
 
   const town = scene?.town;
   const name = town?.names?.get(townId)?.find((n) => n.key === shopKey);
-  const common = name?.common === true;
+  const common = shopKey.startsWith('service:');
   const rows = useMemo(() => shopRows(shop, setting, coins, common), [shop, setting, coins, common]);
   // The words are of the place where the character stands: a common shop has none, wherever it is opened from.
   const stands = !!name && !common && town?.where?.get(character.id)?.at?.key === shopKey;

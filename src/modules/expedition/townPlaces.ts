@@ -18,7 +18,7 @@ const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town
 
 type Change = { campaignId: string; place: Place; entry: TownPlaceRef };
 
-/** A town as the campaign keeps it now, by its place's id (#2260); null when it couldn't be read. The GM's alone. */
+/** A town as the campaign keeps it now, by its place's id (#2260), with the eye of its map's key (#2250); null when it couldn't be read. The GM's alone. */
 export async function loadTownNow(db: Db, townId: string): Promise<Place | null> {
   const { data, error } = await db.from('places').select(WHOLE_PLACE).eq('id', townId).maybeSingle();
   return error || !data ? null : toPlace(data as Record<string, unknown>, null);

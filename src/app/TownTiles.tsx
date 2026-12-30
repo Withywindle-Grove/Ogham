@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { couldNotRead, loadStatBlockName, type CouldNotRead } from '../modules/expedition/placePlay.ts';
+import { TOWN_LISTS, type TownListKind } from '../modules/expedition/townLists.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { Icon } from '../ui/icons.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
@@ -14,25 +15,25 @@ import { PlaceWatchBox } from './PlaceFacts.tsx';
 import type { useCardLines } from './placeLinesAtHand.ts';
 import type { TownOffers } from './townOffers.ts';
 
-/** Shops and Services: with nothing in them (twn-18), as the GM and as a player read it, and until their lists are built (#2256). */
-const LISTS = {
-  shops: { word: 'Shops', icon: 'barrel', none: 'This town has no shops.', unknown: 'You know of no shops here.', later: 'The list of shops isn’t ready yet.' },
-  services: { word: 'Services', icon: 'sewing-needle', none: 'This town has no services.', unknown: 'You know of no services here.', later: 'The list of services isn’t ready yet.' },
+/** Shops and Services: with nothing in them (twn-18), as the GM and as a player read it. */
+export const TOWN_LIST_WORDS = {
+  shops: { word: 'Shops', icon: 'barrel', none: 'This town has no shops.', unknown: 'You know of no shops here.' },
+  services: { word: 'Services', icon: 'sewing-needle', none: 'This town has no services.', unknown: 'You know of no services here.' },
 } as const;
 
 /**
  * Shops and Services, filled in the accent (twn-6; not counted as the page's one accent button). With nothing in one it
  * looks unavailable and its tap says so. `offers`: null while the packs are read, when neither is said to be empty.
  * `player`: `offers` is what this player was sent; one with nothing says the same words whether the town has none or the
- * GM hides them (L5).
+ * GM hides them (L5). `onOpen`: a tap on one that has something (TownTrade.tsx).
  */
-export function TownListTiles({ offers, player = false, explain }: { offers: TownOffers | null; player?: boolean; explain: (title: string, why: string, button: Element) => void }) {
+export function TownListTiles({ offers, player = false, explain, onOpen }: { offers: TownOffers | null; player?: boolean; onOpen: (which: TownListKind) => void; explain: (title: string, why: string, button: Element) => void }) {
   return (
     <RaisedTiles columns={2} label="In town">
-      {(['shops', 'services'] as const).map((which) => {
-        const { word, icon, none, unknown, later } = LISTS[which];
+      {TOWN_LISTS.map((which) => {
+        const { word, icon, none, unknown } = TOWN_LIST_WORDS[which];
         const has = offers === null || offers[which];
-        return <RaisedTile key={which} look={has ? 'accent' : 'quiet'} unavailable={!has} icon={<Icon name={icon} size={56} />} word={word} onClick={(event) => explain(has ? later : player ? unknown : none, '', event.currentTarget)} />;
+        return <RaisedTile key={which} look={has ? 'accent' : 'quiet'} unavailable={!has} icon={<Icon name={icon} size={56} />} word={word} onClick={(event) => (has ? onOpen(which) : explain(player ? unknown : none, '', event.currentTarget))} />;
       })}
     </RaisedTiles>
   );

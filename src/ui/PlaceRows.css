@@ -89,6 +89,15 @@ button.place-row:active,
   background: none;
 }
 
+/* A row with an icon in the disc's room. */
+.place-row__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--space-6);
+}
+
 .place-row__name {
   flex: 1;
   min-inline-size: 0;

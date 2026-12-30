@@ -7,8 +7,7 @@
 //   The top row: Encounter, by the setting's own checks of a town (TownEncounter.tsx, #2277), and the map's own tile; with no map, Places (twn-16). Weather waits for #2421.
 //   Behind both: the big map with its key, or the list Places; a tap on a place opens its page (#2250; twn-57), where
 //   "Move all here" brings the characters who are elsewhere (twn-65).
-//   The action tiles, on the town's own page: Shops and Services, always (twn-18). A trade's and an inn's come with their
-//   pop-ups (#2257, #2269), and the two lists with #2256: until then a tap says so.
+//   The action tiles (TownTrade.tsx, #2256): Shops and Services (twn-18); at a place that sells something, a tile for it.
 //   The full tiles at the right: people, groups, rules, then the watch (twn-7; r32).
 // Not in a town (twn-2, twn-5, twn-8): Caller, marching order, light, Rules, Next turn, Move on. On an expedition the way
 // on is the caller's ask, or a place outside the town read ahead and Relocate. What a tap opens is drawn as on the Scene.
@@ -50,8 +49,9 @@ import { meetablesAt } from './placeMeet.ts';
 import { NIGHT_WORDS } from './restWords.ts';
 import { useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import { registry } from './services.ts';
-import { townOffers } from './townOffers.ts';
-import { GreyTiles, TownListTiles, useWatchTile } from './TownTiles.tsx';
+import { commonOf } from './townOffers.ts';
+import { GreyTiles, useWatchTile } from './TownTiles.tsx';
+import { GmTownTrade } from './TownTrade.tsx';
 import type { TownPerson } from './TownMap.tsx';
 import { useTownMapTile } from './townMapTile.tsx';
 import { TownEncounterSheet, useTownEncounter } from './TownEncounter.tsx';
@@ -213,6 +213,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     else return actions.move({ kind: 'pack', place: to });
     return false;
   };
+  const common = cardLines ? commonOf(cardLines.read, town, rules, place?.settlement?.size) : [];
   const townMap = useGmTownMap({
     db,
     user,
@@ -224,6 +225,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     shown,
     people: between ? people : people.map((person) => ({ ...person, at: partyAt })),
     moveParty: between ? null : moveParty,
+    common,
     regionalTables,
     explain: blocked.explain,
     onRead: read,
@@ -324,7 +326,6 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     </section>
   );
 
-  const offers = cardLines && (packPlaces || !fromPack) ? townOffers(cardLines.read, packPlaces ?? [], town, rules) : null;
   const onTownsPage = !away && (shown ? samePlace(shown, town) : true);
   const onEncounter = (tile: Element) => (coming ? explainStill(tile) : openEncounter());
   const unread = fromPack && !packPlaces && packTried;
@@ -353,7 +354,8 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
           )}
         </div>
         <div className="town-page__area" data-area="actions">
-          {opening ? <GreyTiles /> : onTownsPage && <TownListTiles offers={offers} explain={blocked.explain} />}
+          {opening && <GreyTiles />}
+          {!opening && !away && <GmTownTrade key={onTownsPage ? '' : bookKey} db={db} user={user} campaign={campaign} read={cardLines?.read ?? null} packPlaces={fromPack ? packPlaces : []} town={town} common={common} at={onTownsPage ? null : shown} placeId={own?.place?.id ?? null} makePlace={makePlace} unread={unread ? retry : null} parts={townMap.trade} explain={blocked.explain} />}
         </div>
         <div className="town-page__area" data-area="card">
           {!phone && <GmNoticeTiles />}

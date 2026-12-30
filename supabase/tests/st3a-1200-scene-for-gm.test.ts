@@ -203,7 +203,7 @@ async function todaysGmReads(person: Person, c: string): Promise<Record<string, 
         )
       : [],
     // The party is in no town here (#2246): the full part is townGmPage.scenario.ts's.
-    town: { where: must(await db.rpc('town_whereabouts', { campaign: c })), here: [], shops: [], orders: [], rooms: [], arrival: null },
+    town: { where: must(await db.rpc('town_whereabouts', { campaign: c })), here: [], shops: [], orders: [], rooms: [], arrival: null, encounters: [] },
   };
 }
 

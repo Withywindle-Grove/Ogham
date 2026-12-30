@@ -8,7 +8,8 @@ import { mapKeyOf } from '../modules/expedition/mapKey.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
 import { readableEntryAtHand, type Place } from '../modules/expedition/placePlay.ts';
 import { ancestorsOf, nameWithoutKey, placeOf, placesInTown, type PackPlace } from '../modules/expedition/placeTree.ts';
-import { changedPlace, packTownPlaces, type TownPlace } from '../modules/expedition/town.ts';
+import { changedPlace, packTownPlaces, type TownPlaceRef } from '../modules/expedition/town.ts';
+import type { CommonOne } from '../modules/expedition/townLists.ts';
 import { withFigures, type TownLine } from '../modules/expedition/townMap.ts';
 import { showTownKey, townEyeOpen } from '../modules/expedition/townNames.ts';
 import { loadShopPlaces, loadTownNow, showTownPlace } from '../modules/expedition/townPlaces.ts';
@@ -19,8 +20,9 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import type { TownMapGiven } from './PlaceMap.tsx';
 import { registry } from './services.ts';
-import { MoveHere, TownMapPopup, TownPlacesSheet, useTownMover, type TownCircles, type TownPerson } from './TownMap.tsx';
-import { useTownPicks } from './townPicks.ts';
+import { alreadyThere, MoveHere, OFFLINE, TownMapPopup, TownPlacesSheet, useTownMover, type TownCircles, type TownPerson } from './TownMap.tsx';
+import { useOnline } from '../ui/creation.tsx';
+import { goersOf, useTownPicks } from './townPicks.ts';
 import { whyNotUndone } from './undoWords.ts';
 
 export interface GmTownMapProps {
@@ -39,6 +41,8 @@ export interface GmTownMapProps {
   people: readonly TownPerson[];
   /** On an expedition the party moves as one: no circle is a tap, and this takes it to the place shown. */
   moveParty: ((to: PackPlace) => Promise<boolean>) | null;
+  /** The setting's common shops and services here, for their eyes in the lists (#2256). */
+  common: readonly CommonOne[];
   regionalTables?: Record<string, unknown> | undefined;
   explain: ReturnType<typeof useBlockedSheet>['explain'];
   /** Opens a place's page. */
@@ -49,7 +53,7 @@ export interface GmTownMapProps {
 export const KEY_EYE_LABEL = 'The names in the key shown to the players';
 const TOWN_ROW_UNREAD = { title: 'Couldn’t read this town.', why: 'Check your connection and try again.' };
 
-export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces, town, shown, people, moveParty, regionalTables, explain, onRead, onChanged }: GmTownMapProps) {
+export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces, town, shown, people, moveParty, common, regionalTables, explain, onRead, onChanged }: GmTownMapProps) {
   const picks = useTownPicks(user.id, campaignId, townId ?? '');
   const circles: TownCircles = { db, campaignId, people, picks, mayPick: () => moveParty === null, isOwn: () => false };
   const mover = useTownMover({ db, user, campaignId, picks, explain, onMoved: onChanged });
@@ -60,7 +64,8 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
 
   // The town's own row holds its eyes. Read while one can be on the screen, again with each line of the log.
   const [mapOpen, setMapOpen] = useState(false);
-  const eyes = listOpen || mapOpen;
+  const [tradeOpen, setTradeOpen] = useState(false);
+  const eyes = listOpen || mapOpen || tradeOpen;
   const [row, setRow] = useState<Place | null>(null);
   useEffect(() => {
     if (!eyes || townId === null) return;
@@ -77,12 +82,21 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
     const entry = await readableEntryAtHand(db, { userId: user.id, campaignId }, packId, entryId);
     return entry && (await runCommand(registry, db, user, placeFromPack, { campaignId, entry, regionalTables }));
   };
-  const undoOpening = async (on: ChangeTarget | null, of: TownPlace) => {
+  /** The town's row, made of its pack entry when the campaign has none yet; null: it could not be, and that was said. */
+  const makeTown = async (button: Element | null): Promise<Place | null> => {
+    const made = town && (await makePlace(town.packId, town.entryId));
+    if (made?.ok) return made.value;
+    if (made) explain(made.message, '', button);
+    else explain(TOWN_ROW_UNREAD.title, TOWN_ROW_UNREAD.why, button);
+    return null;
+  };
+  const undoOpening = async (on: ChangeTarget | null, of: TownPlaceRef) => {
     const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaignId, showTownPlace.name, on, changedPlace(of)) : { kind: 'nothing' });
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
 
+  const online = useOnline();
   const busy = useRef(false);
   /** One eye at a time. A town that is in the pack alone is made first. */
   const turn = async (change: (place: Place) => Promise<CommandResult<Place>>) => {
@@ -90,13 +104,8 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
     busy.current = true;
     const button = tappedButton();
     try {
-      let place = held;
-      if (!place && townId === null) {
-        const made = await makePlace(town.packId, town.entryId);
-        if (made && !made.ok) return explain(made.message, '', button);
-        place = made ? made.value : null;
-      }
-      if (!place) return explain(TOWN_ROW_UNREAD.title, TOWN_ROW_UNREAD.why, button);
+      const place = held ?? (townId === null ? await makeTown(button) : null);
+      if (!place) return;
       const done = await change(place);
       // The answer has the town's list, and not which pack entry the row came from.
       if (done.ok) setRow({ ...done.value, pack: place.pack });
@@ -126,20 +135,22 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
     return at !== null;
   };
 
+  const commonPlaces = common.map((one): TownPlaceRef => ({ key: one.key, name: one.name, group: one.counter === 'shop' ? 'shop' : 'other' }));
   const rowEye = (line: TownLine): ReactNode => {
-    const place = places.find((p) => p.key === line.key);
+    const place = [...places, ...commonPlaces].find((p) => p.key === line.key);
     if (!place || !(held || townId === null)) return null;
     return (
       <EyeToggle
         label={`Show players: ${line.name}`}
-        shown={held ? townEyeOpen(held, place) : false}
+        shown={townEyeOpen(held ?? {}, place)}
         onChange={(next) =>
           void turn(async (at) => {
-            const shops = await loadShopPlaces(db, town!.packId);
-            const entryId = line.key.slice('place:'.length);
-            const entry = { ...place, group: shops?.has(entryId) ? ('shop' as const) : place.group };
+            // A common shop or service of the setting has no place of its own (#2256).
+            const entryId = line.key.startsWith('place:') ? line.key.slice('place:'.length) : null;
+            const shops = entryId === null ? null : await loadShopPlaces(db, town!.packId);
+            const entry = { ...place, group: entryId !== null && shops?.has(entryId) ? ('shop' as const) : place.group };
             // An ask at a shop needs the shop's own row (private.shop_offered_to).
-            if (next && entry.group === 'shop') {
+            if (next && entryId !== null && entry.group === 'shop') {
               const made = await makePlace(town!.packId, entryId);
               if (!made?.ok) return made ?? failed(`Couldn’t read ${line.name} from its pack. Check your connection and try again.`);
             }
@@ -155,13 +166,31 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
   const keyEye = (held || townId === null) && keyLines.length > 0 && <EyeToggle label={KEY_EYE_LABEL} shown={held?.keyShown === true} onChange={(next) => void turn((at) => runCommand(registry, db, user, showTownKey, { campaignId, place: at, shown: next }))} />;
 
   const elsewhere = inTown ? people.filter((person) => person.at !== picked) : [];
-  const bring = async (who: readonly TownPerson[], button: Element) => {
-    if (!shown || !picked) return;
-    if (!moveParty) return void (await mover.move(who, picked, button));
-    if (partyMoving) return;
+  /** To a place of the town: those given, or the party as one. Whether they went. */
+  const send = async (who: readonly TownPerson[], to: PackPlace, button: Element): Promise<boolean> => {
+    if (!moveParty) return mover.move(who, `place:${to.entryId}`, button);
+    if (partyMoving) return false;
+    if (!online) {
+      explain(OFFLINE, '', button);
+      return false;
+    }
     setPartyMoving(true);
-    await moveParty(shown);
+    const went = await moveParty(to);
     setPartyMoving(false);
+    return went;
+  };
+  /** Move on in a list (#2256): those picked, else all; then the place's page opens. */
+  const goTo = async (key: string, button: Element): Promise<boolean> => {
+    const to = placeOfKey(key);
+    const goers = moveParty ? people : goersOf(people, picks.picked);
+    if (!to) return false;
+    if (goers.length === 0) explain('No character is in this town.', '', button);
+    else if (goers.every((person) => person.at === key)) explain(alreadyThere(goers), '', button);
+    else if (await send(goers, to, button)) {
+      onRead(to);
+      return true;
+    }
+    return false;
   };
 
   return {
@@ -193,7 +222,21 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
         onClose={() => setListOpen(false)}
       />
     ),
-    moveHere: <MoveHere elsewhere={elsewhere} circles={circles} moving={mover.moving || partyMoving} onMove={(who, button) => void bring(who, button)} />,
+    moveHere: <MoveHere elsewhere={elsewhere} circles={circles} moving={mover.moving || partyMoving} onMove={(who, button) => shown && picked && void send(who, shown, button)} />,
+    /** For the lists of shops and services (TownTrade.tsx). */
+    trade: {
+      circles,
+      eyeOf: rowEye,
+      moving: mover.moving || partyMoving,
+      goTo,
+      onEyes: setTradeOpen,
+      madeTown: async (button: Element) => {
+        if (townId !== null) return townId;
+        const made = await makeTown(button);
+        if (made) onChanged();
+        return made?.id ?? null;
+      },
+    },
   };
 }
 

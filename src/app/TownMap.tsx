@@ -16,6 +16,7 @@ import { loadTownSpots } from '../modules/expedition/townSpots.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
 import type { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { useOnline } from '../ui/creation.tsx';
 import { StepIcon } from '../ui/icons.tsx';
 import { MapPopup, type MapSource, type MapViewState } from '../ui/MapParts.tsx';
 import { PlaceRow, PlaceRows } from '../ui/PlaceRows.tsx';
@@ -28,8 +29,12 @@ import './TownMap.css';
 type Explain = ReturnType<typeof useBlockedSheet>['explain'];
 
 export const PICK_FIRST = 'Pick a place first.';
+export const OFFLINE = 'You’re offline. Move on when you’re back.';
 export const NOT_KNOWN = 'You don’t know this place yet.';
 export const TOGETHER = { title: 'The party moves together on an expedition.', why: 'Tell your GM where you want to go.' };
+
+/** What a Move on says when all who would go are there. */
+export const alreadyThere = (goers: readonly { name: string }[]) => (goers.length === 1 ? `${goers[0]!.name} is there already.` : 'They are there already.');
 
 /** A character in the town, as its circles show them. */
 export interface TownPerson {
@@ -81,6 +86,19 @@ function TownCircle({ circles, person, onMap = false, style }: { circles: TownCi
   );
 }
 
+/** The circles of those who are at the place of a row; nothing for nobody. */
+export function CirclesAt({ line, circles }: { line: Pick<TownLine, 'key' | 'name'>; circles: TownCircles }) {
+  const here = circles.people.filter((person) => person.at === line.key);
+  if (here.length === 0) return null;
+  return (
+    <span className={`town-circles${here.length > 2 ? ' town-circles--many' : ''}`} role="group" aria-label={`At ${line.name}`}>
+      {here.map((person) => (
+        <TownCircle key={person.id} circles={circles} person={person} />
+      ))}
+    </span>
+  );
+}
+
 /** The places of a town as rows (the map's key, and Places): the number, the name, who is there, and the GM's eye (`eyeOf`). */
 export function TownRows({ lines, picked, circles, eyeOf, onPlace }: { lines: readonly TownLine[]; picked: string | null; circles: TownCircles; eyeOf?: ((line: TownLine) => ReactNode) | undefined; onPlace: (line: TownLine, row: Element | null) => void }) {
   const list = useRef<HTMLDivElement>(null);
@@ -88,7 +106,7 @@ export function TownRows({ lines, picked, circles, eyeOf, onPlace }: { lines: re
     <div ref={list} className="town-rows">
       <PlaceRows>
         {lines.map((line) => {
-          const here = circles.people.filter((person) => person.at === line.key);
+          const anybody = circles.people.some((person) => person.at === line.key);
           const eye = eyeOf?.(line);
           return (
             <PlaceRow
@@ -99,15 +117,9 @@ export function TownRows({ lines, picked, circles, eyeOf, onPlace }: { lines: re
               tick={false}
               onOpen={() => onPlace(line, list.current)}
               end={
-                (here.length > 0 || !!eye) && (
+                (anybody || !!eye) && (
                   <>
-                    {here.length > 0 && (
-                      <span className={`town-circles${here.length > 2 ? ' town-circles--many' : ''}`} role="group" aria-label={`At ${line.name}`}>
-                        {here.map((person) => (
-                          <TownCircle key={person.id} circles={circles} person={person} />
-                        ))}
-                      </span>
-                    )}
+                    <CirclesAt line={line} circles={circles} />
                     {eye}
                   </>
                 )
@@ -200,9 +212,14 @@ export function TownPlacesSheet({ lines, picked, circles, eyeOf, foot, onPlace, 
 /** Moves characters to a place of the town, once at a time; a refusal is a pop-up from the button. Answers whether they went. */
 export function useTownMover({ db, user, campaignId, picks, explain, onMoved }: { db: Db; user: CurrentUser; campaignId: string; picks: TownPicks; explain: Explain; onMoved?: () => void }) {
   const [moving, setMoving] = useState(false);
+  const online = useOnline();
   const busy = useRef(false);
   const move = async (who: readonly TownPerson[], to: string, button: Element | null): Promise<boolean> => {
     if (busy.current) return false;
+    if (!online) {
+      explain(OFFLINE, '', button);
+      return false;
+    }
     busy.current = true;
     setMoving(true);
     const moved = await runCommand(registry, db, user, moveInTown, { campaignId, who: who.map(({ id, ownerUserId }) => ({ id, campaignId, ownerUserId })), to });

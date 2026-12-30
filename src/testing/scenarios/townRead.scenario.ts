@@ -225,6 +225,54 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: "an inn says that it has lodgings only to one who reads its name by its own eye, or whose character the GM put there; a shut one gives no `lodging` at all, and a town without an inn the same answer (L2, L5)",
+    mirrors: { rule: 'private.town_names_in in the migration of #2256 (…_town_2256_inn_named.sql)', test: 'supabase/tests/town-scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const { m } = await atTheHouse(ctx, { services: SERVICES });
+      const rowsFor = async (who: Who) => (await partOf(ctx, who, m))!.names as Row[];
+      const saying = async (who: Who) => (await rowsFor(who)).filter((n) => 'lodging' in n).map((n) => [n.name, n.lodging]);
+      const read = async (who: Who) => JSON.stringify(await partOf(ctx, who, m));
+
+      // Shut: no row of the inn, and the word is in no part of the town. The same with another place open, and with the key.
+      expect(await read('playerA'), `every eye shut (${ctx.side})`).not.toContain('lodging');
+      await eye(ctx, m, SMITHY, true);
+      expect(await read('playerA'), `another place open (${ctx.side})`).not.toContain('lodging');
+      await keyEye(ctx, m, true);
+      expect((await rowsFor('playerA')).map((n) => n.name), `the key names it (${ctx.side})`).toContain(HEALER.name);
+      expect(await read('playerA'), `named by the key alone (${ctx.side})`).not.toContain('lodging');
+      await keyEye(ctx, m, false);
+
+      // Put there by the GM: told to that character's player alone.
+      await go(ctx, 'gm', m, [m.h.wren], HEALER);
+      expect(await saying('playerA'), `who is there (${ctx.side})`).toEqual([[HEALER.name, true]]);
+      expect(await read('playerB'), `the other player (${ctx.side})`).not.toContain('lodging');
+
+      // Its own eye: told to both, and no other row has the key. Shut again, it is gone.
+      await eye(ctx, m, HEALER, true);
+      for (const who of ['playerA', 'playerB'] as const) expect(await saying(who), `its eye open, ${who} (${ctx.side})`).toEqual([[HEALER.name, true]]);
+      await eye(ctx, m, HEALER, false);
+      expect(await read('playerB'), `its eye shut again (${ctx.side})`).not.toContain('lodging');
+      expect(await ctx.read('outsider', async (db) => JSON.stringify((await db.rpc('scene_for_players', { campaign: m.h.campaign.id })).data)), `an outsider (${ctx.side})`).not.toContain('lodging');
+    },
+  },
+  {
+    says: 'a town with a hidden inn and a town with none give a player the same names, byte for byte (L5)',
+    mirrors: { rule: 'private.town_names_in in the migration of #2256 (…_town_2256_inn_named.sql)', test: 'supabase/tests/town-scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const answer = async (locations: Row[]) => {
+        const m = await inTheMarket(ctx, { locations, maps: [], services: SERVICES });
+        await endTrip(ctx, m);
+        await eye(ctx, m, CHAPEL, true);
+        const names = (await partOf(ctx, 'playerA', m))!.names as Row[];
+        return JSON.stringify(names).replaceAll(m.market.id, 'the town');
+      };
+      const chapel = inMarket().filter((l) => l.id === 'lamp-chapel');
+      const none = await answer(chapel);
+      expect(none, `the chapel is there (${ctx.side})`).toContain(CHAPEL.name);
+      expect(await answer([...chapel, ...inMarket().filter((l) => l.id === 'leech-house')]), ctx.side).toBe(none);
+    },
+  },
+  {
     says: "the GM who reads as a player gets that player's town, not less and not more; and a player who names another player gets nothing",
     mirrors: mirrors('public.scene_for_players, private.scene_part_town'),
     async run(ctx) {

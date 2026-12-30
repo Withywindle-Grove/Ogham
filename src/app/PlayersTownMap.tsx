@@ -7,7 +7,7 @@ import { linesFor } from '../modules/expedition/townMap.ts';
 import type { TownName } from '../modules/expedition/townNames.ts';
 import type { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { TownMapGiven } from './PlaceMap.tsx';
-import { NOT_KNOWN, PICK_FIRST, TOGETHER, TownMapPopup, TownMoveOn, TownPlacesSheet, useTownMover, useTownSpots, type TownCircles, type TownPerson } from './TownMap.tsx';
+import { alreadyThere, NOT_KNOWN, PICK_FIRST, TOGETHER, TownMapPopup, TownMoveOn, TownPlacesSheet, useTownMover, useTownSpots, type TownCircles, type TownPerson } from './TownMap.tsx';
 import { goersOf, useTownPicks } from './townPicks.ts';
 
 export interface PlayersTownMapProps {
@@ -45,7 +45,7 @@ export function PlayersTownMap({ db, user, campaignId, group, townId, names, peo
     if (townId === null) return explain(TOGETHER.title, TOGETHER.why, button);
     if (!target) return explain(PICK_FIRST, '', button);
     const goers = goersOf(own, picks.picked);
-    if (goers.every((person) => person.at === target.key)) return explain(goers.length === 1 ? `${goers[0]!.name} is there already.` : 'They are there already.', '', button);
+    if (goers.every((person) => person.at === target.key)) return explain(alreadyThere(goers), '', button);
     void mover.move(goers, target.key, button);
   };
   const foot = <TownMoveOn moving={mover.moving} onTap={moveOn} />;

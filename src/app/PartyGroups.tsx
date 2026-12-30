@@ -24,6 +24,7 @@ import { isComing } from '../modules/expedition/placeTaps.ts';
 import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/play.ts';
 import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
+import { GmLeftItemNotices } from './GmLeftItemNotices.tsx';
 import { GmMentors } from './GmMentors.tsx';
 import { useGmPartyPage } from './gmPartyPage.tsx';
 import { GmPlacePage, NOT_UNDER_WAY } from './GmPlacePage.tsx';
@@ -31,7 +32,11 @@ import { useExpectPanel } from './sceneWaiting.tsx';
 import { TownLine } from './TownScreen.tsx';
 import { GmTownPage } from './GmTownPage.tsx';
 import { GmTownParts } from './GmTownParts.tsx';
+import { denominationsOf } from '../modules/inventory/coinWords.ts';
+import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
 import { readTown } from '../modules/expedition/town.ts';
+import { readStoredPlaces } from '../modules/expedition/townFields.ts';
+import { withoutChanger } from '../modules/expedition/townLists.ts';
 import { loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces.ts';
 import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { MAP_UNREAD_WORDS, PlayersMapCard, usePlayersMaps } from './PlaceMap.tsx';
@@ -393,7 +398,7 @@ export function PartyGroups({
   const groupInTown = trip !== null && trip.expedition !== null && trip.townsHere.size > 0;
   const { scene: sceneAsPlayer, waits: townWaits } = useSceneAsPlayer(db, campaign.id, !gm && !onStore && trip !== null && (trip.expedition === null || groupInTown), readAs);
   const townScene = onStore ? stored : sceneAsPlayer;
-  const groupTownNames = useGroupTownNames(db, campaign.id, !gm && groupInTown, readAs);
+  const { names: groupTownNames, unread: groupNamesUnread } = useGroupTownNames(db, campaign.id, !gm && groupInTown, readAs);
   const dungeons = usePlayersDungeons(db, campaign.id, !gm && !mapsUnread, placesKey);
 
   // On the store the page reads again with each answer of the store (a change of any of its reads ticks), not with the
@@ -705,31 +710,36 @@ export function PartyGroups({
       {groupActions}
     </>
   );
+  const townIdOf = (n: number): string | null => gmScene.value?.town?.here.get(n) ?? null;
   const pageOf = (n: number) => {
     const last = lastPlaces.get(n) ?? null;
     const stands = expedition ? (places.get(n) ?? null) : last;
     // In a town, and at a place in one, on an expedition or between them: the town's own page (#2246).
     if (stands?.place && (isSettlement(stands.place) || gmScene.value?.town?.here.has(n)))
       return (
-        <GmTownPage
-          // One group's page at a time: another group's opens nothing the first had open.
-          key={n}
-          db={db}
-          user={user}
-          campaign={campaign}
-          expeditionId={expedition?.id ?? null}
-          group={n}
-          groupLabel={split ? groupName(n) : null}
-          row={stands}
-          regionalTables={regionalTables}
-          turns={turns}
-          rules={townRules}
-          townId={gmScene.value?.town?.here.get(n) ?? null}
-          people={expedition ? suggestPeople.filter((p) => groupOf(members, p.id) === n).map((p) => ({ ...p, at: null })) : peopleInTown(gmScene.value?.town?.where, gmScene.value?.town?.here.get(n))}
-          party={callerPeople}
-          foot={split ? groupActions : null}
-          onChanged={changed}
-        />
+        <>
+          {/* Items left at this town's services, among the page's notices (#2265). */}
+          {townIdOf(n) && <GmLeftItemNotices db={db} user={user} campaignId={campaign.id} active townId={townIdOf(n)!} coins={denominationsOf(setting?.rulesSets ?? [])} />}
+          <GmTownPage
+            // One group's page at a time: another group's opens nothing the first had open.
+            key={n}
+            db={db}
+            user={user}
+            campaign={campaign}
+            expeditionId={expedition?.id ?? null}
+            group={n}
+            groupLabel={split ? groupName(n) : null}
+            row={stands}
+            regionalTables={regionalTables}
+            turns={turns}
+            rules={readBetweenAdventures(setting?.rulesSets ?? [], choices).coinChanging || readStoredPlaces(setting?.rulesSets ?? [], choices).length > 0 ? townRules : withoutChanger(townRules)}
+            townId={townIdOf(n)}
+            people={expedition ? suggestPeople.filter((p) => groupOf(members, p.id) === n).map((p) => ({ ...p, at: null })) : peopleInTown(gmScene.value?.town?.where, gmScene.value?.town?.here.get(n))}
+            party={callerPeople}
+            foot={split ? groupActions : null}
+            onChanged={changed}
+          />
+        </>
       );
     if (!expedition && !isSettlement(last?.place)) return nowhereOf(n);
     const row = expedition ? (places.get(n) ?? null) : last;
@@ -881,6 +891,7 @@ export function PartyGroups({
           names: (here ? townId && townScene?.town.names?.get(townId) : groupTownNames?.get(n)) || [],
           people: here ? peopleInTown(townScene?.town.where, townId) : [],
         }}
+        trade={{ rules: townRules, character: { id: who, campaignId: campaign.id, ownerUserId: me, name: marchers.find((m) => m.id === who)?.name ?? '' }, unread: here ? null : groupNamesUnread }}
       />
     );
     return withGroup ? suggestionsRound(n, page) : page;

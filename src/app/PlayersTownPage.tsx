@@ -4,7 +4,8 @@
 //   The card (PlayersPlaceCard.tsx): the name, and the words the GM opened, whole. A person's name is plain words.
 //   The top row: the group's shared map. With none, Places where the player knows a place here, else a grey Map (M110).
 //   Behind both, #2250's: pick a place, then Move on (PlayersTownMap.tsx).
-//   The action tiles, on the town's own page: Shops and Services. Their lists come with #2256: until then a tap says so.
+//   The action tiles (TownTrade.tsx, #2256): Shops and Services on the town's own page; at a place that sells something, a
+//   tile for it.
 //   The full tiles: the boxes and the rules open to this player, all of one look.
 // Nothing of the marching order, the caller, light, Rules, Next turn or Move on (twn-2). Weather waits for #2421.
 //
@@ -35,7 +36,8 @@ import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { PlayersTownMap } from './PlayersTownMap.tsx';
 import type { TownPerson } from './TownMap.tsx';
 import type { TownOffers } from './townOffers.ts';
-import { GreyTiles, TownListTiles } from './TownTiles.tsx';
+import { GreyTiles } from './TownTiles.tsx';
+import { PlayersTownTrade, type PlayersTownTradeProps } from './TownTrade.tsx';
 import { useWide } from './useWide.ts';
 import './GmTownPage.css';
 import './PlayersTownPage.css';
@@ -67,19 +69,30 @@ export const townKnownFrom = (names: readonly TownName[], ownPage: boolean): Tow
 /**
  * The names of the towns where the reader's groups stand on an expedition, by group: the Scene's own read has them between
  * expeditions only. Read with every log line; null until the first answer, and a failed read keeps the last good one.
+ * `unread`: the first got no answer; reads again.
  */
-export function useGroupTownNames(db: Db, campaignId: string, on: boolean, asPlayer?: string): ReadonlyMap<number, readonly TownName[]> | null {
+export function useGroupTownNames(db: Db, campaignId: string, on: boolean, asPlayer?: string): { names: ReadonlyMap<number, readonly TownName[]> | null; unread: (() => void) | null } {
   const logVersion = useLogVersion();
   const [names, setNames] = useState<ReadonlyMap<number, readonly TownName[]> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!on) return;
     let live = true;
-    void loadTownNames(db, campaignId, asPlayer).then((read) => live && read && setNames(read));
+    void loadTownNames(db, campaignId, asPlayer).then((read) => {
+      if (!live) return;
+      setFailed(read === null);
+      if (read) setNames(read);
+    });
     return () => {
       live = false;
     };
-  }, [db, campaignId, on, asPlayer, logVersion]);
-  return on ? names : null;
+  }, [db, campaignId, on, asPlayer, logVersion, tries]);
+  const again = () => {
+    setFailed(false);
+    setTries((n) => n + 1);
+  };
+  return { names: on ? names : null, unread: on && failed && !names ? again : null };
 }
 
 /**
@@ -164,6 +177,8 @@ export interface PlayersTownPageProps extends Pick<PlayersPlaceCardProps, 'bookR
   known: TownKnown | null;
   /** For Move on (#2250): who signs its command, whose page this is, the town, its names and the characters there. */
   moves: { user: CurrentUser; reader: string; asPlayer?: string | undefined; townId: string | null; names: readonly TownName[]; people: readonly TownPerson[] };
+  /** For the action tiles (#2256): the setting's towns, the character whose page this is, and a new read of names that got no answer. */
+  trade: Pick<PlayersTownTradeProps, 'rules' | 'character' | 'unread'>;
   /** Under the card: today's parts of a day's travel. */
   foot?: ReactNode;
 }
@@ -175,7 +190,7 @@ export function placeInTown(town: PlayersScene['town'], actor: string, here: Pla
   return { placeId: here.placeId ?? '', name: name && keyedName(town.where?.get(actor)?.at?.mapNumber, name) };
 }
 
-export function PlayersTownPage({ db, userId, campaignId, group, place, map, known, moves, foot, ...card }: PlayersTownPageProps) {
+export function PlayersTownPage({ db, userId, campaignId, group, place, map, known, moves, trade, foot, ...card }: PlayersTownPageProps) {
   const online = useOnline();
   const blocked = useBlockedSheet();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -205,7 +220,7 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
       <Frame
         group={group}
         top={top}
-        actions={!known ? <GreyTiles /> : known.ownPage && <TownListTiles player offers={known.offers} explain={blocked.explain} />}
+        actions={<PlayersTownTrade db={db} campaignId={campaignId} {...moves} {...trade} names={known && moves.names} explain={blocked.explain} />}
         card={
           <>
             <PlayersPlaceCard {...card} here={{ placeId: place.placeId, name: place.name || 'Somewhere new' }} town={{ slot, userId, campaignId, mark: online ? null : <OfflineMark /> }}>
