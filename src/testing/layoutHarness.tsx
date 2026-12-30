@@ -3092,6 +3092,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // the harbour an Area (`area`) and its spots Locations (`location`), with a sixth Location named at length (LA2's messy
   // data), so the trail's Locations panel and reading ahead can be drawn. Without it the harbour stays a Region.
   const p2pKinds = new URLSearchParams(window.location.search).get('kinds') === 'p2p';
+  const checkFlag = new URLSearchParams(window.location.search).get('check');
+  const regionsFlag = checkFlag?.startsWith('regions') ? checkFlag : null;
   const harbour = {
     id: 'drowned-harbour',
     name: harbourName,
@@ -3113,8 +3115,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     // its check is a roll on its table, "On the water" (p2p-19), so a due check is EN1 A's card (sf-4; #126's review, 3).
     // &check=table (#1678; 97-G11): its check has a chance and a table of its own, "Harbour encounters", with a long row and
     // one that leads to "On the water".
+    // &check=regions|regions-lost|regions-long (#2434): no check here; the wreck lies in two regions (below).
     // &check=quiet (G-27; page 48): the harbour says "none", so the spot inside it has no encounters ("None here").
-    ...(new URLSearchParams(window.location.search).get('check') === 'none'
+    ...(new URLSearchParams(window.location.search).get('check') === 'none' || regionsFlag
       ? {}
       : new URLSearchParams(window.location.search).get('check') === 'quiet'
         ? { encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } }
@@ -3541,9 +3544,28 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
           },
         ]
       : []),
+    // &check=regions (#2434): the wreck's two regions, each with its table; `regions-lost` without the second; `regions-long`
+    // with long names.
+    ...(regionsFlag
+      ? [
+          { id: 'marsh-beasts', name: regionsFlag === 'regions-long' ? 'Beasts of the Drowned Marches below the Old Lantern' : 'Marsh beasts', die: 'd6', rows: [{ min: 1, max: 3, result: 'Two tide crabs, hungry' }, { min: 4, max: 6, result: 'A flock of shrieking gulls' }] },
+          ...(regionsFlag === 'regions-lost' ? [] : [{ id: 'hill-beasts', name: regionsFlag === 'regions-long' ? 'Beasts of the Hill Country above Saltwick Quay' : 'Hill beasts', die: 'd8', rows: [{ min: 1, max: 5, result: 'A lean grey dog and her pups' }, { min: 6, max: 8, result: 'A shepherd, lost' }] }]),
+        ]
+      : []),
     { id: 'on-the-water', name: 'On the water', die: 'd8', description: 'The harbour’s encounters.', rows: [{ min: 1, max: 8, result: 'Bog lurkers' }] },
   ])
     world.tables.library_entries.push({ id: `entry-reed-${t.id}`, pack_id: 'pack-reed', kind: 'table', pack_entry_id: t.id, name: t.name, data: t });
+  if (regionsFlag) {
+    Object.assign(spots[1]!, { encounterCheck: { tableRef: 'pack-reed:marsh-beasts', alsoTableRefs: ['pack-reed:hill-beasts'] } });
+    world.tables.library_entries.push({
+      id: 'entry-reed-regions', pack_id: 'pack-reed', kind: 'rulesSet', pack_entry_id: 'reed-regions', name: 'Reed regions',
+      data: {
+        id: 'reed-regions', name: 'Reed regions',
+        wildEncounters: { regionalTables: { marsh: 'marsh-beasts', hills: 'hill-beasts' } },
+        exploration: { modes: [{ id: 'dungeon', name: 'Dungeon', step: { value: 1, unit: 'turn' }, procedure: [{ id: 'wander', name: 'Wandering beasts', icon: 'monster', kind: 'check', checkId: 'wander' }], checks: [{ id: 'wander', name: 'Wandering beasts', every: { value: 1, unit: 'turn' }, chance: { die: 'd6', on: [1] }, onHit: { regionTables: true } }] }] },
+      },
+    });
+  }
   // &check=table (#1678; 97-G14 to 97-G18): the setting's words for each step of an encounter too, its reaction table and
   // the modifier its rows take, with Charm scores for the caller (Wren) and Ash.
   if (new URLSearchParams(window.location.search).get('check') === 'table') {
@@ -3854,7 +3876,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       if (atJetty?.place) await sendHeld(atJetty.place.id, wren, 'reed-wardens-lantern');
       if (atJetty?.place && carries === 'before-messy') await sendHeld(atJetty.place.id, wren, 'reed-oil-flask', 999);
     }
-    await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: wreck.id, name: wreck.name, data: wreck } });
+    await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: wreck.id, name: wreck.name, data: wreck }, ...(regionsFlag ? { regionalTables: { marsh: 'marsh-beasts', hills: 'hill-beasts' } } : {}) });
     const b15 = new URLSearchParams(window.location.search).get('b15');
     const row = (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1);
     // HM1: the description shown, every other piece hidden.

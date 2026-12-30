@@ -115,7 +115,7 @@ function WithStep({ children }: { children: ReactNode }) {
     </GmScenePageProvider>
   );
 }
-const STEP_NOW: GmSceneNow = { weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { tables: [], missing: [], column: null, ground: null, check: null }, nights: [] };
+const STEP_NOW: GmSceneNow = { weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { tables: [], missing: [], tie: false, missingRegion: [], column: null, ground: null, check: null }, nights: [] };
 
 const card = () => document.querySelector<HTMLElement>('.place-page__card')!;
 /** The card and what stands under it: the page's card area. */

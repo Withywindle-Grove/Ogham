@@ -2,7 +2,7 @@
 // a caster class's `spellcasting.duplicates` and `listId` as a list (a5-3, a5-6), a spell's `reversed` and `conjures`
 // (a5-5, a5-7), a stat block variant's `casterLevel` and `turnAs` (a5-5, mp-13), a drain's `levelLoss.xp` (a5-4),
 // a turning ability's `turning` block (mp-11 … mp-13), items' `availability` (a6-2), `meta.contentNote` (cn-1),
-// a place's `encounterCheck.tableRef` (G-154) and `settlement` (G-157). A list-keyed `reversible` (a5-1) is
+// a place's `encounterCheck.tableRef` (G-154), its `alsoTableRefs` (#2434) and `settlement` (G-157). A list-keyed `reversible` (a5-1) is
 // pack-reversible.mjs's, in the held pull request #486; `uses.per` of turn, year and ever is USES_PER in
 // pack-format.mjs; the score value columns and `forClasses` across the stack were already checked.
 // Notes only: they say what the app won't read as written. Nothing here reads a rule's content.
@@ -182,7 +182,34 @@ function availabilityNotes(file, sizes) {
   return notes;
 }
 
-/** A place's `settlement: { size, population? }` (G-157) and `encounterCheck.tableRef` (G-154). */
+const TABLE_REF = /^([^:\s]+):(\S+)$/;
+const splitRef = (ref) => (isText(ref) ? TABLE_REF.exec(ref.trim()) : null);
+
+/** A check's `tableRef` as written: "<pack>:<table>", its pack this one or a required one. */
+function refNotes(at, ref, file, requires) {
+  const m = splitRef(ref);
+  if (!m) return [`${at} should be "<meta.id>:<table id>".`];
+  return !requires.includes(m[1]) && m[1] !== file.meta?.id ? [`${at} names pack "${m[1]}", which isn't in meta.requires.`] : [];
+}
+
+/** The second tables of a place that lies in two regions, `encounterCheck.alsoTableRefs` (#2434). */
+function alsoTableNotes(where, check, file, requires) {
+  const also = check.alsoTableRefs;
+  if (also === undefined) return [];
+  const at = `${where}: encounterCheck.alsoTableRefs`;
+  const notes = isText(check.tableRef) ? [] : [`${at}: the check has no tableRef; the first region's table goes there.`];
+  if (!Array.isArray(also) || also.length === 0) return [...notes, `${at} should be a list of "<meta.id>:<table id>", each written as tableRef is (leave it out for one region).`];
+  const seen = new Set(isText(check.tableRef) ? [check.tableRef.trim()] : []);
+  for (const [i, ref] of also.entries()) {
+    const line = refNotes(`${at}[${i}]`, ref, file, requires);
+    if (line.length === 0 && seen.has(ref.trim())) line.push(`${at}[${i}] repeats "${ref.trim()}", which the check names already.`);
+    if (isText(ref)) seen.add(ref.trim());
+    notes.push(...line);
+  }
+  return notes;
+}
+
+/** A place's `settlement: { size, population? }` (G-157), and `encounterCheck.tableRef` (G-154) with its `alsoTableRefs`. */
 function placeNotes(file, sizes) {
   const notes = [];
   const requires = requiredIds(file);
@@ -197,13 +224,12 @@ function placeNotes(file, sizes) {
       }
     }
     const check = place.encounterCheck;
-    if (!isObject(check) || check.tableRef === undefined) continue;
+    if (!isObject(check)) continue;
+    notes.push(...alsoTableNotes(where, check, file, requires));
+    if (check.tableRef === undefined) continue;
     const at = `${where}: encounterCheck.tableRef`;
     if (check.tableId !== undefined) notes.push(`${at}: the check has tableId as well; use one or the other, never both.`);
-    const ref = check.tableRef;
-    const m = isText(ref) ? /^([^:\s]+):(\S+)$/.exec(ref.trim()) : null;
-    if (!m) notes.push(`${at} should be "<meta.id>:<table id>".`);
-    else if (!requires.includes(m[1]) && m[1] !== file.meta?.id) notes.push(`${at} names pack "${m[1]}", which isn't in meta.requires.`);
+    notes.push(...refNotes(at, check.tableRef, file, requires));
   }
   return notes;
 }
@@ -229,7 +255,7 @@ export function todayShapeNotes(file, usesPer, sizes = null) {
 
 /**
  * What only the stack shows (packs = [{ name, file, id }]): sizes a place or an item names against every pack's
- * settlement sizes, a conjured creature's stat block, and a `tableRef`'s table in the pack it names.
+ * settlement sizes, a conjured creature's stat block, and the table of a `tableRef` or an `alsoTableRefs` line in the pack it names.
  * Only notes checking each file alone didn't give.
  */
 export function todayShapeLibraryNotes(packs, usesPer) {
@@ -245,12 +271,16 @@ export function todayShapeLibraryNotes(packs, usesPer) {
       }
     }
     for (const place of entriesOf(p.file, 'locations')) {
-      const ref = place.encounterCheck?.tableRef;
-      const m = isText(ref) ? /^([^:\s]+):(\S+)$/.exec(ref.trim()) : null;
-      if (!m) continue;
-      const target = packs.find((q) => q.id === m[1]);
-      if (!target) notes.push(`${p.name}: locations: "${label(place)}": encounterCheck.tableRef names pack "${m[1]}", which isn't among the files checked together.`);
-      else if (!entriesOf(target.file, 'tables').some((t) => t.id === m[2])) notes.push(`${p.name}: locations: "${label(place)}": encounterCheck.tableRef names table "${m[2]}", which pack "${m[1]}" doesn't have.`);
+      const check = place.encounterCheck;
+      const also = Array.isArray(check?.alsoTableRefs) ? check.alsoTableRefs.map((ref, i) => [`alsoTableRefs[${i}]`, ref]) : [];
+      for (const [field, ref] of [['tableRef', check?.tableRef], ...also]) {
+        const m = splitRef(ref);
+        if (!m) continue;
+        const at = `${p.name}: locations: "${label(place)}": encounterCheck.${field}`;
+        const target = packs.find((q) => q.id === m[1]);
+        if (!target) notes.push(`${at} names pack "${m[1]}", which isn't among the files checked together.`);
+        else if (!entriesOf(target.file, 'tables').some((t) => t.id === m[2])) notes.push(`${at} names table "${m[2]}", which pack "${m[1]}" doesn't have.`);
+      }
     }
   }
   return notes;

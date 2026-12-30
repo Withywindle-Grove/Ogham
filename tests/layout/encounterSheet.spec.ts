@@ -12,6 +12,8 @@
 //   6. A table of 20 rows (`&check=resolved`, #2368): its title and its own line over the rows, the rows' numbers bold, the
 //      creature the book prints in bold in bold; the two resolved rows, and no other, grey, with their words
 //      struck through and their numbers not (Francis, 2026-12-29); the same in the pop-up "Change" opens.
+//   7. A place in two regions (`&check=regions`, `regions-long`, `regions-lost`; #2434): both tables to pick from, none
+//      picked; a second table that no pack has is named.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -28,14 +30,26 @@ const SIZES = [
 /** The wide pop-up's width, the app's own (`--popup-width-max`; #2358). */
 const WIDE = 720;
 
-async function openSheet(page: Page, check = 'table') {
+async function openTile(page: Page, check: string) {
   await page.goto(`/layout.html?as=gm&placePage=wreck&details=1&session=running&check=${check}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
   await page.getByRole('button', { name: 'Encounter', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Encounter' });
+  return page.getByRole('dialog', { name: 'Encounter' });
+}
+
+async function openSheet(page: Page, check = 'table') {
+  const sheet = await openTile(page, check);
   await expect(sheet.getByRole('radio', { name: /Two tide crabs/ })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  return sheet;
+}
+
+/** The wreck lies in two regions (#2434); the place's pack is read after the page, so the second table may come late. */
+async function openRegions(page: Page, check: 'regions' | 'regions-long' | 'regions-lost') {
+  const sheet = await openTile(page, check);
+  await expect(check === 'regions-lost' ? sheet.getByText(/Not in your setting rules/) : sheet.getByRole('group', { name: 'Which table' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return sheet;
 }
@@ -158,6 +172,34 @@ for (const { width, height } of SIZES) {
         expect([...new Set(faces)]).toEqual(['Bitter']);
         await page.evaluate(() => document.fonts.ready);
         await page.screenshot({ path: `test-results/layout-screens/2368-change-${width}-${scheme}.png` });
+        await clean(page);
+      });
+
+      // Purposes 5 and 7 (#2434): both tables whole in the row of choices, none looking picked, and no row of a table until
+      // one is picked; with long names too. A test for each: a device keeps the first pack it read.
+      for (const [check, name] of [['regions', 'Hill beasts'], ['regions-long', 'Beasts of the Hill Country above Saltwick Quay']] as const) {
+        test(`a place in two regions: ${check}`, async ({ page }) => {
+          const sheet = await openRegions(page, check);
+          const choices = sheet.getByRole('group', { name: 'Which table' }).getByRole('button');
+          await expect(choices).toHaveCount(2);
+          await expect(choices.nth(1)).toHaveText(name);
+          expect(await choices.evaluateAll((all) => all.map((b) => [b.getAttribute('aria-pressed'), b.scrollWidth <= b.clientWidth + 1]))).toEqual([['false', true], ['false', true]]);
+          await expect(sheet.getByRole('radio')).toHaveCount(0);
+          await page.screenshot({ path: `test-results/layout-screens/2434-${check}-${width}-${scheme}.png` });
+          await clean(page);
+          await choices.nth(1).click();
+          await expect(sheet.getByRole('radio', { name: /A lean grey dog/ })).toBeVisible();
+          await page.screenshot({ path: `test-results/layout-screens/2434-${check}-picked-${width}-${scheme}.png` });
+          await clean(page);
+        });
+      }
+
+      // Purpose 7 (#2434): a second table that no pack has is named, and the first region's table is open under the line.
+      test('a place in two regions, the second table in no pack', async ({ page }) => {
+        const sheet = await openRegions(page, 'regions-lost');
+        await expect(sheet.getByText('Not in your setting rules: hill-beasts. Read it from your book.')).toBeVisible();
+        await expect(sheet.getByRole('radio', { name: /Two tide crabs/ })).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/2434-regions-lost-${width}-${scheme}.png` });
         await clean(page);
       });
 

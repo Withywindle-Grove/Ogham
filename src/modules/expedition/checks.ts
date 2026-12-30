@@ -18,6 +18,8 @@ export interface CheckContext {
   routeType?: string | null;
   /** The region's name (until G-05 rules region ids), for onHit.regionTables. */
   region?: string | null;
+  /** The tables the place names beside its region's, for a place that lies in two regions (`alsoTablesOf`; #2434). */
+  alsoRegionTables?: readonly string[];
   /** Today's weather tags (GM-side). */
   weatherTags?: readonly string[];
   /** Track values by track id. */
@@ -86,8 +88,8 @@ export interface HitPlan {
   note: string | null;
   /**
    * The tables a hit may roll, for the GM's Which table? list (ruled 2026-10-30, D12; M5 gate B2): in D12's order
-   * (the place's default, the terrain's for a wanderChance check, the region's, a special season's swap, the
-   * check's own), each once; the first is the likely one. A lost check (or one that isn't an encounter check)
+   * (the place's default, the terrain's for a wanderChance check, the region's (each of them, at a place that lies in
+   * two regions; #2434), a special season's swap, the check's own), each once; the first is the likely one. A lost check (or one that isn't an encounter check)
    * offers only its own.
    */
   candidates: TableCandidate[];
@@ -205,6 +207,7 @@ function hitPlan(check: Check, icon: Icon, encounter: boolean, rules: Exploratio
     offer(ctx.placeTableId, 'place');
     if (terrainChanceOf(check, icon)?.field === 'wanderChance') offer(terrain?.encounterTableId, 'terrain');
     offer(regionTable, 'region');
+    if (regionTable) for (const id of ctx.alsoRegionTables ?? []) offer(id, 'region');
     offer(swapSeason?.encounterSwap?.tableId, 'season', swapSeason?.id ?? null);
   }
   for (const id of hit.tableChoices.length ? hit.tableChoices : hit.tableId ? [hit.tableId] : []) offer(id, 'check');

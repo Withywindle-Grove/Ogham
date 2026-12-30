@@ -557,6 +557,11 @@ function PlaceTableHead({ die, name }: { die: string; name: string }) {
   );
 }
 
+/** The tables offered that no pack of the campaign has, named apart from the list; nothing where it has them all. */
+export function MissingTables({ ids }: { ids: readonly string[] }) {
+  return ids.length > 0 && <p className="table-rows__lead">{`Not in your setting rules: ${ids.join(', ')}. Read ${ids.length === 1 ? 'it' : 'them'} from your book.`}</p>;
+}
+
 /**
  * The two full screens a hit (or Explore's row) opens. `onTap` records the row (the caller logs it, shows the toast
  * with Undo, and calls `unlight` if it's undone); a row leading to another table then opens it.
@@ -666,7 +671,7 @@ export function EncounterTables({
             {`All ${tables.size} tables ›`}
           </button>
         )}
-        {missing.length > 0 && <p className="table-rows__lead">{`Not in your setting rules: ${missing.join(', ')}. Read ${missing.length === 1 ? 'it' : 'them'} from your book.`}</p>}
+        <MissingTables ids={missing} />
       </div>
     </Dialog>
   );

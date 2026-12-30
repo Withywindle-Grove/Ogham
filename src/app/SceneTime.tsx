@@ -174,7 +174,7 @@ import { placeByLink } from '../modules/expedition/placeTaps.ts';
 import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, regionAllows, type ChainEntry, type PlaceCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
-import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
+import { alsoTablesOf, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadMoveOn, moveTime, stepUnitHere } from '../modules/expedition/moveOnWays.ts';
 import { loadRecharging } from '../modules/expedition/recharging.ts';
 import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
@@ -1199,12 +1199,14 @@ export function SceneTime({
           // Today's weather tags feed the checks' weather modifiers (07 checks' weatherTag).
           // Who is in play feeds the checks' modifiers keyed to the party (ex-2, ga-3).
           // The party's terrain feeds the checks' terrain odds, their terrain modifiers and the terrain's table (#619);
-          // ⚑ 7 (#532): the region of the party's place, so its own encounter tables come first after a hit.
+          // ⚑ 7 (#532): the region of the party's place, so its own encounter tables come first after a hit;
+          // a place in two regions names the others' in the pack (#2434), read from it at each check.
           situation: {
             choices,
             season,
             placeTableId: null,
             region: regionNow ?? undefined,
+            alsoRegionTables: alsoTablesOf((gmOnStore ? gmChainNow : placeCheckRead?.chain)?.[0]?.data),
             terrainId: firstTravelRow?.terrainId ?? null,
             weatherTags: todayTags,
             switches: switches ?? SWITCHES_OFF,
@@ -2742,11 +2744,14 @@ export function SceneTime({
     const candidates = due?.candidates ?? [...modeHits.flatMap((h) => h.candidates), ...sceneCandidates];
     const list = whichTables({ pins: [], candidates, known: knownTable, seasonName });
     const first = due ?? modeHits[0];
+    const regional = [...new Set(candidates.flatMap((c) => (c.why === 'region' ? [c.tableId] : [])))];
     // A place's own tables stand alone: the mode's, kept in the list with no tag (d5-13), are not this place's.
     const rows = list.rows.some((row) => row.why !== null) ? list.rows.filter((row) => row.why !== null) : list.rows;
     return {
       tables: rows.map((row) => row.tableId),
       missing: list.missing,
+      tie: list.tie,
+      missingRegion: regional.length > 1 ? regional.filter((id) => list.missing.includes(id)) : [],
       column: first ? (first.column ?? first.columns[0] ?? null) : sceneColumn,
       ground: groundNow,
       check: base && !noneHere ? checkWords(base, line?.check ?? prompts[0] ?? null) : null,

@@ -2,7 +2,8 @@
 // 97-H6, approved 2026-12-21; no header, #1745). Its first row is the switch, on the ✕'s line; it opens on Table each time.
 //   * Table: the chance and when it is rolled, by the narrowest rule, over the table in force. A row's tap answers the
 //     check through the strip (`rollEncounter`), and the encounter stands over the place; a row that leads to another
-//     table opens it here, with Back. Several tables are picked first.
+//     table opens it here, with Back. Several tables are picked from first; at a place in two regions none is picked for
+//     the GM (#2434).
 //   * Location: who is at the party's place, picked one or more, then Start encounter, which opens the run.
 //   * Ad-hoc: "Under construction".
 // The app rolls nothing. A table and a place's people are the GM's: this sheet is never a player's (hard rule 5).
@@ -13,7 +14,7 @@ import { Icon } from '../ui/icons.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { ButtonRow } from '../ui/parts.tsx';
 import { CreatureWords } from './CreatureBox.tsx';
-import { TableRows, useResolvedRows, type TableTap } from './EncounterTables.tsx';
+import { MissingTables, TableRows, useResolvedRows, type TableTap } from './EncounterTables.tsx';
 import { RollLine } from './EncounterRollLine.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
@@ -70,11 +71,11 @@ function FromTable({ group, onClose }: { group: number; onClose: () => void }) {
   const offer = now && mover()?.encounterTables();
   if (!now || !offer) return <p className="encounter-sheet__none">Still reading the encounter tables.</p>;
   const { tables, describe } = offer;
-  const first = now.tables.find((id) => id === picked) ?? now.tables[0];
+  const first = now.tables.find((id) => id === picked) ?? (now.tie ? undefined : now.tables[0]);
   const opened: Opened[] = first === undefined ? [] : [{ id: first, choices: [] }, ...path];
   const last = opened[opened.length - 1];
   const table = last && tables.get(last.id);
-  if (!table) return <p className="encounter-sheet__none">{now.missing.length > 0 ? `The encounter table (${now.missing.join(', ')}) isn't in your setting rules.` : 'No encounter table here.'}</p>;
+  if (!table && !now.tie) return <p className="encounter-sheet__none">{now.missing.length > 0 ? `The encounter table (${now.missing.join(', ')}) isn't in your setting rules.` : 'No encounter table here.'}</p>;
   const nameOf = (id: string) => tables.get(id)?.name ?? id;
   const known = tableLookup(tables.keys());
   const ids = opened.map((o) => o.id);
@@ -95,26 +96,29 @@ function FromTable({ group, onClose }: { group: number; onClose: () => void }) {
       ) : (
         <>
           {now.check && <RollLine die={now.check.die ?? undefined}>{now.check.words}</RollLine>}
-          {now.tables.length > 1 && <ButtonRow label="Which table" options={now.tables.map((id) => ({ value: id, label: nameOf(id) }))} value={first!} onChange={setPicked} />}
+          {now.tables.length > 1 && <ButtonRow label="Which table" options={now.tables.map((id) => ({ value: id, label: nameOf(id) }))} value={first ?? null} onChange={setPicked} />}
+          <MissingTables ids={now.missingRegion} />
         </>
       )}
-      <TableRows
-        key={ids.join('/')}
-        book
-        sheet
-        table={table}
-        trail={ids.map(nameOf)}
-        column={now.column}
-        lit={null}
-        describe={describe}
-        resolved={resolved}
-        leadsTo={(row, column) => {
-          const id = rowLeadsTo(table, row, column, known, now.ground);
-          return id ? nameOf(id) : null;
-        }}
-        switchTable={last.choices.length > 1 ? { choices: last.choices.map((id) => ({ id, name: nameOf(id) })), onPick: (id) => setPath([...path.slice(0, -1), { id, choices: last.choices }]) } : undefined}
-        onTap={(tap, column) => tapRow(table, tap, column)}
-      />
+      {table && (
+        <TableRows
+          key={ids.join('/')}
+          book
+          sheet
+          table={table}
+          trail={ids.map(nameOf)}
+          column={now.column}
+          lit={null}
+          describe={describe}
+          resolved={resolved}
+          leadsTo={(row, column) => {
+            const id = rowLeadsTo(table, row, column, known, now.ground);
+            return id ? nameOf(id) : null;
+          }}
+          switchTable={last.choices.length > 1 ? { choices: last.choices.map((id) => ({ id, name: nameOf(id) })), onPick: (id) => setPath([...path.slice(0, -1), { id, choices: last.choices }]) } : undefined}
+          onTap={(tap, column) => tapRow(table, tap, column)}
+        />
+      )}
     </>
   );
 }
