@@ -130,6 +130,7 @@ const weatherEntry = (w: { campaignId: string; expeditionId: string; tableId: st
 });
 import { chooseGroup, joinUp } from '../modules/expedition/groupPlay.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
+import { addArrivalPicture, arrivalNotNow, type ArrivalRef } from '../modules/expedition/townArrival.ts';
 import {
   applyMarchingPreset,
   deleteMarchingPreset,
@@ -294,6 +295,8 @@ export interface CaseWorld {
   freshCharacterSwitch(): Promise<CharacterSwitch>;
   /** A fresh campaign between expeditions in a town (#2245), Player A's Wren and Player B's Ash in it; players can name its place "yard". */
   freshInTown(): Promise<{ campaignId: string; wren: CharacterRef; ash: CharacterRef }>;
+  /** The party of a fresh campaign just arrived in a town with art (#2252), and a copy of the art made for players. */
+  freshArrival(): Promise<ArrivalRef & { copyId: string }>;
   /** A town like it with a general shop (#2259), and its feather, which costs nothing, for Wren or for Ash to buy. */
   freshShopPurchase(buyer: 'wren' | 'ash'): Promise<Purchase>;
   /** A town like it with a money changer (#2266), and ten bits of Wren's or Ash's to change into a heron. */
@@ -1580,6 +1583,13 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't move another player's character with their own", 'playerA', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['wren', 'ash']), false),
   rule("an outsider can't move a character in a town", 'outsider', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['wren']), false),
   rule("the GM can move everyone's characters in a town", 'gm', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['wren', 'ash']), true),
+  // The arrival in a town (#2252, TWN6): the GM alone answers it for the table, and shows players the town's art.
+  rule('the GM can say Not now to an arrival', 'gm', arrivalNotNow, (w) => w.freshArrival(), true),
+  rule("a player can't say Not now to an arrival", 'playerA', arrivalNotNow, (w) => w.freshArrival(), false),
+  rule("an outsider can't say Not now to an arrival", 'outsider', arrivalNotNow, (w) => w.freshArrival(), false),
+  rule('the GM can give an arrival its picture', 'gm', addArrivalPicture, (w) => w.freshArrival(), true),
+  rule("a player can't give an arrival its picture", 'playerA', addArrivalPicture, (w) => w.freshArrival(), false),
+  rule("an outsider can't give an arrival its picture", 'outsider', addArrivalPicture, (w) => w.freshArrival(), false),
   rule("an outsider can't join up the groups", 'outsider', joinUp, async (w) => ({ campaignId: w.campaignId, together: true, from: await w.party('split'), into: 1 }), false),
   rule('a player can join up the groups while they are together', 'playerB', joinUp, async (w) => ({ campaignId: w.campaignId, together: true, from: await w.party('split'), into: 1 }), true),
   rule('the GM can join up the groups', 'gm', joinUp, async (w) => ({ campaignId: w.campaignId, together: false, from: await w.party('split'), into: 1 }), true),

@@ -25,6 +25,7 @@ import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
 import { timerRpcs } from './fakeDb/timers.ts';
 import { moneyChangers } from './fakeDb/moneyChanger.ts';
 import { townShops } from './fakeDb/townShops.ts';
+import { townArrival } from './fakeDb/townArrival.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { playerRemoval } from './fakeDb/removePlayer.ts';
@@ -210,6 +211,7 @@ export interface FakeWorld {
     | 'calls_seen'
     | 'shop_stock'
     | 'town_shop_marks'
+    | 'town_arrivals'
     | 'town_rooms'
     | 'town_nights'
     | 'lifestyle_picks'
@@ -474,6 +476,8 @@ export function createFakeDb(): FakeWorld {
     shop_stock: [],
     // What the GM set in a town's shops (#2257): written only by its functions (./fakeDb/townShops.ts).
     town_shop_marks: [],
+    // The arrivals in a town (#2252): no device reads one; written by ./fakeDb/townArrival.ts alone.
+    town_arrivals: [],
     // The rooms that characters took (#2269): written by take_town_room alone, and by Undo.
     town_rooms: [],
     town_nights: [],
@@ -798,6 +802,8 @@ export function createFakeDb(): FakeWorld {
             table === 'shop_stock' ||
             // Like the database (#2257): what the GM set in a town's shop is the GM's alone.
             table === 'town_shop_marks' ||
+            // Like the database (#2252): the GM's answer to an arrival, and the art tied to it.
+            table === 'town_arrivals' ||
             // Like the database (M5b step g3): pins and rows read by hand are the GM's alone.
             table === 'table_pins' ||
             table === 'table_reads' ||
@@ -2415,6 +2421,26 @@ export function createFakeDb(): FakeWorld {
       });
     });
   };
+  // The arrival in a town (#2252).
+  const arrivals = townArrival<Tag>(tables, {
+    newId: () => newId('town-arrival'),
+    isGm: isGmOf,
+    townOfGroup: names.townOfGroup,
+    entryNow: fakeLocationNow,
+    chain: fakeChain,
+    whole: (entry) => wholeEntry(entry),
+    kept: (entry) => (tables.library_entry_secrets.find((s) => s.id === entry.id)?.data ?? {}) as Row,
+    isRegion: (pack, type) => typeof type === 'string' && placeTypeOf(type.trim(), Number(tables.packs.find((k) => k.id === pack)?.format_version ?? 1)) === 'region',
+    nameOf: (town) => townPlaceRead(town, `place:${String(town.pack_entry_id)}`, String(town.name))?.name ?? null,
+    knownName: fakeKnownEntryName,
+    plainText,
+    groupOf: groupNumberOf,
+    staysBehind: (actor) => staysBehind(tables, actor),
+    artIn: pictureIn,
+    savedAs: (path) => stampOf(`pack-files/${path}`),
+    copyReady: (campaign, players) => copyReady(tables, campaign, players, (path) => files.has(path)),
+    logLine: (row, answered, tag) => log('town_arrivals', null, { id: row.id, campaign_id: row.campaign_id, answered }, tag),
+  });
   // Who is where in a town (#2245), Move on there, and what a player reads of it (#2247).
   const inTowns = townWhere<Tag>(tables, {
     me,
@@ -2430,6 +2456,7 @@ export function createFakeDb(): FakeWorld {
     chain: (pack, entryId) => fakeChain(pack, entryId, true),
     visitShown,
     plainText,
+    arrivalsTo: arrivals.playersPart,
     madeBefore: (tag) => new Set(tag?.requestId ? tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === 'character_settlements' && e.before === null && e.actor_user_id === me()).map((e) => e.target_id) : []),
     logMade: (row, tag) => log('character_settlements', null, structuredClone(row), tag),
     change: (row, patch, tag) => changeRow('character_settlements', row, patch, tag),
@@ -4126,6 +4153,7 @@ export function createFakeDb(): FakeWorld {
     }),
     // Who is where in a town (#2245), and Move on there.
     ...inTowns.rpcs,
+    ...arrivals.rpcs,
     // The way of exploring (M4 of the Scene build): the GM's choice, each group's way, and the visited places' names.
     ...explorationRpcs<Tag>(tables, {
       me,
@@ -8963,7 +8991,7 @@ export function createFakeDb(): FakeWorld {
               shops: [],
               orders: [],
               rooms: [],
-              arrival: null,
+              arrival: arrivals.gmPart(campaign),
             },
           },
         },
@@ -9108,10 +9136,11 @@ export function createFakeDb(): FakeWorld {
   });
 
   // Like the read rules on the bucket campaign-files: the asset's own (private.can_read_file, src/testing/fakeDb/assets.ts),
-  // or a picture shown to the reader's group (private.can_read_shown_picture, M3 of the Scene build); its file kept.
+  // a picture shown to the reader's group (private.can_read_shown_picture, M3 of the Scene build), or the art of a town
+  // they arrived in (private.can_read_arrival_picture, #2252); its file kept.
   const mayReadFile = (path: string): boolean => {
     const asset = assetAt(path);
-    return !!asset && files.has(path) && (mayReadAsset(asset, assetReader()) || pictureShownIn(tables, asset.id, inMyGroup));
+    return !!asset && files.has(path) && (mayReadAsset(asset, assetReader()) || pictureShownIn(tables, asset.id, inMyGroup) || arrivals.showsCopy(asset.id, me(), isMemberOf));
   };
 
   // A read of one table, as the database's read rules let the signed-in person make it. The fake's own reads (a read
@@ -10600,7 +10629,7 @@ const LOGGED = [
   'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'campaign_timers', 'scene_suggestions', 'scene_suggestions_put_away', 'character_switches', 'removed_players', 'character_settlements', 'place_moves', 'purses',
-  'finds_seen', 'calls_seen', 'shop_stock', 'town_shop_marks', 'town_rooms', 'town_nights', 'lifestyle_picks', 'lifestyle_days', 'town_left_items', 'town_left_answers', 'town_room_shares', 'party_xp_lines', 'xp_shares', 'given_levels',
+  'finds_seen', 'calls_seen', 'shop_stock', 'town_shop_marks', 'town_arrivals', 'town_rooms', 'town_nights', 'lifestyle_picks', 'lifestyle_days', 'town_left_items', 'town_left_answers', 'town_room_shares', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
   'trainings', 'mentors',
   // LU12a (#1329), LU12b (#834): the level-up record, so level.confirm's Undo marks it undone here too.

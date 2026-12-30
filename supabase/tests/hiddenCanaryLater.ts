@@ -20,6 +20,7 @@
 // And 118 to 120 (#2275): a way of living that the pack keeps for the GM, Wren's pick, and the day of it that is due.
 // And 122 to 125 (#2265): the GM's words on an item that Wren left at a service there, before its day and after it came back,
 // the service, and words that the GM changed before anyone could read them.
+// And 150 to 152 (#2252): the size of a town as written, the id of its art and the region around it, at the arrival there.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -31,6 +32,10 @@ import { endCondition, markCondition } from '../../src/modules/inventory/markCon
 import { findHomebrewItem, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
 import { latestChange, undoChange, undoLatest } from '../../src/core/undo.ts';
 import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
+import { addPictureCopy } from '../../src/modules/expedition/pictureShows.ts';
+import { gmSceneOf } from '../../src/modules/expedition/sceneForGm.ts';
+import { addArrivalPicture } from '../../src/modules/expedition/townArrival.ts';
+import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { loadBigMapLevels } from '../../src/modules/expedition/bigMap.ts';
 import { serviceRowId, showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
 import { addLevelGrid, loadLevelForPlayers, placeParty, stepParty } from '../../src/modules/expedition/dungeonMaps.ts';
@@ -171,6 +176,10 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   123: { what: 'the words that came back with an item that Wren collected (#2265)', told: ['A'], tells: 'function left_item_answers', by: ['function left_item_answers'], gm: 'function left_item_answers' },
   124: { what: 'the service that Wren left an item at (#2265)', told: ['A'], tells: 'function left_items_for_players', gm: 'function left_items_for_gm' },
   125: { what: 'words on that collected item that the GM wrote first and changed before it came back (#2265)', told: [], gm: 'table events, column after' },
+  // The arrival at the ferry (#2252): players get its name for players, one word of its size and a copy of its art.
+  150: { what: 'the size of a town as the pack or the GM wrote it, at the arrival there (#2252)', told: [], gm: 'table places, column settlement' },
+  151: { what: "the id of the town's art, whose copy players have at the arrival (#2252)", told: [], gm: 'table library_entries, column data' },
+  152: { what: 'the region around the town, which the party does not know (#2252)', told: [], gm: 'table library_entries, column data' },
 };
 
 /**
@@ -323,6 +332,8 @@ const CASK_LINES = [
   { id: 'cn-dregs', name: `Dregs of ${mark(91)}`, note: `It tastes of ${mark(91)}.`, itemId: 'cn-horn', price: { heron: 1 }, special: true },
   { id: 'cn-tallow', name: `Tallow ${mark(113)}`, price: { heron: 1 } },
 ];
+/** The art of the town where the party arrives (#2252). */
+const FERRY_ART = `cn-${idMark(151)}`;
 /** The pack as first read, and as its Update makes it: the hut, the lamp, the hatch and the marsh have another id or name. */
 function laterPack(updated: boolean) {
   const travel = (name: string) => [{ by: 'walk', name, value: 1, unit: 'turn' }];
@@ -334,7 +345,7 @@ function laterPack(updated: boolean) {
       formatVersion: 4,
       meta: { id: 'canary-heron-house', name: 'Canary Heron House', version: updated ? '1.1.0' : '1.0.0', kind: 'adventure' },
       items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }, { id: 'cn-glass', name: `Glass of ${mark(95)}`, description: `It shows ${mark(95)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull glass' }],
-      images: [{ id: LABELS, file: `maps/${idMark(57)}.webp`, type: 'map', title: `Rooms ${mark(57)}`, alt: mark(57), visibility: 'gm' }],
+      images: [{ id: LABELS, file: `maps/${idMark(57)}.webp`, type: 'map', title: `Rooms ${mark(57)}`, alt: mark(57), visibility: 'gm' }, { id: FERRY_ART, file: `art/${idMark(151)}.webp`, type: 'art', title: `Lamps ${mark(151)}`, alt: 'Lamps over black water.', visibility: 'revealable' }],
       npcs: [
         { id: 'cn-odo', name: 'Odo the reed-cutter', locationId: hut, holds: [{ text: 'A grey splinter', ...saying(46, 'cn-splinter') }, { itemRef: 'canary-heron-house:cn-horn', ...saying(49, 'cn-ebb') }, { text: 'A bent spoon', ...saying(68, 'cn-spoon') }] },
         { id: 'cn-far', name: 'Marda of the far weir', holds: [{ text: 'A blue key', magicItem: { name: mark(45), properties: [] } }] },
@@ -344,6 +355,8 @@ function laterPack(updated: boolean) {
       ],
       locations: [
         { id: 'cn-reeds', name: 'The reeds', type: 'area', encounterCheck: checkEvery(65) },
+        { id: 'cn-mire', name: `The ${mark(152)} mire`, type: 'region' },
+        { id: 'cn-ferry', name: 'The ferry stage', type: 'location', parentId: 'cn-mire', settlement: { size: `${mark(150)} village`, arrival: FERRY_ART } },
         {
           id: hut,
           // With blanks around it, as the GM's device reads an old id too (#2064, #2077).
@@ -589,10 +602,21 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.end', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });
 
   // The expedition ends at a place a day away whose name the GM keeps (#2251), and is taken back too.
-  const ferry = await placeRow(`The ${mark(92)} ferry`, 'cn-ferry', { players_name: 'The old ferry', settlement: { size: 'Village' } });
+  const ferry = await placeRow(`The ${mark(92)} ferry`, 'cn-ferry', { players_name: 'The old ferry', settlement: { size: `${mark(150)} village` } });
   await gm(endExpeditionAt, { campaignId, expedition: (await loadScene(db, campaignId))!.expedition!, placeId: ferry, transitSeconds: 86_400 });
   await sweepHere('the end at the ferry');
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.endAt', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });
+
+  // The party walks in there instead: an arrival, with the copy of the town's art (#2252).
+  await gm(addPackPicture, { packId, ownerUserId: world.gm.id, mapId: FERRY_ART, type: 'art', image: new Blob(['lamps'], { type: 'image/png' }) });
+  await goTo(ferry, 'The old ferry');
+  const scene = (await world.gm.db.rpc('scene_for_gm' as never, { campaign: campaignId } as never)).data as { parts: Record<string, unknown> } | null;
+  const arrivalId = gmSceneOf(scene!).town!.arrival!.id;
+  const artCopy = await gm(addPictureCopy, { campaignId, image: new Blob(['lamps for players'], { type: 'image/png' }) });
+  await gm(addArrivalPicture, { campaignId, arrivalId, copyId: artCopy });
+  const small = (await world.playerA.db.rpc('scene_now_for_players', { campaign: campaignId })).data as { parts: { town: { arrival: unknown[] } } } | null;
+  expect(small!.parts.town.arrival, 'the arrival as a player has it').toEqual([{ id: arrivalId, name: 'The old ferry', region: null, size: 'village', picture: artCopy }]);
+  await sweepHere('the arrival at the ferry');
 
   // Back at the hut, and Ash sets off alone there: the new group's rows stand on the old group's visits.
   await goTo(hut, 'The Heron Hut');

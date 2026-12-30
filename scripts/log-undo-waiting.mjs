@@ -7,6 +7,7 @@
 // log-Undo test; an entry whose test now exists is stale, and both checks fail on it: take it off the list.
 const WAITING = 'no log-Undo test yet (found 6 Dec)';
 export const NO_LOG_UNDO_TEST_YET = {
+  'arrival.notNow': 'the log offers no Undo on it (#2252): its line has no `before`; townArrival.scenario.ts checks that',
   'calendar.seasonNotNow': WAITING,
   'camp.apply': WAITING,
   'campaign.clearSigil': WAITING,

@@ -21,6 +21,7 @@ import { playersTimeOf, type PlayersTime } from './sceneForPlayers.ts';
 import { toStatusSecret, type StatusSecret } from './statusPlay.ts';
 import { toTablePin, type TablePin } from './tablePins.ts';
 import type { TownSwitches } from './townSwitches.ts';
+import { readGmArrival, type GmArrival } from './townArrival.ts';
 import { readWhereabouts, type Whereabouts } from './townWhere.ts';
 import { trapStatesOf, type TrapStates } from './trapState.ts';
 import { weatherPeopleOf } from './weatherPlay.ts';
@@ -90,7 +91,7 @@ export interface GmPlace {
 }
 
 /**
- * The `town` part: one key for each subject (private.gm_scene_part_town). Its shops, orders, rooms and arrival are sent
+ * The `town` part: one key for each subject (private.gm_scene_part_town). Its shops, orders and rooms are sent
  * empty until their tickets fill them; each is read here then. A shop itself is read when its pop-up opens.
  */
 export interface GmTown {
@@ -98,6 +99,8 @@ export interface GmTown {
   where: Map<string, Whereabouts>;
   /** The town each group's place is or stands in, by group: its place's id. A group in none is not in the map. */
   here: Map<number, string>;
+  /** The arrival that waits for the GM's answer (#2252), the oldest one; null: none. */
+  arrival: GmArrival | null;
 }
 
 /** Where the first group stands in an expedition: its place's pack entry (readPlaceRulesNow's first two reads). */
@@ -197,7 +200,7 @@ export function gmSceneOf(answer: { parts?: unknown; campaign?: unknown }): GmSc
     clockMoves: { expedition: moves.expedition === true, move: moves.move === true },
     card: gmCardOf(parts),
     place: gmPlaceOf(parts, campaign),
-    town: isObject(parts.town) ? { where: readWhereabouts(rowsOf(parts.town.where)), here: new Map(rowsOf(parts.town.here).map((row) => [Number(row.group_number), String(row.town_id)])) } : null,
+    town: isObject(parts.town) ? { where: readWhereabouts(rowsOf(parts.town.where)), here: new Map(rowsOf(parts.town.here).map((row) => [Number(row.group_number), String(row.town_id)])), arrival: readGmArrival(parts.town.arrival) } : null,
     parts,
   };
 }

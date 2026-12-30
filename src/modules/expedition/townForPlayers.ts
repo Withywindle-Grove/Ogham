@@ -4,6 +4,7 @@
 // sent: a place with nothing open to the reader has no id here, and nothing says that more exists. The open words of both
 // parts are among the Scene's own (`PlayersScene.bookRows`), by the same place's id.
 import { readPlayersRules, type PlayersRule } from './placeRules.ts';
+import { readPlayersArrivals, type PlayersArrival } from './townArrival.ts';
 import { readTownNames, type TownName } from './townNames.ts';
 import { readWhereabouts, type Whereabouts } from './townWhere.ts';
 
@@ -22,6 +23,8 @@ export interface PlayersTown {
   names: Map<string, TownName[]> | null;
   /** Where each of the reader's own characters in a town is, by character. */
   here: Map<string, PlaceInTown>;
+  /** The arrivals that wait for the GM's answer, of the groups that the reader's own characters are in (#2252). */
+  arrivals: PlayersArrival[];
 }
 
 type Row = Record<string, unknown>;
@@ -45,6 +48,7 @@ export function playersTownOf(part: unknown, known: unknown): PlayersTown {
         { placeId: row.place_id ? String(row.place_id) : null, rules: readPlayersRules(rowsOf(row, 'rules')).map(({ placeName, name, blocks, button }) => ({ placeName, name, blocks, button })) },
       ]),
     ),
+    arrivals: readPlayersArrivals(rowsOf(part, 'arrival')),
   };
 }
 

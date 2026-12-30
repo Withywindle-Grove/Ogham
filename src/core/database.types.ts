@@ -9990,6 +9990,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      add_arrival_picture: { Args: { arrival: string; campaign: string; players_copy: string }; Returns: string }
       add_camp_fuel: {
         Args: {
           actor: string
@@ -10584,6 +10585,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      arrival_not_now: { Args: { arrival: string; campaign: string }; Returns: undefined }
       ask_for_thing: {
         Args: {
           actor: string
