@@ -37,6 +37,7 @@ export const ANSWERS = {
   'public.add_to_town_shop': OWN_CAMPAIGN,
   'public.ask_in_town_shop': 'asks for the character first, and the repeat gives back only an id',
   'public.ask_stored_coins': OWN_CHARACTER,
+  'public.ask_town_shop_in_words': OWN_CHARACTER,
   'public.buy_at_town_inn': OWN_CHARACTER,
   'public.buy_in_town_shop': 'asks for the character first, and the repeat gives back only an id',
   'public.buy_service_thing': OWN_CHARACTER,

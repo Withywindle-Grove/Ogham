@@ -23,7 +23,7 @@ describe('what the reads send', () => {
     for (const read of [readShopAsks, readGmShopAsks]) for (const none of [null, undefined, 'words', {}]) expect(read(none)).toEqual([]);
     const row = { id: 'ask-1', version: 2, actor_id: 'wren', name: 'Gutting knife', count: 2 };
     expect(readShopAsks([{ ...row, key: null, state: 'later' }, 'words'])).toEqual([
-      { id: 'ask-1', version: 2, actorId: 'wren', make: null, name: 'Gutting knife', count: 2, state: 'waiting', price: null, days: null, readyAt: null, ready: false, at: null, here: false },
+      { id: 'ask-1', version: 2, actorId: 'wren', make: null, name: 'Gutting knife', words: null, thing: null, count: 2, state: 'waiting', price: null, days: null, readyAt: null, ready: false, at: null, here: false },
     ]);
     const at = { key: 'place:smithy', shop: 'The Reed Smithy', trade: 'blades', ref: 'knife' };
     const offer = { ...row, ...at, make: { id: 'plain', name: 'Plain' }, state: 'offer', price: { heron: 0 }, days: 0, ready_at: 0, ready: true, here: true };
@@ -35,7 +35,21 @@ describe('what the reads send', () => {
   it('gives the GM what waits, the first asked first', () => {
     const row = { kind: 'shopAsk', status: 'waiting', actor_id: 'wren', prompt: { name: 'Gutting knife', count: 2, shop: 'The Reed Smithy', make: 'Plain' } };
     const said = waitingShopAsks([{ ...row, id: 'late' }, { ...row, id: 'answered', status: 'answered' }, { ...row, id: 'other', kind: 'purchase' }, { ...row, id: 'early' }]);
-    expect(said).toEqual(['early', 'late'].map((id) => ({ id, actorId: 'wren', name: 'Gutting knife', count: 2, shop: 'The Reed Smithy', make: 'Plain' })));
+    expect(said).toEqual(['early', 'late'].map((id) => ({ id, actorId: 'wren', name: 'Gutting knife', words: null, count: 2, shop: 'The Reed Smithy', make: 'Plain' })));
+  });
+  // Purpose (#2262): an ask in words with no offer has no name and no thing; a made thing is read with its figures, and a thing
+  // with parts missing is still a whole one, known by its name; what the GM made is in the GM's read alone.
+  it('reads an ask in words, and the thing that was made for it', () => {
+    const row = { id: 'ask-1', version: 2, actor_id: 'wren', name: null, words: 'A key', thing: null, count: 1 };
+    expect(readShopAsks([row])[0]).toMatchObject({ name: '', words: 'A key', thing: null });
+    const shown = { name: 'Green key', identified: false, noticed: 'It is cold.', category: 'gear', weight_coin: 0, slots: null, stack: 1, item_data: { looks: 'Green' }, conditions: [{ name: 'Dented' }] };
+    const made = { name: 'Vault key', category: 'gear', weightCoin: 0, slots: null, stack: 1, details: { startsUnidentified: true } };
+    const thing = { libraryEntryId: null, name: 'Green key', identified: false, noticed: 'It is cold.', category: 'gear', weightCoin: 0, slots: null, stack: 1, details: { looks: 'Green' }, conditions: [{ name: 'Dented' }] };
+    expect(readShopAsks([{ ...row, thing: shown, made }])[0]).toEqual(expect.not.objectContaining({ made: expect.anything() }));
+    expect(readGmShopAsks([{ ...row, thing: shown, made }, { ...row, thing: { name: 'Tin cup' } }]).map((r) => [r.thing, r.made])).toEqual([
+      [thing, { libraryEntryId: null, ...made }],
+      [{ libraryEntryId: null, name: 'Tin cup', identified: true, noticed: '', category: '', weightCoin: null, slots: null, stack: 1, details: {}, conditions: [] }, null],
+    ]);
   });
   // Purpose: a read that failed says so with null, never with "nobody asks".
   it('says null for a failed read', async () => {
@@ -51,6 +65,9 @@ describe('the commands', () => {
     expect(await askInShop.run(db, sam, asking)).toEqual({ ok: true, value: 'ask-1' });
     await answerShopAsk.run(db, gm, { ask, answer: { price: { heron: 9 }, days: 3 } });
     await answerShopAsk.run(db, gm, { ask, answer: null });
+    // In words, and answered with a thing: the form's own copy, without the id of an entry that a made thing has not.
+    await askInShop.run(db, sam, { buyer: asking.buyer, key: 'place:smithy', words: 'A key' });
+    await answerShopAsk.run(db, gm, { ask, answer: { price: { heron: 9 }, days: 0, made: { libraryEntryId: null, name: 'Tin key', category: 'gear', weightCoin: 1, slots: null, stack: 1 } } });
     await orderShopAsk.run(db, sam, { ask });
     await dropShopAsk.run(db, sam, { ask });
     const step = { ask: 'ask-1', seen_version: 4 };
@@ -58,6 +75,8 @@ describe('the commands', () => {
       ['ask_in_town_shop', { campaign: 'c', actor: 'wren', entry_key: 'place:smithy', trade: 'blades', make: 'plain', ref: 'knife', how_many: 2 }],
       ['answer_shop_ask', { ...step, price: { heron: 9 }, days: 3 }],
       ['answer_shop_ask', { ...step, price: null, days: 0 }],
+      ['ask_town_shop_in_words', { campaign: 'c', actor: 'wren', entry_key: 'place:smithy', words: 'A key' }],
+      ['answer_shop_ask', { ...step, price: { heron: 9 }, days: 0, made: { name: 'Tin key', category: 'gear', weightCoin: 1, slots: null, stack: 1, details: {} } }],
       ['order_shop_ask', step],
       ['drop_shop_ask', step],
     ]);

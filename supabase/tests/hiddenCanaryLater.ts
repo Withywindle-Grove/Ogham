@@ -24,6 +24,8 @@
 // the service, and words that the GM changed before anyone could read them.
 // And 129 to 131 (#2268): a coin that Wren stored in the market, the one that Wren's request to the GM is for, and Ash's.
 // And 132 and 133 (#2254): the place that Wren leaves for while Ash stays in that town, and what is shown there.
+// And 144 to 146 (#2262): the words in which Wren asked that merchant for a thing, what the GM made for it, and a thing that
+// the GM wrote into the shop and Wren bought by its look.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -168,6 +170,10 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   106: { what: "the GM's own item that Wren asked for, taken out of the shop since (#2261)", told: ['A'], tells: 'table requests, column prompt', gm: 'table requests, column prompt' },
   107: { what: 'the make that Wren ordered it in, its eye shut since (#2261)', told: [], gm: 'function town_shop_for_gm' },
   108: { what: 'the shop that Wren ordered at, closed to players since (#2261)', told: [], gm: 'table library_entries, column data' },
+  // What Wren asked for in words, what the GM made for it, and what the GM wrote into the shop and Wren bought (#2262).
+  144: { what: 'the words in which Wren asked a shop for a thing (#2262)', told: ['A'], tells: 'table requests, column text', gm: 'table requests, column text' },
+  145: { what: 'what the thing is that the GM made for that ask, ordered by its look (#2262)', told: [], gm: 'function shop_asks_for_gm' },
+  146: { what: "what a thing of the GM's own is that Wren bought by its look (#2262)", told: [], gm: 'table town_shop_marks, column value' },
   // How Wren lives in a town (#2275). A way's own name is a rule that both players read, so the pick and the day have a
   // name of their own here, as after an Update of the pack.
   118: { what: 'a way of living that the pack keeps for the GM (#2275)', told: [], gm: 'table library_entry_secrets, column data' },
@@ -582,6 +588,19 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const read = await readSceneForPlayers(world.playerA.db as unknown as typeof db, campaignId);
   if (!read || read === 'refused') throw new Error("Wren's player could not read the Scene.");
   expect(read.value.town.orders.map((asked) => [asked.name, asked.state, asked.make, asked.at === null]).sort(), 'the three orders, without what is shut').toEqual([['Dull shell', 'order', null, false], ['Tin horn', 'order', null, true], [whistle, 'order', { id: 'cn-plain', name: 'Plain' }, false]]);
+  // At the stall Wren's player asks in their own words, and orders what the GM makes, which players know by its look; and
+  // buys, by an offer, a thing of that kind that the GM wrote into the shop (#2262).
+  const buyer = { id: world.wrenId, campaignId, ownerUserId: world.playerA.id };
+  const unknown = (n: number, appearsAs: string) => ({ name: `Key of ${mark(n)}`, category: 'gear', weightCoin: 1, slots: null, stack: 1, details: { startsUnidentified: true, appearsAs, description: `It opens ${mark(n)}.` } });
+  const worded = { id: await did(world.playerA, askInShop, { buyer, key: 'place:cn-stall', words: `A key for ${mark(144)}` }), campaignId, ownerUserId: world.playerA.id };
+  await gm(answerShopAsk, { ask: { ...worded, version: 1 }, answer: { price: { heron: 1 }, days: 9, made: { libraryEntryId: null, ...unknown(145, 'Dull key') } } });
+  await did(world.playerA, orderShopAsk, { ask: { ...worded, version: 2 } });
+  await gm(addShopItem, { ...forge, make: 'cn-plain', add: { made: unknown(146, 'Bent key') } });
+  const bent = (await loadOpenShop(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key: 'place:cn-stall' }))?.shop?.trades.flatMap((trade) => trade.rows.map((r) => ({ ...r, trade: trade.id }))).find((r) => r.name === 'Bent key');
+  if (!bent) throw new Error('The stall has no Bent key.');
+  const bentAsk = { id: await did(world.playerA, askInShop, { buyer, key: 'place:cn-stall', trade: bent.trade, make: bent.make, ref: bent.ref, count: 1 }), campaignId, ownerUserId: world.playerA.id };
+  await gm(answerShopAsk, { ask: { ...bentAsk, version: 1 }, answer: { price: { heron: 0 }, days: 0 } });
+  expect((await did(world.playerA, buyInShop, { ask: bentAsk.id, buyer, price: { heron: 0 } })).bought, 'the bent key is bought').toBe(true);
   // The open money changer answers that player, so the sweep asks beside a full answer; the kept one does not (#2266).
   const changer = async (key: string) => (await loadMoneyChanger(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key }))?.changer?.name ?? null;
   expect([await changer('service:cn-scales'), await changer(KEPT_CHANGER)], 'the money changers').toEqual(['The scales', null]);

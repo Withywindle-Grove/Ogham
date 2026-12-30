@@ -48,7 +48,7 @@ import { itemTable } from './fakeDb/itemTable.ts';
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { writeDownSent } from './fakeDb/magicSends.ts';
 import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
-import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
+import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, madeLine, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { holdsMark, linksOpenToPlayers, linkTargets, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
@@ -2898,6 +2898,7 @@ export function createFakeDb(): FakeWorld {
     itemOf: winningItem,
     whole: (entry) => wholeEntry(entry),
     conditionOn: (campaign, id) => withModifiers(tables, campaign, [], [{ id }], false) as Row[],
+    madeLine: (campaign, made) => madeLine(tables, campaign, made),
     chargesHidden: (campaign, category, data) =>
       chargesHiddenIn(tables, campaign) &&
       ((isObject(data) && isObject(data.charges)) || rulesSetsOf(campaign).some((set) => typeof ((set.magicItems as Row | undefined)?.charges as Row | undefined)?.[String(category)] === 'string')),
@@ -3118,6 +3119,15 @@ export function createFakeDb(): FakeWorld {
     clock: (campaign) => clockNow(campaign),
     day: (campaign) => campaignUnits(campaign).day ?? 86_400,
     plainText,
+    // The line as the pack's own rules would leave it.
+    // mirrors: private.made_line_shown from 20270102001170_town_2262_made.sql
+    shownMade: (campaign, made) => {
+      const line: Row = { campaign_id: campaign, library_entry_id: null, source_pack_id: null, revealed_fields: [], conditions: [], ...structuredClone(madeLine(tables, campaign, made)) };
+      const wrong = modifiersMoved(tables, line);
+      if (wrong) return wrong;
+      const { identified, name, appears_as, noticed, category, weight_coin, slots, stack, item_data, conditions } = { ...line, ...storedLine(line, null) } as Row;
+      return { identified, name, appears_as, noticed, category, weight_coin, slots, stack, item_data, conditions };
+    },
     untagged: (tag, command) => {
       const action = coinAction(tag, command);
       return 'refusal' in action ? action.refusal : null;

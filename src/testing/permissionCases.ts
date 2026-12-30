@@ -2013,6 +2013,18 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't ask a shop for a thing for another player's character", 'playerA', askInShop, (w) => w.freshShopAsking('ash'), false),
   rule("an outsider can't ask a shop for a thing", 'outsider', askInShop, (w) => w.freshShopAsking('wren'), false),
   rule("the GM can't ask a shop for a thing for a player's character", 'gm', askInShop, (w) => w.freshShopAsking('wren'), false),
+  // In their own words (#2262).
+  ...([
+    ['a player can ask a shop in their own words for their own character', 'playerA', 'wren', true],
+    ["a player can't ask a shop in words for another player's character", 'playerA', 'ash', false],
+    ["an outsider can't ask a shop in words", 'outsider', 'wren', false],
+    ["the GM can't ask a shop in words for a player's character", 'gm', 'wren', false],
+  ] as const).map(([says, who, of, may]) =>
+    rule(says, who, askInShop, async (w) => {
+      const { buyer, key } = await w.freshShopAsking(of);
+      return { buyer, key, words: 'A key for an old lock' };
+    }, may),
+  ),
   rule('the GM can answer what a player asked a shop for', 'gm', answerShopAsk, async (w) => ({ ask: await w.freshShopAsk('wren', false), answer: { price: { heron: 0 }, days: 3 } }), true),
   rule("a player can't answer what they asked a shop for", 'playerA', answerShopAsk, async (w) => ({ ask: await w.freshShopAsk('wren', false), answer: { price: { heron: 0 }, days: 0 } }), false),
   rule("an outsider can't answer what a player asked a shop for", 'outsider', answerShopAsk, async (w) => ({ ask: await w.freshShopAsk('wren', false), answer: null }), false),

@@ -13,8 +13,9 @@ import { depthModifier, depthWords, type DungeonExit, type RolledExit } from '..
 
 // `training` (the level-up loop, LU10, #832; lu-17): a player asks the GM to train for a level (training.ask makes it).
 export const REQUEST_KINDS = ['describe', 'escapeRoll', 'secretActivity', 'buy', 'sell', 'lodging', 'askGm', 'moveOn', 'training'] as const;
-/** An ask at a shop of a town (#2261): it has its own reads and commands (townOrders.ts), and the lists here leave it out. */
-export const SHOP_ASK = 'shopAsk';
+/** An ask at a shop of a town, for a thing of the shop (#2261) or in the player's own words (#2262): both have their own reads and commands (townOrders.ts), and the lists here leave them out. */
+export const [SHOP_ASK, SHOP_ASK_WORDS] = ['shopAsk', 'shopAskWords'] as const;
+export const isShopAsk = (kind: unknown): boolean => kind === SHOP_ASK || kind === SHOP_ASK_WORDS;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 export type Direction = 'playerAsks' | 'gmAsks';
 export type RequestStatus = 'waiting' | 'answered' | 'withdrawn';
@@ -160,7 +161,7 @@ const COLUMNS = 'id, campaign_id, expedition_id, group_number, requester_id, act
  * first; `waiting` only those still waiting. Null if they couldn't be loaded.
  */
 export async function loadRequests(db: Db, campaignId: string, options: { waiting?: boolean; limit?: number } = {}): Promise<Request[] | null> {
-  let query = db.from('requests').select(COLUMNS).eq('campaign_id', campaignId).eq('undone', false).neq('kind', SHOP_ASK);
+  let query = db.from('requests').select(COLUMNS).eq('campaign_id', campaignId).eq('undone', false).neq('kind', SHOP_ASK).neq('kind', SHOP_ASK_WORDS);
   if (options.waiting) query = query.eq('status', 'waiting');
   const { data, error } = await query.order('created_at', { ascending: false }).limit(options.limit ?? 50);
   if (error) return null;

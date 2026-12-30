@@ -2,9 +2,9 @@
 // the GM alone, and never what an unidentified thing is. The world: orders.ts. Every name is invented.
 import { expect } from 'vitest';
 import { addShopItem, showShopMake } from '../../modules/requests/townShops.ts';
-import { LENS_WORDS, refusal, sentences, undoBuy } from './buying.ts';
+import { LENS_WORDS, packOf, refusal, sentences, undoBuy } from './buying.ts';
 import { go } from './inTown.ts';
-import { allOf, answer, ask, askingFor, asksAt, asksOf, atTheForge, boughtAsk, buyRefused, drop, FORGE, giveTo, gmAsks, gmNotices, KNIFE, morning, order, ordered, outOfStock, refTo, time, undo } from './orders.ts';
+import { allOf, answer, ask, askingFor, asksAt, asksOf, atTheForge, boughtAsk, buyRefused, drop, FORGE, giveTo, gmAsks, gmNotices, KNIFE, morning, order, ordered, outOfStock, packsRead, refTo, time, undo } from './orders.ts';
 import { answerShopAsk } from '../../modules/requests/townOrders.ts';
 import { leaksIn, partsOf, type Scenario, type Who } from './scenario.ts';
 import { eye, SMITHY } from './stiltMarket.ts';
@@ -48,7 +48,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "an unidentified thing is asked for, offered and ordered by its face, a pack's and one the GM wrote, and the pack's is bought: no read, line or refusal of any player says what it is; the GM alone reads it (L7)",
+    says: "an unidentified thing is asked for, offered and ordered by its face, a pack's and one the GM wrote, and both are bought: no read, line or refusal of any player says what it is; the GM alone reads it (L7)",
     mirrors: mirrors('public.ask_in_town_shop, private.shop_asks_read, public.shop_asks_for_gm'),
     async run(ctx) {
       const m = await atTheForge(ctx);
@@ -58,23 +58,25 @@ export const scenarios: Scenario[] = [
       // `held`: a line of a pack keeps the pack's id of its item, for its owner, as every line does.
       const quiet = async (when: string, held = false) => {
         for (const who of ['playerA', 'playerB'] as Who[]) {
-          const read = (await allOf(ctx, who, m)).join('') + (await sentences(ctx, who, m)).join(' ');
+          const read = (await allOf(ctx, who, m)).join('') + (await sentences(ctx, who, m)).join(' ') + (await packsRead(ctx, who, m));
           expect(leaksIn(read, [...LENS_WORDS, ...(held ? [] : ['far-lens'])]), `${when}, ${who} (${ctx.side})`).toEqual([]);
         }
       };
-      // The one that the GM wrote is not bought here: a line of a pack has no place for its truth yet, in any purchase (#2259).
-      for (const [name, truth, bought] of [['Cloudy lens', 'Lens of far fens', true], ['Dull lens', made.name, false]] as const) {
+      for (const [name, truth, ofPack] of [['Dull lens', made.name, false], ['Cloudy lens', 'Lens of far fens', true]] as const) {
         const id = await ask(ctx, m, name, { count: 1 });
         expect([(await gmAsks(ctx, m))![0], (await gmNotices(ctx, m))[0]], ctx.side).toMatchObject([{ name, trueName: truth }, { name }]);
-        await quiet(`${name} asked`, !bought);
+        await quiet(`${name} asked`);
         await answer(ctx, m, id, { price: { heron: 1 }, days: 1 });
         await order(ctx, 'playerA', m, id);
         expect(await buyRefused(ctx, 'playerA', m, id, { heron: 1 }), ctx.side).toBe("It isn't ready yet. You paid nothing.");
-        await quiet(`${name} ordered`, !bought);
-        if (!bought) continue;
+        await quiet(`${name} ordered`);
         await time(ctx, m, (await asksOf(ctx, m))[0]!.readyAt!);
+        const line = await boughtAsk(ctx, 'playerA', m, id, { heron: 1 });
+        expect(await packOf(ctx, m.h.wren), ctx.side).toContain(`${name} ×1`);
+        await quiet(`${name} bought`, ofPack);
+        expect(await undoBuy(ctx, 'playerA', m, line), ctx.side).toBeNull();
+        await quiet(`${name}, its purchase undone`, ofPack);
         await boughtAsk(ctx, 'playerA', m, id, { heron: 1 });
-        await quiet(`${name} bought`, true);
       }
     },
   },

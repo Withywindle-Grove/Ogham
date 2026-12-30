@@ -8,7 +8,7 @@
 // kept as sent (`parts`).
 // Outside the store, each on its own path (pa-9): the campaign's settings and the setting rules.
 import type { Db } from '../../core/supabase.ts';
-import { SHOP_ASK, toRequest, type Request } from '../requests/requests.ts';
+import { isShopAsk, toRequest, type Request } from '../requests/requests.ts';
 import { waitingShopAsks, type ShopAskNotice } from '../requests/townOrders.ts';
 import type { TimeUnits } from './clock.ts';
 import { encounterCardsOf, metCardsOf, type EncounterCard, type MetCard } from './encounterPlay.ts';
@@ -166,7 +166,7 @@ export function gmCardOf(parts: Record<string, unknown>): GmCard {
     undoneDismissals: Array.isArray(parts.undone_dismissals) ? parts.undone_dismissals.map(String) : [],
     placeHere: placeHereOf(rowsOf(parts.group_places), rowsOf(parts.places_here)),
     ruleSwitches: rowsOf(parts.rule_switches).map(toRuleSwitch),
-    requests: rowsOf(parts.requests).filter((r) => r.kind !== SHOP_ASK).map(toRequest),
+    requests: rowsOf(parts.requests).filter((r) => !isShopAsk(r.kind)).map(toRequest),
     shopAsks: waitingShopAsks(rowsOf(parts.requests)),
     tablePins: rowsOf(parts.table_pins).map(toTablePin),
     waiting: encounterCardsOf(waitingRows, rowsOf(parts.encounter_hits)),
