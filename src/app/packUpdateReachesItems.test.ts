@@ -22,7 +22,7 @@ import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPac
 import { readPackJson } from '../modules/library/packFile.ts';
 import { lineInPlay } from './lineInPlay.ts';
 import { settingInPlay } from '../modules/library/settingInPlay.ts';
-import { wornGearOf } from './EquipWarning.tsx';
+import { wornGearOf } from './wornGear.ts';
 
 const link = (packId: string, name: string, kind: CampaignPack['kind'], priority: number, optionChoices: Record<string, string> = {}): CampaignPack => ({
   id: `link-${packId}`,

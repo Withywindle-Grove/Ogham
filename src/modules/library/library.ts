@@ -3,8 +3,9 @@
 // account-level, not campaign events, so most aren't logged; attaching a pack to a campaign is (step 3). An Update is
 // logged (#317, ⚑ B-2 A): each campaign using the pack gets its line, and the toast's Undo updates back to the version
 // read before it (`updateWithUndo`).
-import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, requestIdOf, runCommand, stale, type CommandRegistry, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, requestIdOf, runCommand, stale, type CommandRegistry, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
+import { taggedDb } from '../../core/eventTags.ts';
 import type { Db } from '../../core/supabase.ts';
 import { refreshesOf } from '../expedition/refreshPlaces.ts';
 import { readEntries, rowsOf } from './entryRead.ts';
@@ -15,7 +16,7 @@ import type { EntryKind, PackEntry, PackKind, ReadPack } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
 import { packWasUpdated } from './packUpdated.ts';
 import { saveFailed } from './saveFailed.ts';
-import { withStoredLists } from './storedLists.ts';
+import { optionOrderOf, storedOptionOrder, withStoredLists } from './storedLists.ts';
 import { packDeleteSentence, packUpdateSentence } from './libraryLog.ts';
 
 export interface LibraryPack {
@@ -182,7 +183,8 @@ const toArgs = (
     notes: pack.meta.notes,
     // The pack's parts, groups and downtime ride in its extra meta under the app's own keys (storedLists.ts; review R2), so spec C
     // reads them for a stored pack and an export writes them back. An entry edit passes the stored extra back as it is.
-    extra: withStoredLists(pack.meta.extra, pack) as Json,
+    // The order of its optional rules goes with them (#462): the one a stored pack already has, else the file's.
+    extra: withStoredLists(pack.meta.extra, { ...pack, optionOrder: storedOptionOrder(pack.meta.extra) ?? optionOrderOf(pack.entries) }) as Json,
   },
   entries: [...pack.entries, ...kept].map((entry) => ({
     kind: entry.kind,
@@ -192,14 +194,20 @@ const toArgs = (
   })),
 });
 
+/**
+ * The connection a new pack is saved through: its request carries the command's request id, so one that arrives twice
+ * makes one pack (#2031). The commands stay `log: 'none'`: a pack in a library belongs to no campaign's log.
+ */
+const saveOnce = (db: Db, type: string, meta: RunMeta | undefined) => taggedDb(db, { type, level: 'simple', requestId: requestIdOf(meta) });
+
 /** Anyone signed in may import into their own library. Returns the new pack's id. */
 export const importPack = defineCommand({
   name: 'library.import',
   log: 'none',
   target: () => ({}),
   allowed: () => true,
-  run: async (db, _user, input: { pack: ReadPack }): Promise<CommandResult<string>> => {
-    const { data, error, status } = await db.rpc('import_pack', toArgs(input.pack));
+  run: async (db, _user, input: { pack: ReadPack }, meta?: RunMeta): Promise<CommandResult<string>> => {
+    const { data, error, status } = await saveOnce(db, 'library.import', meta).rpc('import_pack', toArgs(input.pack));
     if (error) return saveFailed(error, status, input.pack.entries, "Couldn't save the setting rules. Nothing was saved; try again.");
     return ok(data);
   },
@@ -216,7 +224,7 @@ export const copyHomebrewToLibrary = defineCommand({
   log: 'none',
   target: (input: { campaignId: string; packId: string; name: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
-  run: async (db, _user, input): Promise<CommandResult<string>> => {
+  run: async (db, _user, input, meta?: RunMeta): Promise<CommandResult<string>> => {
     const pack = await db.from('packs').select('id, format_version').eq('id', input.packId);
     if (pack.error) return failed("Couldn't read the homebrew. Nothing was copied; try again.");
     const row = pack.data[0];
@@ -233,7 +241,7 @@ export const copyHomebrewToLibrary = defineCommand({
       warnings: [],
       problems: [],
     };
-    const { data, error, status } = await db.rpc('import_pack', toArgs(copy));
+    const { data, error, status } = await saveOnce(db, 'library.copyHomebrew', meta).rpc('import_pack', toArgs(copy));
     if (error) return saveFailed(error, status, entries, "Couldn't copy the homebrew. Nothing was saved; try again.");
     return ok(data);
   },

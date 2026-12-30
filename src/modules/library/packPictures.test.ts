@@ -3,13 +3,14 @@
 //   * when the storage rules refuse the write (someone else's pack), the command says it isn't allowed, not "check
 //     your connection" (the database test of every command checks a refusal comes from the access rules);
 //   * when the bucket refuses the picture's type, the command says to try another type;
+//   * a printed sheet's page has a name of its own, <pack id>/sheet!<image id>, which no other picture can take;
 //   * a picture lost on the way is sent again after a pause; one refused is sent once (#2015).
 import { createClient } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
-import { addPackPicture, PICTURE_LOST } from './packPictures.ts';
+import { addPackPicture, type PackPicture, PICTURE_LOST } from './packPictures.ts';
 
 const chart = () => new Blob(['a chart'], { type: 'image/png' });
 /** The next turn on real time, also while the timers are fake (reading a picture's bytes runs on real time). */
@@ -52,6 +53,33 @@ describe("a map's picture kept with its pack", () => {
     const image = new Blob(['a chart'], { type: 'image/svg+xml' });
     const done = await addPackPicture.run(world.db, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', type: 'map', image });
     expect(done).toMatchObject({ ok: false, message: "That type of picture can't be saved. Try a JPEG or PNG." });
+  });
+
+  // Purpose (PRS2 of spec print-sheets): a printed sheet's page is kept under a name of its own, beside a map and an art
+  // picture that keep their ids as names, though all three have the same id.
+  it("a sheet's page has its own name, and a map and art keep theirs", async () => {
+    world.signInAs(owner);
+    const keep = (kind: PackPicture['kind'], words: string) =>
+      addPackPicture.run(world.db, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'front', type: kind,image: new Blob([words], { type: 'image/jpeg' }) });
+    for (const kind of ['map', 'sheet'] as const) expect((await keep(kind, kind)).ok, kind).toBe(true);
+    expect(await world.files.get('pack-files/pack-marsh/front')?.text()).toBe('map');
+    expect(await world.files.get('pack-files/pack-marsh/sheet!front')?.text()).toBe('sheet');
+    expect((await keep('art', 'art')).ok).toBe(true);
+    expect(await world.files.get('pack-files/pack-marsh/front')?.text()).toBe('art');
+    expect(await world.files.get('pack-files/pack-marsh/sheet!front')?.text()).toBe('sheet');
+  });
+
+  // Purpose (hard rule 5): players are to read the names that start with "sheet!" (PRS3), so no picture of any kind can be
+  // kept with an id that spells one: an id no pack can hold is refused, and nothing is stored.
+  it('refuses an id that could spell a sheet’s name, whatever the picture is', async () => {
+    world.signInAs(owner);
+    for (const kind of ['map', 'crop', 'art', 'sheet'] as const) {
+      for (const id of ['sheet!front', ' sheet!front', 'Sheet!front', 'front ', 'a/sheet!front', '']) {
+        const done = await addPackPicture.run(world.db, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: id, type: kind,image: chart() });
+        expect(done.ok, `${kind} "${id}"`).toBe(false);
+      }
+    }
+    expect(world.files.size).toBe(0);
   });
 
   /** The owner's save, with Storage giving `errors` in turn before it takes the picture; the pauses pass at once. */

@@ -2,7 +2,7 @@
 // be met at a place read. Invented names only.
 import { describe, expect, it } from 'vitest';
 import { composePackPlace } from './placeFromPack.ts';
-import { countInLine, idsInFacts, isNamedKind, type GmFacts } from './pieceNames.ts';
+import { countInLine, idsInFacts, isNamedKind, shownLineFirst, type GmFacts } from './pieceNames.ts';
 
 const facts = (value = '', statLine = '', trigger = ''): GmFacts => ({ value, trigger, statLine });
 
@@ -40,6 +40,19 @@ describe('the ids a piece names', () => {
     expect(countInLine('bog-lurker ×1d4 × 10')).toBe('1d4 × 10');
     expect(countInLine('a creature ×999')).toBe('999');
     expect(countInLine('bog-lurker')).toBeNull();
+  });
+
+  // Purpose (#2468): of one person's lines a shown one is taken before a hidden one, wherever it stands; the first of two
+  // alike; the one there is; null with none.
+  it('takes a line players see first, else the first', () => {
+    const line = (id: string, shown: boolean) => ({ id, shown });
+    const taken = (...lines: { id: string; shown: boolean }[]) => shownLineFirst(lines)?.id ?? null;
+    expect(taken(line('new', false), line('seen', true))).toBe('seen');
+    expect(taken(line('seen', true), line('new', false))).toBe('seen');
+    expect(taken(line('a', false), line('b', false))).toBe('a');
+    expect(taken(line('new', false), line('a', true), line('b', true))).toBe('a');
+    expect(taken(line('only', false))).toBe('only');
+    expect(taken()).toBeNull();
   });
 
   // Purpose: only a creature, a character and a thing are named.
