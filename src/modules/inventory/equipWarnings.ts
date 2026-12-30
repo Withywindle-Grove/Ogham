@@ -294,7 +294,9 @@ export function equipBlocksApart(character: Value, item: Value, weaponRules: Val
   };
   if (item.slot === 'armour' || item.slot === 'shield') {
     const rule = limits.armourAllowed;
-    return isRecord(rule) && !allows(rule, item) ? [because(rule)] : [];
+    // A kindred's armour in place of another passes where the class may wear the one replaced (#2676, asItem's `standsFor`).
+    const fits = (armour: Value) => allows(rule, armour);
+    return isRecord(rule) && !fits(item) && !(Array.isArray(item.standsFor) && item.standsFor.some(fits)) ? [because(rule)] : [];
   }
   // Gear in hand (a torch, oil) and ammunition aren't weapons the class must allow (pp-5, mw-3).
   if (!isListedWeapon(item)) return [];

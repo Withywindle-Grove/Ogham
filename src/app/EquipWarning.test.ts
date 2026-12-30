@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Value } from '../modules/library/expression.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
+import { raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { workOutAc } from '../modules/characters/play.ts';
 import { blankMake, checkMake, madeEdits, type MakeValues } from '../modules/inventory/makeItem.ts';
 import { arrivingMarks, NO_OWN_EFFECTS, type OwnEffects } from '../modules/inventory/thingConditions.ts';
@@ -129,5 +130,93 @@ describe('the line as the equip check reads it: its base and its category', () =
     const torch = weaponLine('Pitch torch', 'pitch-torch', 'gear', { slot: 'hand', weapon: { damage: '1d4' }, weaponTags: ['Melee'] });
     expect(asItem(torch)).toMatchObject({ category: 'gear' });
     expect(equipCheckWith(wardenContext, torch, []).blocked).toEqual([]);
+  });
+});
+
+// A kindred's own armour in place of another (`armourSubstitutes`; ticket #2676). Invented setting.
+describe('armour a kindred wears in place of another (#2676)', () => {
+  const setting: Record<string, Value> = {
+    'iron-scale': { id: 'iron-scale', name: 'Iron scale', slot: 'armour', armourType: 'medium' },
+    'reed-mail': { id: 'reed-mail', name: 'Reed mail', slot: 'armour', armourType: 'light' },
+    'quilted-coat': { id: 'quilted-coat', name: 'Quilted coat', slot: 'armour', armourType: 'light' },
+    'bog-iron-coat': { id: 'bog-iron-coat', name: 'Bog-iron coat', slot: 'armour', armourType: 'heavy' },
+    'slab-coat': { id: 'slab-coat', name: 'Slab coat', slot: 'armour', armourType: 'slab' },
+  };
+  // An id the setting gave up for a new one ("old-reed-mail" is now "reed-mail"), as the setting's look-up reads it.
+  const renamed: Record<string, string> = { 'old-reed-mail': 'reed-mail' };
+  const mireKin = { id: 'mire-kin', name: 'Mire-kin', armourSubstitutes: { 'iron-scale': 'reed-mail', 'bog-iron-coat': 'slab-coat' } };
+  const knight = { name: 'Reed Knight', armourAllowed: { types: ['medium'], shields: true } };
+  const contextOf = (race: Value, klass: Value = knight, formId: Value = null): EquipContext => ({
+    hooks: [],
+    character: { name: 'Wren', class: klass, race, formId },
+    item: (id) => setting[renamed[id] ?? id] ?? null,
+  });
+  const worn = (sourceEntryId: string | null, name: string, details: Record<string, unknown>, baseArmourId: string | null = null) =>
+    ({ id: 'line-1', name, sourceEntryId, category: 'armour', baseArmourId, equipped: false, details }) as unknown as InventoryLine;
+  const plain = (id: string) => worn(id, String((setting[id] as Record<string, Value>).name), setting[id] as Record<string, unknown>);
+  const blocked = (context: EquipContext, line: InventoryLine) => equipCheckWith(context, line, []).blocked;
+
+  // Purpose: a class that may wear the armour replaced may wear what this kindred gets for it; other light armour stays refused.
+  it('lets a class wear the substitute of an armour it may wear, and no other armour of that type', () => {
+    expect(blocked(contextOf(mireKin), plain('reed-mail'))).toEqual([]);
+    expect(blocked(contextOf(mireKin), plain('quilted-coat'))).toEqual(["Reed Knight can't use Quilted coat."]);
+  });
+
+  // Purpose: the same class of another kindred, or of none, is refused the same armour.
+  it('refuses the same armour to another kindred', () => {
+    expect(blocked(contextOf({ id: 'stone-kin', name: 'Stone kin' }), plain('reed-mail'))).toEqual(["Reed Knight can't use Reed mail."]);
+    expect(blocked(contextOf(null), plain('reed-mail'))).toEqual(["Reed Knight can't use Reed mail."]);
+  });
+
+  // Purpose: each substitute stands for its own armour only: a class refused the armour replaced is refused its substitute.
+  it('refuses the substitute of an armour the class may not wear', () => {
+    expect(blocked(contextOf(mireKin), plain('slab-coat'))).toEqual(["Reed Knight can't use Slab coat."]);
+    expect(blocked(contextOf(mireKin, { name: 'Bog mage', armourAllowed: { types: [], shields: false } }), plain('reed-mail'))).toEqual(["Bog mage can't use Reed mail."]);
+  });
+
+  // Purpose: the substitute only adds: a class that may wear the substitute's own type keeps it, whatever it stands for.
+  it('takes nothing from a class that may wear the substitute itself', () => {
+    expect(blocked(contextOf(mireKin, { name: 'Reed Scout', armourAllowed: { types: ['light'], shields: false } }), plain('reed-mail'))).toEqual([]);
+  });
+
+  // Purpose: magic armour made on the substitute counts as it, by its `baseId` and by the base chosen when it is found;
+  // on another base it does not; before a base is chosen, one base that fits is enough.
+  it('reads magic armour through its base', () => {
+    const chosen = { slot: 'armour', armourType: 'chosen', armour: { magicBonus: 1, baseArmour: { choose: ['quilted-coat', 'reed-mail'] } } };
+    const moonMail = worn('moon-mail', 'Moon mail', { slot: 'armour', armourType: 'light', baseId: 'reed-mail' });
+    expect(blocked(contextOf(mireKin), moonMail)).toEqual([]);
+    expect(blocked(contextOf({ name: 'Stone kin' }), moonMail)).toHaveLength(1);
+    expect(blocked(contextOf(mireKin), worn('mist-mail', 'Mist mail', chosen, 'reed-mail'))).toEqual([]);
+    expect(blocked(contextOf(mireKin), worn('mist-mail', 'Mist mail', chosen, 'quilted-coat'))).toHaveLength(1);
+    expect(blocked(contextOf(mireKin), worn('mist-mail', 'Mist mail', chosen))).toEqual([]);
+    expect(blocked(contextOf({ name: 'Stone kin' }), worn('mist-mail', 'Mist mail', chosen))).toHaveLength(1);
+  });
+
+  // Purpose: a line stored under an item's old id, and a kindred's list that still names the old id, both still count.
+  it('follows an item the setting has renamed', () => {
+    expect(blocked(contextOf(mireKin), worn('old-reed-mail', 'Reed mail', setting['reed-mail'] as Record<string, unknown>))).toEqual([]);
+    expect(blocked(contextOf({ name: 'Mire-kin', armourSubstitutes: { 'iron-scale': 'old-reed-mail' } }), plain('reed-mail'))).toEqual([]);
+  });
+
+  // Purpose: a kindred-class that replaces its kindred's rules (cs-4) drops the kindred's list, so nothing is let through.
+  it('gives nothing to a class that replaces its kindred’s rules', () => {
+    const kindredClass = { ...knight, race: 'mire-kin', replacesRaceTraits: true };
+    const played = raceDataAsPlayed(mireKin, 'mire-kin', kindredClass) as Value;
+    expect(blocked(contextOf(played, kindredClass), plain('reed-mail'))).toEqual(["Reed Knight can't use Reed mail."]);
+  });
+
+  // Purpose: a class's form with its own armour limits decides by those, for the substitute as for any armour.
+  it("reads the current form's own limits", () => {
+    const phaseKin: Value = { ...knight, forms: [{ id: 'dawn', name: 'Dawn' }, { id: 'dusk', name: 'Dusk', armourAllowed: { types: [], shields: false } }] };
+    expect(blocked(contextOf(mireKin, phaseKin, 'dawn'), plain('reed-mail'))).toEqual([]);
+    expect(blocked(contextOf(mireKin, phaseKin, 'dusk'), plain('reed-mail'))).toEqual(["Reed Knight can't use Reed mail in Dusk."]);
+  });
+
+  // Purpose: the substitute may be worn, and still stops casting where the class's rule names its own type.
+  it('leaves a stop on casting as it is', () => {
+    const kindler = { ...knight, spellcasting: { castingType: 'divine', blockedBy: { armour: ['light'] } } };
+    const check = equipCheckWith(contextOf(mireKin, kindler), plain('reed-mail'), []);
+    expect(check.blocked).toEqual([]);
+    expect(check.stopsCasting).not.toBeNull();
   });
 });

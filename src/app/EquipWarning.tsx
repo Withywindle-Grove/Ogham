@@ -12,6 +12,7 @@ import { StatusSymbol } from '../ui/parts.tsx';
 import { StatusRing } from '../ui/StatusRing.tsx';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { baseArmourChoices, wornForAc, type WornGear } from '../modules/characters/play.ts';
+import { armourStoodFor } from '../modules/inventory/armourSubstitutes.ts';
 import { effectsOnThing, thingConditionsOf } from '../modules/inventory/thingConditions.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { lineInPlay } from './lineInPlay.ts';
@@ -53,8 +54,15 @@ export const asItem = (line: EquipLine, context?: EquipContext | null): Value =>
   const base = lookup && typeof details.baseId === 'string' && details.baseId ? lookup(details.baseId) : null;
   const item: Record<string, Value> = { ...details, category, id: line.sourceEntryId ?? line.id, name: line.name, ...(base ? { base } : {}) };
   const choices = lookup ? baseArmourChoices(line.details.armour) : null;
+  const chosen = lookup && choices && line.baseArmourId ? lookup(line.baseArmourId) : null;
+  if (lookup && details.slot === 'armour') {
+    // The armours it stands for on this kindred (#2676), by its own id and its bases': the one chosen, else each it offers.
+    const bases = chosen ? [line.baseArmourId!] : (choices ?? []);
+    const race = (context.character as Record<string, Value>).race ?? null;
+    const standsFor = armourStoodFor(race, [String(item.id), ...(base ? [String(details.baseId)] : []), ...bases], lookup);
+    if (standsFor.length > 0) item.standsFor = standsFor;
+  }
   if (!lookup || !choices) return item;
-  const chosen = line.baseArmourId ? lookup(line.baseArmourId) : null;
   return chosen ? { ...item, chosenBase: chosen } : { ...item, baseOptions: choices.map(lookup).filter((b): b is Value => b !== null) };
 };
 
