@@ -1,0 +1,2 @@
+- 2026-12-30 — [sheet] [packs] A rules set skill with no `rollMode` (or `die`) of its own takes the class's when the app picks the better of two numbers, as the Skills list already showed it; the skill's pop-up reads the same scale (#2567, `everyonesScale` and `situationScale` in `skillTargets.ts`) — technical (Claude): the list and the choice disagreed.
+- 2026-12-30 — [core] The picture links kept in memory are forgotten at sign-out and when the signed-in person changes, and an answer that was asked for before that is not kept (#2553) — technical (Claude).

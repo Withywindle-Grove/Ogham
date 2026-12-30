@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import './AbilityRoll.css';
 import './bookFaces.css';
-import { abilityRollFigure } from '../modules/characters/skillOdds.ts';
+import { abilityRollFigure, rollWhen } from '../modules/characters/skillOdds.ts';
 import type { AbilityRoll } from '../modules/library/abilityRoll.ts';
 import { abilityRollLine } from '../modules/library/rolls.ts';
 import { DieGlyph, RollRow } from './dice.tsx';
@@ -23,10 +23,18 @@ export function rollRowValue(roll: AbilityRoll): { value: string; valueLead: Rea
 /**
  * The figure alone, where a row's own place doesn't hold it: on the name's line of a trait with uses, after its embers
  * (Francis, 2026-12-17, option B; once the end of a second line, pfb-2), and in the Roll line. Heard as the figure's `said` ("5 or more on d6").
+ * A roll that holds in one situation says it after the figure, "when wading" (#2555).
  */
 export function RollFigure({ roll }: { roll: AbilityRoll }) {
   const { value, valueLead, valueMarkAt } = rollRowValue(roll);
-  return <RowValue figure value={value} lead={valueLead} markAt={valueMarkAt} said={abilityRollFigure(roll).said} />;
+  const figure = <RowValue figure value={value} lead={valueLead} markAt={valueMarkAt} said={abilityRollFigure(roll).said} />;
+  return roll.when ? (
+    <span>
+      {figure} {rollWhen(roll)}
+    </span>
+  ) : (
+    figure
+  );
 }
 
 /**
@@ -36,7 +44,7 @@ export function RollFigure({ roll }: { roll: AbilityRoll }) {
  */
 export function AbilityRollWords({ roll }: { roll: AbilityRoll }) {
   return (
-    <div className="ability-roll">
+    <div className={roll.when ? 'ability-roll ability-roll--when' : 'ability-roll'}>
       <RollFigure roll={roll} />
       <RollRow die={null} heading>
         {abilityRollLine(roll).words}

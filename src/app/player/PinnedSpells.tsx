@@ -13,6 +13,7 @@ import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
 import { chooseIn } from '../chooseWords.ts';
 import { SpellSheet, useCast } from '../MagicTab.tsx';
+import { useCastRisk } from '../SpellRisk.tsx';
 import type { ServedPatron } from '../patronStandingRead.ts';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
@@ -57,7 +58,7 @@ export function pinnedSpellsOf({ setting, figures, character, play, served }: Om
   const source = prepareSource(setting, figures, character);
   const bookLevel = (spell: string) => [...source.candidates].find(([, ids]) => ids.includes(spell))?.[0] ?? null;
   // An always-ready glimmer reads through the cantrip group, as on the Magic tab (MG3; review finding 2).
-  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips, served.withheld).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
+  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips, served.withheld, source.kindred.held).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
 }
 
 type PinnedSpellsProps = PinnedSpellsInput & { db: Db; user: CurrentUser; blocks: ReturnType<typeof pinnedSpellsOf> };
@@ -91,6 +92,7 @@ export function usePinnedSpells({
   served,
 }: PinnedSpellsProps): { views: PinnedSpellView[]; popUps: ReactNode } {
   const [open, setOpen] = useState<string | null>(null);
+  const risk = useCastRisk(db, setting, character.id);
   const blocked = useBlockedSheet();
   const facts = spellFacts(setting, figures, character);
   const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits });
@@ -154,7 +156,7 @@ export function usePinnedSpells({
           choice={choiceOf(shown)}
           spell={shown.spell}
           // The Player tab keeps the count in words (99-P19) until question 6 of specs/magic-tab.md is answered.
-          cast={shown.ready && !shown.rune ? { kind, castings: shown.atWill ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, { reversed }) } : null}
+          cast={shown.ready && !shown.rune ? { kind, castings: shown.atWill ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, { reversed }), risk } : null}
           countInWords
           memorisedReversed={shown.ready && !!shown.castReversed}
           staysReady={shown.ready && !!(shown.atWill || shown.usesPerDay)}

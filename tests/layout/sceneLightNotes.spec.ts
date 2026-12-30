@@ -4,7 +4,7 @@
 //   * "Light which?": each source in a box of its own, what it takes under its name, a spell's castings at its row's
 //     right; one tap lights it, focus is back on the Light tile, and the next tap puts it out, with Undo (the harbour as
 //     a dungeon: with no light lit, the tile shows in a dungeon only, SB1);
-//   * the Caller tile opens to Notes; the page is typed on, saved, and there again; ⓘ stands with ✕ on one line;
+//   * the Caller tile opens to Notes; the page is typed on, saved, and there again; the title, its ⓘ and ✕ on one line;
 //   * the summary: portrait or letters, name and class on one side, the boxes, each status's ring at the head's size; a
 //     status opens its own sheet in its own form;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
@@ -90,7 +90,7 @@ for (const size of [
       });
 
       // Purpose (SB14 "Notes"; 97-P1's Caller tile; 97-Q9): the tile opens to Notes; the page is typed on, saved, and
-      // there when it opens again; ⓘ and ✕ share a line, and nothing names the page twice.
+      // there when it opens again; the title Notes, its ⓘ and ✕ share a line (std-21, std-34).
       test('Notes, from the Caller tile', async ({ page }) => {
         await openScene(page, '&party=five');
         const caller = facts(page).getByRole('button', { name: /^Caller/ });
@@ -108,7 +108,8 @@ for (const size of [
         expect((await words.boundingBox())!.height).toBeGreaterThanOrEqual(180);
         const about = (await sheet.getByRole('button', { name: 'About Notes' }).boundingBox())!;
         const close = (await sheet.getByRole('button', { name: 'Close' }).boundingBox())!;
-        expect(Math.abs(about.y + about.height / 2 - (close.y + close.height / 2))).toBeLessThanOrEqual(1);
+        // The ⓘ is level with the title's letters, the ✕ with its own 44 px: under 2 px apart is one line to the eye.
+        expect(Math.abs(about.y + about.height / 2 - (close.y + close.height / 2))).toBeLessThan(2);
         expect(about.x + about.width).toBeLessThanOrEqual(close.x);
         await shot(page, 'notes');
         await clean(page);

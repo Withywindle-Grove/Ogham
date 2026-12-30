@@ -5,6 +5,7 @@
 import { forClass } from '../characters/firstSpells.ts';
 import { inUnit, type TimeUnits } from './clock.ts';
 import { readDuration } from './effects.ts';
+import { nightLengthWords } from './nightLength.ts';
 import { askedLength, type Condition, type LengthFigures } from './statusPlay.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -61,7 +62,9 @@ function lengthOf(duration: unknown, units: TimeUnits, level: number, spellLevel
     case 'roll':
       return `${lasting.dice} ${lasting.unit}s, rolled`;
     case 'untilRest':
-      return 'until a rest';
+    case 'untilDawn':
+    case 'stays':
+      return nightLengthWords(duration);
     case 'words':
       return lasting.text;
   }

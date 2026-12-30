@@ -11,6 +11,11 @@
   gap: var(--space-3);
 }
 
+/* 24 px over a heading, the card's gap counted in (std-13). */
+:is(.players-place, .players-place__elsewhere) > .headed-piece:not(:first-child) {
+  margin-block-start: calc(var(--space-5) - var(--space-3));
+}
+
 /* The head: "1. The Jetty" at the left, the shown picture's small button at its right, level with it (ppf-6 c). */
 .players-place__head {
   display: flex;

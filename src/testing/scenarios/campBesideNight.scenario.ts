@@ -1,9 +1,8 @@
 // No camp of the GM's beside a group's open night (final review of the Scene, N10; docs/specs/scene-build.md, SB26): each
 // gives a morning, and a group gets one. The night beside an open camp: groupNights.scenario.ts. Every name is invented.
 import { expect } from 'vitest';
-import { NIGHT_WORDS } from '../../app/restWords.ts';
 import { openCamp } from '../../modules/expedition/campPlay.ts';
-import { putNightAway } from '../../modules/expedition/groupNights.ts';
+import { NIGHT_REFUSALS, putNightAway } from '../../modules/expedition/groupNights.ts';
 import { atTheTable, lieDown, split } from './groupNights.scenario.ts';
 import type { Scenario } from './scenario.ts';
 
@@ -18,7 +17,7 @@ export const scenarios: Scenario[] = [
       const night = await lieDown(ctx, t);
       const camp = (group: number, day = 0) => ctx.as('gm', openCamp, { target: { campaignId, group, mine: false }, day });
       const camps = async () => (await ctx.stored('camps', { campaign_id: campaignId })).filter((c) => !c.undone).map((c) => [c.group_number, c.day]);
-      await expect(camp(1), `asleep (${ctx.side})`).rejects.toThrow(NIGHT_WORDS.open); // SceneTime.tsx knows the refusal by these words (#2191).
+      await expect(camp(1), `asleep (${ctx.side})`).rejects.toThrow(NIGHT_REFUSALS.camp); // SceneTime.tsx knows the refusal by these words (#2191).
       expect(await camps(), `nothing made (${ctx.side})`).toEqual([]);
       await camp(other);
       expect(await camps(), `the group awake (${ctx.side})`).toEqual([[other, 0]]);

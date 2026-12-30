@@ -95,6 +95,7 @@ export function TypedStepper({
   wide = false,
   describedBy,
   average = false,
+  stepLabel = label,
 }: {
   id?: string;
   label: string;
@@ -108,12 +109,14 @@ export function TypedStepper({
   wide?: boolean;
   /** The average stepper's untouched look (final drafts A5): the number in the lighter weight, muted. */
   average?: boolean;
+  /** What − and + say they lower and raise, where the box's own name is long ("the roll"). */
+  stepLabel?: string;
 }) {
   return (
     // No group name of its own: the box already carries `label`, and a second element named the same would make
     // "the field labelled Muscle" ambiguous (the caller's tile or row names the group).
     <span className="stepper typed-stepper">
-      <PillStep sign="minus" label={`Lower ${label}`} onClick={() => onStep(-1)} />
+      <PillStep sign="minus" label={`Lower ${stepLabel}`} onClick={() => onStep(-1)} />
       <input
         id={id}
         className={`stepper__value typed-stepper__input${wide ? ' typed-stepper__input--wide' : ''}${average ? ' typed-stepper__input--average' : ''}`}
@@ -125,7 +128,7 @@ export function TypedStepper({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
-      <PillStep sign="plus" label={`Raise ${label}`} onClick={() => onStep(1)} />
+      <PillStep sign="plus" label={`Raise ${stepLabel}`} onClick={() => onStep(1)} />
     </span>
   );
 }

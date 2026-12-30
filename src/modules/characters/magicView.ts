@@ -46,8 +46,9 @@ export interface MagicTabRow {
   /**
    * A power of a class with no slots (#1998): when its uses come back (null with no count), and its limit in the book's
    * words (#2520). A `rune` (#2521) is one of the class's second list: the app keeps no count of it and offers no Use.
+   * `list`: a power of the kindred (`KindredPower`), read as a rune is, and the list that names it.
    */
-  power?: { per: string | null; words?: string; rune?: true };
+  power?: { per: string | null; words?: string; rune?: true; list?: string };
   /** Memorised its reversed way (MP-2): a row of its own beside the normal way's, cast that way. Absent for the normal way. */
   reversed?: true;
 }

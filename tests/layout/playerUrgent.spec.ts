@@ -84,8 +84,10 @@ for (const scheme of ['light', 'dark'] as const) {
       await urgent(page).click();
       const pop = page.getByRole('dialog', { name: 'Urgent' });
       const item = pop.getByRole('region', { name: 'The GM asks' });
-      await expect(item.getByLabel('Weather due: roll d6')).toBeVisible();
+      await expect(item.getByLabel(/^Roll 1d6 for the weather/)).toBeVisible();
       await expect(item.getByRole('button', { name: 'Enter roll' })).toBeVisible();
+      // One roll, one look (#2452): its title and its button keep the book's face here too.
+      for (const part of [item.locator('.weather-roll-title'), item.getByRole('button', { name: 'Enter roll' })]) await expect(part).toHaveCSS('font-family', /Bitter/);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/1335-92-11-roll-1180-${scheme}.png` });
