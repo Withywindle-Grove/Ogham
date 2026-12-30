@@ -247,7 +247,8 @@ describe('found treasure (sf-8)', () => {
     expect(await screen.findByText('Put in the party stash: bronze ring, 8 lamp oil, 1 moon opal, 999 iron nail.')).toBeTruthy();
     expect(sends()).toBe(2);
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open the treasure: Crate' })));
+    // The hoard's box says that it is given (#2383).
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Open the treasure: Crate, given' })));
     await undo();
     await waitFor(() => expect(held()).toEqual(before));
     await openList();
@@ -255,7 +256,7 @@ describe('found treasure (sf-8)', () => {
     // Sent again: the list has nothing left to give and says who has what.
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Send all to party stash' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await openList('Sea chest');
+    await openList('Sea chest, given');
     await waitFor(() => expect(sentLines()).toEqual(['Sent to Wren.', 'In the party stash.']));
   });
 
@@ -352,7 +353,7 @@ describe('found treasure (sf-8)', () => {
     await openList();
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Send all to party stash' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await openList();
+    await openList('Crate, given');
     await waitFor(() => expect(listed()).toEqual([]));
     expect(within(sheet()).queryByRole('button', { name: 'Send all to party stash' })).toBeNull();
     expect(within(sheet()).getAllByText('In the party stash.')).toHaveLength(1);

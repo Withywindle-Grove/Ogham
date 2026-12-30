@@ -4,7 +4,8 @@ text is the pack's own). Its parts, all without PyMuPDF:
 - strip_page_numbers(lines, pageno): drop printed page numbers from one page of a text dump without dropping table
   data. A number-only line is a page number only at the page's edge (first or last three non-empty lines) AND close
   to the page's own number (within 4). Elsewhere it is a round, a count or a die face and must stay.
-- norm(text): the comparison form. Soft hyphens and the space after them go, line-end hyphens join, bullets go,
+- norm(text): the comparison form. A pack's marks (07: links, and bold, italic and underline) read as their words, so
+  the check compares words only: the marks themselves are read against the book by hand. Soft hyphens and the space after them go, line-end hyphens join, bullets go,
   curly quotes, dashes and primes are evened out, spaces collapse, case folds.
 - is_rules_text(path, value): which strings are rules text: every key but app text, names and references, and
   every word cell of a lookup table.
@@ -49,7 +50,16 @@ def strip_page_numbers(lines, pageno=None):
     return [line for i, line in enumerate(lines) if not (i in edge and is_pagenum(line))]
 
 
+def plain(s):
+    """A pack's text with each mark, `[[kind:id|label]]` or `[[mark:b|words]]`, as its words; a mark may hold links."""
+    while True:
+        s, found = re.subn(r"\[\[[^|\[\]]*\|([^\[\]]*)\]\]", r"\1", s)
+        if not found:
+            return s
+
+
 def norm(s):
+    s = plain(s)
     s = re.sub("­\\s*", "", s)
     for a, b in (("’", "'"), ("‘", "'"), ("“", '"'), ("”", '"'), ("–", "-"),
                  ("—", "-"), ("′", "'"), ("▶", " "), (" ", " ")):
@@ -108,13 +118,13 @@ def is_marked(block):
 
 
 def block_words(node, path):
-    """[(path, text)]: a block's strings that are the book's words, a link read as its label."""
+    """[(path, text)]: a block's strings that are the book's words, each mark read as its words."""
     if isinstance(node, dict):
         return [x for k, v in node.items() if k not in NOT_WORDS for x in block_words(v, path + [k])]
     if isinstance(node, list):
         return [x for i, v in enumerate(node) for x in block_words(v, path + [i])]
     if isinstance(node, str) and re.search(r"[A-Za-z]{3,}", node):
-        return [(path, re.sub(r"\[\[[^|\]]*\|([^\]]*)\]\]", r"\1", node))]
+        return [(path, plain(node))]
     return []
 
 

@@ -11,6 +11,8 @@
 //   5. Turning a tablet keeps the open group.
 //   6. A pinned skill shows its whole roll, or its short form only where its name would wrap beside the whole one, from
 //      the first frame drawn, at each width and in larger text (#2532).
+//   7. The pinned details stand at the bottom of the left (Francis, 29 Dec 2026): under the level and the load where the
+//      page has two columns, right after the left's rows where it has one, with long words and in larger text too.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
@@ -90,13 +92,13 @@ for (const scheme of ['light', 'dark'] as const) {
       test('the star line, the pinned tiles and each group open', async ({ page }) => {
         await openPage(page, 'p1=skills&away=1&pinned=1');
         const line = (await page.getByRole('heading', { name: 'Pinned' }).boundingBox())!;
-        const tiles = await boxes(page, '.pinned-tile');
-        expect(tiles).toHaveLength(5);
+        const tiles = await boxes(page, '.star-line + .pinned-tiles > .pinned-tile');
+        expect(tiles).toHaveLength(4);
         expect(tiles[0]!.y).toBeGreaterThanOrEqual(line.y + line.height);
         expect([tiles[1]!.y, tiles[3]!.y]).toEqual([tiles[0]!.y, tiles[2]!.y]);
         for (const t of tiles) expect(t.height).toBeGreaterThanOrEqual(48);
         const groups = (await page.locator('.page-groups').boundingBox())!;
-        expect(groups.y).toBeGreaterThanOrEqual(tiles[4]!.y + tiles[4]!.height);
+        expect(groups.y).toBeGreaterThanOrEqual(tiles[3]!.y + tiles[3]!.height);
         const tints = [];
         for (const icon of await allOf(page.locator('.page-groups .raised-tile__icon > svg'), { atLeast: 3 })) tints.push(await icon.evaluate((el) => getComputedStyle(el).color));
         expect(tints).toEqual([await colourOf(page, '--group-gold'), await colourOf(page, '--group-red'), await colourOf(page, '--group-blue')]);
@@ -117,6 +119,33 @@ for (const scheme of ['light', 'dark'] as const) {
           await clean(page);
         }
       });
+
+      // Purpose 7.
+      for (const text of ['standard', 'larger'] as const) {
+        test(`the pinned details at the bottom of the left (${text} text)`, async ({ page }) => {
+          await page.addInitScript((value) => localStorage.setItem('grimoire.textSize', value), text);
+          await openPage(page, 'p1=details&away=1&pinned=details');
+          const [box] = await boxes(page, '.pinned-tiles[aria-label="Pinned details"]');
+          const [foot] = await boxes(page, '.player-page__foot');
+          const [groups] = await boxes(page, '.page-groups');
+          const [light] = await boxes(page, '.player-page__light-movement');
+          const tiles = await boxes(page, '[aria-label="Pinned details"] > .pinned-tile');
+          expect(tiles).toHaveLength(6);
+          for (const t of tiles) expect(t.height).toBeGreaterThanOrEqual(48);
+          expect([tiles[1]!.y, tiles[3]!.y, tiles[5]!.y]).toEqual([tiles[0]!.y, tiles[2]!.y, tiles[4]!.y]);
+          if (size.width >= 1024) {
+            expect(box!.x).toBe(foot!.x);
+            expect(Math.abs(box!.y - (foot!.y + foot!.height + 12))).toBeLessThanOrEqual(1);
+            expect(box!.x + box!.width).toBeLessThan(groups!.x);
+          } else {
+            expect(Math.abs(light!.y - (box!.y + box!.height + 12))).toBeLessThanOrEqual(1);
+          }
+          const spills = await page.locator('.pinned-tile').evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent));
+          expect(spills).toEqual([]);
+          await page.screenshot({ path: `test-results/layout-screens/player-left-details-${text}-${at}.png`, fullPage: true });
+          await clean(page);
+        });
+      }
 
       // Purpose 1, 3: 99-P3 and 99-Q19 with nothing pinned; 99-P32 and P33, a tap on a grey tile.
       test('nothing pinned, and a tile with nothing behind it', async ({ page }) => {
@@ -144,7 +173,7 @@ for (const scheme of ['light', 'dark'] as const) {
       // Purpose 4: long names and long words, then the app's larger text.
       test('long names, and larger text', async ({ page }) => {
         await openPage(page, 'p1=skills&pinned=long');
-        await page.locator('.pinned-tiles').scrollIntoViewIfNeeded();
+        await page.locator('.star-line + .pinned-tiles').scrollIntoViewIfNeeded();
         await group(page, 'Domain').click();
         await save(page, `player-right-long-${at}`);
         await clean(page);
@@ -176,7 +205,7 @@ for (const scheme of ['light', 'dark'] as const) {
               const [wholeName, , whole] = [...tile.querySelectorAll('.pinned-check__ruler > *')].map((el) => el.getBoundingClientRect().width);
               const room = tile.querySelector('.pinned-check__ruler')!.getBoundingClientRect().width;
               const shown = tile.querySelector(':scope > .pinned-check__figure')!;
-              return { label: tile.getAttribute('aria-label')!, shown: shown.textContent, nameLines: lines(name), figureHeight: shown.getBoundingClientRect().height, fits: wholeName! + 8 + whole! + 1 <= room, wideAsWhole: Math.abs(shown.getBoundingClientRect().width - whole!) < 1 };
+              return { label: tile.getAttribute('aria-label')!, dice: shown.querySelector('.die-glyph--d100') !== null, shown: shown.textContent, nameLines: lines(name), figureHeight: shown.getBoundingClientRect().height, fits: wholeName! + 8 + whole! + 1 <= room, wideAsWhole: Math.abs(shown.getBoundingClientRect().width - whole!) < 1 };
             }),
           );
           expect(tiles.map((t) => t.label)).toEqual(['Hark, 6 or more on d6, 4+ when wading', 'Climb, 35%', 'Sound the water, 9 or more on d12', 'Forage, 2-in-6']);
@@ -187,6 +216,8 @@ for (const scheme of ['light', 'dark'] as const) {
           }
           expect(tiles[0]!.shown).toBe(tiles[0]!.fits ? '6+ on 1d6' : '6+');
           expect(tiles[2]!.shown).toBe(tiles[2]!.fits ? '9+ on 1d12' : '9+');
+          // A percent has its two dice where the line stays whole, and stands alone where it would not (#2555).
+          expect(tiles[1]!.dice).toBe(tiles[1]!.fits);
           if (size.width === 1180 && text === 'standard') expect([tiles[0]!.shown, tiles[2]!.shown]).toEqual(['6+ on 1d6', '9+']);
           expect(await formsSeen(page)).toEqual(tiles.map((t) => [t.label, [t.shown]]));
           await save(page, `player-right-checks-${text}-${at}`);

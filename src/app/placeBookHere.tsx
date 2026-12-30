@@ -16,6 +16,7 @@ import type { PackPlace } from '../modules/expedition/placeTree.ts';
 import { loadReadAhead, type ReadAhead } from '../modules/expedition/readAhead.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import type { BookLinks } from '../ui/bookLinks.ts';
+import { useBookGiving, type BookGiving, type GoneLog } from './bookGiving.tsx';
 import { useBookDetail } from './bookItemTap.tsx';
 import { useRulesEpoch } from './campaignSetting.ts';
 import { CreatureSheet, type EntrySheetAt } from './EntrySheet.tsx';
@@ -244,6 +245,8 @@ export interface BookTaps {
   openRows: (tableId: string, from: 'card' | 'party', button: Element | null, home?: string | null) => void;
   /** What a link in the card's words opens (#2355), and which it can. */
   links: BookLinks;
+  /** What a tap on a box or a row can give (#2383): the card draws its sign. */
+  giving: BookGiving;
   /** A creature's sheet is open: it holds the accent. */
   creatureOpen: boolean;
   /** What the taps opened; drawn once on the page. */
@@ -288,8 +291,8 @@ export function useBookTaps({
   linked: { places: readonly PackPlace[] | null; shown: PackPlace | null; onPlace: (place: PackPlace) => void };
   /** The card's own entry. */
   cardData: Record<string, unknown> | null;
-  hoards: Pick<ReturnType<typeof useHoards>, 'itemNamed' | 'hoardNamed'>;
-  person: Pick<ReturnType<typeof usePersonThings>, 'open' | 'close'>;
+  hoards: Pick<ReturnType<typeof useHoards>, 'itemNamed' | 'hoardNamed' | 'hoardGiving' | 'itemGiving'> & { log: GoneLog | null };
+  person: Pick<ReturnType<typeof usePersonThings>, 'open' | 'close' | 'log'>;
   meeting: Pick<ReturnType<typeof useMeetAtPlace>, 'meet'>;
   explain: (title: string, why: string, button?: Element | null) => void;
   onChanged: () => void;
@@ -361,6 +364,8 @@ export function useBookTaps({
   };
   const links = useBookLinks({ read, card: packs.card, ...linked }, { openEntry, openItem, openDetail: detail.open, openTable: (id, at, home) => openRows(id, 'card', at, home) });
 
+  const giving = useBookGiving({ read, packs, cardData, pieces, placeId: place?.id ?? null, standing, hoards, log: person.log ?? hoards.log });
+
   const tapBox: BookTaps['tapBox'] = (tap, button) => {
     switch (tap.kind) {
       case 'fight':
@@ -390,5 +395,5 @@ export function useBookTaps({
       )}
     </>
   );
-  return { tapBox, openEntry, openRows, links, creatureOpen: creature !== null, sheets };
+  return { tapBox, openEntry, openRows, links, giving, creatureOpen: creature !== null, sheets };
 }

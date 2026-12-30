@@ -50,8 +50,9 @@ describe("an adventure's hooks are read (pf-7, pf-7a)", () => {
     expect(readAdventureHooks({ ...rest, hooks: [{ id: 'ew-lost-lantern', name: 'The lost lantern', text: 'x', pays: 'y' }] }).hooks).toEqual([]);
   });
 
-  // Purpose: an entry the app can't use is left out and said; missing words read as empty and are said.
-  it('leaves out an entry it cannot use, reads missing words as empty, and says each', () => {
+  // Purpose: an entry the app can't use is left out and said; a missing name or text is said too, but not a missing
+  // pays, which a hook may leave out (#2418).
+  it('leaves out an entry it cannot use, reads missing words as empty, and says each but a missing pays', () => {
     const pack = { ...adventure(), adventureHooks: ['a hook', { name: 'No id' }, { id: 'Bad Id' }, { id: 'ew-same', name: 'One', text: 't', pays: 'p' }, { id: 'ew-same', name: 'Two', text: 't', pays: 'p' }, { id: 'ew-bare', giverNpcId: 7 }] };
     const read = readAdventureHooks(pack);
     expect(read.hooks).toEqual([
@@ -65,9 +66,20 @@ describe("an adventure's hooks are read (pf-7, pf-7a)", () => {
       'adventureHooks: entry 5 repeats "ew-same"; skipped (the first is kept).',
       'adventureHooks: "ew-bare" has no name; the GM sees its id.',
       'adventureHooks: "ew-bare" has no text (the hook in the book\'s own words); it reads as empty.',
-      'adventureHooks: "ew-bare" has no pays (what it pays, in words); it reads as empty.',
       'adventureHooks: "ew-bare": giverNpcId should be an npc\'s id; it reads as no giver.',
     ]);
+  });
+
+  // Purpose: a hook with no pays, or a null or blank one, reads as paying nothing, with no note; a number as pays has a
+  // note (#2418).
+  it('says nothing of a hook with no pays, and says one with a number', () => {
+    const hook = { id: 'ew-ask', name: 'Odo Marsh: Requests', text: 'Bring back my eel trap.' };
+    for (const written of [hook, { ...hook, pays: null }, { ...hook, pays: ' ' }]) {
+      const read = readAdventureHooks({ ...adventure(), adventureHooks: [written] });
+      expect(read.hooks[0]!.pays).toBe('');
+      expect(read.notes).toEqual([]);
+    }
+    expect(readAdventureHooks({ ...adventure(), adventureHooks: [{ ...hook, pays: 10 }] }).notes).toEqual(['adventureHooks: "ew-ask": pays isn\'t words; it reads as empty.']);
   });
 
   // Purpose: a third copy of an id is said as itself (its entry's number), not as "the second" (#690's review).
@@ -93,7 +105,7 @@ describe("an adventure's hooks are read (pf-7, pf-7a)", () => {
   it('says so when adventureHooks is not a list', () => {
     expect(readAdventureHooks({ ...adventure(), adventureHooks: { id: 'ew-x' } })).toEqual({
       hooks: [],
-      notes: ['adventureHooks: should be a list of hooks, each { id, name, text, pays, giverNpcId? }; none was read.'],
+      notes: ['adventureHooks: should be a list of hooks, each { id, name, text, pays?, giverNpcId? }; none was read.'],
     });
   });
 });

@@ -111,6 +111,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(sheet).toBeVisible();
         const candle = sheet.getByRole('link', { name: 'fen candle' });
         await expect(candle).toBeVisible();
+        // The book's own bold and underline go round the link, and it stays a tap (#2366).
+        await expect(sheet.locator('b u').filter({ has: page.getByRole('link', { name: 'fen candle' }) })).toHaveCount(1);
         await expect(sheet.getByRole('link', { name: 'bog lurker' })).toHaveCount(0);
         await expect(sheet.getByText(/a bog lurker shuns its light\./)).toBeVisible();
         await settled(page);

@@ -12,6 +12,7 @@ import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER, type P1Head } from '../../testing/layoutP1Character.ts';
 import { addLeft, ITEM_POWER, TURNING, type LeftFlag } from '../../testing/layoutPlayerLeft.ts';
 import { openTab } from '../../testing/playerTabs.ts';
+import { ICON_SET } from '../../ui/iconSet.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
 import { createAppRegistry } from '../commandRegistry.ts';
@@ -109,14 +110,46 @@ describe('what stands at the left of the new Player tab (#1835)', () => {
   });
 
   // Purpose: the kinds stand in their order, spells, abilities, items, each with its quiet line; a torch that can't be
-  // lit, because another light burns, is still a weapon to wield.
+  // lit, because another light burns, is gear to hold (Francis, 30 Dec 2026; it said Wield before).
   it('draws the ten pinned things of 99-P2 in order, with their lines and buttons', async () => {
     await open({ left: 'ten' });
     expect(names()).toEqual(['Marsh light', 'Hush', 'Reed whisper', 'Steady flame', 'Heron thoughts', 'Eel knife', 'Wand of reeds', 'Moss draught', 'Reed torch', 'Heron oil']);
     expect(names().map((n) => line(n!))).toEqual([
       'd6 +2 turns, 30 paces', 'Ready', 'Not ready today', 'Back each day', 'Back each day', expect.stringMatching(/^d20 \+\d to hit, d4 damage$/), '3 charges left', '2 left', expect.stringMatching(/d4 damage$/), '1 left',
     ]);
-    expect(texts('.hand-row__act')).toEqual(['Cast', 'Cast', 'Cast', 'Use', 'Use', 'Wield', 'Use', 'Drink', 'Wield', 'Use']);
+    expect(texts('.hand-row__act')).toEqual(['Cast', 'Cast', 'Cast', 'Use', 'Use', 'Wield', 'Use', 'Drink', 'Hold', 'Use']);
+  });
+
+  // Purpose (Francis, 30 Dec 2026): a flask of oil is gear, in hand or pinned: no sword, Hold and not Wield, and its
+  // damage is the fire's; a vial that no light burns says plain damage. Each roll has its die before it, a weapon's too.
+  it('draws gear that can be thrown as gear, with the die before each roll', async () => {
+    await open({ left: 'flask' });
+    const paths = (el: Element | null | undefined) => el?.querySelector('path')?.getAttribute('d');
+    const flask = ICON_SET['round-bottom-flask'].d;
+    const held = [...document.querySelectorAll('.player-page .weapon-tile')].find((t) => t.textContent?.startsWith('Oil flask'));
+    expect(paths(held?.querySelector('.weapon-tile__icon'))).toBe(flask);
+    expect(held?.textContent).toMatch(/d8 fire damage, if lit/);
+    expect(paths(row('Oil flask').querySelector('.hand-row__icon'))).toBe(flask);
+    expect(line('Oil flask')).toMatch(/^d20 \+\d to hit, d8 fire damage, if lit$/);
+    expect(line('Blessed water')).toMatch(/^d20 \+\d to hit, d8 damage$/);
+    expect(['Eel knife', 'Oil flask', 'Blessed water'].map((n) => row(n).querySelector('.hand-row__act')?.textContent?.trim())).toEqual(['Wield', 'Hold', 'Hold']);
+    const dice = (el: Element | undefined) => [...(el?.querySelectorAll('.die-glyph') ?? [])].map((g) => g.getAttribute('data-die'));
+    expect([dice(held), dice(row('Oil flask')), dice(row('Eel knife')), dice(row('Marsh light'))]).toEqual([['20', '8'], ['20', '8'], ['20', '4'], ['6']]);
+    expect(within(row('Oil flask')).getByRole('button', { name: 'Hold Oil flask' })).toBeTruthy();
+    const torch = [...document.querySelectorAll('.player-page .weapon-tile')].find((t) => t.textContent?.startsWith('Reed torch'));
+    expect(paths(torch?.querySelector('.weapon-tile__icon'))).toBe(ICON_SET.torch.d);
+  });
+
+  // Purpose (#2579): the pop-up of a held flask has the flask in the quiet ink of gear, the die before each roll, and
+  // names the fire, not the flask, as what does the damage.
+  it('says in the pop-up that the fire does the damage', async () => {
+    const user = await open({ left: 'flask' });
+    await user.click([...document.querySelectorAll<HTMLElement>('.player-page .weapon-tile')].find((t) => t.textContent?.startsWith('Oil flask'))!);
+    const popup = await screen.findByRole('dialog');
+    const damage = within(popup).getByRole('region', { name: 'Roll 1d8 for fire damage, if lit' });
+    expect(damage.textContent).toMatch(/^d8 fire damage, if litFired8$/);
+    expect(damage.querySelector('.die-glyph')?.getAttribute('data-die')).toBe('8');
+    expect(popup.textContent).not.toMatch(/weapon/i);
   });
 
   // Purpose: up to five uses are marks, one each; more are one mark and a count. The words say the count aloud.

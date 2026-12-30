@@ -49,7 +49,33 @@
   overflow-wrap: anywhere;
 }
 
-/* A trap's name (97-G70): bold and underlined as the book's own names, in the ink; its tap lies over the row's own. */
+/* A row that gives treasure ends in the open hand (#2383), with no line round it (Francis, 29 Dec 2026).
+   Taller than the words, but it makes its line no taller: no row under it moves when it goes. */
+.book-rows__hand {
+  display: inline-block;
+  margin-block: calc(-1 * var(--space-1));
+  margin-inline-start: var(--space-1);
+  color: var(--give-hand);
+  line-height: 0;
+  vertical-align: middle;
+}
+
+.book-rows__hand--unread {
+  visibility: hidden;
+}
+
+.book-rows__given {
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.book-rows__given > .icon {
+  vertical-align: text-bottom;
+}
+
+/* A trap's name (97-G70): bold and underlined, in the ink; its tap lies over the row's own. */
 .book-rows__trap {
   color: inherit;
   text-decoration: underline solid currentcolor;
@@ -104,12 +130,6 @@
 .book-rows__list strong,
 .book-rows__title {
   font-weight: var(--weight-book-name);
-}
-
-.book-rows__name {
-  text-decoration: underline;
-  text-decoration-thickness: var(--line-control);
-  text-underline-offset: 0.15em;
 }
 
 .book-rows__heading {
@@ -263,11 +283,6 @@ ul.book-rows__list > li::before {
   color: var(--book-label);
   content: '▸' / '';
   font-size: var(--text-14);
-}
-
-/* A player's card (97-P2): a name is bold alone. */
-.book-rows--players .book-rows__name {
-  text-decoration: none;
 }
 
 /* A box without its shade keeps its air above and below. */

@@ -8,6 +8,7 @@ import { countWords } from './packView.ts';
 import type { UseVerb } from '../../core/useWords.ts';
 import { withThe } from '../../core/nameWords.ts';
 import { ownQualitiesOf } from '../library/itemFields.ts';
+import { plainTrimmed } from '../library/linkMarks.ts';
 import { APP_THROWN_ID } from '../../core/appGrip.ts';
 import { appGrips, bothKinds, gripKind, gripNames, oneKind, withThrownGrip, type GripKind } from './gripKinds.ts';
 
@@ -151,8 +152,8 @@ export function weaponModesOf(item: Record<string, unknown> | null | undefined):
         qualities,
         damage: text(m.damage),
         toHit: typeof m.toHit === 'number' && Number.isInteger(m.toHit) ? m.toHit : null,
-        note: text(m.note),
-        range: rangeOf(m.range),
+        note: plainTrimmed(m.note) || null,
+        range:rangeOf(m.range),
       },
     ];
   });
