@@ -45,14 +45,14 @@ export function MinusPlusSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           </div>
         </div>
       </Specimen>
-      <Specimen name="A changed number, a wide box, and an quiet not touched yet">
+      <Specimen name="A changed number, a wide box, and a number that does not count now">
         <div className="gallery__choice-rows">
           <div className="gallery__pill-rows">
             <Row name="Skill"><Stepper label="Swimming" value={45} min={0} max={99} was="40%" figure="45%" onChange={none} onLimit={none} /></Row>
             <Row name="Wide"><Typed label="Silver" start="12500" wide /></Row>
           </div>
           <div className="gallery__pill-rows">
-            <Row name="The quiet"><Typed label="Age" start="24" quiet /></Row>
+            <Row name="Quiet"><Typed label="Weight" start="24" quiet /></Row>
           </div>
         </div>
       </Specimen>

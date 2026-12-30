@@ -2,6 +2,7 @@
 // phone, 99-H2, approved 2026-12-22): one tile a request among the GM's notices, with Yes and No beside the words, on a
 // phone under them, and no ✕: it goes with the answer, or when its player takes it back or the expedition ends. Both
 // answers have Undo in the toast. No other player reads a request (hard rule 5: the database's own rule).
+import { TurnButton } from './accentTurn.tsx';
 import { useCallback } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Player } from '../core/gmCampaign.ts';
@@ -70,9 +71,9 @@ export function GmSwitchNotes({ db, user, campaignId, active, players }: { db: D
       onTap: null,
       [phone ? 'below' : 'side']: (
         <div className="switch-note__answers">
-          <button type="button" className="button-primary" aria-label={`Yes: ${words}`} onClick={() => void answer(request, true, who, asked)}>
+          <TurnButton aria-label={`Yes: ${words}`} onClick={() => void answer(request, true, who, asked)}>
             Yes
-          </button>
+          </TurnButton>
           <button type="button" className="button-secondary" aria-label={`No: ${words}`} onClick={() => void answer(request, false, who, asked)}>
             No
           </button>

@@ -273,7 +273,7 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     await user.click(within(picker).getByRole('radio', { name: /^3 Knot charm/ }));
     await user.click(within(picker).getByRole('radio', { name: /^2 Dry boots/ }));
     expect(within(picker).getByRole('radio', { name: /^2 Dry boots/ }).getAttribute('aria-checked')).toBe('true');
-    expect(picker.querySelector('.level-up__left-say')).toBeNull();
+    expect(picker.querySelector('.level-up__foot-say')).toBeNull();
     await user.click(within(picker).getByRole('button', { name: 'Done' }));
     expect(within(sheet).getByRole('button', { name: 'Reed charms: Dry boots, change' })).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));

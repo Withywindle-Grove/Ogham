@@ -91,6 +91,7 @@ export function NightSlept({
   useEffect(() => {
     if (focus) box.current?.querySelector('button')?.focus();
   }, [focus]);
+  const { turn } = useAccentTurn(true, true);
   return (
     <div className="night" ref={box}>
       {sleepers.length > 0 && (
@@ -111,7 +112,7 @@ export function NightSlept({
           </div>
         </>
       )}
-      <button type="button" className="button-primary night__morning" onClick={onMorning}>
+      <button ref={turn} type="button" className="button-primary night__morning" onClick={onMorning}>
         <Icon name="sunrise" size={28} />
         Morning
       </button>

@@ -18,6 +18,7 @@
 //   Something else…; each goes to the GM, who narrates.
 //   The overnight card (ST9): each morning in town, last night's lodging and its cost, and the statuses that changed
 //   overnight, until Got it. Costs are text until purses (M7b).
+import { TurnButton } from './accentTurn.tsx';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -578,9 +579,7 @@ function Overnight({ db, user, campaign, town, character, now, units, requests, 
           {line}
         </p>
       ))}
-      <button type="button" className="button-secondary button-secondary--small" onClick={() => markSeen(key)}>
-        Got it
-      </button>
+      <TurnButton onClick={() => markSeen(key)}>Got it</TurnButton>
     </article>
   );
 }
