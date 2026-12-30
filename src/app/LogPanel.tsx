@@ -18,7 +18,7 @@ const FirstRow = createContext<{ place: HTMLElement | null; take: (taken: boolea
  * What a page puts in the panel's first row, on one line with the ✕ (#2506): its buttons. The row stays while the page
  * scrolls, and the page takes the standard look (LogPanel.css), also with nothing in the row (Messages while it loads,
  * #2507). A page without it keeps the older row, the handle and
- * the ✕ alone (GM Reference, until its own drawing). Outside a panel it stands where it is written.
+ * the ✕ alone (GM Reference from 700 px; on a phone it puts its title or Back in the row, #2516). Outside a panel it stands where it is written.
  */
 export function PanelFirstRow({ children }: { children?: ReactNode }) {
   const row = useContext(FirstRow);
@@ -56,8 +56,11 @@ export function LogPanel({ onClose, children, label = 'Log' }: { onClose: () => 
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close.current();
-      else if (event.key === 'Tab' && panel.current) {
+      if (event.key === 'Escape') {
+        // A pop-up over the panel takes its own Escape (review of PR 2534): the panel and its typed words stay.
+        const over = event.target instanceof Element ? event.target.closest('[role="dialog"]') : null;
+        if (!over || over === panel.current) close.current();
+      } else if (event.key === 'Tab' && panel.current) {
         const stops = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'));
         if (stops.length === 0) return;
         const first = stops[0]!;

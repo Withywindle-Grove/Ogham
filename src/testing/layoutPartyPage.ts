@@ -1,7 +1,7 @@
 // Your characters and the Party page on the layout page (#2518), with `?as=player&full=1`, on Tamsin of The Fen Ledger:
 //   &cards=many      more cards: one waiting for the GM, one sent back, one not sent, one archived, one of a very long name;
 //   &cards=none      she is archived, so the list has no character in play;
-//   (any of these)   `__partiesUnread()`: from now on they can't be read;
+//   (any of these)   `__partiesUnread()`: from now on they can't be read; `__charactersUnread()`: nor the characters;
 //   &ownParty=one       Tamsin's own party, of one; &ownParty=ten: of ten, long names among them;
 //   &ownParty=asks      her party, two who ask to join it, two to invite and one invited already;
 //   &ownParty=others    no party: two invitations, two parties to join (one asked already) and three co-founders to pick.
@@ -29,6 +29,8 @@ export function addPartyPage(world: FakeWorld, { campaign, gm, player, character
   }
   // The parties' read fails from the call on (the party's list on Your characters, and the Party page).
   Object.assign(window, { __partiesUnread: () => world.failTable('companies', 'Failed to fetch') });
+  // Your characters' own read fails from the call on (it runs when the player's store has no answer: `&unread=scene_for_players`).
+  Object.assign(window, { __charactersUnread: () => world.failTable('actors', 'Failed to fetch') });
   if (!party) return;
   const other = world.addPerson('party-page@lantern.example', 'Jo');
   world.addMember(campaign, other, 'player');

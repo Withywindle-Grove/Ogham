@@ -17,6 +17,7 @@ import { useLogVersion } from './campaignLog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { Switch } from '../ui/parts.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import './CompanyPage.css';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
@@ -203,14 +204,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                 <div className="field" role="group" aria-label="Co-founders">
                   <span className="party-page__label">Co-founders (optional; each is asked)</span>
                   {free.map((c) => (
-                    <label key={c.id} className="party-page__check">
-                      <input
-                        type="checkbox"
-                        checked={cofounders.includes(c.id)}
-                        onChange={(event) => setCofounders(event.target.checked ? [...cofounders, c.id] : cofounders.filter((x) => x !== c.id))}
-                      />
-                      {c.name}
-                    </label>
+                    <Switch key={c.id} label={c.name} on={cofounders.includes(c.id)} onChange={(on) => setCofounders(on ? [...cofounders, c.id] : cofounders.filter((x) => x !== c.id))} />
                   ))}
                 </div>
               )}

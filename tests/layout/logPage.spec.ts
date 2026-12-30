@@ -8,7 +8,8 @@
 //      letters; so is the space above the words in the note's field. On a tablet the first row has as much over it as
 //      under it.
 //   5. A note's Cancel and Save note are equal halves, 56 px high, the main one at the right.
-//   6. The GM Reference opens in the same panel with its older row: the handle and the ✕ alone.
+//   6. The GM Reference opens in the same panel: from 700 px with its older row, the handle and the ✕ alone; on a phone
+//      with its title in that row (#2516).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -195,7 +196,7 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
     });
 
     // Purpose 6.
-    test('the GM Reference keeps its older row', async ({ page }) => {
+    test('the GM Reference keeps its older row, and on a phone holds its title', async ({ page }) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /^The Drowned Marches/ }).first().click();
       await openTab(page, 'Players');
@@ -203,7 +204,9 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
       const panel = page.locator('.log-panel');
       await expect(panel).toBeVisible();
       const top = await panel.locator('.log-panel__top').evaluate((el) => ({ height: el.getBoundingClientRect().height, buttons: el.querySelectorAll('button').length }));
-      expect(top).toEqual({ height: 44, buttons: 1 });
+      // A phone's row holds the title beside the ✕ (#2516), so it is taller.
+      expect(top).toEqual({ height: size.width < 700 ? 80 : 44, buttons: 1 });
+      await expect(panel.locator('.log-panel__top').getByRole('heading', { name: 'Reference' })).toHaveCount(size.width < 700 ? 1 : 0);
       await page.screenshot({ path: `test-results/layout-screens/log-reference-${size.width}-light.png` });
     });
   });

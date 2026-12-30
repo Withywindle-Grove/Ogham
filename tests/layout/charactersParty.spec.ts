@@ -154,6 +154,19 @@ for (const width of [1180, 375] as const) {
         await checked(page, `party-unread-${at}`);
       });
 
+      // Purpose 3: the player's characters can't be read at all: the page says so, with Try again.
+      test('the characters that fail to read', async ({ page }) => {
+        await page.goto('/layout.html?as=player&full=1&cards=none&unread=scene_for_players');
+        // The campaign list reads the characters too: they fail only once it shows.
+        const campaign = page.getByRole('button', { name: /The Fen Ledger/ });
+        await expect(campaign).toBeVisible({ timeout: 20_000 });
+        await page.evaluate(() => (window as unknown as { __charactersUnread: () => void }).__charactersUnread());
+        await campaign.click();
+        await expect(page.getByText('Couldn\'t load your characters. Check your connection and try again.')).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole('button', { name: 'Try again' }).first()).toBeVisible();
+        await checked(page, `characters-unread-${at}`);
+      });
+
       // Purpose 2: the approved picture: no party yet; Found it with no name says why.
       test('the Party page, no party yet', async ({ page }) => {
         await open(page, '', 'Party');
@@ -217,7 +230,8 @@ for (const width of [1180, 375] as const) {
       // Purpose 3: with no party: invitations, co-founders to pick, and the parties to join.
       test('the Party page, invitations and Ask to join', async ({ page }) => {
         await open(page, 'ownParty=others', 'Party');
-        await page.getByRole('checkbox', { name: 'Wren' }).check();
+        await page.getByRole('switch', { name: 'Wren' }).click();
+        await expect(page.getByRole('switch', { name: 'Wren' })).toBeChecked();
         await expect(page.getByRole('group', { name: /^Invitation from/ })).toHaveCount(2);
         // A party that already invited the player has no Ask to join (Francis, 30 Dec 2026).
         await expect(page.getByRole('button', { name: /^Ask to join / })).toHaveText(['Ask to join']);

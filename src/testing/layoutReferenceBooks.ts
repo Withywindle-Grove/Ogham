@@ -1,6 +1,6 @@
 // The GM's Reference's and Setting rules' states that no drawing shows (#2516), invented: `&reference=one`, one pack in
 // the campaign, so no row of packs; `five`, five packs, two with long names, and River Rules with a long list of items, a
-// long item name, entries in two groups, a table and the book's own GM pages.
+// long item name, entries in two groups, a table and the book's own GM pages; `levels`, Fen Rules' class with a progression.
 import type { FakeWorld } from './fakeDb.ts';
 
 const LONG = 'Lantern pole of the Wardens beyond the Drowned Causeway, with its seventeen hooks';
@@ -10,6 +10,11 @@ export function addReferenceBooks(world: FakeWorld, flag: string, { campaign, gm
     const links = world.tables.campaign_packs.filter((link) => link.id !== 'campaign-pack-fen');
     world.tables.campaign_packs.splice(0, world.tables.campaign_packs.length, ...links);
     return;
+  }
+  if (flag === 'levels') {
+    // A class with a progression: "Progression" and each "Level n" stand over nested lines (review of PR 2534).
+    const data = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as Record<string, unknown>;
+    data.progression = [1, 3].map((level) => ({ level, hitDice: `${level}d8`, attack: 20 - level }));    return;
   }
   if (flag !== 'five') return;
   const entry = (pack: string, kind: string, id: string, name: string, data: Record<string, unknown>) =>

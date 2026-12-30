@@ -528,7 +528,7 @@ export function Lines({ lines, kv = false, tableOf, links, home = null }: { line
   return (
     <dl className={kv ? 'rules-browser__lines rules-browser__lines--kv' : 'rules-browser__lines'}>
       {lines.map((line, index) => (
-        <div key={`${line.label}-${index}`} className="rules-browser__line">
+        <div key={`${line.label}-${index}`} className={line.lines && line.label === 'Abilities' ? 'rules-browser__line rules-browser__line--heading' : 'rules-browser__line'}>
           <dt>{line.label}</dt>
           <dd>{line.lines ? <Lines lines={line.lines} tableOf={tableOf} links={links} home={home} /> : line.text ? <LineText text={line.text} tableOf={tableOf} links={links} home={home} /> : line.value && <LinkedNote text={line.value} home={home} links={links} />}</dd>
         </div>

@@ -191,13 +191,14 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* The label over nested lines is their heading, not a line with nothing in it (approved 2026-12-29, 2516-pack-list). */
-:is(.rules-browser, .gm-reference) .rules-browser__line:has(> dd > dl) {
+/* "Abilities" over a class's abilities is their heading, not a line with nothing in it (approved 2026-12-29,
+   2516-pack-list). Other labels over nested lines ("Progression", "Level 3") stay as drawn in group 5 of #2479. */
+:is(.rules-browser, .gm-reference) .rules-browser__line--heading {
   gap: var(--space-1);
   padding-block-start: var(--space-4);
 }
 
-:is(.rules-browser, .gm-reference) .rules-browser__line:has(> dd > dl) > dt {
+:is(.rules-browser, .gm-reference) .rules-browser__line--heading > dt {
   color: var(--book-label);
   font-size: var(--text-weather-line);
   font-weight: var(--weight-book-name);

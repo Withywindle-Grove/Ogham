@@ -152,6 +152,16 @@ const STATES: State[] = [
     },
   },
   {
+    name: 'setting-rules-levels',
+    part: rules,
+    open: async (page) => {
+      await settingRules(page, '&reference=levels');
+      await page.getByText(/^Classes: /).click();
+      await page.getByRole('button', { name: /^Lantern Warden/ }).click();
+      await expect(rules(page).locator('dt', { hasText: /^Progression$/ })).toBeVisible();
+    },
+  },
+  {
     name: 'setting-rules-class',
     part: rules,
     open: async (page) => {
@@ -323,6 +333,17 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
         await state(name).open(page);
         const label = nested(state(name).part(page)).first();
         expect([await style(label, 'color'), await style(label, 'font-size'), await style(label, 'font-weight')]).toEqual([await token(page, '--book-label'), '18px', '700']);
+      }
+    });
+
+    // Purpose 9: only "Abilities" is a heading; a progression's labels stay quiet lines, as drawn.
+    test('a class’s progression keeps quiet labels', async ({ page }) => {
+      await state('setting-rules-levels').open(page);
+      const red = await token(page, '--book-label');
+      for (const words of [/^Progression$/, /^Level 1$/]) {
+        const label = state('setting-rules-levels').part(page).locator('dt', { hasText: words }).first();
+        await expect(label).toBeVisible();
+        expect(await style(label, 'color')).not.toEqual(red);
       }
     });
 

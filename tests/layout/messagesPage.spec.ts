@@ -9,6 +9,7 @@
 //      The toggle is right beside its words.
 //   5. To has its ⓘ right beside it; a tap opens the sentence.
 //   6. A long name over a thread wraps beside Back, and never goes under the ✕.
+//   7. Escape on a pop-up over the panel closes the pop-up alone.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -98,6 +99,22 @@ const STATES: State[] = [
   },
   { name: 'player-two', open: (page) => messages(page, '&messages=two', 'player') },
   { name: 'new', open: newMessage },
+  {
+    name: 'attach',
+    open: async (page) => {
+      await thread(page);
+      await panel(page).getByRole('button', { name: 'Attach' }).click();
+      await expect(page.getByRole('dialog', { name: 'Attach' })).toBeVisible();
+    },
+  },
+  {
+    name: 'picture-full',
+    open: async (page) => {
+      await thread(page, '&messages=picture');
+      await panel(page).getByRole('button', { name: /lantern-light/ }).click();
+      await expect(page.locator('img.messages__full')).toBeVisible();
+    },
+  },
 ];
 
 for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) {
@@ -195,6 +212,18 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
       await expect(words.getByText("What everyone hears, say aloud.")).toBeVisible();
       expect(await olderFamilies(words)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/messages-to-${size.width}-light.png` });
+    });
+
+    // Purpose 7.
+    test('Escape closes a pop-up over Messages and keeps the typed words', async ({ page }) => {
+      await newMessage(page);
+      const field = panel(page).getByLabel('Message', { exact: true });
+      await field.fill('Sorrel is the ferryman.');
+      await panel(page).getByRole('button', { name: /^Pick one or more characters/ }).click();
+      await expect(page.getByRole('dialog', { name: 'To' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', { name: 'To' })).toHaveCount(0);
+      await expect(field).toHaveValue('Sorrel is the ferryman.');
     });
   });
 }

@@ -3137,7 +3137,7 @@ describe('companies', () => {
     await user.click(screen.getByRole('button', { name: 'Party' }));
     const found = within(await screen.findByRole('form', { name: 'Found a party' }));
     await user.type(found.getByLabelText('Name'), 'The Reed Cutters');
-    await user.click(found.getByRole('checkbox', { name: 'Ash' }));
+    await user.click(found.getByRole('switch', { name: 'Ash' }));
     await user.click(found.getByRole('button', { name: 'Found it' }));
     expect(await screen.findByRole('heading', { name: 'The Reed Cutters' })).toBeTruthy();
     expect(world.tables.company_invitations).toMatchObject([{ kind: 'cofounder', status: 'open' }]);
