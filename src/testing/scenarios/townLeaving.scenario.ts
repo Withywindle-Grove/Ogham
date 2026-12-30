@@ -131,6 +131,10 @@ export const scenarios: Scenario[] = [
         else await leaveWith(ctx, m, [goes === 'payer' ? m.h.wren : m.h.ash], m.hut);
         const of = `${goes} (${ctx.side})`;
         expect([(await asked(ctx, 'playerA', m)).length, await asked(ctx, 'playerB', m), await sharing(ctx, room), (await standing(ctx, m, room))[2]], of).toEqual([goes === 'sharer' ? 0 : 1, [], goes === 'payer' ? 1 : 0, null]);
+        // What ends at the start is private; the start itself is everybody's news who goes.
+        const [start] = (await ctx.stored('events', { campaign_id: m.h.campaign.id, type: 'expedition.start', target_table: 'expeditions' })).sort((a, b) => Number(b.seq) - Number(a.seq));
+        const reads = (who: 'playerA' | 'playerB') => ctx.read(who, async (db) => (await db.from('events').select('*').eq('id', String(start!.id))).data!.length);
+        if (goes === 'both') expect([await reads('playerA'), await reads('playerB')], of).toEqual([1, 1]);
         if (goes !== 'payer') continue;
         await clockTo(ctx, m, dusk(1));
         expect(await standing(ctx, m, room), of).toEqual([HERONS, 0, null, null]);

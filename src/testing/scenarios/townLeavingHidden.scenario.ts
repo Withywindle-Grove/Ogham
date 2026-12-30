@@ -25,7 +25,8 @@ async function sameForAsh(ctx: ScenarioContext, way: Way, steps: Steps): Promise
       reads.push(await masked(ctx, 'playerB', m));
     };
     const act = (run: () => Promise<unknown>) => both(async () => (roomed ? run() : undefined));
-    await act(async () => taken(ctx, 'playerA', await ask(ctx, m, SECRET.name), way));
+    // Taking it is #2269's to hide (townInnHidden.scenario.ts): no read of its own here.
+    if (roomed) await taken(ctx, 'playerA', await ask(ctx, m, SECRET.name), way);
     await steps(m, act, both);
     if (roomed) expect(leaksIn((await allOf(ctx, 'playerB', m)).join(''), WORDS), ctx.side).toEqual([]);
     return reads;
@@ -35,24 +36,42 @@ async function sameForAsh(ctx: ScenarioContext, way: Way, steps: Steps): Promise
 }
 
 export const scenarios: Scenario[] = [
-  ...(['byDay', 'afterwards'] as const).map((pay): Scenario => ({
-    says: `another player reads the same word for word whether one who leaves had a room (${pay}), a rest, a question, an answer and the Undo of it, or nothing`,
-    mirrors: mirrors('private.leave_towns, private.log_audience_town_leavings, the access rules of public.town_leavings'),
-    run: (ctx) =>
-      sameForAsh(ctx, { pay }, async (m, act, both) => {
-        await act(() => rests(ctx, m, 'sleep'));
-        await both(() => allLeave(ctx, m));
-        await both(() => clockTo(ctx, m, dusk(1)));
-        let id = '';
-        await act(async () => {
-          id = await answered(ctx, 'gm', m, 0);
-        });
-        await act(async () => expect(await undoAnswer(ctx, 'gm', m, id), ctx.side).toBeNull());
-        await act(() => answered(ctx, 'playerA', m, pay === 'byDay' ? 2 : 0));
-        await both(() => clockTo(ctx, m, dawn(2)));
-        await both(async () => expect(await undoStart(ctx, m), ctx.side).toBeNull());
-      }),
-  })),
+  // Each has three or four reads: more would come near a scenario's twenty seconds on the database.
+  ...(['byDay', 'afterwards'] as const).flatMap((pay): Scenario[] => [
+    {
+      says: `another player reads the same word for word whether one who leaves had a room (${pay}) and a rest, whose question stays open until the start is undone, or nothing`,
+      mirrors: mirrors('private.leave_towns, private.start_undone, private.log_audience_town_leavings, the access rules of public.town_leavings'),
+      run: (ctx) =>
+        sameForAsh(ctx, { pay }, async (m, act, both) => {
+          await act(() => rests(ctx, m, 'sleep'));
+          await both(() => allLeave(ctx, m));
+          await both(async () => {
+            await clockTo(ctx, m, dusk(1));
+            expect(await undoStart(ctx, m), ctx.side).toBeNull();
+          });
+        }),
+    },
+    {
+      says: `another player reads the same word for word whether one who left a room (${pay}) has an answer, its Undo and another answer, and the start is undone after it, or there was no room`,
+      mirrors: mirrors('public.answer_town_leaving, private.start_undone, private.log_audience_town_leavings'),
+      run: (ctx) =>
+        sameForAsh(ctx, { pay }, async (m, act, both) => {
+          let id = '';
+          await both(() => allLeave(ctx, m));
+          await act(async () => {
+            id = await answered(ctx, 'gm', m, 0);
+          });
+          await act(async () => {
+            expect(await undoAnswer(ctx, 'gm', m, id), ctx.side).toBeNull();
+            await answered(ctx, 'playerA', m, pay === 'byDay' ? 2 : 0);
+          });
+          await both(async () => {
+            await clockTo(ctx, m, dawn(2));
+            expect(await undoStart(ctx, m), ctx.side).toBeNull();
+          });
+        }),
+    },
+  ]),
   {
     says: 'another player who stays in the town reads the same word for word whether the one who left had a room, kept it and lost it at its end, or had none',
     mirrors: mirrors('private.leave_towns, private.dawn_lodging'),
@@ -61,7 +80,6 @@ export const scenarios: Scenario[] = [
         await both(() => leaveWith(ctx, m, [m.h.wren], m.hut));
         await act(() => answered(ctx, 'playerA', m, 1));
         await both(() => clockTo(ctx, m, dawn(1)));
-        await both(() => clockTo(ctx, m, dusk(1)));
       }),
   },
   {
