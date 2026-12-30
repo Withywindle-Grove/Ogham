@@ -1,0 +1,89 @@
+/* The start time and the calendar's start, in Rules for this campaign's Time and calendar (#2509; CalendarStart.tsx).
+   Tokens only. A form is one line on a tablet, its button at the right; on a phone each part takes a line of its own. */
+.start-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding-block: var(--space-2);
+}
+
+.start-line__heading,
+.start-line__said {
+  margin: 0;
+  font-size: var(--text-weather-line);
+  line-height: var(--line-body);
+}
+
+.start-line__heading {
+  padding-block: var(--space-2) var(--space-1);
+}
+
+.start-line + .start-line__heading--next {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.start-line__said {
+  padding-block: var(--space-1) var(--space-2);
+}
+
+.start-line__number,
+.start-line__month {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.start-line__name {
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+}
+
+/* A long month's name ends in the box; the line keeps room for the day and the button on a tablet. */
+.start-line__month > .field__input {
+  inline-size: 18rem;
+  min-inline-size: 0;
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+}
+
+.start-line__set {
+  align-self: center;
+  margin-inline-start: auto;
+}
+
+/* What is wrong, on a line of its own under the form. */
+.start-line > .error-line {
+  flex: 1 0 100%;
+}
+
+@media (max-width: 699px) {
+  .start-line > * {
+    flex: 1 0 100%;
+    box-sizing: border-box;
+  }
+
+  .start-line__number,
+  .start-line__month {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .start-line__month > .field__input {
+    flex: 1;
+  }
+
+  .start-line__set {
+    min-block-size: var(--tap-hp);
+    margin-inline-start: 0;
+    font-size: var(--text-weather-line);
+  }
+}
+
+/* The clock couldn't be read: the same space under the band as under a form. */
+.start-line__heading + .error-line {
+  margin-block-end: var(--space-2);
+}

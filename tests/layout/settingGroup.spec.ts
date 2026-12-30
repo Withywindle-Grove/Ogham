@@ -6,15 +6,15 @@
 //   ⓘ, the Switches, the segments or the ▾ button, "Run by hand ›") is 44 px and 8 px from the others; a core rule has
 //   nothing to tap but its ⓘ; rows sit one indent in, never more; axe finds no serious problem.
 //   A pick-one is segments on a tablet and the ▾ button on a phone. A follow-up shows only once its parent is on.
-//   A row with one line under its name is no taller than page 57 draws it (73 px), and a name's ⓘ follows its last word,
-//   however the name wraps.
+//   A row with one line under its name is no taller than its two lines and its 12 px above and below (#2509: 77 px on a
+//   tablet), and a name's ⓘ follows its last word, however the name wraps.
 //   Each test saves a named picture of its frame into layout-screens, for the built screen beside the approved one.
 //   92-6 (#1360): a toolkit switched glows its row once, no toast, on the Rules tab and on set-up step 3. Pictures named
 //   1360-toolkit-glow-built-* and 1360-toolkit-glow-setup-built-*.
 //   Page 62 (frames 62-1 and 62-3, approved 2026-12-04; 62-4's states): a pick list is a row right under the core rule
 //   it limits, its button "9 of 12 allowed ▾" and its ⓘ; the Adventures fold comes after the last chapter, an
 //   adventure's own rule one indent in, at its row's edge; an add-on is headed "Written for <setting>."; a chapter's line
-//   stays one line at 375 px ("3 off"); 0 of 999 with a 70-letter name fits. Pictures named pick-lists-*.
+//   is short at 375 px ("3 off"), two lines at most; 0 of 999 with a 70-letter name fits. Pictures named pick-lists-*.
 //   62-4, nothing allowed (ds4-words): the setting's own list with none allowed says "No class is allowed: nobody can make a
 //   character." under its line, whole, inside the row, and 8 px from every target. Pictures named nothing-allowed-*.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -136,13 +136,15 @@ async function check(page: Page, group: Locator, width: number) {
     );
     const left = root.getBoundingClientRect().left;
     // A fold's own rows step in under its name, so the rows after it read as outside it (sitting C of #459).
-    const indents = [...root.querySelectorAll('.supplement__kind .rule-row')].map((row) => Math.round(row.getBoundingClientRect().left - left) - (row.closest('.supplement__topic') ? 24 : 0));
+    // On the GM's tile a phone gives a chapter's rows the tile's own edge (#2509): no step there, but in a fold.
+    const step = root.closest('.campaign-rules--tile') && innerWidth < 700 ? 0 : 24;
+    const strayed = [...root.querySelectorAll('.supplement__kind .rule-row')].map((row) => Math.round(row.getBoundingClientRect().left - left) - (row.closest('.supplement__topic') ? 24 : 0)).filter((indent) => indent !== step);
     const cut = [...root.querySelectorAll('.rule-row *')].filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 2 && getComputedStyle(el).display !== 'inline').map((el) => el.textContent);
-    return { small, close, indents: [...new Set(indents)], cut, right: Math.max(...boxes.map((t) => t.box.right)) };
+    return { small, close, strayed: [...new Set(strayed)], cut, right: Math.max(...boxes.map((t) => t.box.right)) };
   });
   expect(m.small, 'every target 44 px').toEqual([]);
   expect(m.close, 'every target 8 px from the others').toEqual([]);
-  expect(m.indents.filter((i) => i !== 24), 'one indent, never more').toEqual([]);
+  expect(m.strayed, 'one indent, never more').toEqual([]);
   expect(m.cut, 'no words cut').toEqual([]);
   expect(m.right).toBeLessThanOrEqual(width);
   expect(await layoutProblems(page)).toEqual([]);
@@ -157,6 +159,10 @@ for (const size of [
     test.describe(`a setting's chapters (${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
+      // A row's name on one line and what stands under it, in the 18 and 16 px of the GM's tile (#2509): one line under it
+      // on a tablet, two on a phone.
+      const oneLineRow = size.name === 'phone' ? 101 : 77;
+
       test('57-1: a chapter open, its fold too', async ({ page }) => {
         const group = await openSetting(page, 'Fen Rules, Advanced', ['Adventuring', 'Other fight matters']);
         await expect(group.getByText(LONG)).toBeVisible();
@@ -166,15 +172,16 @@ for (const size of [
         const carrying = group.getByRole('group', { name: 'Carrying', exact: true });
         await expect(carrying.getByRole('button', { name: 'Carrying: Light, 1 of 2. Change' })).toHaveCount(size.name === 'phone' ? 1 : 0);
         await expect(carrying.getByRole('button', { name: 'Detailed' })).toHaveCount(size.name === 'phone' ? 0 : 1);
-        expect((await group.getByRole('group', { name: 'The long road back', exact: true }).boundingBox())!.height).toBeLessThanOrEqual(73);
-        // The ⓘ's 44 px box starts where the name's last word ends, on that word's line.
+        expect((await group.getByRole('group', { name: 'The long road back', exact: true }).boundingBox())!.height).toBeLessThanOrEqual(oneLineRow);
+        // The ⓘ's 44 px box starts 6 px before the name's last word ends, so its ring is 7 px after it (std-21; on the tile
+        // since #2509), on that word's line.
         const strayed = await group.locator('.rule-row__name:has(.info-button)').evaluateAll((names) =>
           names.flatMap((name) => {
             const words = document.createRange();
             words.selectNode(name.firstChild!);
             const last = [...words.getClientRects()].at(-1)!;
             const info = name.querySelector('.info-button')!.getBoundingClientRect();
-            const beside = Math.abs(info.left - last.right) <= 1 && Math.abs(info.top + info.height / 2 - (last.top + last.height / 2)) <= 6;
+            const beside = Math.abs(info.left + 6 - last.right) <= 1 && Math.abs(info.top + info.height / 2 - (last.top + last.height / 2)) <= 6;
             return beside ? [] : [name.textContent];
           }),
         );
@@ -273,7 +280,7 @@ for (const size of [
         // The row stays one line, as page 57 draws it: its page and when it can change wait behind the ⓘ.
         const row = group.getByRole('group', { name: 'The long road back', exact: true });
         await expect(row.getByText(/p\. 6/)).toHaveCount(0);
-        expect((await row.boundingBox())!.height).toBeLessThanOrEqual(73);
+        expect((await row.boundingBox())!.height).toBeLessThanOrEqual(oneLineRow);
         await row.getByRole('button', { name: 'About The long road back' }).click();
         const about = page.getByRole('dialog', { name: 'The long road back' });
         await expect(about.getByText("p. 6. Can't change once the campaign starts.")).toBeVisible();
@@ -285,12 +292,13 @@ for (const size of [
 
       test('62-1: a pick list under its core rule, the Adventures after the last chapter', async ({ page }) => {
         const group = await openSetting(page, 'Fen Rules, Advanced', ['Player characters']);
-        // The chapter's line names what is off, in full on a tablet and as "3 off" on a phone, on one line (Q-crit-2).
+        // The chapter's line names what is off, in full on a tablet and as "3 off" on a phone: on one line on a tablet
+        // (Q-crit-2), on two at most on a phone, where the name is 18 px as on every fold of the tile (#2509).
         const line = group.getByRole('button', { name: /^Player characters, / });
         await expect(line).toHaveAccessibleName(size.name === 'phone' ? /, \d+ choices, \w+ on; 3 off$/ : /, \d+ choices, \w+ on; 3 classes off$/);
         const label = line.locator('.campaign-rules__label');
         const lineHeight = await label.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
-        expect((await label.boundingBox())!.height, 'the chapter line on one line').toBeLessThan(lineHeight * 1.5);
+        expect((await label.boundingBox())!.height, 'the lines of the chapter line').toBeLessThan(lineHeight * (size.name === 'phone' ? 2.5 : 1.5));
         const chapter = group.getByRole('group', { name: 'Player characters', exact: true });
         const list = chapter.getByRole('group', { name: 'Allowed classes', exact: true });
         await expect(list.getByText('Changes Classes and levels')).toBeVisible();

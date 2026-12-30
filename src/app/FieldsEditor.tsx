@@ -20,12 +20,13 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { sayFailed } from '../ui/onScreen.ts';
 import { tappedButton } from '../ui/refusal.tsx';
 import { InfoButton } from '../ui/parts.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { FieldForm } from './FieldForm.tsx';
 
 /**
  * The explainer words, each behind an ⓘ (#1133 c; Francis's pick of 2026-12-19): `about` in the heading's ⓘ before how
- * to move a field (R4-20); `empty` beside + Add a field (R4-21); `hidden` beside Hidden fields (R4-22).
+ * to move a field (R4-20); `empty` beside Add a field (R4-21); `hidden` beside Hidden fields (R4-22).
  */
 export const FIELDS_WORDS = {
   about: 'Every character in this campaign has these. Players fill them in when they make a character.',
@@ -110,9 +111,7 @@ export function FieldsEditor({
       {fields === null && <p role="status">Opening…</p>}
       {fields === 'error' && (
         <>
-          <p className="form-error" role="alert">
-            Couldn't load the fields. Check your connection and try again.
-          </p>
+          <ErrorLine>Couldn't load the fields. Check your connection and try again.</ErrorLine>
           <button type="button" className="button-secondary" onClick={() => reload()}>
             Try again
           </button>
@@ -153,7 +152,7 @@ export function FieldsEditor({
                   <span className="gm__row-name">{field.label}</span>
                   <span className="gm__meta">{describeField(field)}</span>
                 </button>
-                <span className="gm__actions">
+                <span className="fields__actions">
                   <button type="button" className="button-secondary button-secondary--small" aria-label={`Edit ${field.label}`} onClick={() => setEditing(field)}>
                     <Icon name="edit" size={20} />
                     Edit
@@ -189,10 +188,11 @@ export function FieldsEditor({
         />
       ) : (
         Array.isArray(fields) && (
-          // #1133 c, R4-21: with no field yet, what to add opens from the ⓘ beside + Add a field.
+          // #1133 c, R4-21: with no field yet, what to add opens from the ⓘ beside Add a field.
           <div className="fields__add-row">
-            <button type="button" className="picker__new" onClick={() => setEditing('new')}>
-              + Add a field
+            <button type="button" className="button-secondary" onClick={() => setEditing('new')}>
+              <Icon name="plus" size={20} />
+              Add a field
             </button>
             {shown.length === 0 && <InfoButton label="adding a field" onOpen={() => blocked.explain('Add a field', FIELDS_WORDS.empty, tappedButton())} />}
           </div>
@@ -217,7 +217,7 @@ export function FieldsEditor({
                   <span className="gm__row-name">{field.label}</span>
                   <span className="gm__meta">{describeField(field)}</span>
                 </span>
-                <span className="gm__actions">
+                <span className="fields__actions">
                   <button type="button" className="button-secondary button-secondary--small" aria-label={`Show ${field.label}`} onClick={() => hide(field, false)}>
                     <Icon name="eye" size={20} />
                     Show

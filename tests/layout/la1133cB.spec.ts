@@ -10,7 +10,7 @@
 //   check's Hit opens none.)
 //   (Review of PR 1446, finding 1: each state the change touches, pictured.)
 //   5. The form of a made field: Save and Cancel, Type's ⓘ (R3-18, R4-23); Edit, Hide and Delete one height.
-//   6. Every field hidden: + Add a field with its ⓘ beside it (R4-21); Hidden fields with its ⓘ after the fold's words,
+//   6. Every field hidden: Add a field with its ⓘ beside it (R4-21); Hidden fields with its ⓘ after the fold's words,
 //      outside the fold's button; Show and Delete with their icons, one height (R3-17, R4-22).
 //   7. The rules' pop-ups: "Change …?" with Change to and Not now (R3-20), "Reset to the books' defaults?" with Reset
 //      and Not now (R3-21), and an optional rule's ask with Change it and Keep (R3-22).
@@ -69,7 +69,7 @@ for (const size of SIZES) {
     test('1 and 2: Character fields and the field form', async ({ page }) => {
       await openRules(page);
       await page.getByRole('button', { name: /^Character fields/ }).click();
-      await page.getByRole('button', { name: '+ Add a field' }).click();
+      await page.getByRole('button', { name: 'Add a field' }).click();
       await page.getByLabel('Name', { exact: true }).fill('Grit of the Long Causeway Wardens');
       await page.getByLabel('Type').selectOption('Number');
       await expect(page.getByRole('button', { name: 'About the type' })).toBeVisible();
@@ -114,7 +114,7 @@ for (const size of SIZES) {
     test('5 and 6: a made field’s form, a hidden field, and no field shown', async ({ page }) => {
       await openRules(page);
       await page.getByRole('button', { name: /^Character fields/ }).click();
-      await page.getByRole('button', { name: '+ Add a field' }).click();
+      await page.getByRole('button', { name: 'Add a field' }).click();
       await page.getByLabel('Name', { exact: true }).fill('Grit of the Long Causeway Wardens');
       await page.getByRole('button', { name: 'Add field' }).click();
       // Edit, Hide and Delete share one height (rule 3: buttons in a group share their size).
@@ -128,7 +128,7 @@ for (const size of SIZES) {
       await shot(page, 'field-form-made', size.name);
       await page.getByRole('button', { name: 'Cancel' }).click();
 
-      // Every field hidden: none shown, + Add a field with its ⓘ (R4-21), and the hidden ones in their fold.
+      // Every field hidden: none shown, Add a field with its ⓘ (R4-21), and the hidden ones in their fold.
       const hide = page.getByRole('list', { name: 'Character fields' }).getByRole('button', { name: /^Hide / });
       while ((await hide.count()) > 0) await hide.first().click();
       await expect(page.getByRole('button', { name: 'About adding a field' })).toBeVisible();

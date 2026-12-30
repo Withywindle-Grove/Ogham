@@ -1131,7 +1131,7 @@ const SCENES: Scene[] = [
       await openTab(page, 'Rules');
       // Character fields is a group in Rules for this campaign (N20, ruled 2026-10-28), opened here to check it.
       await page.getByRole('button', { name: /^Character fields/ }).click();
-      await expect(page.getByRole('button', { name: '+ Add a field' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Add a field' })).toBeVisible();
     },
   },
   {

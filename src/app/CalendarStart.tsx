@@ -2,6 +2,8 @@
 // line). Until it's set, the time strip reads "Day N" with a quiet Set date › for the GM; nothing blocks.
 //   * CalendarStartForm: the month and the day the campaign's clock starts on. Calendar start in Rules
 //     for this campaign; on Scene the date is set in SetDateSheet.tsx. A pack's `calendar.defaultStart` prefills it.
+//   * StartTimeHeading and StartTimeForm: the first day's start time (B13), there too; both forms in the standard look
+//     (#2509, CalendarStart.css).
 //   * WhichSeason: the first step that needs the season asks "Which season?" with one chip per season; a tap makes
 //     the day the advance lands on that season's first day (today, outside an advance), the start worked back from
 //     the clock (ruled 2026-10-30; editable later). "Not
@@ -10,9 +12,15 @@ import { useId, useState } from 'react';
 import type { CalendarMonth, CalendarStart } from '../modules/expedition/clock.ts';
 import type { StartTime } from '../modules/expedition/play.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { ActionBar, Chip, InfoButton } from '../ui/parts.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
+import { Chip, InfoButton } from '../ui/parts.tsx';
+import { TypedStepper } from '../ui/Stepper.tsx';
 import { WithInfo } from '../ui/WithInfo.tsx';
+import { numberIn, roundTheClock, twoDigits } from './clockSteps.ts';
 import './SceneTime.css';
+import './CalendarStart.css';
 
 /**
  * "14 Reedmonth": a start date in words (the month's name; "Month 3" if the calendar has no such month). A day past
@@ -68,10 +76,18 @@ export function CalendarStartForm({
   const [month, setMonth] = useState(String(start?.month ?? 1));
   const [day, setDay] = useState(String(start?.day ?? 1));
   const [problem, setProblem] = useState<string | null>(null);
+  const blocked = useBlockedSheet();
+  const chosen = months[Number(month) - 1];
+  // As Set the date's (SetDateSheet.tsx): a day past the month's last can always come back down.
+  const stepDay = (by: 1 | -1) => {
+    const next = numberIn(day) + by;
+    if (chosen && (next < 1 || (by > 0 && next > chosen.days))) return blocked.explain(`${chosen.name} has days 1 to ${chosen.days}`, '', tappedButton());
+    setDay(String(next));
+  };
   return (
-    <div className="calendar-start">
-      <label className="field" htmlFor={monthId}>
-        <span className="label">Month</span>
+    <div className="start-line">
+      <label className="start-line__month" htmlFor={monthId}>
+        <span className="start-line__name">Month</span>
         <select id={monthId} className="field__input" value={month} onChange={(e) => setMonth(e.target.value)}>
           {months.map((m, i) => (
             <option key={`${i}-${m.name}`} value={String(i + 1)}>
@@ -80,29 +96,33 @@ export function CalendarStartForm({
           ))}
         </select>
       </label>
-      <label className="field" htmlFor={dayId}>
-        <span className="label">Day</span>
-        <input id={dayId} className="field__input field__input--short" inputMode="numeric" pattern="[0-9]*" value={day} onChange={(e) => setDay(e.target.value)} />
+      <SteppedNumber id={dayId} name="Day" value={day} onChange={setDay} onStep={stepDay} />
+      <button
+        type="button"
+        className="button-secondary start-line__set"
+        onClick={() => {
+          const checked = checkStart(months, Number(month), day);
+          if ('problem' in checked) return setProblem(checked.problem);
+          setProblem(null);
+          onSave(checked);
+        }}
+      >
+        Set the date
+      </button>
+      {problem && <ErrorLine>{problem}</ErrorLine>}
+      {blocked.sheet}
+    </div>
+  );
+}
+
+/** A number a person sets (std-20): its word in bold, then − and + with the number between them, typed too. */
+function SteppedNumber({ id, name, value, onChange, onStep }: { id: string; name: string; value: string; onChange: (text: string) => void; onStep: (by: 1 | -1) => void }) {
+  return (
+    <div className="start-line__number">
+      <label className="start-line__name" htmlFor={id}>
+        {name}
       </label>
-      {problem && (
-        <p className="form-error" role="alert">
-          {problem}
-        </p>
-      )}
-      <ActionBar>
-        <button
-          type="button"
-          className="button-primary"
-          onClick={() => {
-            const checked = checkStart(months, Number(month), day);
-            if ('problem' in checked) return setProblem(checked.problem);
-            setProblem(null);
-            onSave(checked);
-          }}
-        >
-          Set the date
-        </button>
-      </ActionBar>
+      <TypedStepper id={id} label={name} value={value} onChange={onChange} onStep={onStep} />
     </div>
   );
 }
@@ -155,10 +175,8 @@ export function WhichSeason({
 export function StartTimeHeading({ moved }: { moved: boolean | null }) {
   const [about, setAbout] = useState(false);
   return (
-    <div>
-      <WithInfo className="label" info={moved !== null && <InfoButton label="Start time" onOpen={() => setAbout(true)} />}>
-        <h4 className="label start-time__heading">Start time</h4>
-      </WithInfo>
+    <div className="start-line__heading">
+      <WithInfo info={moved !== null && <InfoButton label="Start time" onOpen={() => setAbout(true)} />}>Start time</WithInfo>
       {about && (
         <Dialog label="Start time" onClose={() => setAbout(false)}>
           <p className="reading">{moved ? START_WORDS.moved : START_WORDS.notMoved}</p>
@@ -189,62 +207,32 @@ export function StartTimeForm({
   minutesInHour: number;
   onSave: (start: { hour: number; minute: number }) => void;
 }) {
+  const hourId = useId();
+  const minuteId = useId();
   const [hour, setHour] = useState(String(start.hour));
-  const [minute, setMinute] = useState(String(start.minute).padStart(2, '0'));
+  const [minute, setMinute] = useState(twoDigits(start.minute));
   const [problem, setProblem] = useState<string | null>(null);
   const shown = `${String(start.hour).padStart(2, '0')}:${String(start.minute).padStart(2, '0')}`;
   if (moved) {
-    return (
-      <div className="calendar-start">
-        <p className="reading">
-          The first day started at {shown}.
-        </p>
-      </div>
-    );
+    return <p className="start-line__said">The first day started at {shown}.</p>;
   }
   return (
-    <div className="calendar-start">
-      <StartHourFields hour={hour} minute={minute} onHour={setHour} onMinute={setMinute} />
-      {problem && (
-        <p className="form-error" role="alert">
-          {problem}
-        </p>
-      )}
-      <ActionBar>
-        <button
-          type="button"
-          className="button-secondary"
-          onClick={() => {
-            const checked = checkStartTime(hour, minute, hoursInDay, minutesInHour);
-            if ('problem' in checked) return setProblem(checked.problem);
-            setProblem(null);
-            onSave(checked);
-          }}
-        >
-          Set start time
-        </button>
-      </ActionBar>
-    </div>
-  );
-}
-
-/**
- * The start time's Hour and Minute in Rules for this campaign, two plain boxes until that page's redraw. Set the date
- * (SetDateSheet.tsx) asks the same two in the standard look.
- */
-export function StartHourFields({ hour, minute, onHour, onMinute }: { hour: string; minute: string; onHour: (hour: string) => void; onMinute: (minute: string) => void }) {
-  const hourId = useId();
-  const minuteId = useId();
-  return (
-    <div className="start-time__fields">
-      <label className="field" htmlFor={hourId}>
-        <span className="label">Hour</span>
-        <input id={hourId} className="field__input field__input--short" inputMode="numeric" pattern="[0-9]*" value={hour} onChange={(e) => onHour(e.target.value)} />
-      </label>
-      <label className="field" htmlFor={minuteId}>
-        <span className="label">Minute</span>
-        <input id={minuteId} className="field__input field__input--short" inputMode="numeric" pattern="[0-9]*" value={minute} onChange={(e) => onMinute(e.target.value)} />
-      </label>
+    <div className="start-line">
+      <SteppedNumber id={hourId} name="Hour" value={hour} onChange={setHour} onStep={(by) => setHour(String(roundTheClock(hour, by, 1, hoursInDay)))} />
+      <SteppedNumber id={minuteId} name="Minute" value={minute} onChange={setMinute} onStep={(by) => setMinute(twoDigits(roundTheClock(minute, by, minutesInHour > 5 ? 5 : 1, minutesInHour)))} />
+      <button
+        type="button"
+        className="button-secondary start-line__set"
+        onClick={() => {
+          const checked = checkStartTime(hour, minute, hoursInDay, minutesInHour);
+          if ('problem' in checked) return setProblem(checked.problem);
+          setProblem(null);
+          onSave(checked);
+        }}
+      >
+        Set start time
+      </button>
+      {problem && <ErrorLine>{problem}</ErrorLine>}
     </div>
   );
 }

@@ -115,9 +115,10 @@ const oneGroup = (row: Locator) =>
  * text nodes only: a range over the whole button also returns the boxes of its spans, and the label's span stretches
  * across its grid column, so it would measure the row, not the words.
  */
-async function infoAfterWords(card: Locator, row: RegExp, words: string) {
+async function infoAfterWords(card: Locator, row: RegExp, words: string, part?: string) {
+  const fold = card.getByRole('button', { name: row });
   const [wordsEnd, info] = await Promise.all([
-    card.getByRole('button', { name: row }).evaluate((el) => {
+    (part ? fold.locator(part) : fold).evaluate((el) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       let end = -Infinity;
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -242,7 +243,9 @@ for (const size of [
       const words = 'Two packs offer it; one choice counts for the campaign.';
       const card = page.locator('.rule-card', { has: page.getByRole('button', { name: words }) });
       await expect(card).toBeVisible();
-      expect(await infoAfterWords(card, /^New choice for/, words)).toBe(true);
+      // Directly after the rule's name, before what counts now (#2509): its ring is 7 px after the last letter, so its 44 px
+      // box begins 5 or 6 px before that letter ends.
+      expect(await infoAfterWords(card, /^New choice for/, words, '.campaign-rules__name')).toMatch(/^the ⓘ is -[56] px after/);
       await check(page, 'new-choice-card', card);
       await openInfo(page, words, 'New choice for ac style', 'new-choice-card-info', card);
     });

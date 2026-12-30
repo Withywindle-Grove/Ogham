@@ -620,8 +620,11 @@ export function GmCampaign({
   // urgent "!" and Messages at the right (92-1). The drawer's Log and Reference are the Menu bar's own (MenuBarStart).
   // Page 71's pill on the GM's Scene (ST3a, #1200), on either top row.
   const pill = section === 'scene' ? sceneStates.pill : undefined;
+  // The sections in the standard look: the top row and the phone's tab bar take their typeface too (#2461, #2509).
+  const newLook = section === 'players' || section === 'rules';
   const top = bar ? (
     <TopRow
+      newLook={newLook}
       onBack={onBack}
       drawer={heading.name}
       menuBar={{
@@ -640,6 +643,7 @@ export function GmCampaign({
   ) : (
     // A phone and a phone on its side (#1336; 92-P5, 92-P5s): ≡, Notices, the name, the "!" and ✉; Reference in the drawer.
     <TopRow
+      newLook={newLook}
       back="Your campaigns"
       backShort="Campaigns"
       onBack={onBack}
@@ -692,7 +696,7 @@ export function GmCampaign({
       {/* A player who asks to play another character, whatever group the Scene shows (#1847). */}
       <GmSwitchNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} />
       <BelowTopRowProvider below={compactStrip}>
-    <section className={`gm${bar ? ' gm--bar' : ''}${section === 'players' ? ' book-faces' : ''}`}>
+    <section className={`gm${bar ? ' gm--bar' : ''}${newLook ? ' book-faces' : ''}`}>
       {top}
       {renaming && (
         <EditCampaignDialog

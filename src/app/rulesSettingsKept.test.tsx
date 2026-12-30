@@ -15,6 +15,7 @@ import { runCommand } from '../core/commands.ts';
 import { loadCurrentUser } from '../core/currentUser.ts';
 import { setPackOptions } from '../modules/library/campaignPacks.ts';
 import { createFakeDb, type FailingRead, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -71,7 +72,8 @@ const show = (what: 'rules' | 'setting') =>
     </ToastHost>,
   );
 const openItems = async (tapper: ReturnType<typeof userEvent.setup>) => tapper.click(await screen.findByRole('button', { name: /^Items and treasure/ }));
-const recharge = (choice: 'Yes' | 'No') => within(screen.getByRole('group', { name: 'Charged items can be recharged' })).getByRole('button', { name: choice });
+/** The toggle (#2509), off as the campaign starts: a tap turns it on. */
+const rechargeToggle = () => screen.getByRole('switch', { name: 'Charged items can be recharged' });
 
 /** From now on each read of the campaign's row fails while `broken()`; returns how many did. */
 function breakSettingsReads(broken: () => boolean): { failed: number } {
@@ -94,6 +96,18 @@ function breakSettingsReads(broken: () => boolean): { failed: number } {
 }
 
 describe('Rules for this campaign: one change keeps the other settings', () => {
+  // Purpose (#2509): a toggle's tap is one change on the log, and the log's Undo puts the setting back, the others kept.
+  it('a toggle is logged, and the log takes it back', async () => {
+    const tapper = userEvent.setup();
+    show('rules');
+    await openItems(tapper);
+    await tapper.click(rechargeToggle());
+    await waitFor(() => expect(stored()).toMatchObject({ ...KEPT, rechargeDefault: true }));
+    expect(world.tables.events.filter((e) => e.type === 'campaign.update')).toHaveLength(1);
+    expect(await undoNewestFromLog(world, gm, campaignId, 'campaign.update')).toMatchObject({ ok: true });
+    expect(stored()).toEqual(KEPT);
+  });
+
   // Purpose: the settings were read once; a later read of them fails (the log moved, the line dropped); the next switch
   // saves its own setting and leaves every other one as it was.
   it('a failed re-read does not make the next switch wipe the others', async () => {
@@ -107,7 +121,7 @@ describe('Rules for this campaign: one change keeps the other settings', () => {
     await waitFor(() => expect(reads.failed).toBeGreaterThan(0));
     await new Promise((done) => setTimeout(done, 50));
     down = false;
-    await tapper.click(recharge('Yes'));
+    await tapper.click(rechargeToggle());
     await waitFor(() => expect(stored().rechargeDefault).toBe(true));
     expect(stored()).toEqual({ ...KEPT, rechargeDefault: true });
   });
@@ -135,7 +149,7 @@ describe('Rules for this campaign: one change keeps the other settings', () => {
     show('rules');
     await openItems(tapper);
     down = true;
-    await tapper.click(recharge('Yes'));
+    await tapper.click(rechargeToggle());
     expect(await screen.findByText(READ_FAILED_WORDS)).toBeTruthy();
     expect(stored()).toEqual(KEPT);
   });
@@ -146,7 +160,7 @@ describe('Rules for this campaign: one change keeps the other settings', () => {
     show('rules');
     await openItems(tapper);
     world.tables.campaigns.find((c) => c.id === campaignId)!.settings = { ...KEPT, caller: 'actor-moss' };
-    await tapper.click(recharge('Yes'));
+    await tapper.click(rechargeToggle());
     await waitFor(() => expect(stored().rechargeDefault).toBe(true));
     expect(stored().caller).toBe('actor-moss');
   });

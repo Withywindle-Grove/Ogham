@@ -79,14 +79,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The calendar start (ruled 2026-10-29): the start form and "Which season?" chips. */
-.calendar-start {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
+/* "Which season?" (ruled 2026-10-29): its chips. */
 .calendar-start__seasons {
   display: flex;
   flex-wrap: wrap;
@@ -309,18 +302,6 @@
 
 .time-strip__to-scene {
   min-height: var(--tap);
-}
-
-/* The start time's Hour and Minute (B13), side by side; they wrap at a narrow width. */
-.start-time__fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
-/* The heading in the line of its ⓘ (#2456). */
-.with-info .start-time__heading {
-  display: inline;
 }
 
 /* The players' prompt slot (B18): between the time band and the marching order, space reserved so nothing jumps;

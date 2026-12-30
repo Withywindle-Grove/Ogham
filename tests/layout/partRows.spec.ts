@@ -75,9 +75,11 @@ async function checkKinds(group: Locator, width: number) {
   });
   expect(m.small, 'every target 44 px').toEqual([]);
   expect(m.close, 'every target 8 px from the others').toEqual([]);
-  expect(m.articles, 'articles one step in').toEqual([24]);
+  // One step in, but at the edge of the GM's tile on a phone (#2509); an adventure's own rules one step further than that.
+  const step = width < 700 && (await group.evaluate((root) => root.closest('.campaign-rules--tile') !== null)) ? 0 : 24;
+  expect(m.articles, 'articles one step in').toEqual([step]);
   expect(m.right).toBeLessThanOrEqual(width);
-  return m;
+  return { ...m, step };
 }
 
 for (const size of [
@@ -118,7 +120,7 @@ for (const size of [
         await expect(own.getByText(`From ${ABBEY}`)).toHaveCount(2);
         await expect(group.getByRole('button', { name: /^GM toolkit, 999, 2 allowed/ })).toBeVisible();
         const m = await checkKinds(group, size.width);
-        expect(m.own, 'an adventure’s own rules one step further in').toEqual([48]);
+        expect(m.own, 'an adventure’s own rules one step further in').toEqual([m.step + 24]);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         // The row's glow goes before the picture.

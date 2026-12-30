@@ -42,7 +42,7 @@ async function openRulesTab(page: Page) {
 }
 
 /** Every target in the group: 44 px, 8 px from the others; rows one indent in from the kind's line, never more. */
-async function checkGroup(group: Locator, width: number) {
+async function checkGroup(group: Locator, width: number, indent = 24) {
   await expect(group.getByText('9 rules, 999 toolkit, 1 adventure, none on')).toBeVisible();
   await expect(group.getByText('Written for River Rules')).toBeVisible();
   const m = await group.evaluate((root) => {
@@ -63,7 +63,7 @@ async function checkGroup(group: Locator, width: number) {
   });
   expect(m.small, 'every target 44 px').toEqual([]);
   expect(m.close, 'every target 8 px from the others').toEqual([]);
-  expect(m.indents, 'one indent, never more').toEqual([24]);
+  expect(m.indents, 'one indent, never more').toEqual([indent]);
   expect(m.right).toBeLessThanOrEqual(width);
 }
 
@@ -86,7 +86,9 @@ for (const size of [
 
       test('the Rules tab: the same group, its kind opened', async ({ page }) => {
         const group = await openRulesTab(page);
-        await checkGroup(group, size.width);
+        // On the GM's tile (#2509) a rule stands under its topic's name, a step in from the kind and one from the topic; on
+        // a phone at the tile's own edge.
+        await checkGroup(group, size.width, size.width === 375 ? 0 : 48);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await group.scrollIntoViewIfNeeded();

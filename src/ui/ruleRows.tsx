@@ -36,19 +36,20 @@
 //     one quiet button per preset, opening its preview.
 //   RulePresetPreview: what a preset would change ("Creation method: Basic → Advanced"), the load method it moves,
 //     the rules it leaves and why; "Use <preset>" applies it at once (the caller shows Undo), "Not now" closes.
-import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { abilityWords, type RowKindredLine } from '../modules/library/kindredLines.ts';
 import { partFold, type PartRow } from '../modules/library/partRows.ts';
 import { offAndUsedWords, usedByWords } from '../modules/library/pieceUsers.ts';
 import { fromSeveralPacks, switchChoices, type RuleChoice } from '../modules/library/ruleChoices.ts';
 import { pickCountWords, pickVisit, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
-import { Dialog, SheetScope } from './Dialog.tsx';
+import { BookFacesScope, Dialog, SheetScope } from './Dialog.tsx';
 import { ButtonRow, InfoButton, Switch, WarningLine } from './parts.tsx';
 import './ruleRows.css';
 import { ButtonGroup } from './ButtonGroup.tsx';
 import { Icon } from './icons.tsx';
 import { InfoWords } from './InfoWords.tsx';
+import { SectionHeading } from './SectionHeading.tsx';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 
 export { fromSeveralPacks, switchChoices, type RuleChoice };
@@ -102,6 +103,8 @@ export function RuleChoiceSheet({
   /** Tapping the current choice chooses it too (from a clash callout: it also picks that pack for the group). */
   chooseCurrent?: boolean;
 }) {
+  // The standard look (#2509): each choice is a raised tile; New campaign's pop-up keeps its strips.
+  const onTiles = useContext(BookFacesScope);
   return (
     <Dialog label={name} meta={meta} onClose={onClose}>
       {about && <p className="rule-sheet__about">{about}</p>}
@@ -117,7 +120,7 @@ export function RuleChoiceSheet({
               <button
                 key={choice.id}
                 type="button"
-                className="button-secondary rule-sheet__choice"
+                className={`${onTiles ? 'tile-surface' : 'button-secondary'} rule-sheet__choice`}
                 aria-pressed={choice.id === current}
                 aria-label={part.pack ? `${part.pack}, ${choice.name}` : undefined}
                 onClick={() => {
@@ -293,7 +296,12 @@ export function RuleRow({
             <button type="button" className="button-quiet rule-row__manual" aria-haspopup="dialog" onClick={() => setInfo(true)}>
               Run by hand ›
             </button>
-            {!chapter && <span className="rule-row__manual-note">{`, ${MANUAL_NOTE}`}</span>}
+            {!chapter && (
+              <span className="rule-row__manual-note">
+                <span className="rule-row__manual-comma">, </span>
+                {MANUAL_NOTE}
+              </span>
+            )}
           </span>
         )}
       </div>
@@ -443,6 +451,7 @@ export function GroupToggle({
   onToggle,
   when,
   topic = false,
+  info,
 }: {
   name: string;
   count: string;
@@ -452,7 +461,30 @@ export function GroupToggle({
   when?: string;
   /** A supplement's topic fold (56-1): the name in the body's bold, a step smaller than a kind's or a source's. */
   topic?: boolean;
+  /**
+   * The group's own ⓘ, directly after its name, the count after it (#2509; std-21): outside the tap, so the count is
+   * drawn beside the button, which still says it.
+   */
+  info?: ReactNode;
 }) {
+  if (info)
+    return (
+      <div className="campaign-rules__toggle-line">
+        <button type="button" className="campaign-rules__toggle" aria-expanded={open} onClick={onToggle}>
+          <span className="campaign-rules__chevron" aria-hidden="true">
+            {open ? '▾' : '▸'}
+          </span>
+          <span className="campaign-rules__label">
+            <span className="campaign-rules__name">{name}</span>
+            <span className="visually-hidden">, {count}</span>
+          </span>
+        </button>
+        {info}
+        <span className="campaign-rules__count" aria-hidden="true">
+          {count}
+        </span>
+      </div>
+    );
   return (
     <button type="button" className={topic ? 'campaign-rules__toggle campaign-rules__toggle--topic' : 'campaign-rules__toggle'} aria-expanded={open} onClick={onToggle}>
       <span className="campaign-rules__chevron" aria-hidden="true">
@@ -506,6 +538,7 @@ export function SupplementGroup({
   top?: ReactNode;
 }) {
   const id = useId();
+  const standard = useContext(BookFacesScope);
   const rules = layout.rules;
   const [openKinds, setOpenKinds] = useState<string[]>(startOpen ? ['rules', 'toolkit', 'adventure'] : []);
   const kindToggle = (kind: string) => () => setOpenKinds((kinds) => (kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind]));
@@ -536,9 +569,15 @@ export function SupplementGroup({
   return (
     <section className="rule-group supplement" aria-labelledby={id}>
       <div className="supplement__head">
-        <h2 id={id} className="rule-group__heading rule-group__title">
-          {title}
-        </h2>
+        {standard ? (
+          <SectionHeading level={2} id={id}>
+            {title}
+          </SectionHeading>
+        ) : (
+          <h2 id={id} className="rule-group__heading rule-group__title">
+            {title}
+          </h2>
+        )}
         <p className="supplement__line">{layout.holds}</p>
         {layout.writtenFor && <p className="supplement__line">{layout.writtenFor}</p>}
       </div>
@@ -955,7 +994,7 @@ export function RuleKeyCard({ topic, packs, startOpen = false }: { topic: string
  * A rival rule after attaching a pack (07, "New choice for <topic>"): each pack's choice as a button and which one
  * counts. In set-up and Rules for this campaign the group is a `RuleKeyCard` (tf-1). It shows only while the GM's
  * confirm waits, so it starts open; it folds as `RuleKeyCard` does (rc-fold, 2026-11-20): its row, "▸ New choice for
- * item load, Weight (Fen Rules)", no box while folded; open, the box under it, the topic not said again.
+ * item load, Weight (Fen Rules)", folded or open on one raised tile (#2509), the topic not said again.
  */
 export function RuleClashCallout({
   topic,
@@ -976,15 +1015,19 @@ export function RuleClashCallout({
   const [open, setOpen] = useState(true);
   const many = COUNT_WORDS[offers.length] ?? String(offers.length);
   return (
-    <div className="rule-card">
+    // In the standard look (#2509): one raised tile, no box in it.
+    <div className="rule-card rule-card--tile tile-surface">
       {/* #1133 C, R4-30: the line moved behind the ⓘ beside the rule's name. */}
-      <div className="rule-card__head">
-        <GroupToggle name={title ?? capital(topic)} count={countingWords(now.choice, now.pack)} open={open} onToggle={() => setOpen((o) => !o)} />
-        <InfoWords title={title ?? capital(topic)} words={`${many} packs offer it; one choice counts for the campaign.`} />
-      </div>
+      <GroupToggle
+        name={title ?? capital(topic)}
+        count={countingWords(now.choice, now.pack)}
+        open={open}
+        onToggle={() => setOpen((o) => !o)}
+        info={<InfoWords title={title ?? capital(topic)} words={`${many} packs offer it; one choice counts for the campaign.`} />}
+      />
       {open && (
-        <div className="creation-callout rule-clash" role="group" aria-label={title ?? `Choice for ${topic}`}>
-          <div className="creation-callout__actions">
+        <div className="rule-clash" role="group" aria-label={title ?? `Choice for ${topic}`}>
+          <div className="rule-clash__offers">
             <ButtonGroup>
               {offers.map((offer) => (
                 <button key={offer.label} type="button" className="button-secondary button-secondary--small" onClick={offer.onOpen}>
@@ -993,7 +1036,7 @@ export function RuleClashCallout({
               ))}
             </ButtonGroup>
           </div>
-          <p className="creation-callout__meta rule-clash__now">
+          <p className="rule-clash__now">
             Now: {now.pack}, {now.choice} ({nowNote}).
           </p>
         </div>

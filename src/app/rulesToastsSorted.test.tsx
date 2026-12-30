@@ -73,7 +73,7 @@ describe('Rules for this campaign: fewer toasts (7e)', () => {
   it('says a quiet "Saved" beside the heading after an app rule saves, then lets it go', async () => {
     const tapper = await openRules();
     await tapper.click(screen.getByRole('button', { name: /^Items and treasure/ }));
-    await tapper.click(within(await screen.findByRole('group', { name: 'Charged items can be recharged' })).getByRole('button', { name: 'Yes' }));
+    await tapper.click(await screen.findByRole('switch', { name: 'Charged items can be recharged' }));
     const head = document.querySelector('.quiet-saved__head')!;
     expect(within(head as HTMLElement).getByRole('heading', { name: 'Rules for this campaign' })).toBeTruthy();
     await waitFor(() => expect(within(head as HTMLElement).getByRole('status').textContent).toBe('Saved'));

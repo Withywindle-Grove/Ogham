@@ -294,6 +294,12 @@ if (new URLSearchParams(window.location.search).get('refresh') === '1') {
   world.addMember(hollow, gm, 'player');
   world.tables.campaign_packs.push({ id: 'campaign-pack-river-hollow', campaign_id: hollow, pack_id: 'pack-river', option_choices: {}, overrides: {}, priority: 1 });
 }
+// A rule with five choices, more than a row holds, only with ?fivechoices=1: its button opens the choices' pop-up (#2509).
+if (new URLSearchParams(window.location.search).get('fivechoices') === '1') {
+  const choices = ['By the lantern', 'By the bell', 'By the tide', 'By the long count of the causeway wardens', 'Never'].map((name, n) => ({ id: `rest-${n}`, name, description: n === 3 ? 'The wardens keep it, and they are seldom asked.' : '' }));
+  world.tables.library_entries.push({ id: 'entry-rest-count', pack_id: 'pack-river', kind: 'option', pack_entry_id: 'rest-count', name: 'How rests are counted', data: { id: 'rest-count', name: 'How rests are counted', default: 'rest-0', changeLater: 'allow', choices } });
+}
+
 // Two attached packs offering the same rules (rc-fold, 2026-11-20), only with ?clash=1: Rules for this campaign shows
 // two rule cards, folded, one with a long topic and a long choice name (messy data at 375 px).
 if (new URLSearchParams(window.location.search).get('clash') === '1') {

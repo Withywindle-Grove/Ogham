@@ -10,7 +10,7 @@
 //   * its Setting rules step, empty library: "Nothing in your library yet." alone; the ⓘ beside Import a file and the ⓘ
 //     beside Create campaign now (R4-4, R4-5);
 //   * a creation step's foot (Jo, joined with no character): Leave and Next each draw an icon (R3-11);
-//   * the GM's Rules, Time and calendar: the start time's ⓘ stands after its heading, over the Hour and Minute boxes
+//   * the GM's Rules, Time and calendar: the start time's ⓘ stands after its words, over the Hour and Minute boxes
 //     (std-21, #2456); once the clock has moved, the start time shows with the same ⓘ (R4-7);
 //   * an opened ⓘ: the name's pop-up over the name step (R4-59);
 //   * an invite code's You're invited to join: Not now and Join each draw an icon (R3-1);
@@ -117,8 +117,8 @@ for (const size of [
       await page.getByRole('button', { name: /^Time and calendar/ }).click();
       await expect(page.getByText(/The time the adventure's first day starts|To change the time, use Advance time/)).toHaveCount(0);
       await isTarget(page, 'About Start time');
-      // std-21 (#2456): the ⓘ stands on the heading's line at every width, over the boxes.
-      const headBox = (await page.getByRole('heading', { name: 'Start time' }).boundingBox())!;
+      // std-21 (#2456): the ⓘ stands on the line of its words at every width, over the boxes.
+      const headBox = (await page.getByText('Start time', { exact: true }).boundingBox())!;
       const infoBox = (await page.getByRole('button', { name: 'About Start time' }).boundingBox())!;
       expect(Math.abs(infoBox.y + infoBox.height / 2 - (headBox.y + headBox.height / 2))).toBeLessThanOrEqual(4);
       expect(infoBox.x).toBeLessThanOrEqual(headBox.x + headBox.width + 4);

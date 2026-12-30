@@ -314,12 +314,60 @@
   border-bottom: var(--row-rule);
 }
 
-.rule-clash {
-  margin-block: var(--space-3);
+/* The "New choice" card (07; SettingRules): the standard look, one raised tile with no box in it (#2509). */
+.rule-card--tile {
+  padding: var(--space-1) var(--space-5);
+  border: 0;
 }
 
-.rule-clash .button-secondary {
-  text-align: start;
+.rule-card--tile .campaign-rules__name {
+  font-size: var(--text-weather-line);
+}
+
+.rule-card--tile .campaign-rules__count {
+  font-size: var(--text-16);
+}
+
+.rule-clash {
+  padding-block: var(--space-1) var(--space-3);
+}
+
+.rule-clash__offers .button-secondary {
+  min-block-size: var(--tap-hp);
+}
+
+.rule-clash > .rule-clash__now {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+@media (max-width: 699px) {
+  .rule-card--tile {
+    padding-inline: var(--space-4);
+  }
+}
+
+/* A rule's choices in a pop-up of the standard look (std-15): each a raised white tile, the picked one flat on the wash.
+   New campaign's pop-ups are in the book's own type (`.book-type`) and keep their strips. */
+.rule-sheet__choice.tile-surface {
+  min-block-size: var(--tap-hp);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid transparent;
+  color: var(--ink);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-weather-line);
+  cursor: pointer;
+}
+
+.rule-sheet__choice.tile-surface[aria-pressed='true'] {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+  box-shadow: none;
+}
+
+.dialog__backdrop.book-faces :is(.rule-sheet__default, .rule-sheet__choice-notes, .rule-row__source) {
+  font-size: var(--text-16);
 }
 
 /* A ruleKey card (tf-1): each pack's name, then its choices as full-width strips. */
@@ -529,6 +577,14 @@
 
   .pick-sheet__all > .button-secondary {
     flex: 1 1 0;
+  }
+}
+
+/* In the standard look Allow all and Allow none have one width on a tablet too (#2509). */
+@media (min-width: 700px) {
+  .dialog__backdrop.book-faces .pick-sheet__all {
+    display: grid;
+    grid-template-columns: 1fr repeat(2, 11rem);
   }
 }
 
