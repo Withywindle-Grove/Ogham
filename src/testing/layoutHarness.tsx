@@ -5464,6 +5464,15 @@ if (playersMap) {
       <La1133cBScene scene={new URLSearchParams(window.location.search).get('la1133cB')!} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).has('townAsk')) {
+  // Asking, ordering and selling at that shop, and the GM's answers (#2261 to #2263; townAskScenes.tsx), alone.
+  const { TownAskScene, townAskScene } = await import('./townAskScenes.tsx');
+  const asked = await townAskScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <TownAskScene db={harnessDb(world.db)} {...asked} />
+    </StrictMode>,
+  );
 } else if (new URLSearchParams(window.location.search).has('gmShop')) {
   // The same shop as its GM keeps it (#2260; gmTownShopScenes.tsx), alone: the GM's town page opens it from #2256 on.
   const { GmTownShopScene, gmTownShopScene } = await import('./gmTownShopScenes.tsx');

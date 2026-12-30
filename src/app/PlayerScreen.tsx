@@ -55,6 +55,7 @@ import { OwnCharacterContext, type OwnCharacter } from './ownChances.ts';
 import { circleInitials } from './partyCircles.ts';
 import { PlayersNoticesContext } from './playersNotices.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
+import { PlayersShopAnswers } from './PlayersShopAnswers.tsx';
 import { usePlayersNotices } from './usePlayersNotices.tsx';
 import { usePlayersPictures } from './usePlayersPictures.tsx';
 import { PLAYERS_VOTE_WORDS, PlayersVoteContext } from './playersVote.ts';
@@ -1090,6 +1091,7 @@ export function PlayerScreen({
                 <PlayersPicturesContext.Provider value={onScene ? scenePictures.view : null}>
                   <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
                     <OwnCharacterContext.Provider value={ownCharacter}>
+                      <PlayersShopAnswers db={db} user={user} character={character} setting={setting} active={onScene}>
                       <SceneTime
                         db={db}
                         user={user}
@@ -1106,6 +1108,7 @@ export function PlayerScreen({
                           body: (dark) => <PartyGroups db={db} user={user} campaign={campaign} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneHeader.slots.menu} light={lightView} />,
                         }}
                       />
+                      </PlayersShopAnswers>
                     </OwnCharacterContext.Provider>
                   </PlayersNoticesContext.Provider>
                 </PlayersPicturesContext.Provider>

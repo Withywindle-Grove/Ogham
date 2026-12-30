@@ -22,7 +22,7 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // Undo; a player's put away; and for players, who get no line of a show, their group's own signal, which Next turn
 // never moves. `nights`: a group's night (#1805). `traps`: a trap changed, or that undone (#1697). `bookPictures`: the eyes of a place's own pictures
 // (#2043), the GM's. `added`: a note on what a player added put away or taken back (#1843); what adds to one, by `addsHeard`. `switches`: a request to switch
-// characters, sent, answered or ended (#1847). `leftItems`: an item left at a service of a town, its days, its answer or its end (#2265). `doors`: what a dungeon's doors are worked out from (#1961). `storedCoins`: coins stored in a town, and a request for them (#2268). The GM's Scene (#2304):
+// characters, sent, answered or ended (#1847). `leftItems`: an item left at a service of a town, its days, its answer or its end (#2265). `shopAsks`: what a player asks at a town's shop, answered or ended (#2261 to #2263). `doors`: what a dungeon's doors are worked out from (#1961). `storedCoins`: coins stored in a town, and a request for them (#2268). The GM's Scene (#2304):
 // `campaign`: the campaign's own row, its name and settings; `marching`: a marching order; `gridMoves`: the marker's
 // moves on a dungeon's map; `calls`: the hooks and rumours of the packs, and what was sent of them; `people`: the players,
 // their invites and characters, and what waits on a sheet (`peopleHeard` hears the rows that hold more than that). Every change of these rows writes its line (private.log_change), and the GM reads each.
@@ -43,6 +43,7 @@ export const TABLE_VERSIONS = {
   added: new Set(['added_note_marks']),
   switches: new Set(['character_switches']),
   leftItems: new Set(['town_left_items', 'town_left_answers']),
+  shopAsks: new Set(['requests']),
   campaign: new Set(['campaigns']),
   marching: new Set(['marching_orders']),
   gridMoves: new Set(['grid_moves']),
