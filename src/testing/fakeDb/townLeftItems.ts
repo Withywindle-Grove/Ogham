@@ -313,5 +313,5 @@ export function townLeftItems<Tag>(tables: Tables, parts: LeftParts<Tag>) {
   const cameBack = (line: Row) => items().some((t) => t.line_id === line.id && !t.undone);
   /** Whose a line at a service is (private.log_audience_inventory_lines). */
   const ownerIdOf = (line: Row) => items().find((t) => t.id === line.left_item_id)?.actor_id;
-  return { rpcs, undo, cameBack, ownerIdOf };
+  return { rpcs, undo, cameBack, ownerIdOf, standsAt: isHere };
 }

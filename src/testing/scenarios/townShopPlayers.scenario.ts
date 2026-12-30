@@ -84,13 +84,13 @@ export const scenarios: Scenario[] = [
     async run(ctx) {
       const m = await atTheSmithy(ctx);
       await eye(ctx, m, SMITHY, true);
-      expect(await openShop(ctx, 'playerA', m), `open, with every make closed (${ctx.side})`).toEqual({ name: SMITHY.name, rule: RULE, buys: true, trades: [] });
+      expect(await openShop(ctx, 'playerA', m), `open, with every make closed (${ctx.side})`).toEqual({ name: SMITHY.name, rule: RULE, buys: true, trades: [], orders: [] });
       await make(ctx, m, 'blades', 'plain');
       const shop = (await openShop(ctx, 'playerA', m))!;
       const lens = shop.trades[0]!.rows[1]!;
       const row = { make: 'plain', inStock: true };
       expect(shop, ctx.side).toEqual({
-        name: SMITHY.name, rule: RULE, buys: true,
+        name: SMITHY.name, rule: RULE, buys: true, orders: [],
         trades: [{
           id: 'blades', name: 'Blades', icon: 'sword', specialWork: 'A week for special work', makes: [{ id: 'plain', name: 'Plain', note: '', conditionId: '' }],
           // The unidentified thing by its face, with the merchant's price and no word of its own.

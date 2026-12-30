@@ -10,6 +10,7 @@ import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUse
 import type { Json } from '../../core/database.types.ts';
 import type { LogSentence } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
+import { readShopAsks, type ShopAsk } from './townOrders.ts';
 
 export type Coins = Record<string, number>;
 
@@ -159,6 +160,8 @@ export interface OpenShop {
   rule: string;
   buys: boolean;
   trades: OpenShopTrade[];
+  /** What the character asked for, was offered or ordered here (#2261). */
+  orders: ShopAsk[];
 }
 
 /** A shop as public.town_shop_for_players sends it; null for none. Pure. */
@@ -176,6 +179,7 @@ export function readOpenShop(sent: unknown): OpenShop | null {
       makes: records(trade.makes).map((make) => ({ id: text(make.id), name: text(make.name), note: text(make.note), conditionId: text(make.condition_id) })),
       rows: records(trade.rows).map((row) => ({ ref: text(row.ref), name: text(row.name), make: text(row.make), note: text(row.note), price: coins(row.price), inStock: row.in_stock === true })),
     })),
+    orders: readShopAsks(sent.orders),
   };
 }
 

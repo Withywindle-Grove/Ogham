@@ -26,17 +26,20 @@ describe('the answer to a purchase', () => {
   it('is an error for anything else', async () => {
     expect((await answered({ code: 'P0001', message: "That isn't for sale here." })).ok).toBe(false);
   });
-  // Purpose: a purchase from a shop's lists and one of a merchant's service line (#2264) each ask their own function.
+  // Purpose: a purchase from a shop's lists, one of a merchant's service line (#2264) and one of an offer or order (#2261)
+  // each ask their own function.
   it('asks the function of the line that is bought', async () => {
     const sent: unknown[] = [];
     const db = { rpc: async (name: string, args: unknown) => (sent.push([name, args]), { data: 'line-1', error: null }) } as unknown as Db;
     const { buyer, key, count, price } = asked;
     await buyInShop.run(db, user, { ...asked, equipped: true });
     await buyInShop.run(db, user, { buyer, key, count, price, service: 'service:scribe:ink', containerLineId: 'sack' });
+    await buyInShop.run(db, user, { buyer, price, ask: 'ask-1', equipped: true });
     const all = { campaign: 'c', actor: 'wren', entry_key: 'service:general', how_many: 2, seen_price: { heron: 2 } };
     expect(sent).toEqual([
       ['buy_in_town_shop', { ...all, trade: 'goods', make: '', ref: 'twine', equipped: true }],
       ['buy_service_thing', { ...all, ref: 'service:scribe:ink', container: 'sack' }],
+      ['buy_shop_ask', { ask: 'ask-1', seen_price: { heron: 2 }, equipped: true }],
     ]);
   });
 });

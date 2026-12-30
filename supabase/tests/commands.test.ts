@@ -950,6 +950,23 @@ beforeAll(async () => {
       must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: market }).select('id'));
       return { buyer: { wren, ash }[buyer], key: 'service:general', trade: 'goods', make: '', ref: 'feather', count: 1, price: { heron: 0 } };
     },
+    async freshShopAsking(of) {
+      // #2261: that feather, which the GM took out of stock.
+      const { buyer, key, trade, make, ref, count } = await this.freshShopPurchase(of);
+      const { campaignId } = buyer;
+      const town = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('pack_entry_id', 'market').single()).id as string;
+      const gm = taggedDb(world.gm.db as unknown as Db, { type: 'shop.setStock', level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      must(await gm.rpc('set_in_town_shop', { campaign: campaignId, town, shop: 'service:general', what: 'stock', value: false, trade: 'goods', make: '', item: 'feather' }));
+      return { buyer, key, trade, make, ref, count };
+    },
+    async freshShopAsk(of, offered) {
+      // #2261: asked for by its character's player, and answered by the GM.
+      const { buyer, key, trade, make, ref, count } = await this.freshShopAsking(of);
+      const as = (person: typeof world.gm, type: string) => taggedDb(person.db as unknown as Db, { type, level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      const id = must(await as(of === 'wren' ? world.playerA : world.playerB, 'shop.ask').rpc('ask_in_town_shop', { campaign: buyer.campaignId, actor: buyer.id, entry_key: key, trade, make, ref, how_many: count }));
+      if (offered) must(await as(world.gm, 'shop.answer').rpc('answer_shop_ask', { ask: id, price: { heron: 0 }, days: 0 }));
+      return { id, campaignId: buyer.campaignId, actorId: buyer.id, ownerUserId: buyer.ownerUserId, version: offered ? 2 : 1 };
+    },
     async freshCoinChange(of) {
       // #2266: the party in a town of a pack whose setting has a money changer, each of the two with ten bits.
       const { caller: wren, other: ash } = await this.freshCaller();

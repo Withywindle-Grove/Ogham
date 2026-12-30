@@ -6433,6 +6433,7 @@ export type Database = {
           answered_at: string | null
           answered_by: string | null
           campaign_id: string
+          closed: string | null
           cost_text: string
           created_at: string
           created_by: string | null
@@ -6443,6 +6444,7 @@ export type Database = {
           id: string
           kind: string
           prompt: Json
+          ready_seconds: number | null
           replied_at: string | null
           reply: string | null
           requester_id: string | null
@@ -6459,6 +6461,7 @@ export type Database = {
           answered_at?: string | null
           answered_by?: string | null
           campaign_id: string
+          closed?: string | null
           cost_text?: string
           created_at?: string
           created_by?: string | null
@@ -6469,6 +6472,7 @@ export type Database = {
           id?: string
           kind: string
           prompt?: Json
+          ready_seconds?: number | null
           replied_at?: string | null
           reply?: string | null
           requester_id?: string | null
@@ -6485,6 +6489,7 @@ export type Database = {
           answered_at?: string | null
           answered_by?: string | null
           campaign_id?: string
+          closed?: string | null
           cost_text?: string
           created_at?: string
           created_by?: string | null
@@ -6495,6 +6500,7 @@ export type Database = {
           id?: string
           kind?: string
           prompt?: Json
+          ready_seconds?: number | null
           replied_at?: string | null
           reply?: string | null
           requester_id?: string | null
@@ -9233,6 +9239,40 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      answer_shop_ask: {
+        Args: { ask: string; days?: number; price: Json; seen_version?: number }
+        Returns: string
+      }
+      ask_in_town_shop: {
+        Args: {
+          actor: string
+          campaign: string
+          entry_key: string
+          how_many: number
+          make: string
+          ref: string
+          trade: string
+        }
+        Returns: string
+      }
+      buy_shop_ask: {
+        Args: {
+          ask: string
+          container?: string
+          equipped?: boolean
+          seen_price: Json
+        }
+        Returns: string
+      }
+      drop_shop_ask: {
+        Args: { ask: string; seen_version: number }
+        Returns: string
+      }
+      order_shop_ask: {
+        Args: { ask: string; seen_version: number }
+        Returns: string
+      }
+      shop_asks_for_gm: { Args: { campaign: string }; Returns: Json }
       leave_at_town_service: {
         Args: {
           actor: string

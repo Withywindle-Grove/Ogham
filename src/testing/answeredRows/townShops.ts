@@ -6,6 +6,7 @@ import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../../mod
 import { collectLeftItem, leaveItem, refuseLeftItem, type LeaveAsk, type LeftRef } from '../../modules/requests/townLeftItems.ts';
 import { payDay, pickLifestyle } from '../../modules/requests/townLifestyle.ts';
 import { payNight } from '../../modules/requests/townNights.ts';
+import { answerShopAsk, askInShop, dropShopAsk, orderShopAsk, type ShopAsking, type ShopAskRef } from '../../modules/requests/townOrders.ts';
 import { payForService, type ServicePayment } from '../../modules/requests/townServices.ts';
 import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
 import { addShopItem, commonShop, setShopBuying, setShopPrice, setShopStock, showShopMake, merchantShop, type TownShopRef } from '../../modules/requests/townShops.ts';
@@ -113,6 +114,23 @@ function leftMap(w: RowWorld): LeftRef {
   w.fake.tables.town_left_answers.push({ id: 'left-map', campaign_id: campaignId, answer: '' });
   return { id: 'left-map', campaignId, ownerUserId };
 }
+/** A rope that the general shop has not in stock (#2261), as Wren's player asks for it. */
+function ropeToAsk(w: RowWorld): ShopAsking {
+  const { buyer, key, trade, make, ref, count } = inTown(w);
+  const mark = { id: 'mark-rope', campaign_id: w.campaignId, town_id: 'place-market', shop: commonShop('general'), trade, make, item: ref, what: 'stock', value: false, undone: false };
+  w.fake.tables.town_shop_marks.push(mark);
+  return { buyer, key, trade, make, ref, count };
+}
+/** That rope, asked for, and offered when it is `offered`. */
+function askedRope(w: RowWorld, offered: boolean): ShopAskRef {
+  const { key, trade, make, ref, count } = ropeToAsk(w);
+  w.fake.tables.requests.push({
+    id: 'ask-rope', campaign_id: w.campaignId, group_number: 1, requester_id: w.player.id, actor_id: w.wrenId, kind: 'shopAsk', direction: 'playerAsks', prompt: { name: 'rope', count }, status: offered ? 'answered' : 'waiting',
+    answer: offered ? { kind: 'shopAsk', price: { heron: 1 }, days: 0 } : null, reply: null, ready_seconds: null, closed: null, undone: false, version: 1, created_at: '2026-12-30T12:00:00Z',
+    shop_ask: { town_id: 'place-market', entry_key: key, shop_name: 'General goods', trade, make, make_name: '', ref, item: ref, written: null, condition_id: null, true_name: null },
+  });
+  return { id: 'ask-rope', campaignId: w.campaignId, ownerUserId: w.player.id, version: 1 };
+}
 const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
 
 export const TOWN_SHOP_ROW_CASES: RowCase[] = [
@@ -155,4 +173,8 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('a player leaves an item at a service', leaveItem, 'player', (w) => mapToLeave(w), { table: 'town_left_items' }),
   rowCase('the GM gives an item back from a service', refuseLeftItem, 'gm', (w) => ({ item: leftMap(w) }), { table: 'town_left_items' }),
   rowCase('a player collects an item from a service', collectLeftItem, 'player', (w) => ({ item: leftMap(w) }), { table: 'town_left_items' }),
+  rowCase('a player asks for a thing that a shop has not in stock', askInShop, 'player', ropeToAsk, { table: 'requests' }),
+  rowCase('the GM answers what is asked at a shop', answerShopAsk, 'gm', (w) => ({ ask: askedRope(w, false), answer: { price: { heron: 1 }, days: 3 } }), { table: 'requests' }),
+  rowCase('a player orders what a shop offered', orderShopAsk, 'player', (w) => ({ ask: askedRope(w, true) }), { table: 'requests' }),
+  rowCase('a player leaves what a shop offered', dropShopAsk, 'player', (w) => ({ ask: askedRope(w, true) }), { table: 'requests' }),
 ];
