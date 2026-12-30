@@ -18,7 +18,6 @@ import type { Coins } from '../modules/requests/townShops.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
-import { Icon } from '../ui/icons.tsx';
 import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { PriceButton } from '../ui/PriceButton.tsx';
 import { waitTitle, type InnWait } from './innWaits.ts';
@@ -67,7 +66,6 @@ export function InnWaitPopUp({ db, user, wait, open, who, coins, asGm, again, on
     });
   const giveUp = (room: string, run: () => Promise<CommandResult<unknown>>, type: string) => (
     <button type="button" className="button-secondary" aria-busy={busy === 'give' || undefined} onClick={() => send('give', type, run, `${who.name} gave up ${room}.`)}>
-      <Icon name="exit-door" size={24} />
       Give up the room
     </button>
   );
@@ -76,7 +74,7 @@ export function InnWaitPopUp({ db, user, wait, open, who, coins, asGm, again, on
   const first = (gms: string, plain: string | null) =>
     asGm ? (
       <div className="inn-wait__who">
-        <Portrait db={db} campaignId={who.campaignId} assetId={who.portraitAssetId} name={who.name} size="medium" />
+        <Portrait db={db} campaignId={who.campaignId} assetId={who.portraitAssetId} name={who.name} size="small" />
         <p>{`${who.name} ${gms}`}</p>
       </div>
     ) : (

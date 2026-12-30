@@ -93,6 +93,12 @@ for (const width of [1180, 375] as const) {
           await clean(page);
           await shot(page, name);
         }
+        // The line drops before the people are read.
+        const share = await openShare(page, 'state=taken&people=wait');
+        await page.context().setOffline(true);
+        await expect(share.getByText('This needs a connection.')).toBeVisible();
+        await shot(page, 'offline');
+        await page.context().setOffline(false);
       });
     });
   }

@@ -6,3 +6,6 @@
 - 2026-12-30 — [ui] A night, a day of living and a room left behind share one notice and one pop-up; the day of living, which has no picture, takes the night's with "Wren’s lifestyle is not paid." and two coins — Why: one part to learn, and the same question each time: pay or not — Claude — #2271, #2275
 - 2026-12-30 — [ui] The GM's pop-up of something not paid says "Wren has not paid." where a question says "Wren has not answered." — Why: nothing was asked, so nothing can be answered — Claude — #2271
 - 2026-12-30 — [ui] Too little coin at an inn is said in the campaign's own coin names, as in a shop — Why: the database's sentence names a coin by its key — Claude — #2269, #2271
+- 2026-12-30 — [ui] The switch "Players pay by lifestyle" has no toast, and moves the option at once also where the pack asks first — Why: as every on/off switch of the campaign's rules; a second tap puts it back, and the picks are kept — Claude — #2275
+- 2026-12-30 — [ui] The open book of Lifestyle shows only where a pack's Adventure rules have a rule of that name, for a player never one that the pack keeps for the GM — Why: the part that a door's pop-up uses — Claude — #2275
+- 2026-12-30 — [ui] Dawn must come before dusk in one day; the form has no way back to the setting's hours but typing them — Why: the approved picture M143 has one button — Claude — #2271

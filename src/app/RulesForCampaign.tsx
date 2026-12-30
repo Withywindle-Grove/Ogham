@@ -64,11 +64,14 @@ import { kindredChanges, kindredChangeWords, kindredReading, kindredsOf } from '
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
+import { townTime } from './townRestRead.ts';
 import { FIELDS_WORDS, FieldsEditor } from './FieldsEditor.tsx';
 import { appRuleGroups, appRuleSetting, CompaniesAbout } from './appRules.tsx';
 import { CalendarStartForm, StartTimeForm, StartTimeHeading, startWords } from './CalendarStart.tsx';
+import { DawnAndDuskForm, dawnAndDuskWords } from './DawnAndDusk.tsx';
 import { calendarStartOf, monthsOf, startIndex } from '../modules/expedition/clock.ts';
 import { campaignUnits, DEFAULT_START_TIME, loadStartClock, setStartTime, startTimeOf, startTimeWords, type Clock } from '../modules/expedition/play.ts';
+import { setDawnAndDusk, type Hours } from '../modules/expedition/dawnAndDusk.ts';
 import { loadFieldDefinitions } from '../modules/characters/fields.ts';
 import './EntryEditor.css';
 import { entriesInPlay, fieldsAddedBy, withFieldsAdded } from '../modules/library/optionGate.ts';
@@ -289,6 +292,19 @@ export function RulesForCampaign({
     } else toast({ text: saved.message, error: true });
   }
 
+  // Dawn and dusk (#2271, twn-53): the database keeps today's own hours beside the new ones, so the settings are read again.
+  async function saveDawnAndDusk(hours: Hours) {
+    if (retired) return refuse(RETIRED_WORDS);
+    if (busy) return;
+    setBusy(true);
+    const saved = await runCommand(registry, db, user, setDawnAndDusk, { campaignId: campaign.id, hours });
+    const now = saved.ok ? await loadCampaignSettings(db, campaign.id) : null;
+    setBusy(false);
+    if (!saved.ok) return toast({ text: saved.message, error: true });
+    if (now) setSettings(now);
+    quiet.saved();
+  }
+
   // Packs' optional-rule choices and allowed state, and the load method when it moves (A3), in one logged change
   // (rules.setOptions). Every such save on this screen, a rule's or an allow switch's, waits for the one before and
   // applies its change to the links' choices read fresh (C3, C05; review of #400): a quick second tap of either kind
@@ -403,11 +419,13 @@ export function RulesForCampaign({
           ? `Calendar starts ${startWords(months, fallback)} (the setting's)`
           : 'Calendar start not set';
   const startSummary = savedStart ? `Starts at ${startTimeWords(savedStart)}` : `Starts at ${startTimeWords(start)} (the default)`;
+  // Dawn and dusk stand only once the setting rules are read: the setting may have hours of its own.
+  const day = setting && townTime(setting, settings);
   groups.splice(groups.findIndex((g) => g.id === 'table'), 0, {
     id: 'time',
     name: 'Time and calendar',
     rules: [],
-    summary: [startSummary, calendarSummary].filter(Boolean).join(', '),
+    summary: [startSummary, calendarSummary, day && dawnAndDuskWords(day.hours, day.units)].filter(Boolean).join(', '),
     body: (
       <>
         <StartTimeHeading moved={startClock === null || startClock === 'unread' ? null : startClock.moved} />
@@ -434,6 +452,12 @@ export function RulesForCampaign({
               start={chosen ?? fallback}
               onSave={(next) => void set('calendarStart', { month: next.month, day: next.day })}
             />
+          </>
+        )}
+        {day && (
+          <>
+            <h4 className="label">Dawn and dusk</h4>
+            <DawnAndDuskForm key={`${day.hours.dawn}-${day.hours.dusk}`} hours={day.hours} units={day.units} onSave={(hours) => void saveDawnAndDusk(hours)} />
           </>
         )}
       </>
