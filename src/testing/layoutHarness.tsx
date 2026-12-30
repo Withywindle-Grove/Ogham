@@ -4503,6 +4503,8 @@ if (shareFlag === '1') {
 }
 // ?townPage=town|inn|trade: the GM's page of a town (#2246; layoutTownPage.ts).
 if (new URLSearchParams(window.location.search).has('townPage')) await (await import('./layoutTownPage.ts')).addTownPage(world, { campaign, gm }, new URLSearchParams(window.location.search));
+// ?arrival=art|skyline|…: the arrival in a town (#2252; layoutTownArrival.ts).
+if (new URLSearchParams(window.location.search).has('arrival')) await (await import('./layoutTownArrival.ts')).addTownArrival(world, { campaign, gm }, new URLSearchParams(window.location.search));
 // #1133 group d's pictures (reviews of PR 1436): their scenes are in layoutGroupD.ts.
 if ((await import('./layoutGroupD.ts')).wantsGroupD(new URLSearchParams(window.location.search))) {
   (await import('./layoutGroupD.ts')).addGroupDScenes(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search));
@@ -5471,6 +5473,19 @@ if (playersMap) {
   );
 } else
 
+{
+// A town the party already stands in was arrived at before the page opened: its arrival (#2252) is answered, or it would
+// lie over the scene that a check opens. The stand-in notes an arrival as the GM's Scene is read.
+if (!new URLSearchParams(window.location.search).has('arrival') && world.tables.expeditions.length > 0) {
+  const reader = (await world.db.auth.getUser()).data.user?.id;
+  for (const { campaign_id, user_id } of world.tables.members.filter((m) => m.base_role === 'gm')) {
+    world.signInAs(String(user_id));
+    await world.db.rpc('scene_for_gm' as never, { campaign: campaign_id } as never);
+  }
+  for (const row of world.tables.town_arrivals!) row.answered_at ??= new Date().toISOString();
+  if (reader) world.signInAs(reader);
+  else await world.db.auth.signOut();
+}
 // A fixed stand-in for the version at the ⋯ menu's foot (F55), so nothing here changes with each build.
 createRoot(root).render(
   <StrictMode>
@@ -5479,3 +5494,4 @@ createRoot(root).render(
     </BuildContext.Provider>
   </StrictMode>,
 );
+}

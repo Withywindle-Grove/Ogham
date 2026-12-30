@@ -190,7 +190,7 @@ export function stackFeet(card: HTMLElement): void {
  * a button comes or goes or its words change (a foot's buttons can change without the card changing size), and
  * after a webfont that changes the words' widths.
  */
-function useStackedFeet(card: RefObject<HTMLElement | null>) {
+export function useStackedFeet(card: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const el = card.current;
     if (!el) return;

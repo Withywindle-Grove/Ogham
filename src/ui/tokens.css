@@ -108,6 +108,16 @@
   --skyline-roof-near: #3a1a16;
   --skyline-window-dark: #5e2a20; /* and the flag's pole */
   --skyline-window-lit: #f3cf7a;
+  /* the arrival in a town (#2252; M103 to M105): words and buttons on a picture, so the same in light and dark */
+  --arrival-ground: #17100c;
+  --arrival-shade-top: rgb(23 14 10 / 18%);
+  --arrival-shade-words: rgb(23 14 10 / 78%); /* gold words hold 4.5:1 on it over white */
+  --arrival-shade-foot: rgb(23 14 10 / 97%);
+  --arrival-ink: #fbf1dc;
+  --arrival-gold: #e2c58c;
+  --arrival-line: rgb(251 241 220 / 60%);
+  --arrival-main: #6e2a1f;
+  --arrival-glow: 0 2px 24px rgb(0 0 0 / 60%);
   --glow-favoured: #e6ba66; /* the favoured switch's track and its glow (84-N2b), the same in light and dark */
   /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
   --accent-1: #e9e1dd;
@@ -261,6 +271,11 @@
   /* The Scene's drawn sizes between the steps (#1952; page 97): a phone's tile words (97-H1) and place's name (97-H1), and
      the Weather sheet's lines (97-G8). Role tokens, each for the one thing it names. */
   --text-tile-phone: calc(19px * var(--text-scale, 1));
+  /* the arrival in a town (#2252; M103): the name's largest, and the lines over and under it, on a tablet and a phone */
+  --text-arrival-name: calc(148px * var(--text-scale, 1));
+  --text-arrival-line: calc(27px * var(--text-scale, 1));
+  --text-arrival-date: calc(23px * var(--text-scale, 1));
+  --text-arrival-line-phone: calc(17px * var(--text-scale, 1));
   --text-place-phone: calc(26px * var(--text-scale, 1));
   --text-weather-line: calc(18px * var(--text-scale, 1));
   --line-body: 1.5;
@@ -341,6 +356,10 @@
   --weather-name: calc(120px * var(--text-scale, 1));
   --weather-effect-floor: calc(64px * var(--text-scale, 1));
   --press-flash: 150ms;
+  /* The arrival in a town (#2252): its name and picture fade in, and the picture comes slowly closer. */
+  --arrival-shade-over: min(240px, 30vh); /* how far over the words its shade begins */
+  --arrival-fade: 900ms;
+  --arrival-closer: 14s;
   --toast-time: 3s;
   /* The pop-up from the button's width on a tablet (page 92 part 2, 92-8), scaled with the device's text size; on a
      phone it takes the width between the margins (92-P3). */

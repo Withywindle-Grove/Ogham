@@ -73,6 +73,9 @@ beforeEach(async () => {
   const gm = { id: gmId, roles: { [campaign]: 'gm' } } as CurrentUser;
   const moved = await runCommand(registry, world.db, gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: TOWN.id, name: TOWN.name, data: TOWN } });
   if (!moved.ok) throw new Error(moved.message);
+  // The GM has answered the arrival (#2252), or it stands over the page.
+  await world.db.rpc('scene_for_gm' as never, { campaign } as never);
+  for (const { arrival_id } of world.tables.town_arrivals!) await world.db.rpc('arrival_not_now' as never, { campaign, arrival: String(arrival_id) } as never);
 });
 afterEach(cleanup);
 

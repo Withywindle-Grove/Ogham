@@ -1,0 +1,8 @@
+- 2026-12-30 — [ui] A device shows an arrival only from a fresh answer of the database, never from what it kept from before — Why: a device that opens late must not show an arrival that the GM has answered — Claude — #2252
+- 2026-12-30 — [ui] End expedition on the arrival ends the expedition at once at that town, with no days on the way and with Undo; a group that stands elsewhere is put there too — Why: End expedition in a town asks nothing (#2251), and the end at a place is one place for the party — Claude — #2252
+- 2026-12-30 — [ui] End expedition tapped on another tab goes to the Scene and ends there — Why: the end's summary and its Undo are the Scene's — Claude — #2252
+- 2026-12-30 — [ui] End expedition on the arrival reads the open nights afresh and waits for one, on any tab — Why: the strip that opens for the tap has read none yet, and a group asleep would get no morning — Claude — #2252
+- 2026-12-30 — [ui] The skyline stands until the art comes, for the GM and for players — Why: a player's device can't tell "no art" from "not yet", and the name must stand first — Claude — #2252
+- 2026-12-30 — [ui] The arrival takes the keys and answers none but Escape, and that only for a player; what was typed under it stays — Why: a word half typed must neither close it nor end the expedition — Claude — #2252
+- 2026-12-30 — [ui] The arrival's name is in Bitter and its two buttons have equal widths — Why: look.md wins over the drawing for how a part looks — Claude — #2252
+- 2026-12-30 — [ui] The arrival lies over toasts too — Why: a toast would cover its buttons; each toast's Undo is also in the log — Claude — #2252

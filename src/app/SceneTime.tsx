@@ -30,6 +30,7 @@ import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
 import { CHOICE_NAMES, choiceNow } from '../modules/expedition/exploringChoice.ts';
 import { checkDueFor, GmSceneNowOffer, useGmScenePage, useOpenDueCheck, type EncounterNow } from './gmScenePageNow.tsx';
+import { OfferArrivalEnd } from './arrivalEnd.tsx';
 import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodNow } from '../modules/expedition/moveOnRows.ts';
@@ -116,7 +117,7 @@ import { durationChoices, loadRests, restNow, statusEffects, type CharacterRest 
 import { answerGroupRest, answerRest, callerIn, callRest, restAsksOf, restAwaitsAnswer, restFlowsNow, type GroupAnswer, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { answeringCaller } from './partyCircles.ts';
-import { breakNight, endNight, putNightAway, startNight, type GroupNight, type NightResult } from '../modules/expedition/groupNights.ts';
+import { breakNight, endNight, loadGroupNights, putNightAway, startNight, type GroupNight, type NightResult } from '../modules/expedition/groupNights.ts';
 import { nightCheckWords, nightEnd } from '../modules/expedition/nightRules.ts';
 import type { RestLength } from '../modules/expedition/sceneSuggestions.ts';
 import { GmNight } from './GmNight.tsx';
@@ -2269,6 +2270,21 @@ export function SceneTime({
     if (await endWithToast({ ...place, transitSeconds: days * (units.day ?? 86_400) })) setAsking(null);
   }
 
+  /** End expedition on the arrival in a town (#2252): at that town, with no days on the way, wherever another group stands. */
+  async function endInTown(placeId: string, button: Element | null): Promise<boolean> {
+    refusal.from(button);
+    if (endHeldByNight() || heldBySave(true)) return false;
+    // The strip may have opened just for this tap (another tab): it has not read the open nights yet, nor the groups.
+    const open = await loadGroupNights(db, campaign.id);
+    if (!open) {
+      refusal.failed(NIGHT_WORDS.unread);
+      return false;
+    }
+    const sleeping = [...open.keys()].filter((g) => !members || groupsInPlay.some((group) => group.number === g));
+    if (sleeping.length > 0) refusal.refuse(NIGHT_WORDS.others(sleeping.map((g) => groupName(g))));
+    return sleeping.length === 0 && endWithToast({ placeId, transitSeconds: 0 });
+  }
+
   /** End expedition itself: the end, and its toast with Undo (S19, T11). `at`: at a place picked for it. */
   async function endWithToast(at?: EndAt): Promise<boolean> {
     const ending = await endNow(at);
@@ -3262,6 +3278,7 @@ export function SceneTime({
   return (
     <section className="time-strip" aria-label="Time" onClickCapture={refusal.heard}>
       {refusal.sheet}
+      {gm && !compact && <OfferArrivalEnd end={expedition ? endInTown : null} />}
       {gm && !compact && <OfferMover mover={mover} check={moveCheck} method={expedition ? { current: expedition.mode, modes: exploration.modes, methods, ...(setting ? {} : { rulesUnread: true }) } : null} />}
       {pageHeading}
       {header}

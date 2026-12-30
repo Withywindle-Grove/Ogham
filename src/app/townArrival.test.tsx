@@ -1,0 +1,395 @@
+// @vitest-environment jsdom
+// The arrival in a town on the screens (#2252; docs/specs/town.md, TWN6 and L11; mockups M103 to M105, approved 2026-12-27),
+// on the stand-in database. Invented places, people and words only (hard rule 2). In plain words:
+//   * before the party is there, a player's device has nothing of the town; then the name for players alone, and none of
+//     the pack's own words, also after it closed (L11);
+//   * a player's tap closes it on that device alone, and it stays closed there; the GM's answer ends it for all;
+//   * a device that opens later, or has an old answer kept, shows no arrival that was answered;
+//   * End expedition ends the expedition at the town, from any tab, and its Undo brings the arrival back;
+//   * a refused Not now says why, and the arrival stays;
+//   * the GM's device makes the players' copy of the picture, once; with none, the skyline stands;
+//   * two groups in two towns: the oldest arrival first;
+//   * what a person was typing under it is still there after it.
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { forgetFileLinks } from '../core/files.ts';
+import { startNight } from '../modules/expedition/groupNights.ts';
+import { forgetPackPlaces, setPlace } from '../modules/expedition/placePlay.ts';
+import { arrivalNotNow } from '../modules/expedition/townArrival.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { openTab } from '../testing/playerTabs.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { Root } from './App.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
+import { lettersOnLine, TownArrival } from './TownArrival.tsx';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+const registry = createAppRegistry();
+const TOLD = 'The Reed Landing';
+const NEVER = ['Smugglers Reach', 'reach-town', 'reach-art', 'Oarless', '48213', 'Lamps over black water'];
+const FEN = { id: 'fen', name: 'The Pale Fen', type: 'region' };
+const TOWN = {
+  id: 'reach-town',
+  name: 'Smugglers Reach',
+  type: 'area',
+  parentId: 'fen',
+  settlement: { size: 'Oarless village', population: 48213, arrival: 'reach-art' },
+  playerView: { name: TOLD },
+  gm: { text: { blocks: [{ id: 'water', p: 'Lamps over black water.' }] } },
+};
+const FORD = { id: 'ford', name: 'Heron Ford', type: 'location', settlement: { size: 'hamlet' } };
+const HUT = { id: 'heron-hut', name: 'Heron Hut', type: 'location' };
+
+let world: FakeWorld;
+let campaign: string;
+let gm: CurrentUser;
+let people: Record<'sam' | 'jo', CurrentUser & { actor: string }>;
+
+/** A command by the GM; who is signed in now stays so. */
+async function asGm(command: { name: string }, input: unknown) {
+  const was = (await world.db.auth.getUser()).data.user?.id;
+  world.signInAs(gm.id);
+  const done = await runCommand(registry, world.db, gm, command as never, input as never);
+  if (was) world.signInAs(was);
+  if (!done.ok) throw new Error(`${command.name}: ${done.message}`);
+}
+const goTo = (place: { id: string; name: string }, group = 1) => asGm(setPlace, { campaignId: campaign, group, name: '', packEntry: { packId: 'pack-reed', packEntryId: place.id, name: place.name, data: place } });
+const waitingId = () => String(world.tables.town_arrivals!.find((t) => t.answered_at === null)!.arrival_id);
+const notNow = () => asGm(arrivalNotNow, { campaignId: campaign, arrivalId: waitingId() });
+const answers = () => world.tables.town_arrivals!.map((t) => t.answered_at !== null);
+const underWay = () => world.tables.expeditions.some((e) => e.campaign_id === campaign && e.ended_at === null && !e.undone);
+
+beforeEach(async () => {
+  world = createFakeDb();
+  forgetFileLinks();
+  forgetCampaignSetting();
+  forgetPackPlaces();
+  sessionStorage.clear();
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+  URL.createObjectURL = vi.fn(() => 'blob:the-art');
+  URL.revokeObjectURL = vi.fn();
+  const gmId = world.addPerson('priya@lantern.example', 'Priya');
+  campaign = world.addCampaign('The Ash Barrows', gmId);
+  gm = { id: gmId, roles: { [campaign]: 'gm' } } as CurrentUser;
+  const join = (name: string, character: string) => {
+    const user = world.addPerson(`${name.toLowerCase()}@lantern.example`, name);
+    const actor = world.addCharacter(campaign, character, { ownerId: user });
+    world.addMember(campaign, user, 'player', actor);
+    return { id: user, roles: { [campaign]: 'player' }, actor } as CurrentUser & { actor: string };
+  };
+  people = { sam: join('Sam', 'Wren'), jo: join('Jo', 'Ash') };
+  world.signInAs(gmId);
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'setting', version: '1', format_version: 4, source: '', notes: '', extra_meta: {}, updated_at: '2026-10-18T12:00:00Z' });
+  world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, overrides: {}, priority: 1 });
+  for (const data of [FEN, TOWN, FORD, HUT]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+  await world.db.storage.from('pack-files').upload('pack-reed/reach-art', new Blob(['lamps over black water'], { type: 'image/png' }));
+  Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { mode: 'adventure' });
+  await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
+  await goTo(HUT);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  cleanup();
+});
+
+/** The arrival over a field, as a screen of the app holds it. */
+function open(who: CurrentUser) {
+  world.signInAs(who.id);
+  return render(
+    <ToastHost>
+      <TownArrival db={world.db} user={who} campaign={{ id: campaign, role: who === gm ? 'gm' : 'player' }}>
+        <input aria-label="Notes" />
+      </TownArrival>
+    </ToastHost>,
+  );
+}
+const arrival = () => screen.queryByRole('dialog', { name: /The Reed Landing|Smugglers Reach|Heron Ford/ });
+const shows = async (name: string) => {
+  const found = await screen.findByRole('dialog', { name });
+  return within(found);
+};
+const gone = () => waitFor(() => expect(arrival()).toBeNull());
+/** Everything a device holds that a person could look into. */
+const onDevice = () => document.documentElement.innerHTML + JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
+/** Long enough for a read, had one been on its way. */
+const settle = () => act(() => new Promise((done) => setTimeout(done, 400)));
+
+describe('what a player’s device has of the town (L11)', () => {
+  // Purpose (L11): nothing of the town before the party is there; then its name for players and the date, and nothing else.
+  it('has nothing before, the name for players on arrival, and nothing of the pack’s own words then or after', async () => {
+    const { container } = open(people.sam);
+    await settle();
+    expect(arrival()).toBeNull();
+    for (const word of [TOLD, ...NEVER]) expect(onDevice()).not.toContain(word);
+    await act(() => goTo(TOWN));
+    const found = await shows(TOLD);
+    expect(await found.findByText(/^Day 1/)).toBeTruthy();
+    expect(found.queryByText('The Pale Fen')).toBeNull();
+    for (const word of NEVER) expect(onDevice()).not.toContain(word);
+    fireEvent.click(screen.getByRole('dialog', { name: TOLD }));
+    await gone();
+    expect(container.isConnected).toBe(true);
+    for (const word of [TOLD, ...NEVER]) expect(onDevice()).not.toContain(word);
+  });
+});
+
+describe('who closes it', () => {
+  // Purpose (TWN6): a player's tap is their device's alone, and holds when it is opened again; no button of the GM's is there.
+  it('closes for one player only by a tap, and stays closed there', async () => {
+    await goTo(TOWN);
+    const first = open(people.sam);
+    const found = await shows(TOLD);
+    expect(found.queryByRole('button', { name: /End expedition|Not now/ })).toBeNull();
+    fireEvent.click(found.getByRole('heading', { name: TOLD }));
+    await gone();
+    first.unmount();
+    const again = open(people.sam);
+    await settle();
+    expect(arrival()).toBeNull();
+    again.unmount();
+    open(people.jo);
+    await shows(TOLD);
+    expect(answers()).toEqual([false]);
+  });
+
+  // Purpose (TWN6): the GM's Not now ends it on a player's open device, and the expedition goes on.
+  it('ends for a player when the GM answers', async () => {
+    await goTo(TOWN);
+    open(people.sam);
+    await shows(TOLD);
+    await act(() => notNow());
+    await gone();
+    expect(underWay()).toBe(true);
+  });
+
+  // Purpose (TWN6): the GM's own screen has the place's own name, its region and the two buttons; Not now takes it away.
+  it('shows the GM the two answers, and Not now ends it', async () => {
+    await goTo(TOWN);
+    open(gm);
+    const found = await shows('Smugglers Reach');
+    expect(found.getByText('The Pale Fen')).toBeTruthy();
+    expect(found.getAllByRole('button').map((b) => b.textContent)).toEqual(['Not now', 'End expedition']);
+    // A tap on the picture, and Escape, are no answer.
+    fireEvent.click(screen.getByRole('dialog', { name: 'Smugglers Reach' }));
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Smugglers Reach' }), { key: 'Escape' });
+    expect(arrival()).toBeTruthy();
+    fireEvent.click(found.getByRole('button', { name: 'Not now' }));
+    await gone();
+    expect(answers()).toEqual([true]);
+  });
+
+  // Purpose: a Not now that the database refuses says why at its button, and the arrival stays to be answered.
+  it('says why Not now was refused, and stays', async () => {
+    await goTo(TOWN);
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
+    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name === 'arrival_not_now' ? Promise.resolve({ data: null, error: { message: 'The lamp went out.', code: 'P0001' } }) : rpc(name, args)) });
+    open(gm);
+    fireEvent.click((await shows('Smugglers Reach')).getByRole('button', { name: 'Not now' }));
+    expect(await screen.findByText('The lamp went out.')).toBeTruthy();
+    expect(arrival()).toBeTruthy();
+    expect(answers()).toEqual([false]);
+  });
+});
+
+describe('a device that opens later', () => {
+  // Purpose (TWN6): what the device kept from before is not shown, only a fresh answer: an answered arrival never comes back.
+  it('shows no arrival from what it kept, and none that was answered', async () => {
+    await goTo(TOWN);
+    const before = open(people.sam);
+    await shows(TOLD);
+    before.unmount();
+    await notNow();
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
+    let answer = () => undefined as void;
+    const held = new Promise<void>((done) => (answer = done));
+    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name.endsWith('_for_players') ? held.then(() => rpc(name, args)) : rpc(name, args)) });
+    open(people.sam);
+    await settle();
+    expect(arrival()).toBeNull();
+    answer();
+    await settle();
+    expect(arrival()).toBeNull();
+  });
+});
+
+describe('the picture', () => {
+  // Purpose (criterion 4): the GM's device shows the pack's picture and makes the players' copy, once; players read the copy.
+  it('is the pack’s for the GM and its copy for players', async () => {
+    await goTo(TOWN);
+    const first = open(gm);
+    await shows('Smugglers Reach');
+    await waitFor(() => expect(document.querySelector('.arrival__picture')?.getAttribute('src')).toBe('blob:the-art'));
+    await waitFor(() => expect(world.tables.town_arrivals![0]!.players_copy).toBeTruthy());
+    const copy = String(world.tables.town_arrivals![0]!.players_copy);
+    first.unmount();
+    const again = open(gm);
+    await shows('Smugglers Reach');
+    await settle();
+    expect(world.tables.assets.filter((a) => a.campaign_id === campaign)).toHaveLength(1);
+    again.unmount();
+    open(people.sam);
+    await shows(TOLD);
+    await waitFor(() => expect(document.querySelector('.arrival__picture')?.getAttribute('src')).toContain(copy));
+  });
+
+  // Purpose: a copy that could not be tied to the arrival at first is tied a moment later, and is not made twice.
+  it('makes the players’ copy again after a fault, once', async () => {
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
+    let faults = 1;
+    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name === 'add_arrival_picture' && faults-- > 0 ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args)) });
+    await goTo(TOWN);
+    open(gm);
+    await shows('Smugglers Reach');
+    await waitFor(() => expect(world.tables.town_arrivals![0]!.players_copy).toBeTruthy(), { timeout: 6000 });
+    expect(faults).toBeLessThan(0);
+    expect(world.tables.assets.filter((a) => a.campaign_id === campaign)).toHaveLength(1);
+  }, 10_000);
+
+  // Purpose (TWN6, "No art"): a town with no picture, or one whose picture can't be read, stands on the drawn skyline.
+  it('is the skyline where there is none', async () => {
+    await goTo(FORD);
+    open(gm);
+    await shows('Heron Ford');
+    await settle();
+    expect(document.querySelector('.arrival .skyline')).toBeTruthy();
+    expect(document.querySelector('.arrival__picture')).toBeNull();
+  });
+});
+
+describe('over the page', () => {
+  // Purpose (criterion 8): it takes nothing typed away, a letter typed on can't close it, and the field has the keys again.
+  it('leaves what a person was typing as it was', async () => {
+    open(people.sam);
+    const user = userEvent.setup();
+    const field = screen.getByLabelText<HTMLInputElement>('Notes');
+    await user.type(field, 'Three herrings');
+    await act(() => goTo(TOWN));
+    await shows(TOLD);
+    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: TOLD }));
+    await user.keyboard(' {Enter}x');
+    expect(arrival()).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await gone();
+    expect(field.value).toBe('Three herrings');
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
+
+  // Purpose: what takes the keys under it by itself (a pop-up that opens there) has them only after it: Enter must press
+  // no button that nobody sees.
+  it('keeps the keys from what opens under it', async () => {
+    await goTo(TOWN);
+    open(people.sam);
+    await shows(TOLD);
+    const field = screen.getByLabelText<HTMLInputElement>('Notes');
+    act(() => field.focus());
+    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: TOLD }));
+    await userEvent.setup().keyboard('{Escape}');
+    await gone();
+    await waitFor(() => expect(document.activeElement).toBe(field));
+  });
+
+  // Purpose: with the keyboard alone a player reaches a way to close it.
+  it('has a Close for the keyboard', async () => {
+    await goTo(TOWN);
+    open(people.sam);
+    await shows(TOLD);
+    const user = userEvent.setup();
+    await user.tab();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Close');
+    await user.keyboard('{Enter}');
+    await gone();
+  });
+});
+
+describe('two groups in two towns', () => {
+  // Purpose (criterion 5): the arrival that came first is shown first; the next one stands after its answer.
+  it('shows the oldest first, then the next', async () => {
+    world.tables.actors.find((a) => a.id === people.jo.actor)!.group_number = 2;
+    await goTo(HUT, 2);
+    await goTo(TOWN, 1);
+    await goTo(FORD, 2);
+    world.signInAs(gm.id);
+    render(<input aria-label="Notes" />);
+    screen.getByLabelText('Notes').focus();
+    render(
+      <TownArrival db={world.db} user={gm} campaign={{ id: campaign, role: 'gm' }}>
+        {null}
+      </TownArrival>,
+    );
+    const first = await shows('Smugglers Reach');
+    fireEvent.click(first.getByRole('button', { name: 'Not now' }));
+    const second = await shows('Heron Ford');
+    expect(screen.queryByRole('dialog', { name: 'Smugglers Reach' })).toBeNull();
+    // The keys go back to where they were before the first.
+    fireEvent.click(second.getByRole('button', { name: 'Not now' }));
+    await gone();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Notes')));
+  });
+});
+
+describe('End expedition, in the whole app', () => {
+  async function openApp() {
+    world.signInAs(gm.id);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    return user;
+  }
+
+  // Purpose (TWN6): it ends the expedition at this town with its toast, and the Undo brings the expedition and its arrival back.
+  it('ends the expedition at the town, and its Undo shows the arrival again', async () => {
+    const user = await openApp();
+    await screen.findByRole('region', { name: 'Time' });
+    await act(() => goTo(TOWN));
+    await user.click((await shows('Smugglers Reach')).getByRole('button', { name: 'End expedition' }));
+    await gone();
+    expect(underWay()).toBe(false);
+    const toast = (await screen.findByText(/^Expedition ended\./)).closest<HTMLElement>('.toast')!;
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(underWay()).toBe(true));
+    await shows('Smugglers Reach');
+  });
+
+  // Purpose: a group that sleeps through the night holds the end, as on the Scene, or it gets no morning; also from another
+  // tab, where the time strip has read no night yet. The arrival stays and says why.
+  it('waits for the night of another group, from another tab too', async () => {
+    world.tables.party_groups.push({ id: 'group-2', campaign_id: campaign, number: 2 });
+    world.tables.party_group_members.push({ id: people.jo.actor, actor_id: people.jo.actor, campaign_id: campaign, group_number: 2, version: 1 });
+    await goTo(HUT, 2);
+    await asGm(startNight, { campaignId: campaign, group: 2, endsAt: 30_000 });
+    const user = await openApp();
+    await openTab(user, 'Rules');
+    await act(() => goTo(TOWN));
+    await user.click((await shows('Smugglers Reach')).getByRole('button', { name: 'End expedition' }));
+    expect(await screen.findByText(/until morning\. End the night there first, or put it away\./)).toBeTruthy();
+    expect(underWay()).toBe(true);
+    expect(arrival()).toBeTruthy();
+  });
+
+  // Purpose (the brief, "on any tab"): the arrival stands over the Rules too, and its End goes to the Scene and ends there.
+  it('ends it from another tab', async () => {
+    const user = await openApp();
+    await openTab(user, 'Rules');
+    await act(() => goTo(TOWN));
+    await user.click((await shows('Smugglers Reach')).getByRole('button', { name: 'End expedition' }));
+    await waitFor(() => expect(underWay()).toBe(false));
+    await gone();
+    expect(await screen.findByText(/^Expedition ended\./)).toBeTruthy();
+  });
+});
+
+// Purpose: the name's size follows its longest line on three lines at most, and never less than a whole word.
+it('counts the letters on the name’s longest line', () => {
+  expect(lettersOnLine('Heron')).toBe(5);
+  expect(lettersOnLine('The Reed Landing')).toBe(14);
+  expect(lettersOnLine('Sallowmere-under-the-Seven-Lanterns, Where the Old Causeway Meets the Lake')).toBe(25);
+  expect(lettersOnLine('Oarlessandeverdampening Reach')).toBe(23);
+});

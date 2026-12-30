@@ -35,22 +35,32 @@ const NewCampaign = lazyScreen<ComponentProps<typeof NewCampaignScreen>>(() => i
 const CreateCharacter = lazyScreen<ComponentProps<typeof CreateCharacterScreen>>(() =>
   import('./Characters.tsx').then((m) => m.CreateCharacter),
 );
-const PlayerCampaign = lazyScreen<ComponentProps<typeof PlayerCampaignScreen>>(() =>
-  import('./Characters.tsx').then((m) => m.PlayerCampaign),
-);
+const PlayerCampaign = lazyScreen<ComponentProps<typeof PlayerCampaignScreen>>(async () => {
+  const [{ PlayerCampaign: Screen }, { TownArrival }] = await Promise.all([import('./Characters.tsx'), import('./TownArrival.tsx')]);
+  return function PlayerCampaignWithArrival(props: ComponentProps<typeof PlayerCampaignScreen>) {
+    return (
+      <TownArrival db={props.db} user={props.user} campaign={props.campaign}>
+        <Screen {...props} />
+      </TownArrival>
+    );
+  };
+});
 const LibraryScreen = lazyScreen<ComponentProps<typeof LibraryScreenType>>(() => import('./LibraryScreen.tsx').then((m) => m.LibraryScreen));
-/** The GM's campaign inside its reference provider; the pieces load side by side. */
+/** The GM's campaign inside its reference provider, the arrival in a town over it; the pieces load side by side. */
 const GmCampaign = lazyScreen<ComponentProps<typeof GmCampaignScreen>>(async () => {
-  const [{ GmReferenceProvider }, { GmCampaign: Screen }, { CampaignDoors }] = await Promise.all([
+  const [{ GmReferenceProvider }, { GmCampaign: Screen }, { CampaignDoors }, { TownArrival }] = await Promise.all([
     import('./GmReference.tsx'),
     import('./GmCampaign.tsx'),
     import('./CampaignDoors.tsx'),
+    import('./TownArrival.tsx'),
   ]);
   return function GmCampaignWithReference(props: ComponentProps<typeof GmCampaignScreen>) {
     return (
       <GmReferenceProvider db={props.db} campaign={props.campaign}>
         <CampaignDoors db={props.db} user={props.user} campaignId={props.campaign.id} />
-        <Screen {...props} />
+        <TownArrival db={props.db} user={props.user} campaign={props.campaign}>
+          <Screen {...props} />
+        </TownArrival>
       </GmReferenceProvider>
     );
   };
