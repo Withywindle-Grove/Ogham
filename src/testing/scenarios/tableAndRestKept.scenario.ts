@@ -33,8 +33,9 @@ async function withTables(ctx: ScenarioContext) {
     packs.push(await ctx.as('gm', importPack, { pack }));
     await ctx.as('gm', attachPack, { campaignId: campaign.id, packId: packs.at(-1)! });
   }
-  const entries = await ctx.stored('library_entries', { kind: 'table' });
-  const rowsNamed = (id: string) => entries.filter((e) => packs.includes(String(e.pack_id)) && e.pack_entry_id === id).map((e) => String(e.id));
+  // Each pack's own rows only: a read stops at 1,000 rows, and a shared database can hold more tables than that (#2552).
+  const entries = (await Promise.all(packs.map((pack_id) => ctx.stored('library_entries', { kind: 'table', pack_id })))).flat();
+  const rowsNamed = (id: string) => entries.filter((e) => e.pack_entry_id === id).map((e) => String(e.id));
   const playerReads = async (table: 'check_results' | 'reminders') => {
     const { data } = await ctx.read('playerA', async (db) => db.from(table).select('*').eq('campaign_id', campaign.id));
     return { rows: (data ?? []) as Row[], all: readText(data) + (await logRead(ctx, 'playerA', campaign.id)).all };
