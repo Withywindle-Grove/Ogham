@@ -27,7 +27,6 @@ export function ThingPopUp({
   children,
   source,
   places,
-  moves,
   condition,
   foot,
   onClose,
@@ -59,8 +58,6 @@ export function ThingPopUp({
   source?: ReactNode;
   /** The Pack tab's (#1875): where the thing can go, as tiles (`PlaceTiles`), and the GM's rows over them. */
   places?: ReactNode;
-  /** A pinned one's place in the player's order. */
-  moves?: ReactNode;
   /** The Pack tab's (#1875): Alter condition, first at the foot (#1877). */
   condition?: ReactNode;
   foot?: ReactNode;
@@ -98,7 +95,6 @@ export function ThingPopUp({
         {children}
         {source && <p className="book-source">{source}</p>}
         {places}
-        {moves}
         {(condition || foot) && (
           <div className="dialog__actions thing-popup__foot" {...(condition ? { 'data-toast-above': '' } : {})}>
             {condition}

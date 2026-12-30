@@ -136,10 +136,11 @@ describe('a table’s rows', () => {
     expect(bookCardTable(named!.block, () => null)).toBeNull();
   });
 
-  // Purpose: a table written in the text itself is drawn as written, its marked names as plain words.
-  it('draws the text’s own table', () => {
+  // Purpose: a table written in the text itself is drawn as written, a link mark in a cell kept for the
+  // screen to draw (#2355; bookRowsLinks.test.tsx: never raw).
+  it('draws the text’s own table, its cells’ links kept', () => {
     const [row] = rowsOf({ table: { title: 'Drift', columns: ['d6', 'Found'], rows: [['1', '[[item:rope|Rope]]'], ['2', 'Tar']] } });
-    expect(bookCardTable(row!.block, () => null)).toMatchObject({ title: 'Drift', byRoll: true, rows: [{ at: 0, cells: ['1', 'Rope'] }, { at: 1, cells: ['2', 'Tar'] }] });
+    expect(bookCardTable(row!.block, () => null)).toMatchObject({ title: 'Drift', byRoll: true, rows: [{ at: 0, cells: ['1', '[[item:rope|Rope]]'] }, { at: 1, cells: ['2', 'Tar'] }] });
   });
 });
 

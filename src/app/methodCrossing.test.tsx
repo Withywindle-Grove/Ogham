@@ -119,16 +119,16 @@ const state = (t: Table) => ({ clock: clock(t), place: hereNow(t), mode: expedit
 
 async function crossToTheBeach(t: Table, user: ReturnType<typeof userEvent.setup>) {
   // The tap moves at once (sl-9): no step stands between.
-  await user.click(await screen.findByRole('button', { name: travelRow('0. Arrival', 'walk, 20 minutes, out of the Sunken Mill') }));
+  await user.click(await screen.findByRole('button', { name: travelRow('0. Arrival', 'walk, 20 minutes, to the Shingle Beach') }));
   await waitFor(() => expect(expeditionRow(t).mode).toBe('trek'));
 }
 
 describe('The method at a crossing (EB7)', () => {
-  it('a way into the beach says it leads out of the mill; a way inside the mill does not', async () => {
+  it('a way out of the mill names the beach it leads to; a way inside the mill names no Area', async () => {
     const t = await table();
     render(<Page t={t} />);
     const list = within(await travelList());
-    expect(list.getByRole('button', { name: travelRow('0. Arrival', 'walk, 20 minutes, out of the Sunken Mill') })).toBeTruthy();
+    expect(list.getByRole('button', { name: travelRow('0. Arrival', 'walk, 20 minutes, to the Shingle Beach') })).toBeTruthy();
     expect(list.getByRole('button', { name: travelRow('2. The Sluice Gate', 'wading, 10 minutes') })).toBeTruthy();
   }, 30000);
 

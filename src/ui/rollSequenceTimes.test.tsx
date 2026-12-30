@@ -71,8 +71,8 @@ describe('Roll sequence, a row rolled more than once', () => {
 
 describe("a kit's roll in the book's table (dec-10 F-a, picture creation/final 21-F3)", () => {
   // Purpose: a roll step's rows are the book's tapped table: its bar names what is rolled, the head row the die over
-  // the column's word; each row's range in words in its own column; ✓✓ and − kept; the count line "Roll 2 of 3".
-  it('draws the bar, the die over the column, the ranges in words, and keeps ✓✓ with its −', () => {
+  // the column's word; each row's range ("1–2") in its own column; ✓✓ and − kept; the count line "Roll 2 of 3".
+  it('draws the bar, the die over the column, the ranges with a dash, and keeps ✓✓ with its −', () => {
     render(
       <RollSequence
         label="Dredger's kit"
@@ -94,9 +94,9 @@ describe("a kit's roll in the book's table (dec-10 F-a, picture creation/final 2
     expect(screen.getByText('Roll 2 of 3')).toBeTruthy();
     expect(document.querySelector('.book-tap-head__bar')?.textContent).toBe('Tools');
     expect(document.querySelector('.book-tap-head__row')?.textContent).toBe('d4Result');
-    const knife = screen.getByRole('radio', { name: /^1 to 2 Eel knife, picked twice/ });
+    const knife = screen.getByRole('radio', { name: /^1–2 Eel knife, picked twice/ });
     expect(marks(knife)).toBe(2);
-    expect(screen.getByRole('button', { name: 'Put back one 1 to 2: Eel knife' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Put back one 1–2: Eel knife' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: /^3 Bog sling/ }).getAttribute('aria-checked')).toBe('false');
   });
 });

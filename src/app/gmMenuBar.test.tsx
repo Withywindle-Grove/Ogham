@@ -95,7 +95,6 @@ describe("the GM's Menu bar", () => {
     const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
     const players = within(popUp.getByRole('region', { name: 'Players' }));
     expect(players.getByRole('heading', { name: 'Players' })).toBeTruthy();
-    expect(players.getByText('Players, Hollis')).toBeTruthy();
     expect(await players.findByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
     expect(popUp.getByText('1 waiting')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Players and characters' })).toBeNull();

@@ -6,7 +6,7 @@ import { timeUnits } from '../modules/expedition/clock.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { DieGlyph } from '../ui/dice.tsx';
-import { RaisedTile, RaisedTilePlaceholder, RaisedTiles } from '../ui/RaisedTile.tsx';
+import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { StarLine } from '../ui/StarLine.tsx';
 import { TimeDiagram } from '../ui/TimeDiagram.tsx';
 
@@ -54,15 +54,6 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           <RaisedTiles columns={2} label="Caller">
             <RaisedTile icon={<Icon name="three-friends" size={56} />} word="Elect caller" onClick={nothing} />
             <RaisedTile icon={<Icon name="quill-ink" size={56} />} word="Notes" onClick={nothing} />
-          </RaisedTiles>
-        </div>
-      </Specimen>
-      <Specimen name="A place kept for later: its picture alone, no word and no button (the row Rules opens)">
-        <div className="gallery__scene">
-          <RaisedTiles label="Rules">
-            <RaisedTilePlaceholder icon={<Icon name="pointy-hat" size={56} />} />
-            <RaisedTile icon={<Icon name="treasure-map" size={56} />} word="Region" onClick={nothing} />
-            <RaisedTile icon={<Icon name="mountain-climbing" size={56} />} word="Adventure" onClick={nothing} />
           </RaisedTiles>
         </div>
       </Specimen>

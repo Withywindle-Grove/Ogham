@@ -73,6 +73,8 @@ const FACT_ICON: Record<Exclude<Fact['id'], 'check'>, string> = { weather: 'weat
 
 /** A fact's whole words, as its tile's accessible name: the tile may cut its value and small line (tv-1), this never does. */
 export function factName(fact: Fact): string {
+  // Weather with none to say (`NO_WEATHER`) is its word alone.
+  if (fact.value === fact.label) return fact.label;
   return [`${fact.label}: ${fact.value}.`, fact.sub, fact.tap].filter(Boolean).join(' ');
 }
 

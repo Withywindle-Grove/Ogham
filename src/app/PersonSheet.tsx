@@ -22,7 +22,7 @@ import { capitalised } from '../core/chargeUnit.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import { giveFind, goneUnits, liveSends, loadClockChanges, loadSentPlaces, sentHeld, secondsAtSend, undoFind, type ClockChanges } from '../modules/expedition/findSend.ts';
+import { giveFind, goneUnits, liveSends, loadClockChanges, sentHeld, secondsAtSend, undoFind, type ClockChanges } from '../modules/expedition/findSend.ts';
 import { giveOutside, leftOf, loadDestroyed, taken, type DestroyedUnits, type Take } from '../modules/expedition/hoardUnits.ts';
 import { CANNOT_SEND_COIN_WORDS, heldAllSentWords, heldCoinSentWords, heldCount, heldGivable, heldGiveTitle, heldSendAllWords, heldSendOf, heldSomeWords } from '../modules/expedition/personGive.ts';
 import {
@@ -41,10 +41,10 @@ import {
 import { idsInFacts } from '../modules/expedition/pieceNames.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
-import { keyedName } from '../modules/expedition/placeTree.ts';
 import { SheetScope } from '../ui/Dialog.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { useToast } from '../ui/ToastHost.tsx';
+import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import type { EntrySheetAt } from './EntrySheet.tsx';
 import type { EntryWords } from './entryWords.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
@@ -56,6 +56,7 @@ import { HeldItemSheet, hasItemSheet } from './HeldItemSheet.tsx';
 import { registry } from './services.ts';
 import { PersonSheetView } from './PersonSheetView.tsx';
 import { usePersonSetting } from './usePersonSetting.tsx';
+import { useSentPlaceNames } from './useSentPlaceNames.ts';
 import './PersonSheet.css';
 
 export { PersonSheetView };
@@ -71,13 +72,23 @@ export interface OpenedPerson {
   onFight: (button: Element) => void;
 }
 
+/** A thing of hers opened from its own row in the book's words, with no sheet of hers behind it (#2356), and its details. */
+export interface HeldThingAt {
+  itemId: string;
+  detail: BookDetail;
+  /** A magic item that the pack marks in rows: its own sheet opens (97-G31), so its details wait until it is known whether she has it. */
+  rows: boolean;
+}
+
 /**
  * Her sheet open; over it a magic item's own sheet (`item`, its key), a row's sheet (`key`: Give while she holds it, else
  * where it went) or Send all's Give (`all`).
  * `focus`, as her sheet opens again after coin's row left her list (page 74, finding 11): the row that followed it, or
  * 'edit' for "Edit the piece's words".
+ * `alone`: only that thing is open: a magic item's own sheet, else its details with Give, or with no Give once she no longer has it
+ * or while what she has can't be read. Closed or given, nothing stays.
  */
-type Open = { who: OpenedPerson; item?: string; key?: string; all?: boolean; focus?: string | null } | null;
+type Open = { who: OpenedPerson; alone?: HeldThingAt | undefined; item?: string; key?: string; all?: boolean; focus?: string | null } | null;
 
 /**
  * Her things on the GM's place page (page 50). `placePack`: the place's own pack, searched first for her; `keyOf` the
@@ -118,8 +129,6 @@ export function usePersonThings({
   const [events, setEvents] = useState<LogEvent[] | 'unread' | null>(null);
   const [destroyed, setDestroyed] = useState<DestroyedUnits[]>([]);
   const [clock, setClock] = useState<ClockChanges | null>(null);
-  // Other places' names and pack entries, as read; their map key is applied while drawing (`keyOf` may read late).
-  const [sentPlaces, setSentPlaces] = useState<Awaited<ReturnType<typeof loadSentPlaces>>>(null);
   const [tick, setTick] = useState(0);
   const [open, setOpen] = useState<Open>(null);
   const [busy, setBusy] = useState(false);
@@ -159,23 +168,7 @@ export function usePersonThings({
   // Other places' names, for "Sent before" (the numbered name, as the card says it).
   const sends = useMemo(() => liveSends(read ?? []), [read]);
   const elsewhere = [...new Set(sends.filter((s) => s.rows.some((row) => sent.has(row))).map((s) => s.placeId).filter((id) => id !== placeId))].sort().join(' ');
-  useEffect(() => {
-    if (!elsewhere) return;
-    let live = true;
-    // A failed read keeps the names last read; with none, "Sent before" names no place.
-    void loadSentPlaces(db, elsewhere.split(' ')).then(
-      (found) => live && found && setSentPlaces(found),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [db, elsewhere]);
-  /** "4. The Customs Shed": a place's numbered name, as the card says it; null when it couldn't be read. */
-  const placeNameOf = (id: string): string | null => {
-    const p = sentPlaces?.get(id);
-    return p ? keyedName(p.packId && p.entryId ? keyOf(p.packId, p.entryId) : null, p.name) : null;
-  };
+  const placeNameOf = useSentPlaceNames(db, elsewhere, keyOf);
 
   const nameOf = useCallback((id: string) => setting?.carriers.find((c) => c.actorId === id)?.name ?? 'someone', [setting]);
   const refresh = () => {
@@ -201,6 +194,10 @@ export function usePersonThings({
   /** Back to her sheet after a give; focus goes to the row that followed one that left her list (page 74, finding 11). */
   function given(thing: HeldState, qty: number, outside: boolean) {
     if (!open) return;
+    if (open.alone) {
+      close();
+      return refresh();
+    }
     const rows = statesOf(openedKey)?.filter((s) => s.sent === null) ?? [];
     const gone = qty >= heldCount(thing) && (outside || (thing.treasure === 'coin' && !thing.left));
     setOpen({ who: open.who, focus: gone ? (rows[rows.findIndex((s) => s.key === thing.key) + 1]?.key ?? 'edit') : thing.key });
@@ -286,15 +283,19 @@ export function usePersonThings({
     went.placeId === placeId ? sentPieceWords(went.to, nameOf, sentStep(went.seq)) : sentThereWords(went.to, nameOf, placeNameOf(went.placeId), sentStep(went.seq));
   // What Send all sends: every row here she can still give (fx3-12).
   const givable = here.filter(heldGivable);
+  const alone = open?.alone;
+  const own = (alone && states?.find((s) => s.itemId === alone.itemId && heldGivable(s))) ?? null;
   /** A magic item she still has, its own sheet open (97-G31); Give over it goes back to it. */
-  const item = open && states && open.item ? (states.find((s) => s.key === open.item && hasItemSheet(s)) ?? null) : null;
-  const back = () => open && setOpen({ who: open.who, ...(open.key && open.item ? { item: open.item } : {}) });
+  const item = [own, states?.find((s) => s.key === open?.item)].find((s) => s && hasItemSheet(s)) ?? null;
+  const back = () => open && setOpen(alone && !open.key ? null : { who: open.who, alone, ...(open.key && open.item ? { item: open.item } : {}) });
+  const reading = states === null && !unreadOf(openedKey) && (known ? !!held : !settingFailed);
   const giveProps = { db, campaignId: campaign.id, busy, onClose: () => void back() };
   const carriers = setting?.carriers ?? [];
   const sheets =
     open ? (
       <>
-        <PersonSheetView
+        {alone && !item && !(alone.rows && reading) && <BookDetailPopUp detail={alone.detail} onClose={close} onGive={own && (() => setOpen({ who: open.who, alone, key: own.key }))} />}
+        {!alone && <PersonSheetView
           at={{ ...open.who.at, ...hands }}
           words={open.who.words}
           onFight={open.who.onFight}
@@ -305,11 +306,11 @@ export function usePersonThings({
                   before: before.map(({ thing: s, went }) => ({ thing: s, line: sentBeforeWords(s, went.to, nameOf, placeNameOf(went.placeId)) })),
                   missing: missingWords(held?.holds.missing ?? 0, personName),
                 }
-              : unreadOf(openedKey) || (settingFailed && !known)
-                ? 'unread'
-                : known && !held
+              : reading
+                ? 'reading'
+                : known && !held && !unreadOf(openedKey)
                   ? null
-                  : 'reading'
+                  : 'unread'
           }
           onRetry={() => {
             retry();
@@ -331,7 +332,7 @@ export function usePersonThings({
               : null
           }
           onClose={close}
-        />
+        />}
         {item && (away || placeId) && (
           <HeldItemSheet
             db={db}
@@ -341,7 +342,7 @@ export function usePersonThings({
             thing={item}
             entry={item.libraryEntryId ? (setting?.items.get(item.libraryEntryId) ?? null) : null}
             coins={setting?.coins ?? []}
-            onGive={() => (away ? away(tappedButton()) : setOpen({ who: open.who, item: item.key, key: item.key }))}
+            onGive={() => (away ? away(tappedButton()) : setOpen({ who: open.who, alone, item: item.key, key: item.key }))}
             onClose={() => void back()}
           />
         )}
@@ -385,7 +386,8 @@ export function usePersonThings({
     ) : null;
 
   return {
-    open: (who: OpenedPerson) => setOpen({ who }),
+    /** Her sheet; with `alone`, that thing of hers in its place. */
+    open: (who: OpenedPerson, alone?: HeldThingAt) => setOpen({ who, alone }),
     close,
     /** Whether her sheet is open (Move on plain behind it, as TR1). */
     isOpen: sheets !== null,

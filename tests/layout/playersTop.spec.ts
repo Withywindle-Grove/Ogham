@@ -75,10 +75,25 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (F11 a; page 44, PS3 A and B; 97-Q1; #1670): at the jetty Caller, Weather and Light stand on one row of three
-      // equal tiles, on a phone too, under a header with no fold mark.
-      test('three facts, and no fold mark', async ({ page }) => {
+      // Purpose (#2357; Francis, 28 Dec 2026): at the jetty by day a torch is lit: Weather and Light both stand.
+      test('outside by day with a torch lit: the weather and the light', async ({ page }) => {
         await page.goto('/layout.html?as=player&placePage=spot&session=running&ways=1&outdoors=1&daylight=1&weather=due&shared=2');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        await openTab(page, 'Scene');
+        const facts = page.getByRole('group', { name: 'Scene facts' });
+        await expect(facts.getByRole('button')).toHaveCount(3);
+        await expect(facts.getByRole('button', { name: /^Weather/ })).toBeVisible();
+        await expect(facts.getByRole('button', { name: /^Light/ })).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({ path: `test-results/layout-screens/players-top-day-${width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (F11 a; page 44, PS3 A and B; 97-Q1; #1670; #2357): at the jetty at night Caller, Weather and Light stand on
+      // one row of three equal tiles, on a phone too, under a header with no fold mark.
+      test('at night, three facts, and no fold mark', async ({ page }) => {
+        await page.goto('/layout.html?as=player&placePage=spot&session=running&ways=1&outdoors=1&daylight=1&hour=20&weather=due&shared=2');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await openTab(page, 'Scene');
         const facts = page.getByRole('group', { name: 'Scene facts' });

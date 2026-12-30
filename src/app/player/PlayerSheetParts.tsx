@@ -51,7 +51,7 @@ export function PlayerSheetParts({
   onNoticesCount: (count: number, besideLevel: number) => void;
   /** Told where the sheet's read stands (opening, failed, ready): the screen's one loading state waits for it (C11). */
   onPhase?: ((phase: 'opening' | 'error' | 'ready') => void) | undefined;
-  /** The pins (row P3): a pinned ability's or trait's own pop-up ends with Move up and Move down. */
+  /** The Pin star of an ability's or a trait's own pop-up (row P4). */
   pins?: SheetPins | undefined;
   /** An ability's uses on its page in the Abilities book, to tap (#2210). */
   usesOnPage?: UsesOnPage | undefined;

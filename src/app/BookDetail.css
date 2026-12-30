@@ -94,6 +94,11 @@
   gap: var(--space-2);
 }
 
+/* Over the foot with Give (#2356): the drawing's space between the words and the button. */
+.book-detail__body:not(:last-child) {
+  padding-block-end: var(--space-2);
+}
+
 /* The block a named character uses, under its own name (EN3 B). */
 .book-detail__uses {
   margin: var(--space-2) 0 0;

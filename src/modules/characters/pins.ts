@@ -51,8 +51,8 @@ export const pinToAtHand = defineCommand({
 });
 
 /**
- * Move a pin of any kind to another place in the player's own order (euf-4; pg28-7: hold to move, Move up,
- * Move down). The list's own order is the order shown. It writes only the order: the same pins, one of them at `at`
+ * Move a pin of any kind to another place in the player's own order (euf-4; pg28-7: hold to move, or the
+ * arrow keys). The list's own order is the order shown. It writes only the order: the same pins, one of them at `at`
  * (a place in the stored list; past the end, last). A rearrangement, so the detailed log only (09, 2026-10-23; the
  * driver's ruling on #23). One not pinned is refused; a move to where it already is changes nothing and writes nothing.
  */

@@ -115,6 +115,8 @@ async function toTab(user: ReturnType<typeof userEvent.setup>, tab: 'Player' | '
 }
 
 const light = () => world.tables.character_lights.find((l) => l.id === 'light-wren')!;
+/** The spell symbol in the light tile. */
+const spellSymbol = () => document.querySelector('.light-block--tile .spark');
 
 describe('a cast that starts a light (68-F1)', () => {
   // Purpose: a cast that brings light lights the spell light with no toast; At hand shows it, its name opening the spell.
@@ -134,6 +136,8 @@ describe('a cast that starts a light (68-F1)', () => {
     expect(ring.querySelector('.light-ring__figure')!.textContent).toBe('6');
     expect(ring.querySelector('.light-ring__word')!.textContent).toBe('turns');
     expect(screen.queryByRole('switch', { name: 'Keep lit' })).toBeNull();
+    // The spell symbol stands before the name, a picture that no spoken name holds (#2371).
+    expect(spellSymbol()!.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'Spark of the Fen' }));
     const sheet = await screen.findByRole('dialog', { name: 'Spark of the Fen' });
     expect(within(sheet).getByText('A small green light on the tip of a finger.')).toBeTruthy();
@@ -150,6 +154,27 @@ describe('a cast that starts a light (68-F1)', () => {
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds ?? null).toBeNull();
     await toTab(user, 'Player');
     expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
+    // A light from the pack has no spell symbol (#2371).
+    expect(spellSymbol()).toBeNull();
+  });
+
+  // Purpose (#2370): a light spell turned with Reverse and then cast lights nothing: the rushlight burns on. Turned back
+  // with a second Reverse, it is cast its own way and lights.
+  it.each([
+    { taps: 1, cast: 'Mire gloom', lit: { line_id: 'line-rush', spell_id: null, name: 'Rushlight', lit_at: 0 } },
+    { taps: 2, cast: 'Mire lamp', lit: { line_id: null, spell_id: 'mire-lamp', name: 'Mire lamp', lit_at: 2 * TURN } },
+  ])('Reverse tapped $taps time(s), then Cast: $cast, with the light of that way', async ({ taps, cast, lit }) => {
+    const { me, wren } = wrenWithASpark();
+    mireLampLights(wren, false);
+    const entry = world.tables.library_entries.find((e) => e.id === 'entry-mire-lamp')!;
+    entry.data = { ...(entry.data as Record<string, unknown>), reversible: true, reversed: { name: 'Mire gloom' } };
+    const user = await open(me, 'Magic');
+    await user.click(await screen.findByRole('button', { name: 'Cast Mire lamp' }));
+    const sheet = within(await screen.findByRole('dialog', { name: /^Mire lamp/ }));
+    for (let i = 0; i < taps; i += 1) await user.click(sheet.getByRole('button', { name: 'Reverse' }));
+    await user.click(sheet.getByRole('button', { name: `Cast ${cast}` }));
+    await waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === wren)!.spells_cast).toEqual({ '1:mire-lamp': 1 }));
+    expect(light()).toMatchObject(lit);
   });
 });
 
@@ -253,6 +278,7 @@ describe('the light ended (68-F2)', () => {
     const user = await open(me, 'Player');
     await screen.findByRole('button', { name: 'Light Spark of the Fen' });
     expect(screen.getByText('Ended')).toBeTruthy();
+    expect(spellSymbol()).not.toBeNull();
     expect(screen.queryByText(/Burnt out/)).toBeNull();
     // No Light another on the tile (lsc-4): the ring's pop-up does its work.
     expect(screen.queryByRole('button', { name: 'Light another' })).toBeNull();

@@ -124,6 +124,21 @@ export function priceWords(denominations: readonly Denomination[], value: unknow
 }
 
 /**
+ * A worth in the setting's base coin written in its coins, the dearest first, none dearer than `largest`: 35 bits as
+ * "1 heron, 15 bits" (#2360). Null where the coins can't write it with nothing left over.
+ */
+export function inCoins(denominations: readonly Denomination[], base: number, largest: number): Record<string, number> | null {
+  const out: Record<string, number> = {};
+  let left = base;
+  const listed = denominations.flatMap((d) => (d.valueInBase !== undefined && d.valueInBase <= largest ? [{ key: d.key, value: d.valueInBase }] : []));
+  for (const { key, value } of listed.sort((a, b) => b.value - a.value)) {
+    if (left >= value) out[key] = Math.floor(left / value);
+    left %= value;
+  }
+  return left === 0 ? out : null;
+}
+
+/**
  * An entry's price as a pack writes it: { "gp": 12500 } → "12,500 gp". The database's private.price_words writes the
  * same (#571). An amount that isn't whole is printed as written, never rounded.
  * `times` over, as `priceWords`.

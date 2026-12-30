@@ -50,6 +50,9 @@ export const TRIAL_LOOPS = {
   'magic-tab': MAGIC_TICKET,
   // The town's build (#2238), this loop only: its line comes out when the loop is on main.
   town: TOWN_TICKET,
+  // The repairs of the Scene findings (#2369), this loop only: these two lines come out when both are on main.
+  'scene-repairs': SCENE_TICKET,
+  'text-marks': SCENE_TICKET,
 };
 
 const REPO = 'Withywindle-Grove/Ogham';

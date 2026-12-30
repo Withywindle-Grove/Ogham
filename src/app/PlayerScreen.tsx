@@ -24,6 +24,7 @@ import { type CampaignSetting, settledChoices } from '../modules/library/setting
 import { weaponDamageRule } from '../modules/characters/weaponDamage.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { campaignChoices } from './weaponSetup.ts';
+import { runesHeld } from './listLevelGroup.ts';
 import { acStyleOf, attackStyleOption, characterFigures, titleOf } from './fromSetting.ts';
 import type { StoredPack } from './storedPack.ts';
 import { SpellLinksContext, type SpellLinks } from './spellLinks.ts';
@@ -597,7 +598,7 @@ export function PlayerScreen({
     fieldDefs,
     experience,
   });
-  const readNotices = usePlayersNotices({
+  const sceneNotices = usePlayersNotices({
     db,
     user,
     campaignId: campaign.id,
@@ -609,7 +610,6 @@ export function PlayerScreen({
     level: level.tile,
     units: lightView.units,
   });
-  const sceneNotices = onPage ? { ...readNotices, open: [], closed: [...readNotices.open, ...readNotices.closed] } : readNotices;
   // The pictures shown to the player's group (#1673): the same player's.
   const scenePictures = usePlayersPictures({ db, user, campaignId: campaign.id, playerId: view ? (character.ownerUserId ?? user.id) : user.id, active: onScene });
   const [notificationsAt, setNotificationsAt] = useState<NotificationsAt>(null);
@@ -621,7 +621,7 @@ export function PlayerScreen({
   };
 
   // The Player tab's banner: the list where something stands in it, else the tab's own Notices sheet.
-  const pageBanner = sceneNotices.closed.length > 0 ? { count: sceneNotices.closed.length + otherNotices, onOpen: () => setNotificationsAt('menu') } : { count: noticesCount, onOpen: openPlayerNotices };
+  const pageBanner = sceneNotices.open.length > 0 ? { count: sceneNotices.open.length + otherNotices, onOpen: () => setNotificationsAt('menu') } : { count: noticesCount, onOpen: openPlayerNotices };
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
   const statuses = useStatusBook(db, user, campaign.id, onStore ? 0 : logVersion, onStore ? storeTime : undefined, true);
@@ -712,14 +712,11 @@ export function PlayerScreen({
   // Beside ≡ the character's name on Player, "<name>’s pack" on Pack, the campaign's on Scene (Design on #549, mockup 17).
   // On Player, in two columns, the bar reads the name, "the" kindred and the title (dec-13 C2, frame P1).
   const topRow = (playerTitle: string, sections?: ReactNode) => {
-    // On the Scene the bar's Notices holds what was put away there (#1689; 97-P23), beside the Player tab's own; with
-    // only those, it goes to them, as on every other tab. A phone's Scene has it beside ≡, and no name (97-Q4).
+    // On the Scene the bar's Notices holds the Player tab's own alone, for the tiles show the rest (#2372), and goes to
+    // them, as on every other tab. A phone's Scene has it beside ≡, and no name (97-Q4).
     const sceneRow = onScene && !companyOpen;
-    const closed = sceneNotices.closed.length;
     const notices = onPage ? (
       <NoticesButton {...pageBanner} />
-    ) : sceneRow && (closed > 0 || otherNotices === 0) ? (
-      <NoticesButton count={closed + otherNotices} countWord="waiting" onOpen={() => setNotificationsAt('menu')} />
     ) : (
       <NoticesButton count={sceneRow ? otherNotices : noticesCount} onOpen={openPlayerNotices} />
     );
@@ -804,7 +801,7 @@ export function PlayerScreen({
   }
 
   // The Magic tab (mp-20, mm-2; dec-8 B): for a character with spells. Should they go (a level lost), Player shows.
-  const magic = !!setting && !!play && hasSpells(figures, play, character.level, settledChoices(setting));
+  const magic = !!setting && !!play && hasSpells(figures, play, character.level, settledChoices(setting), runesHeld(setting, figures, character));
   const current: Tab = tab === 'magic' && !magic ? 'player' : tab;
   // The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9): Traits rows with dots.
   // The same reading as the full sheet's foot (`powersWithUses`).
@@ -893,7 +890,7 @@ export function PlayerScreen({
 
   // Turning, where the class has it, is an act with its own button (ptb-24): the page's left.
   const turning = setting ? turningFor(setting, figures, character.level) : null;
-  const pinsRow = play && { db, user, character, play, onChanged: () => playChanged(), withUses: traitsWithUses(figures, character.level, traitPowers).map((a) => a.name), onRefused: (words: string) => toastMove({ text: words, error: true }) };
+  const pinsRow = play && { db, user, character, play, onChanged: () => playChanged() };
   const sheetPins = pinsRow ? sheetPinsOf(pinsRow) : undefined;
 
   const headProps: PlayerPageData['head'] = { db, user, character, book: statuses.book, onStatusesChanged: statuses.reload, casting, onPortraitSaved: sheetChanged, onOpenLog: () => select('log'), hp: hpShown[0], downAt };
@@ -949,7 +946,8 @@ export function PlayerScreen({
     pins: sheetPins,
     stored: storedSheet,
     // The GM's view of a player has no "!": "No light" stays among its notices (review ⚑ 6).
-    notices: [...(view && noLight ? [noLightNotice(noLight)] : []), ...(level.notice ? [level.notice] : [])],
+    // A level the player put away is gone from the sheet too, once the marks are read (#2372); its tile stays.
+    notices: [...(view && noLight ? [noLightNotice(noLight)] : []), ...(level.notice && (!noticing || !sceneNotices.marksRead || sceneNotices.open.some((n) => n.kind === 'level')) ? [level.notice] : [])],
   };
 
   // The new pages' header: the Scene's own, in each page's places (99-P1, 100-P1).
@@ -990,13 +988,13 @@ export function PlayerScreen({
       {/* In the tab's own form: a Sheet on Player and Pack, the Scene's pop-up on Scene. */}
       {spendSheet.sheet}
       {lightRing}
-      {/* The Scene's notices (#1689): the menu under the bar's Notices, what a row or a tile opens, and a blocked tap's
+      {/* The player's notices (#1689): the menu under the bar's Notices, what a row or a tile opens, and a blocked tap's
           words, in the Player tab's form wherever they open, as the light ring. */}
       {noticing && (
         <SheetScope.Provider value>
           <ScenePopUpScope.Provider value>
           <TabPopUps>
-            <NotificationsPopUps view={sceneNotices} at={notificationsAt} setAt={setNotificationsAt} others={otherNotices} onOthers={openPlayerNotices} {...(onPage ? { othersTitle: 'More notices' } : {})} />
+            <NotificationsPopUps view={sceneNotices} at={notificationsAt} setAt={setNotificationsAt} levelOpen={level.popUp !== null} others={otherNotices} onOthers={openPlayerNotices} />
             {level.popUp}
             {sceneNotices.sheet}
             {scenePictures.sheet}

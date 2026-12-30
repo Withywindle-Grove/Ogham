@@ -56,7 +56,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition/waitingModel.ts';
-import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingFeed, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
+import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingFeed, useWaitingPanel, useWaitingPopUps, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
@@ -459,12 +459,14 @@ function KindMark({ kind, mark = null, size }: { kind: WaitingKind; mark?: Waiti
  */
 export function WaitingPanel({ quiet = false, loading = false, raised = false }: { quiet?: boolean; loading?: boolean; raised?: boolean }) {
   const panel = useWaitingState();
+  const popup = useWaitingPopUps()?.popup;
   if (!panel) return null;
   const { view, items, openRow: open, act } = panel;
   // "N more" opens the first it holds after the open one (wrapping round), so taps on it go through them all.
   const at = (id: string) => items.findIndex((i) => i.id === id);
   const nextHeld = (ids: string[]) => ids.find((id) => at(id) > (view.openId ? at(view.openId) : -1)) ?? ids[0]!;
-  const hidden = quiet && view.empty;
+  // While the open Notices holds the cards, no heading and no empty tile stand on the page behind it (#2484).
+  const hidden = (quiet && view.empty) || (raised && popup === 'notices');
   const rows = (
     <>
       {view.empty && !loading && <p className="waiting-card__none">Nothing waits.</p>}

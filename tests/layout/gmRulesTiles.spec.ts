@@ -2,7 +2,7 @@
 // approved 2026-12-22 17:10 UTC, 97-G69 and 97-P12, approved 2026-12-22 14:02 UTC, the phone's by Claude), in a real browser
 // on the layout page's invented harbour with `&region=1` (`&region=messy`: 45-letter names, 999, a long list, a wide
 // table), at 1180, 1024, 820, 1440 and 375 px, light and dark. What it checks, in plain words:
-//   * Rules opens three places of one width: the hat with no word and no button, Region, Adventure, their words whole;
+//   * Rules opens two tiles of one width that fill the row (#2357, F59): Region and Adventure, their words whole;
 //   * Region has no title: its two tabs stand on the ✕'s line, the chosen one filled; it opens on Knowledge, the harbour's
 //     before the island's; on Rules the harbour's encounter rule shows and the island's does not;
 //   * the harbour's short facts stand under its name, and each heading has its eye at the right, on one line with it
@@ -55,19 +55,20 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       test.use({ viewport: { width, height: width === 820 ? 1180 : width === 375 ? 812 : 820 }, colorScheme: scheme, reducedMotion: 'reduce' });
       const phone = width < 700;
 
-      // Purpose (97-G67): the row Rules opens is three places of one width; the first is a picture, not a button.
-      test('Rules opens three places of one width', async ({ page }) => {
+      // Purpose (97-G67; #2357, F59): the row Rules opens is Region and Adventure alone, of one width, the row full.
+      test('Rules opens two tiles of one width', async ({ page }) => {
         await openScene(page);
         await rulesTile(page, 'Region');
-        const places = page.getByRole('group', { name: 'Rules', exact: true }).locator('.raised-tile');
-        await expect(places).toHaveCount(3);
-        await expect(places).toHaveText(['', 'Region', 'Adventure']);
-        const boxes = await places.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { width: number; y: number }));
+        const row = page.getByRole('group', { name: 'Rules', exact: true });
+        const places = row.locator('.raised-tile');
+        await expect(places).toHaveText(['Region', 'Adventure']);
+        const boxes = await places.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { width: number; y: number; right: number }));
+        const whole = await box(row);
+        expect(Math.abs(boxes[1]!.right - (whole.x + whole.width))).toBeLessThanOrEqual(1);
         for (const b of boxes) {
           expect(Math.abs(b.width - boxes[0]!.width)).toBeLessThanOrEqual(1);
           expect(Math.abs(b.y - boxes[0]!.y)).toBeLessThanOrEqual(1);
         }
-        expect(await places.evaluateAll((els) => els.map((el) => el.tagName))).toEqual(['DIV', 'BUTTON', 'BUTTON']);
         expect(await page.locator('.raised-tile__word').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))).toEqual([]);
         await settled(page);
         await page.screenshot({ path: `test-results/layout-screens/gm-rules-tiles-${width}-${scheme}.png`, fullPage: true });
