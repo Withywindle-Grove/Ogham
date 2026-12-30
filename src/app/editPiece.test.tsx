@@ -323,10 +323,12 @@ describe('Edit piece behind the edit row (sf-16)', () => {
   it('while it is read, the edit row says that the place is not read yet', async () => {
     let answer: (value: unknown) => void = () => undefined;
     await page(false, NEW_HARL, () => wasShown(world.tables.place_pieces.find((p) => p.body === SAYS)!));
-    watchReads(() => new Promise((done) => (answer = done)));
+    const seen = watchReads(() => new Promise((done) => (answer = done)));
     const him = await openFromBox('Open Old Harl', 'Old Harl');
     await editRow(him);
     expect(await screen.findByText('The place isn’t read yet')).toBeTruthy();
+    // The tap does not start the running read again.
+    expect(seen.filter((table) => table === 'town_piece_shows')).toHaveLength(1);
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
     answer({ data: [], error: null });
     await editOnceRead(screen.getByRole('dialog', { name: 'Old Harl' }));

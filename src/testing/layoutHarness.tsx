@@ -3859,11 +3859,16 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       if (atJetty?.place && carries === 'before-messy') await sendHeld(atJetty.place.id, wren, 'reed-oil-flask', 999);
     }
     await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: wreck.id, name: wreck.name, data: wreck } });
-    // &twoLines=unread (#2672): a new, hidden line of the Strongbox and of each person here, and what was shown before is not read.
-    if (new URLSearchParams(window.location.search).get('twoLines') === 'unread') {
+    // &twoLines=unread|slow (#2672): a new, hidden line of the Strongbox and of each person here, and what was shown before can't
+    // be read, or is read without end.
+    const twoLines = new URLSearchParams(window.location.search).get('twoLines');
+    if (twoLines) {
       const older = world.tables.place_pieces.filter((p) => p.lead === 'Strongbox' || p.kind === 'person');
       world.tables.place_pieces.push(...older.map((p) => ({ ...p, id: `new-${String(p.id)}`, body: 'New words from the book.', position: -1 })));
-      world.failTable('town_piece_shows', 'Failed to fetch');
+      if (twoLines === 'unread') world.failTable('town_piece_shows', 'Failed to fetch');
+      const real = world.db.from.bind(world.db) as unknown as (table: string) => object;
+      const slow = (table: string) => (table === 'town_piece_shows' ? Object.assign(real(table), { then: () => new Promise(() => undefined) }) : real(table));
+      if (twoLines === 'slow') (world.db as unknown as { from: unknown }).from = slow;
     }
     const b15 = new URLSearchParams(window.location.search).get('b15');
     const row = (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1);

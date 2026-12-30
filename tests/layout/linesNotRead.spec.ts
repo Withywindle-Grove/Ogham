@@ -16,6 +16,21 @@ for (const width of [1180, 375] as const) {
     test.describe(`the edit row while the lines are not read (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 820 }, colorScheme: scheme, reducedMotion: 'reduce', deviceScaleFactor: 2 });
 
+      // Purpose: while what was shown before is read, the Encounter sheet's Location says that it still reads who is here.
+      test('Location says that it still reads who is here', async ({ page }) => {
+        await page.goto('/layout.html?as=gm&placePage=wreck&session=running&carries=1&twoLines=slow');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        await expect(page.getByRole('button', { name: DOORS[0].box })).toBeVisible();
+        await page.getByRole('button', { name: 'Encounter', exact: true }).click();
+        const sheet = page.getByRole('dialog', { name: 'Encounter' });
+        await sheet.getByRole('button', { name: 'Location' }).click();
+        await expect(sheet.getByText('Still reading who is here.')).toBeInViewport({ ratio: 1 });
+        await waitForSettled(page, `lines-not-read-location-${width}-${scheme}`);
+        await page.screenshot({ path: `test-results/layout-screens/lines-not-read-location-${width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
       for (const { of, box, sheet } of DOORS) {
         // Purpose: the edit row of the sheet says why it opens nothing, and both the pop-up and the sheet are whole.
         test(`says so over the ${of}'s sheet, which stays`, async ({ page }) => {

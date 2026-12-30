@@ -200,6 +200,19 @@ describe('Start encounter from who is at the place', () => {
     expect(world.tables.waiting_encounters[0]!.pieces).toEqual([{ piece: older.id, npcId: 'mother-sedge' }]);
   });
 
+  // Purpose (#2672): the older line counts too when the GM has since made it another kind that is met: the person is met by it.
+  it('meets a person by the older line, though the GM made it a clue', async () => {
+    const person = (description: string) => ({ description, npcId: 'mother-sedge' });
+    const t = await table({ playerView: { text: SHED_WORDS, people: [person('A warden with a new lantern.'), person('A tall woman in a salt-stiff coat.')] } });
+    const older = t.row.pieces.find((p) => p.text === 'A tall woman in a salt-stiff coat.')!;
+    world.tables.place_pieces.find((p) => p.id === older.id)!.kind = 'clue';
+    world.tables.piece_shows.push({ id: 'show-older', campaign_id: t.campaign, group_place_id: t.row.id, piece_id: older.id, group_number: 1, shown: false, shown_at: '2026-12-01T10:00:00.000Z', undone: false });
+    const row = (await loadGroupPlaces(world.db, t.campaign, t.trip))!.get(1)!;
+    await meet(scene({ ...t, row }), /^Mother Sedge/);
+    await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
+    expect(world.tables.waiting_encounters[0]!.pieces).toEqual([{ piece: older.id, npcId: 'mother-sedge' }]);
+  });
+
   // Purpose (#2672): Location waits while what was shown before is read; when that fails, the person is there all the same,
   // met by the first line.
   it('waits for the read of what was shown before, and after a failure takes the first line', async () => {
