@@ -180,7 +180,7 @@ describe('retest 3 in the walk (R3-7, R3-3)', () => {
     await pick(user, 'Bog folk');
     await pick(user, 'Lantern Warden');
     await user.click(screen.getByRole('button', { name: 'Help me choose' }));
-    const help = screen.getByRole('region', { name: 'Help me choose' });
+    const help = screen.getByRole('dialog', { name: 'Help me choose' });
     // In creation it is the book's table (dec-10 B, 17-B4): the character's band bold, "you" said, not shown.
     const table = within(help).getByRole('table', { name: 'Experience by prime score' });
     expect(within(table).getAllByRole('row')).toHaveLength(6);

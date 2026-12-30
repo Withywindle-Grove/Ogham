@@ -85,6 +85,8 @@ import { CampaignRules } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { TopRow } from './TopRow.tsx';
 import { CampaignMenuProvider, ShellMenuItems } from './shellMenu.tsx';
+import { LogButton } from './campaignLog.tsx';
+import { MessagesButton } from './Messages.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
 import './Characters.css';
 import { useLogVersion } from './campaignLog.tsx';
@@ -111,6 +113,7 @@ import { stepTitle as guideTitle } from '../modules/characters/creationGuide.ts'
 
 import { Dialog } from '../ui/Dialog.tsx';
 import { PinnedNote, ReviewScreen } from '../ui/organisms.tsx';
+import { SentBackReview } from '../ui/SentBackReview.tsx';
 import { NoticeToast, useErrorToast, useToast, type ToastRequest } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
@@ -120,7 +123,12 @@ import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef, idsOfRef, resolveReplaced } from '../modules/library/stack.ts';
-import { plainLinks } from '../modules/library/linkMarks.ts';
+import { tablesOf } from '../modules/expedition/placeRules.ts';
+import { packSaying, stepPage, stepWords } from '../modules/library/stepWords.ts';
+import { StepRules } from './StepRules.tsx';
+import { StepWords } from '../ui/StepWords.tsx';
+import { StyledWords } from '../ui/BookMarks.tsx';
+import { choiceWords, sectionWords } from './sectionWords.ts';
 
 /** The spells step's name (cs-2): Magic for glamours, runes and knacks, else the pack's, else "First spells". */
 const spellsTitle = (rulesSets: readonly Record<string, unknown>[], plan: FirstSpellsPlan | null) => spellsStepTitle(plan, guideTitle(rulesSets, 'spells', STEP_TITLES.spells));
@@ -2120,8 +2128,25 @@ function CreateCharacterSteps({
       lead: row.note ?? (row.name && row.name !== row.text ? row.text : undefined),
       headings: row.alignment ? [{ label: alignmentField?.label ?? 'Alignment', text: row.alignment }] : [],
     });
-    // An alignment's entry, for its pop-up and its row's ⓘ (cef-9).
-    const alignmentEntryOf = (name: string) => (alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, name) : null);
+    // The book's own chapter on alignment, where the pack marks its words for this step (#2500): its heading and opening line,
+    // what it says of each alignment behind the alignment's tile, and its other rules as tiles. No marks: null, and the
+    // group as before.
+    const page = alignments.length > 0 ? stepPage(stepWords(setting, 'who'), alignments.map((a) => a.name), packSaying(setting, 'alignmentNotes')) : null;
+    const general = page?.intro ? '' : alignmentLine(setting.rulesSets);
+    // A chapter with a rule beside the alignments says itself who may know one: every free block of it is on the page (07).
+    const ownerOnly = alignmentVisibility(setting.rulesSets) === 'owner' && !page?.rules.length;
+    /** What the chapter says of one alignment, for its pop-up. */
+    const wordsOfAlignment = (name: string) => {
+      const text = choiceWords(page?.of(name) ?? [], name);
+      return text && <StepWords text={text} tableOf={tablesOf(setting.all, page?.of(name)[0]?.packId)} />;
+    };
+    // An alignment's entry, for its pop-up and its row's ⓘ (cef-9): with a chapter, the book's words on it.
+    const alignmentEntryOf = (name: string) => {
+      const entry = alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, name) : null;
+      const part = wordsOfAlignment(name);
+      // The opening line stands on the page: the pop-up does not repeat it.
+      return entry && page ? { ...entry, headings: [], ...(part ? { lead: undefined, part } : {}) } : entry;
+    };
     const rowEntry = (asSheet: boolean) => {
       const field = tableRowOpen ? fromTables.find((f) => f.key === tableRowOpen.key) : undefined;
       const row = field && tableRowOpen ? field.table.rows[tableRowOpen.at] : undefined;
@@ -2289,7 +2314,11 @@ function CreateCharacterSteps({
                     ? `${rollWords(field.table)}, then tap the row.`
                     : `${rollWords(field.table)}, or choose.`}
               </RollRow>
-              {help && <p className="creation-group__line">{plainLinks(help)}</p>}
+              {help && (
+                <p className="creation-group__line">
+                  <StyledWords>{help}</StyledWords>
+                </p>
+              )}
               {isLong(field.table) ? (
                 // A long table (a d100) keeps its one row and the table sheet (its rows under tens headings; the row is the tap).
                 <DetailRow label={field.label} value={value} roll={rollWords(field.table)} onOpen={() => setTableOpen(field.key)} />
@@ -2334,10 +2363,18 @@ function CreateCharacterSteps({
           );
         })()}
         {alignments.length > 0 && alignmentField && (
-          <PickGroup title={alignmentField.label} three={offered.rows.filter((row) => !row.closed && !row.special).length === 3}>
-            {(alignmentLine(setting.rulesSets) || alignmentVisibility(setting.rulesSets) === 'owner') && (
+          <PickGroup title={page?.intro?.title || alignmentField.label} book={!!page} three={offered.rows.filter((row) => !row.closed && !row.special).length === 3}>
+            {page?.intro && (
+              <div className="pick-group__words">
+                <StepWords text={sectionWords(page.intro)} tableOf={tablesOf(setting.all, page.intro.packId)} />
+              </div>
+            )}
+            {(general || ownerOnly) && (
               <p className="creation-group__line">
-                <span>{alignmentLine(setting.rulesSets)}</span> {alignmentVisibility(setting.rulesSets) === 'owner' && <span>Only you and your GM see it.</span>}
+                <span>
+                  <StyledWords>{general}</StyledWords>
+                </span>{' '}
+                {ownerOnly && <span>Only you and your GM see it.</span>}
               </p>
             )}
             {offered.line && <p className="creation-group__line">{offered.line}</p>}
@@ -2356,7 +2393,8 @@ function CreateCharacterSteps({
                   <PickRow
                     key={row.name}
                     name={row.name}
-                    blurb={row.blurb}
+                    // With the book's words the tile holds the name and Pick; a tap on the name opens them (std-40, #2500).
+                    {...(page ? { tile: true } : { blurb: row.blurb })}
                     {...(row.special || asked ? { fit: [{ text: SPECIAL_NOTE, warn: true }] } : {})}
                     {...(row.closed && !asked ? { fit: [{ text: `Not open to ${klassWord}`, warn: true }], closed: true } : {})}
                     picked={picked}
@@ -2373,6 +2411,7 @@ function CreateCharacterSteps({
                   <ApprovalFold count={gm.length} more={free.length > 0} holdsPick={gm.some((row) => fieldInputs[alignmentKey] === row.name)}>
                     {gm.map(alignmentRow)}
                   </ApprovalFold>
+                  <StepRules setting={setting} rules={page?.rules ?? []} />
                 </>
               );
             })()}
@@ -2382,6 +2421,8 @@ function CreateCharacterSteps({
           <EntryPanel
             name={alignmentClosed}
             headings={[]}
+            // The book's words on it stand under the reason: a closed alignment is still read (#2500).
+            extra={wordsOfAlignment(alignmentClosed)}
             closed={{
               why: `Not open to ${klassWord}`,
               note: `${alignmentClosedReason(klassWord, alignmentClosed)} ${ASK_GM_NOTE}`,
@@ -2406,6 +2447,7 @@ function CreateCharacterSteps({
               meta={opened.meta}
               lead={opened.lead}
               headings={opened.headings}
+              extra={wordsOfAlignment(opened.name)}
               picked={fieldInputs[alignmentKey] === opened.name}
               onPick={() => {
                 setField(alignmentKey, fieldInputs[alignmentKey] === opened.name ? '' : opened.name);
@@ -2775,8 +2817,8 @@ export function PlayerCampaign({
     );
   }
   if (sentBack) {
-    return wrap(
-      <section className="auth">
+    const page = (
+      <>
         <TopRow back="Your characters" onBack={() => setReviewing(null)} />
         <CharacterReview
           key={sentBack.id}
@@ -2795,8 +2837,10 @@ export function PlayerCampaign({
             toast(sent);
           }}
         />
-      </section>,
+      </>
     );
+    // Sent back, it is as wide as creation's own review (#2501); a draft without a class keeps the narrow column.
+    return wrap(sentBack.approval === 'draft' ? <section className="auth">{page}</section> : page);
   }
 
   // Edit on a card (tfr-4): the sheet's form straight from the card, for a character the GM has approved or one waiting
@@ -3243,38 +3287,58 @@ function CharacterReview({
     );
   }
 
+  // Sent back (clo-2, frame 22-G5; supersedes cs-53): "Your GM asks for a change", with the sign.
+  // The author line (22-G5): "Maren, your GM, today"; a GM who never chose a name is "Your GM" (nm-1).
+  const sentBackNote = (
+    <PinnedNote
+      from="your GM"
+      title="Your GM asks for a change"
+      by={sentBy ? `${sentBy.name ? `${sentBy.name}, your GM` : 'Your GM'}${whenWords(sentBy.at) ? `, ${whenWords(sentBy.at)}` : ''}` : undefined}
+    >
+      {character.reviewNote ? <p>{character.reviewNote}</p> : <p>No note. Check with your GM, change what's needed, and send it again.</p>}
+    </PinnedNote>
+  );
+
   return (
     <>
       {tip}
-      {/* In the book's type (cs-53), as the review is. */}
-      <BookType>
-      <ReviewScreen
-        heading={name.trim() || character.name}
-        note={
-          draft ? (
-            <p className="guided-instruction">Check each part, then send them to your GM.</p>
-          ) : (
-            // Sent back (clo-2, frame 22-G5; supersedes cs-53): "Your GM asks for a change", with the sign.
-            // The author line (22-G5): "Maren, your GM, today"; a GM who never chose a name is "Your GM" (nm-1).
-            <PinnedNote
-              from="your GM"
-              title="Your GM asks for a change"
-              by={sentBy ? `${sentBy.name ? `${sentBy.name}, your GM` : 'Your GM'}${whenWords(sentBy.at) ? `, ${whenWords(sentBy.at)}` : ''}` : undefined}
-            >
-              {character.reviewNote ? <p>{character.reviewNote}</p> : <p>No note. Check with your GM, change what's needed, and send it again.</p>}
-            </PinnedNote>
-          )
-        }
-        sections={sections}
-        action={busy ? 'Sending…' : actionWords}
-        stillNeeded={todo.map((item) => item.text)}
-        onOpenStep={openStep}
-        onAction={() => void send()}
-        onExplain={() => setAsking(todo)}
-        // Sent back (clo-2, 22-G5): the foot, "1 part marked", Back and Send to the GM; no Start over here.
-        onBack={draft ? undefined : onBack}
-      />
-      </BookType>
+      {draft || !onBack ? (
+        // In the book's type (cs-53), as the review is.
+        <BookType>
+          <ReviewScreen
+            heading={name.trim() || character.name}
+            note={draft ? <p className="guided-instruction">Check each part, then send them to your GM.</p> : sentBackNote}
+            sections={sections}
+            action={busy ? 'Sending…' : actionWords}
+            stillNeeded={todo.map((item) => item.text)}
+            onOpenStep={openStep}
+            onAction={() => void send()}
+            onExplain={() => setAsking(todo)}
+          />
+        </BookType>
+      ) : (
+        // Sent back (clo-2, 22-G5), as creation's own review looks (#2501; 106-5): no Start over here. Creation's ⋯ holds
+        // no Messages and no Log, so both keep their icons in the bar.
+        <SentBackReview
+          heading={name.trim() || character.name}
+          note={sentBackNote}
+          sections={sections}
+          action={actionWords}
+          waitWords={busy ? 'Sending…' : undefined}
+          stillNeeded={todo.map((item) => item.text)}
+          onOpenStep={openStep}
+          onAction={() => void send()}
+          onExplain={() => setAsking(todo)}
+          onBack={onBack}
+          menu={<ShellMenuItems />}
+          barActions={
+            <>
+              <MessagesButton />
+              <LogButton />
+            </>
+          }
+        />
+      )}
       {editing && (
         <Dialog label={stepTitle(editing)} onClose={() => setEditing(null)}>
           {editing === 'who' && (

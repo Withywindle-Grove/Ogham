@@ -4,7 +4,7 @@
 //   * the ⓘ stands right after the name it opens, on the same line; on a phone the longest name of the sample pack keeps
 //     one row with its − and +, whose number box is 56 px wide;
 //   * the prime has the word alone, no edge and no box; a score with no trade stands on the tile, not on a white patch;
-//   * Help me choose opens a raised tile: the experience table in it has no grey box round it;
+//   * Help me choose opens a pop-up (#2492): the experience table stands in its middle, under the ✕;
 //   * the states 106 does not draw (a weak roll, a score under the floor, a refused number) and long names with Larger
 //     text: no control under 44 px, no word cut, nothing past the side.
 // It saves pictures in test-results/layout-screens. Every name is invented (hard rule 2).
@@ -130,13 +130,11 @@ for (const { width, height, scheme, columns } of VIEWS) {
     await tap(page, 'Help me choose');
     const table = page.getByRole('table', { name: 'Experience by prime score' });
     await expect(table).toBeVisible();
-    const help = await page.getByRole('region', { name: 'Help me choose' }).evaluate((el) => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).backgroundColor]);
-    const fill = await tile(page, 'Lore').evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(help).toEqual(['0px', fill]);
-    // Only the first row makes room for the ✕: the table has the same space at its left and at its right.
-    const [panel, inside] = [await box(page.getByRole('region', { name: 'Help me choose' })), await box(table)];
+    // The table stands in the pop-up with the same space at its left and at its right, under the ✕.
+    const card = page.getByRole('dialog', { name: 'Help me choose' });
+    const [panel, inside] = [await box(card), await box(table)];
     expect(inside.x - panel.x).toBeCloseTo(panel.x + panel.width - (inside.x + inside.width), 0);
-    const close = await box(page.getByRole('button', { name: 'Close help' }));
+    const close = await box(card.getByRole('button', { name: 'Close', exact: true }));
     expect(close.y + close.height).toBeLessThanOrEqual(inside.y);
     await checked(page, `106-2b-adjust-help-${width}-${scheme}`);
   });

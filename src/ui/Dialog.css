@@ -303,18 +303,6 @@
     flex: none;
   }
 
-  /* Decide later stands before the pair on its line (X1): Back is its icon alone, so the pair is not in equal parts.
-     Next's sides are 12 px, for Safari's wider words. */
-  .dialog__actions--page.dialog__actions--later {
-    display: flex;
-    flex: none;
-  }
-
-  .dialog__actions--page.dialog__actions--later > .button-primary {
-    inline-size: auto;
-    padding-inline: var(--space-3);
-  }
-
   /* Three on a page (cs-36; the review of character creation): the first two are halves of one row, the main one has the
      row under them. */
   .dialog__actions--page:has(> :nth-child(3)) {
@@ -336,6 +324,31 @@
   .dialog__actions--page.dialog__actions--measure {
     grid-template-columns: max-content;
     justify-items: start;
+  }
+}
+
+/* Variant "Aside" (#2492; `CreationStep`): the quiet pair of a creation step's foot, Decide later and Help me choose, at
+   the row's left, before the page's own pair: 16 px words, one width. On a phone it is the row above. */
+.dialog__actions--page.dialog__actions--aside {
+  margin-inline-start: 0;
+}
+
+.dialog__actions--aside > .button-secondary {
+  padding-inline: var(--space-4);
+  font-size: var(--text-16);
+}
+
+@media (max-width: 699px) {
+  .dialog__actions--aside > .button-secondary {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* Variant "Rows" (#2492): each pair of the page is a row of its own, in halves, on an upright tablet too: "Back to
+   review" is a long word, and the two pairs do not fit one line. */
+@media (max-width: 899.98px) {
+  .dialog__actions--page.dialog__actions--rows {
+    flex: 1 0 100%;
   }
 }
 

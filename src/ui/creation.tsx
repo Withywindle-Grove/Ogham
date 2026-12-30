@@ -26,16 +26,18 @@ import { onFonts } from './wordWidths.ts';
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
-import { ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, OptionRow, SkeletonRows, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
+import { blurbsOf, ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, HelpWords, OptionRow, SkeletonRows, StatTile, StepCounter, TapValue, TypedStepper, WarningLine, WarningSign } from './parts.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { useRefusal } from './refusal.tsx';
-import { plainLinks } from '../modules/library/linkMarks.ts';
+import { plainLinks, textRuns } from '../modules/library/linkMarks.ts';
 import { nameFromWords } from '../modules/library/namesakes.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
 import type { TableOf } from '../modules/expedition/placeRules.ts';
 import { BookBlocks, BookWords, type BookLinks } from './BookBlocks.tsx';
+import { InStyle, StyledWords } from './BookMarks.tsx';
 import { BookTable } from './BookTable.tsx';
 import { RuleText } from './RuleText.tsx';
+import { StepWords } from './StepWords.tsx';
 import { SectionHeading } from './SectionHeading.tsx';
 import { SmallName } from './SmallName.tsx';
 import { entryHasMore, type EntryContent } from './entryHasMore.ts';
@@ -200,7 +202,7 @@ function useTitleRow(bar: RefObject<HTMLElement | null>, title: string) {
  * menu, then Leave or Save and leave. The steps' own, and the shop's of the Gear step (106-4b). With no host to leave
  * (`CreationLeave`), no ⋯.
  */
-export function CreationBar({ title, titleId, onBack, backTo, onLeave }: { title: string; titleId?: string; onBack: () => void; /** Where Back goes, said to a screen reader: "the list" is "Back to the list". */ backTo?: string; onLeave?: (() => void) | undefined }) {
+export function CreationBar({ title, titleId, onBack, backTo, onLeave, actions }: { /** Icons before ⋯: Messages and the Log on the review that the GM sent back (#2501). */ actions?: ReactNode; title: string; titleId?: string; onBack: () => void; /** Where Back goes, said to a screen reader: "the list" is "Back to the list". */ backTo?: string; onLeave?: (() => void) | undefined }) {
   const hostLeave = useContext(LeaveContext);
   const leave = hostLeave ? (onLeave ?? hostLeave) : null;
   const leaveWord = useContext(LeaveWordContext).word;
@@ -219,20 +221,28 @@ export function CreationBar({ title, titleId, onBack, backTo, onLeave }: { title
     if (leave) shell.leaveElsewhere(leave);
     setMenuOpen(false);
   };
+  // ⋯ opens a Sheet (final draft 9, pattern 13): the app's menu, a divider, then Leave or Save and leave.
+  const more = leave && (
+    <button type="button" className="creation-step__icon" aria-label="More" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
+      <span aria-hidden="true" className="creation-step__more">
+        ⋯
+      </span>
+    </button>
+  );
   return (
     <>
-      <header ref={bar} className="creation-step__bar creation-step__bar--app">
+      <header ref={bar} className={`creation-step__bar creation-step__bar--app${actions ? ' creation-step__bar--actions' : ''}`}>
         <BackButton to={backTo} onBack={onBack} />
         <h1 id={titleId} className="creation-step__title creation-step__title--centred">
           {title}
         </h1>
-        {/* ⋯ opens a Sheet (final draft 9, pattern 13): the app's menu, a divider, then Leave or Save and leave. */}
-        {leave && (
-          <button type="button" className="creation-step__icon" aria-label="More" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-            <span aria-hidden="true" className="creation-step__more">
-              ⋯
-            </span>
-          </button>
+        {actions ? (
+          <span className="creation-step__bar-actions">
+            {actions}
+            {more}
+          </span>
+        ) : (
+          more
         )}
       </header>
       {menuOpen && leave && (
@@ -266,6 +276,7 @@ export function CreationStep({
   help,
   helpChoices,
   helpExtra,
+  intro,
   onBack,
   strip,
   panel,
@@ -288,6 +299,7 @@ export function CreationStep({
   waitsOnline = false,
   roll,
   skipped = false,
+  barActions,
 }: {
   title: string;
   /** "Step N of M", in character creation read aloud only (#2402); left out where the step opens on its own (the review's Gear, m5b-0c slice 5; the To finish card). */
@@ -295,6 +307,8 @@ export function CreationStep({
   counter?: { at: number; of: number | null; note?: string };
   /** The step's one line; Adjust scores' lead names the prime in bold (final draft 1). */
   why: ReactNode;
+  /** The book's own words on the step, in ink, in place of `why` (#2492). */
+  intro?: ReactNode;
   /** The step's Roll row (final drafts A2), between the line and Help me choose (final draft 1). */
   roll?: ReactNode;
   /** The pack's help, else the app's own (cr-6); null hides the link (only when there are no choices either). */
@@ -358,6 +372,8 @@ export function CreationStep({
    * its line in ink at body size, and the hint at the left of Back and Next on one row, a phone too (`creation-step--skipped`).
    */
   skipped?: boolean;
+  /** Icons before ⋯ in creation's bar (the review that the GM sent back, #2501). */
+  barActions?: ReactNode;
 }) {
   const id = useId();
   const hostLeave = useContext(LeaveContext);
@@ -379,6 +395,8 @@ export function CreationStep({
   ) : fromReview ? (
     <StepCounter>From the review</StepCounter>
   ) : null;
+  // Opened from the review: its Back is a long word, so the foot's two pairs are two rows on an upright tablet too (#2492).
+  const rows = fromReview ? ' dialog__actions--rows' : '';
   const nextWords = fromReview && unchanged ? 'Back to review' : nextLabel;
   const nextIcon = nextIconOf(nextWords);
   // Opened from the review and nothing changed (22-G4, a fix): one "Back to review", not two; it is Next's (the step
@@ -398,6 +416,10 @@ export function CreationStep({
   useEffect(() => {
     window.scrollTo?.({ top: 0 });
   }, [title, at]);
+  // Help me choose, with something to say (its button is not there without).
+  const blurbs = blurbsOf(helpChoices);
+  const helps = !footExtra && (!!help || !!helpExtra || blurbs.length > 0);
+  const [helpOpen, setHelpOpen] = useState(false);
   // The foot's line: what is left, or why Next waits.
   const footHint = (
     <p className={`creation-step__hint${(stop || offline) && !busy ? ' creation-step__hint--stop' : ''}`} role="status" aria-label="Step status">
@@ -409,7 +431,7 @@ export function CreationStep({
     // data-creation marks character creation on screen (after-test A12): the app holds a new version until it's closed.
     <section className={`creation-step${panel ? ' creation-step--split' : wide ? ' creation-step--wide' : ''}${skipped ? ' creation-step--skipped' : ''}`} aria-labelledby={`${id}-title`} data-creation={leave ? 'open' : undefined}>
       {leave ? (
-        <CreationBar title={title} titleId={`${id}-title`} onBack={footBack || footQuiet ? onBack : leave} onLeave={onLeave} />
+        <CreationBar title={title} titleId={`${id}-title`} onBack={footBack || footQuiet ? onBack : leave} onLeave={onLeave} actions={barActions} />
       ) : (
         <header className="creation-step__bar">
           <button type="button" className="button-quiet creation-step__back" aria-label="Back" onClick={onBack}>
@@ -438,38 +460,48 @@ export function CreationStep({
       )}
       <div className="creation-step__why">
         {/* No empty line (a trait list without notes has only its Roll row; Design on #570). */}
-        {why ? <GuidedInstruction>{why}</GuidedInstruction> : null}
+        {intro ? <div className="creation-step__intro">{intro}</div> : why ? <GuidedInstruction>{why}</GuidedInstruction> : null}
         {roll}
-        <HelpMeChoose help={help} choices={helpChoices} extra={helpExtra} />
+        {/* New campaign's steps keep it here: their foot has a button of its own (`footExtra`). */}
+        {footExtra && <HelpMeChoose help={help} choices={helpChoices} extra={helpExtra} />}
       </div>
       <div className="creation-step__main">
         <div className="creation-step__content">{children}</div>
         {panel && <div className="creation-step__side">{panel}</div>}
       </div>
-      {/* The foot (ex-4, ex-9; G-208, Francis 2026-11-20): what is left on its own line, then Decide later, Back and
-          Next on one line, never staggered; a skipped step's hint sits at the left of that line (23-H3, L5). The review's
+      {/* The foot (ex-4, ex-9; G-208, Francis 2026-11-20): what is left on its own line, then Decide later, Help me
+          choose, Back and Next on one line, on a phone two rows of halves (#2492); a skipped step's hint sits at the left
+          of that line (23-H3, L5). The review's
           stacked foot keeps its own (cs-36). A foot with an extra
           button (the New campaign steps) keeps the older order: the extra, the hint, then Back and Next (ex-9 rules on
           creation steps only; #1093 review, 3). */}
       <div ref={foot} className={`creation-step__foot${footQuiet ? ' creation-step__foot--stacked' : ''}${footExtra ? ' creation-step__foot--extra' : ''}`}>
         {!footExtra && footHint}
-        {decideLater && (
-          <button type="button" className="button-secondary button-secondary--small creation-step__later" onClick={decideLater.onPick}>
-            {decideLater.label ?? 'Decide later'}
-          </button>
+        {/* Decide later and Help me choose, at the left (Francis, 2026-12-29, #2492): one height and one width. */}
+        {(decideLater || helps) && (
+          <div className={`dialog__actions dialog__actions--page dialog__actions--aside${rows}`}>
+            {decideLater && (
+              <button type="button" className="button-secondary creation-step__later" onClick={decideLater.onPick}>
+                {decideLater.label ?? 'Decide later'}
+              </button>
+            )}
+            {helps && (
+              <button type="button" className="button-secondary creation-step__help" aria-haspopup="dialog" onClick={() => setHelpOpen(true)}>
+                <Icon name="info" size={20} />
+                Help me choose
+              </button>
+            )}
+          </div>
         )}
         {footExtra}
         {footExtra && footHint}
         {/* Back beside Next on every step after the first (ct3-5); one height and one width for the pair (#2401). */}
-        <div className={`dialog__actions dialog__actions--page${decideLater ? ' dialog__actions--later' : skipped ? ' dialog__actions--beside' : ''} creation-step__actions`}>
+        <div className={`dialog__actions dialog__actions--page${skipped ? ' dialog__actions--beside' : ''}${rows} creation-step__actions`}>
           {footBack && !oneWayBack && (
             <button type="button" className="button-secondary creation-step__foot-back" aria-label={backWord ?? (backInFoot && !leave ? 'Back' : 'Back to the step before')} onClick={onBack}>
               {/* #1133 R3-11 (Francis, 2026-12-19): icon left of each word in the foot. */}
               <Icon name="back" size={20} />
-              {/* A phone's foot with Decide later shows Back's icon alone (creationStep.css), so the three keep one line (X1);
-                  "Back to review" too (the driver's ruling, review 14 of PR 1439): "From the review" stands where the
-                  step counter would be, and the aria-label says where it goes (P22). */}
-              <span className="creation-step__foot-word">{backWord ?? 'Back'}</span>
+              {backWord ?? 'Back'}
             </button>
           )}
           {/* The review's quiet pair before its accent (cs-36): Start over and Save and leave, then Send outermost. */}
@@ -493,6 +525,16 @@ export function CreationStep({
           </button>
         </div>
       </div>
+      {helpOpen && helps && (
+        // Its words in a pop-up: at the page's top they would be out of sight from the foot (#2492). A pop-up of its own also
+        // where the step stands in a sheet (the Expertise pop-up).
+        <SheetScope.Provider value={false}>
+          <Dialog label="Help me choose" onClose={() => setHelpOpen(false)}>
+            <HelpWords help={help} blurbs={blurbs} />
+            {helpExtra}
+          </Dialog>
+        </SheetScope.Provider>
+      )}
       {tip}
     </section>
   );
@@ -743,9 +785,24 @@ export function PickRow({
   onPutBack,
   price,
   note,
+  words,
+  tableOf,
+  tile = false,
 }: {
   name: string;
   blurb?: string;
+  /**
+   * The **book's words** variant (#2492): what the book says of this choice, whole, under its name; the row's own lines
+   * stand under them at the tile's foot, below a thin line. The tile holds all there is, so it has no ⓘ and opens nothing.
+   */
+  words?: RuleTextBlocks;
+  /**
+   * The **tile to pick** (std-40; #2500: an alignment): the name opens the book's whole text, with no ⓘ, and says to a screen
+   * reader that it opens; Pick picks and opens nothing.
+   */
+  tile?: boolean;
+  /** The tables those words name by id (`tablesOf`). */
+  tableOf?: TableOf;
   /**
    * The **note** line (cl-5, cl-14; frame 63-B1): a taken kit's notes under its lines, "Note: <notes>" with "Note:" in
    * bold, in ink, not muted (something to act on). Left out: no line.
@@ -799,11 +856,11 @@ export function PickRow({
   const linesId = useId();
   const lines = (
     <>
-      {blurb && <span className="pick-row__blurb">{plainLinks(blurb)}</span>}
+      {blurb && <span className="pick-row__blurb"><StyledWords>{blurb}</StyledWords></span>}
       {fit && fit.length > 0 && <FitLine parts={fit} />}
       {note && (
         <span className="pick-row__note">
-          <strong>Note:</strong> {plainLinks(note)}
+          <strong>Note:</strong> <StyledWords>{note}</StyledWords>
         </span>
       )}
       {source && <span className="pick-row__source">{source}</span>}
@@ -813,7 +870,7 @@ export function PickRow({
   );
   const hasLines = !!(blurb || (fit && fit.length > 0) || note || source || from);
   // An entry with nothing more to read (cef-9): no ⓘ and nothing to open; the name and lines are text.
-  const nothingMore = !!onOpen && !!entry && !closed && !entryHasMore(entry);
+  const nothingMore = !!words || (!!onOpen && !!entry && !closed && !entryHasMore(entry));
   const open = onOpen ?? onPick;
   // The name's button and the Pick: Pick sits beside the name (after-test A6); a row with the takes mark (`pickedSpoken`,
   // ✓✓✓…) lets it drop under the name, at the right, only once its ticks no longer leave the name room (pick-row--takes;
@@ -833,13 +890,13 @@ export function PickRow({
           type="button"
           className="pick-row__body"
           onClick={open}
-          {...(onOpen ? {} : { tabIndex: -1, 'aria-hidden': true })}
+          {...(onOpen ? (tile ? { 'aria-haspopup': 'dialog' as const } : {}) : { tabIndex: -1, 'aria-hidden': true })}
           {...(creation && hasLines && onOpen ? { 'aria-describedby': linesId } : {})}
         >
           <span className="pick-row__name">
             {/* ⓘ, right after the name, marks one that opens its entry (cw-11); a row with no entry has none. */}
             {name}
-            {onOpen && <Icon name="info" size={20} />}
+            {onOpen && !tile && <Icon name="info" size={20} />}
           </span>
           {!creation && lines}
         </button>
@@ -866,6 +923,11 @@ export function PickRow({
         <>
           {/* Inside creation (dec-10 A; cs-3, cs-5): the name and Pick on a line of their own, the short lines under it. */}
           <div className="pick-row__top">{head}</div>
+          {words && (
+            <div className="pick-row__words">
+              <StepWords text={words} tableOf={tableOf} />
+            </div>
+          )}
           {hasLines && (
             // The lines under the row (cs-5); a tap on them is the name's tap (cs-3). The name's button is the keyboard's way.
             <span className="pick-row__lines" id={linesId} {...(nothingMore ? {} : { onClick: open })}>
@@ -882,8 +944,15 @@ export function PickRow({
 
 /** Words with each "3-in-6" in them kept on one line: a browser may break a line at its hyphens (PR 2201's review). */
 export function WholeOdds({ text }: { text: string }) {
-  const parts = plainLinks(text).split(/(\d+-in-\d+)/);
-  return <>{parts.map((part, i) => (i % 2 === 1 ? <span key={i} className="book-line__odds">{part}</span> : part))}</>;
+  return (
+    <>
+      {textRuns(text).map((run, n) => (
+        <InStyle key={n} style={run.style}>
+          {run.text.split(/(\d+-in-\d+)/).map((part, i) => (i % 2 === 1 ? <span key={i} className="book-line__odds">{part}</span> : part))}
+        </InStyle>
+      ))}
+    </>
+  );
 }
 
 /** One heading of an entry (ct-2): its words, bullet lines "name — effect", or chips that open another entry. */
@@ -929,17 +998,41 @@ function leadIn(name: string): string {
  * small-capitals line, the paragraphs, the labelled lines (a label in the book's label colour, the value on its line;
  * gathered before the lists, ruled with A2), then each list under its sub-heading with bold lead-ins, chips under theirs.
  */
-export function BookBody({ tagline, lead, description, headings, onChip, tableOf, links }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
+export function BookBody({ tagline, lead, description, headings, factsFirst = false, onChip, tableOf, links }: { /** The labelled lines stand over the paragraphs: a spell's facts on First spells (#2501). */ factsFirst?: boolean; tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
   const isList = (h: EntrySection) => !h.lines && ((h.bullets?.length ?? 0) > 0 || (h.chips?.length ?? 0) > 0);
   const warns = headings.filter((h) => h.warn && h.text);
   const lines = headings.filter((h) => !(h.warn && h.text) && !isList(h));
   const lists = headings.filter((h) => !(h.warn && h.text) && isList(h));
+  const facts = lines.map((h) => (
+    <Fragment key={h.label}>
+      {(h.text || h.lines) && !h.content && (
+        <p className="book-line">
+          <span className="book-label">{h.label}</span> {h.text && <WholeOdds text={h.text} />}
+        </p>
+      )}
+      {h.content && (
+        <div className={h.lineClass ? `book-line book-line--part ${h.lineClass}` : 'book-line book-line--part'}>
+          <span className="book-label">{h.label}</span>
+          {h.text && <StyledWords>{h.text}</StyledWords>}
+          {h.content}
+        </div>
+      )}
+      {h.lines &&
+        h.bullets?.map((b, n) => (
+          <p key={n} className="book-line book-line--sub">
+            <span className="book-label">{b.name}</span> <StyledWords>{b.effect}</StyledWords>
+          </p>
+        ))}
+      {h.after && <div className="entry-panel__after">{h.after}</div>}
+    </Fragment>
+  ));
   return (
     <>
       {tagline && <p className="book-tagline">{tagline}</p>}
       {warns.map((h) => (
         <WarningLine key={h.label}>{h.text}</WarningLine>
       ))}
+      {factsFirst && facts}
       {typeof lead === 'string' ? (
         lead && (
           <p className="book-paragraph">
@@ -951,42 +1044,20 @@ export function BookBody({ tagline, lead, description, headings, onChip, tableOf
       )}
       {description?.map((paragraph, n) => (
         <p key={n} className="book-paragraph">
-          {typeof paragraph === 'string' ? plainLinks(paragraph) : paragraph}
+          {typeof paragraph === 'string' ? <StyledWords>{paragraph}</StyledWords> : paragraph}
         </p>
       ))}
-      {lines.map((h) => (
-        <Fragment key={h.label}>
-          {(h.text || h.lines) && !h.content && (
-            <p className="book-line">
-              <span className="book-label">{h.label}</span> {h.text && <WholeOdds text={h.text} />}
-            </p>
-          )}
-          {h.content && (
-            <div className={h.lineClass ? `book-line book-line--part ${h.lineClass}` : 'book-line book-line--part'}>
-              <span className="book-label">{h.label}</span>
-              {h.text && plainLinks(h.text)}
-              {h.content}
-            </div>
-          )}
-          {h.lines &&
-            h.bullets?.map((b, n) => (
-              <p key={n} className="book-line book-line--sub">
-                <span className="book-label">{b.name}</span> {plainLinks(b.effect)}
-              </p>
-            ))}
-          {h.after && <div className="entry-panel__after">{h.after}</div>}
-        </Fragment>
-      ))}
+      {!factsFirst && facts}
       {lists.map((h) => (
         <Fragment key={h.label}>
           <h3 className="book-subhead">{h.label}</h3>
-          {h.text && <p className="book-paragraph">{plainLinks(h.text)}</p>}
+          {h.text && <p className="book-paragraph"><StyledWords>{h.text}</StyledWords></p>}
           {h.bullets && h.bullets.length > 0 && (
             <ul className="book-list">
               {h.bullets.map((b, n) => (
                 <li key={n}>
                   <b>{leadIn(b.name)}</b>
-                  {b.effect ? ` ${plainLinks(b.effect)}` : ''}
+                  {b.effect && <> <StyledWords>{b.effect}</StyledWords></>}
                   {b.after}
                 </li>
               ))}
@@ -1072,7 +1143,10 @@ export function EntryPanel({
   tableOf,
   spread,
   links,
+  factsFirst = false,
 }: {
+  /** In the book format: the labelled lines stand over the words (`BookBody`; a spell on First spells, #2501). */
+  factsFirst?: boolean;
   /**
    * The entry as the book's spread (FX2-11b, #758; frame 72-B7; #2118): the caller draws the words (`SpreadReader`)
    * with the foot's one button it is handed (Pick, or Ask the GM to allow it), in place of the headings.
@@ -1178,7 +1252,7 @@ export function EntryPanel({
           <p className="book-paragraph">{closed.note}</p>
         </div>
       )}
-      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} onChip={onChip} tableOf={tableOf} links={links} />
+      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} factsFirst={factsFirst} onChip={onChip} tableOf={tableOf} links={links} />
       {!entryHasMore({ lead, description, headings, list, part: extra }) && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
       {extra}
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
@@ -1228,10 +1302,10 @@ export function EntryPanel({
           <p className="entry-panel__lead">{closed.note}</p>
         </div>
       )}
-      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{plainLinks(lead)}</p> : lead && <RuleText text={lead} tableOf={tableOf} />}
+      {typeof lead === 'string' ? lead && <p className="entry-panel__lead"><StyledWords>{lead}</StyledWords></p> : lead && <RuleText text={lead} tableOf={tableOf} />}
       {description?.map((paragraph, n) => (
         <p key={n} className="entry-panel__lead entry-panel__description">
-          {typeof paragraph === 'string' ? plainLinks(paragraph) : paragraph}
+          {typeof paragraph === 'string' ? <StyledWords>{paragraph}</StyledWords> : paragraph}
         </p>
       ))}
       {!entryHasMore({ lead, description, headings, list, part: extra }) && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
@@ -1241,7 +1315,7 @@ export function EntryPanel({
             <div key={h.label} className={h.beside ? 'entry-panel__row entry-panel__row--beside' : 'entry-panel__row'}>
               <dt>{h.label}</dt>
               <dd>
-                {h.warn && h.text ? <WarningLine>{plainLinks(h.text)}</WarningLine> : h.text && plainLinks(h.text)}
+                {h.warn && h.text ? <WarningLine>{plainLinks(h.text)}</WarningLine> : h.text && <StyledWords>{h.text}</StyledWords>}
                 {h.content}
                 {h.after && <div className="entry-panel__after">{h.after}</div>}
                 {h.bullets && h.bullets.length > 0 && (
@@ -1249,7 +1323,7 @@ export function EntryPanel({
                     {h.bullets.map((b, n) => (
                       <li key={n}>
                         <b>{b.name}</b>
-                        {b.effect ? ` — ${plainLinks(b.effect)}` : ''}
+                        {b.effect && <> — <StyledWords>{b.effect}</StyledWords></>}
                         {b.after}
                       </li>
                     ))}
@@ -1710,10 +1784,10 @@ export function PickGroupHead({ id, title, meta, info }: { id?: string; title: s
 }
 
 /** A group of pick rows: its heading and count (never colour alone: the ✓ plus the words), then its rows. */
-export function PickGroup({ title, meta, info, three = false, children }: { title: string; meta?: string; /** An ⓘ after the title (#1133 R4-57). */ info?: ReactNode; /** Three rows in all: three columns on a tablet (106-3). */ three?: boolean; children: ReactNode }) {
+export function PickGroup({ title, meta, info, three = false, book = false, children }: { /** The heading is the book's own (#2500): red, as a pop-up's title. */ book?: boolean; title: string; meta?: string; /** An ⓘ after the title (#1133 R4-57). */ info?: ReactNode; /** Three rows in all: three columns on a tablet (106-3). */ three?: boolean; children: ReactNode }) {
   const id = useId();
   return (
-    <div className={`pick-group pick-rows${three ? ' pick-rows--three' : ''}`} role="group" aria-labelledby={id}>
+    <div className={`pick-group pick-rows${three ? ' pick-rows--three' : ''}${book ? ' pick-group--book' : ''}`} role="group" aria-labelledby={id}>
       <PickGroupHead id={id} title={title} meta={meta} info={info} />
       {children}
     </div>
@@ -2028,9 +2102,10 @@ export interface ReviewPart {
    * `values`: pack-list values after the text, each opening its entry (ct3-11: the kindred, the calling, the
    * alignment, a trait, each language); `after`: plain words after them (" · level 1"). `sub`: a muted line under the
    * text (cw-11: a row's what-it-is, "Warden's kit" over what it gave, a spell over "From your class"). `fold`: a
-   * folded row ("Given · 6 items", a + square), its items one per line once opened.
+   * folded row ("Given · 6 items", a + square), its items one per line once opened. `lead`: bold words before the text
+   * ("Changed:"; "Broken rule:" in the warning colour, with the sign), on the review that the GM sent back (#2501).
    */
-  lines: { text: string; strong?: boolean; why?: string; values?: ReviewValue[]; joiner?: string; after?: string; sub?: string; fold?: { note?: string; items: string[] }; onChange?: () => void; changeLabel?: string; warn?: string[]; tiles?: ReviewTiles }[];
+  lines: { text: string; strong?: boolean; why?: string; values?: ReviewValue[]; joiner?: string; after?: string; sub?: string; fold?: { note?: string; items: string[] }; onChange?: () => void; changeLabel?: string; warn?: string[]; tiles?: ReviewTiles; lead?: { text: string; warn?: boolean; sign?: boolean } }[];
   /** After the title, muted ("given"). */
   note?: string;
   /** Left out where nothing is changed here (Derived values). */
@@ -2039,6 +2114,8 @@ export interface ReviewPart {
   folded?: boolean;
   /** The title is a warning (final drafts D: the exceptions card): the sign before it, in the warning colour. */
   warn?: boolean;
+  /** The GM marked this tile (#2501): these words under its title with the sign, and an edge in the warning colour. */
+  flagged?: string;
 }
 
 /**
@@ -2120,6 +2197,14 @@ export function ReviewSections({
     }
     const words = (
       <>
+        {line.lead && (
+          <>
+            <strong className={line.lead.warn ? 'creation-review__lead--warn' : undefined}>
+              {line.lead.sign && <WarningSign />}
+              {line.lead.text}
+            </strong>{' '}
+          </>
+        )}
         {line.strong ? <strong>{line.text}</strong> : line.text}
         {line.values?.map((v, i) => (
           <span key={i} className="creation-review__value">
@@ -2182,7 +2267,7 @@ export function ReviewSections({
         </FoldedGroup>
       </section>
     ) : (
-      <section key={part.id} className="creation-review__part tile-surface" aria-labelledby={`${id}-${part.id}`}>
+      <section key={part.id} className={`creation-review__part tile-surface${part.flagged ? ' creation-review__part--flagged' : ''}`} aria-labelledby={`${id}-${part.id}`}>
         <div className="creation-review__head">
           <SectionHeading level={2} id={`${id}-${part.id}`}>
             {part.warn ? <WarningLine>{part.title}</WarningLine> : part.title}
@@ -2194,6 +2279,11 @@ export function ReviewSections({
             </button>
           )}
         </div>
+        {part.flagged && (
+          <p className="creation-review__warn creation-review__flag">
+            <WarningLine>{part.flagged}</WarningLine>
+          </p>
+        )}
         {part.lines.map(lineOf)}
       </section>
     );

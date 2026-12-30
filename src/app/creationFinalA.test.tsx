@@ -102,12 +102,12 @@ function fenWorld() {
 
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent ?? '';
 
-/** Opens Help me choose where there is one, then folds it again. */
+/** Opens Help me choose where there is one, then closes it again. */
 async function help(user: User) {
   const button = screen.queryByRole('button', { name: 'Help me choose' });
   if (!button) return;
   await user.click(button);
-  await user.click(screen.getByRole('button', { name: 'Close help' }));
+  await user.click(within(screen.getByRole('dialog', { name: 'Help me choose' })).getByRole('button', { name: 'Close' }));
 }
 
 /** Opens the first entry on a pick step (its name) and closes it. */

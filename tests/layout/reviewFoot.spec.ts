@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { wrapProblems } from './wrapChecks.ts';
 
 // The creation review's foot (#2401, "The standard look" in docs/06; before it, frames creation/final 22-G1 and 22-G8),
 // measured in the gallery's first "Creation review" specimen in WebKit at 375 px and at the iPad (820 x 1180). Purposes,
@@ -18,6 +20,8 @@ import { test } from '../fails.ts';
 // of the row; one Send on the screen, no Start over; Back goes to Your characters.
 // The same screen's cards (22-G5): each keeps a "Change" at least 44 px tall, and no card holds a control inside a
 // control (the card is not a button); the GM's note shows its author line.
+// It looks as creation's own review (#2501; 106-5): creation's bar in place of the app's top row, with Messages and the
+// Log before ⋯; raised tiles with no border, a marked one with an edge in the warning colour.
 
 type Box = { left: number; right: number; top: number; bottom: number; width: number; height: number };
 
@@ -113,7 +117,7 @@ test("the review's foot with a two-line hint: no band, one height, the quiet pai
   }
 });
 
-test("the sent-back review: the count, then Back and Send to the GM at one width and one height, no Start over; each card's Change 44 px, nothing nested; Back goes to Your characters (375 px, the iPad and 1180 px)", async ({ page }) => {
+test("the sent-back review: creation's bar, raised tiles, a marked one with its edge; the count, then Back and Send to the GM at one width and one height, no Start over; each card's Change 44 px, nothing nested; Back goes to Your characters (375 px, the iPad and 1180 px)", async ({ page }) => {
   test.slow();
   for (const size of [
     { name: 'phone', width: 375, height: 812, scheme: 'light' },
@@ -134,7 +138,7 @@ test("the sent-back review: the count, then Back and Send to the GM at one width
     await expect(page.getByRole('complementary', { name: 'Note from your GM' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const m = await page.evaluate(() => {
-      const foot = document.querySelector('.review .creation-step__foot') as HTMLElement;
+      const foot = document.querySelector('.creation-step__foot') as HTMLElement;
       const box = (el: Element) => {
         const r = el.getBoundingClientRect();
         return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
@@ -155,10 +159,48 @@ test("the sent-back review: the count, then Back and Send to the GM at one width
     if (size.width < 700) expect(back!.left, `halves of the row (${at})`).toBeCloseTo(m.foot.left, 0);
     else expect(back!.left - m.foot.left, `the pair at the right, not stretched (${at})`).toBeGreaterThan(40);
     for (const b of [back!, send!]) expect(b.height, `56 px high (${at})`).toBeCloseTo(56, 0);
-    await page.screenshot({ path: `test-results/layout-screens/2402-sent-back-${size.width}-${size.scheme}.png`, fullPage: true });
+    await page.screenshot({ path: `test-results/layout-screens/2501-sent-back-${size.width}-${size.scheme}.png`, fullPage: true });
+    expect(await wrapProblems(page), at).toEqual([]);
+    expect(await layoutProblems(page), at).toEqual([]);
+    expect(await accessibilityProblems(page), at).toEqual([]);
+    // Creation's bar (#2501): the app's top row is away; Back at the left, the name in the page's middle, Messages, the
+    // Log and ⋯ at the right in one row; on a phone the name stands under them.
+    await expect(page.locator('.top-row'), at).toBeHidden();
+    const bar = page.locator('.creation-step__bar--app');
+    const name = bar.getByRole('heading', { level: 1, name: 'Moss of the Reed Ferry' });
+    const tops: number[] = [];
+    for (const button of ['Back', /^Messages/, 'Log', 'More']) {
+      const b = (await bar.getByRole('button', { name: button }).boundingBox())!;
+      expect(Math.min(b.width, b.height), `${String(button)} is a 44 px target (${at})`).toBeGreaterThanOrEqual(44);
+      tops.push(b.y + b.height / 2);
+    }
+    expect(Math.max(...tops) - Math.min(...tops), `the bar's buttons in one row (${at})`).toBeLessThanOrEqual(1);
+    const title = (await name.boundingBox())!;
+    expect(Math.abs(title.x + title.width / 2 - size.width / 2), `the name in the middle (${at})`).toBeLessThanOrEqual(1);
+    if (size.width < 600) expect(title.y, `the name under the icons (${at})`).toBeGreaterThan(tops[0]!);
+    // The tiles are raised, with no border; the GM's message is above them; a marked one has the warning colour's edge.
+    const look = await page.evaluate(() => {
+      const warning = getComputedStyle(document.querySelector('.creation-review__flag')!).color;
+      const noteBottom = document.querySelector('.pinned-note')!.getBoundingClientRect().bottom;
+      return [...document.querySelectorAll('.creation-review__part')].map((tile) => {
+        const css = getComputedStyle(tile);
+        return {
+          under: tile.getBoundingClientRect().top - noteBottom,
+          raised: css.boxShadow !== 'none',
+          border: parseFloat(css.borderTopWidth) > 0 && css.borderTopStyle !== 'none',
+          marked: tile.querySelector('.creation-review__flag') !== null,
+          edge: css.outlineStyle === 'solid' && css.outlineColor === warning,
+        };
+      });
+    });
+    expect(look.map((t) => t.marked), at).toEqual([false, true, true]);
+    for (const t of look) {
+      expect(t.under, `under the GM's message (${at})`).toBeGreaterThanOrEqual(11.5);
+      expect([t.raised, t.border, t.edge], `raised, no border, an edge only when marked (${at})`).toEqual([true, false, t.marked]);
+    }
     const cards = await page.evaluate(() =>
-      [...document.querySelectorAll('.review__section')].map((card) => ({
-        title: card.querySelector('.review__title')?.textContent ?? '',
+      [...document.querySelectorAll('.creation-review__part')].map((card) => ({
+        title: card.querySelector('h2')?.textContent ?? '',
         card: card.tagName,
         changes: [...card.querySelectorAll('button')].map((b) => ({ text: (b.textContent ?? '').trim(), height: b.getBoundingClientRect().height })),
         nested: card.querySelectorAll('button button, a button, button a, [role="button"] button').length,
@@ -174,7 +216,7 @@ test("the sent-back review: the count, then Back and Send to the GM at one width
     await expect(page.getByRole('complementary', { name: 'Note from your GM' }), `the author line (${at})`).toContainText('Priya, your GM, today');
     await expect(page.getByRole('button', { name: 'Send to the GM' }), `one Send (${at})`).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Start over' }), at).toHaveCount(0);
-    await page.locator('.review .creation-step__foot').getByRole('button', { name: 'Back' }).click();
+    await page.locator('.creation-step__foot').getByRole('button', { name: 'Back' }).click();
     await expect(page.getByRole('button', { name: 'Open Moss of the Reed Ferry' }), `Back goes to Your characters (${at})`).toBeVisible();
   }
 });

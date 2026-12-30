@@ -2,7 +2,7 @@
 // `blurb`). Pure: each step's why-line (the pack's, else the app's own), the longer help behind Help me choose, which
 // steps the pack makes required, a choice's one-line blurb, the order of the steps after "Who are they?", the step
 // counter, and the To finish list kept on the character's creation record.
-import { plainTrimmed } from '../library/linkMarks.ts';
+import { plainTrimmed, styledTrimmed } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -52,8 +52,9 @@ function packGuide(rulesSets: readonly Record<string, unknown>[], step: GuideSte
   const guide = top(rulesSets, 'creationGuide');
   if (!isRecord(guide)) return { why: null, help: null, title: null };
   const entry = guide[step];
-  if (typeof entry === 'string') return { why: plainTrimmed(entry) || null, help: null, title: null };
-  if (isRecord(entry)) return { why: plainTrimmed(entry.why) || null, help: plainTrimmed(entry.help) || null, title: plainTrimmed(entry.title) || null };
+  // The line and the help keep the book's marks: what draws them reads bold and italics (#2500).
+  if (typeof entry === 'string') return { why: styledTrimmed(entry) || null, help: null, title: null };
+  if (isRecord(entry)) return { why: styledTrimmed(entry.why) || null, help: styledTrimmed(entry.help) || null, title: plainTrimmed(entry.title) || null };
   return { why: null, help: null, title: null };
 }
 

@@ -4,7 +4,7 @@
 //     on a phone; a group's heading takes the whole width;
 //   * a row is a raised tile with no edge; picked, it has the wash, one even edge and no shadow; picking moves nothing;
 //   * Back is the arrow and the word, at least 44 px each way; no "Step N" is drawn (#2402);
-//     Help me choose at the right end of the step's own line on a tablet, at the left under it on a phone;
+//     Help me choose stands in the foot, at the left, and opens its words in a pop-up (#2492);
 //   * a group's name is the shared section heading, a field's name the shared small name, Other a raised tile;
 //   * with nothing picked the foot's line names the step's own word, plain until Next is tapped, then with the sign;
 //   * at each width, light and dark, and with long names and Larger text: no control under 44 px, no word cut.
@@ -119,7 +119,8 @@ for (const size of SIZES) {
         await expect(rows(page).first()).toBeVisible();
         const columns = await columnsOf(page);
         // A list of one row has no second column to show.
-        if (columns > 0) expect(columns, step).toBe(size.columns);
+        // Spells are tiles with a name alone, three across where there is room (#2501).
+        if (columns > 0) expect(columns, step).toBe(step === 'first-spells' && size.width === 1180 ? 3 : size.columns);
         const back = await box(page.locator('.creation-step__bar--app').getByRole('button', { name: 'Back', exact: true }));
         expect(Math.min(back.width, back.height), step).toBeGreaterThanOrEqual(44);
         await checked(page, `106-${step}-${size.width}-${scheme}`);
@@ -145,16 +146,19 @@ for (const size of SIZES) {
     const bar = await box(page.locator('.creation-step__bar'));
     const strip = await box(page.locator('.scores-strip'));
     const why = await box(page.locator('.creation-step__why .guided-instruction'));
-    const help = await box(page.getByRole('button', { name: 'Help me choose' }));
-    expect(help.width).toBeLessThan(220);
     expect(Math.abs(strip.y - (bar.y + bar.height) - 16)).toBeLessThan(1);
-    if (size.columns === 2) {
-      expect(Math.abs(help.x + help.width - (step.x + step.width))).toBeLessThan(1);
-      expect(Math.abs(help.y + help.height / 2 - (why.y + why.height / 2))).toBeLessThan(2);
-    } else {
-      expect(help.x).toBe(why.x);
-      expect(help.y).toBeGreaterThanOrEqual(why.y + why.height);
-    }
+    // The step's line has the whole width; Help me choose is in the foot.
+    expect(why.width).toBeCloseTo(step.width, 0);
+    await expect(page.locator('.creation-step__why').getByRole('button')).toHaveCount(0);
+    await page.locator('.creation-step__foot').getByRole('button', { name: 'Help me choose', exact: true }).click();
+    const help = page.getByRole('dialog', { name: 'Help me choose' });
+    await expect(help).toBeVisible();
+    await expect(help.getByRole('button')).toHaveCount(1);
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await page.screenshot({ path: `test-results/layout-screens/2492-help-open-${size.width}.png` });
+    await help.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(help).toHaveCount(0);
     const title = await box(h1(page));
     expect(Math.abs(title.x + title.width / 2 - size.width / 2)).toBeLessThan(size.columns === 2 ? 2 : 24);
 
@@ -271,7 +275,8 @@ for (const { width, height, scheme, textSize } of [
     const after = await nextAt();
     expect(Math.abs(after.y - next.y)).toBeLessThan(0.5);
     expect(after.height).toBe(next.height);
-    // On a phone the pop-up stands over the line: it covers the sign whole, its own round corners counted.
+    // On a phone the pop-up stands over the row above Next (#2492): it never covers a part of the sign. Clear of it, or
+    // over it whole, its own round corners counted.
     if (width === 375) {
       const uncovered = await page.evaluate(() => {
         const over = document.querySelector('body > .button-tip')!;
@@ -280,6 +285,7 @@ for (const { width, height, scheme, textSize } of [
         return [...document.querySelectorAll('.creation-step__hint .warning-sign *')].flatMap((part) => {
           const r = part.getBoundingClientRect();
           const [dx, dy] = [Math.max(0, tipBox.left + radius - r.left), Math.max(0, r.bottom - (tipBox.bottom - radius))];
+          if (r.bottom <= tipBox.top || r.right <= tipBox.left) return [];
           return r.top >= tipBox.top && r.bottom <= tipBox.bottom && Math.hypot(dx, dy) <= radius ? [] : [`${part.tagName} ${dx} ${dy}`];
         });
       });

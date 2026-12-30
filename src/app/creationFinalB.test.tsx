@@ -101,8 +101,8 @@ async function toAdjust(user: User, typed: Record<string, string>) {
 
 describe('Scores (final draft 1)', () => {
   // Purpose: the step opens with one line of what it is (the app's, counting the scores, when the pack has none), then
-  // the Roll row, then Help me choose, in that order.
-  it('the line, then the Roll row, then Help me choose', async () => {
+  // the Roll row; Help me choose stands in the foot (#2492).
+  it('the line, then the Roll row; Help me choose in the foot', async () => {
     fenWorld({ rules: { creationGuide: { scores: { help: 'Weigh Grit for hit points.' } } } });
     const user = openApp();
     await toGuided(user);
@@ -110,7 +110,7 @@ describe('Scores (final draft 1)', () => {
     const roll = screen.getByText('Roll 2d8 at the table for each score, then enter what you rolled.');
     const help = screen.getByRole('button', { name: /Help me choose/ });
     expect(line.compareDocumentPosition(roll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(roll.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(help.closest('.creation-step__foot')).not.toBeNull();
   });
 
   // Purpose (#2398, std-25): the step never shows the word "Average": an untouched score looks as a typed one and has what

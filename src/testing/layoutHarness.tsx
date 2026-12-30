@@ -93,6 +93,8 @@ import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { keepAppUpdated } from '../app/appUpdates.ts';
 import { EVENT_HEADER } from '../core/eventTags.ts';
 import { settingStripProcedure, stripProcedure } from './harnessStrip.ts';
+import { firstSpellsPack } from './firstSpellsPack.ts';
+import { ADJUST_PANEL, LEANING_PANEL, METHOD_PANEL } from './stepWordsPack.ts';
 
 const world = createFakeDb();
 const gm = world.addPerson('priya@lantern.example', 'Priya');
@@ -2113,7 +2115,10 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     if (!bareTongue || !languages?.list) return rules;
     return { ...rules, languages: { ...languages, list: languages.list.map((l) => (l.id === 'deep-croak' ? { id: l.id, name: l.name } : l)) } };
   };
-  for (const source of [fenPack, extras])
+  // With &spells=<states, by commas> (#2501): the pack holds a book's words on casting and its spells' whole texts, and the
+  // other kinds of first spells (the states: firstSpellsPack.ts; `words` for the marks and texts alone).
+  const spellStates = new URLSearchParams(window.location.search).get('spells');
+  for (const source of [spellStates ? firstSpellsPack(fenPack, spellStates.split(',')) : fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
         const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found;
@@ -2150,6 +2155,17 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
       const type = f.type === 'list' && !f.choices?.length && !fromList ? 'text' : f.type;
       world.tables.field_definitions.push({ id: `field-full-${f.key}`, campaign_id: census, applies_to: 'pc', key: f.key, label: f.label, type, choices: f.choices ?? [], field_group: f.group ?? '', sort_order: order, show_on_card: false, hidden: false, fill: f.fill ?? null, required: !!f.required, from_list: fromList, created_at: '2026-11-24T12:00:00Z' });
     });
+  // With &bookwords=1 (#2492): the pack marks its book's words for the first step (stepWordsPack.ts); &bookwords=long: with
+  // a long name on a rule, on a block and in the step's title, and both optional rules on, so their words show too.
+  const bookWords = new URLSearchParams(window.location.search).get('bookwords');
+  if (bookWords) {
+    const fen = world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === 'rulesSet')!;
+    const long: Record<string, string> = { 'Two Ways to Begin': 'The Two Ways in Which a Marsher of the Drowned Causeway May Begin', 'For and Against': 'For and Against, as the Lampkeepers of the Nine Drowned Bells Have Argued It', 'Kindred and Calling Apart': 'Kindred and Calling Apart, with Unforeseeablecircumstances', 'Trade One Score for Another': 'Trade One Score for Another, as the Lampkeepers of the Nine Drowned Bells Allow It', 'Living by Your Leaning': 'Living by Your Leaning in Unforeseeablecircumstances of the Drowned Causeway' };
+    const named = (panel: { entries: { heading: string }[] }) => ({ ...panel, entries: panel.entries.map((e) => ({ ...e, heading: long[e.heading] ?? e.heading })) });
+    fen.data = { ...(fen.data as Record<string, unknown>), gmReference: [...((fen.data as { gmReference?: unknown[] }).gmReference ?? []), ...[METHOD_PANEL, ADJUST_PANEL, LEANING_PANEL].map((p) => (bookWords === 'long' ? named(p) : p))] };
+    const link = world.tables.campaign_packs.find((l) => l.id === 'campaign-pack-full')!;
+    if (bookWords === 'long') link.option_choices = { ...(link.option_choices as Record<string, string>), 'fen-two-bands': 'on', 'fen-omens': 'on' };
+  }
   // With &leanings=2 or 5 (#2399, page 106's rule for the alignments): that many to pick from on Who they are, not three.
   const leanings = Number(new URLSearchParams(window.location.search).get('leanings'));
   const leaning = world.tables.field_definitions.find((f) => f.id === 'field-full-alignment');

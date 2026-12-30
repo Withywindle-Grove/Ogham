@@ -14,6 +14,7 @@ import {
   bankOf,
   canLower,
   canRaise,
+  keptByClass,
   keptLine,
   classFit,
   classHeadings,
@@ -349,9 +350,21 @@ describe('the ability adjustment (cr-11)', () => {
     const named = { ...rule, lowerable: ['WIT', 'LORE'] };
     const t = tradeableScores(named, keys, warden, label);
     expect(t.kept).toEqual(['NIM', 'GRT', 'CHARM']);
-    expect(keptLine(t.kept, label)).toBe('NIM, GRT and CHARM stay as rolled in these rules');
-    expect(keptLine(['GRT'], label)).toBe('GRT stays as rolled in these rules');
+    expect(keptLine(t.kept, label)).toBe('NIM, GRT and CHARM stay as rolled in these rules, so they aren’t shown here');
+    expect(keptLine(['GRT'], label)).toBe('GRT stays as rolled in these rules, so it isn’t shown here');
     expect(keptLine([], label)).toBe('');
+  });
+
+  // Purpose (#2500): of the kept scores, the ones this class alone may not lower are told apart from the ones the
+  // setting's list leaves out for everyone.
+  it("tells a class's own kept scores from the ones no class may lower", () => {
+    const keys = Object.keys(base);
+    const own = { ...rule, classExceptions: [{ classId: 'lantern-warden', cannotLower: ['GRT', 'NIM'] }] };
+    const kept = (r: typeof rule, klass: typeof warden) => keptByClass(r, tradeableScores(r, keys, klass, label).kept, klass);
+    expect(kept(own, warden)).toEqual(['NIM', 'GRT']);
+    expect(kept(own, witch)).toEqual([]);
+    expect(kept({ ...own, lowerable: ['WIT', 'LORE', 'GRT'] }, warden)).toEqual(['GRT']);
+    expect(kept({ ...own, lowerable: ['WIT', 'LORE'] }, warden)).toEqual([]);
   });
 
   it('the step exists only with the rule as data, a raisable prime and a lowerable score above the floor', () => {

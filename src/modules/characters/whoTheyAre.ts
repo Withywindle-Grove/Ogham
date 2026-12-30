@@ -7,7 +7,7 @@ import { showFilled, type Filled } from '../library/fills.ts';
 import { layoutKeys } from '../library/optionGate.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { rowOf, tableOf, type CreationTable } from './kindredTables.ts';
-import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
+import { plainLinks, plainTrimmed, styledTrimmed } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const top = (rulesSets: readonly Record<string, unknown>[], key: string): unknown => {
@@ -226,10 +226,10 @@ export function alignmentProblem(limit: AlignmentLimit | null, alignment: string
   return alignmentFit(limit, alignment) === 'closed' ? `${aOrAn(className)} can't be ${alignment.trim()}. Pick another ${word}.` : null;
 }
 
-/** The alignment group's line: the pack's general note, else none. */
+/** The alignment group's line: the pack's general note, its marks kept, else none. */
 export function alignmentLine(rulesSets: readonly Record<string, unknown>[]): string {
   const notes = top(rulesSets, 'alignmentNotes');
-  return isRecord(notes) ? plainTrimmed(notes.general) : '';
+  return isRecord(notes) ? styledTrimmed(notes.general) : '';
 }
 
 /**
