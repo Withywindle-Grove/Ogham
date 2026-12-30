@@ -18,7 +18,7 @@
 //   &read=wait        the campaign's settings never come (loading);
 //   &trip=1           still on the expedition, the town opened to the group; with ?as=gm&viewScene=1 (the GM's view as the
 //                     player), &read=fail: the place can't be read.
-// The big map's own settings: layoutTownMap.ts (#2250).
+// The big map's own settings: layoutTownMap.ts (#2250). Those of the shops and services: layoutTownTrade.ts (#2256).
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { showBookRow } from '../modules/expedition/bookRowShows.ts';
@@ -27,6 +27,7 @@ import { showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
 import type { FakeWorld } from './fakeDb.ts';
 import { addTownPeople, morePlaces, setTownMap, TOWN_PINS } from './layoutTownMap.ts';
+import { holdNames, thatSell, tradeRules } from './layoutTownTrade.ts';
 import { showInTown } from './showInTown.ts';
 import { crabPng } from './shownPictures.ts';
 
@@ -107,7 +108,7 @@ function placesOf(query: URLSearchParams) {
       },
     },
     { id: 'lake-stair', name: 'The Ferry Stair', key: '7', type: 'location', parentId: 'lake-town', gm: { text: { blocks: [{ id: 'stair', p: 'Nine wet steps and a rope.' }] } } },
-    ...morePlaces(query),
+    ...thatSell(query, morePlaces(query)),
     { id: 'lake-tower', name: 'The Leaning Light', type: 'location', parentId: 'lake-shore', gm: { text: { blocks: [{ id: 'light', p: 'A tower on the shore, one floor of it under water.' }] } } },
   ];
 }
@@ -129,6 +130,8 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
   world.tables.campaign_packs.push({ id: `campaign-${PACK}`, campaign_id: campaign, pack_id: PACK, option_choices: {}, overrides: {}, priority: 20 });
   const entry = (kind: string, data: Record<string, unknown> & { id: string; name: string }) => world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: PACK, kind, pack_entry_id: data.id, name: data.name, data });
   for (const place of places) entry('location', place);
+  const trade = tradeRules(query);
+  if (trade) entry('rulesSet', trade);
   for (const person of PEOPLE) entry('npc', { ...person, playerView: { description: person.description } });
 
   await world.db.storage.from('pack-files').upload(`${PACK}/art-smith`, await crabPng());
@@ -221,12 +224,13 @@ async function playersTown(world: FakeWorld, { campaign, signed, registry, place
     if (here !== AT.town) await run(showBookRow, { campaignId: campaign, placeId: String(rowOf('lake-town').id), group: 1, rowId: 'arrive' });
     for (const { id } of blocks) if (id) await run(showBookRow, { campaignId: campaign, placeId: String(rowOf(here).id), group: 1, rowId: id });
     if (query.get('offers') !== 'none') {
-      for (const id of ['lake-inn', 'lake-smithy']) await run(showTownPlace, { campaignId: campaign, place: toPlace(rowOf('lake-town'), null), entry: { key: `place:${id}`, name: places.find((p) => p.id === id)!.name, group: 'other' }, shown: true });
+      for (const id of ['lake-inn', 'lake-smithy', ...(query.get('trade') === 'many' ? morePlaces(query).map((p) => p.id) : [])]) await run(showTownPlace, { campaignId: campaign, place: toPlace(rowOf('lake-town'), null), entry: { key: `place:${id}`, name: places.find((p) => p.id === id)!.name, group: 'other' }, shown: true });
     }
   }
   if (here !== AT.town) await run(setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: PACK, packEntryId: AT.town, name: places[1]!.name, data: places[1] } });
   if (query.get('trip') === '1') {
     await showInTown(world, signed.id, campaign, [{ key: 'place:lake-inn', name: 'The Drowned Bell', group: 'other' }]);
+    holdNames(world, query);
     if (query.get('read') === 'fail') {
       const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
       Object.assign(world.db, { rpc: (name: string, args: unknown) => (name === 'place_card_for_players' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args)) });

@@ -71,17 +71,18 @@ for (const width of [1180, 820, 375] as const) {
         await clean(page);
       });
 
-      // Purpose (M56): an inn and a trade's place: their own words, no Shops and no Services; the town's map stays.
+      // Purpose (M56): an inn and a trade's place: their own words, a tile for each thing they offer (#2256); the town's map stays.
       test('an inn, and a trade’s place', async ({ page }) => {
         await openTown(page, 'inn');
         await expect(page.getByRole('heading', { name: '3. The Drowned Bell' })).toBeVisible();
         await expect(page.locator('.town-page__map .map-tile img')).toBeVisible();
-        await expect(words(page)).toHaveCount(0);
+        await expect(words(page)).toHaveText(['Services', 'Lodgings and food']);
         await expect(titles(page)).toHaveText(['Widow Tamsel']);
         await expect(page.locator('.book-tile__arrow')).toHaveCount(0);
         await shot(page, 'inn');
         await clean(page);
         await openTown(page, 'trade');
+        await expect(words(page)).toHaveText(['Shop']);
         await expect(titles(page)).toHaveText(['Hob Garrick', 'A promise in iron']);
         await shot(page, 'trade');
         await clean(page);

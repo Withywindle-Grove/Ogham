@@ -1,6 +1,8 @@
 // The big map of the lake town for the layout checks (#2250; layoutTownPage.ts, its settings beside that file's own):
 //   &places=many      21 places in the town in place of three, one with a long name;
 //   &people=spread    the characters in three places of the town; `crowd`: eight at the inn, the player's own one more;
+//                     `others`: all at the inn but the player's first, who stays on the town's own page; `none`: no
+//                     character plays any more;
 //   &own=two          the player has two characters;
 //   &key=open         the eye of the key is open.
 // The numbers stand where src/gallery/invented-town-map.svg draws them. Invented names only (hard rule 2).
@@ -62,8 +64,10 @@ export async function setTownMap(world: FakeWorld, made: { campaign: string; sig
   const how = query.get('people');
   if (!how) return;
   const people = world.tables.actors.filter((a) => inPlay(a, campaign));
+  if (how === 'none') return people.forEach((person) => Object.assign(person, { status: 'retired' }));
   for (const [i, person] of people.entries()) {
-    const at = how === 'crowd' ? 'lake-inn' : ['lake-inn', 'lake-stair', 'lake-inn', 'lake-smithy'][i % 4];
+    if (how === 'others' && String(person.name).startsWith('Wren')) continue;
+    const at = how === 'crowd' || how === 'others' ? 'lake-inn' : ['lake-inn', 'lake-stair', 'lake-inn', 'lake-smithy'][i % 4];
     await run(moveInTown, { campaignId: campaign, who: [{ id: String(person.id), campaignId: campaign, ownerUserId: String(person.owner_user_id) }], to: `place:${at}` });
   }
 }

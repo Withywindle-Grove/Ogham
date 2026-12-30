@@ -1,5 +1,5 @@
-// Places of a town shown to players in a test, by the GM's own command (town.showPlace): the GM's page of a town has no
-// list of them until #2256 builds its Shops and Services lists (#2246). The first one shows the town too.
+// Places of a town shown to players in a test, by the GM's own command (town.showPlace; #2246), which the eyes of the GM's
+// lists of shops and services use (#2256). The first one shows the town too.
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import type { TownPlaceRef } from '../modules/expedition/town.ts';

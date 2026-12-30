@@ -97,7 +97,8 @@ for (const width of [1180, 820, 375] as const) {
       test('an inn', async ({ page }) => {
         await openTown(page, 'inn');
         await expect(page.locator('.town-page__map .map-tile img')).toBeVisible();
-        await expect(words(page)).toHaveText(['Encounter']);
+        // A tile for each thing the inn offers (#2256).
+        await expect(words(page)).toHaveText(['Encounter', 'Services', 'Lodgings and food']);
         await expect(page.getByText('She keeps the house, the ledger and most secrets.')).toBeVisible();
         await expect(page.locator('.book-tile__arrow')).toHaveCount(0);
         await shot(page, 'inn');

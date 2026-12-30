@@ -35,4 +35,12 @@ describe('the rows of the names', () => {
     expect(names.get(1)![0]).toMatchObject({ mapNumber: null, inKey: false });
     expect(names.has(3)).toBe(false);
   });
+
+  // Purpose (#2256): an inn says so only where the row has the key; a row without it has none in the app either.
+  it('say which one has lodgings, by a key that no other row has', () => {
+    const row = { group_number: 1, entry_key: 'place:inn', name: 'The Eel', listed: true };
+    const [inn, other] = readTownNames([{ ...row, lodging: true }, row]).get(1)!;
+    expect(inn).toMatchObject({ lodging: true });
+    expect('lodging' in other!).toBe(false);
+  });
 });
