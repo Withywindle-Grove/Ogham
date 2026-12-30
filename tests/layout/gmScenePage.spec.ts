@@ -109,15 +109,14 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
       });
 
-      // Purpose (SB6; 97-G2; #2357): in a dungeon the top row is Caller and Encounter, and the turn's own parts stand under
-      // the card.
+      // Purpose (SB6; 97-G2; #2357; tsr-55, #2454): in a dungeon the top row is Caller and Encounter, the header says the
+      // turn, and no turn tile stands under the card.
       test('a dungeon at turn 148', async ({ page }) => {
         await openScene(page, DUNGEON);
         await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Encounter']);
         await expect(page.locator('.scene-bar__session')).toHaveText('Session 12, turn 148');
-        const card = (await page.locator('.place-page__card').boundingBox())!;
-        const turn = (await page.getByRole('group', { name: 'The turn' }).boundingBox())!;
-        expect(turn.y).toBeGreaterThanOrEqual(card.y + card.height);
+        await expect(page.locator('.place-page__card')).toBeVisible();
+        await expect(page.getByText(/ft left|ft a turn|Familiar ground/)).toHaveCount(0);
         await shot(page, `dungeon-${width}-${scheme}`);
         await clean(page);
       });

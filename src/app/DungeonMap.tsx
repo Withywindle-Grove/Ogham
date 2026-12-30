@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { dimRuns, exploredOn, loadRevealed, markersOf, waysAt } from '../modules/expedition/bigMap.ts';
-import { BIG_MAP_WORDS, footWords, squaresWithin, type PlanStop } from '../modules/expedition/bigMapWords.ts';
+import { BIG_MAP_WORDS, feetLeft, squaresWithin, type PlanStop } from '../modules/expedition/bigMapWords.ts';
 import { levelNow } from '../modules/expedition/doorsStanding.ts';
 import type { Square } from '../modules/expedition/dungeonMaps.ts';
 import { setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
@@ -29,16 +29,15 @@ import type { DrawnLine } from '../modules/expedition/planLine.ts';
 import { playersDoors } from '../modules/expedition/playersLine.ts';
 import { putAwaySceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
-import { turnDistance } from '../modules/expedition/turnDistance.ts';
+import { distanceFigure, turnDistance } from '../modules/expedition/turnDistance.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { GmDungeonMap, type DrawnPlan, type StairGroup } from '../ui/GmDungeonMap.tsx';
-import { Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
 import { PlayersViewSwitch, usePlayersView } from './DungeonMapReveal.tsx';
 import { usePutDown } from './DungeonMapWays.tsx';
-import { TURN_TILE_WORDS } from './GmTurnTile.tsx';
+import { FamiliarGround } from './FamiliarGround.tsx';
 import { useLiveReveals, useMapEyes } from './mapEyes.tsx';
 import type { PartyMemberShown } from './PartyFigures.tsx';
 import { registry } from './services.ts';
@@ -238,12 +237,12 @@ export function DungeonMap({
   const { moves, levels } = loaded;
   const markers = grid ? markersOf(moves).filter((m) => m.gridId === grid.id) : [];
   const own = markers.find((m) => m.group === group) ?? null;
-  /** The feet a group has left this turn; null: the turn gives no distance. */
+  /** A group's turn: its distance, the feet walked, and the feet left (null: the turn gives no distance). */
   const feetOf = (g: number) => {
     const familiar = g === group && familiarAhead !== null ? familiarAhead : loaded.familiar.has(g);
     const distance = turnDistance(perStep, g === group ? members : membersOf(g), familiar);
-    const figure = distance?.kind === 'figure' ? distance : null;
-    return { left: turnFeet(moves, g, turnAt, figure?.distance ?? null).left, unit: figure?.unit ?? perStep?.unit ?? 'ft' };
+    const { left, spent } = turnFeet(moves, g, turnAt, distance?.kind === 'figure' ? distance.distance : null);
+    return { distance, left, spent };
   };
   const lineOf = (g: number): { path: readonly Square[]; way: string | null; stop: PlanStop | null } | null => {
     if (drawing?.group === g) return { path: drawing.line.squares.slice(1), way: null, stop: drawing.line.stop };
@@ -261,7 +260,7 @@ export function DungeonMap({
 
   const speaks = markers.some((m) => m.group === told) ? told : group;
   const toldLine = lineOf(speaks);
-  const foot = grid ? footWords({ squares: (toldLine?.path.length ?? 0) + (toldLine?.way ? 1 : 0), squareFeet: grid.feet, ...feetOf(speaks), stop: toldLine?.stop ?? null }) : null;
+  const foot = grid ? feetLeft({ squares: (toldLine?.path.length ?? 0) + (toldLine?.way ? 1 : 0), squareFeet: grid.feet, ...feetOf(speaks), stop: toldLine?.stop ?? null }) : null;
   const guides = loaded.lines.filter((s) => s.path?.grid === grid?.id);
   const nameOf = (id: string) => loaded.groups.flatMap((g) => (g === group ? members : membersOf(g))).find((m) => m.id === id)?.name ?? '';
 
@@ -374,11 +373,13 @@ export function DungeonMap({
           grid ? (
             <>
               <PlayersViewSwitch on={playersView} onChange={setPlayersView} />
-              {perStep?.familiarFormula != null && <Switch label={TURN_TILE_WORDS.familiar} on={familiarAhead ?? loaded.familiar.has(group)} onChange={(on) => void setFamiliar(on)} />}
+              {perStep?.familiarFormula != null && (
+                <FamiliarGround on={familiarAhead ?? loaded.familiar.has(group)} unread={familiarAhead === null && loaded.familiarUnread.has(group)} figure={distanceFigure(turnDistance(perStep, members, true))} onChange={(on) => void setFamiliar(on)} />
+              )}
             </>
           ) : undefined
         }
-        foot={seen ? BIG_MAP_WORDS.playersView : foot}
+        foot={seen ? { figure: BIG_MAP_WORDS.playersView, beside: null } : foot}
         notes={notes}
         onClear={!seen && (plans.length > 0 || guides.length > 0 || markers.some((m) => lineOf(m.group)?.way)) ? onClear : undefined}
         nextLabel={nextLabel}

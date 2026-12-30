@@ -4,9 +4,9 @@
 //   1. The card: the book's words, the read-aloud text first (#1671), the creature's box under it; no Hidden here (#2364),
 //      no Start encounter (the Encounter tile's, #1678) and no encounter check tile (pp93-1,
 //      gpp-2; the Encounters switch is on Region's Rules, #1680), and Knowledge and Rules are the Region sheet's (#1742).
-//   2. Under the card (#1669): the turn ("Dungeon, turn 1", the feet left this turn, "120 of 120 ft left" (#957), Familiar
-//      ground) across its whole width (gpp-9; picture gpp-9-dungeon-turn-across-*), with no Player Actions (pts-1,
-//      #1693) and no Waiting for you (92-1, notices-for-the-gm, #1334); one marching order (one file since #1656).
+//   2. No turn tile, feet left or Familiar ground on the page (tsr-55, #2454: they stand on the GM's map), no Player
+//      Actions (pts-1, #1693) and no Waiting for you (92-1, notices-for-the-gm, #1334); one marching order (one file
+//      since #1656).
 //   3. The 45-letter name breaks only between words and nothing runs past the card.
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //      accessibility problem; at 1180 × 820, 1440 × 900 and 375 px, light and dark.
@@ -32,8 +32,7 @@ async function openPage(page: Page, flag: '1' | 'long') {
   await page.goto(`/layout.html?as=gm&placePage=spot&session=running&check=none&dungeon=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
-  // The tiles and the creature's box come with the page's reads: wait for them, so the pictures show it whole.
-  await expect(page.locator('.gm-turn')).toContainText('120 of 120 ft left');
+  // The creature's box comes with the page's reads: wait for it, so the pictures show it whole.
   await expect(page.locator('.book-rows__box--danger')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -43,34 +42,21 @@ for (const size of SIZES) {
     test.describe(`the GM's place page in a dungeon (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purposes 1, 2 and 4 (82-1; 92-1; pp93-1; #1669; #1693): the card's parts in order with no encounter check tile, the
-      // turn under it with no Player Actions, the marching order.
-      test('82-1: the read-aloud text, no Start encounter; the turn under the card, no Player Actions', async ({ page }) => {
+      // Purposes 1, 2 and 4 (82-1; 92-1; pp93-1; #1693; tsr-55): the card's parts in order with no encounter check tile, no
+      // turn tile and no Player Actions, the marching order.
+      test('82-1: the read-aloud text, no Start encounter, no turn tile, no Player Actions', async ({ page }) => {
         await openPage(page, '1');
         const card = page.locator('.place-page__card');
         await expect(card.getByText('Encounter check')).toHaveCount(0);
         await expect(card.getByText('1 in 8')).toHaveCount(0);
-        const turn = page.locator('.gm-turn');
-        await expect(turn).toContainText('Dungeon, turn 1');
-        // The turn's distance from the setting's speed, as the feet left this turn (#957: nothing moved yet, so all of
-        // it), and the Familiar ground switch (82-1; review of #973, Important 2).
-        await expect(turn).toContainText('120 of 120 ft left');
-        await expect(turn.getByRole('switch', { name: 'Familiar ground' })).toBeVisible();
-        // gpp-9 (Francis, sitting C, 19 Dec): the turn tile with Familiar ground runs across the card's whole width, not
-        // half: as wide as its row (the tile grid "The turn"), at every width.
-        const turnRow = page.getByRole('group', { name: 'The turn' });
-        expect(Math.abs((await box(turn)).width - (await box(turnRow)).width)).toBeLessThan(2);
-        await turnRow.screenshot({ path: `test-results/layout-screens/gpp-9-dungeon-turn-across-${size.name}-${scheme}.png` });
+        await expect(page.getByText(/ft left|ft a turn|Familiar ground/)).toHaveCount(0);
         const aloud = card.locator('.book-rows').getByText('The corridor runs east from the gate hall.');
         const danger = card.locator('.book-rows__box--danger');
         await expect(danger).toContainText('Three grey humps in the water, breathing.');
         // Start encounter is the Encounter tile's (#1678); Knowledge and Rules are behind Region (#1669).
         await expect(card.getByRole('button', { name: /^Start encounter/ })).toHaveCount(0);
         for (const name of ['Knowledge', 'Rules', 'Area Rules']) await expect(card.getByRole('button', { name, exact: true })).toHaveCount(0); // words: names
-        const order = [aloud, danger, turn];
-        for (let i = 1; i < order.length; i++) expect((await box(order[i]!)).y).toBeGreaterThan((await box(order[i - 1]!)).y - 1);
-        const cardBox = await box(card);
-        expect((await box(turn)).y).toBeGreaterThanOrEqual(cardBox.y + cardBox.height);
+        expect((await box(danger)).y).toBeGreaterThan((await box(aloud)).y - 1);
         // No Player Actions (pts-1) and no "Waiting for you" at any width (92-1).
         await expect(page.getByRole('group', { name: 'This turn' })).toHaveCount(0);
         await expect(page.getByText('Player Actions')).toHaveCount(0);

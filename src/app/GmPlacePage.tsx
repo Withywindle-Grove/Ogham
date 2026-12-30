@@ -21,7 +21,7 @@
 //   page's tiles (#1669, #1742), and a rule's box asks who it caught (WhoSlippedSheet.tsx, #1912). No "Waiting for you"
 //   (notices-for-the-gm, 92-1): what waits is behind Notices and the "!" in the Menu bar.
 // Round the card, the Scene page (GmScenePage.tsx, #1669; page 97): the two rows of tiles, the map, the marching order;
-// under the card, until their own tickets, what no tile opens yet: the place's picture, a day's travel, a town's parts, the dungeon's turn,
+// under the card, until their own tickets, what no tile opens yet: the place's picture, a day's travel, a town's parts,
 // "Spots here" at a place that holds spots (plain rows, no eye and no count: frame 8) and the place's Tables.
 // The map (5m-2, 5m-3; the whole Scene's S13): `PlaceMapPart`'s tile, or "+ Map" where the pack names one and the campaign
 // has no copy; nothing where no map is named. Left out, as ruled: "People of the harbour" (later), an eye on a spot
@@ -91,28 +91,22 @@ import { EncounterStage } from './EncounterStage.tsx';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
-import { TileGrid } from '../ui/TileGrid.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles, type CallerNow } from './GmScenePage.tsx';
 import { NIGHT_WORDS } from './restWords.ts';
 import { checkDueFor, ExploringOffer, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup } from './gmScenePageNow.tsx';
-import { GmTurnTile } from './GmTurnTile.tsx';
 import { NEXT_TURN_HELD, useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import './PlaceCard.css';
 import './GmPlacePage.css';
 import { onScreen, tappedButton } from '../ui/onScreen.ts';
 
 /**
- * The page in a Dungeon (DT6, #952; frame 82-1): what its turn's tiles read, from the Scene around it. The page
- * composes the part built for them: the turn (GmTurnTile, #946; no encounter check tile beside it since pp93-1, gpp-2).
+ * The page in a Dungeon (DT6, #952; frame 82-1): what its map reads of the turn, from the Scene around it. The page itself
+ * shows no feet and no Familiar ground: they stand on the map alone (tsr-55, #2454).
  */
 export interface DungeonTurnParts {
-  /** The mode's name ("Dungeon"), for the turn tile's label. */
-  modeName: string;
-  /** The time strip's count ("turn 14"); null where it counts none. */
-  step: string | null;
   /** The clock's seconds: a new turn reads the turn's marks again. */
   turnAt: number;
-  /** The mode's `perStep` movement; null: no turn tile (the pack gives the turn no distance). */
+  /** The mode's `perStep` movement; null: the pack gives the turn no distance. */
   perStep: PerStepMovement | null;
   /** The group's characters in play with their speeds (loadTurnTravellers). */
   members: readonly Traveller[];
@@ -150,7 +144,7 @@ export interface GmPlacePageProps {
   /** What else stands under the card: a day's travel and camp first, the GM's Mentors and Split party last. */
   day?: ReactNode;
   foot?: ReactNode;
-  /** In a dungeon mode (DT6; 82-1): the turn's tiles' reads; null elsewhere. */
+  /** In a dungeon mode (DT6; 82-1): what the map reads of the turn; null elsewhere. */
   dungeon?: DungeonTurnParts | null;
   /** The expedition's method, which says how a place that isn't known is explored; null between expeditions. */
   mode?: Mode | null;
@@ -322,8 +316,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const spotRead = spotLines?.key === spotKey ? spotLines.lines : null;
   const lines = couldNotRead(spotRead) ? null : spotRead;
 
-  // The party's own place, whatever the card reads: in a Dungeon there is no Weather tile (SB6), and the
-  // turn's parts stand on the page.
+  // The party's own place, whatever the card reads: in a Dungeon there is no Weather tile (SB6).
   const exploring = mode === null ? (way ?? null) : wayOfExploring({ chain: reads.partyChain, known: way, method: mode });
   const inTheDark = exploring === 'dungeon';
   const atSettlement = isSettlement(place) || (place?.pack ? (reads.partyChainRead ? chainInSettlement(reads.partyChainRead) : null) : false);
@@ -680,9 +673,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   );
 
   // A Dungeon (DT6; frame 82-1). In the card under the head the book's words, those read aloud
-  // first (story 49; #1671). Under the card the turn (GmTurnTile, #946) with its distance and
-  // Familiar ground, and no encounter check tile (pp93-1, gpp-2). What a character does is said aloud (pts-1).
-  const turn = inDungeon ? dungeon : null;
+  // first (story 49; #1671); no turn tile (tsr-55) and no encounter check tile (pp93-1, gpp-2). What a character does is
+  // said aloud (pts-1).
   const sceneMover = useSceneMover();
   // Held with no session: the pop-up from Next turn while it is on the page (92-8), else centred (the band's sheet closed).
   const nextTurn = (event?: { currentTarget: Element }) => {
@@ -691,13 +683,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     blocked.explain(NEXT_TURN_HELD, '', onScreen(event?.currentTarget) ? event.currentTarget : null);
     return false;
   };
-  // The turn tile with Familiar ground runs across the card's whole width, not half (gpp-9).
-  const turnTiles = turn && !reading && turn.perStep && (
-    <TileGrid label="The turn">
-      {/* The map has the same Familiar ground switch: the tile reads its mark again once the map closes. */}
-      <GmTurnTile key={bigOpen ? 'map' : 'page'} db={db} user={user} campaignId={campaign.id} group={group} modeName={turn.modeName} step={turn.step} perStep={turn.perStep} members={turn.members} turnAt={turn.turnAt} cols={4} />
-    </TileGrid>
-  );
   useGmScenePageGroup(group);
   const openEncounter = useCallback(() => {
     if (!sceneMover()?.openCheckWithNoTable(group)) setEncounterOpen(true);
@@ -751,7 +736,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </section>
   );
 
-  // Under the card, until their own tickets: a town's parts and its time, a day's travel, the dungeon's turn, the place's
+  // Under the card, until their own tickets: a town's parts and its time, a day's travel, the place's
   // Locations and Tables.
   const under = (
     <>
@@ -763,7 +748,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <GmSceneTime />
       {picturePart}
       {day}
-      {turnTiles}
       {spotsCard}
       {tablesCard}
       {foot}

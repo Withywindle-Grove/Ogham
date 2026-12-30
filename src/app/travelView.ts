@@ -109,9 +109,9 @@ export function groupTravellers(marchers: readonly Marcher[], members: GroupOf, 
 }
 
 /**
- * Each group's travellers for the GM's turn tile (DT1; #946): the speed the load gives, as the travel card reads it (the
+ * Each group's travellers for the feet on the GM's dungeon map (DT1; #946): the speed the load gives, as the travel card reads it (the
  * load line, or the slot bands); where the campaign tracks no load, the setting's own speed for everyone (`ownSpeed`,
- * no kindred read). Null speeds stay unknown: the tile says so.
+ * no kindred read). Null speeds stay unknown: the map says so.
  */
 export async function loadTurnTravellers(
   db: Db,

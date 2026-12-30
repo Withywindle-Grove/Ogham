@@ -3,7 +3,9 @@
 // stand-in database. Invented places, creatures and words only (hard rule 2). In plain words:
 //   * the card holds, in 82-1's order, the book's words (#1671), the read-aloud words before any other and the page at the
 //     foot, with no Hidden here (#2364); Start encounter after them; Region is behind the Rules tile (#1742; 97-G67);
-//   * the turn tile stands under the card (#1669), with no encounter check tile beside it (pp93-1, gpp-2);
+//   * no turn tile, feet left or Familiar ground on the page (tsr-55, #2454: they stand on the GM's map alone), and no
+//     encounter check tile (pp93-1, gpp-2);
+//   * with no map to open, Move on lists the ways, titled "Move on", with no feet and no Familiar ground either;
 //   * a room's one creature is named on its button, "Start encounter: Bog lurker ×3";
 //   * no Player Actions (pts-1, #1693) and no Waiting for you (notices-for-the-gm, #1334); Next turn under Move on runs
 //     the band's own Next turn, and says why where no band is there to run it;
@@ -77,8 +79,6 @@ async function table(room: Record<string, unknown>) {
 }
 
 const DUNGEON: DungeonTurnParts = {
-  modeName: 'Dungeon',
-  step: 'turn 14',
   turnAt: 600 * 13,
   perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' },
   members: [{ id: 'wenna', name: 'Wenna', speed: 120 }],
@@ -120,25 +120,24 @@ const STEP_NOW: GmSceneNow = { weather: null, dark: [], lightsWait: [], step: 'N
 const card = () => document.querySelector<HTMLElement>('.place-page__card')!;
 /** The card and what stands under it: the page's card area. */
 const area = () => document.querySelector<HTMLElement>('[data-area="card"]')!;
+/** What the turn tile said: the turn, a distance, or its switch. */
+const TURN_TILE = /^Dungeon, turn|ft left|ft a turn|Familiar ground/;
 
 describe('the GM’s place page in a dungeon', () => {
-  // Purpose (82-1; DT6, stories 48, 49, 52; pp93-1, gpp-2, stories 18, 26; #1669; #1671): the card's parts in the frame's
+  // Purpose (82-1; DT6, stories 48, 49, 52; pp93-1, gpp-2, stories 18, 26; #1671; tsr-55): the card's parts in the frame's
   // order, the room's read-aloud words before any other of its words, wherever the pack puts them, the page at the
-  // foot; under the card the turn tile with its distance kept and no encounter check tile (the check is in Rules).
-  it('draws the read-aloud words, the book’s other words, then under the card the turn with no encounter check tile', async () => {
+  // foot; under the card no turn tile and no encounter check tile (the check is in Rules).
+  it('draws the read-aloud words, then the book’s other words, with no turn tile and no encounter check tile', async () => {
     const FLOODS = 'The gate hall floods at the spring tide.';
     const t = await table({ playerView: { text: 'Players’ words.' }, gm: { text: { blocks: [{ p: FLOODS }, { p: ROOM_WORDS, aloud: true }] } } });
     page(t);
-    const turn = await within(area()).findByText('Dungeon, turn 14');
-    expect(within(area()).queryByText('Encounter check')).toBeNull();
-    expect(within(area()).queryByText('Every 2 turns')).toBeNull();
-    // The turn's feet left (#957): nothing moved yet this turn, so all 120 of them.
-    expect(await within(area()).findByText('120 of 120 ft left')).toBeTruthy();
     const aloud = await within(card()).findByText(ROOM_WORDS);
     expect(aloud.closest('blockquote')).not.toBeNull();
+    expect(within(area()).queryByText('Encounter check')).toBeNull();
+    expect(within(area()).queryByText('Every 2 turns')).toBeNull();
+    expect(screen.queryByText(TURN_TILE)).toBeNull();
     const source = within(card()).getByText(/p\. 14/);
-    expect(card().contains(turn)).toBe(false);
-    const order = [aloud, within(card()).getByText(FLOODS), source, turn];
+    const order = [aloud, within(card()).getByText(FLOODS), source];
     for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Nothing the app wrote round them, and nothing of the players' side.
     for (const gone of ['From the book', 'Read aloud.', 'Players’ words.']) expect(within(card()).queryByText(gone)).toBeNull();
@@ -168,7 +167,7 @@ describe('the GM’s place page in a dungeon', () => {
         </SceneMoveProvider>
       ),
     });
-    await within(area()).findByText('Dungeon, turn 14');
+    await within(card()).findByText('1. Gate hall');
     expect(screen.queryByRole('group', { name: 'This turn' })).toBeNull();
     expect(screen.queryByText('Player Actions')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
@@ -185,16 +184,20 @@ describe('the GM’s place page in a dungeon', () => {
     expect(await screen.findByText(NEXT_TURN_HELD)).toBeTruthy();
   });
 
-  // Purpose (pp93-1, gpp-2; story 17): the turn tile stays in a dungeon with its distance and the Familiar ground switch,
-  // while a place's own "none" draws no check tile ("None here" was the check tile's, which went).
-  it('keeps the turn tile with Familiar ground; a place’s own none draws no check tile', async () => {
+  // Purpose (tsr-55, #2454): where the pack gives a familiar rate, Familiar ground is still not on the page; and in a
+  // dungeon with no map to open, Move on lists the ways under the title "Move on", with no feet and no Familiar ground.
+  // A place's own "none" draws no check tile (pp93-1, gpp-2).
+  it('has no Familiar ground; with no map, Move on lists the ways under its title and no feet', async () => {
     const t = await table({ playerView: { text: ROOM_WORDS }, encounterCheck: { none: true } });
-    page(t, { dungeon: { ...DUNGEON, perStep: { formula: 'speed', familiarFormula: 'speed', unit: 'ft' } } });
-    await within(area()).findByText('Dungeon, turn 14');
-    // The distance as the feet left this turn (#957).
-    expect(await within(area()).findByText('120 of 120 ft left')).toBeTruthy();
-    expect(within(area()).getByRole('switch', { name: /Familiar ground/ })).toBeTruthy();
+    const user = page(t, { dungeon: { ...DUNGEON, perStep: { formula: 'speed', familiarFormula: 'speed', unit: 'ft' } } });
+    await within(card()).findByText('1. Gate hall');
     expect(within(area()).queryByText('None here')).toBeNull();
+    expect(screen.queryByText(TURN_TILE)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Move on' }));
+    const ways = await screen.findByRole('dialog', { name: 'Move on' });
+    expect(within(ways).getByRole('heading', { name: 'Move on' })).toBeTruthy();
+    expect(screen.queryByText(TURN_TILE)).toBeNull();
+    expect(screen.queryByRole('switch', { name: /Familiar ground/ })).toBeNull();
   });
 
   // Purpose (97-G67, approved 2026-12-22, in place of 82-1's "Area Rules"): in a dungeon the rules tile reads "Rules" and
@@ -207,12 +210,12 @@ describe('the GM’s place page in a dungeon', () => {
   });
 
   // Purpose (SB1; #1669): the place's way of exploring decides, not the method: at a place the pack marks Wilderness, the
-  // same expedition by turns shows no turn tiles, no From the book, and (notices-for-the-gm) no Waiting for you.
+  // same expedition by turns shows no turn tile, no From the book, and (notices-for-the-gm) no Waiting for you.
   it('draws none of the dungeon’s tiles at a place that is no Dungeon', async () => {
     const t = await table({ exploration: 'wilderness', playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
     page(t);
     expect(await within(card()).findByText(NO_BOOK_TEXT)).toBeTruthy();
-    expect(within(area()).queryByText('Dungeon, turn 14')).toBeNull();
+    expect(screen.queryByText(TURN_TILE)).toBeNull();
     expect(within(card()).queryByText('From the book')).toBeNull();
     expect(document.body.textContent).not.toContain('Waiting for you');
     expect(within(area()).queryByText('Player Actions')).toBeNull();

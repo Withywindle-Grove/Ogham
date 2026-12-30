@@ -78,7 +78,6 @@ import { PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersS
 import { PlayersBottomTiles, PlayersTopTiles } from './PlayersSceneTiles.tsx';
 import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
-import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { sunToday } from '../modules/expedition/suggestionRows.ts';
 import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { PlayersPlaceCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
@@ -147,8 +146,8 @@ export interface Loaded {
    */
   pictures: Map<number, string>;
   /**
-   * The GM's turn tile in a dungeon mode (DT1, DT6; #946, #952): each group's characters in play with their speeds;
-   * empty elsewhere. Null while they are still being read: the tile says no distance until then.
+   * For the feet on the GM's dungeon map (DT1, DT6; #946, #952): each group's characters in play with their speeds;
+   * empty elsewhere. Null while they are still being read: the map says no distance until then.
    */
   turnTravellers: Map<number, Traveller[]> | null;
 }
@@ -679,8 +678,6 @@ export function PartyGroups({
     const dungeon: DungeonTurnParts | null =
       expedition && tripMode && units
         ? {
-            modeName: tripMode.name,
-            step: stepNowOf(tripMode, expedition, now, units),
             turnAt: now,
             perStep: turnTravellers ? tripMode.perStep : null,
             members: turnTravellers?.get(n) ?? [],

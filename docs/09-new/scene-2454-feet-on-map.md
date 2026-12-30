@@ -1,0 +1,1 @@
+- 2026-12-30 — [testing] The layout page draws the GM's dungeon map in the book's faces, as the GM's place page opens it (#2454) — technical (Claude): without them its pictures showed other typefaces than the app, and than the approved drawing.
