@@ -128,7 +128,7 @@ beforeEach(() => {
 // A chainable stand-in for db.from('requests').select().eq()...limit(): awaiting the end of the chain gives the rows.
 function requestsTable() {
   const chain: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'order', 'limit']) chain[m] = () => chain;
+  for (const m of ['select', 'eq', 'neq', 'order', 'limit']) chain[m] = () => chain;
   chain.then = (resolve: (v: unknown) => void) => resolve({ data: waitingRows, error: null });
   return chain;
 }
