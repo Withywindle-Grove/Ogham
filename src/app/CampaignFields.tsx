@@ -1,10 +1,10 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { readFieldInput, type FieldDefinition, type FieldInputs } from '../modules/characters/fields.ts';
 import { isFigureBox } from '../modules/characters/freeform.ts';
-import { traitRowName, type TraitList } from '../modules/characters/traitLists.ts';
+import { holdsSeveral, rolledAgain, takesOf, traitPickWords, traitPicksOf, traitRowName, traitValues, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ButtonRow, InfoButton, Switch, TypedStepper } from '../ui/parts.tsx';
+import { ButtonRow, InfoButton, ListRow, RowList, Switch, TypedStepper } from '../ui/parts.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { SmallName } from '../ui/SmallName.tsx';
@@ -189,7 +189,8 @@ function FieldInput({
   // A list fed by a trait list: its entries (the value is the entry's id); without the list, typed like text.
   const choices = list ? list.entries.map((e) => ({ value: e.id, label: traitRowName(list, e) })) : field.choices.map((c) => ({ value: c, label: c }));
   const asList = field.type === 'list' && (!field.from || !!list);
-  const asRow = asList && fitsOneRow(choices.map((c) => c.label));
+  const several = list && field.type === 'list' && holdsSeveral(list) ? list : null;
+  const asRow = asList && !several && fitsOneRow(choices.map((c) => c.label));
   const label = (
     <span className="campaign-fields__label">
       {asRow ? (
@@ -207,7 +208,9 @@ function FieldInput({
   return (
     <div className={(look === 'line' || look === 'figure') && field.label.length > LONG_NAME ? `${BOX[look]} ${BOX[look]}--long` : BOX[look]}>
       {label}
-      {asRow ? (
+      {several ? (
+        <SeveralPicks id={id} field={field} list={several} value={text} chevron={look === 'line'} onChange={onChange} />
+      ) : asRow ? (
         <ButtonRow label={field.label} options={choices} value={text || null} onChange={onChange} />
       ) : asList ? (
         <PickList id={id} value={text} onChange={onChange} chevron={look === 'line'}>
@@ -227,6 +230,60 @@ function FieldInput({
         <input id={id} className="field__input" type="text" autoComplete="off" value={text} onChange={(event) => onChange(event.target.value)} />
       )}
       {under}
+    </div>
+  );
+}
+
+/**
+ * A field that may hold more than one pick of its list (#2571): each pick on a row with Remove, and Add one, which opens
+ * the list. Empty, the list stands open, as any other field's. A row that says to roll again is no result: it is never
+ * offered, and one saved while its rolls were still to make goes with the first change.
+ */
+function SeveralPicks({ id, field, list, value, chevron, onChange }: { id: string; field: FieldDefinition; list: TraitList; value: string; chevron: boolean; onChange: (value: string) => void }) {
+  const step = { id: list.id, list, field, keeps: 'id' as const };
+  const picks = traitPicksOf(step, value);
+  const [adding, setAdding] = useState(false);
+  // The tapped button goes with its row, so the keyboard's place moves to what stands under the rows now.
+  const moved = useRef(false);
+  useEffect(() => {
+    if (moved.current) document.getElementById(id)?.focus();
+    moved.current = false;
+  });
+  const keep = (next: TraitPick[]) => {
+    moved.current = true;
+    setAdding(false);
+    onChange(traitValues(step, rolledAgain(list, next).made));
+  };
+  const openList = () => {
+    moved.current = true;
+    setAdding(true);
+  };
+  const offered = list.entries.filter((e) => !e.again && !(list.distinct && takesOf(picks, e.id) > 0));
+  const open = adding || picks.length === 0;
+  return (
+    <div className="several-picks">
+      {picks.length > 0 && (
+        <RowList label={field.label}>
+          {picks.map((pick, at) => {
+            const words = traitPickWords(list, pick);
+            return <ListRow key={at} title={words} action="Remove" actionLabel={`Remove ${words}`} onAction={() => keep(picks.filter((_, i) => i !== at))} />;
+          })}
+        </RowList>
+      )}
+      {open ? (
+        <PickList id={id} value="" onChange={(entryId) => entryId && keep([...picks, { entryId }])} chevron={chevron}>
+          {offered.map((e) => (
+            <option key={e.id} value={e.id}>
+              {traitRowName(list, e)}
+            </option>
+          ))}
+        </PickList>
+      ) : offered.length === 0 ? null : (
+        <button type="button" id={id} className="button-secondary several-picks__add" aria-label={`Add one to ${field.label}`} onClick={openList}>
+          <Icon name="plus" size={20} />
+          Add one
+        </button>
+      )}
     </div>
   );
 }

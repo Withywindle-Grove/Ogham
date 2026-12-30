@@ -343,6 +343,64 @@ describe('a trait list rolled twice (pf-16)', () => {
   });
 });
 
+// A row of a list rolled once that says to roll for two (07 `instruction`, #2571).
+describe('a row that says to roll for two, through to the review', () => {
+  const omensWithRow = {
+    entries: [
+      { id: 'heron-at-dawn', name: 'Heron at dawn', min: 1, max: 1 },
+      { id: 'frog-in-frost', name: 'Frog in frost', min: 2, max: 2 },
+      { id: 'two-omens', name: 'Roll for two omens', min: 3, max: 4, instruction: true },
+    ],
+  };
+  async function toOmens(user: User) {
+    await pastWho(user, { wit: '6' });
+    await screen.findByRole('heading', { name: 'Bog folk backgrounds' });
+    await pick(user, '4–5: Reed cutter');
+    await next(user);
+    await screen.findByRole('heading', { name: 'Birth omens' });
+    await pick(user, '3–4: Roll for two omens');
+  }
+
+  // Purpose: the field keeps the two results without the row, and the review lists each.
+  it('the field and the review hold the two results alone', async () => {
+    fenWorld({ omens: true, background: true, omenRolls: omensWithRow });
+    const user = openApp();
+    await toOmens(user);
+    await pick(user, '1: Heron at dawn');
+    await pick(user, '2: Frog in frost');
+    await next(user);
+    await screen.findAllByRole('button', { name: 'Send to the GM' });
+    expect((tam().fields as { omen?: string }).omen).toBe('heron-at-dawn; frog-in-frost');
+    const omens = screen.getByRole('region', { name: 'Birth omens' });
+    expect(within(omens).getByText('Heron at dawn')).toBeTruthy();
+    expect(within(omens).getByText('Frog in frost')).toBeTruthy();
+    expect(within(omens).queryByText(/Roll for two/)).toBeNull();
+  });
+
+  // Purpose: a draft saved before #2571 with the row as its pick can't be sent as if it were done: two are still asked.
+  it('a draft that holds the row alone is not sent', async () => {
+    fenWorld({ omens: true, background: true, omenRolls: omensWithRow });
+    const user = openApp();
+    await toOmens(user);
+    await user.click(screen.getByRole('button', { name: 'Decide later' }));
+    await screen.findAllByRole('button', { name: 'Send to the GM' });
+    await waitFor(() => expect((tam().fields as { omen?: string }).omen).toBe('two-omens'));
+    expect(screen.getByRole('button', { name: 'Birth omens, Do it now' })).toBeTruthy();
+    // As the older app left it: the row picked, nothing put off.
+    const creation = tam().creation as { toFinish?: string[] };
+    creation.toFinish = [];
+    cleanup();
+    const again = openApp();
+    await again.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await again.click(await screen.findByRole('button', { name: 'Open Tam' }));
+    await again.click((await screen.findAllByRole('button', { name: 'Send to the GM' }))[0]!);
+    // Send opens the step that still asks, and nothing is sent.
+    expect(await screen.findByRole('checkbox', { name: 'Pick 1: Heron at dawn' })).toBeTruthy();
+    expect(hint()).toBe('0 of 2 picked. Pick 2 more, or Decide later');
+    expect(tam().approval).toBe('draft');
+  });
+});
+
 // Look-back review of #663 (Important 1): Decide later on a list rolled twice, after some picks.
 describe('Decide later on a list rolled twice keeps what was saved (fix of #663)', () => {
   // The omens list rolled twice, Heron at dawn bringing a cantrip rolled from the witch's list.

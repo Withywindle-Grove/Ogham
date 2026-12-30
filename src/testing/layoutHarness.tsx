@@ -2104,6 +2104,22 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     rolls: 2,
     entries: ((found.entries ?? []) as Record<string, unknown>[]).map((e, i) => (e.id === 'causeway-mason' ? { ...e, choose: { label: 'Kind of foe', free: true } } : i === 1 ? { ...e, choose: { label: 'Weapon type', from: 'weaponTypes' } } : e)),
   });
+  // With &again=1 (#2571): the stone kin's background table has six results on a d8, and its last row says to roll for
+  // two (`instruction`), so the step asks for two picks once that row is rolled. Only with the flag.
+  const withAgain = new URLSearchParams(window.location.search).get('again') === '1';
+  const stoneKinWithAgain = (found: Record<string, unknown>): Record<string, unknown> => ({
+    ...found,
+    die: 'd8',
+    entries: [
+      { id: 'causeway-mason', name: 'Causeway mason', min: 1, max: 1, blurb: 'Lays stone where the bog allows.' },
+      { id: 'rope-walker', name: 'Rope walker', min: 2, max: 2, blurb: 'Crosses the mire on lines.' },
+      { id: 'bell-founder', name: 'Bell founder', min: 3, max: 3, blurb: 'Casts the bells that call boats home.' },
+      { id: 'salt-boiler', name: 'Salt boiler', min: 4, max: 4, blurb: 'Boils the brine down in wide pans.' },
+      { id: 'well-digger', name: 'Well digger', min: 5, max: 5, blurb: 'Finds sweet water under sour ground.' },
+      { id: 'marker-carver', name: 'Marker carver', min: 6, max: 6, blurb: 'Cuts the names on the way stones.' },
+      { id: 'roll-for-two', name: 'Roll for two backgrounds', min: 7, max: 8, blurb: 'Roll again twice and keep both.', instruction: true },
+    ],
+  });
   // With &bare=1 (cef-9, CEF2a, #705; frame 70-F4): Deep croak has no words of its own, so its entry has nothing beyond
   // its row and the Languages step draws its row with no ⓘ. Only with the flag.
   const bareTongue = new URLSearchParams(window.location.search).get('bare') === '1';
@@ -2121,7 +2137,7 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   for (const source of [spellStates ? firstSpellsPack(fenPack, spellStates.split(',')) : fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
-        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found;
+        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found.id === 'fen-backgrounds-stone-kin' && withAgain ? stoneKinWithAgain(found) : found.id === 'fen-omens' && withAgain ? { ...found, rolls: 2 } : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
   givePatronKind(world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === 'rulesSet')!.id as string, 'entry-full-patron-the-drowned-lamp');
@@ -2149,12 +2165,17 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   });
   type FullField = { key: string; label: string; type: string; group?: string; fill?: string; choices?: string[]; required?: boolean; from?: string };
   ((fenPack.fieldTemplates?.[0]?.fields ?? []) as FullField[])
-    .filter((f) => f.key !== 'omen' && f.key !== 'hp')
+    .filter((f) => (f.key !== 'omen' || withAgain) && f.key !== 'hp')
     .forEach((f, order) => {
       const fromList = f.from && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.from) ? f.from : null;
       const type = f.type === 'list' && !f.choices?.length && !fromList ? 'text' : f.type;
       world.tables.field_definitions.push({ id: `field-full-${f.key}`, campaign_id: census, applies_to: 'pc', key: f.key, label: f.label, type, choices: f.choices ?? [], field_group: f.group ?? '', sort_order: order, show_on_card: false, hidden: false, fill: f.fill ?? null, required: !!f.required, from_list: fromList, created_at: '2026-11-24T12:00:00Z' });
     });
+  // With &again=1 (#2571) the omens are on too, rolled twice, so Freeform has a list field that may hold several picks.
+  if (withAgain) {
+    const link = world.tables.campaign_packs.find((l) => l.id === 'campaign-pack-full')!;
+    link.option_choices = { ...(link.option_choices as Record<string, string>), 'fen-omens': 'on' };
+  }
   // With &bookwords=1 (#2492): the pack marks its book's words for the first step (stepWordsPack.ts); &bookwords=long: with
   // a long name on a rule, on a block and in the step's title, and both optional rules on, so their words show too.
   const bookWords = new URLSearchParams(window.location.search).get('bookwords');
