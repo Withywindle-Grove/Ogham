@@ -12,21 +12,11 @@ import { savedFigure, saveReaders, typedSave } from './saveFigures.ts';
 import { BreakdownSheet, type Working, type WorkingRow } from '../ui/BreakdownSheet.tsx';
 import { saveAtTimesLine, saveOwnLine, savesLine, type RollLine } from '../modules/library/rolls.ts';
 import { DieGlyph, RollRow } from '../ui/dice.tsx';
-import { Breakdown, SaveRow, type AtTimesLine, type BreakdownRow } from '../ui/parts.tsx';
+import { Breakdown, SaveRow, type BreakdownRow } from '../ui/parts.tsx';
 import type { SavePart, SaveWorking } from '../modules/characters/saveWorking.ts';
 
 /** A roll line's parts as the Roll row and the sheet draw them: the glyph's die, the words. */
 const drawn = (line: RollLine | null) => (line ? { die: line.sides, words: line.words } : null);
-
-/**
- * A Save tile's at-times lines from its working (pp-24, row 3 of plans/dec-15-save-bonus.md): a line a condition, the
- * number to roll then and "vs" and the condition's words, heard "against" (two sources on one condition are already one
- * row, ruling 6). The pack's short word, where it gives one, is what the eye reads ("10 vs rot"); the tile is heard
- * with the whole words ("10 against marsh-rot fever"; pp-15). A bonus every save shares (`shared`) is on no tile
- * (pp-30's note 2).
- */
-export const saveAtTimesLines = (working: SaveWorking): AtTimesLine[] =>
-  working.atTimes.map((row) => ({ number: String(row.number), words: `vs ${row.short ?? row.condition}`, heard: `against ${row.condition}` }));
 
 /** A number in the book's sign: "+2", "−1". */
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
@@ -171,7 +161,7 @@ export function saveSheetInput(
     className: figures.className,
     rulesSets,
     source: (pack ? (pack.shortName ?? pack.name) : '') || null,
-    // The Modifiers lines, and the counted figure with its at-times lines (pp-24): the one counting.
+    // The Modifiers lines, and the working, for the counted figure and what holds at times (pp-24): the one counting.
     ...saveReaders(setting, character, figures),
   };
 }
@@ -182,8 +172,8 @@ export function saveSheetInput(
  * rules set's `rolls.save`, pf-20, library/rolls.ts; none when the rules carry no roll for saves). A tap opens the
  * save's sheet (`SaveSheet`; sv-2, sv-2a, sv-2b; piece 3, mockup 14 frames P7, P7b). No class-and-level line and no
  * section about the character (sv-2a; the lead's ruling on ⚑ 1). With a save's working (`working`, saveWorking.ts;
- * pp-24): the tile's figure is the counted number, with its at-times lines under it, and the sheet takes the same
- * number, so tile and sheet never disagree.
+ * pp-24): the tile's figure is the counted number, and the sheet takes the same number, so tile and sheet never
+ * disagree. A bonus that holds at times is on the sheet alone, never on the tile (Francis, 2026-12-30).
  */
 export function SaveTiles({
   saves,
@@ -199,13 +189,13 @@ export function SaveTiles({
 }) {
   const [openKey, setOpen] = useState<string | null>(null);
   const working = sheetInput.working ?? (() => null);
-  // The counted figure and its at-times lines, read from the working; the save as before where there is none.
-  // One typed in Edit has the setting's figure under it in their place (#1846; 99-P35).
+  // The counted figure, read from the working; the save as before where there is none.
+  // One typed in Edit has the setting's figure under it (#1846; 99-P35).
   const shown = saves.map((save) => {
     const typed = typedSave(save, working);
     if (typed) return { ...save, ...(typed.given === null ? {} : { setting: typed.given }) };
     const worked = working(save);
-    return worked ? { ...save, value: String(worked.figure), atTimes: saveAtTimesLines(worked) } : save;
+    return worked ? { ...save, value: String(worked.figure) } : save;
   });
   const open = saves.find((s) => s.key === openKey) ?? null;
   const line = drawn(savesLine(sheetInput.rulesSets));
@@ -257,10 +247,10 @@ export function SkillRollLine({ roll }: { roll: SkillRoll }) {
   );
 }
 
-/** The rows of a skill typed in Edit (#1846), each figure as `figure` writes it; none for the setting's own. */
-export function typedSkill(skill: Skill, classAt: string, figure: (of: Pick<Skill, 'shown' | 'chance'>) => string = (of) => of.shown): BreakdownRow[] {
+/** The rows of a skill typed in Edit (#1846), in the pack's form; none for the setting's own. */
+export function typedSkill(skill: Skill, classAt: string): BreakdownRow[] {
   if (skill.given === undefined) return [];
-  return typedRows(figure(skill), skill.given && { from: skill.group === 'class' ? classAt : 'Your setting', value: figure(skill.given) });
+  return typedRows(skill.shown, skill.given && { from: skill.group === 'class' ? classAt : 'Your setting', value: skill.given.shown });
 }
 
 /** What stands in the place of a skill's words where the pack has none. */

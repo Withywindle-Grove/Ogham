@@ -98,7 +98,7 @@ export function durationWords(duration: string): string {
 /** "A, B and C". */
 const listed = (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
-/** One save bonus's sentence: "+1 to every save.", "+2 to your Doom save, vs rot only (shown on your Doom tile)." */
+/** One save bonus's sentence: "+1 to every save.", "+2 to your Doom save, vs rot only (tap your Doom tile to see it)." */
 function saveSentence(b: SaveBonus, saveName: (key: string) => string, saveTile: (key: string) => string): string {
   const keys = b.saves ?? [];
   const names = keys.map(saveName);
@@ -106,8 +106,8 @@ function saveSentence(b: SaveBonus, saveName: (key: string) => string, saveTile:
   if (!b.against) return `${signed(b.bonus)} to ${target}.`;
   if (isOtherwise(b.against)) return `${signed(b.bonus)} to ${target} otherwise.`;
   // The tile by the word it shows, not the save's whole name (#718).
-  const where = keys.length === 1 ? `your ${saveTile(keys[0]!)} tile` : 'your save tiles';
-  return `${signed(b.bonus)} to ${target}, vs ${b.against.replace(/^vs\.? /i, '')} only (shown on ${where}).`;
+  const where = keys.length === 0 ? 'a save tile' : keys.length === 1 ? `your ${saveTile(keys[0]!)} tile` : 'one of those tiles';
+  return `${signed(b.bonus)} to ${target}, vs ${b.against.replace(/^vs\.? /i, '')} only (tap ${where} to see it).`;
 }
 
 /**

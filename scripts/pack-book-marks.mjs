@@ -10,7 +10,7 @@
 // Used by scripts/check-pack.mjs through scripts/pack-scene-format.mjs; tested in scripts/pack-book-marks.test.mjs with the invented test pack
 // scripts/fixtures/pack-format-for-the-scene.fixture.json.
 import { isRuleTextBlocks, PICTURE_MARKER } from '../src/modules/library/ruleText.ts';
-import { ALOUD_ON, MARK_KEYS, ROW_ID, TAP_ON, TAP_KINDS, fightIds, isDangerTap, readTap } from '../src/modules/expedition/bookRows.ts';
+import { ALOUD_ON, MARK_KEYS, ROW_ID, fightIds, isDangerTap, readTap, tapsOn } from '../src/modules/expedition/bookRows.ts';
 import { creaturesOf, MARK_ID } from '../src/modules/expedition/placeCreatures.ts';
 import { contentsHpOf, settingRefOf } from '../src/modules/expedition/settingEntries.ts';
 
@@ -54,7 +54,7 @@ function namesIn(file) {
     blocks.forEach((block, i) => {
       if (!isObject(block)) return;
       const at = `${where} block ${i + 1}`;
-      const tap = 'tap' in block ? readTap(block.tap) : null;
+      const tap = 'tap' in block ? readTap(block.tap, kindOf(block) === 'list' ? tapsOn('list') : undefined) : null;
       if (tap?.ok && tap.kind === 'fight') for (const id of fightIds(tap.value).filter((name) => !groups.has(name))) out.push([at, 'statBlock', id, 'tap fight']);
       if (tap?.ok && (tap.kind === 'npc' || tap.kind === 'item') && isText(tap.value)) out.push([at, tap.kind, tap.value.trim(), `tap ${tap.kind}`]);
       const lines = [block, ...listOf(block.box)].filter((b) => isObject(b) && isText(b.statLine) && isText(b.statBlockId));
@@ -77,7 +77,8 @@ function blockNotes(block, at, top, place, seen) {
   if (!top && kind === 'statLine' && 'id' in block) notes.push(`${at}: a statLine block is never a row; its id is not read.`);
   const inner = MARK_KEYS.filter((k) => k in block && !(k === 'id' && kind === 'statLine'));
   if (!top && inner.length > 0) notes.push(`${at}: a mark (${inner.join(', ')}) inside a box is not read; put it on the box.`);
-  const tap = top && 'tap' in block ? readTap(block.tap) : null;
+  const taps = tapsOn(kind);
+  const tap = top && 'tap' in block ? readTap(block.tap, taps) : null;
   if (top && 'id' in block) {
     const id = isText(block.id) ? block.id.trim() : '';
     if (kind === 'source' || kind === 'statLine') notes.push(`${at}: a ${kind} block is never a row; its id is not read.`);
@@ -88,10 +89,10 @@ function blockNotes(block, at, top, place, seen) {
   }
   if (top && 'aloud' in block && !ALOUD_ON.includes(kind)) notes.push(`${at}: aloud is read on a p or a box only; it is not read here.`);
   if (top && 'tap' in block) {
-    if (!TAP_ON.includes(kind)) notes.push(`${at}: tap is read on a box, a lead or a p only; it is not read here.`);
+    if (taps.length === 0) notes.push(`${at}: tap is read on a box, a lead, a p or a list only; it is not read here.`);
     else if (!tap.ok) {
       const has = tap.why === 'no key' ? 'it has none' : tap.why === 'two keys' ? `it has ${tap.keys.length} (${tap.keys.join(', ')})` : `"${tap.keys[0]}" isn't one of them`;
-      notes.push(`${at}: tap should have one key (${TAP_KINDS.join(', ')}); ${has}. The tap is not read.`);
+      notes.push(`${at}: tap ${kind === 'list' ? 'on a list ' : ''}should have one key (${taps.join(', ')}); ${has}. The tap is not read.`);
     } else if (tap.kind === 'fight' && fightIds(tap.value).length === 0) notes.push(`${at}: tap fight should list stat block ids; the tap starts no fight.`);
     else if (tap.kind !== 'fight' && !isText(tap.value)) notes.push(`${at}: tap ${tap.kind} should name one id; the tap is not read.`);
     else if (tap.kind === 'rule' && !idsOf(place, 'rules').has(tap.value.trim())) notes.push(`${at}: tap rule names "${tap.value.trim()}", which isn't a rule of this place; a tap applies nothing.`);

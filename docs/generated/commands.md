@@ -195,6 +195,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.addPicture` | verbose | GM: the GM can upload a place's picture | Player A: a player can't upload a place's picture |
 | `place.addPiece` | verbose | GM: the GM can add a piece to a place | Player A: a player can't add a piece to a place |
 | `place.backAt` | verbose | GM: the GM can bring back what was shown on the last visit | Player B: a player can't bring back a visit's shows |
+| `place.drawGrid` | none | GM: the GM can keep a grid with no map file | Player A: a player can't keep a grid with no map file<br>Outsider: an outsider can't keep a grid with no map file |
 | `place.edit` | verbose | GM: the GM can write the place's description and notes | Player A: a player can't write a place's description |
 | `place.editPiece` | verbose | GM: the GM can edit a piece's kind and text | Player A: a player can't edit a piece |
 | `place.fromPack` | simple | GM: the GM can make a place from an attached pack's location | Player A: a player can't make a place from a pack |
@@ -204,6 +205,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.moveOn` | simple | GM: the GM can move the party on to a place and the clock on with it | Player A: a player can't move the party on<br>Outsider: an outsider can't move the party on |
 | `place.removePiece` | verbose | GM: the GM can remove a piece | Player B: a player can't remove a piece |
 | `place.set` | simple | GM: the GM can move a group to another place (Where now?)<br>GM: the GM can move a group to a place picked by id (Where now?) | Player A: a player can't move the party to another place<br>Player B: a player can't move the party to a place picked by id |
+| `place.setGridFeet` | simple | GM: the GM can change the feet in one square of a level's map | Player A: a player can't change the feet in one square of a level's map<br>Outsider: an outsider can't change the feet in one square of a level's map |
 | `place.setMap` | verbose | GM: the GM can take a place's map off | Player A: a player can't change a place's map |
 | `place.setPicture` | verbose | GM: the GM can take a place's picture off | Player A: a player can't change a place's picture |
 | `place.setSafety` | verbose | GM: the GM can mark a place safe | Player A: a player can't mark a place hostile |

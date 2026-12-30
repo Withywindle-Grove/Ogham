@@ -129,6 +129,14 @@ describe('the shown rows as the card sets them out', () => {
     ]);
   });
 
+  // Purpose (#2366): once any shown row has the book's own bold, italic or underlined words, the app marks no name itself:
+  // no look that the book does not have, and no name found inside a mark's signs.
+  it('marks no name beside the book’s own styles', () => {
+    const says = p('A [[mark:b|low hall]] by the ferryman.');
+    const plain = p('The ferryman is drowsy.');
+    expect(drawn([row('a', says, true), row('b', { kind: 'lead', lead: 'Ferryman', text: 'Asleep.' }), row('c', plain), row('d', { kind: 'lead', lead: 'Mark', text: 'A post.' })]).filter((block) => block.kind === 'p')).toEqual([says, plain]);
+  });
+
   // Purpose: a name with the mark's own signs in it stays plain, so no sign reaches the screen.
   it('leaves a name with brackets unmarked', () => {
     const says = p('The [old] bell rings.');

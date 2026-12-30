@@ -25,7 +25,7 @@ describe('the checker on the test pack', () => {
       `${LOFT} block 2: id "sl-beam" is also an earlier block's in this place`,
       `${LOFT} block 3: id "Sl_Ladder" should be lower-case letters, digits and dashes`,
       `${LOFT} block 4: aloud is read on a p or a box only`,
-      `${LOFT} block 4: tap is read on a box, a lead or a p only`,
+      `${LOFT} block 4: tap is read on a box, a lead, a p or a list only; it is not read here.`,
       `${LOFT} block 5: aloud is read on a p or a box only`,
       `${LOFT} block 6: tap should have one key (fight, npc, item, rule, hoard); it has none.`,
       `${LOFT} block 7: tap should have one key (fight, npc, item, rule, hoard); it has 2 (npc, item).`,
@@ -60,6 +60,26 @@ describe('the checker on the test pack', () => {
     expect(bookMarkNotes(file).filter((n) => n.startsWith(`${LOFT} block 1:`))).toEqual([
       `${LOFT} block 1: a danger box (tap fight) is never shown to the players; its id is not read.`,
       `${LOFT} block 1: tap should have one key (fight, npc, item, rule, hoard); it has 2 (fight, npc). The tap is not read.`,
+    ]);
+  });
+
+  // Purpose (#2382): a list takes a tap that opens a treasure or an item. Any other kind on one is noted with its place
+  // and the two kinds a list takes, and what it names is not looked for; a right one that names nothing is noted as ever.
+  it('notes a tap that a list does not take, and names the two it does', () => {
+    const file = pack();
+    const list = ['Under the bed: 40 herons.'];
+    const taps = [{ hoard: 'Under the bed' }, { item: 'sl-tin-whistle' }, { npc: 'sl-npc-nobody' }, { rule: 'sl-no-rule' }, { fight: ['sl-ghost-lurker'] }, { hoard: 'Under the bed', item: 'sl-tin-whistle' }, { hoard: 'No such hoard' }, { item: 'sl-no-such-item' }];
+    file.locations[3].treasure = [{ text: 'Heron', qty: 40, hoard: 'Under the bed' }];
+    file.locations[3].hazards = [];
+    file.locations[3].gm.text.blocks = taps.map((tap, i) => ({ id: `sl-point-${i + 1}`, list, tap }));
+    expect(bookMarkNotes(file).filter((n) => n.startsWith(`${LOFT} block`))).toEqual([
+      `${LOFT} block 3: tap on a list should have one key (item, hoard); "npc" isn't one of them. The tap is not read.`,
+      `${LOFT} block 4: tap on a list should have one key (item, hoard); "rule" isn't one of them. The tap is not read.`,
+      `${LOFT} block 5: a danger box (tap fight) is never shown to the players; its id is not read.`,
+      `${LOFT} block 5: tap on a list should have one key (item, hoard); "fight" isn't one of them. The tap is not read.`,
+      `${LOFT} block 6: tap on a list should have one key (item, hoard); it has 2 (hoard, item). The tap is not read.`,
+      `${LOFT} block 7: tap hoard names "No such hoard", which no treasure line of this place names; a tap opens no hoard.`,
+      `${LOFT} block 8: tap item names item "sl-no-such-item", which isn't in this pack; a tap opens nothing.`,
     ]);
   });
 

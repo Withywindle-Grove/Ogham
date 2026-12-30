@@ -230,7 +230,7 @@ export type Database = {
       }
       level_grids: {
         Row: {
-          asset_id: string
+          asset_id: string | null
           campaign_id: string
           created_at: string
           created_by: string | null
@@ -249,7 +249,7 @@ export type Database = {
           width: number
         }
         Insert: {
-          asset_id: string
+          asset_id?: string | null
           campaign_id: string
           created_at?: string
           created_by?: string | null
@@ -268,7 +268,7 @@ export type Database = {
           width: number
         }
         Update: {
-          asset_id?: string
+          asset_id?: string | null
           campaign_id?: string
           created_at?: string
           created_by?: string | null
@@ -8284,7 +8284,35 @@ export type Database = {
       add_level_grid: {
         Args: { asset: string; doors?: Json; feet: number; height: number; pixels: number; place: string; walls?: Json; width: number }
         Returns: {
-          asset_id: string
+          asset_id: string | null
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          doors: Json
+          feet: number
+          height: number
+          id: string
+          pixels: number
+          place_id: string
+          replaced: boolean
+          undone: boolean
+          updated_at: string
+          version: number
+          view_asset_id: string | null
+          walls: Json
+          width: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "level_grids"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      draw_level_grid: {
+        Args: { doors?: Json; feet: number; height: number; place: string; walls?: Json; width: number }
+        Returns: {
+          asset_id: string | null
           campaign_id: string
           created_at: string
           created_by: string | null
@@ -12679,6 +12707,34 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "waiting_encounters"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_grid_feet: {
+        Args: { feet: number; grid: string }
+        Returns: {
+          asset_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          doors: Json
+          feet: number
+          height: number
+          id: string
+          pixels: number
+          place_id: string
+          replaced: boolean
+          undone: boolean
+          updated_at: string
+          version: number
+          view_asset_id: string | null
+          walls: Json
+          width: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "level_grids"
           isOneToOne: true
           isSetofReturn: false
         }

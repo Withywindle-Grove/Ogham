@@ -12,6 +12,7 @@ import type { WayTaken } from '../modules/expedition/placeMove.ts';
 import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import type { RestLength } from '../modules/expedition/sceneSuggestions.ts';
+import type { ResolvedLoad } from '../modules/expedition/encounterPlay.ts';
 import type { TableTap } from './EncounterTables.tsx';
 
 /** One move, as Move on asks the strip to make it. */
@@ -97,8 +98,8 @@ export interface SceneMover {
    * dungeon map run it. False when it didn't run (the strip says why, from the tapped button).
    */
   next: (button?: Element | null) => boolean;
-  /** The setting's tables and a row's one-line description, for the Encounter tile's sheet (#1678). */
-  encounterTables: () => { tables: ReadonlyMap<string, ReadTable>; describe: (row: TableRow) => string | null };
+  /** The setting's tables, a row's one-line description and the read of the resolved rows (#2368), for the Encounter tile's sheet (#1678). */
+  encounterTables: () => { tables: ReadonlyMap<string, ReadTable>; describe: (row: TableRow) => string | null; loadResolved: ResolvedLoad };
   /** The Encounter tile's tap where no table is in play (#1678): opens the check that is due where it waits. False with none due, or with a table for the tile's sheet. */
   openCheckWithNoTable: (group: number) => boolean;
   /**

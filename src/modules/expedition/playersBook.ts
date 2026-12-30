@@ -2,6 +2,7 @@
 // shown rows of a place's book text as the card sets them out, the Knowledge shared of the place, of those it sits in and
 // of others, and the places visited as the Areas and Locations sheets list them. Everything here comes from the players'
 // reads, so there is nothing hidden to leave out; nothing says that more exists (hard rule 5). Pure.
+import { STYLE_KIND } from '../library/linkMarks.ts';
 import type { RuleBlock } from '../library/ruleText.ts';
 import { bookCardOf, bookRowName, type BookCard } from './bookCard.ts';
 import type { BookRow } from './bookRows.ts';
@@ -48,6 +49,8 @@ export function playersBookOf(rows: readonly ShownBookRow[]): PlayersBook {
  * words come with no marks and a mark on any other would say that there is more (p2p-24).
  */
 function withNames(rows: readonly BookRow<never>[]): BookRow<never>[] {
+  // The book's own marks say what stands out; the app adds none beside them (#2366).
+  if (rows.some((row) => hasStyle(row.block))) return [...rows];
   const names = rows.map((row) => (NAMED.has(row.block.kind) ? bookRowName(row) : ''));
   return rows.map((row, at) => {
     const others = names.filter((name) => name !== names[at]);
@@ -57,6 +60,9 @@ function withNames(rows: readonly BookRow<never>[]): BookRow<never>[] {
 
 /** The rows with a name of their own that other words may say. */
 const NAMED: ReadonlySet<RuleBlock['kind']> = new Set(['lead', 'box', 'table']);
+
+/** Whether any words of a row carry the book's own bold, italic or underline. */
+const hasStyle = (block: RuleBlock): boolean => JSON.stringify(block).includes(`[[${STYLE_KIND}:`);
 
 function markedBlock(block: RuleBlock, names: readonly string[]): RuleBlock {
   switch (block.kind) {
