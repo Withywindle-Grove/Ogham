@@ -56,7 +56,7 @@ function WhoIsInIt({ db, campaignId, people, at, onNext, onClose }: Omit<TownWho
       return next;
     });
   const next = (button: Element) => {
-    if (who.length === 0) return blocked.explain(people.length === 0 ? TOWN_WHO_WORDS.noTown : TOWN_WHO_WORDS.nobody, '', button);
+    if (who.length === 0) return blocked.explain(TOWN_WHO_WORDS.nobody, '', button);
     if (sent.current) return;
     sent.current = true;
     onNext(who);
@@ -76,11 +76,13 @@ function WhoIsInIt({ db, campaignId, people, at, onNext, onClose }: Omit<TownWho
               </div>
             )}
           </div>
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={(event) => next(event.currentTarget)}>
-              Next
-            </button>
-          </div>
+          {people.length > 0 && (
+            <div className="dialog__actions">
+              <button type="button" className="button-primary" onClick={(event) => next(event.currentTarget)}>
+                Next
+              </button>
+            </div>
+          )}
         </Dialog>
       </SheetScope.Provider>
       {blocked.sheet}

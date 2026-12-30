@@ -46,6 +46,9 @@ for (const width of [1180, 375] as const) {
         const sheet = await openWho(page);
         const circles = sheet.getByRole('group', { name: 'Who is in it?' }).getByRole('button');
         await expect(sheet.getByRole('button', { pressed: true })).not.toHaveCount(0);
+        // A phone's row holds five circles, not four with a gap at its end.
+        const tops = await Promise.all([circles.nth(0), circles.nth(4)].map(async (circle) => (await circle.boundingBox())!.y));
+        expect(tops[1]).toBe(tops[0]);
         await shoot(page, 'opens');
         for (const circle of await allOf(circles, { atLeast: 8 })) if ((await circle.getAttribute('aria-pressed')) === 'true') await circle.click();
         await sheet.getByRole('button', { name: 'Next' }).click();
@@ -74,14 +77,14 @@ for (const width of [1180, 375] as const) {
         await shoot(page, 'panel');
       });
 
-      // Purpose (the empty state): with no character in play in the town the pop-up says so, and Next goes nowhere.
+      // Purpose (the empty state): with no character in play in the town the pop-up says so, with no Next, and ✕ closes it.
       test('nobody in the town', async ({ page }) => {
         const sheet = await openWho(page, 'none');
         await expect(sheet.getByText('No character is in this town.')).toBeVisible();
         await shoot(page, 'empty');
-        await sheet.getByRole('button', { name: 'Next' }).click();
-        await expect(page.getByText('No character is in this town.')).toHaveCount(2);
-        await expect(sheet).toBeVisible();
+        await expect(sheet.getByRole('button', { name: 'Next' })).toHaveCount(0);
+        await sheet.getByRole('button', { name: 'Close' }).click();
+        await expect(sheet).toHaveCount(0);
       });
     });
   }
