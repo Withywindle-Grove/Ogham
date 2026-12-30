@@ -121,12 +121,13 @@ for (const width of [1180, 375]) {
   }
 
   // Purpose: a pop-up that holds a title alone has the same space over it and under it; a phone's sheet keeps its 28 px at
-  // the foot. A notice's title that wraps on a phone has 16 px over it, not 4.
+  // the foot. A notice's title that wraps on a phone has 16 px over it, not 4 and not 28.
   test(`the space round a title, in a pop-up and in a notice, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 820 });
     await openView(page, NIGHT);
     const [notice] = await spaces(page.locator('.notice-tile'), '.notice-tile__title');
-    expect(notice).toBeGreaterThanOrEqual(16);
+    if (width === 375) expect(Math.abs(notice! - 16)).toBeLessThanOrEqual(2);
+    else expect(notice).toBeGreaterThanOrEqual(16);
     await MENU(page);
     // A night holds the menu's Rest (#2466): the row is inactive, and its tap says why.
     await page.locator('.more-menu__panel').getByRole('button', { name: 'Rest', exact: true }).click({ force: true });

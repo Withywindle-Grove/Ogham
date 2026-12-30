@@ -41,9 +41,9 @@ export type { StoredHeading };
 /** The "Catching up…" pill's sentence, tapped (pst-6, reworded by dc-4). */
 export const CATCHING_UP_SAY = 'Showing what this device saw last time. Fresh values are on the way.';
 
-/** Over a page in the standard look the row, its drawer and its menus take that page's typeface (#2455). */
+/** Over a page in the standard look the row, its drawer and its menus take that page's typeface (#2455): the page says it, or a `BookFaces` round the row. */
 export function TopRow({ newLook = false, ...props }: Parameters<typeof TopRowNow>[0]) {
-  const on = newLook || props.scene !== undefined;
+  const on = useContext(BookFacesScope) || newLook || props.scene !== undefined;
   return (
     <BookFacesScope.Provider value={on}>
       <TopRowNow {...props} newLook={on} />

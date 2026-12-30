@@ -135,10 +135,6 @@
 }
 
 @media (max-width: 599px) {
-  .notice-tile--gm:has(.night) {
-    padding-block-start: var(--space-4);
-  }
-
   .notice-tile--gm > .notice-tile__below:has(> .night) {
     padding-block-end: var(--space-4);
   }

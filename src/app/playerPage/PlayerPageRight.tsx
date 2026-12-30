@@ -97,7 +97,7 @@ export function PlayerPageRight({ place, details: detailsPlace, data, parts, ful
     <RaisedTile icon={icon} tone={tone} word={word} open={group === which} onClick={() => setGroup(group === which ? null : which)} />
   );
   const tile = (tone: TileMeaning | 'muted', word: string, icon: TileIcon, open: () => void, why?: string) => (
-    <RaisedTile icon={<Icon name={icon} />} tone={why === undefined ? tone : 'muted'} word={word} unavailable={why !== undefined} onClick={why === undefined ? open : () => blocked.explain(word, why)} />
+    <RaisedTile icon={<Icon name={icon} />} tone={tone} word={word} unavailable={why !== undefined} onClick={why === undefined ? open : () => blocked.explain(word, why)} />
   );
   const soon = (word: string, icon: TileIcon) => tile('land', word, icon, () => undefined, 'Not built yet.');
 

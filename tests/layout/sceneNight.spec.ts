@@ -168,6 +168,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await checked(page, `2424-notice-${at}`);
         // The bottom row holds both since #2357: Rules, Next turn and the way on (here Set place).
         const inactive = [page.getByRole('button', { name: 'Next turn' }), page.getByRole('button', { name: 'Set place' })];
+        // Its icon loses the amber of time with the rest of its look (#2455).
+        await expect(inactive[0]!.locator('svg').first()).toHaveCSS('color', await colour(page, '--muted'));
         for (const one of inactive) {
           await expect(one).toHaveAttribute('aria-disabled', 'true');
           await expect(one).toHaveAccessibleDescription('End the night first.');
