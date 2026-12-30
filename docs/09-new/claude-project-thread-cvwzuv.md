@@ -1,0 +1,1 @@
+- 2026-12-29 — [ui] The Player tab's Light tile always stands; with nothing to light, a tap says so (Francis: "yes the tile should always show"), as page 99's 99-P3 draws it — the build had left the tile out.

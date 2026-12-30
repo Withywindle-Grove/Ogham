@@ -503,6 +503,21 @@ export function LightInAtHand({
       </div>
     );
   }
+  // The Player page keeps its tile with nothing to light (99-P3): the tap opens "Nothing to light", or the light spells.
+  if (!block && oneTap && light !== undefined) {
+    return (
+      <div className="light-block light-block--at-hand light-block--tile">
+        <div className="light-block__row">
+          <LightRing label="Light" onTap={() => tapOwnLight(view)} acts={false} lit={false} fraction={null} endless={false} figure={null} word="" />
+          <div className="light-block__body">
+            <p className="light-block__name" aria-hidden="true">
+              Light
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (!block || (block.kind === 'lit' && !light)) return null;
   // The light a cast lit, lit or ended (68-F1, 68-F2): its name opens the spell's entry, not an item's sheet.
   const fromSpell = !!light && isCastLight(light) && (block.kind === 'lit' || block.kind === 'burnt');

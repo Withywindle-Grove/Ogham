@@ -118,7 +118,7 @@ export function PlayerPageLeft({ data, light: lightPlace }: { data: LeftData; li
         )}
         {lightPlace &&
           answered &&
-          block &&
+          light.light !== undefined &&
           createPortal(
             <>
               {lightAlone && items([lightAlone], { sheetOnly: lightAlone.id, sheetAlone: true })}

@@ -194,6 +194,30 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
+      // Purpose 3: with no light in the pack the tile still stands (99-P3), and its tap says why nothing lights.
+      test('no light in the pack: the tile stays, and says so', async ({ page }) => {
+        await openPage(page, 'p1=bare&away=nomap');
+        const tile = page.locator('.player-tiles__light');
+        await expect(tile).toBeVisible();
+        await save(page, `player-page-no-light-${at}`);
+        await clean(page);
+        await tile.getByRole('button', { name: 'Light' }).click();
+        await expect(page.getByRole('dialog', { name: 'Nothing to light' })).toContainText('No light in your pack.');
+      });
+
+      // Purpose 4: a figure with no line under it stands level with its neighbour's (the Armour class fault).
+      test('Armour class and Attack figures stand level', async ({ page }) => {
+        await openPage(page, 'p1=1&away=1');
+        const figures = page.locator('.player-page .vitals__tiles .stat-tile__value');
+        await expect(figures).toHaveCount(2);
+        const top = async () => Promise.all((await figures.all()).map(async (f) => (await f.boundingBox())!.y));
+        // Taken away here, as for a character with no shield and no bonus: the line under Armour class.
+        await page.locator('.player-page .vitals__tiles .stat-tile').first().locator('.stat-tile__caption, .stat-tile__at-times').evaluateAll((lines) => lines.forEach((l) => l.remove()));
+        const [ac, attack] = await top();
+        expect(Math.abs(ac! - attack!)).toBeLessThanOrEqual(2);
+        await save(page, `player-page-ac-level-${at}`);
+      });
+
       // Purpose 3: the app's larger text.
       test('larger text', async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
