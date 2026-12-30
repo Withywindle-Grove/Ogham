@@ -148,6 +148,31 @@ describe("the turn tile's travellers (DT1; #946)", () => {
     expect(await read(unnamed('Bent'), { userId: gm, gm: true })).toEqual({ speeds: [45, 45], purses: false });
     world.signInAs(sam);
     expect(await read(unnamed(''), { userId: sam, gm: false })).toEqual({ speeds: [20, null], purses: true });
+    // In slots with no coin counted, the lines tell another's load too, and every member may read those.
+    const slots = combineEncumbrance([{ mode: 'slot', slot: { tiers: [{ label: '', maxSlots: 4, movement: '45 ft' }, { label: '', maxSlots: 9, movement: '20 ft' }] } }]);
+    const bySlots = await loadTurnTravellers(world.db as unknown as Db, campaign, { rulesSets: [], encumbrance: slots } as unknown as CampaignSetting, { encumbrance: { mode: 'slot' } }, new Map(), marchers, { userId: sam, gm: false });
+    expect(bySlots.get(1)!.map((t) => t.speed)).toEqual([45, 45]);
+  });
+
+  // Purpose (#1020, the review of PR 2717): when what the load is read from can't be read, nobody's speed is known, as when
+  // the words can't be: the budget takes the slowest known speed, and one left out would give the group too much.
+  it('knows no speed at all when a load it needs cannot be read', async () => {
+    const world = createFakeDb();
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const campaign = world.addCampaign('The Gull Tower', gm);
+    world.signInAs(gm);
+    const wenna = world.addCharacter(campaign, 'Wenna', { approval: 'approved' });
+    const orrin = world.addCharacter(campaign, 'Orrin', { approval: 'approved' });
+    await world.db.from('purses' as never).select('*'); // the purse rows are made on the first read
+    world.tables.carrier_loads.push({ actor_id: wenna, campaign_id: campaign, tier: 'Spry', load: 0, version: 1 }, { actor_id: orrin, campaign_id: campaign, tier: '', load: 0, version: 1 });
+    const encumbrance = combineEncumbrance([{ mode: 'coin', coin: { maxLoadCoin: 900, tiers: [{ label: 'Spry', max: 300, movement: '60 ft' }, { label: '', max: 600, movement: '45 ft' }, { label: '', max: 900, movement: '20 ft' }] } }]);
+    const speeds = async () => (await loadTurnTravellers(world.db as unknown as Db, campaign, { rulesSets: [], encumbrance } as unknown as CampaignSetting, { encumbrance: { mode: 'coin' } }, new Map(), [marcher(wenna, 'Wenna'), marcher(orrin, 'Orrin')])).get(1)!.map((t) => t.speed);
+    expect((await speeds())[0]).toBe(60);
+    for (const table of ['purses', 'inventory_lines'] as const) {
+      world.failTable(table, 'no answer');
+      expect(await speeds()).toEqual([null, null]);
+      world.failTable(table, null);
+    }
   });
 
   // Purpose (#1872): with slot bands that count coin and a score, the coin and the score are read and set the speed; when

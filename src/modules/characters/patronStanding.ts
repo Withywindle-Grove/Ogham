@@ -101,10 +101,11 @@ export const setPatronStanding = defineCommand({
 export const patronLineActors = (events: readonly Pick<LogEvent, 'type' | 'targetId'>[]): string[] =>
   [...new Set(events.flatMap((e) => (e.type === setPatronStanding.name && e.targetId ? [e.targetId] : [])))].sort();
 
-/** The creation records of these characters by id, as far as the reader may read them: each names its patron. */
-export async function loadCreationsOf(db: Db, actorIds: readonly string[]): Promise<Map<string, unknown>> {
-  const { data } = await db.from('actors').select('id, creation').in('id', [...actorIds]);
-  return new Map((data ?? []).map((a) => [a.id, a.creation]));
+/** The creation records of these characters by id, as far as the reader may read them: each names its patron. Null if unreadable. */
+export async function loadCreationsOf(db: Db, actorIds: readonly string[]): Promise<Map<string, unknown> | null> {
+  const { data, error } = await db.from('actors').select('id, creation').in('id', [...actorIds]);
+  if (error || !data) return null;
+  return new Map(data.map((a) => [a.id, a.creation]));
 }
 
 export const PATRON_STANDING_COMMANDS = [setPatronStanding] as const;

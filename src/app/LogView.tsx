@@ -232,7 +232,7 @@ export function LogView({
   useEffect(() => {
     if (!patronActors) return;
     let current = true;
-    void loadCreationsOf(db, patronActors.split(',')).then((found) => current && setCreations(found));
+    void loadCreationsOf(db, patronActors.split(',')).then((found) => current && found && setCreations(found));
     return () => {
       current = false;
     };

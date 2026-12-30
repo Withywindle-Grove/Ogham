@@ -82,7 +82,7 @@ const readsPackOf = (m: Pick<Marcher, 'ownerUserId'>, viewer?: Viewer): boolean 
 /**
  * With slot bands (ga-1) the database's tier line doesn't know the two bands, so each speed is worked out here from
  * what the device may read, through the inventory's one reading (`bandedSpeed`): the GM's device reads every pack, a
- * player's only their own characters' (others' packs and purses are hidden), the rest stay unknown. Null: not banded.
+ * player's only their own characters' (others' coin is hidden from it), the rest stay unknown. Null: not banded.
  */
 export function bandSpeedsOf(
   reads: LoadReads,
@@ -107,7 +107,9 @@ async function loadReads(db: Db, campaignId: string, rules: EncumbranceRules, mo
 /**
  * How each marcher's speed is read: with slot bands, from the packs (`bandSpeedsOf`); else from the word the database
  * keeps of their load. Where that word fits levels of different speeds (two levels with no name, #1020), from the load
- * itself where this device may read it; a player's device does not know another's, and says so.
+ * itself. A player's device reads another's load only where neither coin nor a score counts in it: another's coin is
+ * hidden from it. When a read fails no speed is known, as when the words can't be read: the budget takes the slowest
+ * known speed, so one left out would give too much.
  */
 async function speedsOf(
   db: Db,
@@ -123,9 +125,14 @@ async function speedsOf(
     return (m) => banded?.get(m.id) ?? null;
   }
   const tiers = await tiersOf();
-  const open = new Set(marchers.filter((m) => !m.archived && readsPackOf(m, viewer) && wordLeavesSpeedOpen(rules, mode, tiers.get(m.id) ?? null)).map((m) => m.id));
-  const reads = open.size > 0 && (mode === 'coin' || mode === 'slot') ? { mode, of: await loadReads(db, campaignId, rules, mode) } : null;
-  return (m) => (reads && open.has(m.id) ? carriedSpeed(rules, reads.mode, reads.of, m.id) : speedFromTier(rules, mode, tiers.get(m.id) ?? null));
+  const byWord = (m: Marcher) => speedFromTier(rules, mode, tiers.get(m.id) ?? null);
+  if (mode !== 'coin' && mode !== 'slot') return byWord;
+  const linesAlone = !loadCountsCoin(rules, mode) && !rules.scoreLimit;
+  const open = new Set(marchers.filter((m) => !m.archived && (linesAlone || readsPackOf(m, viewer)) && wordLeavesSpeedOpen(rules, mode, tiers.get(m.id) ?? null)).map((m) => m.id));
+  if (open.size === 0) return byWord;
+  const reads = await loadReads(db, campaignId, rules, mode);
+  if (!reads.lines || !reads.scores || (loadCountsCoin(rules, mode) && !reads.purses)) return () => null;
+  return (m) => (open.has(m.id) ? carriedSpeed(rules, mode, reads, m.id) : byWord(m));
 }
 
 /** Each group's travellers (its characters in play, not archived) with their speeds, as `speed` reads them. */
