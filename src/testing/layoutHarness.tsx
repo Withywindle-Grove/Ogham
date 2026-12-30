@@ -4502,7 +4502,11 @@ if (shareFlag === '1') {
   };
 }
 // ?townPage=town|inn|trade: the GM's page of a town (#2246; layoutTownPage.ts).
+// &townStart=gm|player: Start expedition from that town (#2254, #2255; townStartScenes.tsx).
+if (new URLSearchParams(window.location.search).has('townStart')) (await import('./townStartScenes.tsx')).addTownStart(world, { campaign, gm }, new URLSearchParams(window.location.search));
 if (new URLSearchParams(window.location.search).has('townPage')) await (await import('./layoutTownPage.ts')).addTownPage(world, { campaign, gm }, new URLSearchParams(window.location.search));
+if (new URLSearchParams(window.location.search).get('townStart') === 'gm') (await import('./townStartScenes.tsx')).holdPlaces(world, new URLSearchParams(window.location.search).get('places'));
+if (new URLSearchParams(window.location.search).get('townStart') === 'gm' && new URLSearchParams(window.location.search).has('visited')) await (await import('./townStartScenes.tsx')).addVisited(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search).get('visited') === 'asked');
 // #1133 group d's pictures (reviews of PR 1436): their scenes are in layoutGroupD.ts.
 if ((await import('./layoutGroupD.ts')).wantsGroupD(new URLSearchParams(window.location.search))) {
   (await import('./layoutGroupD.ts')).addGroupDScenes(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search));
@@ -5468,6 +5472,15 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <TownShopScene db={harnessDb(world.db)} {...shop} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).get('townStart') === 'player') {
+  // A player's suggestion of a place from a town (#2255; townStartScenes.tsx), alone until the map opens it (#2250).
+  const { TownSuggestScene, townSuggestScene } = await import('./townStartScenes.tsx');
+  const suggest = townSuggestScene(world, { campaign, sam, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <TownSuggestScene db={harnessDb(world.db)} {...suggest} />
     </StrictMode>,
   );
 } else if (new URLSearchParams(window.location.search).has('townServices')) {

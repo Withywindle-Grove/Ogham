@@ -4,7 +4,7 @@
 // places, says what is picked, and puts the path and the open level where it draws them.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Place } from '../modules/expedition/placePlay.ts';
-import { ancestorsOf, canBeAt, countUnder, holdersOfLocations, listedPlaces, nameWithoutKey, packsWithPlaces, pathTo, placesInside, rootsOf, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { ancestorsOf, canBeAt, countUnder, holdersOfLocations, listedPlaces, nameWithoutKey, packsWithPlaces, parentOf, pathTo, placesInside, rootsOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { PlaceRow, PlaceRows } from '../ui/PlaceRows.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { bareName, PlaceTrail } from './FindPlace.tsx';
@@ -16,6 +16,8 @@ export type TreePlace = Extract<PickedPlace, { kind: 'pack' | 'place' }>;
 
 /** The tree's top: a holding place for every Region. No pack names its world. */
 const WORLD = { entryId: '', name: 'World', key: null } as const;
+/** World's name, for a pop-up that draws it in its first row while World is open and there is no path. */
+export const WORLD_NAME = WORLD.name;
 type Level = PackPlace | typeof WORLD;
 
 /** How many of a level's places show before "Show N more" (hexes come by the hundred), as in the Place picker. */
@@ -30,13 +32,19 @@ export interface PlaceTreeProps {
   here: { pack: PackPlace | null; id: string | null };
   isPicked: (place: TreePlace) => boolean;
   onPick: (place: TreePlace) => void;
+  /** The level open until a tap opens another (#2254): a place's, or World. Left out: none, the path alone (End expedition). */
+  opensAt?: PackPlace | 'world' | null;
   /** A level was opened by a tap. */
   onOpen?: () => void;
 }
 
+/** What `opensAt` takes to open the level that holds a place; World for none, or for one that no place holds. */
+export const levelOf = (places: readonly PackPlace[], place: PackPlace | null | undefined): PackPlace | 'world' => (place && parentOf(places, place)) || 'world';
+
 /** The path and the open level, each null when there is none to draw. */
-export function usePlaceTree({ places, known, here, isPicked, onPick, onOpen }: PlaceTreeProps): { path: ReactNode; level: ReactNode } {
-  const [at, setAt] = useState<Level | null>(null);
+export function usePlaceTree({ places, known, here, opensAt = null, isPicked, onPick, onOpen }: PlaceTreeProps): { path: ReactNode; level: ReactNode } {
+  const [tapped, setAt] = useState<Level | null>(null);
+  const at: Level | null = tapped ?? (opensAt === 'world' ? WORLD : opensAt);
   const [whole, setWhole] = useState(false);
   const section = useRef<HTMLElement>(null);
   const listed = useMemo(() => listedPlaces(places), [places]);
@@ -45,12 +53,12 @@ export function usePlaceTree({ places, known, here, isPicked, onPick, onOpen }: 
 
   // A level opens at the top of the list that holds it, and is read out: what was tapped to open it is gone.
   useEffect(() => {
-    if (!at) return;
+    if (!tapped) return;
     const opened = section.current;
     if (!opened) return;
     if (opened.parentElement) opened.parentElement.scrollTop = 0;
     opened.focus({ preventScroll: true });
-  }, [at]);
+  }, [tapped]);
 
   const open = (next: Level) => {
     onOpen?.();

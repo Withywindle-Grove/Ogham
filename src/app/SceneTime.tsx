@@ -98,6 +98,7 @@ import {
   whoWentOf,
   seasonNotNow,
   startExpedition,
+  fastTravel,
   startSession,
   setSessionNumber,
   shownAgainWords,
@@ -169,6 +170,8 @@ import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
 import { ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { Icon as UiIcon } from '../ui/icons.tsx';
 import { StartExpedition, type StartPick } from './StartExpedition.tsx';
+import { GmSuggestions } from './GmSuggestions.tsx';
+import { TownStart, type TownStartPick } from './TownStart.tsx';
 import { firstPlaceOf, keepFirstPlace } from './firstPlace.ts';
 import { FirstScene, type FirstStart } from './FirstScene.tsx';
 import { PLACE_GONE } from '../modules/expedition/placeMove.ts';
@@ -391,6 +394,8 @@ export function SceneTime({
   const firstStart = useRef<FirstStart | null>(null);
   const beginning = useRef(false);
   const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'why' | 'depart' | 'end' | 'giveXp' | 'hooks' | null>(null);
+  /** The place a player suggested, which Start expedition opens on in a town (#2255); null: opened from the menu. */
+  const [suggestedPlace, setSuggestedPlace] = useState<string | null>(null);
   // The list "Players still see" (#2083), as its line in the ⋯ read it.
   const [stillShown, setStillShown] = useState<readonly StillShown[] | null>(null);
   // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
@@ -2639,7 +2644,7 @@ export function SceneTime({
   const menuRows: GmSceneMenuRows = [
     !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', onTap: () => !endHeldByNight() && !heldBySave(true) && void endExpeditionTap() },
     // Only while a session runs (p2p-4), and not over the end's own card.
-    sessionNow === 'running' && (inTown || inDowntime) && !ended && { id: 'depart', icon: 'journey', words: DEPART_LABEL, onTap: () => !heldBySave() && setAsking('depart') },
+    sessionNow === 'running' && (inTown || inDowntime) && !ended && { id: 'depart', icon: 'journey', words: DEPART_LABEL, onTap: () => !heldBySave() && (setSuggestedPlace(null), setAsking('depart')) },
     session
       ? // No toast: the Move on tile offers Resume (92-7); the Undo is in the log.
         { id: 'session', icon: 'power-button', words: 'End session', onTap: () => !heldBySave(true) && void actOn(endSession, { campaignId: campaign.id, session }) }
@@ -3032,7 +3037,8 @@ export function SceneTime({
   // Depart (S5; SB2, #1695; page 97, 97-G55): Start expedition's sheet asks Where, and the way of exploring where no mark covers
   // the place (`StartExpedition`); it hands back the place, the mode to store and the GM's way. The hour is known between
   // expeditions, so it is not asked (mc-24). In town and in downtime.
-  async function depart({ place: picked, words: where, mode: startMode, exploration: way }: StartPick) {
+  // From a town (#2254, #2255) it says also who goes, and with Fast travel how many days the road takes.
+  async function depart({ place: picked, words: where, mode: startMode, exploration: way, who = null, days = null }: StartPick & Partial<TownStartPick>) {
     if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return refusal.refuse(`A place's name is at most ${PLACE_NAME_MAX} characters.`);
     const entry = picked.kind === 'pack' ? await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, picked.place.packId, picked.place.entryId) : null;
     if (picked.kind === 'pack' && !entry) return refusal.failed(PLACE_GONE);
@@ -3040,15 +3046,20 @@ export function SceneTime({
     if (busy.current) return;
     // st-11: the band holds from here until the reload lands.
     setHeldUntil(Infinity);
-    const started = await actOn(startExpedition, {
+    const input = {
       campaignId: campaign.id,
       mode: startMode.id,
-      place: picked.kind === 'other' ? picked.name : null,
       placeId: picked.kind === 'place' ? picked.place.id : null,
       packEntry: entry,
       regionalTables: regionalTablesOfRulesSets(setting),
       ...(way ? { exploration: way } : {}),
-    });
+      ...(who ? { who } : {}),
+    };
+    const start = days === null ? startExpedition : fastTravel;
+    const started =
+      days === null
+        ? await actOn(startExpedition, { ...input, place: picked.kind === 'other' ? picked.name : null })
+        : await actOn(fastTravel, { ...input, travelSeconds: days * (units.day ?? 86_400) });
     if (!started) {
       setHeldUntil(null);
       return;
@@ -3065,7 +3076,7 @@ export function SceneTime({
     // names the place, st-1, la-15), and so are pieces a return visit shows the players again: either keeps the toast,
     // with Undo (92-9).
     if (where || started.value.backShown > 0)
-      show({ text: `Started an expedition: ${startMode.name}${where ? `, ${where}` : ''}${shownAgainWords(started.value.backShown)}`, onUndo: () => void undoNewest('expedition.start', started.on) });
+      show({ text: `Started an expedition: ${startMode.name}${where ? `, ${where}` : ''}${shownAgainWords(started.value.backShown)}`, onUndo: () => void undoNewest(start.name, started.on) });
   }
   // Give XP or a level (LU6, #829; 75-G1, G2, P5, P6): the GM's XP to characters at once, or into party XP.
   const giveXpDialog = asking === 'giveXp' && gm && (
@@ -3083,8 +3094,38 @@ export function SceneTime({
   const hooksDialog = asking === 'hooks' && gm && <HooksAndRumours db={db} user={user} campaignId={campaign.id} units={units} at={placeHere?.entry} onClose={() => setAsking(null)} />;
   // Started after all (the GM's other device, or a way of exploring that couldn't be kept): the sheet goes for good.
   if (asking === 'depart' && expedition) setAsking(null);
-  const departDialog = asking === 'depart' && gm && !expedition && (
+  const townHeld = gmValue?.town;
+  const departDialog = asking === 'depart' && gm && !expedition && (onTownPage ? (
+    <TownStart
+      db={db}
+      campaignId={campaign.id}
+      modes={setting ? exploration.modes : null}
+      recent={gmPlace?.recentRows ?? recentRows}
+      townId={(page?.group == null ? undefined : townsHere?.get(page.group)) ?? null}
+      people={marchers.filter((m) => m.kind === 'pc' && !m.archived).map((m) => ({ id: m.id, name: m.name, portraitAssetId: m.portraitAssetId ?? null, inTown: !townHeld || townHeld.where.has(m.id) }))}
+      firstId={suggestedPlace}
+      onReadRules={() => setRulesAsked((n) => n + 1)}
+      onStart={depart}
+      onClose={() => setAsking(null)}
+    />
+  ) : (
     <StartExpedition db={db} campaignId={campaign.id} modes={setting ? exploration.modes : null} recent={recentRows} first={firstScene ? firstPlaceOf(campaign.id) : null} onReadRules={() => setRulesAsked((n) => n + 1)} onStart={(pick) => void depart(pick)} onClose={() => setAsking(null)} />
+  ));
+  // Between expeditions no page of the GM's shows what players suggest: in a town they suggest a place to go to (#2255).
+  const townSuggestions = gm && onTownPage && !expedition && sessionNow === 'running' && page?.group != null && (
+    <GmSuggestions
+      db={db}
+      user={user}
+      campaignId={campaign.id}
+      group={page.group}
+      night={false}
+      onTravel={(place) => {
+        if (heldBySave()) return;
+        setSuggestedPlace(place?.id ?? null);
+        setAsking('depart');
+      }}
+      onRest={() => {}}
+    />
   );
   if (asking === 'end' && !expedition) setAsking(null);
   const endDialog = asking === 'end' && gm && expedition && (
@@ -3209,6 +3250,7 @@ export function SceneTime({
       {noCheckDialog}
       {whyDialog}
       {departDialog}
+      {townSuggestions}
       {endDialog}
       {giveXpDialog}
       {hooksDialog}

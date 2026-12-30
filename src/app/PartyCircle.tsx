@@ -50,8 +50,9 @@ export function PartyCircle({
    * Variant **toggle** (LU4, #827; page 75, 75-B2): the circle as an on-off button (Who shares). Chosen: the 2 px
    * selected edge and a tick on the badge; left out: a dashed edge and the name muted. `words` under the name ("Full
    * share", "No share: a hireling"); `onOpen` toggles. Pressed for a screen reader when chosen.
+   * Without `words` (#2254, who goes; M70): the circle alone, no name and no tick; chosen has the strong ring.
    */
-  toggle?: { chosen: boolean; words: string };
+  toggle?: { chosen: boolean; words?: string };
   /**
    * Variant **icon** (LU6, #829; page 75, 75-G2, P5): a symbol in the disc in place of a portrait or initials (Give to's
    * Party XP, the sack). With `toggle`, as any toggle.
@@ -62,7 +63,7 @@ export function PartyCircle({
   return (
     <button
       type="button"
-      className={`party-circle${light ? ' party-circle--lit' : ''}${light?.low ? ' party-circle--low' : ''}${you ? ' party-circle--you' : ''}${toggle ? ` party-circle--toggle${toggle.chosen ? '' : ' party-circle--out'}` : ''}`}
+      className={`party-circle${light ? ' party-circle--lit' : ''}${light?.low ? ' party-circle--low' : ''}${you ? ' party-circle--you' : ''}${toggle ? ` party-circle--toggle${toggle.chosen ? '' : ' party-circle--out'}${toggle.words === undefined ? ' party-circle--bare' : ''}` : ''}`}
       onClick={onOpen}
       aria-label={label}
       aria-pressed={toggle ? toggle.chosen : undefined}
@@ -89,7 +90,7 @@ export function PartyCircle({
             <StatusIcon name="flame" size={16} />
           </span>
         )}
-        {toggle?.chosen && (
+        {toggle?.chosen && toggle.words !== undefined && (
           <span className="party-circle__badge party-circle__badge--tick">
             <Icon name="check-mark" size={16} />
           </span>
@@ -97,7 +98,7 @@ export function PartyCircle({
       </span>
       {/* Variant toggle only (LU4; 75-B2): the name and the share in words under the circle. The marching order's
           circles carry neither (#1128). */}
-      {toggle && (
+      {toggle?.words !== undefined && (
         <>
           <span className={`party-circle__name${name.length > 20 ? ' party-circle__name--long' : ''}`} aria-hidden="true">
             {name}

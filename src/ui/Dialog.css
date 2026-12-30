@@ -263,6 +263,12 @@
   min-inline-size: 0;
 }
 
+/* Variant "Beside": a switch and the button in one row; the switch takes what it needs, the button the rest (#2254). */
+.dialog__actions--beside {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
 /* The words do not fit at 20 px: the whole foot takes 16 px. */
 .dialog__actions--less > :is(.button-primary, .button-secondary) {
   font-size: var(--text-16);
