@@ -113,6 +113,9 @@ for (const width of [1180, 375] as const) {
         await page.getByRole('link', { name: 'Tarnished ring' }).click();
         const item = page.getByRole('dialog', { name: 'Tarnished ring' });
         await expect(item.getByText(`Wren of the Lantern Wardens leaves it for ${LOOK}.`)).toBeVisible();
+        // What it really is stands first, for the GM alone (#2682; twn-81).
+        await expect(item.locator('.left-item > :first-child')).toHaveText('Ring of the Drowned Bell.');
+        expect((await item.boundingBox())!.width).toBeCloseTo(width === 1180 ? 540 : 343, 0);
         await shot(page, 'gm-item');
         await clean(page);
         await item.getByRole('button', { name: /^Fewer|^Less/ }).click();
@@ -153,7 +156,10 @@ for (const width of [1180, 375] as const) {
         await shot(page, 'gm-notice');
         await clean(page);
         await notice.click();
-        await expect(page.getByRole('dialog', { name: /^Tarnished ring with/ })).toBeVisible();
+        const item = page.getByRole('dialog', { name: /^Tarnished ring with/ });
+        await expect(item.locator('.gm-line')).toHaveText(/^Ring of the Drowned Bell, Which Rang Once .* the Seven Stairs\.$/);
+        // The pop-up is as wide as with a short name (#2682).
+        expect((await item.boundingBox())!.width).toBeCloseTo(width === 1180 ? 540 : 343, 0);
         await shot(page, 'gm-item-long');
         await clean(page);
       });

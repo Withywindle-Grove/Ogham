@@ -53,6 +53,7 @@ import { ItemDraw, useItemDraw } from './ItemDraw.tsx';
 import { ItemPopUp, type ItemPopUpPart, type PackPart } from './ItemPopUp.tsx';
 import type { PlaceRow } from './ItemRow.tsx';
 import { AlterCondition, ThingConditions } from './AlterCondition.tsx';
+import { KeptAnswers } from './KeptAnswers.tsx';
 import { bagIcon } from './itemKindIcon.ts';
 import { MoveSheet } from './ItemMoves.tsx';
 import { keptKind } from './lastPlace.ts';
@@ -801,6 +802,8 @@ export function ItemSheet(props: ItemSheetProps) {
       // Cost, or Value for treasure and a made thing, as the old sheet said it. An unknown thing's copy holds none (pp-3).
       price: price ? { ...price, value: price.value && changedBy(price.value, 'value') } : null,
       onEmpty: isContainer(line) && may ? (button) => (busy ? undefined : inside.length === 0 ? blocked.explain('Nothing is in it.', '', button) : emptyIt()) : null,
+      // In the GM's view as the player, what that player reads: nothing in the stash, which is nobody's.
+      answers: (!view || carrier.ownerUserId) && <KeptAnswers db={db} campaignId={campaign.id} lineId={line.id} asPlayer={view ? (carrier.ownerUserId ?? undefined) : undefined} />,
       rows: (
         <>
           {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}

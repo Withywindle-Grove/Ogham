@@ -28,7 +28,10 @@ export type LeftState = 'waiting' | 'day' | 'ready' | 'silent' | 'each' | null;
 /** What no player may read before the day: that an answer is written, and its words. */
 export const EARLY_ANSWER = 'The ring hums because the weir keeper wears its twin.';
 export const ANSWER = 'It is a ferry pass from the old crossing.\nThe name on it has been scratched out.';
-const LONG_LOOK = 'Item, looked over by the light of three lamps and written down in the great book of the house';
+/** What the tarnished ring really is (#2682): the GM alone reads it. */
+export const TRUTH = 'Ring of the Drowned Bell';
+export const LONG_TRUTH = `${TRUTH}, Which Rang Once for Every Soul That the Old Ferry Lost Between the Weir and the Seven Stairs`;
+const LONG_LOOK ='Item, looked over by the light of three lamps and written down in the great book of the house';
 const HIDDEN: Line[] = [
   { id: 'pass', name: 'Ferry pass, forged', itemId: 'chalk', price: { gp: 551 }, special: true },
   { id: 'name', name: 'A name for the drowned', price: { gp: 662 }, special: true },
@@ -36,14 +39,14 @@ const HIDDEN: Line[] = [
 const LINES: Line[] = [
   { id: 'letter', name: 'Letter, written', price: { gp: 1 }, per: 'page', note: 'In a fair hand, on paper made from reeds.' },
   { id: 'reading', name: 'Letter, read aloud', price: { sp: 5 }, per: 'page' },
-  { id: 'look', name: 'Item, looked over', price: { gp: 2 }, per: 'item', onItem: true, note: 'The scribe keeps the item for 1d3 days.' },
+  { id: 'look', name: 'Item, looked over', price: { gp: 2 }, per: 'item', onItem: true, note: 'The scribe keeps the item until the lamps are lit again.' },
   { id: 'copy', name: 'Map, copied', price: { from: { gp: 20 }, to: { gp: 60 } } },
   { id: 'deed', name: 'Deed, drawn up', price: 'By the length and the haste' },
   { id: 'advice', name: 'A word of advice', price: { gp: 0 }, note: 'Keep off the weir after dark.' },
   { id: 'rope', name: 'Cord for a bundle', itemId: 'rope', price: { sp: 1 }, per: 'yard' },
 ];
 const LONG: Line[] = [
-  { id: 'look', name: LONG_LOOK, price: { gp: 2 }, per: 'item', onItem: true, note: 'The scribe keeps the item for 1d3 days.' },
+  { id: 'look', name: LONG_LOOK, price: { gp: 2 }, per: 'item', onItem: true, note: 'The scribe keeps the item until the lamps are lit again.' },
   { id: 'letter', name: LONG_SERVICE, price: { gp: 999, sp: 99, cp: 99 }, per: 'page of close writing, with the seal and the ribbon', note: 'In a fair hand.' },
   { id: 'deed', name: 'Deed, drawn up', price: 'By the length, the haste, the number of witnesses and the mood of the scribe that day' },
   { id: 'chalk', name: 'Chalk', itemId: 'chalk', price: { sp: 1 }, per: 'stick' },
@@ -82,7 +85,8 @@ export async function addTownServices(world: FakeWorld, people: { campaign: stri
   const line = (id: string, name: string, more: Record<string, unknown> = {}) =>
     world.tables.inventory_lines.push({ id: `line-${id}`, campaign_id: campaign, actor_id: wren, location_id: null, name, category: 'gear', qty: 1, stack: 1, approval: 'approved', identified: true, item_data: {}, source_entry_id: null, version: 1, ...more });
   if (!options.noItems) {
-    line('ring', options.long ? 'Tarnished ring with a band of river pearls and a word that nobody at the ferry can read' : 'Tarnished ring', { identified: false, source_pack_id: PACK, source_entry_id: 'drowned-bell' });
+    line('ring', options.long ? 'Tarnished ring with a band of river pearls and a word that nobody at the ferry can read' : 'Tarnished ring', { identified: false, source_pack_id: PACK, source_entry_id: 'bell-ring' });
+    entry('item', { id: 'bell-ring', name: options.long ? LONG_TRUTH : TRUTH, category: 'ring', startsUnidentified: true, appearsAs: 'Tarnished ring' });
     line('pass', 'Torn pass');
     line('beads', 'Glass beads', { qty: 12, stack: 20 });
   }

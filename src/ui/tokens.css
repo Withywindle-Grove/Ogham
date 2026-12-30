@@ -287,6 +287,7 @@
   /* A pop-up's card on a tablet (fb7-3, fb7-4, 2026-11-20): the least, a pop-up's own card; the most, the Wide pop-up.
      On the Player tab a pop-up fits its content between the two. */
   --popup-width-min: 440px;
+  --popup-width-answer: 540px; /* the GM's answer to a player at a service: one width, however long its words (#2682) */
   --popup-width-max: 720px;
   --who-goes-on-width: 592px; /* the party that a spell goes on (104-H1): the pop-up is 640 px */
   --popup-width-list: 800px; /* the GM's list of statuses (97-G77): its time row on one line */
