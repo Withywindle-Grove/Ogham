@@ -1,9 +1,10 @@
 // The level-up preview (the level-up loop, LU11, #833; spec docs/specs/level-up-loop.md, "The level-up preview" and
 // "The screens", LU11; rulings lu-20 to lu-27; page 75, frames 75-E1, E2, E3, RA and P2, approved 2026-12-08):
 // a whole-screen sheet, as Share party XP and Prepare are built. Left: Hit points (dice entry A: the Roll row, then the
-// average stepper opening on the average and saying so; or the set gain and why), and What changes as a book table, old
-// to new, with its source. Right: Abilities and traits as the Player tab's rows, marked New or Changed, each with Read;
-// Choices as rows opening creation's pickers (LU8), keeping the pick; "Read your class's level rules ›". The foot says
+// average stepper opening on the average; or the set gain and why), and What changes as a table on a tile, old to new,
+// with its source. Right: Abilities and traits as the Player tab's rows, marked New or Changed, each with Read;
+// Choices as rows opening creation's pickers (LU8), keeping the pick. The class's level rules are the open book beside the
+// ✕. The standard look since #2514 (sheets level-up-…, approved 2026-12-29): red headings, each list on a tile. The foot says
 // what is left; Confirm level N stays tappable (hard rule 10): with something left it says what, and when everything is
 // made it hands the picks to `onConfirm`, or, with no command to run, says in a pop-up that it comes next.
 //   LevelUpSheet: the sheet for one level, from the reader's preview and the pickers' data.
@@ -31,9 +32,11 @@ import { layoutHints, traitListsOf, traitSteps } from '../modules/characters/tra
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { AverageStepper, EntryPanel } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { dieOf, RollRow } from '../ui/dice.tsx';
+import { DiceWords, dieOf, RollRow } from '../ui/dice.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { Embers } from '../ui/Embers.tsx';
+import { RuleBookButton } from '../ui/RuleBookButton.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
@@ -77,7 +80,7 @@ export function LevelUpSheet({
   initial?: LevelUpPicks;
   /** A source ("p. 20") as its pack and page ("Fen sample, p. 20"); null when it can't say. */
   sourceOf: (source: string | null) => string | null;
-  /** "Read your class's level rules ›" (lu-21): the class's entry; left out, no link. */
+  /** The open book beside the ✕, your class's level rules (lu-21): the class's entry; left out, no book. */
   onRules?: () => void;
   /**
    * Confirm with every choice made: hands the picks on, with each choice's words as made (LU12b). Left out, Confirm
@@ -144,10 +147,10 @@ export function LevelUpSheet({
   const left = (
     <div className="level-up__col">
       <section className="level-up__group" aria-labelledby={`level-up-hp-head-${to}`}>
-        <h3 id={`level-up-hp-head-${to}`} className="level-up__heading">
+        <SectionHeading level={3} id={`level-up-hp-head-${to}`}>
           Hit points
-        </h3>
-        {hitPoints}
+        </SectionHeading>
+        <div className="tile-surface level-up__tile">{hitPoints}</div>
       </section>
       <WhatChanges changes={preview.changes} to={to} source={source} />
     </div>
@@ -160,14 +163,12 @@ export function LevelUpSheet({
       <ListRow
         key={a.key}
         title={
-          <span className="level-up__ability">
-            <span>
-              {a.name} <span className="level-up__tag">{a.tag}</span>
-            </span>
-            {/* What changes, beside the name where it fits, else on a line under it (#2457). */}
-            {a.change && <strong className="level-up__change">{a.change}</strong>}
+          <span>
+            {a.name} <span className="level-up__tag">{a.tag}</span>
           </span>
         }
+        // At the row's right where it fits, else on a line of its own under the words (#2514); each roll with its die.
+        value={a.change ? <DiceWords>{a.change}</DiceWords> : undefined}
         sub={
           a.uses && !a.sub ? (
             <>
@@ -189,28 +190,23 @@ export function LevelUpSheet({
   const right = (
     <div className="level-up__col">
       <section className="level-up__group" aria-labelledby={`level-up-abilities-${to}`}>
-        <h3 id={`level-up-abilities-${to}`} className="level-up__heading">
+        <SectionHeading level={3} id={`level-up-abilities-${to}`}>
           Abilities and traits
-        </h3>
-        {preview.abilities.length > 0 ? <RowList>{preview.abilities.map(abilityRow)}</RowList> : <p className="reading">{`Nothing new at level ${to}.`}</p>}
+        </SectionHeading>
+        {preview.abilities.length > 0 ? <RowList tile>{preview.abilities.map(abilityRow)}</RowList> : <p className="reading">{`Nothing new at level ${to}.`}</p>}
       </section>
       <section className="level-up__group" aria-labelledby={`level-up-choices-${to}`}>
-        <h3 id={`level-up-choices-${to}`} className="level-up__heading">
+        <SectionHeading level={3} id={`level-up-choices-${to}`}>
           Choices <span className="level-up__say">{preview.choices.length === 0 ? 'none at this level' : `${preview.choices.length - choicesLeft} of ${preview.choices.length} made`}</span>
-        </h3>
+        </SectionHeading>
         {preview.choices.length > 0 ? (
-          <RowList>
+          <RowList tile>
             {preview.choices.map((c, i) => (
               <ListRow key={c.key} title={made[i] ?? c.name} sub={made[i] ? madeSub(c, picks, pickers) : c.sub} value={choiceAct(c, !!made[i])} onOpen={() => setPicking(c)} openLabel={`${made[i] ?? c.name}, ${choiceAct(c, !!made[i]).toLowerCase()}`} />
             ))}
           </RowList>
         ) : (
           <p className="reading level-up__quiet">{`Nothing to choose at level ${to}.`}</p>
-        )}
-        {onRules && (
-          <button type="button" className="button-quiet level-up__rules" onClick={onRules}>
-            Read your class’s level rules ›
-          </button>
         )}
       </section>
     </div>
@@ -225,7 +221,7 @@ export function LevelUpSheet({
   };
 
   return (
-    <Dialog label={`${name} reaches level ${to}`} full onClose={onClose} preview={drawn}>
+    <Dialog label={`${name} reaches level ${to}`} full onClose={onClose} preview={drawn} headAction={onRules && <RuleBookButton label="Your class’s level rules" onOpen={onRules} />}>
       <div className="level-up">
         <div className="level-up__cols">
           {left}

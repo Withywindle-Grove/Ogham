@@ -21,6 +21,7 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { RuleBookButton } from '../ui/RuleBookButton.tsx';
 import { WithInfo } from '../ui/WithInfo.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import './Portrait.css';
@@ -138,7 +139,7 @@ export function TrainingSheet({
   // After the rule's last word; after the title where the rule has no words (std-21, #2456).
   const sourceInfo = plan.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${plan.source}`} />;
   return (
-    <Dialog label={`Training for level ${level}`} titleInfo={rule.note ? null : sourceInfo} onClose={onClose} preview={preview}>
+    <Dialog label={`Training for level ${level}`} titleInfo={rule.note ? null : sourceInfo} headAction={rule.note ? <RuleBookButton label="Rules for training" onOpen={() => setRules(true)} /> : null} onClose={onClose} preview={preview}>
       <div className="training">
         {rule.note && (
           <p className="reading training__quote">
@@ -146,7 +147,7 @@ export function TrainingSheet({
           </p>
         )}
         <div className="training__who">
-          <p className="label training__label">
+          <p className="training__label">
             <WithInfo info={<InfoWords title={`Who trains ${name}`} words={WHO_TRAINS_HOW} />}>{`Who trains ${name}`}</WithInfo>
           </p>
           <ButtonRow
@@ -160,7 +161,7 @@ export function TrainingSheet({
           />
         </div>
         {who === 'mentor' && (
-          <button type="button" className="training__mentor" aria-label={mentor ? `Mentor: ${mentor.name}. Change` : 'Pick a mentor'} onClick={() => setPicking(true)}>
+          <button type="button" className="training__mentor tile-surface" aria-label={mentor ? `Mentor: ${mentor.name}. Change` : 'Pick a mentor'} onClick={() => setPicking(true)}>
             {mentor ? (
               <>
                 <span className="portrait portrait--small training__face" aria-hidden="true">
@@ -180,7 +181,7 @@ export function TrainingSheet({
         {ready && (
           <>
             <div className="training__weeks">
-              <p className="label">How many weeks</p>
+              <p className="training__label">How many weeks</p>
               {dice ? (
                 <>
                   <RollRow die={dieOf(dice)}>{`Roll ${dice}, then enter it.`}</RollRow>
@@ -214,15 +215,10 @@ export function TrainingSheet({
             )}
             <p className="training__purse">
               {rule.cost && short > 0
-                ? `${name} has ${coinWords(plan.purse)}: ${figure(short)} short. `
+                ? `${name} has ${coinWords(plan.purse)}: ${figure(short)} short.`
                 : rule.cost
-                  ? `From ${possessive(name)} purse (${coinWords(plan.purse)}), when the GM allows it. `
-                  : 'No cost in your setting. '}
-              {rule.note && (
-                <button type="button" className="button-quiet button-quiet--inline" aria-label="Rules for training" onClick={() => setRules(true)}>
-                  Rules ›
-                </button>
-              )}
+                  ? `From ${possessive(name)} purse (${coinWords(plan.purse)}), when the GM allows it.`
+                  : 'No cost in your setting.'}
             </p>
           </>
         )}
@@ -296,7 +292,7 @@ export function MentorsPopUp({
             : `No mentor your GM has shown you can train ${who} to level ${plan.level} yet. Ask your GM at the table${plan.rule.alone ? ', or train alone' : ''}.`}
         </p>
         {mentors.length > 0 && (
-          <ul className="training__mentors" aria-label="Mentors">
+          <ul className="training__mentors training__mentors--tile tile-surface" aria-label="Mentors">
             {mentors.map((m) => (
               <li key={m.id} className="training__row">
                 <span className="portrait portrait--small training__face" aria-hidden="true">

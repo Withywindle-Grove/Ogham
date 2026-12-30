@@ -5,6 +5,7 @@ import { traitPickWords } from '../modules/characters/traitLists.ts';
 import { BookTable } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { WithInfo } from '../ui/WithInfo.tsx';
 import type { LevelUpPickers, LevelUpPicks } from './levelUpPickers.tsx';
 
@@ -40,14 +41,19 @@ export function madeSub(choice: PreviewChoice, picks: LevelUpPicks, pickers: Lev
   return choice.sub || undefined;
 }
 
-/** The figures that change, and where they come from behind the ⓘ after the table's title, or after the one line that says none do. */
+/** The figures that change, and where they come from behind the ⓘ after the table's heading, or after the one line that says none do. */
 export function WhatChanges({ changes, to, source }: { changes: readonly PreviewChange[]; to: number; source: string | null }) {
   const info = source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} />;
   const title = `What changes at level ${to}`;
   return (
     <section className="level-up__group" aria-label={title}>
       {changes.length > 0 ? (
-        <BookTable title={title} titleInfo={info} head={['What', 'Now', `Level ${to}`]} rows={changes.map((c) => [c.what, c.now, c.then])} wordsColumn={0} titleStart />
+        <>
+          <SectionHeading level={3}>
+            <WithInfo info={info}>{title}</WithInfo>
+          </SectionHeading>
+          <BookTable tile title={title} head={['What', 'Now', `Level ${to}`]} rows={changes.map((c) => [c.what, c.now, c.then])} wordsColumn={0} className="level-up__figures" />
+        </>
       ) : (
         <p className="reading">
           <WithInfo info={info}>{`No figure on your sheet changes at level ${to}.`}</WithInfo>

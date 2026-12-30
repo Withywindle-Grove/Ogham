@@ -1,0 +1,4 @@
+- 2026-12-30 — [ui] The level-up page, the gate's pop-up, Training and the mentors take the standard look: red headings, lists and the table on raised tiles, "New" and "Changed" as plain words, Confirm in the right half of the foot (sheets level-up and training, approved 29 Dec; #2514) — one look for the whole app.
+- 2026-12-30 — [ui] "Read your class's level rules ›" and "Rules ›" are the open book: beside the ✕ for a page's own rule, at the end of the row for a need's (std, Rule book; #2514) — one sign opens a rule; a screen reader still hears which rule.
+- 2026-12-30 — [ui] An ability's change shows each roll with its die, and on a phone it stands on a line of its own under the name (Francis, die icons; #2514) — on a phone the name was cut.
+- 2026-12-30 — [ui] Rows on a raised tile are one variant of the row list, `RowList tile`; the Experience pop-up uses it too, with no change to its look (#2514, technical, Claude's) — the same rules stood in two files.

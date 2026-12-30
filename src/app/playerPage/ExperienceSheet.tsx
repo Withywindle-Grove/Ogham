@@ -32,23 +32,19 @@ export function ExperienceSheet({ xp, nextXp, partyXp, lastShare, onClose }: { x
           </p>
         )}
         {lastShare && (
-          <div className="tile-surface experience__tile">
-            <RowList>
-              <ListRow title={when ? `Your share, ${dayInWords(when)}` : 'Your last share'} value={`+${figure(lastShare.given)}`} onOpen={() => setOpen('share')} />
-            </RowList>
-          </div>
+          <RowList tile>
+            <ListRow title={when ? `Your share, ${dayInWords(when)}` : 'Your last share'} value={`+${figure(lastShare.given)}`} onOpen={() => setOpen('share')} />
+          </RowList>
         )}
         {(partyXp || when) && (
           <section aria-labelledby="experience-party">
             <SectionHeading level={3} id="experience-party">
               The party
             </SectionHeading>
-            <div className="tile-surface experience__tile">
-              <RowList>
-                {partyXp && <ListRow title="Not shared out yet" value={figure(waiting)} {...(hasSources ? { onOpen: () => setOpen('party') } : {})} />}
-                {when && <ListRow title="Last share-out" sub={when} />}
-              </RowList>
-            </div>
+            <RowList tile>
+              {partyXp && <ListRow title="Not shared out yet" value={figure(waiting)} {...(hasSources ? { onOpen: () => setOpen('party') } : {})} />}
+              {when && <ListRow title="Last share-out" sub={when} />}
+            </RowList>
           </section>
         )}
         {partyXp?.source && <SourceLine>{partyXp.source}</SourceLine>}

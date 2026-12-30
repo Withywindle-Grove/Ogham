@@ -2,7 +2,11 @@
 .training {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
+}
+
+.training .reading {
+  font-size: var(--text-weather-line);
 }
 
 /* The pack's own words, in italics (page 75's standard). */
@@ -15,32 +19,32 @@
 .training__weeks {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
-/* "Who trains <name>" with its ⓘ beside it (page 75's redraw, 75-D1; #1330). */
+/* "Who trains <name>" with its ⓘ beside it (page 75's redraw, 75-D1; #1330), and "How many weeks". */
 .training__label {
   margin: 0;
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
 }
 
 .training__hint,
 .training__sub {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-meta);
+  font-size: var(--text-16);
 }
 
-/* The mentor chosen (75-D3): a field-like button, the circle, the name over its line, the chevron. */
+/* The mentor chosen (75-D3): a raised tile, the circle, the name over its line, the chevron. */
 .training__mentor {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  min-height: var(--tap-step);
-  padding: var(--space-1) var(--pad);
-  border: var(--line-hair) solid var(--muted);
-  border-radius: var(--radius);
-  background: var(--sheet);
+  min-height: var(--tap-hp);
+  padding: var(--space-2) var(--space-4);
   color: var(--ink);
   font: inherit;
   text-align: left;
@@ -60,19 +64,20 @@
 }
 
 .training__mentor-name {
-  font-weight: var(--weight-bold);
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
 }
 
 /* The cost (75-D3, P3): its working at the left, wrapping there; the sum in bold at the right of the same row, at
-   every width; a dotted rule under it. */
+   every width. */
 .training__cost {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
   margin: 0;
-  padding-bottom: var(--space-2);
-  border-bottom: var(--line-hair) dotted var(--rule);
+  font-size: var(--text-weather-line);
   font-variant-numeric: tabular-nums;
 }
 
@@ -89,7 +94,7 @@
 .training__purse {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-meta);
+  font-size: var(--text-16);
 }
 
 .training__missing {
@@ -97,11 +102,20 @@
   color: var(--danger);
 }
 
-/* The mentors (75-D2): a row a mentor, the circle, the words, Pick; a dotted rule under each. */
+/* The mentors (75-D2): a row a mentor, the circle, the words, Pick; a thin line between them (#2514). */
 .training__mentors {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* On a raised tile in the pop-up; the GM's list has its card. */
+.training__mentors--tile {
+  padding: var(--space-1) var(--space-4);
+}
+
+.training__row + .training__row {
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 .training__row {
@@ -111,7 +125,6 @@
   gap: var(--space-3);
   min-height: var(--tap);
   padding: var(--space-2) 0;
-  border-bottom: var(--line-hair) dotted var(--rule);
 }
 
 /* The GM's training request, in Waiting for you and behind Notices (75-D4): the circle, the words, Not yet and
@@ -119,7 +132,6 @@
 .training__request {
   display: flex;
   flex-wrap: wrap;
-  border-bottom: none;
 }
 
 .training__request .training__mentor-words {

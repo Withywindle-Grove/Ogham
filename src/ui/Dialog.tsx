@@ -367,7 +367,7 @@ export function Dialog({
    * a tap outside or Escape closes it.
    */
   menu?: boolean;
-  /** A button beside ✕ in the head (the drawer's gear, for the GM). */
+  /** A button beside ✕ in the head (the drawer's gear, for the GM), or in a full screen's bar (level up's open book, #2514). */
   headAction?: ReactNode;
   /**
    * Variant "Title icon" (85-B2; ruling 14 of sitting C on PR 1053): an icon before the title's words, hidden from a
@@ -541,6 +541,7 @@ export function Dialog({
             {onBack && <BackButton to={backTo} onBack={onBack} />}
             <h2 className="dialog__title dialog__title--bar">{label}</h2>
             {meta && <span className="dialog__meta">{meta}</span>}
+            {headAction}
             <CloseButton onClose={() => close.current()} />
           </div>
           <div className="dialog__body">{children}</div>
