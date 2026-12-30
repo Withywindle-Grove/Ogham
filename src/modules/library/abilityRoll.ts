@@ -25,7 +25,7 @@ export const facesOf = (die: AbilityRoll['die']): 6 | 100 => (die === '%' ? 100 
 // Each list widened to `readonly unknown[]` (always true of a readonly tuple) so `includes` takes any value.
 const isDie = (die: unknown): die is AbilityRoll['die'] => (ABILITY_ROLL_DICE as readonly unknown[]).includes(die);
 const isMode = (mode: unknown): mode is NonNullable<AbilityRoll['rollMode']> => (ABILITY_ROLL_MODES as readonly unknown[]).includes(mode);
-const isWhen = (when: unknown): when is string => typeof when === 'string' && when.trim() !== '';
+const isWhen = (when: unknown): when is string => typeof when === 'string' && plainTrimmed(when) !== '';
 const targetOn = (target: unknown, die: AbilityRoll['die']): target is number => typeof target === 'number' && Number.isInteger(target) && target >= 1 && target <= facesOf(die);
 
 /**

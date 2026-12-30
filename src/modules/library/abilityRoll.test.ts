@@ -54,7 +54,7 @@ describe("an ability's roll (plf-5)", () => {
     expect(abilityRollOf({ die: 'd6', target: 3, when: ' wading ' })).toEqual({ die: 'd6', target: 3, when: 'wading' });
     expect(abilityRollOf({ die: 'd6', target: 3, when: 'in [[rule:tall-reeds|tall reeds]]' })?.when).toBe('in tall reeds');
     expect(abilityRollProblems({ die: 'd6', target: 3, when: 'wading' })).toEqual([]);
-    for (const when of ['', '  ', 4, null, ['wading']]) {
+    for (const when of ['', '  ', '[[mark:b| ]]', 4, null, ['wading']]) {
       expect(abilityRollOf({ die: 'd6', target: 3, when })).toBeNull();
       expect(abilityRollProblems({ die: 'd6', target: 3, when })).toEqual([`when ${JSON.stringify(when)} should be the situation in words ("wading"); leave it out for a chance that always holds`]);
     }

@@ -71,7 +71,7 @@ const NO_CHANCE = /^[-–—\s]*$/u;
 
 /** One cell: a number ("7", "7+") to reach, no chance ("—", blank), else the pack's automatic result. */
 function kindOf(column: string, cell: string): TurnTarget | TurnNever {
-  const plain = cell.trim();
+  const plain = plainTrimmed(cell);
   if (NO_CHANCE.test(plain)) return { column, never: true };
   const n = /^(\d+)\s*\+?$/.exec(plain);
   return n ? { column, roll: Number(n[1]) } : { column, auto: plain };

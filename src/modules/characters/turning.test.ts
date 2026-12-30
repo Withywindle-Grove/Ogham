@@ -55,6 +55,18 @@ describe('turning, read from the class (seam A)', () => {
     ]);
   });
 
+  // Purpose: a cell the book prints in bold or italics (#2366) is read as its words: a number to reach, a "7+", no
+  // chance, and an automatic result with no raw signs.
+  it('reads a marked cell as its words', () => {
+    const marked = { ...TABLE, data: { ...TABLE.data, rows: [{ level: 1, results: ['[[mark:b|7]]', '[[mark:i|10]]+', '[[mark:b|—]]', '[[mark:b|S]]', '19'] }] } };
+    expect(turningOf(warden(SEND), 1, () => marked)!.targets).toEqual([
+      { column: '1 HD', roll: 7 },
+      { column: '2 HD', roll: 10 },
+      { column: '4 HD', auto: 'S' },
+      { column: '5 HD', roll: 19 },
+    ]);
+  });
+
   // Purpose: the ability's name (its pin key and use key), its words, the outcome words and the note come through.
   it('names, words and outcomes', () => {
     const t = turningOf(warden({ ...SEND, turning: { outcomes: ['sent back', 'unmade'], note: 'A restless one bound to a lord counts one column tougher.' } }), 1, tables)!;
