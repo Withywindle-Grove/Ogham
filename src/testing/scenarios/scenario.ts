@@ -122,7 +122,8 @@ const byKey = (a: unknown, b: unknown) => (String(a) < String(b) ? -1 : String(a
 
 /**
  * A read as one text, its Maps and Sets spelled out (JSON.stringify would write them as `{}`) and sorted by key: the
- * database fills them in no fixed order (`public.log_names`, #2624). Arrays keep their order.
+ * database fills them in no fixed order (`public.log_names`, #2624). The keys and Set values must be plain text or
+ * numbers (here they are ids): objects would all sort as equal. Arrays keep their order.
  */
 export const readText = (read: unknown): string =>
   JSON.stringify(read, (_key, value: unknown) =>

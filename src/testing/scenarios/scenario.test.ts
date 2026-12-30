@@ -17,6 +17,11 @@ describe('readText', () => {
   it('gives another text for one row more, one fewer or one changed', () => {
     const base = readText(names([A, B], ['a']));
     for (const other of [names([A, B, ['c', 'Sedge']], ['a']), names([A], ['a']), names([A, ['b', 'Reed']], ['a']), names([A, B], ['a', 'b']), names([A, B], [])])
-      expect(readText(other)).not.toBe(base);
+      expect(readText(other), readText(other)).not.toBe(base);
+  });
+
+  // Purpose: only Maps and Sets are sorted. An array, such as the log's lines, in another order is another text.
+  it('keeps the order of an array', () => {
+    expect(readText({ log: [1, 2] })).not.toBe(readText({ log: [2, 1] }));
   });
 });
