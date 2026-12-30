@@ -1,5 +1,5 @@
 // An adventure's hooks (docs/design/rulings/dec-pack-formats-2026-11-11.md, pf-7 and pf-7a): every hook its book
-// offers, `adventureHooks: [{ id, name, text, pays, giverNpcId? }]` at the top of an adventure pack, the text in the
+// offers, `adventureHooks: [{ id, name, text, pays?, giverNpcId? }]` at the top of an adventure pack, the text in the
 // book's own words. Not `hooks`: that name is the format's rule hooks (07, "Rule hooks"). GM-only until sent.
 //
 // Pure, shared by the app's importer (packFile.ts), the GM's calls to adventure (callsToAdventure.ts) and the pack
@@ -25,7 +25,7 @@ export interface AdventureHook {
   text: string;
   /** The text's blocks, when the book's words are blocks (PF7); absent when they are words. */
   textBlocks?: RuleTextBlocks;
-  /** What it pays, as the book says it. */
+  /** What it pays, where the book sets the reward apart; empty without one (#2418: a reward inside the sentence stays in `text`). */
   pays: string;
   /** The npc who gives it, in this pack; null when it is posted at a place rather than given by a person (pf-7a). */
   giverNpcId: string | null;
@@ -67,7 +67,7 @@ export function readAdventureHooks(file: unknown): AdventureHooksRead {
   const hooks: AdventureHook[] = [];
   const notes: string[] = [];
   if (!isObject(file) || file.adventureHooks === undefined) return { hooks, notes };
-  if (!Array.isArray(file.adventureHooks)) return { hooks, notes: ['adventureHooks: should be a list of hooks, each { id, name, text, pays, giverNpcId? }; none was read.'] };
+  if (!Array.isArray(file.adventureHooks)) return { hooks, notes: ['adventureHooks: should be a list of hooks, each { id, name, text, pays?, giverNpcId? }; none was read.'] };
   const seen = new Set<string>();
   file.adventureHooks.forEach((raw: unknown, index: number) => {
     if (!isObject(raw)) return notes.push(`adventureHooks: entry ${index + 1} isn't a hook; skipped.`);
@@ -78,7 +78,7 @@ export function readAdventureHooks(file: unknown): AdventureHooksRead {
     seen.add(id);
     const where = `adventureHooks: "${id}"`;
     // A field that is there but isn't text is said as such, not as missing (#690's review).
-    const field = (key: 'name' | 'text' | 'pays', missing: string, after: string): string => {
+    const field = (key: 'name' | 'text', missing: string, after: string): string => {
       const value = raw[key];
       const read = words(value);
       if (!read) notes.push(value !== undefined && value !== null && typeof value !== 'string' ? `${where}: ${key} isn't words; ${after}` : `${where} has no ${missing}; ${after}`);
@@ -89,7 +89,9 @@ export function readAdventureHooks(file: unknown): AdventureHooksRead {
     const book = isObject(raw.text) ? readWordsOrBlocks(raw.text) : null;
     if (book && !book.words) notes.push(`${where}: text isn't words or { "blocks": [ … ] }; it reads as empty.`);
     const text = book ? book.words : field('text', "text (the hook in the book's own words)", 'it reads as empty.');
-    const pays = field('pays', 'pays (what it pays, in words)', 'it reads as empty.');
+    // A hook may have no `pays` (the book sets no reward apart), so only one that isn't words is said (#2418).
+    const pays = words(raw.pays);
+    if (raw.pays !== undefined && raw.pays !== null && typeof raw.pays !== 'string') notes.push(`${where}: pays isn't words; it reads as empty.`);
     let giverNpcId: string | null = null;
     if (raw.giverNpcId !== undefined && raw.giverNpcId !== null) {
       giverNpcId = words(raw.giverNpcId) || null;
@@ -173,7 +175,7 @@ const marksAny = (mark: unknown, fields: readonly string[]): boolean =>
  * importer refuses (their id, or a name too long) has none, so there the role hides the giver too, and so does a
  * name for players (07 §5, `playerView.name`; #2058), which the database could read from no entry.
  */
-function giverIsGms(file: Record<string, unknown>, hook: Record<string, unknown>, npcId: string | null): boolean {
+export function giverIsGms(file: Record<string, unknown>, hook: Record<string, unknown>, npcId: string | null): boolean {
   if (marksAny(hook.gmOnly, ['giver', 'giverNpcId'])) return true;
   const npc = npcId ? npcOf(file, npcId) : undefined;
   if (!npc) return false;

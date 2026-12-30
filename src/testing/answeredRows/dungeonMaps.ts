@@ -2,6 +2,7 @@
 // a group's players' view tied answers its row (HO-2); a move answers its move; a reveal and its hiding answer the reveal. Every
 // name is invented (hard rule 2).
 import { addLevelGrid, hideGridReveal, placeParty, revealGrid, setLevelView, stepParty } from '../../modules/expedition/dungeonMaps.ts';
+import { setGridFeet } from '../../modules/expedition/setGridFeet.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
 
 const AT = '2026-12-11T18:00:00Z';
@@ -34,6 +35,10 @@ export const DUNGEON_MAP_ROW_CASES: RowCase[] = [
   rowCase("the GM keeps a map file's grid", addLevelGrid, 'gm', (w) => {
     cellar(w);
     return { campaignId: w.campaignId, placeId: 'place-cellar', assetId: 'asset-cellar-map', width: 10, height: 8, feet: 5, pixels: 70, walls: [], doors: [] };
+  }, { table: 'level_grids' }),
+  rowCase("the GM changes the feet in one square of a level's map", setGridFeet, 'gm', (w) => {
+    grid(w);
+    return { campaignId: w.campaignId, gridId: 'grid-cellar', feet: 10 };
   }, { table: 'level_grids' }),
   rowCase("the GM sends a group a level's fogged view", setLevelView, 'gm', (w) => {
     grid(w);

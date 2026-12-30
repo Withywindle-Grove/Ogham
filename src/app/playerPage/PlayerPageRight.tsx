@@ -1,6 +1,8 @@
 // The new Player tab's right, under Saves (#1837; docs/specs/player-tab.md, "The right"; page 99, 99-P3 to P7, P32, P33,
 // Q3, Q4, Q19, approved 2026-12-22): what is intrinsic.
 //   - The star line and the pinned half tiles, two across; with nothing pinned, neither (`pinnedAtRight`).
+//   - The pinned details are drawn from here into the left's foot (`details`; Francis, 29 Dec 2026): their tap opens the
+//     Details book, held here.
 //   - Character, Domain, Rules. One open at a time, its three tiles under the row; a second tap closes it.
 //   - A tile not built yet, or with nothing behind it, looks unavailable and says why on its tap.
 // Skills and Abilities open one book each (#1838; `PinnableBook`), Details its own (#1839; `DetailsBook`) and Reference its
@@ -29,7 +31,7 @@ import { PursePopUp } from '../PursePopUp.tsx';
 import { DetailsBook } from './DetailsBook.tsx';
 import { PinnableBook } from './PinnableBook.tsx';
 import { atTimesWords, PinnedCheck } from './PinnedCheck.tsx';
-import { pinnedAtRight, type BookPlace } from './pinnedAtRight.ts';
+import { pinnedAtRight, pinnedDetails, type BookPlace, type PinnedTile } from './pinnedAtRight.ts';
 import { ReferenceBook, referenceOf, sectionPin } from './ReferenceBook.tsx';
 import './PlayerPageRight.css';
 
@@ -56,7 +58,7 @@ export type RightData = {
   onCoinChanged: () => void;
 };
 
-/** Where the right stands in the page. */
+/** Where the right, or the pinned details, stand in the page. */
 export function RightPlace({ place }: { place: Ref<HTMLDivElement> }) {
   return <div className="player__slot" ref={place} />;
 }
@@ -65,8 +67,8 @@ type TileIcon = ComponentProps<typeof Icon>['name'];
 type Group = 'character' | 'domain' | 'rules';
 type Sheet = BookPlace | 'purse' | 'notes' | { rule: string | null } | { detail: string | null };
 
-/** `place` is where the page has it (`RightPlace`). What is open is held here, over it: turning a tablet moves the place. */
-export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTMLElement | null; data: RightData; parts: SheetParts; fullSheet: ReactNode }) {
+/** `place` is where the page has it, `details` where it has the pinned details (each a `RightPlace`). What is open is held here, over it: turning a tablet moves the place. */
+export function PlayerPageRight({ place, details: detailsPlace, data, parts, fullSheet }: { place: HTMLElement | null; details: HTMLElement | null; data: RightData; parts: SheetParts; fullSheet: ReactNode }) {
   const { db, user, campaignId, character, setting } = data;
   const [group, setGroup] = useState<Group | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -75,7 +77,8 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
   const chapters = useMemo(() => (setting ? referenceOf(setting) : []), [setting]);
   const rules = useMemo(() => new Map(chapters.flatMap((c) => c.packs.flatMap((p) => p.sections)).map((s) => [sectionPin(s), s.title])), [chapters]);
   const details = parts.detailPages();
-  const pinned = pinnedAtRight(data.pins, parts, details, data.acts, rules);
+  const pinned = pinnedAtRight(data.pins, parts, data.acts, rules);
+  const atLeft = pinnedDetails(data.pins, details);
   const close = () => setSheet(null);
 
   const parent = (which: Group, word: string, icon: ReactNode, tone: 'group-gold' | 'group-red' | 'group-blue') => (
@@ -91,34 +94,35 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
     else setSheet('notes');
   }
 
+  const tiles = (shownTiles: PinnedTile[]) =>
+    shownTiles.map((p) => (
+      <button
+        key={p.key}
+        type="button"
+        className={`tile-surface pinned-tile${p.check ? ' pinned-tile--check' : ''}`}
+        aria-label={[p.name, ...(p.check ? [checkSaid(p.check.shown, p.check.chance), ...atTimesWords(p.check)] : [p.words])].filter(Boolean).join(', ')}
+        onClick={() => {
+          if (typeof p.open === 'function') p.open();
+          else setSheet(p.open ?? { detail: null });
+        }}
+      >
+        {p.check ? (
+          <PinnedCheck name={p.name} check={p.check} />
+        ) : (
+          <span>
+            {p.name}
+            {p.words && <span className="pinned-tile__words">{p.words}</span>}
+          </span>
+        )}
+      </button>
+    ));
+
   const shown = (
     <>
       {pinned.length > 0 && (
         <>
           <StarLine label="Pinned" />
-          <div className="pinned-tiles">
-            {pinned.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                className={`tile-surface pinned-tile${p.check ? ' pinned-tile--check' : ''}`}
-                aria-label={[p.name, ...(p.check ? [checkSaid(p.check.shown, p.check.chance), ...atTimesWords(p.check)] : [p.words])].filter(Boolean).join(', ')}
-                onClick={() => {
-                  if (typeof p.open === 'function') p.open();
-                  else setSheet(p.open ?? { detail: null });
-                }}
-              >
-                {p.check ? (
-                  <PinnedCheck name={p.name} check={p.check} />
-                ) : (
-                  <span>
-                    {p.name}
-                    {p.words && <span className="pinned-tile__words">{p.words}</span>}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
+          <div className="pinned-tiles">{tiles(pinned)}</div>
         </>
       )}
       <div className="page-groups">
@@ -154,6 +158,14 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
   return (
     <>
       {place && createPortal(shown, place)}
+      {detailsPlace &&
+        atLeft.length > 0 &&
+        createPortal(
+          <section className="pinned-tiles" aria-label="Pinned details">
+            {tiles(atLeft)}
+          </section>,
+          detailsPlace,
+        )}
       {/* The hosted sheet's section, hidden: it opens the GM's Move points pop-up. */}
       <div hidden>{fullSheet}</div>
       {sheet !== null && typeof sheet === 'object' && 'book' in sheet && (

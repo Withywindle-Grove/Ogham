@@ -720,7 +720,8 @@ describe('3. from her box on the place page, through the stand-in database', () 
     const sheet = await herBox();
     await waitFor(() => expect(carries()).toBe('A shell comb sent to Wren.'));
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: COMB_ROW }));
+    // The row says that it is given (#2383).
+    await user.click(screen.getByRole('button', { name: `${COMB_ROW}, given` }));
     expect(await details()).toBeTruthy();
     expect(sheetsOpen()).toHaveLength(1);
   });
@@ -775,7 +776,8 @@ describe('3. from her box on the place page, through the stand-in database', () 
     await waitFor(() => expect(carries()).toMatch(/sent to Wren\.$/));
     expect(carries()).not.toContain('Carries:');
     await user.click(within(hers).getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: COMB_ROW }));
+    // The row says that it is given (#2383).
+    await user.click(screen.getByRole('button', { name: `${COMB_ROW}, given` }));
     expect(await details()).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Give' })).toBeNull();
   });

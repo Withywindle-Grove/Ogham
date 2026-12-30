@@ -32,6 +32,11 @@ class Verbatim(unittest.TestCase):
     def test_soft_hyphens_and_curly_quotes_do_not_count_as_changes(self):
         self.assertTrue(is_verbatim("The Lantern Warden may kindle a ward light once per day.", BOOK))
 
+    def test_a_link_and_a_bold_mark_read_as_their_words(self):
+        self.assertTrue(is_verbatim("The [[mark:bu|[[npc:hamo|Lantern Warden]]]] may [[mark:i|kindle]] a "
+                                    "[[spell:ward-light|ward light]] once per day.", BOOK))
+        self.assertFalse(is_verbatim("The [[mark:b|Marsh Warden]] may kindle a ward light once per day.", BOOK))
+
     def test_a_reworded_rule_is_not_the_book_s_words(self):
         self.assertFalse(is_verbatim("Once a day the warden can make a ward light that lasts all night.", BOOK))
 
