@@ -67,6 +67,7 @@ import { setDawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
 import { payForService } from '../modules/requests/townServices.ts';
 import { collectLeftItem, leaveItem, refuseLeftItem, setReady, type LeaveAsk, type LeftRef } from '../modules/requests/townLeftItems.ts';
 import { answerShopAsk, askInShop, dropShopAsk, orderShopAsk, type ShopAsking, type ShopAskRef } from '../modules/requests/townOrders.ts';
+import { answerSale, askSale, dropSale, sellInShop, type OfferedSale, type Sale } from '../modules/requests/townSell.ts';
 import { buyInShop, type AskPurchase, type Purchase } from '../modules/requests/townShopBuy.ts';
 import { addShopItem, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShopRef } from '../modules/requests/townShops.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
@@ -302,6 +303,10 @@ export interface CaseWorld {
   freshShopAsking(of: 'wren' | 'ash'): Promise<ShopAsking>;
   /** It is asked for; `offered`: the GM answered that it is ready now, for nothing (#2261). */
   freshShopAsk(of: 'wren' | 'ash', offered: boolean): Promise<ShopAskRef & { actorId: string }>;
+  /** A cup of Wren's or Ash's in that town, to sell at the general shop for 2 herons; not `priced`: the shop has no price for it (#2263). */
+  freshSale(of: 'wren' | 'ash', priced: boolean): Promise<Sale>;
+  /** That cup, offered to the shop by its player; `offered`: the GM answered with a heron (#2263). */
+  freshSaleAsk(of: 'wren' | 'ash', offered: boolean): Promise<ShopAskRef & { actorId: string }>;
   /** A town like it with a money changer (#2266), and ten bits of Wren's or Ash's to change into a heron. */
   freshCoinChange(of: 'wren' | 'ash'): Promise<{ town: TownShopRef; change: CoinsToChange }>;
   /** That town, whose money changer stores coins too (#2268), and ten bits that Wren or Ash has there and in the purse; `fee`: one bit is due on them. */
@@ -659,6 +664,8 @@ const carrierOf = (character: CharacterRef): CarrierRef => ({
   archived: character.archived,
 });
 
+/** The sale of a cup at the heron that the GM named (#2263). */
+const soldFrom = (ask: ShopAskRef & { actorId: string }): OfferedSale => ({ ask: ask.id, seller: { id: ask.actorId, campaignId: ask.campaignId, ownerUserId: ask.ownerUserId }, price: { heron: 1 } });
 /** The purchase of what a shop offered, for nothing (#2261). */
 const boughtFrom = (ask: ShopAskRef & { actorId: string }): AskPurchase => ({ ask: ask.id, buyer: { id: ask.actorId, campaignId: ask.campaignId, ownerUserId: ask.ownerUserId }, price: { heron: 0 } });
 
@@ -2041,6 +2048,25 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can leave what a shop offered a player's character", 'gm', dropShopAsk, async (w) => ({ ask: await w.freshShopAsk('ash', true) }), true),
   rule('a player can buy what a shop offered their own character', 'playerA', buyInShop, async (w) => boughtFrom(await w.freshShopAsk('wren', true)), true),
   rule("a player can't buy what a shop offered another player's character", 'playerA', buyInShop, async (w) => boughtFrom(await w.freshShopAsk('ash', true)), false),
+  // A thing sold at a shop (#2263): the character's player and the GM sell, take the GM's price and let go; the player alone
+  // asks, and the GM alone answers.
+  ...([
+    ['a player can', 'their own character', 'playerA', 'wren', true],
+    ["a player can't", "another player's character", 'playerA', 'ash', false],
+    ["an outsider can't", "a player's character", 'outsider', 'wren', false],
+    ['the GM can', "a player's character", 'gm', 'ash', true],
+  ] as const).flatMap(([may, whose, who, of, allowed]) => [
+    rule(`${may} sell a thing of ${whose} at a shop`, who, sellInShop, (w) => w.freshSale(of, true), allowed),
+    rule(`${may} sell a thing of ${whose} at the price that the GM named`, who, sellInShop, async (w) => soldFrom(await w.freshSaleAsk(of, true)), allowed),
+    rule(`${may} keep a thing of ${whose} that a shop would buy`, who, dropSale, async (w) => ({ ask: await w.freshSaleAsk(of, true) }), allowed),
+  ]),
+  rule('a player can ask a shop to buy a thing of their own character', 'playerA', askSale, (w) => w.freshSale('wren', false), true),
+  rule("a player can't ask a shop to buy a thing of another player's character", 'playerA', askSale, (w) => w.freshSale('ash', false), false),
+  rule("an outsider can't ask a shop to buy a player's thing", 'outsider', askSale, (w) => w.freshSale('wren', false), false),
+  rule("the GM can't ask a shop to buy a thing for a player's character", 'gm', askSale, (w) => w.freshSale('wren', false), false),
+  rule('the GM can name a price for what a player offers a shop', 'gm', answerSale, async (w) => ({ ask: await w.freshSaleAsk('wren', false), price: { heron: 1 } }), true),
+  rule("a player can't name a price for what they offer a shop", 'playerA', answerSale, async (w) => ({ ask: await w.freshSaleAsk('wren', false), price: { heron: 9 } }), false),
+  rule("an outsider can't answer what a player offers a shop", 'outsider', answerSale, async (w) => ({ ask: await w.freshSaleAsk('wren', false), price: null }), false),
   // A change of coins in a town (#2266): as a purchase; its fee is the GM's to set.
   rule("a player can change their own character's coins", 'playerA', changeCoins, async (w) => (await w.freshCoinChange('wren')).change, true),
   rule("a player can't change the coins of another player's character", 'playerA', changeCoins, async (w) => (await w.freshCoinChange('ash')).change, false),

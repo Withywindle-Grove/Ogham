@@ -9,6 +9,7 @@ import { payNight } from '../../modules/requests/townNights.ts';
 import { answerShopAsk, askInShop, dropShopAsk, orderShopAsk, type ShopAsking, type ShopAskRef } from '../../modules/requests/townOrders.ts';
 import { endRest, restHere, setRestEnd } from '../../modules/requests/townRest.ts';
 import { payForService, type ServicePayment } from '../../modules/requests/townServices.ts';
+import { answerSale, askSale, dropSale, sellInShop, type Sale } from '../../modules/requests/townSell.ts';
 import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
 import { addShopItem, commonShop, setShopBuying, setShopPrice, setShopStock, showShopMake, merchantShop, type TownShopRef } from '../../modules/requests/townShops.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
@@ -138,6 +139,23 @@ function askedRope(w: RowWorld, offered: boolean): ShopAskRef {
   });
   return { id: 'ask-rope', campaignId: w.campaignId, ownerUserId: w.player.id, version: 1 };
 }
+/** A cup of Wren's in that town (#2263): worth 4 herons, which the general shop takes at half, or of no price. */
+function cupToSell(w: RowWorld, priced: boolean): Sale {
+  const { buyer, key } = inTown(w);
+  w.fake.tables.town_shop_marks.push({ id: 'mark-share', campaign_id: w.campaignId, town_id: 'place-market', shop: commonShop('general'), trade: '', make: '', item: '', what: 'share', value: 50, undone: false });
+  w.fake.tables.inventory_lines.push({ id: 'line-cup', campaign_id: w.campaignId, actor_id: w.wrenId, name: 'Tin cup', category: 'gear', qty: 1, per_units: 1, item_data: priced ? { madeValue: { heron: 4 } } : {}, conditions: [], identified: true, approval: 'approved', version: 1 });
+  return { seller: buyer, key, lineId: 'line-cup', count: 1, price: { heron: 2 } };
+}
+/** That cup with no price, offered to the shop, and the GM named a price when it is `answered`. */
+function askedCup(w: RowWorld, answered: boolean): ShopAskRef {
+  const { key } = cupToSell(w, false);
+  w.fake.tables.requests.push({
+    id: 'ask-cup', campaign_id: w.campaignId, group_number: 1, requester_id: w.player.id, actor_id: w.wrenId, kind: 'shopSell', direction: 'playerAsks', prompt: { name: 'Tin cup', count: 1, line: 'line-cup' }, status: answered ? 'answered' : 'waiting',
+    answer: answered ? { kind: 'shopSell', price: { heron: 5 }, look: '' } : null, reply: null, ready_seconds: null, closed: null, undone: false, version: 1, created_at: '2026-12-30T12:00:00Z',
+    shop_sale: { town_id: 'place-market', entry_key: key, shop_name: 'General goods' },
+  });
+  return { id: 'ask-cup', campaignId: w.campaignId, ownerUserId: w.player.id, version: 1 };
+}
 const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
 
 export const TOWN_SHOP_ROW_CASES: RowCase[] = [
@@ -191,4 +209,8 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('the GM answers what is asked at a shop', answerShopAsk, 'gm', (w) => ({ ask: askedRope(w, false), answer: { price: { heron: 1 }, days: 3 } }), { table: 'requests' }),
   rowCase('a player orders what a shop offered', orderShopAsk, 'player', (w) => ({ ask: askedRope(w, true) }), { table: 'requests' }),
   rowCase('a player leaves what a shop offered', dropShopAsk, 'player', (w) => ({ ask: askedRope(w, true) }), { table: 'requests' }),
+  rowCase('a player sells a thing at a shop', sellInShop, 'player', (w) => cupToSell(w, true), { table: 'purses' }),
+  rowCase('a player asks a shop to buy a thing', askSale, 'player', (w) => cupToSell(w, false), { table: 'requests' }),
+  rowCase('the GM names a price for a thing', answerSale, 'gm', (w) => ({ ask: askedCup(w, false), price: { heron: 5 } }), { table: 'requests' }),
+  rowCase('a player keeps a thing that a shop would buy', dropSale, 'player', (w) => ({ ask: askedCup(w, true) }), { table: 'requests' }),
 ];

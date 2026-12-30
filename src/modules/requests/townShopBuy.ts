@@ -104,6 +104,8 @@ const saidIn = (events: readonly LogEvent[], keys: readonly string[]): Said | nu
 };
 /** What was paid for, as private.pay_service wrote it (a price of 0 leaves no line). */
 export const paidIn = (events: readonly LogEvent[]): Said | null => saidIn(events, ['paid']);
+/** What was sold, as private.do_sale wrote it (#2263). */
+export const soldIn = (events: readonly LogEvent[]): Said | null => saidIn(events, ['sold']);
 /** The count that a purchase, or its Undo, moved on its line, and the line's item. */
 const moved = (events: readonly LogEvent[]) => {
   const line = events.find((e) => e.targetTable === 'inventory_lines');

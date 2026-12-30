@@ -14,7 +14,7 @@
 import { withoutComments } from './migration-btrim.mjs';
 
 /** Functions that refuse whoever may not have what they answer. */
-export const ASKS = ['private.camp_entry_again', 'private.gm_timer', 'private.hold_spell_book', 'private.left_item_for', 'private.scene_suggestion_for_me', 'private.shop_ask_for'];
+export const ASKS = ['private.camp_entry_again', 'private.gm_timer', 'private.hold_spell_book', 'private.left_item_for', 'private.scene_suggestion_for_me', 'private.shop_ask_for', 'private.shop_sale_for'];
 
 const GM_ONLY = 'only the GM calls it, and it asks for the GM first';
 const OWN_CAMPAIGN = 'asks first, and looks for the row in the campaign asked about';
@@ -40,6 +40,7 @@ export const ANSWERS = {
   'public.ask_in_town_shop': 'asks for the character first, and the repeat gives back only an id',
   'public.ask_stored_coins': OWN_CHARACTER,
   'public.ask_town_shop_in_words': OWN_CHARACTER,
+  'public.ask_town_shop_to_buy': OWN_CHARACTER,
   'public.buy_at_town_inn': OWN_CHARACTER,
   'public.buy_in_town_shop': 'asks for the character first, and the repeat gives back only an id',
   'public.buy_service_thing': OWN_CHARACTER,
@@ -54,6 +55,8 @@ export const ANSWERS = {
   'public.pay_town_service': OWN_CHARACTER,
   'public.pick_lifestyle': OWN_CHARACTER,
   'public.rest_in_town': OWN_CHARACTER,
+  'public.sell_in_town_shop': OWN_CHARACTER,
+  'public.sell_shop_offer': 'private.shop_sale_for asks for the ask first, and the repeat gives back only an id',
   'public.set_in_town_shop': OWN_CAMPAIGN,
   'public.share_town_room': OWN_CHARACTER,
   'public.store_coins_in_town': OWN_CHARACTER,

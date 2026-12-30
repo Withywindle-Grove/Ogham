@@ -145,4 +145,21 @@ export const LOG_RECORD: LogRecordRow[] = [
     label: 'shop.drop', names: gmReads, sentence: 'You cancelled the order for Gutting knife ×2 for Wren.',
     events: [event('shop.drop', 'requests', 'ask-1', { closed: null }, { closed: 'cancelled' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: 'Gutting knife', count: 2, sum: { heron: 9 }, days: 3, step: 'cancel' } }) })],
   },
+  // #2263: a thing sold at a shop, and one offered to it, from the record on their lines.
+  {
+    label: 'shop.sell', names: gmReads, sentence: 'You sold Gutting knife ×2 for Wren (9 heron).',
+    events: [event('shop.sell', 'inventory_lines', 'line-1', { name: 'Gutting knife', qty: 2 }, null, { reason: JSON.stringify({ sold: { who: 'actor-wren', name: 'Gutting knife', count: 2, sum: { heron: 9 } } }) })],
+  },
+  {
+    label: 'shop.askSale', names: gmReads, sentence: 'You asked a shop to buy Gutting knife ×2 from Wren.',
+    events: [event('shop.askSale', 'requests', 'ask-1', null, { status: 'waiting' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: 'Gutting knife', count: 2, sum: null, days: null, step: 'ask' } }) })],
+  },
+  {
+    label: 'shop.answerSale', names: gmReads, sentence: 'You offered to buy Gutting knife ×2 from Wren (9 heron).',
+    events: [event('shop.answerSale', 'requests', 'ask-1', { status: 'waiting' }, { status: 'answered' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: 'Gutting knife', count: 2, sum: { heron: 9 }, days: null, step: 'answer' } }) })],
+  },
+  {
+    label: 'shop.dropSale', names: gmReads, sentence: "You left a shop's answer for Gutting knife ×2 for Wren.",
+    events: [event('shop.dropSale', 'requests', 'ask-1', { reply: null }, { reply: 'decline' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: 'Gutting knife', count: 2, sum: { heron: 9 }, days: null, step: 'leave' } }) })],
+  },
 ];

@@ -102,8 +102,8 @@ const readBase = (row: Sent): AskBase => ({
 });
 const readAt = (row: Sent): AskedAt => ({ key: text(row.key), shop: text(row.shop), trade: text(row.trade), ref: text(row.ref) });
 
-/** The asks as private.shop_asks_read sends them, in the Scene's town and with a shop. Pure. */
-export const readShopAsks = (sent: unknown): ShopAsk[] => records(sent).map((row) => ({ ...readBase(row), at: typeof row.key === 'string' ? readAt(row) : null, here: row.here === true }));
+/** The asks as private.shop_asks_read sends them, in the Scene's town (beside the asks to sell, which townSell.ts reads) and with a shop. Pure. */
+export const readShopAsks = (sent: unknown): ShopAsk[] => records(sent).filter((row) => row.sale !== true).map((row) => ({ ...readBase(row), at: typeof row.key === 'string' ? readAt(row) : null, here: row.here === true }));
 /** The asks as public.shop_asks_for_gm sends them. Pure. */
 export const readGmShopAsks = (sent: unknown): GmShopAsk[] =>
   records(sent).map((row) => ({ ...readBase(row), at: readAt(row), townId: text(row.town_id), itemId: text(row.item), trueName: typeof row.true_name === 'string' ? row.true_name : null, specialWork: text(row.special_work), usualPrice: coins(row.usual), made: isRecord(row.made) ? readCopy(row.made, { weight: row.made.weightCoin, details: row.made.details }) : null }));
@@ -139,7 +139,7 @@ export const waitingShopAsks = (requests: readonly Sent[]): ShopAskNotice[] =>
 const own = (user: CurrentUser, { campaignId, ownerUserId }: { campaignId: string; ownerUserId: string | null }) => isGm(user, campaignId) || (isMember(user, campaignId) && ownerUserId === user.id);
 
 /** What the database wrote of the ask on its lines. */
-const askedIn = (events: readonly LogEvent[]): { who: unknown; name: string; count: number; sum: Coins | null; days: number; step: string } => {
+export const askedIn = (events: readonly LogEvent[]): { who: unknown; name: string; count: number; sum: Coins | null; days: number; step: string } => {
   for (const { reason } of events) {
     const said = sentIn(reason).asked;
     if (isRecord(said)) return { who: said.who, name: text(said.name) || 'an item', count: Number(said.count), sum: coins(said.sum), days: Number(said.days), step: text(said.step) };
