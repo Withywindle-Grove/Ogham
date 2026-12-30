@@ -14,7 +14,7 @@
 //   C5 A second run changes nothing, no row of any table is lost, and the clean-up writes no log line.
 //   C6 The versions and times of the changed rows stay.
 //   C7 What each value was is kept where no role of the app may read it, and the statement in the migration's header puts
-//      it back.
+//      it back, but not over a row that has changed since.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -219,5 +219,17 @@ describe('the stored secret text is cleaned once (#1594)', () => {
     expect(back(campaignId)).toContain('do $back$');
     runSql(sqlTarget(), back(campaignId));
     expect(await everything()).toEqual(old);
+    // Cleaned again, then sent back anew with other ticks: the way back leaves that row alone.
+    runSql(sqlTarget(), CLEAN);
+    runSql(
+      sqlTarget(),
+      `do $new$ begin
+        alter table public.actors disable trigger user;
+        update public.actors set review_sections = '{magic}' where id = '${ids.wisp}';
+        alter table public.actors enable trigger user;
+      end $new$;`,
+    );
+    runSql(sqlTarget(), back(campaignId));
+    expect(byId((await everything()).actors, ids.wisp).review_sections).toEqual(['magic']);
   });
 });

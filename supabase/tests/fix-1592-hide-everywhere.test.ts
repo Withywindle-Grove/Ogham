@@ -29,6 +29,11 @@
 //   H20 Two told copies hidden one after the other: telling the first again gives no spent use back.
 //   H21 Two pinned powers of one item come back in the order they had.
 //   H22 With nothing hidden, a player's own Undo of a pin and of a use of the item's power still works.
+//   H23 A late use or pin is refused also while another character carries a told copy; that character still uses theirs.
+//   H24 A pin that stayed for a second copy does not block later pins and uses once that copy is gone.
+//   H25 Once the name is told again, the GM's Undo of an older change of XP words works again.
+//   H26 A list of uses that has no room for the longer true name stops no hide and no tell.
+//   H27 A new outer name, given while the true one is hidden, does not open the Undo of older XP words.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -40,7 +45,7 @@ import { pinToAtHand } from '../../src/modules/characters/pins.ts';
 import { useAbility } from '../../src/modules/characters/playState.ts';
 import { eatAtCamp, openCamp } from '../../src/modules/expedition/campPlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
-import { addItem, moveItem, tellItem, untellItem, type CarrierRef } from '../../src/modules/inventory/inventory.ts';
+import { addItem, editItemLook, moveItem, removeItem, tellItem, untellItem, type CarrierRef } from '../../src/modules/inventory/inventory.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
@@ -61,7 +66,7 @@ async function ok<I, T, O>(person: Person, command: Parameters<typeof runCommand
 type Row = Record<string, unknown>;
 type Line = { id: string; type: string; target_table: string; target_id: string; before: Row | null; after: Row | null };
 
-const HORNS = 22;
+const HORNS = 27;
 /** Horn 21 has a second power; by the alphabet it comes after the first. */
 const SECOND_POWER = 'Wake the reeds 21x';
 const nameOf = (n: number) => `Horn of the Fen Warden ${n}x`;
@@ -403,11 +408,85 @@ describe('a hide reaches the other rows that hold the told name (#1592)', () => 
     expect(await playRow()).toEqual(before);
   });
 
+  it('H23: a late use is refused also while another character carries a told copy, who can still use theirs', async () => {
+    const horn = await usedHorn(23);
+    const other = await give(23, ash(), 1);
+    await tell(other, 'everything', ash());
+    await hide(horn.id);
+    await expect(spend(keyOf(23), 3)).rejects.toThrow('changed since');
+    await expect(pin(keyOf(23))).rejects.toThrow('changed since');
+    expect(JSON.stringify(await playRow())).not.toContain(powerOf(23));
+    const ashPlays = { campaignId: world.campaignId, id: world.ashId, ownerUserId: world.playerB.id, approval: 'approved' as const };
+    await ok(world.playerB, useAbility, { character: ashPlays, ability: keyOf(23), spent: 1, of: 3 });
+    expect((await playRow(world.playerB, world.ashId)).uses_spent[keyOf(23)]).toBe(1);
+  });
+
+  it('H24: a pin that stayed for a second copy does not block later pins once that copy is gone', async () => {
+    const first = (await usedHorn(24)).id;
+    await hide(first);
+    const second = await give(24, ash(), 1);
+    await tell(second, 'everything', ash());
+    await ok(world.gm, moveItem, { line: { id: second, carrier: ash() }, to: wren(), qty: 1, of: 1 });
+    await tell(first);
+    await hide(first);
+    expect((await playRow()).pins).toContainEqual({ kind: 'trait', key: keyOf(24) });
+    await ok(world.gm, removeItem, { line: { id: second, carrier: wren() }, qty: 1, of: 1 });
+    await pin('Mire step 24x');
+    await spend('Fire breath 24x', 1);
+    expect((await playRow()).pins).toContainEqual({ kind: 'trait', key: 'Mire step 24x' });
+  });
+
+  it("H25: the GM's Undo of older XP words works again once the name is told again", async () => {
+    const horn = await usedHorn(25);
+    await ok(world.gm, editPartyXpLine, { campaignId: world.campaignId, lineId: horn.xp, amount: 10, what: 'Sold at the ferry' });
+    await hide(horn.id);
+    await tell(horn.id);
+    await undo(await newest('xp.editPartyLine', horn.xp));
+    expect(await xpWords(horn.xp)).toBe(nameOf(25));
+  });
+
+  it('H27: after the GM gives the hidden item another outer name, the Undo of older XP words is still refused', async () => {
+    const horn = await usedHorn(27);
+    await ok(world.gm, editPartyXpLine, { campaignId: world.campaignId, lineId: horn.xp, amount: 10, what: 'Sold at the ferry' });
+    await hide(horn.id);
+    await ok(world.gm, editItemLook, { line: { id: horn.id, carrier: wren() }, appearsAs: 'Cracked horn 27x', noticed: '' });
+    await expect(undo(await newest('xp.editPartyLine', horn.xp))).rejects.toThrow('changed since');
+    expect(await finds(world.playerB, nameOf(27))).toEqual([]);
+  });
+
+  it('H26: a full list of uses stops neither a hide nor a tell, and a use with no room is kept apart', async () => {
+    const long = await give(26);
+    await tell(long, 'ability:0');
+    await spend(faceKeyOf(26), 1);
+    const row = await playRow(world.playerA);
+    // The list may take 4,000 bytes: filled so that the shown name's key fits and the longer true one does not.
+    const [full] = JSON.parse(
+      runSql(
+        sqlTarget(),
+        `select f.uses, pg_column_size(f.uses) as bytes from generate_series(1, 190) l, generate_series(1, 24) m, lateral (
+          select '${JSON.stringify(row.uses_spent)}'::jsonb || jsonb_build_object(repeat('y', m), 1)
+            || (select jsonb_object_agg('Filler ' || g || ' ' || repeat('x', l), 1) from generate_series(1, 20) g) as uses) f
+        where pg_column_size(f.uses) <= 4000 order by 2 desc limit 1`,
+      ),
+    ) as { uses: Record<string, number>; bytes: number }[];
+    expect(full!.bytes).toBeGreaterThan(3992);
+    must(await world.playerA.db.from('character_play').update({ uses_spent: full!.uses }).eq('actor_id', world.wrenId).select('actor_id'));
+    await hide(long, 'ability:0');
+    await tell(long, 'name');
+    await tell(long, 'ability:0');
+    expect((await playRow()).uses_spent).not.toHaveProperty([keyOf(26)]);
+    must(await world.playerA.db.from('character_play').update({ uses_spent: row.uses_spent }).eq('actor_id', world.wrenId).select('actor_id'));
+    await hide(long);
+    expect(await finds(world.playerB, nameOf(26))).toEqual([]);
+    await tell(long);
+    expect((await playRow()).uses_spent[keyOf(26)]).toBe(1);
+  });
+
   it('H13: no role of the app may read or write what is kept of the hidden names', () => {
     const rights = JSON.parse(
       runSql(
         sqlTarget(),
-        "select c.relname as name, r.role, has_table_privilege(r.role, c.oid, 'select, insert, update, delete') as may from pg_class c, unnest(array['anon', 'authenticated']) r(role) where c.relnamespace = 'private'::regnamespace and c.relname in ('kept_names', 'hidden_name_lines', 'hidden_keys') order by 1, 2",
+        "select c.relname as name, r.role, has_table_privilege(r.role, c.oid, 'select, insert, update, delete') as may from pg_class c, unnest(array['anon', 'authenticated']) r(role) where c.relnamespace = 'private'::regnamespace and c.relname in ('kept_names', 'hidden_name_lines', 'hidden_use_keys') order by 1, 2",
       ),
     ) as { name: string; role: string; may: boolean }[];
     expect(rights.map((r) => r.may)).toEqual(Array(6).fill(false));

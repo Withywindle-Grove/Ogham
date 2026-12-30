@@ -20,7 +20,8 @@
 --       where k.row_table = 'activity_runs' and k.row_id = r.id and to_jsonb(r) @> k.became;
 --     update public.actors a set review_note = coalesce(k.was ->> 'review_note', a.review_note),
 --         review_sections = case when k.was ? 'review_sections' then array(select jsonb_array_elements_text(k.was -> 'review_sections')) else a.review_sections end
---       from private.cleaned_text k where k.row_table = 'actors' and k.row_id = a.id and to_jsonb(a) @> k.became;
+--       from private.cleaned_text k where k.row_table = 'actors' and k.row_id = a.id and to_jsonb(a) @> k.became
+--         and (not k.became ? 'review_sections' or a.review_sections = '{}');
 --     update public.events e set before = e.before || k.was from private.cleaned_text k
 --       where k.row_table = 'events' and k.side = 'before' and k.row_id = e.id and e.before @> k.became;
 --     update public.events e set after = e.after || k.was from private.cleaned_text k

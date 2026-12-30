@@ -16,7 +16,7 @@
 --      - A power used under the name shown before the true one was told is hidden with it, under each name.
 --      A first tell, with no hide before it, changes no other row, as before.
 --      What is hidden stays out: a use or a pin sent late, by a device that still shows the old name, is refused
---      (private.hidden_keys, trigger keep_hidden_out), and so is an Undo, the GM's too, that would write the words back.
+--      (private.hidden_use_keys, trigger keep_hidden_out), and so is an Undo, the GM's too, that would write the words back.
 --   2. private.gm_only_event: the log lines that held the words are the GM's while the hide stands. They are written down
 --      when the hide happens (private.hidden_name_lines), so a read of the log looks for one row and works nothing out.
 --   3. private.request_has_gm_only_line: a player's Undo of an action is refused when one of these lines of it is now the
@@ -61,20 +61,20 @@ create table private.hidden_name_lines (
 create index hidden_name_lines_hide on private.hidden_name_lines (hide_event);
 create index hidden_name_lines_campaign on private.hidden_name_lines (campaign_id);
 
-create table private.hidden_keys (
+create table private.hidden_use_keys (
   -- A key of a use or a pin that a hide of this line took away, until it is told again.
   line_id uuid not null,
   key text not null,
   campaign_id uuid not null references public.campaigns (id) on delete cascade,
   primary key (line_id, key)
 );
-create index hidden_keys_campaign on private.hidden_keys (campaign_id, key);
+create index hidden_use_keys_campaign on private.hidden_use_keys (campaign_id, key);
 
-alter table private.hidden_keys enable row level security;
+alter table private.hidden_use_keys enable row level security;
 alter table private.kept_names enable row level security;
 alter table private.hidden_name_lines enable row level security;
-revoke all on private.kept_names, private.hidden_name_lines, private.hidden_keys from public, anon, authenticated;
-grant select, insert, update, delete on private.kept_names, private.hidden_name_lines, private.hidden_keys to service_role;
+revoke all on private.kept_names, private.hidden_name_lines, private.hidden_use_keys from public, anon, authenticated;
+grant select, insert, update, delete on private.kept_names, private.hidden_name_lines, private.hidden_use_keys to service_role;
 
 -- 2. The words --------------------------------------------------------------------------------------------------------------
 
@@ -198,12 +198,16 @@ begin
         hidden_powers := hidden_powers || power;
       end loop;
     end loop;
-    insert into private.hidden_keys (line_id, key, campaign_id)
+    insert into private.hidden_use_keys (line_id, key, campaign_id)
     select new.id, k, new.campaign_id from unnest(hidden_keys) k on conflict do nothing;
   else
-    delete from private.hidden_keys h
+    delete from private.hidden_use_keys h
     where h.campaign_id = new.campaign_id
-      and h.key in (select n || ': ' || p from unnest(array[old_name, new_name]) n, unnest(new_powers) p)
+      -- With the true name told, a told power hides under none of the line's names; else under the two that show it.
+      and exists (
+        select 1 from unnest(new_powers) p
+        where h.key in (old_name || ': ' || p, new_name || ': ' || p)
+          or ('name' = any (new.revealed_fields) and right(h.key, length(p) + 2) = ': ' || p))
       and new.id in (select a.line_id from private.lines_absorbing(h.line_id) a);
     if old_name <> new_name then
       select coalesce(array_agg(old_name || ': ' || p), '{}'), coalesce(array_agg(p), '{}') into hidden_keys, hidden_powers
@@ -233,9 +237,11 @@ begin
       continue when not uses ? old_key and pin_now is null;
       spent_now := private.spent_count(uses, old_key);
       uses := uses - old_key;
-      -- A key too long for a use or a pin (200 letters, 320 bytes) can't be renamed: it is kept, as a hidden power's.
+      -- A key too long for a use or a pin (200 letters, 320 bytes), or for the room left in the row (4,000 bytes), can't
+      -- be renamed: it is kept, as a hidden power's. A player can fill the row, and that must not stop the GM's hide.
       new_key := new_name || ': ' || power;
-      if power = any (new_powers) and length(new_key) <= 200 and octet_length(new_key) <= 320 then
+      if power = any (new_powers) and length(new_key) <= 200 and octet_length(new_key) <= 320
+        and pg_column_size(uses || jsonb_build_object(new_key, coalesce(spent_now, 0))) <= 4000 then
         if spent_now is not null then
           uses := uses || jsonb_build_object(new_key, greatest(spent_now, private.spent_count(uses, new_key)));
         end if;
@@ -266,8 +272,10 @@ begin
             or new.id in (select a.line_id from private.lines_absorbing(k.line_id) a))
         order by k.pin_at, k.id
       loop
-        delete from private.kept_names k where k.id = kept.id;
         new_key := new_name || ': ' || kept.was;
+        -- No room in the row: it stays kept.
+        continue when pg_column_size(uses || jsonb_build_object(new_key, coalesce(kept.spent, 0))) > 4000;
+        delete from private.kept_names k where k.id = kept.id;
         if kept.spent is not null then
           uses := uses || jsonb_build_object(new_key, greatest(kept.spent, private.spent_count(uses, new_key)));
         end if;
@@ -347,28 +355,42 @@ create function private.keep_hidden_out() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   reverting uuid := nullif(current_setting('grimoire.reverting', true), '')::uuid;
+  stored_uses jsonb;
+  stored_pins jsonb;
 begin
   if tg_table_name = 'party_xp_lines' then
-    -- The GM may write any words; an Undo may not bring back words that a hide closed.
-    if not exists (select 1 from private.hidden_name_lines h where h.event_id = reverting) then
+    -- The GM may write any words; an Undo may not bring back words that a hide closed, until the name is told again.
+    if not exists (
+      select 1 from private.hidden_name_lines h
+      join public.events e on e.id = h.hide_event
+      left join public.inventory_lines l on l.id = e.target_id
+      where h.event_id = reverting and (l.id is null or not (l.identified or 'name' = any (l.revealed_fields)))
+    ) then
       return new;
     end if;
-  elsif not exists (
-    select 1
-    from (
-      select k as key from jsonb_object_keys(case when jsonb_typeof(new.uses_spent) = 'object' then new.uses_spent else '{}'::jsonb end) k
-      where tg_op = 'INSERT' or not old.uses_spent ? k
-      union
-      select v ->> 'key' from jsonb_array_elements(case when jsonb_typeof(new.pins) = 'array' then new.pins else '[]'::jsonb end) v
-      where v ->> 'kind' = 'trait' and (tg_op = 'INSERT' or not old.pins @> jsonb_build_array(v))
-    ) sent
-    join private.hidden_keys h on h.campaign_id = new.campaign_id and h.key = sent.key
-    where not exists (
-      select 1 from public.inventory_lines x
-      where x.campaign_id = new.campaign_id and starts_with(sent.key, private.stock_trim(x.name) || ': ')
-        and substr(sent.key, length(private.stock_trim(x.name)) + 3) = any (private.shown_powers(x.item_data)))
-  ) then
-    return new;
+  else
+    -- What the row held before stays (an upsert comes here as an insert first, with the whole list of pins).
+    select p.uses_spent, p.pins into stored_uses, stored_pins from public.character_play p where p.actor_id = new.actor_id;
+    if not exists (
+      select 1
+      from (
+        select k as key from jsonb_object_keys(case when jsonb_typeof(new.uses_spent) = 'object' then new.uses_spent else '{}'::jsonb end) k
+        where not coalesce(stored_uses, '{}'::jsonb) ? k
+        union
+        select v ->> 'key' from jsonb_array_elements(case when jsonb_typeof(new.pins) = 'array' then new.pins else '[]'::jsonb end) v
+        where v ->> 'kind' = 'trait' and not coalesce(stored_pins, '[]'::jsonb) @> jsonb_build_array(v)
+      ) sent
+      join private.hidden_use_keys h on h.campaign_id = new.campaign_id and h.key = sent.key
+      left join public.inventory_lines hidden on hidden.id = h.line_id
+      -- As private.key_shown_elsewhere: for the one who carries the hidden line, only a line of their own shows the key.
+      where not exists (
+        select 1 from public.inventory_lines x
+        where x.campaign_id = new.campaign_id and (x.actor_id = new.actor_id or hidden.actor_id is distinct from new.actor_id)
+          and starts_with(sent.key, private.stock_trim(x.name) || ': ')
+          and substr(sent.key, length(private.stock_trim(x.name)) + 3) = any (private.shown_powers(x.item_data)))
+    ) then
+      return new;
+    end if;
   end if;
   if reverting is not null then
     raise exception 'That''s changed since. Undo the later change first.';
