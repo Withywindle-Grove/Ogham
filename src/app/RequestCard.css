@@ -17,6 +17,12 @@
   background: var(--surface);
 }
 
+/* To be resolved before the party moves on: a white tile, its edge and glow the raised tile's. */
+.request--due {
+  border: 0;
+  background: var(--tile-fill);
+}
+
 .request--answered {
   border-color: var(--accent);
 }

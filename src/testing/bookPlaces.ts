@@ -1,7 +1,7 @@
 // The jetty as a pack marks it for the Scene (PF1), for the layout page (`&bookRows=1|folds|long|pictures|picturesLong`) and the
 // gallery's specimen (#1671): `1` the words of page 97 (97-G1, 97-H2), `folds` the long store of page 102 (102-G1, 102-G2,
 // 102-H1) with its headings, `long` the messy one, with the longest text, names and numbers; `pictures` and `picturesLong`
-// the last two with pictures in their text (#2043). Invented (hard rule 2).
+// the last two with pictures in their text (#2043); `marks` the book's bold, italic and underlined words (#2366). Invented (hard rule 2).
 import { BINS_ALT, CRAB_ALT, LAMPS_ALT } from './shownPictures.ts';
 
 interface BookPlace {
@@ -233,7 +233,76 @@ const PICTURES_LONG = withPictures(LONG, [
   { before: 6, id: 'long-gone' },
 ]);
 
-export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG, pictures: PICTURES, picturesLong: PICTURES_LONG } as const;
+/** The words of `marks` that a player can be shown too: each of the book's styles alone and together, a link, and links inside a style. */
+export const MARKED_WORDS = {
+  aloud:
+    'A [[mark:b|low hall]] stands knee-deep in black water. An [[mark:bu|[[npc:odo-marsh|old man]]]] mends a [[mark:u|net]] by the stove, a [[item:drowned-lantern|drowned lantern]] at his feet. [[mark:i|“Mind the third step,”]] he says, and [[mark:biu|never]] looks up.',
+  net: 'Knotted with [[mark:i|eel-silver]]. It hides [[mark:bu|a [[item:drowned-lantern|drowned lantern]] and a key]].',
+  list: ['[[mark:b|Wants:]] a dry bed and [[mark:i|no questions]].', '[[mark:b|Fears:]] the [[mark:u|[[statBlock:tide-crab|tide crabs]] under the floor]].'],
+  box: 'A blade of [[mark:b|green glass]], cold to the [[mark:u|touch]]. [[mark:i|Hums near [[item:drowned-lantern|the lantern]].]]',
+} as const;
+
+/** The book's bold, italic and underlined words (#2366) in each kind of row, the rule with them too. */
+const MARKS: BookPlace = {
+  place: {
+    ...PLAIN.place,
+    rules: [{ id: 'black-water', name: 'Black water', text: { blocks: [{ p: '[[mark:b|Each turn]] in the water, a [[mark:u|save]] or [[mark:i|the cold]] takes hold.' }, { list: ['A [[mark:bu|rope]] helps.'] }, { table: { title: 'The cold', columns: ['Roll', 'What it takes'], rows: [['1', '[[mark:i|Breath]]'], ['2–6', 'Nothing']] } }] } }],
+    gm: {
+      text: {
+        blocks: [
+          { id: 'hall', aloud: true, p: MARKED_WORDS.aloud },
+          { id: 'net', lead: 'Net', text: MARKED_WORDS.net },
+          { list: [...MARKED_WORDS.list] },
+          {
+            title: 'Danger',
+            box: [{ p: 'Two [[mark:b|[[statBlock:tide-crab|tide crabs]]]] rise when the [[mark:u|net]] is lifted.' }, { statLine: '[[mark:b|AC]] 4, [[mark:b|HD]] 1 (5 hp), [[mark:b|Att]] 1 × pincer (1d4), [[mark:b|ML]] 6 [[mark:i|(8 in the dark)]]', statBlockId: 'tide-crab' }],
+            tap: { fight: ['tide-crab'] },
+          },
+          { id: 'dagger', title: 'Glass dagger', box: [{ p: MARKED_WORDS.box }], tap: { item: 'drowned-lantern' } },
+          { title: 'Black water', box: [{ p: '[[mark:b|Each turn]] in the water, a [[mark:u|save]] or [[mark:i|the cold]] takes hold.' }], tap: { rule: 'black-water' } },
+          { id: 'finds', table: { title: 'In the silt', die: 'd4', columns: ['', 'Find'], rows: [['1–3', 'A [[mark:i|cracked]] cup'], ['4', '[[mark:bu|A [[item:drowned-lantern|lantern]]]], still lit']] } },
+          { source: 'p. 12' },
+        ],
+      },
+    },
+  },
+  entries: PLAIN.entries,
+};
+
+/** Rows that give treasure (#2383): a row under a plain one, a list, two rows one under the other, a long one, and two boxes. */
+const TREASURE: BookPlace = {
+  place: {
+    hoards: ['Under the bed', 'Shelf', 'Clay jar', 'Boat chest', 'Net locker'].map((name) => ({ name, text: name })),
+    treasure: [
+      { text: '40 herons', coins: { heron: 40 }, hoard: 'Under the bed' },
+      { text: 'Tin whistle', hoard: 'Under the bed' },
+      { text: 'Lamp oil', qty: 3, hoard: 'Shelf' },
+      { text: 'Brass key', hoard: 'Clay jar' },
+      { text: '999 herons', coins: { heron: 999 }, hoard: 'Boat chest' },
+      { text: 'Rope', hoard: 'Net locker' },
+      { text: 'Drowned lantern', itemId: 'drowned-lantern' },
+    ],
+    gm: {
+      text: {
+        blocks: [
+          { id: 'loft', aloud: true, p: 'A low loft under the thatch. A bed, a shelf and a round window over the water.' },
+          { id: 'bed', lead: 'Bed', text: 'Straw and a wool blanket, still warm.' },
+          { id: 'under', lead: 'Under the bed', text: '40 herons, a tin whistle.', tap: { hoard: 'Under the bed' } },
+          { id: 'window', lead: 'Window', text: 'Looks down on the jetty.' },
+          { id: 'shelf', list: ['Three flasks of lamp oil.', 'A cup with no handle.'], tap: { hoard: 'Shelf' } },
+          { id: 'jar', lead: 'Clay jar', text: 'A brass key under dry peas.', tap: { hoard: 'Clay jar' } },
+          { id: 'chest', lead: 'Boat chest', text: `Bolted to the floor. 999 herons in wet sacks, each sewn shut and marked with the sign of ${LONG_NAME}.`, tap: { hoard: 'Boat chest' } },
+          { title: 'Drowned lantern', box: [{ p: 'Burns under water for one hour a day. While lit, no one within 10 ft can drown.' }], tap: { item: 'drowned-lantern' } },
+          { title: 'Net locker', box: [{ p: 'A coil of good rope.' }], tap: { hoard: 'Net locker' } },
+          { source: 'p. 14' },
+        ],
+      },
+    },
+  },
+  entries: [LANTERN],
+};
+
+export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG, pictures: PICTURES, picturesLong: PICTURES_LONG, marks: MARKS, treasure: TREASURE } as const;
 
 /** The jetty's traps (#1697; page 97, 97-G70 to 97-G75; `&traps=1`), as rows after the straw: each a hazard that names its row. */
 const TRAP_BLOCKS = [
@@ -254,13 +323,18 @@ const LONG_TRAP_HAZARDS = [
   { name: 'The strongbox’s needle', row: 'chest', kind: 'treasure', chance: { die: 'd6', on: [1] } },
 ];
 
-/** A place of BOOK_PLACES with its traps, and the conditions and the rule that they name; `folds` has one, a heading. */
+/** A place of BOOK_PLACES with its traps, and the conditions and the rule that they name; `folds` has one, a heading; `marks` one, a box
+ *  with a stat line (#2486). */
 export function withTraps(of: keyof typeof BOOK_PLACES): BookPlace {
   const { place, entries } = BOOK_PLACES[of];
   const { gm } = place as { gm: { text: { blocks: Record<string, unknown>[] } } };
   if (of === 'folds') {
     const headed = gm.text.blocks.map((b) => (b.h === 'Crack in the Floor' ? { ...b, id: 'crack' } : b));
     return { place: { ...place, gm: { text: { blocks: headed } }, hazards: [{ name: 'Crack in the Floor', row: 'crack', kind: 'room', chance: { die: 'd6', on: [1] } }] }, entries };
+  }
+  if (of === 'marks') {
+    const pit = { id: 'crab-pit', title: 'Crab pit', box: [{ p: 'The [[mark:b|net floor]] drops into the crabs.' }, { statLine: '[[mark:b|AC]] 4, [[mark:b|HD]] 1 (5 hp), [[mark:b|Att]] 1 × pincer (1d4)', statBlockId: 'tide-crab' }] };
+    return { place: { ...place, gm: { text: { blocks: [...gm.text.blocks, pit] } }, hazards: [{ name: 'Crab pit', row: 'crab-pit', kind: 'room', chance: { die: 'd6', on: [1, 2] } }] }, entries };
   }
   const blocks = of === 'long' ? gm.text.blocks : gm.text.blocks.flatMap((b) => (b.id === 'straw' ? [b, ...TRAP_BLOCKS] : [b]));
   return {

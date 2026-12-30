@@ -212,8 +212,9 @@
   padding-inline: 0;
 }
 
-/* Glowing: the accent's edge inside the tile, and round it the glow, which breathes. Only the glow's opacity moves. */
+/* Glowing (also a card of the Scene that must be resolved before the party moves on, std-28): the accent's edge inside the tile, and round it the glow, which breathes. Only the glow's opacity moves. */
 .raised-tile--glowing {
+  position: relative;
   box-shadow: inset 0 0 0 var(--line-selected) var(--accent);
 }
 
@@ -250,9 +251,10 @@
   color: var(--on-accent);
 }
 
-/* Open: its own small tiles show under the row. */
+/* Open: its own small tiles show under the row; the picked look, no black ring (Francis, 26 Dec 2026). */
 .raised-tile--open {
-  box-shadow: var(--tile-ring);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
 }
 
 @media (max-width: 599px) {
@@ -330,4 +332,12 @@
 
 :root[data-motion='reduced'] .raised-tile--glowing::after {
   animation: none;
+}
+
+/* An opened accent tile (a player's Move on) stands on the pale wash, so its words take the ink. */
+.raised-tile--accent.raised-tile--open {
+  color: var(--ink);
+}
+.raised-tile--accent.raised-tile--open .raised-tile__icon {
+  color: var(--accent);
 }

@@ -12,21 +12,26 @@
 //   - A split party has one method and a way for each group, so its pop-up has the three ways alone.
 //   - No toast: the row and the page's tiles say it; the log has the Undo (92-7).
 //   - No title in the pop-up: the row just tapped says it (Francis, 2026-12-22); its spoken name is "Exploration".
+//   - Under the ways stands the switch "Outdoors" (#2432; drawing B, Francis 2026-12-29), only in a campaign with weather
+//     rules (`GmSceneNow.weather`). It starts as the place is now, by the GM's mark, the pack's or its way. A tap marks the
+//     place, and the places inside it, at once; the pop-up stays, and the page's Weather tile comes or goes behind it.
 //   - With no expedition under way, no place yet, or the place not read, the row's tap says why.
 // The page says what it is now (`ExploringOffer`), and the row, in the time strip, opens it (`setOpen`), so this stands
 // beside both.
+import { useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { chooseExploration } from '../modules/expedition/exploration.ts';
+import { chooseExploration, markOutdoors } from '../modules/expedition/exploration.ts';
 import { methodOfArea } from '../modules/expedition/areas.ts';
 import { choiceNow, EXPLORING_CHOICES, WAY_CHOICES, type ExploringChoice } from '../modules/expedition/exploringChoice.ts';
 import { changeMethod } from '../modules/expedition/play.ts';
 import { startModeOf } from '../modules/expedition/startWhere.ts';
 import { BlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { ButtonRow } from '../ui/parts.tsx';
+import { ButtonRow, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
+import { usePartRefusal } from './refusal.tsx';
 import { useSceneMoveMethod } from './sceneMove.tsx';
 import { registry } from './services.ts';
 import './Exploration.css';
@@ -36,6 +41,31 @@ export const NO_WAY_YET = {
   noExpedition: { title: 'No expedition under way', why: 'The way of exploring is set during an expedition.' },
   noPlace: { title: 'No place yet', why: 'The way of exploring is kept with a place. Set one first.' },
 } as const;
+
+/** The switch "Outdoors" of one place: it turns as it is tapped, and goes by the page again once the page has read it. */
+function OutdoorsSwitch({ db, user, place, outdoors }: { db: Db; user: CurrentUser; place: { id: string; campaignId: string }; outdoors: boolean }) {
+  const refusal = usePartRefusal();
+  const saving = useRef(false);
+  // What was tapped, over what the page said then; the page's next word ends it.
+  const [tapped, setTapped] = useState<{ over: boolean; on: boolean } | null>(null);
+  if (tapped && tapped.over !== outdoors) setTapped(null);
+  const mark = async (on: boolean) => {
+    if (saving.current) return refusal.refuse('Still saving…');
+    saving.current = true;
+    setTapped({ over: outdoors, on });
+    const result = await runCommand(registry, db, user, markOutdoors, { place, outdoors: on });
+    saving.current = false;
+    if (result.ok) return;
+    setTapped(null);
+    refusal.failed(result.message);
+  };
+  return (
+    <div className="exploration-sheet__sky" onClickCapture={refusal.heard}>
+      <Switch label="Outdoors" on={tapped?.on ?? outdoors} onChange={(on) => void mark(on)} />
+      {refusal.sheet}
+    </div>
+  );
+}
 
 export function Exploration({ db, user, campaignId }: { db: Db; user: CurrentUser; campaignId: string }) {
   const page = useGmScenePage();
@@ -48,7 +78,7 @@ export function Exploration({ db, user, campaignId }: { db: Db; user: CurrentUse
     const why = NO_WAY_YET[!now ? 'notRead' : !now.way ? 'noExpedition' : 'noPlace'];
     return <BlockedSheet title={why.title} why={why.why} onClose={close} />;
   }
-  const { way, placeId, expeditionId, settlement, groupLabel } = now;
+  const { way, outdoors, placeId, expeditionId, settlement, groupLabel } = now;
   // The method is known by the campaign's rules, and a town's own mode by its pack: without them the row would guess.
   const whole = groupLabel === null && method && !method.rulesUnread && expeditionId && settlement !== null ? { method, expeditionId, settlement } : null;
   if (groupLabel === null && !whole) return <BlockedSheet title={NO_WAY_YET.notRead.title} why={NO_WAY_YET.notRead.why} onClose={close} />;
@@ -73,7 +103,7 @@ export function Exploration({ db, user, campaignId }: { db: Db; user: CurrentUse
     <BookFacesScope.Provider value>
       <SheetScope.Provider value>
         <Dialog label={groupLabel ? `Exploration, ${groupLabel}` : 'Exploration'} onClose={close} firstRow={ways}>
-          {null}
+          {page.now?.weather && outdoors !== null && <OutdoorsSwitch key={placeId} db={db} user={user} place={{ id: placeId, campaignId }} outdoors={outdoors} />}
         </Dialog>
       </SheetScope.Provider>
     </BookFacesScope.Provider>

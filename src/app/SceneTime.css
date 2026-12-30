@@ -318,19 +318,9 @@
   gap: var(--space-3);
 }
 
-/* With the start time's ⓘ (#1133 R4-8): one row at every width, the ⓘ level with the boxes; the boxes give way to it. */
-.start-time__fields--info {
-  flex-wrap: nowrap;
-  align-items: flex-end;
-}
-
-.start-time__fields--info > .field {
-  flex: 0 1 8em;
-  min-width: 0;
-}
-
-.start-time__fields--info .field__input--short {
-  width: 100%;
+/* The heading in the line of its ⓘ (#2456). */
+.with-info .start-time__heading {
+  display: inline;
 }
 
 /* The players' prompt slot (B18): between the time band and the marching order, space reserved so nothing jumps;

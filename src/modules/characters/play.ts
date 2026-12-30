@@ -454,6 +454,8 @@ export interface AttackRoll {
    * one (as-1: never roll-high-and-add). False for damage and for a to-hit that adds to a bonus.
    */
   againstTarget: boolean;
+  /** The damage of a light's fuel is its fire's, once lit, not the flask's ("d8 fire damage, if lit"; Francis, 30 Dec 2026). */
+  burning?: true;
   /** What a condition on the weapon does to the whole damage, in words ("halved, at least 1"; PKT6); null for nothing, and to hit. */
   limits: string | null;
   /**
@@ -505,6 +507,8 @@ export function weaponRolls(
     attack?: AttackPart | null;
     /** Where the die comes from when it isn't the weapon's own (a mode's die: "Ember arrows"). */
     damageSource?: string | null;
+    /** It is what a light burns (`fuelIds`), so its damage is from the fire. */
+    burning?: boolean;
     /** The weapon's magic as the viewer may see it (weaponMagic). */
     magic?: WeaponMagic;
     /** The character's weapon skill for it (as-4, as-7; weaponPenalty): a row "Specialised" in both rolls, a penalty to hit, or both. */
@@ -564,7 +568,7 @@ export function weaponRolls(
     const attack = merged(rulesSets).attack;
     const damageScore = isRecord(attack) ? text(attack.damageScore) : '';
     const damageRow = damageScore ? filled[`abilityModifiers.${damageScore}`] : undefined;
-    const dieRow = ruleDie ? (damageReason ?? 'Every weapon') : (options.damageSource ?? (text(item.name) || 'Weapon'));
+    const dieRow = ruleDie ? (damageReason ?? 'Every weapon') : (options.damageSource ?? (options.burning ? 'Fire' : text(item.name) || 'Weapon'));
     const damage = kinds.length > 0 ? kinds : [null];
     const built = damage.map((kind): AttackRoll => {
       const adds: AttackPart[] = [];
@@ -578,7 +582,7 @@ export function weaponRolls(
       adds.push(...skill.damage, ...magic.parts);
       parts.push(...adds.map((p) => ({ label: p.label, value: signed(p.value) })), ...marked.damageRows);
       const sum = [...adds, ...marked.damage].reduce((n, p) => n + p.value, 0);
-      return { roll: 'damage', dice: die, line: `Roll ${die}${rollAdds(sum)} for damage${suffix(kind)}`, adds: sum, which: kinds.length < 2 ? null : kind, againstTarget: false, limits: marked.limits, lineNote: null, notes: [...marked.notes, ...magic.damageNotes], parts };
+      return { roll: 'damage', dice: die, line: `Roll ${die}${rollAdds(sum)} for ${options.burning ? 'fire damage, if lit' : 'damage'}${suffix(kind)}`, ...(options.burning ? { burning: true as const } : {}), adds: sum, which: kinds.length < 2 ? null : kind, againstTarget: false, limits: marked.limits, lineNote: null, notes: [...marked.notes, ...magic.damageNotes], parts };
     });
     // Both kinds alike: one damage roll, without "in melee" or "as a missile".
     const alike = built.length === 2 && JSON.stringify(built[0]!.parts) === JSON.stringify(built[1]!.parts);

@@ -92,7 +92,7 @@ export const scenarios: Scenario[] = [
       const parts = (scene: unknown) => (scene as { parts: Record<string, unknown> }).parts;
 
       const a = await everything('playerA');
-      expect(a.ways, `the group and its way, nothing more (${ctx.side})`).toEqual([{ group_number: 1, way: 'dungeon' }]);
+      expect(a.ways, `the group, its way and whether that is outdoors, nothing more (${ctx.side})`).toEqual([{ group_number: 1, way: 'dungeon', outdoors: false }]);
       expect(a.visited, `the place and its name for players, nothing more (${ctx.side})`).toEqual([{ group_number: 1, at: 1, place_id: gate.id, place_name: 'A gate of reeds', place_number: null, kind: 'location', above: [] }]);
       expect([parts(a.scene).group_exploration, parts(a.scene).visited_place_names], `the same in the one read of the Scene (${ctx.side})`).toEqual([a.ways, a.visited]);
       expect([a.choices, a.switches], `no row of the GM's (${ctx.side})`).toEqual([[], []]);
@@ -101,7 +101,7 @@ export const scenarios: Scenario[] = [
       // The other group stands at a place shown to nobody: its name, as it was there (SB14), and the choice made for the
       // Area around it, whose own mark there is none.
       const b = await everything('playerB');
-      expect([b.ways, b.visited], `Player B's own group's (${ctx.side})`).toEqual([[{ group_number: other, way: 'wilderness' }], [{ group_number: other, at: 1, place_id: cellar.id, place_name: 'The Bell Cellar', place_number: null, kind: 'location', above: [] }]]);
+      expect([b.ways, b.visited], `Player B's own group's (${ctx.side})`).toEqual([[{ group_number: other, way: 'wilderness', outdoors: true }], [{ group_number: other, at: 1, place_id: cellar.id, place_name: 'The Bell Cellar', place_number: null, kind: 'location', above: [] }]]);
       expect(leaksIn(b.all, ['gate of reeds', 'Drowned Shrine', 'Grey Fen', 'over_mark', gate.id, shrine.id]), `Player B holds nothing else (${ctx.side})`).toEqual([]);
       for (const { log } of [a, b]) expect(log.events.filter((e) => ['exploration.choose', 'region.switch'].includes(e.type)), `no log line (${ctx.side})`).toEqual([]);
 

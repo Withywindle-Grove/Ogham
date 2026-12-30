@@ -10,6 +10,8 @@
 //   * the heading names no place (la-14); a place never shown is never named, and the session line names no region;
 //   * the check a player is sent is the last shown place's own (when it's rolled and its chance, never its table or
 //     note), and none of it when the GM switches it off;
+//   * a place that its pack marks outdoors has the weather though it is played as a Dungeon; one marked indoors has none
+//     (#2438);
 //   * nothing on a player's top is the accent: one accent at most on the surface they act on (sa-1);
 //   * hidden means hidden on what the client receives: the reads the top uses never send the weather table, a place
 //     not shown or the place's check table and note (the database's own test: supabase/tests/dec-9-s15-players-top-
@@ -323,14 +325,15 @@ describe("the players' top (S15, T9a)", () => {
     }
     expect(time().queryByRole('group', { name: 'Quick actions' })).toBeNull();
     // The weather as the GM sees it.
-    expect((await factNamed('Weather')).getAttribute('aria-label')).toBe('Weather: To roll.');
+    expect((await factNamed('Weather')).getAttribute('aria-label')).toBe('Weather: Roll for weather.');
     // The Weather fact opens the player's half of the Weather sheet (S10a, T6): a number box, the table never drawn.
     const user = userEvent.setup();
     await user.click(await factNamed('Weather'));
     const sheet = within(await screen.findByRole('dialog', { name: /Weather$/ }));
     expect(sheet.queryByRole('table')).toBeNull();
+    await user.clear(sheet.getByRole('textbox'));
     await user.type(sheet.getByRole('textbox'), '3');
-    await user.click(sheet.getByRole('button', { name: 'Enter' }));
+    await user.click(sheet.getByRole('button', { name: 'Enter roll' }));
     await waitFor(async () => expect((await factNamed('Weather')).getAttribute('aria-label')).toMatch(/^Weather: Drizzle\./));
     // The weather table never reached this screen: not its name, not its rows.
     expect(document.body.textContent).not.toContain('Spring sky');
@@ -564,7 +567,7 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
   // Purpose (#2357, F58): with a light lit, outside by day the top row has the weather and the Light; in a dungeon it
   // has the Light and no weather. In a campaign with no weather rules it has the Light alone in both.
   it.each([
-    ['wade', 'with weather rules', ['To roll', 'Light']],
+    ['wade', 'with weather rules', ['Roll for weather', 'Light']],
     ['creep', 'with weather rules', ['Light']],
     ['wade', 'with no weather rules', ['Light']],
     ['creep', 'with no weather rules', ['Light']],
@@ -579,6 +582,26 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     await waitFor(() => expect(document.querySelector('.marching .party-circle svg')).not.toBeNull());
     const top = document.querySelector('.players-page__area[data-area="top"]')!;
     await waitFor(() => expect([...top.querySelectorAll('.raised-tile__word')].map((w) => w.textContent)).toEqual(['No caller', ...words]));
+  });
+
+  // Purpose (#2438; tsr-12): the pack's mark decides, not how the place is played: a place played as a Dungeon and marked
+  // outdoors has the weather and no "No light"; unmarked it has "No light" and no weather. A place marked indoors has no
+  // weather, and is not called dark. Nothing on the page says why.
+  it.each([
+    [{ exploration: 'dungeon', outdoors: true }, ['Weather: Roll for weather']],
+    [{ exploration: 'dungeon' }, ['Light: No light']],
+    [{ exploration: 'wilderness' }, ['Weather: Roll for weather']],
+    [{ exploration: 'wilderness', outdoors: false }, []],
+  ])('with nothing lit, at a place marked %j the facts are %j', async (marks, labels) => {
+    const { sam, moveTo } = await table({ mode: 'creep' });
+    const jetty = { ...JETTY, ...marks };
+    world.tables.library_entries.find((e) => e.pack_entry_id === JETTY.id)!.data = jetty;
+    await moveTo(jetty, true);
+    await openScene(sam);
+    await screen.findByRole('heading', { name: /turn 1$/ });
+    const said = () => screen.queryAllByRole('button', { name: /^(Weather|Light): / }).map((b) => b.getAttribute('aria-label')!.split('.')[0]);
+    await waitFor(() => expect(said()).toEqual(labels));
+    expect(document.body.textContent).not.toMatch(/outdoors|indoors/i);
   });
 
   // Purpose (SB17): a player with no light in the pack is told so, and no row is offered.

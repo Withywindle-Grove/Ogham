@@ -6,6 +6,7 @@ import { SuggestionTile } from '../app/PlayersSuggestionTile.tsx';
 import { RestLengthSheet } from '../app/RestLengthSheet.tsx';
 import { SuggestSheet, type AskedHere } from '../app/SuggestSheets.tsx';
 import '../app/Portrait.css'; // who asks, as the app draws the circle
+import { wakingHour } from '../modules/expedition/nightRules.ts';
 import type { SceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import { suggestionQuote, waitRows, type SuggestKind, type SuggestWayRow } from '../modules/expedition/suggestionRows.ts';
 import type { WayOn } from '../modules/library/waysOn.ts';
@@ -22,10 +23,11 @@ const way = (routeId: string, place: string, words: string): SuggestWayRow => ({
 const WAYS = [way('market', 'The fish market', '1 turn'), way('gate', 'Unexplored', '1 turn'), way('road', 'The fen road', '6 turns, in the Salt Fen')];
 const RESTS: RestSheetChoice[] = [
   { length: 'due', name: 'One turn', words: '10 minutes', rule: { text: 'A party that walks for five turns stops for one, or each of them is weary until they rest a full turn.', home: null, links: null, source: 'p. 12' } },
-  { length: 'morning', name: 'Until morning', words: '9 hours', rule: { name: 'A night’s rest', text: 'Whoever sleeps the night through wakes with 1 HP more and new spells. Whoever is woken is weary.', home: null, links: null, source: 'p. 14' } },
+  { length: 'morning', name: 'Sleep', words: '9 hours', rule: { name: 'A night’s rest', text: 'Whoever sleeps the night through wakes with 1 HP more and new spells. Whoever is woken is weary.', home: null, links: null, source: 'p. 14' } },
 ];
+const DAY_UNITS = { turn: 600, hour: 3600, day: 86400 };
 // Four in the afternoon: dusk is 12 turns away, dawn 84.
-const WAITS = waitRows({ turn: 600, hour: 3600, day: 86400 }, 16 * 3600, { sunrise: 360, sunset: 1080 });
+const WAITS = waitRows(DAY_UNITS, 16 * 3600, { sunrise: 360, sunset: 1080 });
 const ASKED: AskedHere = { by: 'Briar', circle, rest: null, wait: null, way: WAYS[0]!.way };
 const SAID: SceneSuggestion = { id: 'gallery-way', campaignId: 'gallery', group: 1, actorId: 'briar', mine: false, to: 'caller', passed: false, saidAt: '', rest: null, wait: null, way: WAYS[0]!.way, path: null };
 
@@ -51,11 +53,14 @@ export function PlayersSuggestSpecimens({ Specimen }: { Specimen: (props: { name
       <Specimen name="Rest (97-P45): how long, the setting’s rule, and the button says who gets it">
         <Sheet kind="rest" to="the GM" />
       </Specimen>
-      <Specimen name="Rest (97-P46): until morning, asked by a player">
+      <Specimen name="Rest (97-P46): a sleep, asked by a player">
         <Sheet kind="rest" to="the GM" asked={{ ...ASKED, rest: 'morning', way: null }} />
       </Specimen>
       <Specimen name="Rest with no rule in the setting: the night alone">
-        <Sheet kind="rest" rests={[{ length: 'morning', name: 'Until morning', words: '8 hours', rule: null }]} />
+        <Sheet kind="rest" rests={[{ length: 'morning', name: 'Sleep', words: '8 hours', rule: null }]} />
+      </Specimen>
+      <Specimen name="Rest, the GM’s: when a sleep ends (#2424)">
+        <RestLengthSheet choices={RESTS} start="morning" button="Rest" waking={(more) => wakingHour({ now: 12 * 3600, units: DAY_UNITS, studyMinutes: 60, more })} onGo={nothing} onClose={nothing} preview />
       </Specimen>
       <Specimen name="Rest, the GM’s (97-G98): when the next one falls due">
         <RestLengthSheet choices={RESTS} button="Rest" countdown="Next. In 3 turns." onGo={nothing} onClose={nothing} preview />

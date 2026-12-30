@@ -96,6 +96,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `expedition.safePlace` | verbose | GM: the GM can say whether the party ended somewhere safe | Player A: a player can't say whether the party ended somewhere safe |
 | `expedition.start` | simple | GM: the GM can start an expedition<br>GM: the GM can start an expedition at a place<br>GM: the GM can start an expedition at a place picked by id | Player A: a player can't start an expedition |
 | `exploration.choose` | simple | GM: the GM can choose how a place is explored | Player A: a player can't choose how a place is explored<br>Outsider: an outsider can't choose how a place is explored |
+| `exploration.outdoors` | simple | GM: the GM can mark a place outdoors | Player A: a player can't mark a place outdoors<br>Outsider: an outsider can't mark a place outdoors |
 | `field.create` | simple | GM: the GM can add a character field | Player A: a player can't add a character field |
 | `field.delete` | simple | GM: the GM can delete a field nobody has filled in | Player A: a player can't delete a field |
 | `field.reorder` | verbose | GM: the GM can reorder the fields | Player A: a player can't reorder the fields |
@@ -204,6 +205,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.moveOn` | simple | GM: the GM can move the party on to a place and the clock on with it | Player A: a player can't move the party on<br>Outsider: an outsider can't move the party on |
 | `place.removePiece` | verbose | GM: the GM can remove a piece | Player B: a player can't remove a piece |
 | `place.set` | simple | GM: the GM can move a group to another place (Where now?)<br>GM: the GM can move a group to a place picked by id (Where now?) | Player A: a player can't move the party to another place<br>Player B: a player can't move the party to a place picked by id |
+| `place.setGridFeet` | simple | GM: the GM can change the feet in one square of a level's map | Player A: a player can't change the feet in one square of a level's map<br>Outsider: an outsider can't change the feet in one square of a level's map |
 | `place.setMap` | verbose | GM: the GM can take a place's map off | Player A: a player can't change a place's map |
 | `place.setPicture` | verbose | GM: the GM can take a place's picture off | Player A: a player can't change a place's picture |
 | `place.setSafety` | verbose | GM: the GM can mark a place safe | Player A: a player can't mark a place hostile |

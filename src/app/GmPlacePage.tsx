@@ -51,6 +51,7 @@ import { useRegionEyes } from './regionEyes.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
+import { peopleNamed } from './bookItemTap.tsx';
 import { CallsLine, type CallsAt } from './CallsToAdventure.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
 import { useMapRoom } from './placeMapRoom.ts';
@@ -82,7 +83,7 @@ import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
 import { EncounterSheet } from './EncounterSheet.tsx';
 import { EncounterStage } from './EncounterStage.tsx';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
-import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { skyOf, wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { TileGrid } from '../ui/TileGrid.tsx';
@@ -164,6 +165,8 @@ export interface GmPlacePageProps {
   mode?: Mode | null;
   /** The group's way of exploring as the database says it, the GM's own choice in it (scn-12; #1680): null where it doesn't say, absent while not read. */
   way?: WayOfExploring | null;
+  /** The way that the group's weather goes by, as the database says it (#2438); null where it doesn't say. */
+  sky?: WayOfExploring | null;
   /** The campaign's lengths of time, for the times on Travel's rows; null until its settings are read. */
   units: TimeUnits | null;
   /** The Caller tile: the party's characters and who is the caller. */
@@ -196,15 +199,18 @@ export const LINES_UNREAD = 'Couldn’t load the places’ lines.';
 export const TABLES_UNREAD = 'Couldn’t load the tables.';
 export const WATCH_UNREAD = 'Couldn’t load the watch’s stat block.';
 
+/** No pieces: one list, so that what is worked out from it is kept. */
+const NO_PIECES: Piece[] = [];
+
 /** The same place of the same pack. */
 const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, b: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined): boolean => !!a && !!b && a.packId === b.packId && a.entryId === b.entryId;
 
 /** The pieces in the book's order (p2p-10): the description once, first (a long one the pack split keeps its parts in order), then the rest as they stand. */
 const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) => p.kind === 'description'), ...pieces.filter((p) => p.kind !== 'description')];
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, way, units, callerNow, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, way, sky = null, units, callerNow, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
-  const pieces = row?.pieces ?? [];
+  const pieces = row?.pieces ?? NO_PIECES;
   const picture = row?.picture ?? null;
   // The move is shown and its answer is not in (#2302): the place's words show, and nothing of the visit may be read by
   // its row or changed until then.
@@ -318,6 +324,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // turn's parts stand on the page.
   const exploring = mode === null ? (way ?? null) : wayOfExploring({ chain: reads.partyChain, known: way, method: mode });
   const inTheDark = exploring === 'dungeon';
+  // Outdoors, a place played as a Dungeon has the day's weather too; indoors no place has it (tsr-12, #2438).
+  const noSky = exploring !== null && skyOf({ chain: reads.partyChain, known: sky, way: exploring }) === 'dungeon';
   const atSettlement = isSettlement(place) || (place?.pack ? (reads.partyChainRead ? chainInSettlement(reads.partyChainRead) : null) : false);
   // A change from Hidden here: the Scene reads again.
   const changed = onChanged;
@@ -352,7 +360,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     user,
     campaign,
     row: visited,
-    pieces,
+    named: peopleNamed(readEntry?.data ?? null, pieces),
     hands: sheetHeld(standing, blocked.explain),
     placePack: place?.pack?.packId ?? null,
     turns,
@@ -562,6 +570,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       onTap={taps.tapBox}
       onCreature={(id, button, box) => taps.openEntry('statBlock', id, button, box)}
       onTable={(id, button) => taps.openRows(id, 'card', button)}
+      giving={taps.giving}
       links={taps.links}
       traps={{ group, placeId: reading ? null : (visited?.place?.id ?? null), party: callerNow.people, held: trapRefused, onDone: onChanged }}
     />
@@ -689,7 +698,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         const why = reading ? NOT_HERE : NO_PLACE_FOR_NOTES;
         blocked.explain(why.title, why.why, tile);
       }}
-      dungeon={inTheDark}
+      dungeon={noSky}
       weather={strip?.weather ?? null}
       onWeather={() => sceneMover()?.weather()}
       checkDue={checkDue}
@@ -706,6 +715,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       accent={moveOnAccent}
       step={between ? null : (strip?.step ?? null)}
       onStep={(tile) => nextTurn({ currentTarget: tile })}
+      held={night ? NIGHT_WORDS.open : undefined}
       noPlace={!place}
       onMoveOn={travelOn}
     />
@@ -769,7 +779,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={travelOn} onRest={(length) => sceneMover()?.rest(group, length)} />}
       {/* The caller's ask (sl-1, #911; 81-3 C): an item of Notices, Move making the GM's move as built. */}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} onNoTime={moveNoTime} />
-      <ExploringOffer now={coming || (!between && way === undefined) ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), groupLabel, expeditionId, settlement: atSettlement }} />
+      <ExploringOffer now={coming || (!between && way === undefined) ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), outdoors: between ? null : !noSky, groupLabel, expeditionId, settlement: atSettlement }} />
       {hoards.sheets}
       {person.sheets}
       {taps.sheets}
@@ -815,6 +825,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           party={callerNow.people}
           keyOf={keyOf}
           {...(strip?.step ? { nextLabel: strip.step } : {})}
+          nextHeld={night ? NIGHT_WORDS.open : undefined}
           onNextTurn={(button) => nextTurn({ currentTarget: button })}
           onClose={() => setBigOpen(false)}
           onChanged={changed}

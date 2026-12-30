@@ -43,9 +43,9 @@ export function TravelRowLine({ icon, name, words, asked = null, tone, action, o
       {action}
     </>
   );
-  if (!onTap) return <div className="travel-row">{inside}</div>;
+  if (!onTap) return <div className="tile-surface travel-row">{inside}</div>;
   return (
-    <button type="button" className={asked ? 'travel-row travel-row--glowing' : 'travel-row'} onClick={onTap}>
+    <button type="button" className={asked ? 'tile-surface travel-row travel-row--glowing' : 'tile-surface travel-row'} onClick={onTap}>
       {inside}
     </button>
   );

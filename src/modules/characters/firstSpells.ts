@@ -11,6 +11,7 @@ import { workOut } from '../library/formula.ts';
 import { entriesInPlay } from '../library/optionGate.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
+import { nightLengthWords } from '../expedition/nightLength.ts';
 import { withSwaps, type ClassListOf, type Patron } from './patrons.ts';
 import { optionIsOn } from './weaponSkills.ts';
 import { levelNameOf, levelWord, type LevelName } from './levelNames.ts';
@@ -216,6 +217,8 @@ const plural = (n: string, unit: string) => (n === '1' ? unit : unit.endsWith('s
 export function durationWords(value: unknown, level: number): string {
   if (typeof value === 'string' || typeof value === 'number') return text(value);
   if (!isRecord(value)) return '';
+  const night = nightLengthWords(value);
+  if (night) return night;
   const unit = text(value.unit);
   if (value.value !== undefined) {
     const amount = text(value.value);

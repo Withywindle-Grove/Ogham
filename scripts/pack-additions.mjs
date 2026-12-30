@@ -517,11 +517,15 @@ function itemNotes(file) {
   return notes;
 }
 
-/** `conditions[].appliesTo` (G-52): a damaged-item state. */
+/** `conditions[].appliesTo` (G-52): a damaged-item state; `untilGoodRest` (#2425): true or false. */
 function conditionNotes(file) {
-  return entriesOf(file, 'conditions')
+  const ends = entriesOf(file, 'conditions')
+    .filter((c) => c.untilGoodRest !== undefined && typeof c.untilGoodRest !== 'boolean')
+    .map((c) => `conditions: "${label(c)}": untilGoodRest is true or false; it is read as false (no good night ends it).`);
+  const applies = entriesOf(file, 'conditions')
     .filter((c) => c.appliesTo !== undefined && !CONDITION_APPLIES_TO.includes(c.appliesTo))
     .map((c) => `conditions: "${label(c)}": appliesTo "${c.appliesTo}" isn't one of ${list(CONDITION_APPLIES_TO)}.`);
+  return [...applies, ...ends];
 }
 
 /** `statBlocks[].variants` and `parts` (G-60, G-59); the old "Sizes" and "Head hp" fields. */

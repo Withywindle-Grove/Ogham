@@ -95,6 +95,25 @@ describe('a kindred’s skill targets and spell ward (ct3-12a)', () => {
     expect(ruleFills([rollUnder], { klass: null, race: null }, {})['skills.hark']).toBe(1);
   });
 
+  // Purpose: with a class that rolls the target or higher and a skill with no roll mode of its own, the lower number
+  // counts, as the Skills list shows it (#2567); the skill's own roll mode wins over the class's.
+  it('reads the class’s roll mode where the skill gives none, and the skill’s own before it', () => {
+    const klass = { id: 'reed-witch', skills: { die: 'd6', rollMode: 'equal-or-over' } };
+    const plain = { skills: [{ id: 'hark', default: 6 }] };
+    expect(ruleFills([plain], { klass, race: mothKin }, { 'skills.hark': 3 })['skills.hark']).toBe(3);
+    expect(ruleFills([plain], { klass, race: mothKin }, {})['skills.hark']).toBe(5);
+    const own = { skills: [{ id: 'hark', default: 6, rollMode: 'x-in-6' }] };
+    expect(ruleFills([own], { klass, race: mothKin }, { 'skills.hark': 3 })['skills.hark']).toBe(6);
+  });
+
+  // Purpose: a class's own skill that stands in is compared and written on that same scale: 4 faces in 6 is "3+", which
+  // beats everyone's "5+" (#2567).
+  it('compares a class skill that stands in on the class’s roll mode too', () => {
+    const klass = { id: 'reed-witch', skills: { die: 'd6', rollMode: 'equal-or-over' } };
+    const plain = { skills: [{ id: 'hark', default: 5, fill: { best: ['base', { classSkill: 'creep' }] } }] };
+    expect(ruleFills([plain], { klass, race: null }, { 'skills.creep': '4-in-6' })['skills.hark']).toBe(3);
+  });
+
   it('the spell ward is the LORE modifier plus the kindred’s field; without the field, the modifier alone', () => {
     expect(ruleFills([rules], { klass: null, race: mothKin }, loreRow)['saveModifiers.spell-ward']).toBe(3);
     expect(ruleFills([rules], { klass: null, race: { id: 'bog-folk' } }, loreRow)['saveModifiers.spell-ward']).toBe(1);

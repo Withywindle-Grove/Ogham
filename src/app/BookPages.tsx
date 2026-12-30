@@ -3,7 +3,7 @@
 // draws the names and their stars round them (playerPage/PinnableBook.tsx).
 import { useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
-import { skillOdds, targetFigure } from '../modules/characters/skillOdds.ts';
+import { rollWhen, skillOdds, targetFigure } from '../modules/characters/skillOdds.ts';
 import { ABILITY_ROLL_LINE, AbilityRollWords } from '../ui/AbilityRoll.tsx';
 import { BookBody, WholeOdds, type EntrySection } from '../ui/creation.tsx';
 import { skillLines, type SkillRoll } from '../modules/characters/explain.ts';
@@ -34,12 +34,13 @@ export interface BookPage {
   page: () => ReactNode;
 }
 
-/** The check as its roll, "6+ on [die] 1d6" (#2532); a percent as "35% or lower", but "65+ on 1d100" is whole. */
-function Chance({ chance, shown }: { chance: SkillChance | null; shown: string }) {
+/** The check as its roll, "6+ on [die] 1d6" (#2532); a percent as "35% or lower", but "65+ on 1d100" is whole. `when`: the one situation it holds in (#2555). */
+function Chance({ chance, shown, when = '' }: { chance: SkillChance | null; shown: string; when?: string }) {
   return (
     <p className="book-page__chance">
       <CheckFigure shown={shown} chance={chance} size={24} />
       {chance?.sides === 100 && !targetFigure(shown, 100) && ' or lower'}
+      {when && ` ${when}`}
     </p>
   );
 }
@@ -114,7 +115,7 @@ export function EntryPage({ entry, headings, later, db, campaignId, tableOf, onC
           <span className="book-label">Gained</span> At level {later}
         </p>
       )}
-      {roll && <Chance chance={abilityRollChance(roll)} shown={skillOdds(roll.target, roll.die, roll.rollMode).shown} />}
+      {roll && <Chance chance={abilityRollChance(roll)} shown={skillOdds(roll.target, roll.die, roll.rollMode).shown} when={rollWhen(roll)} />}
       <BookBody
         lead={says ? entry.lead : `Your setting says nothing more about ${entry.name}.`}
         description={entry.description}

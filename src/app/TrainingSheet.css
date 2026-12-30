@@ -20,9 +20,6 @@
 
 /* "Who trains <name>" with its ⓘ beside it (page 75's redraw, 75-D1; #1330). */
 .training__label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
   margin: 0;
 }
 

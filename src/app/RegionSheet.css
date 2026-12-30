@@ -1,5 +1,5 @@
-/* The GM's Region sheet (#1742; page 97, frame 97-G68, approved 2026-12-22): a level's name in ink, each piece's heading
-   in the accent, the book's words at the reading size, a hair rule between two levels. */
+/* The GM's Region sheet (#1742; page 97, frame 97-G68, approved 2026-12-22; the standard look, #2452): the shared section
+   headings, the book's words at the reading size, a hair rule between two pieces and between two levels. */
 .region-sheet {
   --rule-text-size: var(--text-20);
   display: flex;
@@ -12,17 +12,27 @@
   font-size: var(--text-20);
 }
 
-/* Encounters and Resting (97-G24): two boxes of one width, one under the other
-   where a name would break; the glow after a tap follows the box's corners. */
+/* Encounters and Resting (97-G24) side by side, a line under the two; one under the other where a name would break, a
+   line between. */
 .region-sheet__switches {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-  gap: var(--space-3);
+  column-gap: var(--space-6);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 .region-sheet__switch {
   display: grid;
   border-radius: var(--radius-card);
+}
+
+@media (max-width: 599px) {
+  .region-sheet__switch + .region-sheet__switch {
+    margin-block-start: var(--space-1);
+    padding-block-start: var(--space-1);
+    border-block-start: var(--line-hair) solid var(--rule);
+    border-radius: 0;
+  }
 }
 
 .region-sheet__level {
@@ -31,18 +41,24 @@
   gap: var(--space-4);
 }
 
-.region-sheet__level + .region-sheet__level {
-  padding-block-start: var(--space-4);
+/* The level's gap stands round its name. */
+.region-sheet__level > .section-heading {
+  margin: 0;
+}
+
+/* A line between two pieces, 24 px over the second one's heading; 24 px too after a level's short facts. */
+.region-sheet__level > .headed-piece + .headed-piece {
+  padding-block-start: var(--space-5);
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
-.region-sheet__name {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-20);
-  line-height: var(--line-heading);
-  overflow-wrap: anywhere;
+.region-sheet__level > :not(.section-heading, .headed-piece) + .headed-piece {
+  margin-block-start: calc(var(--space-5) - var(--space-4));
+}
+
+.region-sheet__level + .region-sheet__level {
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 /* The eye's 44 px reach into the gaps round its heading, so the rows stand as close as without it. */

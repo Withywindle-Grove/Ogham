@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import type { CurrentUser } from '../core/commands.ts';
+import * as encounterPlay from '../modules/expedition/encounterPlay.ts';
 import type { MetCard } from '../modules/expedition/encounterPlay.ts';
 import { loadShownMagicRows } from '../modules/expedition/magicItemRows.ts';
 import type { TreasureStack } from '../modules/expedition/treasureHere.ts';
@@ -24,7 +25,7 @@ import { ResolveEncounter, type ResolveEncounterProps } from './ResolveEncounter
 import { NOT_REOPENED, REOPEN_UNREAD } from './useEncounterTreasure.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { openTab } from '../testing/playerTabs.ts';
-import { nextStep } from '../testing/nextStep.ts';
+import { encounterTile, nextStep } from '../testing/nextStep.ts';
 import { openDue, openWaiting } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
@@ -73,7 +74,7 @@ describe('the XP tab (97-G20)', () => {
     expect((dialog().getByRole('textbox', { name: 'Defeated Bog lurker' }) as HTMLInputElement).value).toBe('2');
     expect((dialog().getByRole('textbox', { name: 'Additional XP' }) as HTMLInputElement).value).toBe('0');
     expect(dialog().getByText('35 each')).toBeTruthy();
-    expect(dialog().getByText(NOTE).className).toContain('foes-xp__rule');
+    expect(dialog().getByText(NOTE).closest('.foes-xp__rule')?.querySelector('.info-button')).toBeTruthy();
     expect(dialog().getByRole('button', { name: 'Beaten or got past? Their XP goes to party XP, given out back in safety.' }).className).toBe('info-button');
     expect(dialog().getByRole('button', { name: 'From your setting: Fen Almanac, p. 31' }).className).toBe('info-button');
     const add = dialog().getByRole('button', { name: 'Add 70 XP' });
@@ -406,6 +407,32 @@ describe("Resolve encounter on the GM's Scene", () => {
     await user.click(await undoOf('Added 70 XP to party XP.')());
     await waitFor(() => expect(world.tables.party_xp_lines[0]).toMatchObject({ undone: true }));
     expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' });
+  });
+
+  // Purpose (#2368): while an encounter runs, its reaction already answered, its card is still `waiting` and its table's
+  // row reads as any other; Resolve encounter alone makes the card `started`, and only then is the row marked resolved.
+  it('marks the table’s row resolved once the encounter ends, not while it runs', async () => {
+    const { user, resolve } = await answered();
+    const theRow = async () => {
+      await user.click(await encounterTile());
+      return within(await screen.findByRole('dialog', { name: 'Encounter' })).findByRole('radio', { name: /Bog lurkers/ });
+    };
+    const close = async () => user.click(within(screen.getByRole('dialog', { name: 'Encounter' })).getByRole('button', { name: 'Close' }));
+    const loads = vi.spyOn(encounterPlay, 'loadResolvedRows');
+    await user.click(within(screen.getByRole('dialog', { name: 'Urgent' })).getByRole('button', { name: 'Close' }));
+    const running = await theRow();
+    expect(await loads.mock.results.at(-1)!.value).toEqual([]);
+    expect(running.getAttribute('aria-label') ?? running.textContent).not.toMatch(/resolved/);
+    expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
+    await close();
+
+    await openWaiting(user, /^Bog lurkers/);
+    await resolve();
+    await user.click(dialog().getByRole('button', { name: 'Add 70 XP' }));
+    await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' }));
+    await theRow();
+    expect(await screen.findByRole('radio', { name: /Bog lurkers.*, resolved$/ })).toBeTruthy();
+    loads.mockRestore();
   });
 
   // Purpose (spec SB7: the end adds no turn): ending the encounter writes only its state, its XP line and the log, so the
