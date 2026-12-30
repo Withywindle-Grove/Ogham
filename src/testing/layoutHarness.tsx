@@ -5469,6 +5469,11 @@ if (playersMap) {
       <PowerSheetScene scene={new URLSearchParams(window.location.search).get('powerSheet')!} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).get('inn')) {
+  // The two pop-ups of an inn (#2269; innPopUp.spec.ts): no page of the app opens them until #2256, so each is drawn alone.
+  const { innScene } = await import('./innScenes.tsx');
+  const drawn = await innScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(<StrictMode>{drawn}</StrictMode>);
 } else
 
 // A fixed stand-in for the version at the ⋯ menu's foot (F55), so nothing here changes with each build.
