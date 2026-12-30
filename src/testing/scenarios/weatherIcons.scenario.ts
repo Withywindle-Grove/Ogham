@@ -17,6 +17,8 @@ const mirrors = {
   test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/scene-2459-weather-icon.test.ts',
 };
 const KNOWN = readWeather({ tables: {}, tags: WEATHER_ICON_TAGS })!.tags;
+/** The clock's first step of weather. */
+const UNTIL_DAWN = { from: 0, endsAt: 6 * 3600 };
 
 function skyPack(rows: Row[]) {
   const read = readPackJson(
@@ -48,7 +50,7 @@ async function underTheSky(ctx: ScenarioContext, rows: Row[]) {
   const trip = await ctx.as('gm', startExpedition, { campaignId: campaign.id, mode: 'reed-walk' });
   /** The weather as Player A's device reads it, and the icon it shows. */
   const seen = async () => {
-    const weather = await ctx.read('playerA', (db) => loadWeather(db, trip.id, 0));
+    const weather = await ctx.read('playerA', (db) => loadWeather(db, campaign.id, UNTIL_DAWN));
     if (!weather) throw new Error(`no weather is read (${ctx.side})`);
     return { weather, shows: weatherIconOf(weather, KNOWN) };
   };
@@ -89,7 +91,7 @@ export const scenarios: Scenario[] = [
       const other = await underTheSky(ctx, [{ roll: 1, result: 'Open sky', icon: 'clear' }]);
       const entry = await other.enter('1');
       await other.undo('playerA', 'weather.enter', entry.id);
-      expect(await ctx.read('gm', (db) => loadWeather(db, other.trip.id, 0)), `the entry undone (${ctx.side})`).toBeNull();
+      expect(await ctx.read('gm', (db) => loadWeather(db, other.campaign.id, UNTIL_DAWN)), `the entry undone (${ctx.side})`).toBeNull();
     },
   },
   {

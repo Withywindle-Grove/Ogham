@@ -10,11 +10,12 @@
 // data for the screens to show; nothing is written. Pure.
 import type { Choices } from '../library/options.ts';
 import { checkPrompt, isEncounterCheck, type CheckPrompt, type ExtraModifier } from './checks.ts';
-import { lastDawn, toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
+import { toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
+import { dayFromDawn, plainHours, type DawnAndDusk } from './dawns.ts';
 import { endingOnJump, type Effect } from './effects.ts';
 import { hourTrack, type Pip, type TrackEvent } from './hourTrack.ts';
 import { burnOnJump, firstToRunOut, type Lit } from './light.ts';
-import { campOf, optionOn, readExploration, terrainOf, type Check, type ExplorationRules, type Icon, type Mode, type Step, type Weather } from './modes.ts';
+import { campOf, modeById, optionOn, pointToPoint, readExploration, terrainOf, type Check, type ExplorationRules, type Icon, type Mode, type Step, type Weather } from './modes.ts';
 import { dueOnJump, mergeDue, nextAfter, occurrences, type Due, type Schedule } from './schedule.ts';
 import { tickTimer, type StatusTimer } from './statusTimer.ts';
 import { runsNow, type TownSwitches } from './townSwitches.ts';
@@ -73,6 +74,8 @@ export interface Expedition {
   /** How the group explores its place (`wayOfExploring`); absent where only the method is known (`wayOfMethod`). */
   way?: WayOfExploring;
   units: TimeUnits;
+  /** When dawn and dusk are in the campaign (`dawnAndDusk`); absent: 06:00 and 18:00. */
+  hours?: DawnAndDusk;
   /** Where the campaign clock was when the expedition began (checks and rest count from here). */
   startedAt: number;
   /** Where the rest countdown starts (M5b g6, B5: the last rest applied); the expedition's start when absent. */
@@ -231,7 +234,7 @@ export function needsSeason(expedition: Pick<Expedition, 'mode' | 'rules' | 'sit
 }
 
 /** The weather table for today: a special season's own (or the season it borrows), then the step's, then the season's. */
-function weatherTable(expedition: Expedition, step: Step | null, weather: Weather | null): string | null {
+function weatherTable(expedition: Pick<Expedition, 'rules' | 'situation'>, step: Step | null, weather: Weather | null): string | null {
   const sit = expedition.situation ?? {};
   const season = sit.season ?? null;
   for (const id of sit.specialSeasons ?? []) {
@@ -248,7 +251,7 @@ function weatherTable(expedition: Expedition, step: Step | null, weather: Weathe
  * The weather prompt. Without a season (Not now on "Which season?", ruled 2026-10-30) and no table for any season,
  * the GM picks one of the setting's weather tables (the step's by season, then the rules set's), each once.
  */
-function weatherPrompt(expedition: Expedition, step: Step | null, weather: Weather | null, count: number): Extract<Prompt, { kind: 'weather' }> {
+function weatherPrompt(expedition: Pick<Expedition, 'rules' | 'situation'>, step: Step | null, weather: Weather | null, count: number): Extract<Prompt, { kind: 'weather' }> {
   const season = expedition.situation?.season ?? null;
   const tableId = weatherTable(expedition, step, weather);
   const tableChoices = tableId || season ? [] : [...new Set([...Object.values(step?.tableBySeason ?? {}), ...Object.values(weather?.tables ?? {})])];
@@ -259,10 +262,13 @@ function weatherPrompt(expedition: Expedition, step: Step | null, weather: Weath
 const rolledDaily = (every: number | null, units: TimeUnits) => every === units.day;
 
 /**
- * Where the weather's steps are counted from: rolled once a day, the dawn of the day that holds the expedition's start,
- * so a new weather comes at each dawn (tsr-53); on any other beat, the expedition's start.
+ * How many weathers fall due in (from, to]. Rolled once a day, one at each dawn, on the road as in a town (tsr-53,
+ * twn-73); on any other beat they count from the expedition's start.
  */
-const weatherFrom = ({ startedAt, units }: Pick<Expedition, 'startedAt' | 'units'>, every: number | null) => (rolledDaily(every, units) ? lastDawn(startedAt, units) : startedAt);
+function weathersDue({ startedAt, units, hours = plainHours(units) }: Pick<Expedition, 'startedAt' | 'units' | 'hours'>, every: number | null, from: number, to: number): number {
+  if (!rolledDaily(every, units)) return dueCount(startedAt, every, from, to);
+  return dayFromDawn(to, hours, units).dawns - dayFromDawn(Math.max(from, startedAt), hours, units).dawns;
+}
 
 /**
  * Today's weather step (ruled 2026-10-30, A8–A12): which `rollEvery` step of the expedition the clock is in (0 the
@@ -275,6 +281,11 @@ const weatherFrom = ({ startedAt, units }: Pick<Expedition, 'startedAt' | 'units
 export interface WeatherNow {
   period: number;
   startsAt: number;
+  /**
+   * Where the step begins, also before the expedition's start: the weather that is in for it is the newest that starts from
+   * here, up to `endsAt`, whether an expedition or a town made it (`weatherOfStep`).
+   */
+  from: number;
   /** When the next weather is due. */
   endsAt: number;
   tableId: string | null;
@@ -287,27 +298,52 @@ export interface WeatherNow {
   tags: Weather['tags'];
 }
 
-export function weatherNow(expedition: Expedition): WeatherNow | null {
-  if (weatherOff(expedition)) return null;
-  const weather = weatherFor(expedition);
-  const step = expedition.mode.procedure.find(isWeatherStep) ?? null;
+export const weatherNow = (expedition: Expedition): WeatherNow | null => weatherStep(expedition);
+
+/**
+ * The same for a town, with no expedition's weather (#2421): the setting's general weather, else that of its first way of
+ * travel by the day; never a dungeon's. `period` counts the clock's dawns; on another beat, the steps from its first dawn,
+ * with those before it.
+ */
+export function townWeatherNow(town: Pick<Expedition, 'rules' | 'units' | 'hours' | 'now' | 'situation'>): WeatherNow | null {
+  const { modes } = town.rules;
+  for (const mode of [pointToPoint(modes), modeById(modes, 'wilderness')]) {
+    const due = mode && weatherStep({ ...town, mode, startedAt: null });
+    if (due) return due;
+  }
+  return null;
+}
+
+/** `startedAt` null: in a town. */
+function weatherStep(place: Omit<Expedition, 'startedAt'> & { startedAt: number | null }): WeatherNow | null {
+  if (weatherOff(place)) return null;
+  const { units, startedAt, hours = plainHours(units) } = place;
+  const weather = weatherFor(place);
+  const step = place.mode.procedure.find(isWeatherStep) ?? null;
   if (!weather && !step) return null;
-  const every = weather ? toSeconds(weather.rollEvery, expedition.units) : stepSeconds(expedition.mode, expedition.units);
+  const every = weather ? toSeconds(weather.rollEvery, units) : stepSeconds(place.mode, units);
   if (!every || every <= 0) return null;
-  const from = weatherFrom(expedition, every);
-  const period = Math.floor((Math.max(expedition.now, expedition.startedAt) - from) / every);
-  const startsAt = from + period * every;
-  const prompt = weatherPrompt(expedition, step, weather, 1);
+  const now = Math.max(place.now, startedAt ?? 0);
+  let due: { period: number; from: number; endsAt: number };
+  if (rolledDaily(every, units)) {
+    const today = dayFromDawn(now, hours, units);
+    due = { period: today.dawns - (startedAt === null ? 0 : dayFromDawn(startedAt, hours, units).dawns), from: today.from, endsAt: today.until };
+  } else {
+    const first = startedAt ?? hours.dawn;
+    const since = Math.floor((now - first) / every);
+    const from = first + since * every;
+    due = { period: since + (startedAt === null ? Math.ceil(first / every) : 0), from: Math.max(from, 0), endsAt: from + every };
+  }
+  const prompt = weatherPrompt(place, step, weather, 1);
   return {
-    period,
-    startsAt: Math.max(startsAt, expedition.startedAt),
-    endsAt: startsAt + every,
+    ...due,
+    startsAt: Math.max(due.from, startedAt ?? 0),
     tableId: prompt.tableId,
     tableChoices: prompt.tableChoices,
     season: prompt.season,
     waitingForSeason: prompt.tableId === null && prompt.tableChoices.length > 0,
-    daily: rolledDaily(every, expedition.units),
-    tags: { ...(expedition.rules.weather?.tags ?? {}), ...(weather?.tags ?? {}) },
+    daily: rolledDaily(every, units),
+    tags: { ...(place.rules.weather?.tags ?? {}), ...(weather?.tags ?? {}) },
   };
 }
 
@@ -388,7 +424,7 @@ function run(expedition: Expedition, from: number, to: number, runProcedure: boo
   const skipWeather = weatherOff(expedition);
   const weather = weatherFor(expedition);
   const weatherEvery = weather ? toSeconds(weather.rollEvery, units) : null;
-  const weatherCount = weather ? dueCount(weatherFrom(expedition, weatherEvery), weatherEvery, from, to) : 0;
+  const weatherCount = weather ? weathersDue(expedition, weatherEvery, from, to) : 0;
   let weatherPlaced = false;
 
   if (runProcedure) {

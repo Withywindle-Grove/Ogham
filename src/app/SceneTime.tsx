@@ -1040,6 +1040,7 @@ export function SceneTime({
   const units = campaignUnits(settings, rulesSets);
   const exploration = readExploration(rulesSets);
   const choices = setting ? settledChoices(setting) : {};
+  const dawnAt = dawnAndDusk(settings, readBetweenAdventures(rulesSets, choices).time, units);
   // Only a campaign with weather rules has a Weather tile (#2357).
   const weatherRules = hasWeatherRules(rulesSets, choices);
   const { clock, session, expedition, seasonNotNow: seasonDeclined, played = false, campaignMode = 'downtime', lastMode = null } = scene;
@@ -1215,6 +1216,7 @@ export function SceneTime({
           mode,
           way: sky ?? undefined,
           units,
+          hours: dawnAt,
           startedAt: expedition.startedAt,
           // B5: the hour track's rest mark counts from the last rest applied (the party's group, or the first).
           restFrom: flows[0]?.from,
@@ -1503,7 +1505,7 @@ export function SceneTime({
   }
 
   /** When Midday, Dusk, Midnight and Dawn come next after `at` (#2276), the first to come first. */
-  const timesAfter = (at: number) => timesOfDayAfter(at, dawnAndDusk(settings, readBetweenAdventures(rulesSets, choices).time, units), units);
+  const timesAfter = (at: number) => timesOfDayAfter(at, dawnAt, units);
 
   /** Advance time in a town, to a time of day: the same advance, by the seconds up to it. */
   function advanceTo(what: TimeOfDay): boolean {

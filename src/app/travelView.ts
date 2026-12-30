@@ -14,11 +14,13 @@ import { campaignUnits, type SceneState, type TravelDayStart } from '../modules/
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { Choices } from '../modules/library/options.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
-import { stepSeconds, weatherNow } from '../modules/expedition/procedure.ts';
+import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
+import { dawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
+import { stepSeconds, weatherNow, type WeatherNow } from '../modules/expedition/procedure.ts';
 import type { TravelMorning } from '../modules/expedition/stepAdvance.ts';
 import { dayBudget, remaining, unitFor, weatherTagsFor, type Traveller, type WeatherTags } from '../modules/expedition/travel.ts';
 import { gettingLostOf, loadLoadTiers, loadLost, loadTravelGroups, type GettingLost, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
-import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
+import { loadWeather, weatherOfStep, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
 import { loadClockNow, loadPartyLights, type PartyLight } from '../modules/expedition/lightPlay.ts';
 import { firstWay, loadTravelWay, type GroupWays } from '../modules/expedition/exploration.ts';
 import { wayInTheOpen, wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
@@ -208,22 +210,24 @@ export async function loadTravelView(
   // The weather is one for the whole party: the first group's way.
   const known = stored ? wayInTheOpen(firstWay(stored.exploring), firstWay(stored.skies ?? stored.exploring)) : viewer?.gm ? viewer.way : viewer ? await loadTravelWay(db, campaignId) : null;
   const way = wayOfExploring({ chain: [], known: known ?? null, method: mode });
-  const weatherAt = (at: number) => weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: at, situation: { choices: settledChoices(setting), season: date?.season ?? null } });
+  const choices = settledChoices(setting);
+  const hours = dawnAndDusk(settings, readBetweenAdventures(rulesSets, choices).time, units);
+  const weatherAt = (at: number) => weatherNow({ rules: exploration, mode, way, units, hours, startedAt: expedition.startedAt, now: at, situation: { choices, season: date?.season ?? null } });
   const now = weatherAt(clock.seconds);
   // The budget's weather, where a dawn has passed since the travel day began; on another beat than a day, as today's.
   const begun = now?.daily && step ? weatherAt(expedition.startedAt + day * step) : now;
-  const earlier = now && begun && begun.period !== now.period ? begun.period : null;
+  const earlier = now && begun && begun.period !== now.period ? begun : null;
   const ids = marchers.map((m) => m.id);
-  const rolledFor = (period: number) => stored?.weather.find((w) => w.period === period) ?? null;
+  const rolledFor = (step: WeatherNow) => weatherOfStep(stored?.weather ?? [], step);
   const [rows, lost, weather, loads, switches, atStart] = stored
-    ? [stored.travel, stored.lost, now && rolledFor(now.period), new Map([...stored.loads].filter(([id]) => ids.includes(id))), stored.switches, earlier === null ? null : rolledFor(earlier)]
+    ? [stored.travel, stored.lost, now && rolledFor(now), new Map([...stored.loads].filter(([id]) => ids.includes(id))), stored.switches, earlier === null ? null : rolledFor(earlier)]
     : await Promise.all([
         loadTravelGroups(db, campaignId, expedition.id),
         loadLost(db, campaignId, expedition.id),
-        now ? loadWeather(db, expedition.id, now.period) : Promise.resolve(null),
+        now ? loadWeather(db, campaignId, now) : Promise.resolve(null),
         loadLoadTiers(db, ids),
         loadTownSwitches(db, campaignId),
-        earlier === null ? Promise.resolve(null) : loadWeather(db, expedition.id, earlier),
+        earlier === null ? Promise.resolve(null) : loadWeather(db, campaignId, earlier),
       ]);
   if (!rows || !lost || weather === undefined || atStart === undefined) return null;
   const tierOf = loads;
