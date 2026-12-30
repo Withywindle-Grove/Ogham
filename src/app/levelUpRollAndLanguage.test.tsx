@@ -106,6 +106,17 @@ async function openToTake() {
 }
 
 describe('the roll at a level (#2569)', () => {
+  // Purpose: a class with its powers on one list and its runes on a second (`runesListId`, #2521) rolls for a rune: the
+  // choice has the runes' name and word, not the powers'.
+  it('names the roll by the list of runes, for a class that has one', () => {
+    const klass = { ...WARDEN, spellcasting: { known: { listId: 'reed-charms', listLevel: 0, byLevel: [{ level: 1, count: 1 }] }, runesListId: 'fen-signs', runeRoll: 'new-sign' } };
+    const setting = settingWith({ klass });
+    const charms = entry('spellList', { id: 'reed-charms', name: 'Reed charms', levelNames: { 0: { one: 'charm', many: 'charms' } }, levels: [{ level: 0, spells: ['quiet-oar'] }] });
+    const { sheet } = open({ ...setting, all: [...setting.all, charms] } as unknown as CampaignSetting);
+    expect(within(sheet).getByRole('button', { name: 'Fen signs, roll' })).toBeTruthy();
+    expect(within(sheet).getByText('A roll for a new sign')).toBeTruthy();
+  });
+
   // Purpose: the choices stand in the drawn order and words, each with its own act.
   it('names the roll by the class’s list and its word for one, before the knack and the language', () => {
     const { sheet } = open();
@@ -268,12 +279,26 @@ describe('the language at a level (#2569)', () => {
 });
 
 describe('an undone level (lu-31)', () => {
+  // Purpose: a language the sheet has got since the Undo, picked or typed, does not come back, or Confirm would write it
+  // a second time; nor does one where the level asks for none.
+  it('leaves out a language the sheet has since got', () => {
+    const preview = { hp: { kind: 'set', gain: 2 }, choices: [] } as never;
+    const at = (language: unknown[], languages: string | null) =>
+      picksOfRecord({ picks: { language } } as never, preview, { spells: [], cantrips: [], languages: languages === null ? null : levelLanguages(settingWith(), { raceRef: null, fields: { languages } }, WARDEN) });
+    expect(at([{ entryId: 'heronspeech' }], 'Common').language).toEqual([{ entryId: 'heronspeech' }]);
+    expect(at([{ entryId: 'heronspeech' }], 'Common, Heronspeech')).not.toHaveProperty('language');
+    expect(at([{ other: 'Croak', note: '' }], 'Common').language).toEqual([{ other: 'Croak', note: '' }]);
+    expect(at([{ other: 'Croak', note: '' }], 'Common, Croak')).not.toHaveProperty('language');
+    expect(at([{ entryId: 'heronspeech' }], null)).not.toHaveProperty('language');
+  });
+
   // Purpose: the record's spells hold those the roll added too; each comes back in its own place, and the roll's sign does
   // not use up the one spell the level lets the player learn (#2607).
   it('gives the roll and the language back, and does not count the roll’s sign as a learned spell', () => {
     const preview = { hp: { kind: 'set', gain: 2 }, choices: [{ kind: 'spell', count: 1 }] } as never;
     const picks = { spells: ['marsh-door', 'quiet-oar'], roll: { steps: [{ table: 'new-sign', row: '9+' }, { table: 3 }], spells: ['marsh-door', 'quiet-oar'], added: ['marsh-door'] }, language: [{ entryId: 'heronspeech' }] };
-    const back = picksOfRecord({ picks } as never, preview, { spells: ['quiet-oar', 'marsh-door'], cantrips: [] });
+    const languages = levelLanguages(settingWith(), { raceRef: null, fields: { languages: 'Common' } }, WARDEN);
+    const back = picksOfRecord({ picks } as never, preview, { spells: ['quiet-oar', 'marsh-door'], cantrips: [], languages });
     expect(back.spells).toEqual(['quiet-oar']);
     expect(back.roll).toEqual([{ table: 'new-sign', row: '9+' }]);
     expect(back.language).toEqual([{ entryId: 'heronspeech' }]);

@@ -688,7 +688,7 @@ export function withoutTake(picks: readonly TraitPick[], entryId: string): Trait
 const countWords = (picked: number, of: number) => `${picked} of ${of} picked`;
 
 /** Whether a `distinct` list refuses the entry once it is taken: one marked `repeats` may be taken again (#2675). */
-const onceOnly = (list: TraitList, entryId: string): boolean => list.distinct && !list.entries.find((e) => e.id === entryId)?.repeats;
+export const onceOnly = (list: TraitList, entryId: string): boolean => list.distinct && !list.entries.find((e) => e.id === entryId)?.repeats;
 
 /**
  * A tap on an entry's ✓ (pf-16). Rolled once: picks it, or unpicks it (as before). Rolled N times: an entry not yet

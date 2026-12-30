@@ -47,10 +47,11 @@ export interface LevelUpPickers {
   languages?: TraitList | null;
 }
 
-/** The spells and known powers the pickers offer, by id. */
+/** The spells, known powers and languages the pickers offer. */
 export const offeredSpells = (pickers: LevelUpPickers): OfferedSpells => ({
   spells: pickers.spellPlan?.learned.flatMap((g) => g.options.map((o) => o.id)) ?? [],
   cantrips: pickers.cantripPlan?.cantrips?.options.map((o) => o.id) ?? [],
+  languages: pickers.languages ?? null,
 });
 
 /** A choice's picker (LU8's bodies), in a pop-up of its own with Done. `rules`: the open book beside the ✕ of a roll or a language (#2569). */

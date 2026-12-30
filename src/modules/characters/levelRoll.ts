@@ -6,6 +6,7 @@ import { levelNameOf } from './levelNames.ts';
 import { resultColumn, rowRange, spellChoice, type SpellChoice, type SpellEntry } from './firstSpells.ts';
 import { readRow, readTable, rowLeadsTo, tableLookup } from '../expedition/tables.ts';
 import { rangeOf, type CreationTable } from './kindredTables.ts';
+import { runesListIdOf } from './powers.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { knownListId } from '../library/minorCaster.ts';
 
@@ -85,7 +86,8 @@ export function levelRollPlan(
   const casting = isRecord(klass?.spellcasting) ? klass.spellcasting : {};
   const find = (id: string) => ofKindByRef(setting.tables, 'table', id);
   if (!wanted || !find(wanted)) return null;
-  const listId = text(casting.listId) || knownListId(casting);
+  // The runes of a class whose powers are on another list (#2521): the roll is for those.
+  const listId = runesListIdOf(casting) || text(casting.listId) || knownListId(casting);
   const list = ofKindByRef(setting.lists, 'spellList', listId);
   const keys = [text(klass?.id), listId].filter(Boolean);
   const known = tableLookup(setting.tables.map((t) => t.packEntryId));

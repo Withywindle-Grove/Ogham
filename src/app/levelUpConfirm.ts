@@ -13,7 +13,7 @@ import type { LevelRollStep } from '../modules/characters/levelRoll.ts';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
 import type { LevelLeft } from '../modules/characters/levelConfirm.ts';
 import type { LevelConfirm, LevellingCharacter, LevelUpRecord } from '../modules/characters/levelUpData.ts';
-import { traitPicksOf as fieldPicksOf, traitValues, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
+import { addTraitOther, traitPicksOf as fieldPicksOf, traitValues, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
 import { hpFromRoll } from '../modules/characters/whoTheyAre.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 
@@ -212,16 +212,18 @@ export function languageField(key: string | undefined, fields: unknown, language
   return { [key]: languageText([...held, language]) };
 }
 
-/** The spells and known powers a level offers, by id (the pickers' plans, `levelUpFor`). */
+/** The spells, known powers and languages a level offers (the pickers' plans, `levelUpFor`). */
 export interface OfferedSpells {
   spells: readonly string[];
   cantrips: readonly string[];
+  /** The languages to pick from; none: the level asks for none. */
+  languages?: TraitList | null;
 }
 
 /**
  * The picks an undone level's record kept, as the preview opens with them again (lu-31). A spell or known power comes
  * back only while the level still offers it, and no more than its choice asks for (#2607): one the character has since
- * got another way, or whose choice is gone, would go into the book unseen.
+ * got another way, or whose choice is gone, would go into the book unseen. So would a language the sheet has since got.
  */
 export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: LevelUpPreview, offered: OfferedSpells): LevelUpPicks {
   const still = (kind: 'spell' | 'known', kept: unknown, ids: readonly string[]) =>
@@ -231,7 +233,8 @@ export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: Lev
   const picks = record.picks;
   const traits = isRecord(picks.traits) ? Object.fromEntries(Object.entries(picks.traits).map(([id, list]) => [id, traitPicksOf(list)])) : {};
   const roll = rollOf(picks.roll);
-  const language = traitPicksOf(picks.language);
+  const tongues = offered.languages;
+  const language = traitPicksOf(picks.language).filter((p) => !!tongues && ('other' in p ? !('problem' in addTraitOther(tongues, [], p.other, p.note)) : tongues.entries.some((e) => e.id === p.entryId)));
   // Only where the level still asks for one (the kindred may have changed since).
   const growth = preview.choices.some((c) => c.kind === 'growth') ? strings(picks.growth)[0] : undefined;
   const hpText = typeof picks.hp === 'string' ? picks.hp : null;
