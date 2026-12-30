@@ -17,6 +17,7 @@ export function PriceWords({ price }: { price: string }) {
 /**
  * A tap pays. The caller words the price of the whole count (`priceWords`) and answers too little coin: the button is
  * never disabled. While `busy` a tap does nothing, and the button keeps its size.
+ * A double tap pays once.
  */
 export function PriceButton({ verb = 'Buy', name, count, price, onClick, variant = 'secondary', wide = false, busy = false }: {
   /** What a screen reader hears first: "Buy", or "Pay". */
@@ -40,8 +41,9 @@ export function PriceButton({ verb = 'Buy', name, count, price, onClick, variant
       className={`button-${variant} price-button${wide ? ' price-button--wide' : ''}`}
       aria-label={`${verb} ${name}${count === undefined ? '' : ` ×${count}`}, ${price}`}
       aria-busy={busy || undefined}
-      onClick={() => {
-        if (!busy) onClick();
+      // The second tap of a double tap (`detail`) never pays, also where the first one's answer is already in.
+      onClick={(event) => {
+        if (!busy && event.detail < 2) onClick();
       }}
     >
       <PriceWords price={price} />
