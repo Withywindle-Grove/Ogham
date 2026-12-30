@@ -130,3 +130,9 @@
     text-align: start;
   }
 }
+
+/* Five digits ("12000") are 1 px wider than the shared 104 px box in WebKit (#2384). */
+.treasure-item__count .typed-stepper__input--wide {
+  flex-basis: 112px;
+  inline-size: 112px;
+}
