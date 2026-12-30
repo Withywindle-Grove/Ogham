@@ -9,6 +9,7 @@ import { setPlace, toPlace } from '../modules/expedition/placePlay.ts';
 import { showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
 import { addCoin, type Coins } from '../modules/inventory/purse.ts';
+import { answerShopAsk, askInShop, orderShopAsk } from '../modules/requests/townOrders.ts';
 import { commonShop, merchantShop, setShopStock, showShopMake } from '../modules/requests/townShops.ts';
 import type { FakeWorld } from './fakeDb.ts';
 
@@ -28,6 +29,8 @@ export interface TownShopOptions {
   empty?: boolean;
   /** Longer names: the shop's, the thing's and Briar's. */
   long?: boolean;
+  /** What the GM's pop-up has more (#2260): a chance, the book's words on used items and on a price, hidden services, Wren's order. */
+  forGm?: boolean;
 }
 export interface TownShopWorld {
   townId: string;
@@ -35,8 +38,9 @@ export interface TownShopWorld {
 }
 
 const row = (id: string, name: string, value: unknown, extra: Record<string, unknown> = {}) => ({ id, name, category: 'gear', availability: { chance: 'always' }, ...(value === undefined ? {} : { value }), ...extra });
-function itemsOf({ more = 0, long = false }: TownShopOptions) {
+function itemsOf({ more = 0, long = false, forGm = false }: TownShopOptions) {
   return [
+    ...(forGm ? [row('weir-lens', 'Weir lens', { gp: 40 }, { availability: { where: ['Village'], chance: '2-in-6', rarity: 'rare' }, description: 'A river pebble ground flat.' }), row('mending-charm', 'Charm of dry feet', { gp: 12 })] : []),
     row('eel-knife', long ? LONG_ITEM : 'Eel knife', { gp: 6 }, { category: 'weapon', description: 'A thin blade with a hooked point, for work in the dark.', weapon: { damage: '1d4', qualities: ['Melee'] }, weightCoin: 10, source: 'p. 12' }),
     row('hand-net', 'Hand net', { gp: 4 }, { description: 'A hoop of ash and a yard of mesh.', weightCoin: 20 }),
     row('reed-spear', 'Reed spear', { gp: 15 }, { category: 'weapon', weapon: { damage: '1d6', qualities: ['Melee'] }, weightCoin: 30 }),
@@ -74,7 +78,14 @@ export async function addTownShops(world: FakeWorld, { campaign, gm, sam, jo, wr
   world.tables.campaign_packs.push({ id: `campaign-${PACK}`, campaign_id: campaign, pack_id: PACK, option_choices: {}, overrides: {}, priority: 30 });
   const entry = (kind: string, data: Record<string, unknown> & { id: string; name: string }) => world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: PACK, kind, pack_entry_id: data.id, name: data.name, data });
   const goods = options.empty ? [] : [{ itemId: 'eel-knife', inStock: true }, { itemId: 'hand-net', inStock: true }, { itemId: 'reed-spear', inStock: false }];
-  const places = PLACES.map((place) => (options.long && place.key ? { ...place, name: 'The Netmaker by the Seven Stairs, Where the Old Weir Meets the Ferry Road' } : place));
+  const places = PLACES.map((place) => (options.long && place.key ? { ...place, name: 'The Netmaker by the Seven Stairs, Where the Old Weir Meets the Ferry Road' } : { ...place }));
+  if (options.forGm) {
+    goods.push({ itemId: 'weir-lens' } as (typeof goods)[number]);
+    const book = [{ id: 'keeper', title: 'Old Moss', box: [{ p: 'He hums when he lies.' }], tap: { npc: 'moss' } }, { id: 'friends', title: 'Friends of the weir', box: [{ p: 'He takes a fifth less from anyone who mended a net here.' }] }];
+    const text = places[1]!.gm!.text;
+    Object.assign(places[1]!, { gm: { text: { blocks: [...text.blocks, ...book] } } });
+    entry('npc', { id: 'moss', name: 'Old Moss' });
+  }
   for (const place of places) entry('location', place);
   for (const item of itemsOf(options)) entry('item', item);
   entry('condition', { id: 'tarred', name: 'Tarred', appliesTo: 'item', notes: 'It does not rot, and it smells of the boat.' });
@@ -85,6 +96,15 @@ export async function addTownShops(world: FakeWorld, { campaign, gm, sam, jo, wr
   });
   entry('shop', {
     id: 'old-moss', name: 'Old Moss', locationId: 'net-house',
+    ...(options.forGm
+      ? {
+          buys: { share: 50, text: 'He pays half for nets and boat gear, and nothing for swords.' },
+          services: [
+            { id: 'charm', name: 'Charm sewn into a boot', special: true, itemId: 'mending-charm', price: { gp: 12 }, per: 'a pair' },
+            { id: 'look-away', name: 'A night of not looking', special: true, price: 'what the fool will pay', note: 'Only for those who know the weir keeper.' },
+          ],
+        }
+      : {}),
     trades: [
       { id: 'nets', name: 'Nets', icon: 'swap-bag', goods, makes: [{ id: 'plain', name: 'Plain' }, { id: 'tarred', name: 'Tarred', factor: 200, conditionId: 'tarred' }, { id: 'moon', name: 'Moon-dipped', factor: 900 }] },
       ...(options.empty ? [] : [{ id: 'finds', name: 'From the weir', goods: [{ itemId: 'drowned-bell', inStock: true, price: { gp: 9 } }] }]),
@@ -112,5 +132,16 @@ export async function addTownShops(world: FakeWorld, { campaign, gm, sam, jo, wr
   const net = places[1]!;
   await run(theGm, placeFromPack, { campaignId: campaign, entry: { packId: PACK, packEntryId: net.id, name: net.name, data: net } });
   await run(theGm, showBookRow, { campaignId: campaign, placeId: String(placeRow('net-house')!.id), group: 1, rowId: 'beams' });
+  if (options.forGm && !options.empty) {
+    // Wren's player orders the tarred spear, which is out of stock, ready in seven days.
+    const buyer = { id: wren, campaignId: campaign, ownerUserId: sam };
+    await run(as(sam, 'player'), askInShop, { buyer, key: NETMAKER, trade: 'nets', make: 'tarred', ref: 'reed-spear', count: 1 });
+    const asked = () => {
+      const { id, version } = world.tables.requests.find((r) => r.kind === 'shopAsk' && !r.undone)!;
+      return { id: String(id), campaignId: campaign, ownerUserId: sam, version: Number(version) };
+    };
+    await run(theGm, answerShopAsk, { ask: asked(), answer: { price: { gp: 28 }, days: 7 } });
+    await run(as(sam, 'player'), orderShopAsk, { ask: asked() });
+  }
   return { townId, briar };
 }
