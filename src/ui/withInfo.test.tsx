@@ -62,7 +62,7 @@ const byHand = (text: string) =>
 
 // Drawn by hand before #2456, each one beside its words already or named by another ticket: the shared rows of the Rules
 // (`ruleRows`, `settingGroup`, `CampaignRuleRow`, `RuleHeading`) hold the ⓘ after the name; `GmTurnTile` is #2454's and
-// `MapParts` #2429's.
+// `MapParts` #2429's. `LogView`'s stands right after About, a button and not words (#2506, built beside #2456).
 const DRAWN_BY_HAND: Record<string, number> = {
   'app/CampCard.tsx': 2,
   'app/CampNight.tsx': 1,
@@ -80,6 +80,7 @@ const DRAWN_BY_HAND: Record<string, number> = {
   'app/GmWeatherSheet.tsx': 2,
   'app/KindredTables.tsx': 1,
   'app/LibraryScreen.tsx': 1,
+  'app/LogView.tsx': 1,
   'app/PackPreview.tsx': 1,
   'app/PlacePicker.tsx': 1,
   'app/RequestCard.tsx': 3,

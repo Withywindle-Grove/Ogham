@@ -117,7 +117,9 @@ export function QualityList({ offered, on, onAdd, onTakeOff, onCustom, onClose }
             ))}
           </ConditionRows>
         </div>
-        <StackedButton icon="plus" label="Custom quality" className="condition-list__custom" aria-haspopup="dialog" onClick={onCustom} />
+        <div className="dialog__actions dialog__actions--near">
+          <StackedButton icon="plus" label="Custom quality" aria-haspopup="dialog" onClick={onCustom} />
+        </div>
       </div>
     </Dialog>
   );

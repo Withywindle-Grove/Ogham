@@ -1,6 +1,6 @@
 /* "About this app" (ds-6a; pictures december/08-01 to 08-03): on Dialog's Sheet, the centred card from 700 px and the
-   sheet from the foot on a phone (fx3-7, #813). The quiet version line, the Credits heading in small capitals and its
-   line stay put; the rows scroll under them in `.about__scroll`. */
+   sheet from the foot on a phone (fx3-7, #813). The quiet version line, the Credits heading and its line stay
+   put; the rows scroll under them in `.about__scroll`. */
 /* The gallery's specimen (`preview`) keeps the height the sheet had there, so its rows scroll as they do on a screen. */
 .dialog--preview:has(> .about) {
   height: 560px;
@@ -17,21 +17,7 @@
 .about__line {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-14);
-}
-
-.about__version {
-  margin-block-end: var(--space-4);
-}
-
-.about__heading {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-20);
-  font-variant: small-caps;
-  letter-spacing: 0.04em;
-  color: var(--book-label);
+  font-size: var(--text-16);
 }
 
 .about__line {
@@ -59,17 +45,11 @@
   align-items: flex-start;
   padding-block: var(--space-1);
   border-block-end: var(--line-hair) solid var(--rule);
-  font-size: var(--text-16);
+  font-size: var(--text-weather-line);
 }
 
-.about__list .about__row:last-child {
+.about__list:last-child .about__row:last-child {
   border-block-end: none;
-}
-
-/* The fonts sit below a dotted rule (08-03). */
-.about__list--fonts {
-  border-block-start: var(--row-rule);
-  margin-block-start: var(--space-2);
 }
 
 .about__icon {

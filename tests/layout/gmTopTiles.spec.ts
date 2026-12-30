@@ -6,7 +6,7 @@
 //   * the weather's tile asks for the roll while it is due, whole words, glowing; its sheet is the table, the head's
 //     columns over the rows', a long name wrapping in its column; once rolled the sheet is the rule and Change weather;
 //   * on a phone, at 375 and 360 px, no word of the weather's table breaks inside (#2108);
-//   * GM notes lists places, a long name whole and a long first line in two lines;
+//   * GM notes lists places, a long name whole and a long first line in three lines at most (its look: gmNotesLook.spec.ts);
 //   * no sheet draws a title; nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no
 //     serious problem.
 // Each test saves its picture.

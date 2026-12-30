@@ -3,7 +3,8 @@
 //       `due` today's roll still to make, `in` drizzle rolled, `session` drizzle rolled before this session began (it stands),
 //       `messy` a long name, rolled, with a long effect, and a long name of one word (#2108)
 //   &sky=hundred  the same as `messy` on a d100, so its ranges are wide (#2108)
-//   &gmNotes=1  places with the GM's notes, one with a long name and a long first line
+//   &gmNotes=1  places with the GM's notes, one with a long name and a long first line; `one` a single short one; `many`
+//       28 of them, the first with a name of one long word and a page of notes; `unread` the notes' read failing (#2517)
 import type { FakeWorld } from './fakeDb.ts';
 
 const ROWS = [
@@ -41,13 +42,20 @@ export function harbourSky(world: FakeWorld, campaign: string, expedition: strin
   });
 }
 
-/** The campaign's places with the GM's notes. */
-export function harbourNotes(world: FakeWorld, campaign: string) {
-  const noted = [
+/** The campaign's places with the GM's notes: `flag` is what the address asks for (above). */
+export function harbourNotes(world: FakeWorld, campaign: string, flag: string) {
+  if (flag === 'unread') world.failTable('place_notes', 'Failed to fetch');
+  const long = 'Nobody in the taproom will say who was in the tower that night, or why the rope was wet. ';
+  const many = [
+    ['notes-ledger', 'Theunpronounceablelanternwardenswatchtowerbytheoldcauseway', long.repeat(40).trim(), '2026-12-22T20:10:00Z'],
+    ...Array.from({ length: 24 }, (_, i) => [`notes-cellar-${i}`, `Cellar ${i === 0 ? 0 : 975 + i}`, 'Dry.', `2026-12-${String(17 - Math.floor(i / 2)).padStart(2, '0')}T20:10:00Z`] as const),
+  ] as const;
+  const noted: readonly (readonly [string, string, string, string])[] = flag === 'one' ? [['notes-mill', 'The sunken mill', 'Dry.', '2026-12-18T20:10:00Z']] : [
+    ...(flag === 'many' ? many : []),
     ['notes-stair', 'The drowned stair', 'The third step is loose. Someone oiled it on purpose, and they will hear it if nobody falls.', '2026-12-20T20:10:00Z'],
     ['notes-chapel', 'The chapel of the Lantern Wardens under the causeway at Reedmouth', 'Rang nine times. The keeper swears it was eight, the ferryman says ten, and nobody in the taproom will say who was in the tower that night or why the rope was wet.', '2026-12-19T20:10:00Z'],
     ['notes-mill', 'The sunken mill', 'Owes the party a favour since the flood.', '2026-12-18T20:10:00Z'],
-  ] as const;
+  ];
   for (const [id, name, traps, at] of noted) {
     world.tables.places.push({ id, campaign_id: campaign, name, players_name: '', description: '', undone: false, version: 1, updated_at: at });
     world.tables.place_notes.push({ id, campaign_id: campaign, traps, puzzles: '', encounters: '', treasure: '', doors: '', undone: false, version: 1, updated_at: at });

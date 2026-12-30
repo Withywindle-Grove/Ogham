@@ -79,9 +79,9 @@ export function Note({ tone, children }: { tone: 'warning' | 'danger' | 'info'; 
  * ⓘ: opens its explanation (the only place explanations live on play screens). `said`: its spoken name in place of
  * "About <label>", where the line it holds is its name (`InfoWords`; page 75's redraw, D6).
  */
-export function InfoButton({ label, onOpen, said }: { label: string; onOpen: () => void; said?: string }) {
+export function InfoButton({ label, onOpen, said, expanded }: { label: string; onOpen: () => void; said?: string; /** Its words open in place (a note's About): whether they are open. */ expanded?: boolean }) {
   return (
-    <button type="button" className="info-button" aria-label={said ?? `About ${label}`} onClick={onOpen}>
+    <button type="button" className="info-button" aria-label={said ?? `About ${label}`} aria-expanded={expanded} onClick={onOpen}>
       <span aria-hidden="true">ⓘ</span>
     </button>
   );
