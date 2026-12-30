@@ -36,4 +36,14 @@ describe('the button that pays', () => {
     fireEvent.click(button);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+
+  // Purpose: where the first tap's answer is in before the second tap of a double tap, that tap still pays nothing.
+  it('pays once on a double tap with a fast answer', () => {
+    const onClick = vi.fn();
+    render(<PriceButton name="Net" price="1 crown" onClick={onClick} />);
+    const button = screen.getByRole('button');
+    fireEvent.click(button, { detail: 1 });
+    fireEvent.click(button, { detail: 2 });
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
 });
