@@ -17,6 +17,7 @@ import { buyInShop, type Buyer } from '../modules/requests/townShopBuy.ts';
 import { loadOpenShop, type OpenShop } from '../modules/requests/townShops.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { PlayersBookRows } from '../ui/BookRows.tsx';
+import { BookTable } from '../ui/BookTable.tsx';
 import { ButtonRow } from '../ui/ButtonRow.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
@@ -208,7 +209,7 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
           </button>
         </div>
       )}
-      {answered && (tables.length > 0 ? tables : <p className="town-shop__none">{SHOP_WORDS.none}</p>)}
+      {answered && (tables.length > 0 ? tables : <BookTable title={SHOP_WORDS.table} head={['']} wordsColumn={0} rows={[[SHOP_WORDS.none]]} />)}
     </TownCounter>
   );
 }

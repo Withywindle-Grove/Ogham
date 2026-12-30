@@ -163,12 +163,13 @@ describe('what a player may read in a shop', () => {
     expect(rowOf('Chalk').getByRole('button', { name: 'Buy Chalk ×1, Free' })).toBeTruthy();
   });
 
-  // Purpose (M113): a shop with nothing in it says so, and still closes by Leave.
+  // Purpose (M113): a shop with nothing in it says so under its bar, with nothing to pay, and still closes by Leave.
   it('says that nothing is for sale', async () => {
     await given({ empty: true });
     const { onClose } = open();
-    expect(await screen.findByText('Nothing for sale today.')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    const table = within(await screen.findByRole('table', { name: 'For sale today' }));
+    expect(table.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Nothing for sale today.']);
+    expect(screen.queryByRole('button', { name: /^Buy/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Leave' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });

@@ -63,9 +63,13 @@
   vertical-align: middle;
 }
 
-/* Two tables of one counter have their columns in line. */
+/* Two tables of one counter have their columns in line: the buttons have one width, whatever their prices. */
 .counter-table th:first-child {
   inline-size: 32%;
+}
+
+.counter-table.book-table td:last-child {
+  padding-inline-end: var(--space-2);
 }
 
 .counter-table .counter-table__name {
@@ -76,9 +80,12 @@
   overflow-wrap: anywhere;
 }
 
-.counter-table .counter-table__count,
-.counter-table .counter-table__act {
+.counter-table .counter-table__count {
   inline-size: 0;
+}
+
+.counter-table .counter-table__act {
+  inline-size: calc(var(--tap) * 3 + var(--space-4));
 }
 
 .counter-words {
@@ -125,6 +132,14 @@
   .counter-table .counter-table__count,
   .counter-table .counter-table__act {
     inline-size: auto;
+  }
+
+  .counter-table.book-table--stack .counter-table__count {
+    padding-inline: var(--space-2) 0;
+  }
+
+  .counter-table.book-table--stack .counter-table__act {
+    padding-inline-start: 0;
   }
 
   .counter-table td:empty {
