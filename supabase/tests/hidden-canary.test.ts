@@ -886,6 +886,8 @@ const ASKED_AGAIN: Record<string, () => Record<string, unknown>[]> = {
   // The money changer of that town, and the one that the pack keeps for the GM (#2266).
   money_changer_for_players: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
   money_changer_for_gm: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
+  // The store of each of the two there (#2268).
+  stored_coins_for_players: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
   // The merchants' lines where Wren is, and where Ash alone is (#2264).
   town_services_for_players: () => ['place:cn-stall', LOFT_KEY].map((entry_key) => ({ entry_key })),
   town_services_for_gm: () => ['place:cn-stall', LOFT_KEY].map((entry_key) => ({ entry_key })),

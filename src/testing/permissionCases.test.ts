@@ -88,6 +88,8 @@ const world: CaseWorld = {
     town: { campaignId, townId: 'place-market', shop: 'service:scales' },
     change: { who: of === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), key: 'service:scales', from: 'bit', count: 10, into: 'heron', seen: { fee: {}, get: { heron: 1 } } },
   }),
+  freshStoredCoins: async (of) => ({ who: of === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), key: 'service:scales', coin: 'bit', count: 10, seen: { bit: 1 } }),
+  freshStoredRequest: async (of) => ({ id: `ask-${of}`, campaignId, ownerUserId: of === 'wren' ? users.playerA.id : users.playerB.id }),
   freshSharedRoom: async (payer) => {
     const [wren, ash] = [character('actor-wren', 'playerA', 'approved'), character('actor-ash', 'playerB', 'approved')];
     return { ...(payer === 'wren' ? { payer: wren, sharer: ash } : { payer: ash, sharer: wren }), roomId: 'room-1' };
