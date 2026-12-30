@@ -1,0 +1,11 @@
+/* CheckFigure.tsx: a check's figure on one line, its number bold. */
+.check-figure {
+  white-space: nowrap;
+}
+.check-figure > b {
+  font-weight: var(--weight-bold);
+}
+.check-figure .die-glyph {
+  margin-inline: 0 var(--space-1);
+  vertical-align: -0.2em;
+}

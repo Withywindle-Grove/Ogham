@@ -75,7 +75,7 @@ describe('what is pinned at the right (99-P4)', () => {
     await open({ head: 'skills', pinned: '1' });
     const line = await screen.findByRole('heading', { name: 'Pinned' });
     const tiles = line.nextElementSibling!;
-    expect(within(tiles as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Climb, 35%', 'Hark, 17%', 'Oath of light', 'Languages, Reedish, Common', PAGE_RULE]);
+    expect(within(tiles as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Climb, 35%', 'Hark, 6 or more on d6, 4+ when wading', 'Oath of light', 'Languages, Reedish, Common', PAGE_RULE]);
     expect(document.body.textContent).not.toContain(PAGE_GM_RULE);
   });
 
@@ -210,9 +210,10 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
   const names = (book: Book) => within(book.getByRole('navigation', { name: 'Contents' })).getAllByRole('button').filter((b) => b.classList.contains('open-book__entry'));
   const chance = () => document.querySelector('.book-page__chance')?.textContent;
 
-  // Purpose: whatever die the book rolls, the page says a whole percent "or lower"; the book's own roll stays in its
-  // text; a chance that is not fixed keeps the pack's form, with no "or lower".
-  it('says every skill’s chance as a percent, and keeps the book’s own roll', async () => {
+  // Purpose (Francis, 29 Dec 2026; #2532): each check is the roll the book gives, on its own die; a percent stands only
+  // for a d100, "or lower"; a chance that is not fixed keeps the pack's form. A target says its roll once, and a roll on
+  // the low faces still names them under Roll.
+  it('says every skill’s check as its roll, a percent only for a d100', async () => {
     const user = await open({ head: 'skillbook' });
     const book = await openBook(user, 'Skills');
     const pages = [];
@@ -221,15 +222,18 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
       pages.push([entry.textContent, chance()]);
     }
     expect(Object.fromEntries(pages)).toEqual({
-      Hark: '17% or lower', // 6 or more on d6
-      Climb: '35% or lower', // 35 on d100
-      'Sound the water': '33% or lower', // 9 or more on d12
-      Forage: '33% or lower', // 2 or lower on d6
-      'Cut reed': '17% or lower',
+      Hark: '6+ on 1d6',
+      Climb: '35% or lower',
+      'Sound the water': '9+ on 1d12',
+      Forage: '2-in-6',
+      'Cut reed': '1-in-6',
       'Read the tide': 'Your level in 20',
     });
+    const words = () => document.querySelector('.open-book__page')!.textContent;
     await user.click(book.getByRole('button', { name: 'Sound the water' }));
-    expect(document.querySelector('.open-book__page')!.textContent).toContain('Succeeds on a 9+, roll 1d12');
+    expect(words()).not.toContain('Succeeds on');
+    await user.click(book.getByRole('button', { name: 'Forage' }));
+    expect(words()).toContain('Succeeds on 1–2');
   });
 
   // Purpose: a skill's words written in blocks stand as the book sets them, labels, list and table; one the pack says
@@ -288,7 +292,7 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
     cleanup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) })).catch(() => undefined);
-    await screen.findByRole('button', { name: /^Hark, \d+%$/ });
+    await screen.findByRole('button', { name: /^Hark, \d or more on d6/ });
     const book = await openBook(user, 'Skills');
     expect(book.getByText('From your class')).toBeTruthy();
     await user.click(book.getByRole('button', { name: 'Unpin Hark' }));
@@ -296,7 +300,7 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
   });
 
   // Purpose: what is not gained yet stands last, by its level, and muted, and its page says the level it comes at; what is gained says
-  // no level. An ability's chance is a percent too, and its words stand as the book sets them.
+  // no level. An ability's chance is its roll too, and its words stand as the book sets them.
   it('shows a later ability muted, last, with its level on the page', async () => {
     const user = await open({ head: 'skillbook' });
     const book = await openBook(user, 'Abilities');
@@ -308,10 +312,10 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
     expect(book.queryByText(/^At level/)).toBeNull();
     await user.click(book.getByRole('button', { name: LATER_ABILITY }));
     expect(document.querySelector('.open-book__page')!.textContent).toContain('At level 9');
-    expect(chance()).toBe('33% or lower');
+    expect(chance()).toBe('2-in-6');
     expect(book.getByText('Who comes')).toBeTruthy();
     await user.click(book.getByRole('button', { name: 'Water sense' }));
-    expect(chance()).toBe('67% or lower');
+    expect(chance()).toBe('3+ on 1d6');
   });
 
   // Purpose: a class's and a kindred's ability with the same name each have their own place in the book, and each opens

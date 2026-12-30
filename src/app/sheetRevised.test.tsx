@@ -475,8 +475,8 @@ describe("rows open their text", () => {
   });
 
   // Purpose: a skill rolled the target or higher on a d6 shows the d6's glyph inside its figure, "6+ on", the glyph,
-  // "d6" (tfs-3, page M1; it sat before the odds, ch-1), and a screen reader hears it as an ability's roll is heard,
-  // "6 or more on d6" (sitting C, F2), while the screen still reads "6+ on d6".
+  // "1d6" (tfs-3, page M1; #2532), and a screen reader hears it as an ability's roll is heard, "6 or more on d6" (sitting
+  // C, F2), while the screen reads "6+ on 1d6".
   it("a skill on a d6 shows the d6's glyph beside its odds", async () => {
     const { me } = fenWorld();
     await openSheet(me);
@@ -487,8 +487,8 @@ describe("rows open their text", () => {
     const glyph = value.querySelector(".die-glyph");
     expect(glyph?.getAttribute("data-die")).toBe("6");
     expect(glyph?.getAttribute("aria-hidden")).toBe("true");
-    expect([...value.childNodes].map((n) => (n === glyph ? "[glyph]" : n.textContent))).toEqual(["6+ on ", "[glyph]", "d6"]);
-    expect(value.textContent).toBe("6+ on d6");
+    expect([...value.childNodes].map((n) => (n === glyph ? "[glyph]" : n.textContent))).toEqual(["6+ on ", "[glyph]", "1d6"]);
+    expect(value.textContent).toBe("6+ on 1d6");
     expect(hark.getAttribute("aria-label")).toMatch(/^Hark.* 6 or more on d6: where it comes from$/);
   });
 
@@ -799,7 +799,7 @@ describe("Edit", () => {
       ["Movement", "30"],
       ["Save vs mire", "12"],
       ["Title", "Lamplighter"],
-      ["Hark", "6+ on d6"],
+      ["Hark", "6+ on 1d6"],
     ] as const) {
       expect(form.getByRole("button", { name: `${label}: ${shown}. Change it` })).toBeTruthy();
       expect(form.queryByRole("button", { name: `${label}: not written yet. Change it` })).toBeNull();
