@@ -135,6 +135,8 @@ const STATES: State[] = [
       await page.goto('/layout.html?as=gm');
       await lookUp(page, INVITE);
       await expect(page.getByText("You're already in this campaign.")).toBeVisible();
+      // One way back, at the top.
+      await expect(page.getByRole('button', { name: /campaigns/i })).toHaveCount(1);
     },
   },
   {
@@ -144,6 +146,8 @@ const STATES: State[] = [
       await noCampaigns(page);
       await lookUp(page, 'ZZZZ9999');
       await expect(page.getByText(/isn't valid, was deactivated or has expired/)).toBeVisible();
+      // One way back, at the top (Francis, 29 Dec 2026).
+      await expect(page.getByRole('button', { name: /campaigns/i })).toHaveCount(1);
     },
   },
   {
@@ -153,6 +157,9 @@ const STATES: State[] = [
       await noCampaigns(page, '&unread=peek_invite');
       await lookUp(page, INVITE);
       await expect(page.getByRole('alert')).toContainText("Couldn't check the invite code.");
+      // One way back, at the top; Try again stays.
+      await expect(page.getByRole('button', { name: /campaigns/i })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     },
   },
   {

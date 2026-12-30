@@ -272,12 +272,6 @@ export function JoinCampaign({
     else setError(result.message);
   }
 
-  const back = (
-    <button type="button" className="button-quiet" aria-busy={busy} onClick={onCancel}>
-      Back to your campaigns
-    </button>
-  );
-
   if (preview === undefined) return <p role="status">Looking up the invite…</p>;
   if (preview === 'error') {
     return (
@@ -286,7 +280,6 @@ export function JoinCampaign({
         <button type="button" className="button-primary" onClick={() => setVersion((v) => v + 1)}>
           Try again
         </button>
-        {back}
       </section>
     );
   }
@@ -297,7 +290,6 @@ export function JoinCampaign({
         <p>
           The code <strong>{code}</strong> isn't valid, was deactivated or has expired. Ask your GM for a new one.
         </p>
-        {back}
       </section>
     );
   }
@@ -323,7 +315,6 @@ export function JoinCampaign({
           >
             Open campaign
           </button>
-          {back}
         </>
       ) : (
         <>
