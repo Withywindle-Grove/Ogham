@@ -520,16 +520,23 @@ export function ListRow({
   const end = <RowValue value={value} figure={figure} {...(valueLead ? { lead: valueLead } : {})} {...(valueMarkAt ? { markAt: valueMarkAt } : {})} />;
   // What a screen reader hears for the row: its words in order, a comma between, unless the caller names it.
   const said = openLabel ?? ([title, sub, value].every((p) => p === undefined || typeof p === 'string' || typeof p === 'number') ? [title, sub, value].filter((p) => p !== undefined && p !== '').join(', ') : undefined);
+  const iconCell = icon && (
+    <span className="list-row__icon" aria-hidden="true">
+      {icon}
+    </span>
+  );
   if (control) {
     return (
-      <div className="list-row list-row--action list-row--control">
+      <div className={`list-row list-row--action list-row--control${icon ? ' list-row--icon' : ''}`}>
         {onOpen ? (
           <button type="button" className="list-row__body" aria-label={said} onClick={onOpen}>
+            {iconCell}
             {words}
             {end}
           </button>
         ) : (
           <span className="list-row__body list-row__body--still">
+            {iconCell}
             {words}
             {end}
           </span>
@@ -568,11 +575,7 @@ export function ListRow({
       <div className={`${apart ? 'list-row list-row--apart' : figure ? 'list-row list-row--figure' : 'list-row'}${label ? ' list-row--label' : ''}${icon ? ' list-row--icon' : ''}`}>
         {start}
         <button type="button" className="list-row__body" aria-label={said} onClick={onOpen}>
-          {icon && (
-            <span className="list-row__icon" aria-hidden="true">
-              {icon}
-            </span>
-          )}
+          {iconCell}
           {words}
           {end}
           {chevron && (
@@ -588,11 +591,7 @@ export function ListRow({
     <div className={`${figure ? 'list-row list-row--figure' : 'list-row'}${label ? ' list-row--label' : ''}${icon ? ' list-row--icon' : ''}`}>
       <span className="list-row__body list-row__body--still">
         {/* The icon column on a row that opens nothing (the import's result, B14; page 24, IM1b): a tick, or its place kept empty. */}
-        {icon && (
-          <span className="list-row__icon" aria-hidden="true">
-            {icon}
-          </span>
-        )}
+        {iconCell}
         {words}
         {end}
       </span>

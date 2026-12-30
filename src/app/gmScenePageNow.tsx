@@ -4,8 +4,13 @@
 // moves a town's time on goes into the page's slot under the place's card. As sceneMove.tsx: without the provider (a
 // test with the strip or the page alone) nothing is shared, and the strip keeps its own row.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { DayTime, SettlementCheck } from '../modules/expedition/betweenAdventures.ts';
+import type { TimeUnits } from '../modules/expedition/clock.ts';
+import type { DawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
+import type { RuleSwitch } from '../modules/expedition/placeRules.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import type { TerrainKey } from '../modules/expedition/tables.ts';
+import type { TownRoll } from '../modules/expedition/townChecks.ts';
 import type { WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { urgencyOf } from '../modules/expedition/waitingModel.ts';
 import { useWaitingPopUps, useWaitingState } from './sceneWaiting.tsx';
@@ -27,6 +32,21 @@ export interface GmSceneNow {
   encounter: EncounterNow;
   /** The groups whose night is open (SB26, #1805): what moves such a group, or changes who is in it, waits. */
   nights: readonly number[];
+  /** What a town's page works its encounter checks out from (#2277; TownEncounter.tsx); null while no such page stands. */
+  town: TownNow | null;
+}
+
+/** The setting's checks of a town, the rolls that stand, and the clock with the GM's own hours. */
+export interface TownNow {
+  /** The campaign's place of the town each group is in. */
+  here: readonly (readonly [group: number, townId: string])[];
+  checks: readonly SettlementCheck[];
+  time: DayTime;
+  rolls: readonly TownRoll[];
+  switches: readonly RuleSwitch[];
+  now: number;
+  hours: DawnAndDusk;
+  units: TimeUnits;
 }
 
 /** The Encounter tile's Table tab, as the strip works it out (#1678; page 97, frame 97-G11). */

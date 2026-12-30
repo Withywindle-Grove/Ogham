@@ -4,7 +4,7 @@
 //   The card: the trail, the name, the book's whole text with an eye on each row (PlaceBook.tsx). A place of the town read
 //   from the trail's lists is read as if the party stood there: nobody moves, and each eye works (`eyesAnywhere`); its
 //   first open eye makes it in the campaign. The page opens on the place last read or moved to (townRead.ts).
-//   The top row: Encounter, and the map's own tile; with no map, Places (twn-16). Weather waits for #2421.
+//   The top row: Encounter, by the setting's own checks of a town (TownEncounter.tsx, #2277), and the map's own tile; with no map, Places (twn-16). Weather waits for #2421.
 //   Behind both: the big map with its key, or the list Places; a tap on a place opens its page (#2250; twn-57), where
 //   "Move all here" brings the characters who are elsewhere (twn-65).
 //   The action tiles, on the town's own page: Shops and Services, always (twn-18). A trade's and an inn's come with their
@@ -12,12 +12,12 @@
 //   The full tiles at the right: people, groups, rules, then the watch (twn-7; r32).
 // Not in a town (twn-2, twn-5, twn-8): Caller, marching order, light, Rules, Next turn, Move on. On an expedition the way
 // on is the caller's ask, or a place outside the town read ahead and Relocate. What a tap opens is drawn as on the Scene.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
-import { loadPackPlaces, readableEntryAtHand, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
+import { readableEntryAtHand, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
 import { isComing } from '../modules/expedition/placeTaps.ts';
 import { ancestorsOf, keyedName, placeOf, placesInside, type PackPlace } from '../modules/expedition/placeTree.ts';
 import type { TownRules } from '../modules/expedition/town.ts';
@@ -33,7 +33,7 @@ import { EncounterSheet } from './EncounterSheet.tsx';
 import { EncounterStage } from './EncounterStage.tsx';
 import { PlacesSheet, PlaceTrail, ReadAheadBar } from './FindPlace.tsx';
 import { EncounterTile } from './GmScenePage.tsx';
-import { checkDueFor, ExploringOffer, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup } from './gmScenePageNow.tsx';
+import { ExploringOffer, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup } from './gmScenePageNow.tsx';
 import { GmNoticeTiles } from './gmNotices.tsx';
 import { GmSuggestions } from './GmSuggestions.tsx';
 import { useHeaderFoldSlots } from './headerFold.tsx';
@@ -54,8 +54,10 @@ import { townOffers } from './townOffers.ts';
 import { GreyTiles, TownListTiles, useWatchTile } from './TownTiles.tsx';
 import type { TownPerson } from './TownMap.tsx';
 import { useTownMapTile } from './townMapTile.tsx';
+import { TownEncounterSheet, useTownEncounter } from './TownEncounter.tsx';
 import { useTownRead } from './townRead.ts';
 import { useGmTownMap } from './useGmTownMap.tsx';
+import { useTownPack } from './useTownPack.ts';
 import { usePhone } from './useWide.ts';
 import './PlaceCard.css';
 import './GmPlacePage.css';
@@ -92,7 +94,7 @@ export interface GmTownPageProps {
 }
 
 export const TOWN_UNREAD = 'Couldn’t read this place. Check your connection and try again.';
-const NO_CHECKS_BETWEEN = 'Encounter checks run during an expedition: open ⋯ and tap Start expedition.';
+const NO_ENCOUNTER_BETWEEN = 'Encounters run during an expedition: open ⋯ and tap Start expedition.';
 const NO_RELOCATE_BETWEEN = 'The party can be relocated during an expedition: open ⋯ and tap Start expedition.';
 const NO_PIECES: Piece[] = [];
 type PackAt = Pick<PackPlace, 'packId' | 'entryId'>;
@@ -107,22 +109,8 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const fold = useHeaderFoldSlots();
 
   // The pack's places: the trail, its lists and the map's key.
-  const [packPlaces, setPackPlaces] = useState<readonly PackPlace[] | null>(null);
-  const [packTried, setPackTried] = useState(false);
-  const [packTry, setPackTry] = useState(0);
   const fromPack = !!place?.pack;
-  useEffect(() => {
-    if (!fromPack) return;
-    let live = true;
-    void loadPackPlaces(db, campaign.id).then((found) => {
-      if (!live) return;
-      setPackPlaces(found);
-      setPackTried(true);
-    });
-    return () => {
-      live = false;
-    };
-  }, [db, campaign.id, fromPack, packTry]);
+  const { packPlaces, packTried, readAgain } = useTownPack(db, campaign.id, fromPack);
   const placeAt = (at: PackAt | null | undefined) => (at && packPlaces ? (placeOf(packPlaces, at.packId, at.entryId) ?? null) : null);
   const current = placeAt(place?.pack);
   const upFrom = (at: PackPlace) => (packPlaces ? [at, ...ancestorsOf(packPlaces, at)] : [at]);
@@ -185,6 +173,8 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   // A person's sheet keeps a slot for the eye of their row, which the card draws there (M36).
   const [onSheet, setOnSheet] = useState<{ personId: string; slot: HTMLElement } | null>(null);
   const titled = useCallback((personId: string, slot: HTMLElement | null) => setOnSheet(slot && { personId, slot }), []);
+  // The Encounter tile's pop-up; Fight on a creature read from its table opens the encounter in its place.
+  const [encounterOpen, setEncounterOpen] = useState<'town' | 'start' | null>(null);
   const taps = useBookTaps({
     db,
     user,
@@ -200,7 +190,12 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     cardData: cardEntry?.data ?? null,
     hoards,
     person,
-    meeting,
+    meeting: {
+      meet: (...who) => {
+        setEncounterOpen(null);
+        return meeting.meet(...who);
+      },
+    },
     explain: blocked.explain,
     onChanged,
     titled,
@@ -237,10 +232,9 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
 
   const sceneMover = useSceneMover();
   useGmScenePageGroup(group);
-  const [encounterOpen, setEncounterOpen] = useState(false);
-  const openEncounter = useCallback(() => {
-    if (!sceneMover()?.openCheckWithNoTable(group)) setEncounterOpen(true);
-  }, [sceneMover, group]);
+  // The Encounter tile: the town's own checks, and from there the encounter's own sheet.
+  const townChecks = useTownEncounter({ db, user, campaignId: campaign.id, group, town, now: strip?.town ?? null, between, explain: blocked.explain, onChanged });
+  const openEncounter = useCallback(() => setEncounterOpen('town'), [setEncounterOpen]);
   useGmScenePageEncounter(openEncounter);
   const cardData = cardEntry?.data;
   const meetable = useMemo(
@@ -275,7 +269,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const placeName = shown ? keyedName(shown.key, shown.name) : (place?.name ?? '');
   const bookKey = pack ? `${pack.packId}/${pack.entryId}` : '';
   const retry = () => {
-    setPackTry((n) => n + 1);
+    readAgain();
     if (reading) reads.retryAhead();
     else reads.retry();
   };
@@ -332,8 +326,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
 
   const offers = cardLines && (packPlaces || !fromPack) ? townOffers(cardLines.read, packPlaces ?? [], town, rules) : null;
   const onTownsPage = !away && (shown ? samePlace(shown, town) : true);
-  const checkDue = !between && checkDueFor(strip?.checks ?? [], group) !== null;
-  const onEncounter = (tile: Element) => (coming ? explainStill(tile) : between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : openEncounter());
+  const onEncounter = (tile: Element) => (coming ? explainStill(tile) : openEncounter());
   const unread = fromPack && !packPlaces && packTried;
   const places = mapTile.noMap && ((inside.length > 0 && !!town) || unread);
   const onPlaces = (tile: Element) => (town ? townMap.openPlaces() : blocked.explain(TOWN_UNREAD, '', tile));
@@ -351,7 +344,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
             <GreyTiles />
           ) : (
             <RaisedTiles columns={2} label="The town now">
-              <EncounterTile checkDue={checkDue} wide={mapTile.noMap && !places} onTap={onEncounter} />
+              <EncounterTile checkDue={townChecks.due} wide={mapTile.noMap && !places} onTap={onEncounter} />
               {places && <RaisedTile icon={<Icon name="treasure-map" size={TILE_ICON} />} word="Places" onClick={(e) => onPlaces(e.currentTarget)} />}
               <div className="town-page__map" data-held={mapTile.held || undefined}>
                 {mapTile.tile(townMap.map)}
@@ -375,7 +368,8 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
       {finding && packPlaces && <PlacesSheet of={finding} places={packPlaces} partyAt={current} onRead={read} onClose={() => setFinding(null)} />}
       {townMap.sheet}
       {blocked.sheet}
-      {encounterOpen && <EncounterSheet group={group} here={meetable} onMeet={(picked, button) => meeting.meet(picked, button, true)} onClose={() => setEncounterOpen(false)} />}
+      {encounterOpen === 'town' && <TownEncounterSheet checks={townChecks} onRead={(id, button, home) => taps.openEntry('statBlock', id, button, undefined, home)} onStart={(row) => (between ? blocked.explain(NOT_UNDER_WAY.title, NO_ENCOUNTER_BETWEEN, row) : setEncounterOpen('start'))} onClose={() => setEncounterOpen(null)} />}
+      {encounterOpen === 'start' && <EncounterSheet group={group} here={meetable} onMeet={(picked, button) => meeting.meet(picked, button, true)} onClose={() => setEncounterOpen(null)} />}
       {meeting.sheet}
       {own?.place && editing && (
         <EditPiece
