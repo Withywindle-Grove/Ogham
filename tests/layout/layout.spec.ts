@@ -2275,8 +2275,8 @@ test.describe('landscape tablet (1180px): Rules tab consistency', () => {
 });
 
 // Purpose: at phone width the Rules tab draws the same as on a tablet: every group's title starts at one left edge,
-// every action on a pack's row and under Setting rules uses the small size, and an empty group's "· none" follows
-// its title inline (wrapping as words, never pushed to the right edge or left alone on a line).
+// every action on a pack's row uses the small size and the two under Setting rules one larger size (#2510), and an empty
+// group's "· none" follows its title inline (wrapping as words, never pushed to the right edge or left alone on a line).
 test.describe('phone (390px): Rules tab consistency', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -2290,7 +2290,7 @@ test.describe('phone (390px): Rules tab consistency', () => {
     expect(new Set(lefts).size).toBe(1);
   });
 
-  test('every action under Setting rules uses the small size', async ({ page }) => {
+  test("a pack row's actions use the small size, and the two under the list one larger size", async ({ page }) => {
     await page.goto('/layout.html?as=gm');
     await campaignRow(page).click();
     await openTab(page, 'Rules');
@@ -2304,7 +2304,7 @@ test.describe('phone (390px): Rules tab consistency', () => {
     );
     expect(sizes.some((s) => s.startsWith('Browse these rules'))).toBe(true);
     expect(sizes.some((s) => s.startsWith('New homebrew entry'))).toBe(true);
-    for (const size of sizes) expect(size).toMatch(/: 16px$/);
+    for (const size of sizes) expect(size).toMatch(/^(Browse these rules|New homebrew entry)/.test(size) ? /: 18px$/ : /: 16px$/);
   });
 
   test("an empty group's summary follows its title inline", async ({ page }) => {

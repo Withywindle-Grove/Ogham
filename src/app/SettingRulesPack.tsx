@@ -20,7 +20,17 @@ import { registry } from './services.ts';
 import { MoreMenu } from '../ui/MoreMenu.tsx';
 import { CloseButton, WarningLine } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
 import { Icon } from '../ui/icons.tsx';
+
+/** A pack's counts, each number on one line with its words ("1 stat block"). */
+export const wholeCounts = (counts: Parameters<typeof countsLine>[0]) =>
+  countsLine(counts)
+    .split(', ')
+    .map((part) => part.replaceAll(' ', '\u00a0'))
+    .join(', ');
 
 /** Runs a command, then shows its message (true) or its problem (false). */
 export type Run = (action: () => Promise<{ ok: boolean; message?: string }>, message: string) => Promise<boolean>;
@@ -126,8 +136,31 @@ export function SettingRulesPack({
     <div className="setting-rules__pack">
       <div className="setting-rules__head">
         <span className="setting-rules__name">{link.name}</span>
+        {/* The three dots at the top right of the row (#2510). */}
+        {!showOptions && !removing && !retired && link.kind === 'homebrew' && packEntries.length > 0 && (
+          <MoreMenu label={`${link.name} options`}>
+            <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => exportPack(link, packEntries)}>
+              Export as pack file
+            </button>
+            {link.campaignHomebrew && (
+              <button
+                type="button"
+                className="button-secondary button-secondary--small"
+                aria-busy={busy}
+                onClick={() =>
+                  void run(
+                    () => runCommand(registry, db, user, copyHomebrewToLibrary, { campaignId: campaign.id, packId: link.packId, name: link.name }),
+                    `Copied to your Rules library as “${link.name} (copy)”.`,
+                  )
+                }
+              >
+                Copy to Rules library
+              </button>
+            )}
+          </MoreMenu>
+        )}
       </div>
-      <span className="gm__meta">{[link.version && `Version ${link.version}`, countsLine(counts)].filter(Boolean).join(', ')}</span>
+      <span className="gm__meta">{[link.version && `Version ${link.version}`, wholeCounts(counts)].filter(Boolean).join(', ')}</span>
       {needs && (
         // rq-1: never a silent block. The campaign works as before; the line stays until the pack is attached or this one removed.
         <>
@@ -163,7 +196,7 @@ export function SettingRulesPack({
               const unmet = otherWay?.ruleIds.includes(o.id);
               return (
                 <li key={o.id}>
-                  <span className="label">{o.name}</span> {unmet ? otherWay?.words : (o.choices.find((c) => c.id === chosen)?.name ?? chosen)}
+                  <SmallName>{o.name}</SmallName> {unmet ? otherWay?.words : (o.choices.find((c) => c.id === chosen)?.name ?? chosen)}
                   {(unmet || chosen !== o.defaultChoice) && <span className="auth__meta">, changed from default</span>}
                 </li>
               );
@@ -171,9 +204,11 @@ export function SettingRulesPack({
           </ul>
           <div className="setting-rules__actions">
             {onChangeOptions && (
-              <button type="button" className="button-secondary" onClick={onChangeOptions}>
-                Change rules for this campaign
-              </button>
+              <ButtonGroup className="setting-rules__foot">
+                <button type="button" className="button-secondary" onClick={onChangeOptions}>
+                  Change rules for this campaign
+                </button>
+              </ButtonGroup>
             )}
           </div>
         </div>
@@ -192,7 +227,11 @@ export function SettingRulesPack({
             </p>
           )}
           <div className="setting-rules__actions">
-            <ButtonGroup>
+            <ButtonGroup className="setting-rules__foot">
+              <button type="button" className="button-secondary" aria-busy={busy} onClick={() => setRemoving(false)}>
+                <Icon name="cancel" size={20} />
+                Cancel
+              </button>
               <button
                 type="button"
                 className="button-secondary"
@@ -208,63 +247,39 @@ export function SettingRulesPack({
                 <Icon name="delete" size={20} />
                 Remove
               </button>
-              <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setRemoving(false)}>
-                <Icon name="cancel" size={20} />
-                Cancel
-              </button>
             </ButtonGroup>
           </div>
         </div>
       ) : (
         <div className="setting-rules__actions">
-          {link.campaignHomebrew && (
-            <button type="button" className="button-secondary button-secondary--small" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
-              {/* #1133 C, R3-30: each of the row's buttons with its icon at the left of its words. */}
-              <Icon name="open-book" size={20} />
-              What's in it
-            </button>
-          )}
-          {options.length > 0 && (
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setShowOptions(true)}>
-              <Icon name="scales" size={20} />
-              Optional rules{changed > 0 ? `, ${changed} changed` : ''}
-            </button>
-          )}
-          {own && !retired && <UpdateButton pack={own} busy={busy} onFile={(event) => onUpdateFile(own, event)} />}
-          {offer?.packId !== link.packId && layoutFields(packEntries).length > 0 && (
-            <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => layouts.onOffer(link.packId, link.name, packEntries)}>
-              <Icon name="sheet" size={20} />
-              Sheet layout
-            </button>
-          )}
-          {!retired && link.kind === 'homebrew' && packEntries.length > 0 && (
-            <MoreMenu label={`${link.name} options`}>
-              <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => exportPack(link, packEntries)}>
-                Export as pack file
+          <ButtonGroup className="setting-rules__row-buttons">
+            {link.campaignHomebrew && (
+              <button type="button" className="button-secondary button-secondary--small" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+                {/* #1133 C, R3-30: each of the row's buttons with its icon at the left of its words. */}
+                <Icon name="open-book" size={20} />
+                What's in it
               </button>
-              {link.campaignHomebrew && (
-                <button
-                  type="button"
-                  className="button-secondary button-secondary--small"
-                  aria-busy={busy}
-                  onClick={() =>
-                    void run(
-                      () => runCommand(registry, db, user, copyHomebrewToLibrary, { campaignId: campaign.id, packId: link.packId, name: link.name }),
-                      `Copied to your Rules library as “${link.name} (copy)”.`,
-                    )
-                  }
-                >
-                  Copy to Rules library
-                </button>
-              )}
-            </MoreMenu>
-          )}
-          {!retired && (
-            <button type="button" className="button-secondary button-secondary--small" aria-label={`Remove ${link.name} from this campaign`} onClick={() => setRemoving(true)}>
-              <Icon name="delete" size={20} />
-              Remove
-            </button>
-          )}
+            )}
+            {options.length > 0 && (
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => setShowOptions(true)}>
+                <Icon name="scales" size={20} />
+                Optional rules{changed > 0 ? `, ${changed} changed` : ''}
+              </button>
+            )}
+            {own && !retired && <UpdateButton pack={own} busy={busy} onFile={(event) => onUpdateFile(own, event)} />}
+            {offer?.packId !== link.packId && layoutFields(packEntries).length > 0 && (
+              <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => layouts.onOffer(link.packId, link.name, packEntries)}>
+                <Icon name="sheet" size={20} />
+                Sheet layout
+              </button>
+            )}
+            {!retired && (
+              <button type="button" className="button-secondary button-secondary--small" aria-label={`Remove ${link.name} from this campaign`} onClick={() => setRemoving(true)}>
+                <Icon name="delete" size={20} />
+                Remove
+              </button>
+            )}
+          </ButtonGroup>
         </div>
       )}
       {link.campaignHomebrew && open && (
@@ -362,13 +377,9 @@ function HomebrewContents({
         </ul>
       )}
 
-      <h3 className="label">Character fields</h3>
+      <SectionHeading level={3}>Character fields</SectionHeading>
       {fields === null && <p role="status">Opening…</p>}
-      {fields === 'error' && (
-        <p className="form-error" role="alert">
-          Couldn't load the fields. Check your connection and try again.
-        </p>
-      )}
+      {fields === 'error' && <ErrorLine>Couldn't load the fields. Check your connection and try again.</ErrorLine>}
       {Array.isArray(fields) &&
         (fields.length === 0 ? (
           <p className="gm__meta">No character fields yet.</p>
@@ -384,7 +395,7 @@ function HomebrewContents({
         ))}
       {offer?.inHomebrew && <SheetLayoutOffer offer={offer} busy={busy} onUse={layouts.onUse} onCancel={layouts.onCancel} />}
       <div className="setting-rules__actions">
-        <ButtonGroup>
+        <ButtonGroup className="setting-rules__foot">
           {/* #1133 C, R3-32: the edit and the sheet at the left of their words. */}
           <button type="button" className="button-secondary" onClick={editFields}>
             <Icon name="edit" size={20} />
@@ -411,29 +422,27 @@ function HomebrewContents({
 }
 
 function UpdateButton({ pack, busy, onFile }: { pack: LibraryPack; busy: boolean; onFile: (event: ChangeEvent<HTMLInputElement>) => void }) {
-  const id = useId();
   const blocked = useBlockedSheet();
   return (
-    <span className="setting-rules__update">
+    <>
       {blocked.sheet}
-      <label htmlFor={id} className="button-secondary button-secondary--small setting-rules__file-button">
+      <label className="button-secondary button-secondary--small setting-rules__file-button">
         <Icon name="refresh" size={20} />
         Update from a new file
+        <input
+          className="setting-rules__file"
+          type="file"
+          // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the import reads and checks the file.
+          aria-label={`Update ${pack.name} from a new file`}
+          // While the last update saves, a new file waits and says so (never a disabled control, 06; review, #561).
+          onChange={(event) => {
+            if (!busy) return onFile(event);
+            event.target.value = '';
+            blocked.explain('Still saving', `The last change to ${pack.name} is still saving. Pick the file again in a moment.`);
+          }}
+        />
       </label>
-      <input
-        id={id}
-        className="setting-rules__file"
-        type="file"
-        // No "accept" list: on an iPhone, files from Google Drive can show greyed out with one (M4b gate); the import reads and checks the file.
-        aria-label={`Update ${pack.name} from a new file`}
-        // While the last update saves, a new file waits and says so (never a disabled control, 06; review, #561).
-        onChange={(event) => {
-          if (!busy) return onFile(event);
-          event.target.value = '';
-          blocked.explain('Still saving', `The last change to ${pack.name} is still saving. Pick the file again in a moment.`);
-        }}
-      />
-    </span>
+    </>
   );
 }
 
@@ -464,14 +473,14 @@ function SheetLayoutOffer({ offer, busy, onUse, onCancel }: { offer: LayoutOffer
         })}
       </ul>
       <div className="setting-rules__actions">
-        <ButtonGroup>
+        <ButtonGroup className="setting-rules__foot">
+          <button type="button" className="button-secondary" aria-busy={busy} onClick={onCancel}>
+            <Icon name="cancel" size={20} />
+            Not now
+          </button>
           <button type="button" className="button-secondary" aria-busy={busy} onClick={onUse}>
             <Icon name="sheet" size={20} />
             Use this sheet layout
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
-            <Icon name="cancel" size={20} />
-            Not now
           </button>
         </ButtonGroup>
       </div>
