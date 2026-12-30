@@ -5479,6 +5479,15 @@ if (playersMap) {
       <TownServicesScene db={harnessDb(world.db)} {...services} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).has('townRest')) {
+  // A rest in a town: Rest here, the two tiles and the GM's rows (#2273, #2274; townRestScenes.tsx), alone until the town's pages mount them.
+  const { TownRestScene, townRestScene } = await import('./townRestScenes.tsx');
+  const rest = townRestScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <TownRestScene db={harnessDb(world.db)} {...rest} />
+    </StrictMode>,
+  );
 } else if (new URLSearchParams(window.location.search).get('powerSheet')) {
   // A power's pop-up (#2132; 104-A8): no page of the app opens it until #1998 and #2142, so it is drawn alone.
   const { PowerSheetScene } = await import('./powerSheetScenes.tsx');

@@ -1,0 +1,251 @@
+/* A rest in a town (#2273, #2274): Rest here (RestHere.tsx; M124, M125), the waking tile (TownRestTiles.tsx; M146), and the
+   GM's rows with their pop-up (GmTownRests.tsx; M145). Tokens only. */
+
+/* The two ways to rest, side by side on the ✕'s line. */
+.rest-here__choices {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-3);
+}
+
+.rest-here__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: calc(var(--space-8) + var(--space-3));
+  padding: var(--space-2) var(--space-4);
+  border: var(--line-hair) solid var(--control);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* The edge grows inward, so nothing moves with the choice. */
+.rest-here__choice:has(:checked) {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+.rest-here__choice:has(:focus-visible) {
+  outline: 3px solid var(--outline);
+  outline-offset: 2px;
+}
+
+.rest-here__choice > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.rest-here__choice:has(:checked) > svg {
+  color: var(--accent);
+}
+
+.rest-here__text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.rest-here__name {
+  font-weight: var(--weight-book-name);
+}
+
+/* The wait, or a failed read: the first line level with the ✕, as words in that row are. */
+.rest-here__waits {
+  padding-block-start: var(--space-2);
+}
+
+/* The book's words of the picked one: a step under the cards. */
+.notice-words.rest-here__words {
+  margin-block-start: var(--space-2);
+}
+
+/* The rows of what the rest gave, a line between two and none under the last (look.md, Lines). */
+.waking__rows {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.waking__row,
+.rest-end__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  min-block-size: var(--tap);
+  padding-block: var(--space-2);
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+}
+
+.waking__row + .waking__row,
+.rest-end__row + .rest-end__row {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.waking__row > :first-child,
+.rest-end__row > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The last row's own space is the tile's. */
+.waking__row:last-child {
+  padding-block-end: 0;
+}
+
+.waking__hp {
+  flex: none;
+  font-weight: var(--weight-book-name);
+}
+
+.waking__roll {
+  flex: none;
+  inline-size: 5em;
+  font-weight: var(--weight-book-name);
+  text-align: center;
+}
+
+/* Dice stay whole; words in their place may break. */
+.waking__dice {
+  white-space: nowrap;
+}
+
+.notice-tile.waking {
+  padding-block-end: var(--space-5);
+}
+
+.waking__now {
+  color: var(--muted);
+}
+
+.waking__heal,
+.waking__prepare {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--tap-hp);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-20);
+}
+
+.waking__heal {
+  flex: none;
+  inline-size: auto;
+}
+
+.waking__prepare {
+  inline-size: 100%;
+}
+
+.rest-end__row > :first-child {
+  font-weight: var(--weight-book-name);
+}
+
+.town-rests {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+}
+
+.town-rests__title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: var(--weight-book-name);
+}
+
+.town-rests__rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.town-rests__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.town-rests__circle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: var(--tap-hp);
+  block-size: var(--tap-hp);
+  padding: 0;
+  border: var(--line-selected) solid var(--selected-edge);
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.town-rests__circle > .portrait {
+  inline-size: 100%;
+  block-size: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+}
+
+.town-rests__until {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: var(--tap-hp);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-20);
+}
+
+@media (max-width: 599px) {
+  .rest-here__choices {
+    gap: var(--space-2);
+  }
+
+  /* The icon over the words. */
+  .rest-here__choice {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-3);
+  }
+
+  .rest-here__text {
+    flex: none;
+  }
+
+  /* "Dawn, day 15" on one line beside the ✕ at 375 px. */
+  .rest-here__name + span {
+    font-size: var(--text-16);
+  }
+
+  .notice-tile.waking {
+    padding-block-end: var(--space-4);
+  }
+
+  .waking__row {
+    font-size: var(--text-16);
+  }
+}
