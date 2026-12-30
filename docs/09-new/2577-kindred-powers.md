@@ -1,0 +1,2 @@
+- 2026-12-30 — [sheet] The Magic tab lists the powers a kindred gives, after everything of the class, to read: no embers, no Use, never "at will"; a character with one has the tab whatever its class (Francis, 03:10 UTC, card: "Approve" on the pictures; #2577) — creation stored them and no page showed them.
+- 2026-12-30 — [sheet] A kindred's power not picked yet has a Pick row on that tab; the GM picks after approval, the player only before it or while First spells wait on To finish (same card; #2577) — the book's guard in the database stays as it is, so no migration.

@@ -26,6 +26,11 @@ describe("a level's grid in the log (DM3)", () => {
     ])).toBe('You added the map file’s grid to Old mill.');
   });
 
+  // Purpose (#2429): a new size of the squares says the feet.
+  it('the feet in one square changed', () => {
+    expect(say([event('place.setGridFeet', 'level_grids', 'grid-mill', { feet: 5 }, { feet: 10 })])).toBe('You set the squares of a level’s map to 10 ft.');
+  });
+
   it("the players' view sent and taken off", () => {
     expect(say([event('map.setView', 'level_grids', 'grid-mill', { view_asset_id: null }, { view_asset_id: 'asset-view' })])).toBe('You sent players a new view of a level’s map.');
     expect(say([event('map.setView', 'level_grids', 'grid-mill', { view_asset_id: 'asset-view' }, { view_asset_id: null })])).toBe('You took the players’ view off a level’s map.');

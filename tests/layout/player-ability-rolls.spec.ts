@@ -6,7 +6,10 @@
 //      yet, reads "at level 5"; Lantern oath reads "35%" alone.
 //   6. Nothing spills sideways, and the page's own layout checks find nothing.
 //   7. On the Player tab (page 99, 99-P1, P10, approved 2026-12-22) a pinned ability with uses shows its figure in its
-//      row at the left; its pop-up and the open book of Abilities carry the Roll line.
+//      row at the left; its pop-up carries the Roll line, and so does the open book of Abilities, but for a target, whose
+//      whole roll stands there as its check (#2532).
+//   8. A roll that holds in one situation says it after the number, in the row and in the book; a pinned ability to read
+//      keeps its name alone on its tile at the right (#2555; Francis, 30 Dec 2026).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { allOf, layoutProblems, waitForSettled } from './checks.ts';
@@ -72,6 +75,14 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(f.height).toBeLessThanOrEqual(40);
         expect(f.x + f.width).toBeLessThanOrEqual(words.x + words.width + 1);
         expect(await layoutProblems(page)).toEqual([]);
+        await expect(row.locator('.hand-row__line')).toHaveText('35% when underground, Back each day');
+
+        // 8. A pinned ability to read keeps its name alone.
+        await expect(page.locator('.pinned-tile').filter({ hasText: LONG })).toHaveText(LONG);
+        // On a phone the row stands below the first screen, so its picture is of the row itself.
+        const rowPicture = { path: `test-results/layout-screens/player-ability-roll-row-${size.name}-${scheme}.png` };
+        if (size.name === 'phone') await row.screenshot(rowPicture);
+        else await page.screenshot(rowPicture);
         const rollOf = (part: Locator) => part.locator('.book-line', { has: page.locator('.book-label', { hasText: /^Roll$/ }) });
 
         await row.locator('.hand-row__open').click();
@@ -86,14 +97,20 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: 'Character', exact: true }).click();
         await page.getByRole('button', { name: 'Abilities', exact: true }).click();
         const book = page.getByRole('dialog', { name: 'Abilities' });
-        for (const [name, line] of [
-          ['Water sense', 'Roll d6: 2 or lower succeeds.'],
-          [LONG, 'Roll d6: 5 or higher succeeds.'],
+        for (const [picture, name, check, line] of [
+          ['low', 'Water sense', '2-in-6', 'Roll d6: 2 or lower succeeds.'],
+          // A chance in one situation, with its Roll line (#2555).
+          ['situation', 'Lantern oath', '35% or lower when underground', 'Roll d100: 35 or lower succeeds.'],
+          // A target's check is its whole roll, so no line says it again (#2532).
+          ['target', LONG, '5+ on 1d6 when in tall reeds or thick undergrowth', null],
         ] as const) {
           await book.getByRole('button', { name, exact: true }).click();
           await expect(book.getByRole('heading', { name })).toBeVisible();
-          await expect(rollOf(book).locator('.roll-row')).toHaveText(line);
+          await expect(book.locator('.book-page__chance')).toHaveText(check);
+          if (line) await expect(rollOf(book).locator('.roll-row')).toHaveText(line);
+          else await expect(rollOf(book)).toHaveCount(0);
           await waitForSettled(page, 'the open book');
+          await page.screenshot({ path: `test-results/layout-screens/player-ability-roll-book-${picture}-${size.name}-${scheme}.png` });
           expect(await layoutProblems(page)).toEqual([]);
           if (size.name === 'phone') await book.getByRole('button', { name: 'Back to Abilities' }).click();
         }

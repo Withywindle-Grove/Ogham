@@ -8,8 +8,9 @@ import { idsOf, loadLevelPlaces } from './renamedLevels.ts';
 export interface LevelGridRow {
   id: string;
   placeId: string;
-  /** The map's campaign copy, from the level's map file: the picture of a level whose pack names no other (`pictures`). */
-  assetId: string;
+  /** The map's campaign copy, from the level's map file: the picture of a level whose pack names no other (`pictures`).
+   *  Null on a grid made from the pack's squares (place.drawGrid): it has no picture. */
+  assetId: string | null;
   width: number;
   height: number;
   feet: number;
@@ -32,7 +33,7 @@ export function readGridRow(row: unknown): LevelGridRow | null {
   return {
     id: row.id,
     placeId: String(row.place_id),
-    assetId: String(row.asset_id),
+    assetId: typeof row.asset_id === 'string' ? row.asset_id : null,
     width: num(row.width),
     height: num(row.height),
     feet: num(row.feet),

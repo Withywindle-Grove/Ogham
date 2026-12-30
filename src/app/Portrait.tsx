@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ChangeEvent } from 'react';
+import { useEffect, useId, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { fileLinks } from '../core/files.ts';
 import { sigilLetter } from '../core/myCampaigns.ts';
@@ -19,6 +19,7 @@ export function Portrait({
   size = 'medium',
   previewUrl,
   initials,
+  measured = false,
 }: {
   db: Db;
   campaignId: string;
@@ -29,8 +30,12 @@ export function Portrait({
   previewUrl?: string | null;
   /** The letters shown with no picture, in place of the name's first letter (the party circle's clashing initials, mc-5). */
   initials?: string;
+  /** The picker's: the circle is told the picture's own size, which the Portrait pop-up never draws it larger than. */
+  measured?: boolean;
 }) {
   const [url, setUrl] = useState<string | null>(null);
+  // The shorter side of the picture itself, for `measured` (Portrait.css).
+  const [own, setOwn] = useState<number | null>(null);
   const path = assetId ? `${campaignId}/${assetId}` : null;
 
   useEffect(() => {
@@ -47,8 +52,8 @@ export function Portrait({
 
   const shown = previewUrl ?? (path ? url : null);
   return (
-    <span className={`portrait portrait--${size}`} aria-hidden="true">
-      {shown ? <img className="portrait__img" src={shown} alt="" draggable={false} /> : (initials ?? sigilLetter(name))}
+    <span className={`portrait portrait--${size}`} style={shown && own ? ({ '--portrait-own': `${own}px` } as CSSProperties) : undefined} aria-hidden="true">
+      {shown ? <img className="portrait__img" src={shown} alt="" draggable={false} onLoad={measured ? ({ currentTarget: { naturalWidth, naturalHeight } }) => setOwn(Math.min(naturalWidth, naturalHeight)) : undefined} /> : (initials ?? sigilLetter(name))}
     </span>
   );
 }
@@ -112,6 +117,7 @@ export function PortraitPicker({
             assetId={choice === null ? currentAssetId : null}
             name={name || '?'}
             size="large"
+            measured
             previewUrl={choice ? choice.previewUrl : null}
           />
           {/* Change and Remove side by side: one height and one size of words (p2p-16, 2026-11-18), both the small

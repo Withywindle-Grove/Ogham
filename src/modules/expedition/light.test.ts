@@ -1,7 +1,7 @@
 // Lights burning down (docs/05; 07 lightTypes; ruled M5-8, M5-9). Invented light types.
 import { describe, expect, it } from 'vitest';
 import { timeUnits } from './clock.ts';
-import { burnOnJump, firstToRunOut, leftIn, lightNow, readLightType } from './light.ts';
+import { burnOnJump, firstToRunOut, fuelIds, leftIn, lightNow, readLightType } from './light.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
 const TURN = 600;
@@ -38,6 +38,19 @@ describe('a lit light', () => {
     expect(burnOnJump([rushlight, lamp], 0, 10 * TURN)).toEqual([{ id: 'r', warned: true, outAt: 6 * TURN }]);
     expect(burnOnJump([rushlight, lamp], 10 * TURN, 30 * TURN)).toEqual([{ id: 'l', warned: true, outAt: 24 * TURN }]);
     expect(burnOnJump([rushlight], 6 * TURN, 7 * TURN)).toEqual([]);
+  });
+
+  // Purpose (#2579): what a light burns is named by its type or by the lantern itself (07); a `fuel` on a thing that is
+  // no light is none.
+  it('lists what the lights of a setting burn', () => {
+    const entries = [
+      { kind: 'lightType', data: { fuel: 'lamp-oil' } },
+      { kind: 'lightType', data: { fuelItemId: 'tallow' } },
+      { kind: 'lightType', data: { consumed: true } },
+      { kind: 'item', data: { lightTypeId: 'storm-lantern', fuel: 'eel-oil' } },
+      { kind: 'item', data: { fuel: 'peat' } },
+    ];
+    expect([...fuelIds(entries)]).toEqual(['lamp-oil', 'tallow', 'eel-oil']);
   });
 
   it('the first light to run out (the hour track shows one light symbol)', () => {

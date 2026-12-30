@@ -37,10 +37,73 @@
   font-size: var(--text-14);
 }
 
-.pinned-tile__percent {
-  flex: none;
+/* A pinned skill (PinnedCheck.tsx): its name, and its check at the right. */
+.pinned-tile--check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  row-gap: 0;
+}
+
+.pinned-check__name--tall {
+  grid-row: 2 / span 2;
+}
+
+.pinned-check__name--over {
+  grid-column: 1 / -1;
+}
+
+.pinned-check__figure {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.pinned-check__figure b {
   font-size: var(--text-20);
-  font-weight: var(--weight-book-name);
+}
+
+/* Until the book's font is in (PinnedCheck.tsx). */
+.pinned-check__figure--waits,
+.pinned-check__figure--waits + .pinned-check__at-times {
+  visibility: hidden;
+}
+
+/* A target that holds only at times, under the one that always holds. */
+.pinned-check__at-times {
+  grid-column: 2;
+  display: grid;
+  color: var(--muted);
+  font-size: var(--text-14);
+  text-align: end;
+}
+
+.pinned-check__at-times--under {
+  grid-column: 1 / -1;
+}
+
+/* The copies that are measured: as wide as the tile's room, no height, never seen. */
+.pinned-check__ruler {
+  position: relative;
+  grid-column: 1 / -1;
+  column-gap: var(--space-2);
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.pinned-check__ruler > * {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  white-space: nowrap;
+}
+
+/* As narrow as the name can be with its words whole. */
+.pinned-check__ruler > .pinned-check__word {
+  inline-size: min-content;
+  overflow-wrap: normal;
+  white-space: normal;
 }
 
 .page-groups {

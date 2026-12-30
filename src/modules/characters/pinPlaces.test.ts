@@ -9,7 +9,7 @@ const things = (over: Partial<PinnableThings> = {}): PinnableThings => ({
   spell: has('mire-lamp', 'fog-ring'),
   abilities: [{ name: 'Horn charge', uses: 3 }, { name: 'Bramble blade: Bolster courage', uses: 1 }, { name: 'Turn the drowned', ownAct: true }, { name: 'Sure-footed' }],
   skill: has('reed-climbing'),
-  detail: has('languages'),
+  detail: has('languages', 'patron'),
   reference: has(YEARS),
   ...over,
 });
@@ -17,6 +17,7 @@ const PINS: Pin[] = [
   { kind: 'reference', key: YEARS },
   { kind: 'trait', key: 'Turn the drowned' },
   { kind: 'spell', key: 'fog-ring' },
+  { kind: 'detail', key: 'patron' },
   { kind: 'trait', key: 'Sure-footed' },
   { kind: 'trait', key: 'Bramble blade: Bolster courage' },
   { kind: 'skill', key: 'reed-climbing' },
@@ -27,14 +28,16 @@ const PINS: Pin[] = [
 const keys = (pins: readonly Pin[]) => pins.map((p) => p.key);
 
 describe('where a pin shows (#1824)', () => {
-  // Purpose: what a character spends or does stands at the left, by kind and then in the player's order; what they are
-  // stands at the right, in the player's order alone.
-  it('puts spells, then abilities with uses and acts with a button, then items at the left, and the rest at the right', () => {
+  // Purpose: what a character spends or does stands at the left, by kind and then in the player's order, and the details
+  // after them (Francis, 29 Dec 2026: "at the bottom of the left column"); what else they are stands at the right, in the
+  // player's order alone.
+  it('puts spells, then abilities with uses and acts with a button, then items, then details at the left, and the rest at the right', () => {
     const { left, right } = placePins(PINS, things(), ['Marsh tonic', 'Eel rope']);
     expect(keys(left.spells)).toEqual(['fog-ring', 'mire-lamp']);
     expect(keys(left.abilities)).toEqual(['Turn the drowned', 'Bramble blade: Bolster courage', 'Horn charge']);
     expect(left.items).toEqual(['Marsh tonic', 'Eel rope']);
-    expect(keys(right)).toEqual([YEARS, 'Sure-footed', 'reed-climbing', 'languages']);
+    expect(keys(left.details)).toEqual(['patron', 'languages']);
+    expect(keys(right)).toEqual([YEARS, 'Sure-footed', 'reed-climbing']);
   });
 
   // Purpose: when a pack update gives an ability uses, its pin moves to the left by itself, and back when they go.
@@ -52,9 +55,10 @@ describe('where a pin shows (#1824)', () => {
   it('leaves out a pin of each kind whose thing is gone, and shows it again with the thing', () => {
     const none = () => false;
     const gone = placePins(PINS, { spell: none, abilities: [], skill: none, detail: none, reference: none });
-    expect(gone).toEqual({ left: { spells: [], abilities: [], items: [] }, right: [] });
-    expect(keys(placePins(PINS, things({ skill: none })).right)).toEqual([YEARS, 'Sure-footed', 'languages']);
-    expect(keys(placePins(PINS, things()).right)).toEqual([YEARS, 'Sure-footed', 'reed-climbing', 'languages']);
+    expect(gone).toEqual({ left: { spells: [], abilities: [], items: [], details: [] }, right: [] });
+    expect(keys(placePins(PINS, things({ skill: none })).right)).toEqual([YEARS, 'Sure-footed']);
+    expect(keys(placePins(PINS, things()).right)).toEqual([YEARS, 'Sure-footed', 'reed-climbing']);
+    expect(keys(placePins(PINS, things({ detail: has('languages') })).left.details)).toEqual(['languages']);
   });
 
   // Purpose: a key is read under its own kind only, so a skill and an ability of one name are two pins.

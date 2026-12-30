@@ -146,7 +146,7 @@ export async function layoutProblems(page: Page): Promise<string[]> {
     }
 
     // Text sizes: body at least 16px; nothing under 14px (the type scale's floor, ruled 2026-10-25), but the one named
-    // exception, let through by its selector: a Save tile's and the Armour class tile's at-times line, down to 12 px
+    // exception, let through by its selector: the Armour class tile's at-times line, down to 12 px
     // and never under (pp-24; 06, Type; `--text-save-line`).
     const body = parseFloat(getComputedStyle(document.body).fontSize);
     if (body < 16) problems.push(`body text is ${body}px`);

@@ -123,8 +123,8 @@ describe('the Details book (99-P12 to P14)', () => {
     expect(within(book).getByRole('article').textContent).toContain('Oath of light May never douse a light on purpose.');
   });
 
-  // Purpose: the star before a name pins that detail, and it stands at the right with its words; its tap opens the book
-  // at that page.
+  // Purpose: the star before a name pins that detail, and its tile shows its words; its tap opens the book at that page.
+  // (Where the tile stands: playerPageRight.test.tsx.)
   it('pins a detail, whose tile opens the book at its page', async () => {
     const { user, book } = await openDetails();
     await user.click(within(contents(book)).getByRole('button', { name: /^Pin Patron/ }));
