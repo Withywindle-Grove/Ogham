@@ -1,6 +1,5 @@
-// What the setting rules fill in for a character (ruled 2026-10-25): worked out from its scores, class and level
-// with the setting's fill hooks; fields linked by a sheet layout's `fill` show their value, and the rest are listed
-// in "From your setting" on the full sheet.
+// What the setting rules fill in for a character, from its scores, class and level with the setting's fill hooks; fields
+// linked by a sheet layout's `fill` show their value, and the rest are listed in "From your setting" on the full sheet.
 import { classDataAsCast } from '../modules/characters/spellListPick.ts';
 import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests, type BestFill, type Filled } from '../modules/library/fills.ts';
 import { situationScale, skillTargetsBySource, targetNotes, type TargetAtTimes } from '../modules/library/skillTargets.ts';
@@ -9,6 +8,7 @@ import { abilityKeys, abilityNames, classRace, raceDataAsPlayed, raceRefAsPlayed
 import { storedScore } from '../modules/characters/scores.ts';
 import { acDirection, acDirectionStated, acLines, unarmouredAc, workOutAc, type AcDirection, type AcWorkedOut, type WornGear } from '../modules/characters/play.ts';
 import { acBonusCounts, acBonusesOf, classUnarmouredAcOf, joinNotes, saveBonusNotes, xpBonusesOf, type AcBonus, type ClassUnarmouredAc, type PickedBonuses, type XpBonusPart } from '../modules/characters/bonuses.ts';
+import { literacyFills, literacyFollowsRules } from '../modules/characters/literacy.ts';
 import { layoutHints, pickedTraitEntries, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
@@ -64,7 +64,7 @@ export function settingFills(setting: CampaignSetting, character: FillFor, field
   const { filled: hooked } = fillsAtCreation(hooks, setting.rulesSets, { level: character.level, scores: character.scores, klass, race, ...(direction ? { acDirection: direction } : {}), ...(character.expertise ? { expertise: character.expertise } : {}) });
   // Movement, skills and save modifiers from the race and rules set (ct3-10, ct3-12a); the level for a chance by level (A-D3).
   const skillsFor = { klass, race, classRef: character.classRef, raceRef: raceRefAsPlayed(character.raceRef, raceIds, klass), level: character.level };
-  const filled = { ...hooked, ...ruleFills(setting.rulesSets, skillsFor, hooked) };
+  const filled = { ...hooked, ...ruleFills(setting.rulesSets, skillsFor, hooked), ...literacyFills(fieldDefs, hooked, klass, character.level) };
   const saveKeys = Object.keys(filled).filter((k) => k.startsWith('saves.')).map((k) => k.slice('saves.'.length));
   const scaleOf = situationScale(setting.rulesSets, klass);
   const targets = skillTargetsBySource(scaleOf, race, klass, filled);
@@ -283,7 +283,7 @@ export function characterFigures(
   const standsFor = !raceName && klass && setting ? classRace(klass, setting.all.filter((e) => e.kind === 'race')) : null;
   const shownRace = raceName ?? standsFor?.name ?? null;
   for (const f of fieldDefs) {
-    if (!empty(values[f.key])) continue;
+    if (!empty(values[f.key]) && !literacyFollowsRules(f, values[f.key], character.editedFields ?? [], klass, setting?.rulesSets ?? [])) continue;
     const link = fills?.links.get(f.key);
     if (link && fills && !empty(fills.filled[link])) values[f.key] = showFilled(fills.filled[link]);
     else if (shownRace && /^race$/i.test(f.key)) values[f.key] = shownRace;

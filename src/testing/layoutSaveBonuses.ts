@@ -15,6 +15,8 @@
 //     11, +6 from the kindred and +6 from the class, both always: 5, then held at 1 ("no lower than 1"); Fever 13 with
 //     +14 against venom from the kindred and +1 from the class (one row naming both), held at 1; Barrow 15 with −6
 //     against venom: "→ 21", as worked. Fever has its own line from the pack (as `savenotes`).
+//   `classfacts` (#2583, #2594): no save bonus; the kindred's two armour class bonuses, one against giants and a penalty
+//     in lantern light, and a class that cannot read up to level 3.
 //   With `savesmessy` and `saves20` Drowning's tile word is "Drown" (the rules set's `short`, layoutP1Character.ts), so
 //   all five labels fit five across a phone and the at-times lines are seen not to drop the row (ruling 7).
 
@@ -27,7 +29,7 @@ export const P1_UNBREAKABLE_CONDITION = 'Fenfirelanternwardensbane';
 /** The long armour class `when` (`savesmessy`). */
 export const P1_LONG_AC_WHEN = 'when wading against bog lurkers in deep water';
 
-export const SAVE_BONUS_HEADS = ['saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop'] as const;
+export const SAVE_BONUS_HEADS = ['saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'classfacts'] as const;
 type SaveBonusHead = (typeof SAVE_BONUS_HEADS)[number];
 
 const RACE: Record<SaveBonusHead, Record<string, unknown>> = {
@@ -62,6 +64,8 @@ const RACE: Record<SaveBonusHead, Record<string, unknown>> = {
       { bonus: -6, vs: 'venom', saves: ['barrow'] },
     ],
   },
+  // Two armour class bonuses of one kindred (#2583): one against a kind of foe, and a penalty in one situation.
+  classfacts: { acBonus: [{ value: 2, when: 'against giants' }, { value: -1, when: 'in lantern light' }] },
 };
 
 const CLASS: Record<SaveBonusHead, Record<string, unknown>> = {
@@ -75,6 +79,8 @@ const CLASS: Record<SaveBonusHead, Record<string, unknown>> = {
       { bonus: 1, vs: 'venom', saves: ['fever'] },
     ],
   },
+  // A class that cannot read up to level 3, Brannoch's own (#2594), though his Wits of 10 would.
+  classfacts: { literacy: { value: 'Cannot read', toLevel: 3 } },
 };
 
 const isHead = (head: string): head is SaveBonusHead => (SAVE_BONUS_HEADS as readonly string[]).includes(head);

@@ -8,6 +8,7 @@ import { showFilled, wasRoundedDown, type Filled } from '../library/fills.ts';
 import { rollDie, type RollSides } from '../library/rolls.ts';
 import { chanceInN, classSkillScale, lowFaces } from '../library/skillChance.ts';
 import { conModifierApplies, hpModifierOf } from './guidance.ts';
+import { classLiteracyAt, isLiteracyFill } from './literacy.ts';
 import { skillOdds } from './skillOdds.ts';
 import { columnKinds, modifierCells, signedNumber, type ColumnKind } from './modifierColumns.ts';
 import { possessive } from '../../core/nameWords.ts';
@@ -307,7 +308,9 @@ export function explainFigure(name: string, input: Explaining, ctx: FigureContex
   } else if (head === 'abilityModifiers' && key) {
     const [ability = key] = key.split('.');
     const score = ctx.scores[ability];
-    lines.push(`From ${label(ability)}${score !== undefined ? ` ${score}` : ''}: ${key.includes('.') ? shown : abilityLines(value ?? null, columnKinds(ctx.rulesSets)).join(', ') || shown}.`);
+    // The class's own literacy (#2594): the score has no say in it at this level.
+    if (isLiteracyFill(name) && classLiteracyAt(input.klass, input.level) !== null) lines.push(`${shown}: ${possessive(input.klassName ?? 'your class')} own at level ${input.level}.`);
+    else lines.push(`From ${label(ability)}${score !== undefined ? ` ${score}` : ''}: ${key.includes('.') ? shown : abilityLines(value ?? null, columnKinds(ctx.rulesSets)).join(', ') || shown}.`);
   }
   if (lines.length === 0) lines.push(`${ctx.label(name)} ${shown}: your setting's rules give this${input.klassName ? ` for a ${input.klassName} at level ${input.level}` : ''}.`);
   const note = ctx.notes?.[name];

@@ -498,7 +498,7 @@ function armourWhen(when) {
 }
 
 /**
- * The kindred's and class's own bonuses (cs-7, 07 the survey's fields): `acBonus` a whole number or { value, when? }
+ * The kindred's and class's own bonuses (cs-7, 07 the survey's fields): `acBonus` a whole number, { value, when? } or a list of them
  * (a `when` the app can't read as armour is counted at the table, not in AC); a class's progression `acBonus` by
  * level; `saveBonus` a whole number, { bonus, vs?, saves? } or a list of them (shown beside the saves).
  */
@@ -508,9 +508,9 @@ function bonusNotes(file) {
   const entries = [...entriesOf(file, 'races').map((e) => ['races', e]), ...entriesOf(file, 'classes').map((e) => ['classes', e])];
   for (const [kind, entry] of entries) {
     const where = `${kind}: "${label(entry)}"`;
-    const ac = entry.acBonus;
-    if (ac !== undefined && !isWhole(ac)) {
-      if (!isObject(ac) || !isWhole(ac.value) || (ac.when !== undefined && !isText(ac.when))) notes.push(`${where}: acBonus should be a whole number, or { value: a whole number, when?: "unarmoured or light armour" }.`);
+    for (const ac of entry.acBonus === undefined ? [] : [entry.acBonus].flat()) {
+      if (isWhole(ac)) continue;
+      if (!isObject(ac) || !isWhole(ac.value) || (ac.when !== undefined && !isText(ac.when))) notes.push(`${where}: acBonus should be a whole number, { value: a whole number, when?: "unarmoured or light armour" }, or a list of them.`);
       else if (isText(ac.when) && armourWhen(ac.when) === null) notes.push(`${where}: acBonus when "${ac.when}" isn't about armour (unarmoured, light, medium or heavy armour), so it's named in AC's breakdown and counted at the table, not in AC.`);
     }
     if (kind === 'classes' && Array.isArray(entry.progression)) {
@@ -544,6 +544,24 @@ function bonusNotes(file) {
   return notes;
 }
 
+/**
+ * A class's own literacy (#2594): `{ value, toLevel? }`. A `value` the pack's own `literacyNote` has no words for draws
+ * no line on the sheet.
+ */
+function literacyNotes(file) {
+  const levels = entriesOf(file, 'rulesSets').filter((r) => isObject(r.literacyNote)).flatMap((r) => Object.keys(r.literacyNote));
+  return entriesOf(file, 'classes').flatMap((klass) => {
+    const own = klass.literacy;
+    if (own === undefined) return [];
+    const where = `classes: "${label(klass)}"`;
+    if (!isObject(own) || !isText(own.value) || (own.toLevel !== undefined && !(isWhole(own.toLevel) && own.toLevel >= 1))) {
+      return [`${where}: literacy should be { value: "the literacy, in the words of the score's table", toLevel?: the last level it holds at }.`];
+    }
+    if (levels.length === 0 || levels.some((l) => l.trim().toLowerCase() === own.value.trim().toLowerCase())) return [];
+    return [`${where}: literacy "${own.value}" isn't in the rules set's literacyNote (${list(levels.map((l) => `"${l}"`))}), so the sheet draws no line for it.`];
+  });
+}
+
 /** The rules set and each `byOption` override, for the shapes an option may change. */
 const withOverrides = (where, rules) => [
   { at: where, part: rules },
@@ -567,7 +585,7 @@ export function creationNotes(file) {
       notes.push(`${where}: alignmentVisibility "${rules.alignmentVisibility}" isn't one of ${list(ALIGNMENT_VISIBILITY)}.`);
     }
   }
-  return [...notes, ...kindNotes(file), ...primeXpNotes(file), ...fillNotes(file), ...raceShapeNotes(file), ...skillTargetNotes(file), ...bonusNotes(file)];
+  return [...notes, ...kindNotes(file), ...primeXpNotes(file), ...fillNotes(file), ...raceShapeNotes(file), ...skillTargetNotes(file), ...bonusNotes(file), ...literacyNotes(file)];
 }
 
 /** How many of the creation shapes a pack holds, for the checker's summary (only parts that are there). */

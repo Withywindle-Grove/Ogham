@@ -443,6 +443,17 @@ function listLevelsOf(file, listId, classId) {
   return found ? levels : null;
 }
 
+/**
+ * The levels at which a class's `armourClass` and its progression's `acBonus` are both in force (#2582), read as the app
+ * does (`classUnarmouredAcOf` and `acBonusesOf`, src/modules/characters/bonuses.ts): the armour class of the last row
+ * that gives one, the bonus of the level's own row alone.
+ */
+function armourClassTwice(entry) {
+  const rows = (Array.isArray(entry.progression) ? entry.progression : []).filter((r) => isObject(r) && typeof r.level === 'number');
+  const from = Math.min(...rows.filter((r) => r.armourClass !== undefined && r.armourClass !== null).map((r) => r.level));
+  return rows.filter((r) => r.level >= from && isWhole(r.acBonus) && r.acBonus !== 0).map((r) => r.level).sort((a, b) => a - b);
+}
+
 /** `progression[].armourClass` and `extra` (G-61); `skills.mode: "points"` (G-66). */
 function classNotes(file) {
   const notes = [];
@@ -461,6 +472,8 @@ function classNotes(file) {
         notes.push(`${at}: extra should map a label to a value, like { "Unarmed damage": "1d4" }.`);
       }
     }
+    const twice = armourClassTwice(entry);
+    if (twice.length > 0) notes.push(`${where}: progression gives both armourClass and acBonus at level ${list(twice.map(String))}, and the app adds the two; if they are the same gain, take acBonus out.`);
     const skills = entry.skills;
     // What each class skill does (G-210, R3-13): `notes` maps a skill key to its words, keyed like names and byLevel;
     // `note` is the class-wide line. A string `notes` (older packs) is read as the class-wide line.
