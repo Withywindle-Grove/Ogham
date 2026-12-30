@@ -75,7 +75,7 @@ import { registry } from './services.ts';
 import { usePhone } from './useWide.ts';
 import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { useLastGoodRules } from './PlaceRules.tsx';
-import { PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage } from './PlayersScenePage.tsx';
+import { PLAYERS_SCENE_WAITING, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage } from './PlayersScenePage.tsx';
 import { PlayersBottomTiles, PlayersTopTiles } from './PlayersSceneTiles.tsx';
 import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
@@ -864,7 +864,8 @@ export function PartyGroups({
   // on a day's travel, in town, between expeditions. What no tile opens yet stands under the place's card.
   const playersPageOf = (n: number) => {
     // Between expeditions the town is told by the character's own place in it; the GM's view as the player reads it apart.
-    if (townWaits && !expedition) return <PlayersSceneLoading />;
+    // The same page with the same key as below, so that a pop-up opened from a notice while it loads stays open.
+    if (townWaits && !expedition) return <PlayersScenePage key={n} group={n} {...PLAYERS_SCENE_WAITING} />;
     // The page of a town (#2248), where the character the player plays now is in one: also one who stayed there while the
     // party is away. For a reader with several characters in the group, the active one's, else the first's.
     const theirIds = marchers.filter((m) => m.ownerUserId === me && groupOf(members, m.id) === n).map((m) => m.id);
