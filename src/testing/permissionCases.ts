@@ -140,7 +140,7 @@ import { setCheckInForce, setRegionSwitch, setRuleEye } from '../modules/expedit
 import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
-import { drawLevelGrid } from '../modules/expedition/drawnGrid.ts';
+import { drawLevelGrid, sendLevelDrawing } from '../modules/expedition/drawnGrid.ts';
 import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { setGridFeet } from '../modules/expedition/setGridFeet.ts';
 import { breakNight, endNight, putNightAway, startNight } from '../modules/expedition/groupNights.ts';
@@ -514,7 +514,7 @@ export interface CaseWorld {
  * Account-level changes (your own name) aren't campaign events, nor is a pack's own change (library.update). Nor is the
  * players' copy of a level's picture (map.sendView, log 'none', as library.addPicture): the GM's device sends it again
  * after each move or reveal, which the log already holds; its asset row's line is the table's own (`assets.insert`),
- * not the command's (fix-959-db-red). Nor is which door is which way (map.sendDoors, #1791; map.sendDoorsOfLevels, #2105), sent again each time the GM
+ * not the command's (fix-959-db-red). Nor is the app's own drawing of a level (map.sendDrawing, #1863), for the same reason. Nor is which door is which way (map.sendDoors, #1791; map.sendDoorsOfLevels, #2105), sent again each time the GM
  * opens the map: nothing in the game changes. A ballot (sceneVote.cast, #1660) writes no event at all: the GM reads every event,
  * and a ballot is its own player's secret.
  */
@@ -528,6 +528,7 @@ export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
   'rule.skipped',
   'library.addPicture',
   'map.sendView',
+  'map.sendDrawing',
   'map.sendDoors',
   'map.sendDoorsOfLevels',
   'place.drawGrid',
@@ -599,6 +600,9 @@ const onSuggestion = (as: 'writer' | 'caller' | 'neither') => async (w: CaseWorl
 
 /** Player A's request to switch characters, waiting for the GM (#1827). */
 const askedSwitch = async (w: CaseWorld) => ({ request: await w.freshCharacterSwitch() });
+
+/** The drawing of a level of which nothing is known (map.sendDrawing). */
+const NO_DRAWING = { floor: [], walls: [], caves: [], rounds: [], ends: [], stairs: [], features: [] };
 
 /** One level with no doors to send, as map.sendDoorsOfLevels takes it. */
 const doorsOfOne = ({ campaignId, gridId }: { campaignId: string; gridId: string }) => ({ campaignId, levels: [{ gridId, ties: [], ways: {} }] });
@@ -1555,6 +1559,13 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can remove any character's status", 'gm', removeStatus, async (w) => ({ character: w.ash, status: await w.freshStatus('ash') }), true),
   rule("a player can step their own character's status up a level", 'playerA', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true), step: 1 as const }), true),
   rule("a player can't step someone else's status", 'playerB', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true), step: 1 as const }), false),
+  // A secret condition's status is the GM's alone to end (kpgc-2, #1273), until every part of it is shown.
+  rule("a player can't remove a secret condition's status from their own character", 'playerA', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden') }), false),
+  rule("the GM can remove a secret condition's status", 'gm', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden') }), true),
+  rule("a player can't end a secret condition's status by its last step down", 'playerA', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true, false, 'hidden'), step: -1 as const }), false),
+  rule("a player can step a secret condition's status up a level", 'playerA', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true, false, 'hidden'), step: 1 as const }), true),
+  rule("the GM can end a secret condition's status by its last step down", 'gm', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true, false, 'hidden'), step: -1 as const }), true),
+  rule('a player can remove a status whose secret condition is wholly shown', 'playerA', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'shown') }), true),
   // The time left (the GM's stepper, follow-up to the status rings): the GM's only, not even the character's player.
   rule("the GM can change a status's time left", 'gm', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), true),
   rule("a player can't change the time left of their own character's status", 'playerA', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), false),
@@ -1667,6 +1678,10 @@ export const permissionCases: PermissionCase[] = [
   // map.sendView (#959, sb-1): the players' copy of a level's picture is sent by the GM's device alone.
   rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, asOf: 0, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
   rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, asOf: 0, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
+  // map.sendDrawing (#1863): what a group's players may know of a level that the app draws, sent by the GM's device alone.
+  rule("the GM can send a group a level's drawing", 'gm', sendLevelDrawing, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, drawing: NO_DRAWING, asOf: 0 }), true),
+  rule("a player can't send a level's drawing", 'playerA', sendLevelDrawing, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, drawing: NO_DRAWING, asOf: 0 }), false),
+  rule("an outsider can't send a level's drawing", 'outsider', sendLevelDrawing, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, drawing: NO_DRAWING, asOf: 0 }), false),
   // map.sendDoors (#1791): which door is which way of the pack is the GM's secret, sent by the GM's device alone.
   rule("the GM can send which door of a level is which way", 'gm', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), true),
   rule("a player can't send which door of a level is which way", 'playerA', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), false),

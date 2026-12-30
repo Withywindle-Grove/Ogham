@@ -45,8 +45,8 @@ export default defineConfig({
       workbox: {
         // Cache the app and its bundled fonts so it opens offline.
         globPatterns: ['**/*.{js,css,html,woff2,png}'],
-        // The component gallery is a developer page: not cached, and never answered with the app.
-        globIgnores: ['**/gallery*.html'],
+        // The component gallery and the print trial are developer pages: not cached, and never answered with the app.
+        globIgnores: ['**/gallery*.html', '**/printTrial-*', '**/low-marsh-*'],
         navigateFallbackDenylist: [/^\/gallery/],
       },
     }),
