@@ -100,6 +100,7 @@ import { PlayersVoteSpecimens } from './PlayersVoteSpecimens.tsx';
 import { TimerSpecimens } from './TimerSpecimens.tsx';
 import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
+import { PriceButtonSpecimens } from './PriceButtonSpecimens.tsx';
 import { SkylineSpecimens } from './SkylineSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
@@ -1101,6 +1102,13 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (town TWN6, #2253; M105, M109); new pictures. */}
       <Section id="skyline" title="The skyline of a town with no picture">
         <SkylineSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (#2259; twn-44, twn-64; M138); new pictures. */}
+      <Section id="price-button" title="The button that pays">
+        <BookType>
+          <PriceButtonSpecimens Specimen={Specimen} />
+        </BookType>
       </Section>
 
       {reason && (

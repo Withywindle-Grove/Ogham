@@ -1,0 +1,21 @@
+/* The button that pays (twn-44, twn-64; `PriceButton`): the two coins at the left of the price. */
+.price-words {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.price-words > .icon {
+  flex: none;
+}
+
+.price-button {
+  flex: none;
+  min-inline-size: calc(var(--tap) * 2);
+  max-inline-size: 100%;
+}
+
+/* A list's: each one its cell's width, so that all have one. */
+.price-button--wide {
+  inline-size: 100%;
+}
