@@ -92,7 +92,12 @@ for (const [width, height] of [[1180, 820], [375, 812]] as const) {
         const sheet = await openStack(page, /^12000 square iron nails/, /^12000 square iron nails/);
         const field = sheet.getByRole('textbox', { name: 'How many' });
         await expect(field).toHaveValue('12000');
-        expect(await field.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        // On a fault the message says the widths and the font, so a run in another browser shows the size of it.
+        const fit = await field.evaluate((el) => {
+          const s = getComputedStyle(el);
+          return el.scrollWidth <= el.clientWidth ? 'fits' : `number ${el.scrollWidth}, box ${el.clientWidth}, pill ${el.parentElement!.clientWidth}, ${s.fontSize} ${s.fontFamily}, padding ${s.padding}`;
+        });
+        expect(fit).toBe('fits');
         await expect(sheet.locator('.dialog__actions button')).toHaveText(['Destroy 12,000', 'Give 12,000']);
         await drawn(page, `how-many-2384-large-${width}-${scheme}`);
       });
