@@ -1,0 +1,3 @@
+- 2026-12-30 — [perf] The Resting and Waking tiles are read when a town rest, a night's gain or the campaign's clock changes; every log line reads them again only while Waking shows — Why: hit points change elsewhere, and a page with no rest must not read at each log line — Claude — #2273
+- 2026-12-30 — [visual] The Resting and Waking tiles stand over the group's notices, on the tablet too — Why: they are a must-do of one player, and M126 draws them first — Claude — #2273
+- 2026-12-30 — [layout] The GM's notice of an ask for a service is the shop's notice with the quill: one tile an ask, the tap opens the answer, ✕ hides it on this device and the ask stays open — Why: one behaviour for each ask of a town (#2261) — Claude — #2680

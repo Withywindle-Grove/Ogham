@@ -1,6 +1,7 @@
 // A player's page of a town (#2248; docs/specs/town.md, TWN3 and "What each player may read"; mockups M56, M57, M84, M88,
 // M107, M110, M112, M115, M117 and M120, approved 2026-12-27), for the place where the player's own character is: the town,
 // or a place in it. It stands in the frame of the GM's page (GmTownPage.tsx) and shares its parts:
+//   Over the card: until when the character rests, or what their nights gave (PlayersTownRest.tsx; M126, M128, M146).
 //   The card (PlayersPlaceCard.tsx): the name, and the words the GM opened, whole. A person's name is plain words.
 //   The top row: the group's shared map. With none, Places where the player knows a place here, else a grey Map (M110).
 //   Behind both, #2250's: pick a place, then Move on (PlayersTownMap.tsx).
@@ -34,6 +35,7 @@ import { PlayersPicturesContext } from './playersPictures.ts';
 import { PlayersPlaceCard, type PlayersPlaceCardProps } from './PlayersPlaceCard.tsx';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { PlayersTownMap } from './PlayersTownMap.tsx';
+import { usePlayersTownRest } from './PlayersTownRest.tsx';
 import type { TownPerson } from './TownMap.tsx';
 import type { TownOffers } from './townOffers.ts';
 import { GreyTiles } from './TownTiles.tsx';
@@ -102,15 +104,16 @@ export function useGroupTownNames(db: Db, campaignId: string, on: boolean, asPla
 export const onTownsPage = (own: boolean, groupInTown: boolean): boolean => own || groupInTown;
 
 /** The page's areas, in the phone's order (GmTownPage.css): the notices, the top row, the action tiles, the card, the tiles. */
-function Frame({ group, top, actions, card, tiles }: { group: number | null; top: ReactNode; actions?: ReactNode; card: ReactNode; tiles?: ReactNode }) {
+function Frame({ group, own, top, actions, card, tiles }: { group: number | null; /** The character's own notice, over the group's (M126). */ own?: ReactNode; top: ReactNode; actions?: ReactNode; card: ReactNode; tiles?: ReactNode }) {
   const wide = useWide();
   const [notices, pictures, suggestions] = [useContext(PlayersNoticesContext), useContext(PlayersPicturesContext), useContext(PlayersSuggestionsContext)];
   const said = group !== null && (notices !== null || pictures !== null || suggestions !== null) && <PlayersNotices group={group} />;
   return (
     <BookFaces>
       <div className="town-page town-page--player">
-        {!wide && said && (
+        {!wide && (own || said) && (
           <div className="town-page__area" data-area="notices">
+            {own}
             {said}
           </div>
         )}
@@ -121,6 +124,7 @@ function Frame({ group, top, actions, card, tiles }: { group: number | null; top
           {actions}
         </div>
         <div className="town-page__area" data-area="card">
+          {wide && own}
           {wide && said}
           {card}
         </div>
@@ -193,6 +197,7 @@ export function placeInTown(town: PlayersScene['town'], actor: string, here: Pla
 export function PlayersTownPage({ db, userId, campaignId, group, place, map, known, moves, trade, foot, ...card }: PlayersTownPageProps) {
   const online = useOnline();
   const blocked = useBlockedSheet();
+  const rest = usePlayersTownRest({ db, user: moves.user, campaignId, character: trade.character, asPlayer: moves.asPlayer });
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const townMap = { db, campaignId, group, explain: blocked.explain, ...moves };
@@ -219,6 +224,7 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
     <>
       <Frame
         group={group}
+        own={rest}
         top={top}
         actions={<PlayersTownTrade db={db} campaignId={campaignId} {...moves} {...trade} names={known && moves.names} explain={blocked.explain} />}
         card={

@@ -106,6 +106,7 @@ import { GmNoticesProvider } from './gmNotices.tsx';
 import { GmTimers } from './gmTimers.tsx';
 import { GmAddedNotes } from './GmAddedNotes.tsx';
 import { GmStoredCoins } from './GmStoredCoins.tsx';
+import { GmServiceAskNotices } from './GmServiceAskNotices.tsx';
 import { GmShopAskNotices } from './GmShopAskNotices.tsx';
 import { GmSwitchNotes } from './GmSwitchNotes.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
@@ -750,6 +751,8 @@ export function GmCampaign({
       <GmSwitchNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} />
       {/* What a player asks at a town's shop, whatever group the Scene shows (#2261 to #2263). */}
       <GmShopAskNotices db={db} user={user} campaign={campaign} active={onScene && !viewing} setting={setting} />
+      {/* What a player asks at a town's services (#2680). */}
+      <GmServiceAskNotices db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} setting={setting} />
       <BelowTopRowProvider below={compactStrip}>
     <section className={`gm${bar ? ' gm--bar' : ''}${section === 'players' ? ' book-faces' : ''}`}>
       {top}
