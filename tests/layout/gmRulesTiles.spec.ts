@@ -103,7 +103,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       });
 
       // Purpose (97-G24; #1680): Encounters and Resting stand over the first level, two boxes of one size, side by side but
-      // on a phone, where they stand one under the other as two rows with a thin line between (#2452); neither name breaks; a tap turns one off and moves nothing.
+      // on a phone, where they stand one under the other, 8 px or more and a thin line between (#2452); neither name breaks; a tap turns one off and moves nothing.
       test('Region: the Encounters and Resting switches', async ({ page }) => {
         await openScene(page);
         const sheet = await openRegion(page, 'Rules');
@@ -112,7 +112,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         const [a, b, name] = [await box(encounters), await box(resting), await box(sheet.getByRole('heading', { name: 'The Drowned Harbour' }))];
         expect([Math.round(b.width), Math.round(b.height)]).toEqual([Math.round(a.width), Math.round(a.height)]);
         if (phone) {
-          expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
+          expect(b.y).toBeGreaterThanOrEqual(a.y + a.height + 8);
           for (const row of [a, b]) expect(row.height).toBeGreaterThanOrEqual(44);
           expect(await resting.evaluate((el) => getComputedStyle(el.closest('.region-sheet__switch')!).borderTopStyle)).toBe('solid');
         } else expect([Math.round(b.y), b.x >= a.x + a.width + 8]).toEqual([Math.round(a.y), true]);

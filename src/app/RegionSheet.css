@@ -28,6 +28,8 @@
 
 @media (max-width: 599px) {
   .region-sheet__switch + .region-sheet__switch {
+    margin-block-start: var(--space-1);
+    padding-block-start: var(--space-1);
     border-block-start: var(--line-hair) solid var(--rule);
     border-radius: 0;
   }
