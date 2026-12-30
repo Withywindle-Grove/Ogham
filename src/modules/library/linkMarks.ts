@@ -134,6 +134,37 @@ export const styledWords = (value: string): string =>
 /** The text with every mark replaced by its words: what any reader sees where a link isn't a tap. */
 export const plainLinks = (value: string): string => (value.includes('[[') ? markNodes(value).map(nodeWords).join('') : value);
 
+const START = /\[\[[A-Za-z]+:/;
+/** A text's plain words; of each start that never closes nothing stays but what stood after its target and the word there. */
+function cutStarts(value: string): string {
+  let done = plainLinks(value);
+  // The last start first, until none is left: what stood round a piece can meet and make another.
+  for (let turns = 1; START.test(done); turns += 1) {
+    if (turns > 200) return done.replace(/\[\[[A-Za-z]+:[\s\S]*$/, '');
+    done = done.replace(/^([\s\S]*)\[\[[A-Za-z]+:(?:\s|\](?!\]))*(?:[^\][|\n]*\||[^\][|:\s]*\s*:)?\s*[^\]\s]*(?:\]\])?/, '$1');
+  }
+  return done;
+}
+/** The first mark with no other in it. */
+const innermost = (text: string): string | undefined => /\[\[[A-Za-z]+:(?:(?!\[\[|\]\])[\s\S])*\]\]/.exec(text)?.[0];
+
+/**
+ * The text as it is, unless a pack wrote a mark wrong in it: then its plain words, with no id left of a link that never
+ * closes. The words are those that the database gives a player (private.marked_text, private.plain_link_text): for what
+ * a GM's device hands on to players.
+ */
+export function withoutBrokenMarks(value: string): string {
+  if (!START.test(plainLinks(value))) return value;
+  if (!value.includes(`[[${STYLE_KIND}:`)) return cutStarts(value);
+  let done = value;
+  for (let piece = innermost(done); piece !== undefined; piece = innermost(done)) {
+    const said = piece.startsWith(`[[${STYLE_KIND}:`) ? (/^[^|]*\|([\s\S]*)\]\]$/.exec(piece)?.[1] ?? '') : cutStarts(piece);
+    done = done.replaceAll(piece, () => said);
+  }
+  // A style mark that nobody closed names nothing: its words stay.
+  return cutStarts(done.replace(/\[\[mark:[A-Za-z]*\|/g, ''));
+}
+
 /** A stored value's words, its marks as labels; null when it is no text or blank. */
 export const plainWords = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? plainLinks(value) : null);
 

@@ -20,7 +20,7 @@ import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { BookTable } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { GmMark } from '../ui/GmLine.tsx';
-import { forSale } from './itemCopy.ts';
+import { forSale } from '../modules/library/forSale.ts';
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
 import { ItemEntry } from './ItemEntry.tsx';
 import { chapterFor, RuleEntries, sourceWords } from './RuleChapter.tsx';

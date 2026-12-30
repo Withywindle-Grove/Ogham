@@ -56,7 +56,7 @@ const record = (value: unknown): Record<string, unknown> => (typeof value === 'o
 /**
  * What the campaigns using a pack hold (the owner's reads: the owner is the GM of each campaign the pack is attached
  * to): their characters' stored ids, field definitions, rule choices, places made in play, the items no character
- * carries and the conditions still on someone (a secret one stores no condition: #1233). Null if any part
+ * carries and the conditions still on someone (a secret one's from the GM's own row: #1233). Null if any part
  * couldn't be read.
  */
 export async function loadUsesWorld(db: Db, packId: string): Promise<UsesWorld | null> {
@@ -66,7 +66,7 @@ export async function loadUsesWorld(db: Db, packId: string): Promise<UsesWorld |
   const using = uses.data.map((row) => ({ campaignId: row.campaign_id, campaignName: row.campaigns?.name ?? 'A campaign' }));
   if (using.length === 0) return { campaigns: [], characters: [] };
   const ids = using.map((u) => u.campaignId);
-  const [actors, play, lines, fields, links, places, statuses] = await Promise.all([
+  const [actors, play, lines, fields, links, places, statuses, truths] = await Promise.all([
     allRows((from, to) => db.from('actors').select('id, campaign_id, name, classes, race_ref, spell_book, creation, fields').in('campaign_id', ids).order('id').range(from, to)),
     allRows((from, to) => db.from('character_play').select('actor_id, prepared, chosen').in('campaign_id', ids).order('actor_id').range(from, to)),
     allRows((from, to) => db.from('inventory_lines').select('id, campaign_id, actor_id, source_pack_id, source_entry_id').in('campaign_id', ids).order('id').range(from, to)),
@@ -74,8 +74,11 @@ export async function loadUsesWorld(db: Db, packId: string): Promise<UsesWorld |
     db.from('campaign_packs').select('campaign_id, pack_id, option_choices').in('campaign_id', ids),
     allRows((from, to) => db.from('places').select('id, campaign_id, name, pack_id, pack_entry_id, undone').in('campaign_id', ids).order('id').range(from, to)),
     allRows((from, to) => db.from('character_statuses').select('id, campaign_id, condition_id').in('campaign_id', ids).is('ended_at', null).eq('undone', false).order('id').range(from, to)),
+    allRows((from, to) => db.from('status_hidden_parts').select('id, condition_id').in('campaign_id', ids).order('id').range(from, to)),
   ]);
-  if (!actors || !play || !lines || !fields || links.error || !places || !statuses) return null;
+  if (!actors || !play || !lines || !fields || links.error || !places || !statuses || !truths) return null;
+  // A status from a secret condition names none where players read it; the GM's own row of it does (#1233).
+  const secretly = new Map(truths.map((t) => [t.id, t.condition_id]));
   const campaigns: UsesCampaign[] = using.map((u) => ({
     id: u.campaignId,
     name: u.campaignName,
@@ -85,7 +88,7 @@ export async function loadUsesWorld(db: Db, packId: string): Promise<UsesWorld |
       .map((l) => ({ packId: l.pack_id, optionChoices: Object.fromEntries(Object.entries(record(l.option_choices)).map(([k, v]) => [k, String(v)])) as Choices })),
     places: places.filter((p) => p.campaign_id === u.campaignId).map((p) => ({ name: p.name, packId: p.pack_id, packEntryId: p.pack_entry_id, undone: p.undone })),
     stash: lines.filter((l) => l.campaign_id === u.campaignId && !l.actor_id).map((l) => ({ sourcePackId: l.source_pack_id, sourceEntryId: l.source_entry_id })),
-    conditions: statuses.filter((s) => s.campaign_id === u.campaignId).flatMap((s) => (s.condition_id ? [s.condition_id] : [])),
+    conditions: statuses.filter((s) => s.campaign_id === u.campaignId).flatMap((s) => s.condition_id ?? secretly.get(s.id) ?? []),
   }));
   const characters: UsesCharacter[] = actors.map((a) => {
     const row = play.find((p) => p.actor_id === a.id);

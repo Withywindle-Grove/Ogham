@@ -12,7 +12,7 @@
 // device from the campaign's entries (bookReader), never sent.
 import { keptCount, type MeetPiece } from '../modules/expedition/encounterPlay.ts';
 import type { EncounterPiece } from '../modules/expedition/encounterSequence.ts';
-import { countInLine, idsInFacts, UNNAMED_CREATURE } from '../modules/expedition/pieceNames.ts';
+import { countInLine, idsInFacts, shownLineFirst, UNNAMED_CREATURE } from '../modules/expedition/pieceNames.ts';
 import type { BookFoe } from '../modules/expedition/bookRows.ts';
 import { creaturesNamed, creaturesOf } from '../modules/expedition/placeCreatures.ts';
 import { creatureLooksOf, creatureWordsOf, pieceFactOf } from '../modules/expedition/placeFromPack.ts';
@@ -168,6 +168,8 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
     met.add(c);
     add('statBlock', c.entry, c.id, c.count, piece, c.hp, c.keptId);
   };
+  /** The line a person is met by, of all that name them here, whatever kind the GM gave it since (their sheet edits only one of kind person). */
+  const personLine = (id: string) => shownLineFirst(pieces.filter((p) => !NEVER_MET.has(p.kind) && idsInFacts(p.gm).some((who) => who.kind === 'npc' && who.id === id)));
   for (const p of pieces) {
     if (NEVER_MET.has(p.kind)) continue;
     const made = creatures.find((c) => c.lines.some((at) => at === lineOf.get(p.id)));
@@ -175,7 +177,7 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
     for (const who of facts) {
       if (who.kind === 'item') continue;
       if (who.kind === 'npc') {
-        addNamed('npc', who.id, null, p.id);
+        addNamed('npc', who.id, null, personLine(who.id)!.id);
         continue;
       }
       if (made && (made.ownId === who.id || names(made, who.id, byRef))) addCreatures(made, p.id);

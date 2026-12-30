@@ -359,6 +359,16 @@ describe("the import's card's words (FX2-15; 72-H1 to H3)", () => {
     expect(matchPicked([beach, cove], [{ name: 'map-cove.PNG' }, { name: 'holiday.png' }])).toEqual([{ picture: cove, file: { name: 'map-cove.PNG' } }]);
     expect(matchPicked([beach, cove], [{ name: 'holiday.png' }])).toEqual([]);
   });
+
+  // Purpose: a picked file has no folder, so a name that two missing pictures share fits neither: a GM's map is never
+  // taken for the page of the printed sheet with the same file name.
+  it('gives a file to neither of two missing pictures with its name', () => {
+    const map = { file: 'maps/front.png' };
+    const page = { file: 'sheet/Front.png' };
+    const cove = { file: 'maps/cove.png' };
+    expect(matchPicked([map, page, cove], [{ name: 'front.png' }, { name: 'cove.png' }])).toEqual([{ picture: cove, file: { name: 'cove.png' } }]);
+    expect(matchPicked([map, page], [{ name: 'front.png' }, { name: 'front.png' }])).toEqual([]);
+  });
 });
 
 describe("the preview's note on an old id (A-D12, #364)", () => {
