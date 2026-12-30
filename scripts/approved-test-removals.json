@@ -1,1 +1,3 @@
-[]
+[
+  {"path": "supabase/tests/rules-read-lists-once.test.ts", "ticket": "#1267", "approved": "2026-12-30"}
+]

@@ -147,9 +147,10 @@ language sql stable security definer set search_path = '' as $$
             when e.kind = 'rulesSet' then private.hidden_keys(e.kind, w.whole)
             else coalesce(array(select jsonb_array_elements_text(case when jsonb_typeof(w.whole -> 'gmOnly') = 'array' then w.whole -> 'gmOnly' else '[]'::jsonb end)), '{}')
           end) k(key)
-          where private.stock_trim(k.key) = any (target.heads)
+          -- (A list may hold a null, which names no part.)
+          where (k.key is not null and private.stock_trim(k.key) = any (target.heads))
             -- A part whose own name holds a dot or a bracket: read as private.patch_paths reads a patch's path.
-            -- (`coalesce`: a list may hold a null, which names no part.)
+            -- (`coalesce`: a null is no key of an object, whatever is worked out first.)
             or (k.key ~ '[.[]' and w.whole ? k.key and exists (
               select 1
               from unnest(private.patch_paths(jsonb_build_object('change', jsonb_build_object(coalesce(k.key, ''), true)))) hidden(path)
@@ -276,7 +277,10 @@ with named as (
         where u.pack_id = x.pack_id
           -- By an id or an old id, or by the category, each read as private.patch_hides_target_field reads it.
           and (u.pack_entry_id = any (private.patch_ids(x.whole)) or private.replaces_of(u.whole) && private.patch_ids(x.whole)
-            or (not jsonb_path_exists(x.whole, '$.match.ids[*] ? (@.type() == "string")') and private.stock_trim(x.whole -> 'match' ->> 'category') <> ''
+            or (not exists (
+                select 1 from jsonb_array_elements(case when jsonb_typeof(x.whole -> 'match' -> 'ids') = 'array' then x.whole -> 'match' -> 'ids' else '[]'::jsonb end) i(id)
+                where jsonb_typeof(i.id) = 'string' and private.stock_trim(i.id #>> '{}') <> '')
+              and private.stock_trim(x.whole -> 'match' ->> 'category') <> ''
               and (private.stock_trim(u.whole ->> 'category') = private.stock_trim(x.whole -> 'match' ->> 'category')
                 or exists (select 1 from jsonb_each(case when jsonb_typeof(u.whole -> 'byOption') = 'object' then u.whole -> 'byOption' else '{}'::jsonb end) o
                   where jsonb_typeof(o.value) = 'object' and private.stock_trim(o.value ->> 'category') = private.stock_trim(x.whole -> 'match' ->> 'category')))))

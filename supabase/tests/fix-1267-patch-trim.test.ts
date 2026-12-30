@@ -72,7 +72,10 @@ const HIDDEN = [
   patch('masked-category', { category: 'idols' }, { description: SECRET }),
   patch('masked-member', { ids: ['mud-idol'] }, { 'fields.Powers[id=hum].name': SECRET }),
   patch('masked-old-id', { ids: ['old-idol'] }, { description: SECRET }),
-  patch('masked-choice',{ category: 'charms' }, { description: SECRET }),
+  patch('masked-choice', { category: 'charms' }, { description: SECRET }),
+  // No id at all, as the app reads it: a list that holds blanks alone, and words that are no list.
+  patch('masked-blank-id', { category: 'idols', ids: ['', '\t'] }, { description: SECRET }),
+  patch('masked-no-list', { category: 'idols', ids: 'mud-idol' }, { description: SECRET }),
 ];
 const OPEN = [
   patch('open-category', { category: `\tlamps${NBSP}` }, { weightCoin: 3 }),
@@ -81,6 +84,10 @@ const OPEN = [
   patch('open-member', { category: 'lamps' }, { 'weapon.uses[id=oil].name': 'Oil' }),
   patch('open-label-member', { category: 'presses' }, { 'fields.Makers[id=low].name': 'Osk' }),
   patch('open-choice', { category: 'rafts' }, { weightCoin: 5 }),
+  // On an unidentified item, but a part that its face shows.
+  patch('open-masked', { category: 'charms' }, { weightCoin: 6 }),
+  // A path that names no part, on an item whose list of hidden parts holds a null: the null is no part either.
+  patch('open-no-part', { category: 'lamps' }, { '[id=low].name': 'Low' }),
 ];
 const idsOf = (list: { id: string }[]) => list.map((p) => p.id).sort();
 
@@ -104,7 +111,8 @@ beforeAll(async () => {
   world = await buildWorld();
   packId = await asGm(importPack, { pack: pack('1', []) });
   await asGm(attachPack, { campaignId: world.campaignId, packId });
-  // Every item is known, so that what decides is the part a patch changes, never the item's name.
+  // Every item is known, and the idol by its old id too, so that what decides is the part a patch changes, never the
+  // item's name.
   must(await world.admin.from('known_items').insert([...ITEMS.map((item) => item.id), 'old-idol'].map((id) => ({ campaign_id: world.campaignId, item_id: id }))).select('item_id'));
   await asGm(updatePack, { packId, ownerUserId: world.gm.id, pack: pack('2', [...HIDDEN, ...OPEN]) });
   // Two patches of the campaign's own homebrew on the pack's items.
@@ -216,14 +224,14 @@ describe('a patch is judged by its words as the app reads them (#1267)', () => {
     expect(said.told).toEqual([world.campaignId]);
   });
 
-  it.each(['masked-category', 'masked-choice'])('the stored line of an update that names %s alone becomes the GM’s, though no campaign uses the pack any more', (name) => {
+  it.each(['masked-category', 'masked-choice', 'masked-blank-id', 'masked-no-list'])('the stored line of an update that names %s alone becomes the GM’s, though no campaign uses the pack any more', (name) => {
     // Purpose 5.
     expect(report(name).lines.update).toBe('gm');
   });
 
-  it('the stored line of an update that names an open patch alone stays everyone’s, though no campaign uses the pack any more', () => {
+  it.each(['open-choice', 'open-masked'])('the stored line of an update that names %s alone stays everyone’s, though no campaign uses the pack any more', (name) => {
     // Purpose 6.
-    expect(report('open-choice').lines.update).toBe('all');
+    expect(report(name).lines.update).toBe('all');
   });
 
   it('the GM reads every one', async () => {
