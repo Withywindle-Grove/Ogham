@@ -1,16 +1,21 @@
-// SB-3c (#1314, follow-up of SB-3 #881; spec docs/specs/speed-batch.md; migration
-// 20261217120000_sb3c_1314_rules_read_one_pass.sql; hard rule 5): the rules read reads the campaign's library in one
-// pass, not a page of 1,000 rows at a time. What it sends must not change. TEST project or CI's local database;
-// invented entries. Purposes, each a test below:
+// SB-3c (#1314, follow-up of SB-3 #881; spec docs/specs/speed-batch.md; migrations
+// 20261217120000_sb3c_1314_rules_read_one_pass.sql and 20261217130000_sb3c_1314_secrets_by_pack.sql; hard rule 5): the
+// rules read reads the campaign's library in one pass, not a page of 1,000 rows at a time. What it sends must
+// not change. TEST project or CI's local database; invented entries. Purposes, each a test below:
 //   * for a pack bigger than one page (1,000 rows), the rules read sends the GM and a player every entry the campaign's
-//     library sends them page by page, and the GM every hidden part of those entries, beyond the first page too; a
-//     player gets no hidden part;
+//     library sends them page by page, and the GM every hidden part of those entries, beyond the first page too, and
+//     none of an entry it does not send; a player gets no hidden part;
 //   * the campaign's library, for its other callers, still sends at most 1,000 rows a call, and its pages chained hold
 //     every entry once;
+//   * a call that asks for a page of no size, or of 0 or fewer rows, gets at most 1,000 rows too, never all of them;
 //   * with the pack held and items made known since the device's stamp, `known` holds exactly those items (with the
-//     GM's hidden parts of them), and no entry is sent whole;
+//     GM's hidden parts of them, and none for a player), and no entry is sent whole;
+//   * when what the device says it holds can't be read, the pack is sent whole;
+//   * nobody can call private.library_read, which has no limit on its rows, through the API: not a player, nor someone
+//     not signed in;
 //   * the outsider gets nothing.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { visitorClient } from './testProject.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -85,6 +90,8 @@ describe('the rules read in one pass (SB-3c, #1314)', () => {
     const gmSecrets = gm.secrets.filter((s) => gm.entries.some((e) => e.id === s.id && e.pack_id === packId));
     expect(gmSecrets).toHaveLength(HIDDEN_COUNT);
     expect(gmSecrets.every((s) => s.data.maker === MAKER)).toBe(true);
+    const sentIds = new Set(gm.entries.map((e) => e.id));
+    expect(gm.secrets.filter((s) => !sentIds.has(s.id))).toEqual([]);
     const player = await rulesOf(world.playerA);
     expect(player.secrets).toEqual([]);
     expect(JSON.stringify(player)).not.toContain(MAKER);
@@ -103,9 +110,24 @@ describe('the rules read in one pass (SB-3c, #1314)', () => {
     expect((data as Row[]).length).toBe(1000);
   });
 
+  it.each([
+    [null, 1000],
+    [0, 1],
+    [-1, 1],
+  ])('a call for a page of %s rows gets %i, never the whole library', async (page_size, rows) => {
+    // Purpose: private.library_read reads every row when it is given no limit, so public.campaign_library must never hand
+    // it an empty one: a page of no size is 1,000 rows, and one of 0 or fewer is one row, for the GM and for a player.
+    for (const person of [world.gm, world.playerA]) {
+      const { data, error } = await person.db.rpc('campaign_library', { campaign: world.campaignId, packs: [packId], page_size });
+      if (error) throw new Error(error.message);
+      expect(data).toHaveLength(rows);
+    }
+  });
+
   it('sends in `known` only the items made known since the device\'s stamp, when the pack is held', async () => {
     // Purpose: with every pack held under the same stamps, nothing is sent whole, and `known` holds exactly the items made
-    // known since the stamp the device sends (the GM with their hidden parts), from anywhere in the pack.
+    // known since the stamp the device sends (the GM with their hidden parts, a player with none), from anywhere in the
+    // pack.
     const before = await rulesOf(world.gm);
     const held = before.links.map((l) => ({ pack: l.pack_id, content_rev: l.packs?.content_rev ?? 0, seen_rev: before.seen_rev }));
     const made = [ENTRIES[0]!, ENTRIES[1]!, ENTRIES[COUNT - 30]!].map((e) => e.pack_entry_id);
@@ -119,6 +141,31 @@ describe('the rules read in one pass (SB-3c, #1314)', () => {
     const gm = await rulesOf(world.gm, { held, known: before.known_rev });
     expect(gm.secrets.map((s) => s.id).sort()).toEqual(gm.known.filter((e) => hidden(Number(e.pack_entry_id.slice(-4)))).map((e) => e.id).sort());
     expect(gm.secrets).toHaveLength(2);
+    const player = await rulesOf(world.playerA, { held, known: before.known_rev });
+    expect(player.secrets).toEqual([]);
+    expect(JSON.stringify(player)).not.toContain(MAKER);
+  });
+
+  it('sends the pack whole when what the device says it holds cannot be read', async () => {
+    // Purpose: a `held` that is not a list, or whose line names no pack of the campaign or gives no stamps, matches
+    // nothing, so the pack is sent whole; the read never fails and never leaves the device without it.
+    for (const held of [{}, [{ pack: 'x' }], [{ pack: packId }]]) {
+      const rules = await rulesOf(world.playerA, { held });
+      expect(rules.sent, JSON.stringify(held)).toContain(packId);
+      expect(rules.entries.filter((e) => e.pack_id === packId), JSON.stringify(held)).toHaveLength(COUNT);
+    }
+  });
+
+  it('nobody calls private.library_read through the API', async () => {
+    // Purpose: private.library_read gives every row at once when asked with no limit, and signed-in people may run it (the
+    // rules read calls it as them), so the API must not offer it: a player's call and a visitor's are both refused.
+    const args = { campaign: world.campaignId, packs: [packId], after_id: null, page_size: null };
+    for (const db of [world.playerA.db, visitorClient(world.project)]) {
+      const direct = await db.schema('private').rpc('library_read', args);
+      expect([direct.data, direct.error?.code]).toEqual([null, 'PGRST106']); // the schema is not one the API offers
+      const open = await db.rpc('library_read', args);
+      expect([open.data, open.error?.code]).toEqual([null, 'PGRST202']); // and the public schema has no such function
+    }
   });
 
   it('sends the outsider nothing', async () => {
