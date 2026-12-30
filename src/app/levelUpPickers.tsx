@@ -4,8 +4,8 @@
 // bodies: trait list, spells, cantrips, expertise) in a pop-up of its own with Done. The sheet is LevelUpPreview.tsx.
 import { useState, type ReactNode } from 'react';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
-import { firstSpellsPlan, NO_PICKS, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
-import { levelUpPreviewOf, type LevelUpPreview, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
+import { firstSpellsPlan, NO_PICKS, type FirstSpellsPicks, type FirstSpellsPlan, type SpellChoice } from '../modules/characters/firstSpells.ts';
+import { choiceFrom, levelUpPreviewOf, type LevelUpPreview, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import type { EntryContext } from '../modules/characters/listEntries.ts';
 import { traitListsOf, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { fillName } from '../modules/library/fills.ts';
@@ -179,10 +179,8 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   const traitLists = traitListsOf(setting.all);
   const book = new Set(Array.isArray(character.spellBook) ? character.spellBook.map(String) : []);
   const classEntryFound = entryByRef(setting.all, 'class', character.classRef);
-  const learn = read.choices.find((c) => c.kind === 'spell');
-  const known = read.choices.find((c) => c.kind === 'known');
   const full =
-    (learn || known) && classEntryFound
+    read.choices.some((c) => c.kind === 'spell' || c.kind === 'known') && classEntryFound
       ? firstSpellsPlan(
           { packEntryId: classEntryFound.packEntryId, name: classEntryFound.name, data: now.klass ?? classEntryFound.data },
           to,
@@ -193,16 +191,25 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
         )
       : null;
   const bare = (plan: FirstSpellsPlan): FirstSpellsPlan => ({ ...plan, given: [], kindredGiven: [], choose: null, rolls: [], cantrips: null, learned: [], lists: [], listPicked: null });
-  const spellPlan =
-    full && learn
-      ? {
-          ...bare(full),
-          learned: full.learned.filter((g) => g.level === to).map((g) => ({ ...g, count: learn.count, options: g.options.filter((o) => !book.has(o.id)) })),
-        }
-      : null;
-  const cantripPlan = full?.cantrips && known ? { ...bare(full), cantrips: { count: known.count, options: full.cantrips.options.filter((o) => !book.has(o.id)) } } : null;
-  // New level-0 spells take the pack's own word for that level (lv-1: "Glimmers"), else the reader's "Level 0".
-  const preview: LevelUpPreview = full ? { ...read, choices: read.choices.map((c) => (c.kind === 'known' ? { ...c, name: full.knownTitle } : c)) } : read;
+  // What is left to pick: the class's spells less those the character has; null where this device can't read them, and
+  // then the choice stays as the class has it (its picker says to ask the GM).
+  const unheld = (options: readonly SpellChoice[] | undefined) => options?.filter((o) => !book.has(o.id)) ?? null;
+  const toLearn = unheld(full?.learned.find((g) => g.level === to)?.options);
+  const toKnow = unheld(full?.cantrips?.options);
+  // No choice asks for more than is left (#2607), and with none left it goes. New level-0 spells take the pack's own
+  // word for that level (lv-1: "Glimmers"), else the reader's "Level 0".
+  const preview: LevelUpPreview = {
+    ...read,
+    choices: read.choices.flatMap((c) => {
+      const left = c.kind === 'spell' ? toLearn : c.kind === 'known' ? toKnow : null;
+      const asked = left ? choiceFrom(c, left.length) : c;
+      return asked ? [asked.kind === 'known' && full ? { ...asked, name: full.knownTitle } : asked] : [];
+    }),
+  };
+  const learn = preview.choices.find((c) => c.kind === 'spell');
+  const known = preview.choices.find((c) => c.kind === 'known');
+  const spellPlan = full && learn ? { ...bare(full), learned: toLearn ? [{ level: to, count: learn.count, options: toLearn }] : [] } : null;
+  const cantripPlan = full && known && toKnow ? { ...bare(full), cantrips: { count: known.count, options: toKnow } } : null;
   const setup = expertiseSetup(now.klass, setting.rulesSets);
   const pickers: LevelUpPickers = {
     traitList: (id) => traitLists.find((l) => l.id === id),
