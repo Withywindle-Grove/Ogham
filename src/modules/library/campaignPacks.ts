@@ -4,7 +4,7 @@
 // exceptions, and each campaign can have its own homebrew pack. Every change here is logged in the campaign.
 import { readSourceTitles, type SourceTitles } from './sourceTitles.ts';
 import { readStatBlockLayout, type StatBlockLayout } from './statBlockLayout.ts';
-import { storedDowntime, storedGroups, storedParts } from './storedLists.ts';
+import { storedDowntime, storedGroups, storedOptionOrder, storedParts } from './storedLists.ts';
 import { storedPrefers } from './supplementList.ts';
 import { requiredIds } from './libraryList.ts';
 import type { SupplementGroup } from './supplementGroups.ts';
@@ -66,6 +66,8 @@ export interface CampaignPack {
   groups?: SupplementGroup[];
   /** The pack's `downtime` section (07, Downtime; storedLists.ts), when its file has one: its activities (magicLists.ts). */
   downtime?: Record<string, unknown>;
+  /** Its optional rules by id, in its file's order (#462; storedLists.ts); absent for a pack stored without it. */
+  optionOrder?: string[];
   /** The setting a supplement or add-on was written for (`meta.prefers`, sp-9, else the first pack it `requires`): a pack id, words only ("Written for …"); absent without one. */
   prefers?: string;
   /** The packs it needs (`meta.requires`, by meta id): an add-on's setting; absent for a pack that needs none. */
@@ -116,12 +118,13 @@ const shortNameOf = (meta: unknown): string | null => {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 };
 
-/** A pack's stored `parts`, `groups` and `downtime` (storedLists.ts), each only when its file has one. */
-const listsOf = (meta: unknown): Pick<CampaignPack, 'parts' | 'groups' | 'downtime'> => {
+/** A pack's stored `parts`, `groups`, `downtime` and order of its rules (storedLists.ts), each only when its file has one. */
+const listsOf = (meta: unknown): Pick<CampaignPack, 'parts' | 'groups' | 'downtime' | 'optionOrder'> => {
   const parts = storedParts(meta);
   const groups = storedGroups(meta);
   const downtime = storedDowntime(meta);
-  return { ...(parts ? { parts } : {}), ...(groups ? { groups } : {}), ...(downtime ? { downtime } : {}) };
+  const optionOrder = storedOptionOrder(meta);
+  return { ...(parts ? { parts } : {}), ...(groups ? { groups } : {}), ...(downtime ? { downtime } : {}), ...(optionOrder ? { optionOrder } : {}) };
 };
 
 /** The setting rules attached to a campaign, top of the stack first. Null if they couldn't be loaded. */

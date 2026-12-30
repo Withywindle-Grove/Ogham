@@ -6,7 +6,7 @@ import { loadPackEntries } from './library.ts';
 import { withoutArtWords } from './packArt.ts';
 import { PACK_PARTS, type PackEntry, type PackKind } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
-import { STORED_DOWNTIME, STORED_GROUPS, STORED_LISTS, STORED_PARTS } from './storedLists.ts';
+import { inOptionOrder, STORED_DOWNTIME, STORED_GROUPS, STORED_LISTS, STORED_PARTS, storedOptionOrder } from './storedLists.ts';
 
 export interface ExportMeta {
   name: string;
@@ -78,12 +78,14 @@ function levelsInOrder<Entry extends { data: Record<string, unknown> }>(places: 
 /** The file to download and its name: "<id>.pack.json". */
 export function packFile(meta: ExportMeta, given: readonly Pick<PackEntry, 'kind' | 'packEntryId' | 'name' | 'data'>[]): { fileName: string; file: Record<string, unknown> } {
   const { formatVersion, entries } = placesInNewWords(given, meta.formatVersion ?? EXPORT_VERSION, EXPORT_VERSION);
+  const optionOrder = storedOptionOrder(meta.extra);
   const parts: Record<string, Record<string, unknown>[]> = {};
   for (const [part, kind] of Object.entries(PACK_PARTS)) {
     // A GM reference panel and a map are named by their `title` and a route by its places (07), so none gets a `name` added.
     // A hook's `giver` and `order` are the importer's, never the file's: they aren't written back.
     const inPart = entries.filter((e) => e.kind === kind);
-    const ofKind = (kind === 'location' ? levelsInOrder(inPart) : inPart)
+    // The optional rules go back in the order the file had them (#462).
+    const ofKind = (kind === 'location' ? levelsInOrder(inPart) : inOptionOrder(inPart, optionOrder))
       .sort((a, b) => (kind === 'npc' ? orderOf(a) - orderOf(b) : 0))
       .map((e) => (kind === 'gmReferencePanel' || kind === 'route' || kind === 'map' ? { ...e.data, id: e.packEntryId } : { ...withoutImported(kind, e.data), id: e.packEntryId, name: e.name }));
     if (ofKind.length > 0) parts[part] = ofKind;

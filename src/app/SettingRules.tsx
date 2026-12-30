@@ -24,6 +24,7 @@ import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { importPack, loadLibrary, loadPackEntries, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
 import { defaultChoices, readOptions, type Choices } from '../modules/library/options.ts';
+import { inOptionOrder, storedOptionOrder } from '../modules/library/storedLists.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from '../modules/library/packFile.ts';
 import { missingFromCampaign, notAttachedWords, ruleClashes, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { metaIdOf } from './CampaignSetupSteps.tsx';
@@ -295,7 +296,8 @@ export function SettingRules({
     setBusy(false);
     if (!found) return setProblem(`Couldn't open ${name}. Check your connection and try again.`);
     // An option extending another (of-1) has no choice of its own: it shows on its base's row in Rules for this campaign.
-    const options = readOptions(found).filter((o) => !o.extends);
+    const inOrder = inOptionOrder(found, storedOptionOrder(library.find((pack) => pack.id === packId)?.extraMeta));
+    const options = readOptions(inOrder).filter((o) => !o.extends);
     if (options.length > 0) {
       setProblem(null);
       setPreview(null);

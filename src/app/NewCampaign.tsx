@@ -22,7 +22,7 @@ import { setupKindredReading } from '../modules/library/kindredLines.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { kindsAllowed, type PackAllowing } from '../modules/library/settingChapters.ts';
-import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
+import { storedGroups, storedOptionOrder, storedParts } from '../modules/library/storedLists.ts';
 import { withKeptBack, withPartAllowed, withPicks, withRulesAtDefaults } from '../modules/library/campaignAllowed.ts';
 import { attachedPacksOf, ruleSourcesOf, type RuleSourcePack } from '../modules/library/settingInPlay.ts';
 import { storedPrefers } from '../modules/library/supplementList.ts';
@@ -136,6 +136,7 @@ export function NewCampaign({
     const pack = packs.find((l) => l.id === p.id);
     const parts = pack ? storedParts(pack.extraMeta) : undefined;
     const groups = pack ? storedGroups(pack.extraMeta) : undefined;
+    const optionOrder = pack ? storedOptionOrder(pack.extraMeta) : undefined;
     const prefers = pack ? storedPrefers(pack.extraMeta) : undefined;
     const metaId = pack ? metaIdOf(pack) : null;
     return {
@@ -149,6 +150,7 @@ export function NewCampaign({
       ...(pack ? { refId: packRefId(pack.extraMeta, pack.name), sourceTitles: readSourceTitles(pack.extraMeta) } : {}),
       ...(parts ? { parts } : {}),
       ...(groups ? { groups } : {}),
+      ...(optionOrder ? { optionOrder } : {}),
       ...(prefers ? { prefers } : {}),
       ...(pack?.requires ? { requires: pack.requires } : {}),
       ...(pack?.formatVersion !== undefined ? { formatVersion: pack.formatVersion } : {}),
