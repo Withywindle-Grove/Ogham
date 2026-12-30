@@ -15,7 +15,7 @@ import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type Cu
 import { assetPath, FILES_BUCKET, forgetFileLinks, PACK_FILES_BUCKET, packPicturePath, splitPackPicturePath } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
-import { mapsForPlace, readStoredMap, type PackMap } from '../library/packMaps.ts';
+import { mapsForPlace, readStoredMap, type MapPin, type PackMap } from '../library/packMaps.ts';
 import { loadMapCopyName, MAP_NOT_SAVED_WORDS } from './placeMapName.ts';
 import { levelTile, type LevelTile } from './levelTile.ts';
 import type { Place } from './placePlay.ts';
@@ -142,8 +142,10 @@ export type PlaceMapState =
 /**
  * A place's map as the GM's page reads it, with what its dungeon level adds (#2044): `level`, the pack's own picture of
  * the level, which the tile shows in place of the map; `gmOnly`: the map has labels, or may have, so its eye can't show it.
+ * `pins` (#2389): where the numbers stand on the copy's picture, only where the copy keeps which map of the pack it is; a
+ * level's map file, a map with no pack and a copy older than that keep none, as their picture may be another.
  */
-export type PlaceMapRead = PlaceMapState & { level?: LevelTile; gmOnly?: true };
+export type PlaceMapRead = PlaceMapState & { level?: LevelTile; gmOnly?: true; pins?: readonly MapPin[] };
 
 /** A pack place's entry id, then those of the places it is in, nearest first (S13). Alone: the place's own only. */
 export type UpTrail = (entryId: string) => readonly string[];
@@ -231,8 +233,10 @@ export async function loadPlaceMap(db: Db, campaignId: string, place: Pick<Place
         const named = ownMap(maps, p, upTrail);
         return [{ entryId: p.entryId, from: named?.from ?? p.entryId, map: named?.map ?? null }];
       });
-      const { tile, gmOnly } = levelTile(packId, entryId, located, maps, own, holders, entries.find((e) => e.id === copyOf)?.packEntryId ?? null);
-      return { ...state, ...(tile ? { level: tile } : {}), ...(gmOnly ? { gmOnly } : {}) };
+      const mapOfCopy = entries.find((e) => e.id === copyOf)?.packEntryId ?? null;
+      const { tile, gmOnly } = levelTile(packId, entryId, located, maps, own, holders, mapOfCopy);
+      const pins = mapOfCopy ? maps.find((map) => map.id === mapOfCopy)?.pins : undefined;
+      return { ...state, ...(tile ? { level: tile } : {}), ...(gmOnly ? { gmOnly } : {}), ...(pins ? { pins } : {}) };
     };
   }
   const state = resolvePlaceMap(self, maps, places, new Map(), upTrail);

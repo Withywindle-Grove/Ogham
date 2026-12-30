@@ -19,7 +19,7 @@ import { NOT_A_MAP_FILE, readVtt, tooLargeWords, UNREADABLE_MAP_PICTURE } from '
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { setGridFeet } from '../modules/expedition/setGridFeet.ts';
 import { noFeetWords, stepFeet, typedFeet } from '../modules/expedition/squareFeet.ts';
-import type { PackMap } from '../modules/library/packMaps.ts';
+import type { MapPin, PackMap } from '../modules/library/packMaps.ts';
 import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PackMapRef, type PlaceMapRead, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
 import { LevelFileFound, LevelFileTile, MapPopup, MapTile, MapWanted, SquareFeet, type MapSource } from '../ui/MapParts.tsx';
@@ -188,6 +188,7 @@ export function PlaceMapPart({
   upTrail,
   nameOf,
   keyOf,
+  onKey,
   onOpen,
   held = false,
   onRead,
@@ -205,6 +206,8 @@ export function PlaceMapPart({
   nameOf?: (entryId: string) => string | null;
   /** The key of the map that belongs to a pack place, by its entry id (the GM's map key, FX3-6). */
   keyOf?: (entryId: string) => readonly MapKeyRow[];
+  /** A row of that key, or a number on the map (#2389), was tapped: its place's id in the pack. The map closes first. */
+  onKey?: (entryId: string) => void;
 }) {
   const show = useToast();
   // Read again on each change: `round` moves on, and the reads below are keyed by it.
@@ -300,6 +303,12 @@ export function PlaceMapPart({
   }, [db, campaignId, linkKey]);
   const [open, setOpen] = useState(false);
   if (held && open) setOpen(false);
+  const onKeyRow =
+    onKey &&
+    ((entryId: string) => {
+      setOpen(false);
+      onKey(entryId);
+    });
   const { glow, glowClass } = useTapGlow();
 
   // A level's map file (DM-D #956; frame 82-7): the pack names the level's VTT file, and the level keeps no grid yet,
@@ -333,11 +342,13 @@ export function PlaceMapPart({
 
   if (!state) return null;
   const levelSource: MapSource | null = level && { src: level.read?.state === 'ready' ? level.read.src : null, alt: level.alt, failed: level.read?.state === 'failed' };
+  // The numbers that are taps: those of places the page knows by name, as the key lists no others.
+  const tappable = (pins: readonly MapPin[] | undefined) => pins?.filter((pin) => !nameOf || nameOf(pin.locationId) !== null);
   const levelMap = (eyeButton?: ReactNode) =>
     level && levelSource ? (
       <>
         <MapTile source={levelSource} onOpen={onOpen ?? (() => setOpen(true))} onRetry={levelPicture.again} />
-        {open && <MapPopup source={levelSource} place={level.name} headTools={eyeButton} mapKey={keyOf?.(level.entryId)} onClose={() => setOpen(false)} onRetry={levelPicture.again} />}
+        {open && <MapPopup source={levelSource} place={level.name} headTools={eyeButton} mapKey={keyOf?.(level.entryId)} onKey={onKeyRow} pins={tappable(level.pins)} onClose={() => setOpen(false)} onRetry={levelPicture.again} />}
       </>
     ) : null;
   const addLevelFile = (title: string, shownAssetId: string | null) =>
@@ -402,7 +413,7 @@ export function PlaceMapPart({
       {levelMap(eyeButton) ?? (
         <>
           <MapTile source={source} onOpen={onOpen ?? (() => setOpen(true))} onRetry={retry} />
-          {open && <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onClose={() => setOpen(false)} onRetry={retry} />}
+          {open && <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onKey={onKeyRow} pins={tappable(state.pins)} onClose={() => setOpen(false)} onRetry={retry} />}
         </>
       )}
       {addLevelFile(state.title, state.from ? null : state.assetId)}
