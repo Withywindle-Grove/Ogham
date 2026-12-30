@@ -4,7 +4,7 @@
 // 69 to 73, the Magic tab's (PR 2182): a cast and a copy by a player, whose answers could tell what a pack keeps closed,
 // and a spell book's name and a failed spell, which another player never reads. And 74 to 78, the Pack tab's (PR 2193):
 // what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
-// And 81 and 82, the lines of a place read ahead (#2388).
+// And 87 and 88, the lines of a place read ahead (#2388).
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -98,8 +98,8 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
   79: { what: "an unidentified thing's true name, in the words the place has for its look (#2285)", told: [], gm: 'table library_entries, column data' },
   80: { what: "the book's note beside an unidentified thing's look (#2285)", told: [], gm: 'table library_entries, column data' },
-  81: { what: 'a line that waits at a place read ahead, by its id in the pack (#2388)', told: [], gm: 'table place_rows_ahead, column row_id' },
-  82: { what: 'the words that an arrival showed, the arrival undone (#2388)', told: [], gm: 'table place_row_shows, column words' },
+  87: { what: 'a line that waits at a place read ahead, by its id in the pack (#2388)', told: [], gm: 'table place_rows_ahead, column row_id' },
+  88: { what: 'the words that an arrival showed, the arrival undone (#2388)', told: [], gm: 'table place_row_shows, column words' },
 };
 
 /**
@@ -291,7 +291,7 @@ function laterPack(updated: boolean) {
         ...(updated ? [{ id: 'cn-bog', replaces: ['cn-old-marsh'], name: 'The bog', type: 'area' }] : []),
         { id: 'cn-byre', name: 'The byre', type: 'location', parentId: marsh, gm: { text: { blocks: [{ id: 'cn-hay', p: 'Wet hay.' }] } } },
         { id: 'cn-mere', name: 'The mere', type: 'location' },
-        { id: 'cn-cave', name: 'The cave', type: 'location', gm: { text: { blocks: [{ id: idMark(81), p: 'Bats hang here.' }, { id: 'cn-echo', p: `An echo says ${mark(82)}.` }] } } },
+        { id: 'cn-cave', name: 'The cave', type: 'location', gm: { text: { blocks: [{ id: idMark(87), p: 'Bats hang here.' }, { id: 'cn-echo', p: `An echo says ${mark(88)}.` }] } } },
         { id: updated ? 'cn-market' : 'cn-old-market', ...(updated ? { replaces: ['cn-old-market'] } : {}), name: 'Stilt Market', type: 'location', encounterCheck: checkEvery(66) },
         { id: 'cn-tower', name: 'The Heron Tower', type: 'area' },
         { id: 'cn-floor', name: 'Lower floor', type: 'floor', parentId: 'cn-tower', vtt: { file: 'maps/lower.uvtt', gmPicture: { image: LABELS, grid: [0, 0, 100, 100] } } },
@@ -404,10 +404,10 @@ export async function keepLaterSecrets({ world, registry, userOf, did, as, sweep
   await gm(readyBookRow, ahead('cn-echo'));
   const came = await goTo(await placeRow('The cave', 'cn-cave'), 'The cave');
   const echo = JSON.stringify(must(await world.playerA.db.rpc('scene_place_rows', { campaign: campaignId })));
-  expect(echo, 'the arrival shows the line').toContain(mark(82));
+  expect(echo, 'the arrival shows the line').toContain(mark(88));
   const back = await undoLatest(registry, db, await userOf(world.gm), campaignId, 'place.set', { table: 'group_places', id: came });
   expect(back.kind === 'undone' && back.result.ok, 'the arrival was undone').toBe(true);
-  await gm(readyBookRow, ahead(idMark(81)));
+  await gm(readyBookRow, ahead(idMark(87)));
   await sweepHere('the hut, lines waiting at the cave');
 
   // A level whose map has the names of its rooms on it, and a hidden way that may be any of its doors'.
