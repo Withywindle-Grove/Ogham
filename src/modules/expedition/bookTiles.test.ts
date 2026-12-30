@@ -3,11 +3,15 @@
 //   * a person's box, a group's and a boxed rule leave the card: people first, then groups, then rules, each in the
 //     book's order, though the pack mixes them;
 //   * a danger box, an item's, a treasure's, a creature's, the read-aloud words and a trap's row stay in the card;
-//   * a heading that only tiles stood under goes with them, unless the GM can show the heading itself.
+//   * a heading that only tiles stood under goes with them, unless the GM can show the heading itself;
+//   * a player's tiles (#2248): each titled box they were sent, and a name that the text says again shows once.
 import { describe, expect, it } from 'vitest';
 import { allParts, bookCardOf, bookRowName } from './bookCard.ts';
 import { bookRowsOf } from './bookRows.ts';
-import { bookTilesOf } from './bookTiles.ts';
+import type { RuleBlock } from '../library/ruleText.ts';
+import type { ShownBookRow } from './bookRowShows.ts';
+import { bookTilesOf, playersTilesOf, wordsUnderHead } from './bookTiles.ts';
+import { playersBookOf } from './playersBook.ts';
 
 type Entry = { kind: string; packEntryId: string; name: string; data: Record<string, unknown> };
 const PEOPLE: Entry[] = [
@@ -52,5 +56,27 @@ describe('the full tiles of a town', () => {
   it('names a tile by its person, else by its row’s id', () => {
     const { tiles } = bookTilesOf(cardOf(box('Night bell', { id: 'bell' }), box('Mother Sedge', { id: 'who', tap: { npc: 'sedge' } })));
     expect(tiles.map((tile) => tile.key)).toEqual(['npc:sedge', 'bell']);
+  });
+});
+
+describe('the full tiles of a player’s page (#2248)', () => {
+  const p = (text: string): RuleBlock => ({ kind: 'p', text });
+  const sent = (showId: string, block: RuleBlock, aloud = false): ShownBookRow => ({ showId, block, aloud });
+  const boxed = (title: string, blocks: RuleBlock[] = [p('Words.')]): RuleBlock => ({ kind: 'box', title, blocks });
+
+  // Purpose (L1): every titled box they were sent is a tile, a name alone first; nothing says what a box stands for.
+  it('takes each titled box, the names alone first, and leaves the words, an aloud box and what stays in the card', () => {
+    const { card } = playersBookOf([sent('s1', p('Mud streets.')), sent('s2', boxed('Night bell')), sent('s3', boxed('Arrival'), true), sent('s4', boxed('Humming key')), sent('s5', boxed('Mother Sedge', []))]);
+    const key = allParts(card).find(({ row }) => bookRowName(row) === 'Humming key')!;
+    const read = playersTilesOf(card, (at) => at === key.at);
+    expect(read.tiles.map(({ row }) => bookRowName(row)).sort()).toEqual(['Mother Sedge', 'Night bell']);
+    expect(allParts(read.card).map(({ row }) => bookRowName(row)).sort()).toEqual(['Arrival', 'Humming key', 'Mud streets.']);
+  });
+
+  // Purpose (F47): a name that the text only says again shows once; a text with other headings, or another name, stays whole.
+  it('leaves out a lead that says the head again, and nothing else', () => {
+    const lead = (name: string): RuleBlock => ({ kind: 'lead', lead: name, text: 'A herring.' });
+    expect(wordsUnderHead('Tolls', [lead('tolls.')])).toEqual([p('A herring.')]);
+    for (const blocks of [[lead('Fines')], [lead('Tolls'), lead('Fines')], [p('Tolls are a herring.')]]) expect(wordsUnderHead('Tolls', blocks)).toEqual(blocks);
   });
 });

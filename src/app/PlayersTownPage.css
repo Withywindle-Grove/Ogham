@@ -1,0 +1,23 @@
+/* A player's page of a town (PlayersTownPage.tsx; #2248), in the frame of the GM's (GmTownPage.css). Tokens only. */
+
+/* The page stands on the page's own ground, as the players' Scene does (PlayersScenePage.css). */
+.time-strip:has(.town-page--player) {
+  padding: 0;
+  background: none;
+}
+
+/* The map has the top row to itself until the weather's tile is built (#2421). */
+.town-page--player .town-page__map {
+  grid-column: 1 / -1;
+}
+
+.town-page--player .town-page__waiting > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* The card in it is a raised tile (`tile-surface`), so the box round it draws nothing. */
+.town-page--player > .town-page__area > .tile {
+  margin-block: 0;
+  border: 0;
+  background: none;
+}

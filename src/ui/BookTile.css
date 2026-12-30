@@ -53,8 +53,10 @@ button.book-tile__fold {
   cursor: pointer;
 }
 
+/* A name of one line stands in the head's 44 px; one of more keeps this room over and under it. */
 .book-tile__title {
   min-inline-size: 0;
+  padding-block: var(--space-2);
   overflow-wrap: anywhere;
 }
 
@@ -99,6 +101,10 @@ button.book-tile__fold {
 /* The words are the card's own rows, a size smaller, with no box of their own: the tile is the box. */
 .book-tile__words .book-rows {
   font-size: var(--text-16);
+}
+
+.book-tile__words .book-rows__row--box {
+  padding-block: 0;
 }
 
 .book-tile__words .book-rows__box:not(.book-rows__row--eye) {

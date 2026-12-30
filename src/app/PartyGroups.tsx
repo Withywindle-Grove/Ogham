@@ -83,8 +83,11 @@ import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { sunToday } from '../modules/expedition/suggestionRows.ts';
 import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { PlayersPlaceCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
+import { onTownsPage, placeInTown, PlayersTownLoading, PlayersTownPage, PlayersTownUnread, townKnownBy, townKnownFrom, useGroupTownNames } from './PlayersTownPage.tsx';
+import { useSceneAsPlayer } from './useSceneAsPlayer.tsx';
 import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
+import type { PlaceInTown } from '../modules/expedition/townForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { readPlayerActions } from '../modules/expedition/playerActions.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
@@ -361,6 +364,13 @@ export function PartyGroups({
   // the map's place.
   // Read again with a change of the groups' places only while the reader knows no level (fix-959-db-red).
   const placesKey = loaded && loaded !== 'error' ? [...loaded.scene.values()].map((p) => `${p.group}:${p.placeId ?? p.name}`).join('|') : null;
+  // Where the reader's own characters are in a town (#2247, #2248): in the store's read, or in the same read as the player.
+  // That read is made only where a town may be: between expeditions, or with a group in one.
+  const trip = loaded && loaded !== 'error' ? loaded : null;
+  const groupInTown = trip !== null && trip.expedition !== null && trip.townsHere.size > 0;
+  const { scene: sceneAsPlayer, waits: townWaits } = useSceneAsPlayer(db, campaign.id, !gm && !onStore && trip !== null && (trip.expedition === null || groupInTown), readAs);
+  const townScene = onStore ? stored : sceneAsPlayer;
+  const groupTownNames = useGroupTownNames(db, campaign.id, !gm && groupInTown, readAs);
   const dungeons = usePlayersDungeons(db, campaign.id, !gm && !mapsUnread, placesKey);
 
   // On the store the page reads again with each answer of the store (a change of any of its reads ticks), not with the
@@ -427,7 +437,8 @@ export function PartyGroups({
       return (
         <div className="groups-layout">
           <div className="groups-layout__main">
-            <PlayersSceneLoading />
+            {/* A character in a town: the town's page comes. */}
+            {townScene?.town.here.size ? <PlayersTownLoading /> : <PlayersSceneLoading />}
           </div>
         </div>
       );
@@ -783,9 +794,83 @@ export function PartyGroups({
   );
 
   const suggestPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null, ownerUserId: m.ownerUserId }));
+  // What a player may suggest, on an expedition only (SB16, scn-8; #1690), round their group's page.
+  const suggestionsRound = (n: number, page: ReactNode) => {
+    if (!expedition || !units) return page;
+    const peopleHere = suggestPeople.filter((p) => groupOf(members, p.id) === n);
+    const theirs = peopleHere.filter((p) => p.ownerUserId === me);
+    return (
+      <PlayersSuggestions
+        key={n}
+        db={db}
+        user={user}
+        campaignId={campaign.id}
+        group={n}
+        people={peopleHere}
+        // One caller for the whole party: a group they are not in has none, nor has one whose caller has no player, as
+        // the database has it.
+        caller={peopleHere.find((p) => p.id === callerId && p.ownerUserId !== null) ?? null}
+        suggestsAs={theirs.find((p) => p.id === actor?.id) ?? theirs[0] ?? null}
+        viewed={readAs}
+        read={ways}
+        mode={(tripMode && wayOfExploring({ chain: [], known: storeTime?.exploring?.get(n) ?? null, method: tripMode })) ?? 'wilderness'}
+        units={units}
+        now={now}
+        sun={setting ? sunToday(setting, settings?.calendarStart, now, units) : null}
+        rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries, gm: isGm(user, campaign.id) }) })}
+        mapGrids={dungeons?.get(n)?.levels.map((l) => l.level.gridId)}
+        lineAbove={errorLine}
+      >
+        {page}
+      </PlayersSuggestions>
+    );
+  };
+  // A player's page of a town (#2248). `here`: the character's own place in it, between expeditions or for one who stayed
+  // while the party is away; null on an expedition whose group stands in the town, which reads its place as the Scene does.
+  const townPageOf = (n: number, who: string, here: PlaceInTown | null) => {
+    const card = here ? townScene : placeCards.read;
+    if (!card) return placeCards.failed ? <PlayersTownUnread onRetry={placeCards.retry} /> : <PlayersTownLoading />;
+    // What is the group's own stays with those who are with it.
+    const withGroup = here === null || !expedition;
+    const at = scene.get(n);
+    const read = placeCards.read?.cards.get(n)?.here;
+    const page = (
+      <PlayersTownPage
+        key={`${n}:${who}`}
+        db={db}
+        userId={user.id}
+        campaignId={campaign.id}
+        group={n}
+        place={here && townScene ? placeInTown(townScene.town, who, here, card.visited) : { placeId: read?.placeId ?? at?.placeId ?? '', name: read?.name ?? at?.name ?? towns.get(n)?.name ?? '' }}
+        bookRows={card.bookRows.filter((p) => p.group === n)}
+        visited={card.visited.filter((p) => p.group === n)}
+        knowledge={here ? [] : (placeCards.read?.knowledge ?? []).filter((k) => k.group === n)}
+        rules={here ? here.rules.map((rule) => ({ ...rule, group: n })) : placeRules.filter((r) => r.group === n)}
+        picture={!here && at?.pictureAssetId ? { db, campaignId: campaign.id, assetId: at.pictureAssetId } : null}
+        map={(withGroup && townScene?.maps.get(n)) || null}
+        known={here ? townScene && townKnownBy(townScene.town, who) : groupTownNames && townKnownFrom(groupTownNames.get(n) ?? [], true)}
+        foot={
+          travel && withGroup ? (
+            <div className="groups__group">
+              <WhatWeKnow db={db} campaignId={campaign.id} asPlayer={readAs} storeUser={storeUser} />
+            </div>
+          ) : null
+        }
+      />
+    );
+    return withGroup ? suggestionsRound(n, page) : page;
+  };
   // The players' page (SB14, #1683; 97-P1, 97-Q1): one group, in the GM's frame, whatever the party does: in a dungeon,
   // on a day's travel, in town, between expeditions. What no tile opens yet stands under the place's card.
   const playersPageOf = (n: number) => {
+    // Between expeditions the town is told by the character's own place in it; the GM's view as the player reads it apart.
+    if (townWaits && !expedition) return <PlayersSceneLoading />;
+    // The page of a town (#2248), where the character the player plays now is in one: also one who stayed there while the
+    // party is away. For a reader with several characters in the group, the active one's, else the first's.
+    const theirIds = marchers.filter((m) => m.ownerUserId === me && groupOf(members, m.id) === n).map((m) => m.id);
+    const who = theirIds.find((id) => id === actor?.id) ?? theirIds[0];
+    const own = who === undefined ? undefined : townScene?.town.here.get(who);
+    if (who !== undefined && onTownsPage(!!own, !!expedition && townsHere.has(n))) return townPageOf(n, who, own ?? null);
     // The place the group is at, named on arrival by the card's read; one that read leaves out (its pack is no longer
     // attached), as the scene's read names it once something of it is shown.
     const at = scene.get(n);
@@ -910,35 +995,7 @@ export function PartyGroups({
         map={mapCard}
       />
     );
-    // What a player may suggest, on an expedition only (SB16, scn-8; #1690).
-    if (!expedition || !units) return page;
-    const peopleHere = suggestPeople.filter((p) => groupOf(members, p.id) === n);
-    const theirs = peopleHere.filter((p) => p.ownerUserId === me);
-    return (
-      <PlayersSuggestions
-        key={n}
-        db={db}
-        user={user}
-        campaignId={campaign.id}
-        group={n}
-        people={peopleHere}
-        // One caller for the whole party: a group they are not in has none, nor has one whose caller has no player, as
-        // the database has it.
-        caller={peopleHere.find((p) => p.id === callerId && p.ownerUserId !== null) ?? null}
-        suggestsAs={theirs.find((p) => p.id === actor?.id) ?? theirs[0] ?? null}
-        viewed={readAs}
-        read={ways}
-        mode={(tripMode && wayOfExploring({ chain: [], known: storeTime?.exploring?.get(n) ?? null, method: tripMode })) ?? 'wilderness'}
-        units={units}
-        now={now}
-        sun={setting ? sunToday(setting, settings?.calendarStart, now, units) : null}
-        rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries, gm: isGm(user, campaign.id) }) })}
-        mapGrids={dungeon?.levels.map((l) => l.level.gridId)}
-        lineAbove={errorLine}
-      >
-        {page}
-      </PlayersSuggestions>
-    );
+    return suggestionsRound(n, page);
   };
 
   return (

@@ -55,9 +55,9 @@ export interface Market {
   market: PlaceHandle;
   hut: PlaceHandle;
 }
-/** The party in the market, with nothing shown. `locations`: the places in it; `text`: the blocks of the town's own book text; `more`: the pack's other parts. */
-export async function inTheMarket(ctx: ScenarioContext, { locations = inMarket(), services = [] as Row[], maps = [MAP], row = {} as Row, text = [] as Row[], more = {} as Row } = {}): Promise<Market> {
-  const h = await atTheHeron(ctx, [...heron(), { id: 'market', name: TOWN, type: 'location', settlement: { size: 'Village' }, ...(text.length > 0 ? { gm: { text: { blocks: text } } } : {}) }, ...locations], {
+/** The party in the market, with nothing shown. `locations`: the places in it; `text`: the blocks of the town's own book text; `entry`: more of the town's own entry; `more`: the pack's other parts. */
+export async function inTheMarket(ctx: ScenarioContext, { locations = inMarket(), services = [] as Row[], maps = [MAP], row = {} as Row, text = [] as Row[], entry = {} as Row, more = {} as Row } = {}): Promise<Market> {
+  const h = await atTheHeron(ctx, [...heron(), { id: 'market', name: TOWN, type: 'location', settlement: { size: 'Village' }, ...(text.length > 0 ? { gm: { text: { blocks: text } } } : {}), ...entry }, ...locations], {
     ...more,
     ...(maps.length > 0 ? { images: maps } : {}),
     ...(services.length > 0 ? { rulesSets: [{ id: 'fen-rules', name: 'Fen rules', settlement: { services } }] } : {}),

@@ -34,6 +34,9 @@ vi.mock('./services.ts', async () => {
   const { createAppRegistry: registryOf } = await import('./commandRegistry.ts');
   return { db: null, missingSettings: [], registry: registryOf() };
 });
+// A player's page of a town (#2248; playersTownPage.test.tsx) took the old parts' place in the app. They are drawn here
+// without it until #2279 takes them away.
+vi.mock('./PlayersTownPage.tsx', async (original) => ({ ...(await original<object>()), onTownsPage: () => false }));
 
 const registry = createAppRegistry();
 let world: FakeWorld;

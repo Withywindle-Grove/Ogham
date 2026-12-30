@@ -669,6 +669,20 @@
   color: var(--warning);
 }
 
+.offline-mark {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-control) solid var(--warning);
+  border-radius: var(--radius);
+  color: var(--warning);
+  font-size: var(--text-16);
+  font-weight: var(--weight-bold);
+}
+
 .sync-tag--waiting {
   border: var(--line-hair) dashed var(--muted);
   background: none;

@@ -151,7 +151,8 @@ export const scenarios: Scenario[] = [
       expect(hidden.text, `everything hidden (${ctx.side})`).toBe(none.text);
       expect(JSON.parse(none.text), `the parts of later tickets are there, and empty (${ctx.side})`).toEqual({
         where: ['#1', '#2'].map((actor) => ({ actor_id: actor, town_id: '#0', town_name: null, entry_key: null, place_name: null, map_number: null })),
-        names: [], here: [{ actor_id: '#1', place_id: null, rules: [] }], rows: [], left: [], shops: [], orders: [], rooms: [], arrival: [],
+        // The name of the place where Wren stands comes with nothing open there (#2248).
+        names: [], here: [{ actor_id: '#1', place_id: null, place_name: TOWN, rules: [] }], rows: [], left: [], shops: [], orders: [], rooms: [], arrival: [],
       });
       // With the key open: a town of one place, and the same with a hidden shop beside it.
       const chapel = inMarket().filter((l) => l.id === 'lamp-chapel');
@@ -176,7 +177,7 @@ export const scenarios: Scenario[] = [
       expect(await told(ctx, 'playerA', m, house), `back in the town (${ctx.side})`).toEqual([JARS]);
       expect(await been(ctx, 'playerA', m), ctx.side).toEqual([TOWN, HEALER.name]);
       expect(await been(ctx, 'playerB', m), `the other player (${ctx.side})`).toEqual([TOWN]);
-      expect((await townOf(ctx, 'playerA', m)).here.get(m.h.wren.id), `the page they are on is the town's (${ctx.side})`).toEqual({ placeId: null, rules: [] });
+      expect((await townOf(ctx, 'playerA', m)).here.get(m.h.wren.id), `the page they are on is the town's (${ctx.side})`).toEqual({ placeId: null, name: TOWN, rules: [] });
 
       await show(ctx, m, house, 'hearth');
       expect(await told(ctx, 'playerA', m, house), `opened later (${ctx.side})`).toEqual([JARS, HEARTH]);
