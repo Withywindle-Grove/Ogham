@@ -32,6 +32,14 @@ export const duplicateTitle = (spell: string) => `${spell} is chosen`;
 /** `verb`: the sheet's own word, "memorise" or "pray for". */
 export const duplicateWhy = (who: string, spell: string, verb = 'memorise') => `${who} can ${verb} ${spell} only once.`;
 
+const preparedGroup = ({ cantrips }: ReturnType<typeof prepareSource>) => (cantrips?.group.ready === 'prepared' ? cantrips.group : null);
+function roomOf(source: ReturnType<typeof prepareSource>) {
+  const group = preparedGroup(source);
+  return group && { level: group.level, size: group.size, title: source.facts.levelTitle(group.level) };
+}
+/** The room of the group of small spells that is prepared as the levels are, as `character.chooseSpells` takes it; null: none. */
+export const glimmersOf = (setting: CampaignSetting, figures: Figures, character: MyCharacter) => roomOf(prepareSource(setting, figures, character));
+
 export function useRestChoice({
   db,
   user,
@@ -70,8 +78,8 @@ export function useRestChoice({
   const slots = slotsOf(figures.filled);
   const facts = spellFacts(setting, figures, character);
   const source = prepareSource(setting, figures, character);
-  const group = source.cantrips?.group.ready === 'prepared' ? source.cantrips.group : null;
-  const glimmers = group ? { level: group.level, size: group.size, title: facts.levelTitle(group.level) } : null;
+  const group = preparedGroup(source);
+  const glimmers = roomOf(source);
   const spells = setting.all.filter((e) => e.kind === 'spell');
   const casting = figures.klass?.spellcasting && typeof figures.klass.spellcasting === 'object' ? (figures.klass.spellcasting as Record<string, unknown>) : {};
   const listId = typeof casting.listId === 'string' ? casting.listId : '';
