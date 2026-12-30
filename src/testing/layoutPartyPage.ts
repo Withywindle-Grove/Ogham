@@ -44,6 +44,7 @@ export function addPartyPage(world: FakeWorld, { campaign, gm, player, character
     make('party-wardens', 'The Lantern Wardens', []);
     make('party-long', 'The Honourable Company of Causeway Keepers and Bell Ringers', []);
     make('party-reeds', 'The Reed Lanterns', []);
+    make('party-sluice', 'The Sluice Keepers', []);
     wait('party-wardens', character, 'invite');
     wait('party-long', character, 'cofounder');
     wait('party-reeds', character, 'ask');
