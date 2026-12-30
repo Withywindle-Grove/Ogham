@@ -28,6 +28,7 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage, type DungeonTurnParts } from './GmPlacePage.tsx';
 import { GmSceneNowOffer, GmScenePageProvider, type GmSceneNow } from './gmScenePageNow.tsx';
+import { NO_WEATHER } from '../modules/expedition/sceneTop.ts';
 import { NO_BOOK_TEXT } from './PlaceBook.tsx';
 import { NEXT_TURN_HELD, SceneMoveProvider, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
@@ -107,10 +108,10 @@ function Band({ next }: { next: () => boolean }) {
 }
 
 /** The strip's offer to the page: a session runs, and the next step is Next turn. */
-function WithStep({ children }: { children: ReactNode }) {
+function WithStep({ children, now = STEP_NOW }: { children: ReactNode; now?: GmSceneNow }) {
   return (
     <GmScenePageProvider>
-      <GmSceneNowOffer now={STEP_NOW} />
+      <GmSceneNowOffer now={now} />
       {children}
     </GmScenePageProvider>
   );
@@ -209,14 +210,18 @@ describe('the GM’s place page in a dungeon', () => {
     expect(screen.queryByRole('button', { name: 'Area Rules' })).toBeNull(); // words: names
   });
 
-  // Purpose (SB1; #1669): the place's way of exploring decides, not the method: at a place the pack marks Wilderness, the
-  // same expedition by turns shows no From the book, no turn's feet and (notices-for-the-gm) no Waiting
-  // for you. Which tiles a Dungeon has and a wilderness has not is told apart in exploration.test.tsx (Weather).
-  it('has no From the book and no feet at a place that is no Dungeon', async () => {
-    const t = await table({ exploration: 'wilderness', playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
-    page(t);
+  // Purpose (SB1, SB6; #1669): the place's way of exploring decides, not the method: with the same weather on the strip,
+  // the same expedition by turns shows a Weather tile at a place the pack marks Wilderness and none in a Dungeon; and at
+  // the first no From the book and (notices-for-the-gm) no Waiting for you.
+  it.each([
+    ['wilderness', true],
+    ['dungeon', false],
+  ])('shows Weather by the place’s way of exploring (%s)', async (exploration, weather) => {
+    const t = await table({ exploration, playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
+    page(t, { around: (children) => <WithStep now={{ ...STEP_NOW, weather: NO_WEATHER }}>{children}</WithStep> });
     expect(await within(card()).findByText(NO_BOOK_TEXT)).toBeTruthy();
-    expect(screen.queryByText(TURN_TILE)).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Encounter' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Weather/ }) !== null).toBe(weather);
     expect(within(card()).queryByText('From the book')).toBeNull();
     expect(document.body.textContent).not.toContain('Waiting for you');
     expect(within(area()).queryByText('Player Actions')).toBeNull();

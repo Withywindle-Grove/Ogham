@@ -228,7 +228,8 @@ describe('Familiar ground on the map (tsr-55; #1133 B, G10)', () => {
     const toggle = await familiar();
     fireEvent.click(toggle);
     fireEvent.click(toggle);
-    expect(await screen.findByText('Still saving…')).toBeTruthy();
+    // From the switch, not the centred pop-up.
+    expect((await screen.findByText('Still saving…')).closest('.button-tip')).toBeTruthy();
     await waitFor(() => expect(foot()).toBe('200 of 200 ft left'));
     expect(world.tables.events.filter((e) => e.type === 'turn.setFamiliar')).toHaveLength(1);
   });

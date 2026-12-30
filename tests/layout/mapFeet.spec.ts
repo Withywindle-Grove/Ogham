@@ -9,8 +9,9 @@
 //      switch does; the switch gives the feet of the faster pace.
 //   3. Nobody has a speed: the foot says what is missing. A rate in the pack's own long words wraps inside the foot. 999 ft
 //      show as they are; so does a turn whose feet are all walked.
-//   5. The familiar mark can't be read: a line under Familiar ground says so.
-//   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
+//   4. The familiar mark can't be read: a line under Familiar ground says so.
+//   5. A second tap while the first is still saving says "Still saving…" from the switch (92-8).
+//   6. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820, the PC and 375 px, light and dark.
 // Named pictures go to test-results/layout-screens, to be set beside the approved ones.
 import { expect, type Page } from '@playwright/test';
@@ -117,7 +118,28 @@ for (const size of SIZES) {
         }
       });
 
-      // Purpose 5: the turn's mark can't be read: a line under Familiar ground says so, and the row above keeps its place.
+      // Purpose 5 (92-8): a second tap while the first is still saving says so from the switch, not in the middle.
+      test('a tap while the mark is still saving says so from the switch', async ({ page }) => {
+        const sheet = await openGmMap(page, 'noplan');
+        const toggle = sheet.getByRole('switch', { name: 'Familiar ground' });
+        await toggle.scrollIntoViewIfNeeded();
+        // Two taps with only the page's own redraw between them, so the first is still on its way.
+        await toggle.evaluate(async (el: HTMLElement) => {
+          el.click();
+          await Promise.resolve();
+          el.click();
+        });
+        const tip = page.locator('.button-tip');
+        await expect(tip).toHaveText('Still saving…');
+        await expect(sheet.locator('.gm-map__feet')).toHaveText('120 of 120 ft left');
+        const [card, hit] = [await box(tip), await box(toggle)];
+        const gap = Math.max(hit.y - (card.y + card.height), card.y - (hit.y + hit.height));
+        expect(gap).toBeGreaterThanOrEqual(-1);
+        expect(gap).toBeLessThanOrEqual(24);
+        await pictured(page, shot('still-saving'));
+      });
+
+      // Purpose 4: the turn's mark can't be read: a line under Familiar ground says so, and the row above keeps its place.
       test('the familiar mark that did not load is told under its row', async ({ page }) => {
         const sheet = await openGmMap(page, 'unread');
         const note = sheet.getByText("The familiar mark didn't load.");

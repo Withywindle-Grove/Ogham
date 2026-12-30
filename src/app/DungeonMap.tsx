@@ -32,6 +32,7 @@ import type { Traveller } from '../modules/expedition/travel.ts';
 import { distanceFigure, turnDistance } from '../modules/expedition/turnDistance.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { GmDungeonMap, type DrawnPlan, type StairGroup } from '../ui/GmDungeonMap.tsx';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
@@ -221,10 +222,11 @@ export function DungeonMap({
 
   const [familiarAhead, setFamiliarAhead] = useState<boolean | null>(null);
   async function setFamiliar(on: boolean) {
-    if (familiarAhead !== null) return blocked.explain('Still saving…', '');
+    const button = tappedButton();
+    if (familiarAhead !== null) return blocked.explain('Still saving…', '', button);
     setFamiliarAhead(on);
     const done = await runCommand(registry, db, user, setTurnFamiliar, { campaignId, group, familiar: on });
-    if (!done.ok) blocked.explain(done.message, '');
+    if (!done.ok) sayFailed(blocked.explain, show, done.message, button);
     const fresh = await loadMapRead(db, user.id, campaignId, place);
     if (fresh && fresh !== 'none') setRead({ round: rounds.current, turnAt, value: fresh });
     setFamiliarAhead(null);
