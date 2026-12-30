@@ -148,8 +148,7 @@ export function levelFileLines(read: MapRead, secrets: readonly SquarePoint[]): 
   const secret = secretIndexes(read.doors, secrets).size;
   const size = sizeOf(read);
   return [
-    `A grid of ${columns} by ${rows} squares, ${read.squareFeet} ft each`,
-    ...(read.squareFeetNote ? [read.squareFeetNote] : []),
+    `A grid of ${columns} by ${rows} squares${read.squareFeet === null ? '' : `, ${read.squareFeet} ft each`}`,
     `Walls that block sight: ${read.walls.length || 'none'}`,
     read.doors.length ? `Doors: ${read.doors.length}${secret ? `, of them ${secret} secret (the pack’s list)` : ''}` : 'Doors: none',
     `A picture, ${size.width} by ${size.height}`,
@@ -160,7 +159,8 @@ export function levelFileLines(read: MapRead, secrets: readonly SquarePoint[]): 
 export interface LevelFileGrid {
   width: number;
   height: number;
-  feet: number;
+  /** The pack's feet a square; null when it gives none: the GM's own goes in before the grid is kept. */
+  feet: number | null;
   pixels: number;
   walls: GridWall[];
   doors: GridDoor[];
@@ -229,8 +229,8 @@ export interface LevelFile {
   secrets: SquarePoint[];
   /** The pack writes room outlines on this level. */
   rooms: boolean;
-  /** The level keeps a grid already (place.addGrid, not undone). */
-  hasGrid: boolean;
+  /** The grid the level keeps (place.addGrid, not undone) and its feet a square; null when it keeps none. */
+  grid: { id: string; feet: number } | null;
 }
 
 /**
@@ -245,10 +245,11 @@ export async function loadLevelFile(db: Db, place: { id: string; pack?: { packId
     readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'replaces'], hidden: true }).then(rowsOf),
     readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS, hidden: true }).then(rowsOf),
     readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS }).then(rowsOf),
-    db.from('level_grids').select('id').eq('place_id', place.id).eq('replaced', false).eq('undone', false).limit(1),
+    db.from('level_grids').select('id, feet').eq('place_id', place.id).eq('replaced', false).eq('undone', false).limit(1),
   ]);
   if (!locations || !wholeRoutes || !openRoutes || grids.error) return null;
   const now = idNow(locations);
+  const [kept] = grids.data ?? [];
   // The place keeps the id it was made with; the pack may call it something else by now.
   const levelId = now(entryId);
   const own = locations.find((row) => row.packEntryId === levelId && row.packId === packId);
@@ -264,7 +265,7 @@ export async function loadLevelFile(db: Db, place: { id: string; pack?: { packId
     squareFeet: level.squareFeet,
     secrets: secretDoorsOn(own.packEntryId, places, keptAsHidden(wholeRoutes, openRoutes).map((route) => withEndsNow(route, now))),
     rooms: level.rooms.length > 0,
-    hasGrid: (grids.data ?? []).length > 0,
+    grid: kept ? { id: String(kept.id), feet: Number(kept.feet) } : null,
   };
 }
 

@@ -13,7 +13,11 @@
 import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
 import { doorOfRoute, readLevelDoor, type LevelMap } from './levelMap.ts';
 import { doorSides, lackingToDraw, levelParts, levelSteps, stepsOpenTo, type LevelPart, type RoutesOnLevel } from './levelSquares.ts';
-import { DEFAULT_SQUARE_FEET, type SquarePoint } from './vttReader.ts';
+import type { SquarePoint } from './vttReader.ts';
+
+/** A square's feet on a level drawn from the pack's own squares, when the pack gives none. No screen keeps such a level
+ *  yet; the ticket that does asks the GM, as a map file does (tsr-34, #2429). */
+const DEFAULT_SQUARE_FEET = 5;
 
 /** A level's grid made from the pack: its size, a square's feet, its walls (each one edge long) and its doors. */
 export interface PackGrid {

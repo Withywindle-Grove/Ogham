@@ -17,6 +17,7 @@ These hold for every role that cuts the book into entries ([`places.md`](places.
 - **Lines printed under an entry's table** are that table's notes, not the entry's parts.
 - **A sidebar's table** becomes a pack table, not text pasted into the nearest entry.
 - **Every string is in scope:** list items (a class's restrictions, a procedure's steps) and short rules lines, not only the long texts; table cells in every form, column headings included.
+- **Bold, italic and underline** (Francis, 28 Dec 2026: always keep the source's formatting, and its words exactly): every word the book prints so inside a text takes its mark, `[[mark:b|words]]` ([Bold, italic and underline inside a text](../../../../docs/07-content-packs.md#rule-text-set-out-like-the-book-pf-18)). Find them by script from the PDF's fonts and drawn lines, over the whole population, never by eye. A marked name that is a link too takes the mark round the link. Mark nothing the book does not, and never a whole text whose style is only its box's own (a read-aloud font). A lead, a heading and a title take no mark.
 - **A stat block's traits** are split into separate notes only where the book prints a bold term with a colon, or a sub-heading, found from the fonts; the words unchanged.
 - **Words the app matches.** Before changing a cell's words, check whether the app or another field matches them (encounter columns, keys a table's rows are looked up by, kit lines); keep those, and say why in a note.
 
@@ -35,6 +36,7 @@ These hold for every role that cuts the book into entries ([`places.md`](places.
 - **Shops:** the price is the shop's, not the item's list price ([shops](../../../../docs/07-content-packs.md#6-shops-ruling-6)).
 - **Hidden items:** [Hidden and unidentified items](../../../../docs/07-content-packs.md#hidden-and-unidentified-items).
 - **What a mark hides.** `"gmOnly": true` hides a whole entry only on the six kinds the GM keeps whole: a GM reference panel, a table, a stat block, a treasure type, a person and a shop. On every other kind (a class, a kindred, a patron, a trait list, a condition, an item) it hides nothing: write `gmOnly` as a list of the field names to keep from players. On one entry of a trait list no mark hides anything; only the list's own does. Two marks inside an entry are a plain `true` and never a list: a section of a rules set (`"gmOnly": true` on the section, or its name in the rules set's own list) and one rule of a place's `rules`. After the merge, read `pack:check` for "nothing is hidden" and "hides nothing" ([Who sees what](../../../../docs/07-content-packs.md#who-sees-what)).
+- **Nothing the book does not give** (#2410): when a roll falls due (every turn, on entering, once only), its chance, how long a thing lasts and every other number come from the book's words. Where the book gives none, write none and list the gap ([`SKILL.md`](../SKILL.md), §5).
 - A reading doubt: build it on your suggestion and list it in your hand-back (the entry's id, its page, the question and your suggestion) for the section's batch ([`SKILL.md`](../SKILL.md), §5).
 - **A setting's conversion targets:** as you read each rules area, hand the Pack Creator one line for the answers file's conversion section ([`answers.md`](../answers.md)).
 
@@ -84,4 +86,4 @@ Build each from the book, in every setting that has the rule; the shapes are 07'
 
 ## Hand back
 
-Your piece, its counts per kind, the pages partly built or skipped (with why), the ids you propose, the doubts asked and the entries built on a suggestion (each with its page), and the conversion lines.
+Your piece, its counts per kind, the pages partly built or skipped (with why), the ids you propose, the doubts asked and the entries built on a suggestion (each with its page), the misprints and the gaps ([`SKILL.md`](../SKILL.md), §5), and the conversion lines.

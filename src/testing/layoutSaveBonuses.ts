@@ -2,34 +2,33 @@
 // 42-29, 42-25 and 64-A1 to A4): Brannoch's kindred and class given save and armour class bonuses, by `?p1=`. At
 // level 3 his saves are Mire 11, Drowning 12, Fever 13, Wisps 14 and Barrow 15 before any bonus. Every name, word and
 // number is invented (hard rule 2).
-//   `saves`: page 42's usual case and 64-A1's tile: Fever 13 with "11 vs venom", Wisps 12 counted (+2 always), and the
+//   `saves`: page 42's usual case and 64-A1's tile: Fever 13 (11 vs venom, on its sheet), Wisps 12 counted (+2 always), and the
 //     Armour class tile's "in the dark" line (+1 from the class).
-//   `savesmessy`: two conditions on Mire; one condition from two sources on Fever (ruling 6: one line, both counted);
-//     a long condition that wraps on Wisps; a word too wide for the tile on Barrow (ruling 7: it breaks inside itself
-//     and the row stays five across); Drowning 10 counted; two armour class lines, one long.
-//   `saves20`: the widest figures (42-29's "the widest figures"): "20 vs venom" on Barrow, "1 vs venom" on Mire.
-//   `savesshort` (pp-15, ticket #628; frames 64-B1 and 64-B3): the pack's short words, Fever 13 with "10 vs rot" for
-//     "marsh-rot fever" (the kindred's) and Barrow 15 with "13 vs smoke" for "choking marsh smoke" (the class's); the
-//     tiles are heard with the whole words.
+//   `savesmessy`: two conditions on Mire; one condition from two sources on Fever (ruling 6: one row, both counted);
+//     a long condition that wraps on Wisps' sheet; a very long word on Barrow's; no tile says any of it; Drowning 10 counted; two armour class lines, one long.
+//   `savesshort` (pp-15, ticket #628; frames 64-B1 and 64-B3): the pack's short words, "rot" for "marsh-rot
+//     fever" on Fever 13 (the kindred's) and "smoke" for "choking marsh smoke" on Barrow 15 (the class's); shown
+//     nowhere since #2568 (#2574 takes them out).
 //   `savesstop` (pp-30, ticket #635; frames 42-25 and 42-26's fifth sheet, 42-20's Mire): where the number stops. Mire
 //     11, +6 from the kindred and +6 from the class, both always: 5, then held at 1 ("no lower than 1"); Fever 13 with
 //     +14 against venom from the kindred and +1 from the class (one row naming both), held at 1; Barrow 15 with −6
 //     against venom: "→ 21", as worked. Fever has its own line from the pack (as `savenotes`).
 //   `classfacts` (#2583, #2594): no save bonus; the kindred's two armour class bonuses, one against bog lurkers and a
 //     penalty in deep water, and a class that cannot read up to level 3.
-//   With `savesmessy` and `saves20` Drowning's tile word is "Drown" (the rules set's `short`, layoutP1Character.ts), so
-//   all five labels fit five across a phone and the at-times lines are seen not to drop the row (ruling 7).
+//   `savesall` (#2568): Francis's case of 30 Dec 2026, one bonus that reaches every save in one situation (+2 against "bog
+//     spores or venom" from the kindred): each of the five pop-ups says it, no tile does.
+//   With `savesmessy` and `savesshort` Drowning's tile word is "Drown" (the rules set's `short`, layoutP1Character.ts).
 
 import type { FakeWorld } from './fakeDb.ts';
 
 /** The long condition (`savesmessy`, Wisps). */
 export const P1_LONG_CONDITION = 'barrow-lights and will-o’-the-wisps';
-/** The word too wide for any tile (`savesmessy`, Barrow; ruling 7). */
+/** The very long word (`savesmessy`, Barrow). */
 export const P1_UNBREAKABLE_CONDITION = 'Fenfirelanternwardensbane';
 /** The long armour class `when` (`savesmessy`). */
 export const P1_LONG_AC_WHEN = 'when wading against bog lurkers in deep water';
 
-export const SAVE_BONUS_HEADS = ['saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'classfacts'] as const;
+export const SAVE_BONUS_HEADS = ['saves', 'savesmessy', 'savesshort', 'savesstop', 'savesall', 'classfacts'] as const;
 type SaveBonusHead = (typeof SAVE_BONUS_HEADS)[number];
 
 const RACE: Record<SaveBonusHead, Record<string, unknown>> = {
@@ -50,12 +49,6 @@ const RACE: Record<SaveBonusHead, Record<string, unknown>> = {
     ],
     acBonus: { value: 1, when: 'in the dark' },
   },
-  saves20: {
-    saveBonus: [
-      { bonus: 10, vs: 'venom', saves: ['mire'] },
-      { bonus: -5, vs: 'venom', saves: ['barrow'] },
-    ],
-  },
   savesshort: { saveBonus: { bonus: 3, vs: 'marsh-rot fever', short: 'rot', saves: ['fever'] } },
   savesstop: {
     saveBonus: [
@@ -64,6 +57,7 @@ const RACE: Record<SaveBonusHead, Record<string, unknown>> = {
       { bonus: -6, vs: 'venom', saves: ['barrow'] },
     ],
   },
+  savesall: { saveBonus: { bonus: 2, vs: 'bog spores or venom' } },
   // Two armour class bonuses of one kindred (#2583): one against a kind of foe, and a penalty in one situation.
   classfacts: { acBonus: [{ value: 3, when: 'against bog lurkers' }, { value: -2, when: 'in deep water' }] },
 };
@@ -71,7 +65,6 @@ const RACE: Record<SaveBonusHead, Record<string, unknown>> = {
 const CLASS: Record<SaveBonusHead, Record<string, unknown>> = {
   saves: { acBonus: { value: 1, when: 'in the dark' } },
   savesmessy: { saveBonus: { bonus: 1, vs: 'venom', saves: ['fever'] }, acBonus: { value: 2, when: P1_LONG_AC_WHEN } },
-  saves20: {},
   savesshort: { saveBonus: { bonus: 2, vs: 'choking marsh smoke', short: 'smoke', saves: ['barrow'] } },
   savesstop: {
     saveBonus: [
@@ -79,6 +72,7 @@ const CLASS: Record<SaveBonusHead, Record<string, unknown>> = {
       { bonus: 1, vs: 'venom', saves: ['fever'] },
     ],
   },
+  savesall: {},
   // A class that cannot read up to level 3, Brannoch's own (#2594), though his Wits of 10 would.
   classfacts: { literacy: { value: 'Cannot read', toLevel: 3 } },
 };

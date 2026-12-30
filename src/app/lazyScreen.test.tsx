@@ -237,6 +237,11 @@ describe('fonts and the offline store', () => {
       "@import '@fontsource/bitter/latin-ext-400.css'",
       "@import '@fontsource/bitter/latin-700.css'",
       "@import '@fontsource/bitter/latin-ext-700.css'",
+      // The words that the book sets in italics, alone or bold (#2366; Francis, 28 Dec 2026): the face's own italic.
+      "@import '@fontsource/bitter/latin-400-italic.css'",
+      "@import '@fontsource/bitter/latin-ext-400-italic.css'",
+      "@import '@fontsource/bitter/latin-700-italic.css'",
+      "@import '@fontsource/bitter/latin-ext-700-italic.css'",
       // The entry's name (900) and sub-headings (800) in the book format (dec-10 S3, the lead's ruling 2026-11-13).
       "@import '@fontsource/bitter/latin-800.css'",
       "@import '@fontsource/bitter/latin-ext-800.css'",
